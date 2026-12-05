@@ -442,12 +442,22 @@ onUnmounted(() => {
  * Image lookup & orientation
  * ========================================================================== */
 
+/* The revelation pop-up already shows the card at full size, so in English a
+ * magnifier on it would only repeat it. In any other language the overlay's text
+ * panel is the one place the card's translated text appears, so the revealed
+ * face opens the overlay there too. Its flip-side back image never does. */
+const revelationAllowsOverlay = (el: HTMLElement): boolean => {
+  if (!el.closest('.revelation')) return true
+  if (el.classList.contains('back')) return false
+  return (localStorage.getItem('language') || 'en') !== 'en'
+}
+
 const getImage = (el: HTMLElement, depth = 0): string | null => {
   if (depth > 3) return null // avoid runaway recursion
 
   if (el.dataset.imageId) return cardImg(el.dataset.imageId)
 
-  if (el instanceof HTMLImageElement && el.classList.contains('card') && !el.closest('.revelation')) {
+  if (el instanceof HTMLImageElement && el.classList.contains('card') && revelationAllowsOverlay(el)) {
     return el.src || null
   }
 
