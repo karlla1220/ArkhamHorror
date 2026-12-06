@@ -59,42 +59,79 @@ const langs = (valueArg('--langs') || process.env.ARKHAMDB_CARD_LANGS || DEFAULT
   .map((s) => s.trim())
   .filter(Boolean)
 
-function urlForLang(lang) {
+function hostForLang(lang) {
   const hostLang = HOST_LANG[lang] ?? lang
-  const host = hostLang ? `${hostLang}.arkhamdb.com` : 'arkhamdb.com'
-  return `https://${host}/api/public/cards/?encounter=1`
+  return hostLang ? `${hostLang}.arkhamdb.com` : 'arkhamdb.com'
 }
 
-async function fetchJson(lang) {
-  const url = urlForLang(lang)
+function urlForLang(lang) {
+  return `https://${hostForLang(lang)}/api/public/cards/?encounter=1`
+}
+
+async function getArray(url) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
-
   try {
-    process.stdout.write(`${lang}: fetching ${url} ... `)
     const response = await fetch(url, {
       signal: controller.signal,
       headers: { accept: 'application/json' },
     })
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status} ${response.statusText}`)
-    }
-
-    const text = await response.text()
-    const data = JSON.parse(text)
-    if (!Array.isArray(data)) throw new Error('response was not a JSON array')
-
-    const pretty = `${JSON.stringify(data, null, 2)}\n`
-    const out = path.join(publicDir, `cards_${lang}.json`)
-    const tmp = `${out}.tmp`
-    fs.writeFileSync(tmp, pretty)
-    fs.renameSync(tmp, out)
-
-    console.log(`${data.length} cards -> ${path.relative(root, out)}`)
+    if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText} for ${url}`)
+    const data = JSON.parse(await response.text())
+    if (!Array.isArray(data)) throw new Error(`${url} did not return a JSON array`)
+    return data
   } finally {
     clearTimeout(timer)
   }
+}
+
+// The bulk export leaves out some released packs (Traces to Nowhere in December 2026) that the
+// per-pack endpoint serves. Append every pack ArkhamDB knows cards for but the bulk list lacks.
+async function missingPackCards(lang, data) {
+  const host = hostForLang(lang)
+  const present = new Set(data.map((card) => card.pack_code))
+  const packs = await getArray(`https://${host}/api/public/packs/`)
+  const extra = []
+  for (const pack of packs) {
+    if (!pack.known || present.has(pack.code)) continue
+    const cards = await getArray(`https://${host}/api/public/cards/${encodeURIComponent(pack.code)}?encounter=1`)
+    if (cards.length) console.log(`  + ${cards.length} cards from pack ${pack.code} (missing from the bulk export)`)
+    extra.push(...cards)
+  }
+  return extra
+}
+
+/* ArkhamDB nests a hidden face (a story back such as 73019b "Luck Running Out") inside
+ * its front as linked_card, so it has no record of its own and the index lends it the
+ * front's record (buildCardIndex in stores/dbCards.ts), whose back_* fields are empty.
+ * File each nested face under its own code, after the cards, unless one exists already. */
+function withLinkedCards(cards) {
+  const codes = new Set(cards.map((card) => card.code))
+  const linked = []
+  for (const card of cards) {
+    const face = card.linked_card
+    if (!face?.code || codes.has(face.code)) continue
+    codes.add(face.code)
+    linked.push(face)
+  }
+  if (linked.length) console.log(`  + ${linked.length} linked faces filed under their own codes`)
+  return [...cards, ...linked]
+}
+
+async function fetchJson(lang) {
+  const url = urlForLang(lang)
+  process.stdout.write(`${lang}: fetching ${url} ... `)
+  const bulk = await getArray(url)
+  console.log(`${bulk.length} cards`)
+  const data = withLinkedCards([...bulk, ...(await missingPackCards(lang, bulk))])
+
+  const pretty = `${JSON.stringify(data, null, 2)}\n`
+  const out = path.join(publicDir, `cards_${lang}.json`)
+  const tmp = `${out}.tmp`
+  fs.writeFileSync(tmp, pretty)
+  fs.renameSync(tmp, out)
+
+  console.log(`${lang}: ${data.length} cards -> ${path.relative(root, out)}`)
 }
 
 async function main() {
