@@ -119,6 +119,9 @@ const overPopover = computed(() => !!hoveredElement.value?.closest('.v-popper__p
 /* A modal whose whole point is showing cards sits on the modal layer, which
  * outranks the preview. Such a modal marks itself and the preview clears it. */
 const overModal = computed(() => !!hoveredElement.value?.closest('[data-card-overlay-above]'))
+/* The revelation pop-up already shows the card at full size (see
+ * `revelationAllowsOverlay`), so there the overlay is its text panel alone. */
+const textOnly = computed(() => !!hoveredElement.value?.closest('.revelation'))
 
 const playabilityData = ref<PlayabilityResponse | null>(null)
 let playabilityTimer: number | null = null
@@ -442,12 +445,22 @@ onUnmounted(() => {
  * Image lookup & orientation
  * ========================================================================== */
 
+/* The revelation pop-up already shows the card at full size, so in English a
+ * magnifier on it would only repeat it. In any other language the overlay's text
+ * panel is the one place the card's translated text appears, so the revealed
+ * face opens the overlay there too. Its flip-side back image never does. */
+const revelationAllowsOverlay = (el: HTMLElement): boolean => {
+  if (!el.closest('.revelation')) return true
+  if (el.classList.contains('back')) return false
+  return (localStorage.getItem('language') || 'en') !== 'en'
+}
+
 const getImage = (el: HTMLElement, depth = 0): string | null => {
   if (depth > 3) return null // avoid runaway recursion
 
   if (el.dataset.imageId) return cardImg(el.dataset.imageId)
 
-  if (el instanceof HTMLImageElement && el.classList.contains('card') && !el.closest('.revelation')) {
+  if (el instanceof HTMLImageElement && el.classList.contains('card') && revelationAllowsOverlay(el)) {
     return el.src || null
   }
 
@@ -595,6 +608,20 @@ const cardHeight = computed(() => (sideways.value ? OVERLAY_W : Math.round(OVERL
 
 const getPosition = (el: HTMLElement): { top: number; left: number } => {
   const rect = el.getBoundingClientRect()
+
+  /* Text panel only: level with the revealed card's top and beside it, on
+     whichever side has room. The panel is card-shaped, so cardHeight holds. */
+  if (textOnly.value) {
+    const viewportPad = 10
+    const maxTop = window.scrollY + window.innerHeight - cardHeight.value - viewportPad
+    const top = Math.max(window.scrollY + viewportPad, Math.min(rect.top + window.scrollY, maxTop))
+    const rightSide = rect.right + window.scrollX + 10
+    const left = rightSide + OVERLAY_W + viewportPad < window.scrollX + window.innerWidth
+      ? rightSide
+      : Math.max(window.scrollX + viewportPad, rect.left + window.scrollX - OVERLAY_W - 10)
+    return { top, left }
+  }
+
   const width = sideways.value ? OVERLAY_W / CARD_RATIO : OVERLAY_W
   /* The CARD's height, not the overlay's. The magnified card is the thing
      being looked at, and it belongs beside the card it came from -- so a
@@ -1372,7 +1399,7 @@ watchEffect(() => {
       class="card-overlay"
       ref="cardOverlay"
       :style="{ top: overlayPosition.top + 'px', left: overlayPosition.left + 'px'}"
-      :class="{ sideways, tarot, isMobile, overPopover, overModal }"
+      :class="{ sideways, tarot, isMobile, overPopover, overModal, textOnly }"
     >
     <div class="card-image">
       <svg
@@ -1842,6 +1869,12 @@ watchEffect(() => {
 }
 .card-overlay.overModal {
   z-index: var(--z-card-hover-overlay-over-modal);
+}
+.card-overlay.textOnly .card-image {
+  display: none;
+}
+.card-overlay.textOnly .card-data {
+  margin-left: 0;
 }
 
 .card-overlay.sideways {
