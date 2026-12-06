@@ -518,7 +518,7 @@ const overlayCardCode = computed<string | null>(() => {
   // like an official card code to the fallback matcher below.
   if (!image || image.includes('/homebrew/')) return null
 
-  const match = image.match(/\/cards\/c?(\d+b?)\.(?:avif|jpg|jpeg|png|webp)(?:\?.*)?$/i)
+  const match = image.match(/\/cards\/c?(\d+[a-z]?)\.(?:avif|jpg|jpeg|png|webp)(?:\?.*)?$/i)
   return match ? originalArt(match[1]).replace(/b$/, '') : null
 })
 /* Card-def errata covers a whole card, but some errata only applies to one face —
@@ -1377,7 +1377,9 @@ watchEffect(() => {
   dbCardName.value = dbCardTypeName.value = dbCardFactionName.value = dbCardFactionCode.value = dbCardTraits.value = dbCardText.value = dbCardCustomizationText.value = dbCardFlavor.value = ''
   const src = card.value
   if (!src) return
-  const m = src.match(/(\d+b?)(_.*)?\.avif$/)
+  // Faces the engine files under a letter (10706a Day / 10706b Night, 09675d) are cards
+  // too; matching only a trailing `b` left every `a` face without its translated text.
+  const m = src.match(/(\d+[a-z]?)(_.*)?\.avif$/)
   if (!m) return
   const code = originalArt(m[1])
   const tabooSuffix = m[2]
