@@ -33,7 +33,8 @@ const props = withDefaults(defineProps<{
    * covers the thing you are looking at. `CardOverlay` reads `.no-overlay` off
    * the element itself; its `.no-card-overlay` container selector only guards
    * the geometry fallback, and a direct hit on `.card` returns before that is
-   * ever consulted. */
+   * ever consulted. Outside English the overlay still opens on such a card, as
+   * its translated text panel alone (`fullSizeAllowsOverlay` there). */
   noOverlay?: boolean
 }>(), { revealed: false, allowAbilityButtons: true, allowInteractions: true, allowInPlayAbilities: false, noOverlay: false })
 

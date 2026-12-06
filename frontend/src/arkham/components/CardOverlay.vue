@@ -119,9 +119,12 @@ const overPopover = computed(() => !!hoveredElement.value?.closest('.v-popper__p
 /* A modal whose whole point is showing cards sits on the modal layer, which
  * outranks the preview. Such a modal marks itself and the preview clears it. */
 const overModal = computed(() => !!hoveredElement.value?.closest('[data-card-overlay-above]'))
-/* The revelation pop-up already shows the card at full size (see
- * `revelationAllowsOverlay`), so there the overlay is its text panel alone. */
-const textOnly = computed(() => !!hoveredElement.value?.closest('.revelation'))
+/* A card already shown at full size opens the overlay only outside English, and
+ * there as its text panel alone (see `fullSizeAllowsOverlay`). */
+const textOnly = computed(() => {
+  const el = hoveredElement.value
+  return !!el && shownFullSize(el) && translated()
+})
 
 const playabilityData = ref<PlayabilityResponse | null>(null)
 let playabilityTimer: number | null = null
@@ -264,7 +267,7 @@ const targetFromEvent = (e: Event): HTMLElement | null => {
   const candidates = Array.from(document.querySelectorAll<HTMLElement>('img.card,[data-image-id],[data-target],[data-image]'))
     .reverse()
   return candidates.find((el) => {
-    if (el.classList.contains('dragging') || el.classList.contains('no-overlay')) return false
+    if (el.classList.contains('dragging') || !fullSizeAllowsOverlay(el)) return false
     const rect = el.getBoundingClientRect()
     return rect.width > 0
       && rect.height > 0
@@ -338,7 +341,7 @@ const onMouseOver = (e: MouseEvent) => {
   lastPointer.value = { clientX: e.clientX, clientY: e.clientY }
   const el = targetFromEvent(e)
   hoverTimer = clearTimer(hoverTimer)
-  if (!el || el.classList.contains('dragging') || el.classList.contains('no-overlay')) {
+  if (!el || el.classList.contains('dragging') || !fullSizeAllowsOverlay(el)) {
     hoveredElement.value = null
     return
   }
@@ -445,14 +448,19 @@ onUnmounted(() => {
  * Image lookup & orientation
  * ========================================================================== */
 
-/* The revelation pop-up already shows the card at full size, so in English a
- * magnifier on it would only repeat it. In any other language the overlay's text
- * panel is the one place the card's translated text appears, so the revealed
- * face opens the overlay there too. Its flip-side back image never does. */
-const revelationAllowsOverlay = (el: HTMLElement): boolean => {
-  if (!el.closest('.revelation')) return true
+/* Some places already show the card at full size, so a magnifier there would only
+ * repeat it: the encounter revelation, and every card marked `no-overlay` -- the
+ * draw spotlight, a story card being read or picked, a large card in the log,
+ * Hemlock Vale's resident notes. In any other language than English, though, the
+ * overlay's text panel is the one place the card's translated text appears, so
+ * these open the overlay as that panel alone. A card back never opens it. */
+const translated = (): boolean => (localStorage.getItem('language') || 'en') !== 'en'
+const shownFullSize = (el: HTMLElement): boolean =>
+  el.classList.contains('no-overlay') || !!el.closest('.revelation')
+const fullSizeAllowsOverlay = (el: HTMLElement): boolean => {
+  if (!shownFullSize(el)) return true
   if (el.classList.contains('back')) return false
-  return (localStorage.getItem('language') || 'en') !== 'en'
+  return translated()
 }
 
 const getImage = (el: HTMLElement, depth = 0): string | null => {
@@ -460,7 +468,7 @@ const getImage = (el: HTMLElement, depth = 0): string | null => {
 
   if (el.dataset.imageId) return cardImg(el.dataset.imageId)
 
-  if (el instanceof HTMLImageElement && el.classList.contains('card') && revelationAllowsOverlay(el)) {
+  if (el instanceof HTMLImageElement && el.classList.contains('card') && fullSizeAllowsOverlay(el)) {
     return el.src || null
   }
 
@@ -1875,7 +1883,9 @@ watchEffect(() => {
 .card-overlay.overModal {
   z-index: var(--z-card-hover-overlay-over-modal);
 }
-.card-overlay.textOnly .card-image {
+/* Only the text: the stat badges, modifiers and keys belong over the magnified
+   card, which is not drawn here. */
+.card-overlay.textOnly > :not(.card-data) {
   display: none;
 }
 .card-overlay.textOnly .card-data {
