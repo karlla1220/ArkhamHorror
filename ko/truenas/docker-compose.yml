@@ -1,0 +1,205 @@
+# Arkham Horror LCG — Korean fork, compose-only deployment
+# (TrueNAS SCALE "Custom App → Install via YAML", or plain `docker compose up -d`).
+#
+# No Dockerfile, no image of our own:
+#   build-frontend  fetches the fork's FORK_REF (main: everything that should be
+#                   on screen, translations included, is merged there) and runs
+#                   the same frontend build as the upstream image (slim-cards →
+#                   vite build → precompress) into the `dist` volume. No merging.
+#   fetch-images    downloads the card images into IMG_DIR (only what's missing).
+#   migrate         loads setup.sql into an empty database, then applies the
+#                   fork's migrations (migrate.sh).
+#   web             the upstream image (backend + nginx), serving `dist` in place
+#                   of its own frontend, with the card images mounted at dist/img.
+#
+# Updating = push to the fork's main, then run the stack again (TrueNAS: Stop →
+# Start the app; CLI: `docker compose up -d`). build-frontend fetches main and republishes
+# dist; a running web picks it up without restarting (browser reload).
+#
+# Keep versions together: WEB_IMAGE (backend) and the fork's code (frontend +
+# migrations) should come from the same upstream commit. Pin WEB_IMAGE to a
+# digest and move it when upstream/main is merged into the fork's main.
+#
+# Settings: edit the defaults below, or put them in a .env file next to this file.
+#   POSTGRES_PASSWORD  set once before the first start; the database keeps it
+#   JWT_SECRET         signs login tokens; any long random string
+#   IMG_DIR            host folder for the card images (filled automatically)
+#   FETCH_IMAGES       image set to download (default en, ~2.3 GB), none = skip
+#   PGDATA             named volume (default) or a host folder for the database
+
+x-db-env: &db-env
+  POSTGRES_USER: arkham_pg_user
+  POSTGRES_DB: arkham-horror-backend
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+
+services:
+  db:
+    image: postgres:14.6-alpine
+    restart: unless-stopped
+    environment: *db-env
+    user: postgres
+    volumes:
+      - ${PGDATA:-pgdata}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # One-shot: fetch the fork and build the frontend into the `dist` volume.
+  build-frontend:
+    image: node:24.7.0-alpine
+    restart: "no"
+    environment:
+      FORK_REPO: ${FORK_REPO:-https://github.com/karlla1220/ArkhamHorror.git}
+      # The serving branch. Another branch here previews it as-is.
+      FORK_REF: ${FORK_REF:-main}
+      # Empty = images from this server (IMG_DIR). https://assets.arkhamhorror.app = CDN.
+      VITE_ASSET_HOST: ${VITE_ASSET_HOST:-}
+      VITE_AUTH_COOKIE_DOMAIN: ""
+      VITE_ASSET_BASE: ""
+      npm_config_cache: /work/npm-cache
+      LC_ALL: C.UTF-8
+    volumes:
+      - work:/work
+      - dist:/dist
+    configs:
+      - source: build_frontend_sh
+        target: /build-frontend.sh
+    entrypoint: ["sh", "/build-frontend.sh"]
+
+  # One-shot: download card images into IMG_DIR with the fork's
+  # scripts/fetch-assets.sh (S3 listing, CDN download). Differential: files
+  # already there with the right size are skipped, so later starts only fetch
+  # what upstream added. The first `en` run is ~2.3 GB (about 30 min here).
+  fetch-images:
+    image: amazon/aws-cli
+    restart: "no"
+    depends_on:
+      build-frontend:
+        condition: service_completed_successfully
+    environment:
+      # en | en+fr | cards | all | none (skip) -- see scripts/fetch-assets.sh
+      FETCH_IMAGES: ${FETCH_IMAGES:-en}
+      FETCH_PARALLEL: ${FETCH_PARALLEL:-8}
+    volumes:
+      - work:/work:ro
+      # fetch-assets.sh writes to <repo>/frontend/public/img (and third-edition
+      # images to <repo>/frontend-3ed/public/img); /fetch stands in for the repo.
+      - ${IMG_DIR:-./img}:/fetch/frontend/public/img
+      - img-3ed:/fetch/frontend-3ed/public/img
+    configs:
+      - source: fetch_images_sh
+        target: /fetch-images.sh
+    entrypoint: ["bash", "/fetch-images.sh"]
+
+  # One-shot: create the schema on first run, then apply pending migrations.
+  migrate:
+    image: postgres:14.6-alpine
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      build-frontend:
+        condition: service_completed_successfully
+    environment: *db-env
+    volumes:
+      - work:/work:ro
+    configs:
+      - source: migrate_sh
+        target: /run-migrate.sh
+    entrypoint: ["sh", "/run-migrate.sh"]
+
+  web:
+    # Pinned: the upstream image only publishes `latest`, and a newer backend can
+    # need migrations the fork doesn't have yet. Move the digest together with
+    # merging upstream/main into the fork's main.
+    image: ${WEB_IMAGE:-halogenandtoast/arkham-horror@sha256:a5d38b47d73663ea047cf13df2761c5271499d430f4fa03d89ac3d87aaf78a43}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      # nginx has no CDN fallback for /img on :3000, so wait for the images.
+      fetch-images:
+        condition: service_completed_successfully
+    environment:
+      <<: *db-env
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
+      # Production image saves custom card art to S3 unless told otherwise.
+      CUSTOM_CARD_ART_DIR: /opt/arkham/src/frontend/dist/img/custom
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - dist:/opt/arkham/src/frontend/dist
+      # Card images, filled by fetch-images. Custom card art goes to img/custom.
+      - ${IMG_DIR:-./img}:/opt/arkham/src/frontend/dist/img
+
+volumes:
+  pgdata:
+  work:
+  dist:
+  img-3ed:
+
+configs:
+  fetch_images_sh:
+    content: |
+      set -u
+      if [ "$$FETCH_IMAGES" = none ]; then echo "==> fetch-images: FETCH_IMAGES=none, skipping"; exit 0; fi
+      mkdir -p /fetch/scripts
+      cp /work/src/scripts/fetch-assets.sh /fetch/scripts/
+      if ! bash /fetch/scripts/fetch-assets.sh "$$FETCH_IMAGES"; then
+        # Don't keep the site down over a few files; the next start retries them.
+        echo "==> fetch-images: some files failed; they are retried on the next start"
+      fi
+      # web runs as uid 1000 and saves custom card art here
+      mkdir -p /fetch/frontend/public/img/custom
+      chown 1000:1000 /fetch/frontend/public/img /fetch/frontend/public/img/custom
+      exit 0
+  build_frontend_sh:
+    content: |
+      set -eu
+      log() { echo "==> build-frontend: $$*"; }
+      apk add --no-cache git rsync >/dev/null
+      cd /work
+      if [ ! -d src/.git ]; then
+        log "cloning $$FORK_REPO"
+        git clone -q --filter=blob:none --no-checkout "$$FORK_REPO" src
+      fi
+      cd src
+      git remote set-url origin "$$FORK_REPO"
+      git fetch -q --prune --force origin '+refs/heads/*:refs/remotes/origin/*'
+      git checkout -q -f -B build "origin/$$FORK_REF"
+      git clean -q -fdx -e node_modules
+      REV="$$(git rev-parse --short HEAD)"
+      log "source origin/$$FORK_REF = $$REV"
+      cd frontend
+      LOCK="$$(sha256sum package-lock.json | cut -d' ' -f1)"
+      if [ "$$(cat node_modules/.lock-sha 2>/dev/null || true)" != "$$LOCK" ]; then
+        log "npm ci"
+        npm ci --no-audit --no-fund
+        echo "$$LOCK" > node_modules/.lock-sha
+      fi
+      # = npm run build (prebuild, build, postbuild), into a staging dir
+      node scripts/slim-cards.cjs
+      rm -rf /work/stage
+      npx vite build --logLevel warn --outDir /work/stage --emptyOutDir
+      node -e 'console.log("precompress:", require("./scripts/precompress.cjs").precompressDir("/work/stage").files, "files")'
+      printf 'origin/%s = %s, built %s\n' "$$FORK_REF" "$$REV" "$$(date -u +%FT%TZ)" > /work/stage/build.txt
+      # Publish in one step at the end, never touching the image mount at /img
+      mkdir -p /dist/img
+      rsync -a --delete-after --delay-updates --exclude=/img/ --exclude=/.gitkeep /work/stage/ /dist/
+      log "published $$REV"
+  migrate_sh:
+    content: |
+      set -eu
+      export PGHOST=db PGUSER="$$POSTGRES_USER" PGDATABASE="$$POSTGRES_DB" PGPASSWORD="$$POSTGRES_PASSWORD"
+      until pg_isready -q; do sleep 1; done
+      if [ "$$(psql -qtAc "SELECT to_regclass('public.users') IS NULL")" = t ]; then
+        echo "==> migrate: empty database, loading setup.sql"
+        psql -v ON_ERROR_STOP=1 -q -f /work/src/setup.sql
+      fi
+      ln -sfn /work/src/migrations /migrations
+      exec sh /work/src/migrate.sh
