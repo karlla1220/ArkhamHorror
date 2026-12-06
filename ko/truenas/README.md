@@ -4,6 +4,7 @@ Dockerfile도 자체 이미지도 쓰지 않습니다. `docker-compose.yml` 하�
 
 | 서비스 | 하는 일 |
 |---|---|
+| `init` (1회성) | 첫 실행 때 DB 비밀번호와 JWT 서명 키를 랜덤으로 만들어 `secrets` 볼륨에 둡니다. 이후 실행은 같은 값을 그대로 씁니다. |
 | `db` | Postgres 14 |
 | `build-frontend` (1회성) | 포크를 GitHub에서 받아 프론트를 빌드하고 `dist` 볼륨에 게시합니다. 빌드 과정은 업스트림 이미지와 같습니다(slim-cards → vite build → precompress). |
 | `fetch-images` (1회성) | 포크의 `scripts/fetch-assets.sh`로 카드 이미지를 `IMG_DIR`에 받습니다. 이미 있는 파일은 건너뛰고 없거나 바뀐 것만 받습니다. |
@@ -30,16 +31,15 @@ Dockerfile도 자체 이미지도 쓰지 않습니다. `docker-compose.yml` 하�
 
 `docker-compose.yml` 내용을 그대로 붙여 넣습니다.
 TrueNAS YAML 설치에는 `.env`가 없습니다. 아래 값은 `${...:-기본값}`의 **기본값 부분을 직접 고쳐** 넣습니다.
+비밀번호와 JWT 키는 넣을 필요가 없습니다(`init`이 만듭니다).
 
 | 값 | 넣을 것 |
 |---|---|
-| `POSTGRES_PASSWORD` | 아무 랜덤 문자열. 첫 실행 뒤에는 바꾸지 않습니다(DB에 저장됨). |
-| `JWT_SECRET` | 긴 랜덤 문자열(로그인 토큰 서명). 기본값을 그대로 쓰면 누구나 토큰을 위조할 수 있습니다. |
-| `IMG_DIR` | `/mnt/pool/apps/arkham/img` |
+| `IMG_DIR` | `/mnt/pool/apps/arkham/img` (없으면 만들어집니다) |
 | `WEB_PORT` | 기본 3000. NAS에서 이미 쓰는 포트면 바꿉니다. |
 | `FETCH_IMAGES` | 받을 이미지 묶음. 기본 `en`(영어/공통, 약 2.3GB). `all`(약 2.9GB), `cards`, `none`(받지 않음) 중 선택. 한국어 카드 이미지는 업스트림에 없습니다. |
 | `FORK_REF` | 빌드할 브랜치. 기본 `main`(서빙 브랜치). 다른 브랜치를 넣으면 그 브랜치를 그대로 빌드해 미리 볼 수 있습니다. |
-| `PGDATA` | 기본은 named volume입니다. dataset에 두려면 경로를 넣고 `chown 70:70` 합니다(postgres alpine uid). |
+| `PGDATA` | 기본은 named volume입니다. dataset에 두려면 경로(예: `/mnt/pool/apps/arkham/pgdata`)를 넣습니다. 소유자는 `db`가 알아서 맞춥니다. |
 
 첫 실행은 이미지 다운로드 때문에 약 30분이 걸립니다(측정값). 이후 재시작은 약 1분 40초입니다(프론트 빌드 약 1분 반, 이미지 대조 9초).
 진행 상황은 앱의 `fetch-images` 로그에서 볼 수 있습니다.

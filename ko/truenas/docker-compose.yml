@@ -20,26 +20,50 @@
 # migrations) should come from the same upstream commit. Pin WEB_IMAGE to a
 # digest and move it when upstream/main is merged into the fork's main.
 #
+# Secrets: none to enter. On the first start `init` generates the database
+# password and the JWT signing key into the `secrets` volume and every later
+# start reuses them. (POSTGRES_PASSWORD / JWT_SECRET, if set, are used instead
+# of random values, but only when the volume is still empty.)
+#
 # Settings: edit the defaults below, or put them in a .env file next to this file.
-#   POSTGRES_PASSWORD  set once before the first start; the database keeps it
-#   JWT_SECRET         signs login tokens; any long random string
 #   IMG_DIR            host folder for the card images (filled automatically)
-#   FETCH_IMAGES       image set to download (default en, ~2.3 GB), none = skip
 #   PGDATA             named volume (default) or a host folder for the database
+#   WEB_PORT           host port (default 3000)
+#   FETCH_IMAGES       image set to download (default en, ~2.3 GB), none = skip
 
 x-db-env: &db-env
   POSTGRES_USER: arkham_pg_user
   POSTGRES_DB: arkham-horror-backend
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
 
 services:
+  # One-shot: create the secrets on first start (kept in the `secrets` volume).
+  init:
+    image: postgres:14.6-alpine
+    restart: "no"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+    volumes:
+      - secrets:/secrets
+    configs:
+      - source: init_sh
+        target: /init.sh
+    entrypoint: ["sh", "/init.sh"]
+
   db:
     image: postgres:14.6-alpine
     restart: unless-stopped
-    environment: *db-env
-    user: postgres
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      <<: *db-env
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    # Starts as root so a host-folder PGDATA gets chowned automatically, then
+    # drops to the postgres user.
     volumes:
       - ${PGDATA:-pgdata}:/var/lib/postgresql/data
+      - secrets:/run/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -106,6 +130,7 @@ services:
     environment: *db-env
     volumes:
       - work:/work:ro
+      - secrets:/run/secrets:ro
     configs:
       - source: migrate_sh
         target: /run-migrate.sh
@@ -127,23 +152,42 @@ services:
         condition: service_completed_successfully
     environment:
       <<: *db-env
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
       # Production image saves custom card art to S3 unless told otherwise.
       CUSTOM_CARD_ART_DIR: /opt/arkham/src/frontend/dist/img/custom
+    # The image's entrypoint reads the DB password from
+    # /run/secrets/postgres_password; JWT_SECRET is loaded from the volume here.
+    entrypoint: ["sh", "-c", "export JWT_SECRET=\"$$(cat /run/secrets/jwt_secret)\"; exec /web-entrypoint.sh \"$$@\"", "web"]
+    command: ["./start.sh"]
     ports:
       - "${WEB_PORT:-3000}:3000"
     volumes:
+      - secrets:/run/secrets:ro
       - dist:/opt/arkham/src/frontend/dist
       # Card images, filled by fetch-images. Custom card art goes to img/custom.
       - ${IMG_DIR:-./img}:/opt/arkham/src/frontend/dist/img
 
 volumes:
   pgdata:
+  secrets:
   work:
   dist:
   img-3ed:
 
 configs:
+  init_sh:
+    content: |
+      set -eu
+      umask 022
+      gen() { head -c 48 /dev/urandom | base64 | tr -d '/+=\n' | cut -c1-48; }
+      if [ ! -s /secrets/postgres_password ]; then
+        printf '%s' "$${POSTGRES_PASSWORD:-$$(gen)}" > /secrets/postgres_password
+        echo "==> init: created the database password"
+      fi
+      if [ ! -s /secrets/jwt_secret ]; then
+        printf '%s' "$${JWT_SECRET:-$$(gen)}" > /secrets/jwt_secret
+        echo "==> init: created the JWT secret"
+      fi
+      chmod 444 /secrets/postgres_password /secrets/jwt_secret
   fetch_images_sh:
     content: |
       set -u
@@ -195,7 +239,8 @@ configs:
   migrate_sh:
     content: |
       set -eu
-      export PGHOST=db PGUSER="$$POSTGRES_USER" PGDATABASE="$$POSTGRES_DB" PGPASSWORD="$$POSTGRES_PASSWORD"
+      export PGHOST=db PGUSER="$$POSTGRES_USER" PGDATABASE="$$POSTGRES_DB"
+      export PGPASSWORD="$$(cat /run/secrets/postgres_password)"
       until pg_isready -q; do sleep 1; done
       if [ "$$(psql -qtAc "SELECT to_regclass('public.users') IS NULL")" = t ]; then
         echo "==> migrate: empty database, loading setup.sql"
