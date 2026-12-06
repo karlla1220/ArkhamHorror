@@ -147,9 +147,9 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-      # nginx has no CDN fallback for /img on :3000, so wait for the images.
-      fetch-images:
-        condition: service_completed_successfully
+      # Not on fetch-images: TrueNAS gives `up` 20 minutes and the first image
+      # download takes longer. The site starts right away; card pictures that
+      # are not downloaded yet stay broken until fetch-images catches up.
     environment:
       <<: *db-env
       # Production image saves custom card art to S3 unless told otherwise.
