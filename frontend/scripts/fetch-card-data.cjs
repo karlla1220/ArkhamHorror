@@ -101,12 +101,29 @@ async function missingPackCards(lang, data) {
   return extra
 }
 
+/* ArkhamDB nests a hidden face (a story back such as 73019b "Luck Running Out") inside
+ * its front as linked_card, so it has no record of its own and the index lends it the
+ * front's record (buildCardIndex in stores/dbCards.ts), whose back_* fields are empty.
+ * File each nested face under its own code, after the cards, unless one exists already. */
+function withLinkedCards(cards) {
+  const codes = new Set(cards.map((card) => card.code))
+  const linked = []
+  for (const card of cards) {
+    const face = card.linked_card
+    if (!face?.code || codes.has(face.code)) continue
+    codes.add(face.code)
+    linked.push(face)
+  }
+  if (linked.length) console.log(`  + ${linked.length} linked faces filed under their own codes`)
+  return [...cards, ...linked]
+}
+
 async function fetchJson(lang) {
   const url = urlForLang(lang)
   process.stdout.write(`${lang}: fetching ${url} ... `)
   const bulk = await getArray(url)
   console.log(`${bulk.length} cards`)
-  const data = [...bulk, ...(await missingPackCards(lang, bulk))]
+  const data = withLinkedCards([...bulk, ...(await missingPackCards(lang, bulk))])
 
   const pretty = `${JSON.stringify(data, null, 2)}\n`
   const out = path.join(publicDir, `cards_${lang}.json`)
