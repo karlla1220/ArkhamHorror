@@ -1279,6 +1279,11 @@ const replaceText = (text: string): string => !text ? '' :
     .replaceAll('</i>', '</span>')
     .replace(tokenRE, (m) => TOKEN_MAP[m] ?? m)
 
+/* The name is plain text, yet ArkhamDB puts icons in a few subnames (The Crossroads,
+ * "Day [day]"): escape it, then swap in the same icons as the card text. */
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const dbCardNameHtml = computed(() => escapeHtml(dbCardName.value).replace(tokenRE, (m) => TOKEN_MAP[m] ?? m))
+
 const getCardName = (dbCard: ArkhamDBCard, needBack: boolean): string | null => {
   if (!card.value || isLocalized(card.value)) return null
   if (dbCard.name === dbCard.real_name) return null
@@ -1577,7 +1582,7 @@ watchEffect(() => {
       :class="{ reversed, Reversed: upsideDown, [`faction-${dbCardFactionCode || 'neutral'}`]: true }"
     >
       <div class="card-data-header">
-        <p v-if="dbCardName"><b>{{ dbCardName }}</b></p>
+        <p v-if="dbCardName"><b v-html="dbCardNameHtml"></b></p>
       </div>
       <div class="card-data-body">
         <div class="card-info">
@@ -1622,7 +1627,7 @@ watchEffect(() => {
       :class="{ [`faction-${dbCardFactionCode || 'neutral'}`]: true }"
     >
       <div class="card-data-header">
-        <p v-if="dbCardName"><b>{{ dbCardName }}</b></p>
+        <p v-if="dbCardName"><b v-html="dbCardNameHtml"></b></p>
       </div>
       <div class="card-data-body">
         <p v-html="dbCardCustomizationText"></p>
