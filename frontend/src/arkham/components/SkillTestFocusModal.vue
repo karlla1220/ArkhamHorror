@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watchEffect, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Card from '@/arkham/components/Card.vue'
@@ -276,22 +276,22 @@ const midTestTargetChoices = computed<InterpretedChoice[]>(() => {
   return Array.from(byIdx.values())
 })
 
+function targetIsHandDiscardCost(item: InterpretedChoice): boolean {
+  if (item.message.tag !== MessageType.TARGET_LABEL) return false
+  const msgs = item.message.messages
+  if (!Array.isArray(msgs) || msgs.length === 0) return false
+  const blob = JSON.stringify(msgs)
+  if (blob.includes('"DiscardCard"') || blob.includes('"HandDiscardCost"')) return true
+  return Boolean(item.targetRef?.inHand && blob.includes('"PayCost"'))
+}
+
 const midTestTargetHeader = computed(() => {
   if (hub.value.promptTitle && hub.value.promptTitle !== '@none') {
     const raw = hub.value.promptTitle
     return raw.startsWith('$') ? handleEmbeddedI18n(raw, t) : localizeEngineText(raw)
   }
   const targets = midTestTargetChoices.value
-  const isDiscardPrompt =
-    targets.length > 0 &&
-    targets.every(
-      (c) =>
-        c.message.tag === MessageType.TARGET_LABEL &&
-        Array.isArray(c.message.messages) &&
-        c.message.messages.some(
-          (m) => typeof m === 'object' && m !== null && (m as { tag?: unknown }).tag === 'DiscardCard',
-        ),
-    )
+  const isDiscardPrompt = targets.length > 0 && targets.every(targetIsHandDiscardCost)
   const sourceName = hub.value.promptSourceRef
     ? resolveEntityDisplayName(props.game, dbCards, hub.value.promptSourceRef, t)
     : ''
@@ -305,6 +305,40 @@ const midTestTargetHeader = computed(() => {
   }
   return t('hud.target.defaultHeader')
 })
+
+// Track chaos tokens canceled mid-test (e.g. Wendy Adams cancel & redraw) within the same skillTest.id
+const seenTokensInTest = ref<Map<string, { id: string; face: TokenFace }>>(new Map())
+const canceledTokensInTest = ref<Array<{ id: string; face: TokenFace }>>([])
+
+watch(
+  () => [props.skillTest.id, props.game.skillTestChaosTokens] as const,
+  ([testId, currentTokens], prev) => {
+    const prevTestId = prev?.[0]
+    if (prevTestId !== testId) {
+      const nextSeen = new Map<string, { id: string; face: TokenFace }>()
+      for (const tk of currentTokens) nextSeen.set(tk.id, { id: tk.id, face: tk.face })
+      seenTokensInTest.value = nextSeen
+      canceledTokensInTest.value = []
+      return
+    }
+    const currentIds = new Set(currentTokens.map((tk) => tk.id))
+    const canceledIds = new Set(canceledTokensInTest.value.map((tk) => tk.id))
+    const nextCanceled = [...canceledTokensInTest.value]
+    for (const [id, entry] of seenTokensInTest.value.entries()) {
+      if (!currentIds.has(id) && !canceledIds.has(id)) {
+        nextCanceled.push(entry)
+        canceledIds.add(id)
+      }
+    }
+    const nextSeen = new Map(seenTokensInTest.value)
+    for (const tk of currentTokens) {
+      nextSeen.set(tk.id, { id: tk.id, face: tk.face })
+    }
+    seenTokensInTest.value = nextSeen
+    canceledTokensInTest.value = nextCanceled
+  },
+  { immediate: true },
+)
 
 function choose(idx: number) {
   highlight.clearHover()
@@ -759,6 +793,20 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
                 @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
               >+</button>
             </div>
+          </div>
+        </div>
+
+        <!-- Canceled chaos tokens history (e.g. Wendy Adams cancel & redraw) -->
+        <div v-if="canceledTokensInTest.length > 0" class="st-canceled-tokens">
+          <span class="st-canceled-tokens__label">{{ t('hud.skillTest.canceledTokens') }}</span>
+          <div class="st-canceled-tokens__list">
+            <span
+              v-for="tk in canceledTokensInTest"
+              :key="tk.id"
+              class="st-canceled-token-chip"
+            >
+              <img :src="chaosTokenImage(tk.face)" :alt="tk.face" class="st-canceled-token-chip__img" draggable="false" />
+            </span>
           </div>
         </div>
 
@@ -1573,6 +1621,50 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
   border-color: #fff0c2;
   background: linear-gradient(180deg, #3c4b60, #252f40);
   transform: translateY(-1px);
+}
+
+.st-canceled-tokens {
+  margin: -4px 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(58, 42, 26, 0.85);
+}
+
+.st-canceled-tokens__list {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.st-canceled-token-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  opacity: 0.65;
+  filter: grayscale(0.45);
+}
+
+.st-canceled-token-chip::after {
+  content: '';
+  position: absolute;
+  inset: 50% -2px auto -2px;
+  height: 2px;
+  background: #b8322c;
+  transform: rotate(-32deg);
+}
+
+.st-canceled-token-chip__img {
+  width: 22px;
+  height: 22px;
+  display: block;
 }
 
 .st-reaction-box,

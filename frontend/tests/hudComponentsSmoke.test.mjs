@@ -710,8 +710,13 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         false,
         'Fast play InitiatePlayCardWithWindows must NOT appear in skill-test commit tray',
       )
-      assert.ok(html.includes('reaction-stack-panel'), 'PhaseAndReactionDock should render Fast play + SkipTriggers')
-      assert.ok(html.includes('skip-trigger-btn'), 'SkipTriggers button should be rendered in reaction stack')
+      assert.ok(teleportHtml.includes('st-reaction-box'), 'SkillTestFocusModal should render Fast play + SkipTriggers inside modal')
+      assert.ok(teleportHtml.includes('st-skip-btn'), 'SkipTriggers button should be rendered inside SkillTestFocusModal')
+      assert.equal(
+        html.includes('reaction-stack-panel'),
+        false,
+        'PhaseAndReactionDock must suppress duplicate reaction-stack-panel while SkillTestFocusModal owns triggers',
+      )
     })
 
     await t.test('SkillTest CommitCardsFromHandToSkillTestStep + StartSkillTestButton', async () => {
@@ -1266,7 +1271,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'SkipTriggersButton should render directly inside SkillTestFocusModal reaction panel',
       )
 
-      // 3. Wendy Adams HandDiscardCost 1 #any after activating reaction -> discard choices render inside SkillTestFocusModal
+      // 3. Wendy Adams HandDiscardCost 1 #any after activating reaction (actual engine payload: ChooseN + PayCost)
       const wendyDiscardGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-wendy',
@@ -1280,12 +1285,13 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         }),
         question: {
           [PLAYER_1]: {
-            tag: 'ChooseOne',
+            tag: 'ChooseN',
+            amount: 1,
             choices: [
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
-                messages: [{ tag: 'DiscardCard', contents: ['inv-1', 'card-guts'] }],
+                messages: [{ tag: 'PayCost', contents: ['inv-1', 'card-guts'] }],
               },
             ],
           },
@@ -1298,7 +1304,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
       assert.ok(
         wendyDiscard.teleportHtml.includes('버릴 카드를 선택하세요'),
-        'SkillTestFocusModal should display discard prompt header for HandDiscardCost',
+        'SkillTestFocusModal should display discard prompt header for PayCost + hand CardIdTarget',
       )
       assert.ok(
         wendyDiscard.teleportHtml.includes('st-target-btn'),
