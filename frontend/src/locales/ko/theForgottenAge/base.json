@@ -386,5 +386,29 @@
       "tooltip": "@:theForgottenAge.supplies.satchel.description",
       "count": "@:theForgottenAge.supplies.satchel.name | @:theForgottenAge.supplies.satchel.name ({count})"
     }
+  },
+  "settings": {
+    "theUntamedWilds": "야생으로 떠난 탐사",
+    "wilds": {
+      "waitedIchtacaObserved": "하릴없이 기다렸다; 이츠타카가 조사자들의 행보를 눈여겨봤다; 알레한드로가 조사자들을 따라 유적으로 들어갔다",
+      "waitedIchtacaWary": "하릴없이 기다렸다; 이츠타카가 조사자들을 경계한다; 알레한드로가 조사자들을 따라 유적으로 들어갔다",
+      "waitedEarnedTrust": "하릴없이 기다렸다; 조사자들이 이츠타카의 신뢰를 얻었다; 알레한드로가 야영지에 남기로 했다",
+      "clearedEarnedTrust": "길을 냈다; 조사자들이 이츠타카의 신뢰를 얻었다; 알레한드로가 야영지에 남기로 했다",
+      "clearedIchtacaWary": "길을 냈다; 이츠타카가 조사자들을 경계한다; 알레한드로가 조사자들을 따라 유적으로 들어갔다"
+    },
+    "theRelic": "시대의 유물",
+    "theRelicsCustody": "유물 관리",
+    "theMissingRelic": "잃어버린 유물",
+    "alejandrosFate": "알레한드로의 운명",
+    "ichtacasTrust": "이츠타카의 신뢰",
+    "theYithians": "이스인",
+    "theProcess": "의식 전이 과정",
+    "theDepths": "요스 깊은 곳",
+    "alejandrosMemory": "알레한드로의 기억",
+    "theBraziers": "화로",
+    "supplyPoints": "남은 물자 점수",
+    "yithianBodies": "이스인의 육신에 갇힘",
+    "expeditionLeader": "탐사대 대장",
+    "theSupplies": "가져간 탐험 물자"
   }
 }
