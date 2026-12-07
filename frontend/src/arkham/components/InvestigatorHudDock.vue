@@ -194,28 +194,28 @@ const skills = computed(() => {
 const statItems = computed(() => [
   {
     key: 'willpower' as const,
-    icon: imgsrc('icons/willpower.png'),
+    icon: 'willpower-icon',
     label: t('log.icon.willpower'),
     value: skills.value.willpower,
     drift: skills.value.drift.willpower,
   },
   {
     key: 'intellect' as const,
-    icon: imgsrc('icons/intellect.png'),
+    icon: 'intellect-icon',
     label: t('log.icon.intellect'),
     value: skills.value.intellect,
     drift: skills.value.drift.intellect,
   },
   {
     key: 'combat' as const,
-    icon: imgsrc('icons/combat.png'),
+    icon: 'combat-icon',
     label: t('log.icon.combat'),
     value: skills.value.combat,
     drift: skills.value.drift.combat,
   },
   {
     key: 'agility' as const,
-    icon: imgsrc('icons/agility.png'),
+    icon: 'agility-icon',
     label: t('log.icon.agility'),
     value: skills.value.agility,
     drift: skills.value.drift.agility,
@@ -875,7 +875,9 @@ onBeforeUnmount(() => {
                 : `${st.label}: ${st.value}`
             "
           >
-            <img :src="st.icon" :alt="st.label" class="hud-stat-icon" draggable="false" />
+            <!-- Arkham icon font, as Investigator.vue's stats: there are no
+                 icons/<skill>.png images on the asset host. -->
+            <i :class="['hud-stat-icon', `hud-stat-icon--${st.key}`, st.icon]" :aria-label="st.label" role="img" />
             <span class="hud-stat-val">{{ st.value }}</span>
           </div>
         </div>
@@ -1555,10 +1557,20 @@ onBeforeUnmount(() => {
 }
 
 .hud-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 13px;
   height: 13px;
-  object-fit: contain;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1;
 }
+
+.hud-stat-icon--willpower { color: var(--willpower); }
+.hud-stat-icon--intellect { color: var(--intellect); }
+.hud-stat-icon--combat { color: var(--combat); }
+.hud-stat-icon--agility { color: var(--agility); }
 
 .hud-stat-val {
   font-size: 0.76rem;
