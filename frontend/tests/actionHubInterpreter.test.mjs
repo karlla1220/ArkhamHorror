@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import test from 'node:test'
+import { createPinia, setActivePinia } from 'pinia'
 import { createServer } from 'vite'
+
+if (typeof globalThis.localStorage === 'undefined') {
+  const mem = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+    clear: () => mem.clear(),
+  }
+}
 
 const PLAYER_1 = 'player-1'
 const PLAYER_2 = 'player-2'
@@ -106,8 +117,14 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
   })
   t.after(() => server.close())
 
-  const { interpretGameChoices, unwrapQuestion } =
-    await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+  const {
+    buildScenarioSymbolTokenReference,
+    interpretGameChoices,
+    isGenericChoiceModalQuestion,
+    isTargetPromptHandledByHud,
+    parseScenarioReferenceLines,
+    unwrapQuestion,
+  } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
 
   await t.test('classifies a full action window without losing a single choice', () => {
     const choices = [
@@ -658,5 +675,120 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(vm.targetChoices.every((c) => c.isBasic === false && c.actionCategory === 'fight'), true)
     assert.equal(vm.promptSourceRef?.kind, 'asset')
     assert.equal(vm.promptSourceRef?.id, 'asset-bat')
+  })
+
+  await t.test('isGenericChoiceModalQuestion claims Label/Skill/Done prompts and defers specialized legacy modals', () => {
+    // 1. Standard Label + Done prompt -> claimed by GenericChoiceModal
+    const genericGame = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'QuestionLabel',
+          label: 'Choose an effect',
+          cards: ['c01006'],
+          question: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'Label', label: 'Take 1 damage' },
+              { tag: 'Label', label: 'Lose 2 resources' },
+              { tag: 'Done', label: 'Skip' },
+            ],
+          },
+        },
+      },
+    })
+    assert.equal(isGenericChoiceModalQuestion(genericGame, PLAYER_1), true)
+
+    // 2. Deck search / focusedCards -> deferred to legacy ChoiceModal
+    const focusedGame = makeBaseGame({
+      focusedCards: [{ tag: 'PlayerCard', contents: { id: 'fc-1', cardCode: 'c01006' } }],
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [{ tag: 'Label', label: 'Draw card' }],
+        },
+      },
+    })
+    assert.equal(isGenericChoiceModalQuestion(focusedGame, PLAYER_1), false)
+
+    // 3. Structured picker (ChooseAmounts) -> deferred to legacy ChoiceModal
+    const amountsGame = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseAmounts',
+          label: 'Spend clues',
+          amountTargetValue: { tag: 'TotalAmountTarget', contents: 2 },
+          amountChoices: [],
+        },
+      },
+    })
+    assert.equal(isGenericChoiceModalQuestion(amountsGame, PLAYER_1), false)
+
+    // 4. Investigator-only TargetLabel prompt -> handled by TargetPromptBar (not ChoiceModal)
+    const invTargetGame = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'InvestigatorTarget', contents: 'inv-1' }, messages: [] },
+            { tag: 'TargetLabel', target: { tag: 'InvestigatorTarget', contents: 'inv-2' }, messages: [] },
+          ],
+        },
+      },
+    })
+    assert.equal(isGenericChoiceModalQuestion(invTargetGame, PLAYER_1), false)
+    assert.equal(isTargetPromptHandledByHud(invTargetGame, PLAYER_1), true)
+  })
+
+  await t.test('buildScenarioSymbolTokenReference resolves counts and Easy/Standard vs Hard/Expert effects', () => {
+    setActivePinia(createPinia())
+    const refCard = {
+      code: '01104',
+      text: '쉬움 / 보통\n[skull]: -X. X 는 [[구울]] 적의 수입니다.\n[cultist]: -1. 실패하면 공포 1.\n[tablet]: -2. 구울이 있으면 피해 1.',
+      back_text: '어려움 / 전문가\n[skull]: -2.\n[cultist]: 다른 혼돈 토큰을 하나 더 공개합니다.\n[tablet]: -4.',
+    }
+    const parsedStd = parseScenarioReferenceLines(refCard.text)
+    assert.ok(parsedStd.Skull?.includes('[[구울]]'))
+    assert.ok(parsedStd.Cultist?.includes('-1'))
+
+    const game = makeBaseGame({
+      scenario: {
+        id: 'c01104',
+        reference: 'c01104',
+        difficulty: 'Standard',
+        chaosBag: {
+          chaosTokens: [
+            { id: 't1', face: 'Skull' },
+            { id: 't2', face: 'Skull' },
+            { id: 't3', face: 'Cultist' },
+            { id: 't4', face: 'Tablet' },
+            { id: 't5', face: 'Zero' },
+          ],
+        },
+      },
+    })
+    const entries = buildScenarioSymbolTokenReference(
+      game,
+      game.scenario,
+      { getDbCard: (code) => (code === '01104' ? refCard : undefined) },
+      (k) => k,
+      () => false,
+    )
+    assert.equal(entries.length, 3)
+    assert.equal(entries[0].face, 'Skull')
+    assert.equal(entries[0].count, 2)
+    assert.ok(entries[0].effectHtml?.includes('<em>구울</em>'))
+    assert.equal(entries[1].face, 'Cultist')
+    assert.equal(entries[1].count, 1)
+
+    // Hard difficulty uses back_text
+    game.scenario.difficulty = 'Hard'
+    const hardEntries = buildScenarioSymbolTokenReference(
+      game,
+      game.scenario,
+      { getDbCard: (code) => (code === '01104' ? refCard : undefined) },
+      (k) => k,
+      () => false,
+    )
+    assert.ok(hardEntries[2].effectHtml?.includes('-4'))
   })
 })

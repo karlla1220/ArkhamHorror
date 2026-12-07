@@ -90,6 +90,14 @@
     "addDamage": "Damage",
     "addHorror": "Horror"
   },
+  "genericChoice": {
+    "ariaLabel": "Choice Prompt",
+    "defaultTitle": "Choose an option",
+    "selectCount": "Choose {count}",
+    "minimize": "Minimize (peek board)",
+    "expand": "Expand",
+    "fallbackBadge": "Other option"
+  },
   "skillTest": {
     "supportTitle": "Support the Test",
     "testTitle": "{skills} Test",
@@ -109,7 +117,8 @@
     "minimize": "Minimize (peek board)",
     "expand": "Expand",
     "showOdds": "Show Chaos Bag Odds",
-    "showSteps": "Toggle Rule Steps"
+    "showSteps": "Toggle Rule Steps",
+    "symbolEffectsHeader": "Scenario Chaos Token Effects"
   },
   "investigatorHud": {
     "ariaLabel": "Investigator Status HUD",

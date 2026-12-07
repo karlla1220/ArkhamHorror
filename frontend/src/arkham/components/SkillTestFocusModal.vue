@@ -13,6 +13,7 @@ import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
+import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
 import {
   formatChoiceTitle,
   resolveEntityOverlayImageId,
@@ -22,7 +23,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { describeModifier } from '@/arkham/modifierDisplay'
 import * as Cards from '@/arkham/types/Card'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
-import { chaosTokenImage, customTokenKey, type TokenFace } from '@/arkham/types/ChaosToken'
+import { chaosTokenImage, type TokenFace } from '@/arkham/types/ChaosToken'
 import type { Enemy } from '@/arkham/types/Enemy'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
@@ -34,10 +35,8 @@ import {
   type StartSkillTestButton,
 } from '@/arkham/types/Message'
 import { cannotCommitCardsToWords, type Modifier } from '@/arkham/types/Modifier'
-import { chaosTokenEffectKey, symbolChaosTokenFaces } from '@/arkham/types/Scenario'
 import {
   chaosTokenEffectParts,
-  type ChaosTokenFaceEffect,
   type SkillTest,
 } from '@/arkham/types/SkillTest'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -53,7 +52,7 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const debug = useDebug()
 const dbCards = useDbCardStore()
 const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub(
@@ -84,10 +83,10 @@ const normalizeSkill = (skill: string) => {
 
 const skillNameLabel = (skill: string): string => {
   const keyMap: Record<string, string> = {
-    willpower: 'label.skill.SkillWillpower',
-    intellect: 'label.skill.SkillIntellect',
-    combat: 'label.skill.SkillCombat',
-    agility: 'label.skill.SkillAgility',
+    willpower: 'log.icon.willpower',
+    intellect: 'log.icon.intellect',
+    combat: 'log.icon.combat',
+    agility: 'log.icon.agility',
   }
   return keyMap[skill] ? t(keyMap[skill]) : skill
 }
@@ -322,33 +321,47 @@ const focusedChaosTokens = computed(() => {
   return props.game.focusedChaosTokens.filter((tk) => !skillTestTokenIds.has(tk.id))
 })
 
-const tokenEffects = computed(() => {
-  const scenario = props.game.scenario
+const revealedFaceSet = computed(() => {
   const tokens =
     props.skillTest.resolvedChaosTokens.length > 0
       ? props.skillTest.resolvedChaosTokens
       : props.skillTest.revealedChaosTokens
   const skillTestTokens = new Map(props.game.skillTestChaosTokens.map((tk) => [tk.id, tk]))
-  const faces = tokens.flatMap((token) => {
+  const set = new Set<TokenFace>()
+  for (const token of tokens) {
     const displayed = skillTestTokens.get(token.id) ?? token
-    return displayed.modifiedFaces?.length ? displayed.modifiedFaces : [token.face]
-  })
-  const cardEffects = new Map<TokenFace, ChaosTokenFaceEffect[]>()
+    const faces = displayed.modifiedFaces?.length ? displayed.modifiedFaces : [token.face]
+    for (const f of faces) set.add(f)
+  }
+  return set
+})
+
+// Always show scenario symbol token effects (before AND after drawing a token) so players
+// can factor Skull/Cultist/Tablet/ElderThing risks into commit decisions, while highlighting
+// whichever face(s) were actually revealed in this skill test.
+const tokenEffects = computed(() => {
+  const scenario = props.game.scenario
+  const baseEntries = buildScenarioSymbolTokenReference(props.game, scenario, dbCards, t, te)
+  const byFace = new Map(
+    baseEntries.map((entry) => [
+      entry.face,
+      {
+        face: entry.face,
+        count: entry.count,
+        image: entry.image,
+        html: entry.effectHtml,
+        cards: entry.liveEffects,
+        revealed: revealedFaceSet.value.has(entry.face),
+      },
+    ]),
+  )
+
+  // Also include any revealed non-symbol token carrying a dynamic card effect
   for (const entry of props.skillTest.valueBreakdown?.tokens ?? []) {
-    if (entry.effects.length > 0) cardEffects.set(entry.face, entry.effects)
-  }
-  const effectFaces = [
-    ...(symbolChaosTokenFaces as readonly TokenFace[]).filter((f) => faces.includes(f)),
-    ...new Set(faces.filter((f) => customTokenKey(f) !== null)),
-  ]
-  for (const face of new Set(faces)) {
-    if (!effectFaces.includes(face) && cardEffects.has(face)) effectFaces.push(face)
-  }
-  return effectFaces.flatMap((face) => {
-    const key = scenario ? chaosTokenEffectKey(scenario, face) : null
-    const text = key ? t(key) : null
-    const html = text && text !== key ? formatContent(text) : null
-    const cards = (cardEffects.get(face) ?? []).map((effect) => {
+    if (entry.effects.length === 0) continue
+    if (!revealedFaceSet.value.has(entry.face)) continue
+    if (byFace.has(entry.face)) continue
+    const cards = entry.effects.map((effect) => {
       const { value, text: effText } = chaosTokenEffectParts(effect, t)
       return {
         name: effect.name,
@@ -357,9 +370,17 @@ const tokenEffects = computed(() => {
         applied: effect.applied,
       }
     })
-    if (!html && cards.length === 0) return []
-    return [{ face, image: chaosTokenImage(face), html, cards }]
-  })
+    byFace.set(entry.face, {
+      face: entry.face,
+      count: 0,
+      image: chaosTokenImage(entry.face),
+      html: null,
+      cards,
+      revealed: true,
+    })
+  }
+
+  return Array.from(byFace.values()).filter((e) => e.html || e.cards.length > 0)
 })
 
 // Modifiers
@@ -644,10 +665,18 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
           />
         </div>
 
-        <!-- Token effect explanations -->
+        <!-- Always-available scenario symbol token reference (highlights revealed faces) -->
         <div v-if="tokenEffects.length > 0" class="st-token-effects">
-          <div v-for="effect in tokenEffects" :key="effect.face" class="st-token-effect-row">
-            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+          <div
+            v-for="effect in tokenEffects"
+            :key="effect.face"
+            class="st-token-effect-row"
+            :class="{ 'st-token-effect-row--revealed': effect.revealed }"
+          >
+            <div class="st-token-effect-row__head">
+              <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+              <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
+            </div>
             <div class="st-token-effect-row__body">
               <div v-if="effect.html" v-html="effect.html" />
               <div
@@ -1104,6 +1133,39 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(18, 22, 30, 0.86);
+  border: 1px solid rgba(196, 169, 118, 0.28);
+  color: #f2e8d2;
+  font-size: 0.8rem;
+  line-height: 1.42;
+}
+
+.st-token-effect-row__body {
+  flex: 1;
+  min-width: 0;
+  color: #f2e8d2;
+}
+
+.st-token-effect-row--revealed {
+  background: rgba(84, 62, 24, 0.58);
+  border-color: rgba(243, 217, 153, 0.85);
+  box-shadow: 0 0 10px rgba(243, 217, 153, 0.28);
+}
+
+.st-token-effect-row__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  min-width: 40px;
+}
+
+.st-token-effect-row__count {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: rgba(243, 234, 214, 0.82);
 }
 
 .st-token-effect-row__img {

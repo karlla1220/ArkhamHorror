@@ -89,6 +89,7 @@ import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
 import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
 import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
 import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
+import GenericChoiceModal from '@/arkham/components/GenericChoiceModal.vue';
 import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
 import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
 import ScenarioTopBar from '@/arkham/components/ScenarioTopBar.vue';
@@ -2572,6 +2573,9 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     <FocusSurfaceBoundary name="DamageSoakModal" :resetKey="game.scenarioSteps">
       <DamageSoakModal :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
+    <FocusSurfaceBoundary name="GenericChoiceModal" :resetKey="game.scenarioSteps">
+      <GenericChoiceModal :game="game" :playerId="playerId" @choose="choose" />
+    </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="SkillTestFocusModal" :resetKey="game.scenarioSteps">
       <SkillTestFocusModal
         v-if="game.skillTest"
@@ -2747,6 +2751,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             @toggleShelf="scenarioShelfOpen = !scenarioShelfOpen"
             @openEncounterDiscard="openEncounterDiscard"
             @openVictory="openVictoryDisplay"
+            @openChaosBag="showChaosBag = true"
           />
         </FocusSurfaceBoundary>
         <div
