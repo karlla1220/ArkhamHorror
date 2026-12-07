@@ -223,6 +223,7 @@
     "ActAdvances": "Act Advances",
     "RevealLocation": "Location Revealed",
     "SuccessfulInvestigation": "Investigation Succeeded",
-    "PerformAction": "Action Performed"
+    "PerformAction": "Action Performed",
+    "DuringTurn": "During Turn"
   }
 }

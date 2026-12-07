@@ -272,6 +272,10 @@ function triggerChoice(index: number) {
 
     <div class="phases">
       <div class="phase phase-mythos" :class="{ 'active-phase': phase === 'MythosPhase' }">
+        <div class="phase-header" v-tooltip.left="$t('phase.mythosPhase')">
+          <span class="phase-numeral">I</span>
+          <span class="phase-name">{{ $t('phase.mythosPhase') }}</span>
+        </div>
         <div class="subphases">
           <div v-tooltip.left="$t('phase.mythosPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'MythosPhaseBeginsStep' }">1.1</div>
           <div v-tooltip.left="$t('phase.placeDoomOnAgendaStep')" :class="{ current: phaseStep?.contents === 'PlaceDoomOnAgendaStep' }">1.2</div>
@@ -280,9 +284,13 @@ function triggerChoice(index: number) {
           <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'MythosPhaseWindow' }"><i class="fast-icon" /></div>
           <div v-tooltip.left="$t('phase.mythosPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'MythosPhaseEndsStep' }">1.5</div>
         </div>
-        <div>{{ $t('phase.mythosPhase') }}</div>
       </div>
+
       <div class="phase phase-investigation" :class="{ 'active-phase': phase === 'InvestigationPhase' }">
+        <div class="phase-header" v-tooltip.left="$t('phase.investigationPhase')">
+          <span class="phase-numeral">II</span>
+          <span class="phase-name">{{ $t('phase.investigationPhase') }}</span>
+        </div>
         <div class="subphases">
           <div v-tooltip.left="$t('phase.investigationPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'InvestigationPhaseBeginsStep' }">2.1</div>
           <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'InvestigationPhaseBeginsWindow' }"><i class="fast-icon" /></div>
@@ -292,9 +300,13 @@ function triggerChoice(index: number) {
           <div v-tooltip.left="$t('phase.investigatorsTurnEndsStep')" :class="{ current: phaseStep?.contents === 'InvestigatorsTurnEndsStep' }">2.2.2</div>
           <div v-tooltip.left="$t('phase.investigationPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'InvestigationPhaseEndsStep' }">2.3</div>
         </div>
-        <div>{{ $t('phase.investigationPhase') }}</div>
       </div>
+
       <div class="phase phase-enemy" :class="{ 'active-phase': phase === 'EnemyPhase' }">
+        <div class="phase-header" v-tooltip.left="$t('phase.enemyPhase')">
+          <span class="phase-numeral">III</span>
+          <span class="phase-name">{{ $t('phase.enemyPhase') }}</span>
+        </div>
         <div class="subphases">
           <div v-tooltip.left="$t('phase.enemyPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'EnemyPhaseBeginsStep' }">3.1</div>
           <div v-tooltip.left="$t('phase.hunterEnemiesMoveStep')" :class="{ current: phaseStep?.contents === 'HunterEnemiesMoveStep' }">3.2 <span v-if="phaseStep?.contents === 'HunterEnemiesMoveStep'">{{ $t('phase.hunterEnemiesMoveStep') }}</span></div>
@@ -303,9 +315,13 @@ function triggerChoice(index: number) {
           <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'AfterResolveAttacksWindow' }"><i class="fast-icon" /></div>
           <div v-tooltip.left="$t('phase.enemyPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'EnemyPhaseEndsStep' }">3.4</div>
         </div>
-        <div>{{ $t('phase.enemyPhase') }}</div>
       </div>
+
       <div class="phase phase-upkeep" :class="{ 'active-phase': phase === 'UpkeepPhase' }">
+        <div class="phase-header" v-tooltip.left="$t('phase.upkeepPhase')">
+          <span class="phase-numeral">IV</span>
+          <span class="phase-name">{{ $t('phase.upkeepPhase') }}</span>
+        </div>
         <div class="subphases">
           <div v-tooltip.left="$t('phase.upkeepPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'UpkeepPhaseBeginsStep' }">4.1</div>
           <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'UpkeepPhaseBeginsWindow' }"><i class="fast-icon" /></div>
@@ -315,7 +331,6 @@ function triggerChoice(index: number) {
           <div v-tooltip.left="$t('phase.checkHandSizeStep')" :class="{ current: phaseStep?.contents === 'CheckHandSizeStep' }">4.5</div>
           <div v-tooltip.left="$t('phase.upkeepPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'UpkeepPhaseEndsStep' }">4.6</div>
         </div>
-        <div>{{ $t('phase.upkeepPhase') }}</div>
       </div>
     </div>
   </aside>
@@ -325,30 +340,22 @@ function triggerChoice(index: number) {
 .phase-reaction-dock {
   position: relative;
   flex-shrink: 0;
+  width: 52px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: stretch;
+  background: linear-gradient(180deg, rgba(12, 16, 24, 0.96), rgba(8, 11, 17, 0.98));
+  border-left: 1px solid rgba(196, 169, 118, 0.32);
   z-index: 1045;
 }
 
 .phases {
   display: flex;
+  flex-direction: column;
   flex: 1;
   height: 100%;
-  align-items: flex-end;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  justify-content: space-around;
-  background-color: #b8c1c6;
-  text-transform: uppercase;
-  font-family: Arial, sans-serif;
   user-select: none;
-
-  > div {
-    flex: 1;
-    text-align: center;
-  }
 
   @media (max-width: 768px) and (orientation: portrait) {
     display: none;
@@ -357,124 +364,160 @@ function triggerChoice(index: number) {
 
 .phase {
   display: flex;
-  overflow: visible;
   flex-direction: column;
-  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid rgba(196, 169, 118, 0.22);
+  background: rgba(12, 16, 24, 0.55);
+  transition: background 0.2s ease;
+}
+
+.phase:last-child {
+  border-bottom: none;
+}
+
+.phase-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 3px 4px;
+  flex-shrink: 0;
+}
+
+.phase-numeral {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(214, 206, 189, 0.52);
+  border: 1px solid rgba(196, 169, 118, 0.28);
+  background: rgba(20, 26, 36, 0.85);
+  transition: all 0.2s ease;
+}
+
+.phase-name {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgba(214, 206, 189, 0.48);
+  text-align: center;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .subphases {
   position: relative;
   overflow: visible;
-  font-size: 0.7em;
   flex: 1;
-  writing-mode: lr-tb;
-  text-orientation: revert;
   display: flex;
-  min-width: min-content;
   flex-direction: column;
-  height: 100%;
-  justify-content: space-around;
-  color: #b8c1c6;
-  background: #484e51;
-  text-transform: uppercase;
-  font-family: Arial, sans-serif;
-
-  .current {
-    background: rgba(0, 0, 0, 0.5) !important;
-    position: relative;
-
-    span {
-      position: absolute;
-      right: 100%;
-      z-index: var(--z-index-100000);
-      background: var(--neutral-extra-dark);
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding-inline: 10px;
-      pointer-events: none;
-      white-space: nowrap;
-    }
-  }
+  justify-content: space-evenly;
+  padding: 2px 4px 5px;
+  gap: 2px;
 
   > div {
-    width: 100%;
-    padding: 0 5px;
-    display: flex;
-    justify-content: center;
+    position: relative;
     flex: 1;
+    display: flex;
     align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    font-size: 0.64rem;
+    font-weight: 600;
+    color: rgba(196, 204, 214, 0.48);
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid transparent;
+    transition: all 0.14s ease;
 
     &:hover {
-      background: rgba(0, 0, 0, 0.5);
+      background: rgba(243, 217, 153, 0.14);
+      color: #f5ebd4;
+      border-color: rgba(196, 169, 118, 0.35);
     }
   }
 
-  > div:nth-of-type(2n) {
-    background: #5a6062;
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.5);
+  .current {
+    span {
+      position: absolute;
+      right: calc(100% + 8px);
+      z-index: var(--z-index-100000);
+      background: rgba(14, 18, 26, 0.96);
+      border: 1px solid rgba(243, 217, 153, 0.65);
+      border-radius: 5px;
+      color: #fff3d1;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
     }
   }
 }
 
 .active-phase {
-  font-weight: bold;
-  background-color: #8e9ca4;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--phase-tint) 24%, rgba(14, 18, 26, 0.96)), color-mix(in srgb, var(--phase-tint) 12%, rgba(10, 14, 20, 0.96)));
+  box-shadow: inset 2px 0 0 var(--phase-tint);
 
-  > div:last-child {
-    color: #fff;
-    background: var(--phase-tint);
-    border: 0;
-    border-radius: 0;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  .phase-numeral {
+    color: #16120c;
+    background: linear-gradient(135deg, #f3d999, #c49b4e);
+    border-color: #fff2cc;
+    box-shadow: 0 0 11px rgba(243, 217, 153, 0.65);
+    transform: scale(1.06);
+  }
+
+  .phase-name {
+    color: #f5e6c4;
   }
 
   .subphases {
-    background: color-mix(in srgb, var(--phase-tint) 52%, #282d30);
-    color: #f4ecd8;
-
-    > div:nth-of-type(odd) {
-      background: color-mix(in srgb, var(--phase-tint) 30%, #484e51);
-    }
-
-    > div:nth-of-type(even) {
-      background: color-mix(in srgb, var(--phase-tint) 48%, #5a6062);
+    > div {
+      color: rgba(242, 232, 212, 0.78);
+      background: color-mix(in srgb, var(--phase-tint) 18%, rgba(20, 24, 34, 0.7));
     }
 
     .current {
-      background: var(--phase-tint) !important;
-      color: white;
-      box-shadow: inset 0 0 12px color-mix(in srgb, var(--phase-tint) 72%, transparent);
+      background: linear-gradient(90deg, color-mix(in srgb, var(--phase-tint) 82%, #1a1510), var(--phase-tint)) !important;
+      border-color: rgba(243, 217, 153, 0.85);
+      color: #fff9ea;
+      font-weight: 800;
+      box-shadow: 0 0 10px color-mix(in srgb, var(--phase-tint) 65%, transparent);
 
       &::after {
         content: '';
         position: absolute;
-        right: -3px;
+        left: -4px;
         top: 50%;
         width: 6px;
         height: 6px;
         transform: translateY(-50%);
-        background: color-mix(in srgb, var(--phase-tint) 35%, #f4ecd8);
-        border: 1px solid color-mix(in srgb, var(--phase-tint) 55%, #f4ecd8);
+        background: #ffe8a6;
+        border: 1px solid #fff7dc;
         border-radius: 50%;
-        box-shadow: 0 0 7px color-mix(in srgb, var(--phase-tint) 85%, transparent);
+        box-shadow: 0 0 8px rgba(255, 232, 166, 0.9);
         z-index: 10;
       }
     }
   }
 }
 
-.phase-mythos { --phase-tint: #7b4b91; }
-.phase-investigation { --phase-tint: #a87532; }
-.phase-enemy { --phase-tint: #9f2929; }
-.phase-upkeep { --phase-tint: #315b70; }
+.phase-mythos { --phase-tint: #8a56a8; }
+.phase-investigation { --phase-tint: #c48a3a; }
+.phase-enemy { --phase-tint: #b83838; }
+.phase-upkeep { --phase-tint: #3b7491; }
 
 .reaction-stack-panel {
   position: absolute;
-  top: 10px;
+  top: 64px;
   right: calc(100% + 8px);
   width: 268px;
   max-height: calc(100% - 20px);

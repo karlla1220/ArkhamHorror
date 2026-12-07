@@ -2484,31 +2484,39 @@ const hasMultiChoiceAgendaOrAct = computed(() => {
 const openEncounterDiscard = () => doShowCards(discards, t('hud.scenarioBar.encounterDiscardPile'), true)
 const openVictoryDisplay = () => doShowCards(victoryDisplay, t('scenario.victoryDisplay'), false)
 
-const scenarioShelfAutoOpen = computed<boolean>(() => {
-  const agendas = Object.values(props.game.agendas ?? {})
-  const acts = Object.values(props.game.acts ?? {})
-  const topEncounterRevealed = Object.values(props.game.investigators ?? {}).some((inv) =>
+const topEncounterRevealed = computed(() =>
+  Object.values(props.game.investigators ?? {}).some((inv) =>
     (inv.modifiers ?? []).some(
       (m) => m.type.tag === 'OtherModifier' && m.type.contents === 'TopCardOfEncounterDeckIsRevealed',
     ),
-  )
-  return Boolean(
-    anyInTheShadowLocations.value
-    || inTheShadows.value.length > 0
-    || inTheShadowsInvestigators.value.length > 0
-    || tarotCards.value.length > 0
-    || Boolean(topEnemyInVoid.value)
-    || showCthulhuBoard.value
-    || (scenarioDecks.value?.length ?? 0) > 0
-    || pursuit.value.length > 0
-    || globalEnemies.value.length > 0
-    || globalStories.value.length > 0
-    || globalAssets.value.length > 0
-    || hollowed.value.length > 0
-    || Boolean(spectralEncounterDeck.value)
+  ),
+)
+const hasEncounterDeckExtras = computed<boolean>(() =>
+  Boolean(
+    Boolean(spectralEncounterDeck.value)
     || spectralDiscards.value.length > 0
-    || topEncounterRevealed
-    || scenarioReferenceTreacheries.value.length > 0
+    || topEncounterRevealed.value
+    || encounterDiscardCardsAction.value
+    || forcedShowDiscard.value
+  ),
+)
+const hasAgendaActExtras = computed<boolean>(() => {
+  const agendas = Object.values(props.game.agendas ?? {})
+  const acts = Object.values(props.game.acts ?? {})
+  return Boolean(
+    cardsUnderAgenda.value.length > 0
+    || cardsNextToAgenda.value.length > 0
+    || cardsUnderAct.value.length > 0
+    || cardsNextToAct.value.length > 0
+    || agendaGroupedTreacheries.value.length > 0
+    || agendas.some((a) => a.treacheries.length > 0)
+    || acts.some((a) => a.treacheries.length > 0 || a.cardsUnderneath.length > 0 || a.keys.length > 0)
+    || hasMultiChoiceAgendaOrAct.value
+  )
+})
+const hasScenarioGuideExtras = computed<boolean>(() =>
+  Boolean(
+    scenarioReferenceTreacheries.value.length > 0
     || scenarioSealedChaosTokens.value.length > 0
     || cardsUnderScenarioReference.value.length > 0
     || keys.value.length > 0
@@ -2529,18 +2537,41 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     || Boolean(hasPool.value)
     || heededDanielsWarning.value
     || speaksTheUnspeakableOath.value
-    || cardsUnderAgenda.value.length > 0
-    || cardsNextToAgenda.value.length > 0
-    || cardsUnderAct.value.length > 0
-    || cardsNextToAct.value.length > 0
-    || agendaGroupedTreacheries.value.length > 0
-    || agendas.some((a) => a.treacheries.length > 0)
-    || acts.some((a) => a.treacheries.length > 0 || a.cardsUnderneath.length > 0 || a.keys.length > 0)
-    || encounterDiscardCardsAction.value
+  ),
+)
+
+const showEncounterDecksInShelf = computed<boolean>(() =>
+  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasEncounterDeckExtras.value),
+)
+const showAgendaActInShelf = computed<boolean>(() =>
+  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasAgendaActExtras.value),
+)
+const showScenarioGuideInShelf = computed<boolean>(() =>
+  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasScenarioGuideExtras.value),
+)
+const showVictoryInShelf = computed<boolean>(() =>
+  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || victoryDisplayHasAction.value),
+)
+
+const scenarioShelfAutoOpen = computed<boolean>(() => {
+  return Boolean(
+    anyInTheShadowLocations.value
+    || inTheShadows.value.length > 0
+    || inTheShadowsInvestigators.value.length > 0
+    || tarotCards.value.length > 0
+    || Boolean(topEnemyInVoid.value)
+    || showCthulhuBoard.value
+    || (scenarioDecks.value?.length ?? 0) > 0
+    || pursuit.value.length > 0
+    || globalEnemies.value.length > 0
+    || globalStories.value.length > 0
+    || globalAssets.value.length > 0
+    || hollowed.value.length > 0
+    || hasEncounterDeckExtras.value
+    || hasAgendaActExtras.value
+    || hasScenarioGuideExtras.value
     || victoryDisplayHasAction.value
-    || hasMultiChoiceAgendaOrAct.value
     || showScenarioNotifierBar.value
-    || forcedShowDiscard.value
     || forcedShowOutOfPlay.value
     || debug.active
     || props.game.inSetup
@@ -2856,8 +2887,8 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           @choose="choose"
           @show="doShowCards"
         />
-        <VictoryDisplay :game="game" :victoryDisplay="victoryDisplay" @choose="choose" :playerId="playerId" />
-        <div class="scenario-encounter-decks">
+        <VictoryDisplay v-if="showVictoryInShelf" :game="game" :victoryDisplay="victoryDisplay" @choose="choose" :playerId="playerId" />
+        <div v-if="showEncounterDecksInShelf" class="scenario-encounter-decks">
           <div
             v-if="topOfEncounterDiscard"
             class="discard"
@@ -2960,7 +2991,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           />
         </div>
 
-        <div class="scenario-decks" :style="scenarioDeckStyles">
+        <div v-if="showAgendaActInShelf" class="scenario-decks" :style="scenarioDeckStyles">
           <TransitionGroup
             v-if="Object.values(game.agendas).length > 0"
             name="deck-advance"
@@ -3049,7 +3080,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           @choose="choose"
         />
 
-        <div class="scenario-guide">
+        <div v-if="showScenarioGuideInShelf" class="scenario-guide">
           <div class="scenario-guide-main">
             <div class="scenario-guide-card-wrapper">
               <div class="scenario-guide-card" v-bind="scenarioCardDrop">
@@ -3631,7 +3662,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
   position: relative;
   width: 100%;
   gap: 10px;
-  z-index: var(--z-index-neg-2);
+  z-index: 2;
   background: rgba(0, 0, 0, 0.14);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
@@ -3859,8 +3890,8 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 }
 
 .location-cards-container {
-  --hidden-location-action-glow: rgba(255, 0, 255, 0.32);
-  --hidden-location-action-soft: rgba(255, 0, 255, 0.12);
+  --hidden-location-action-glow: rgba(230, 194, 116, 0.34);
+  --hidden-location-action-soft: rgba(230, 194, 116, 0.14);
   --hidden-location-action-top: transparent;
   --hidden-location-action-right: transparent;
   --hidden-location-action-bottom: transparent;
@@ -4150,6 +4181,10 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 }
 
 .scenario {
+  --select: #e6c274;
+  --select-dark: #b89146;
+  --select-dark-20: #a07c38;
+  --select-dark-30: #87662c;
   display: flex;
   user-select: none;
   width: 100%;
