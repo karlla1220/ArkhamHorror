@@ -18,6 +18,7 @@ Key
 } from '@/arkham/types/CampaignSettings'
 import CampaignScenarioSetting from '@/arkham/components/CampaignScenarioSetting.vue'
 import { Campaign } from '@/arkham/types/Campaign'
+import { campaignIdToI18n } from '@/arkham/types/Scenario'
 import { Game } from '@/arkham/types/Game'
 
 export interface Props {
@@ -46,6 +47,7 @@ const selectedScenario = computed(() => {
 })
 
 const campaignSettings = ref<CampaignScenario[]>([])
+const campaignScope = computed(() => campaignIdToI18n(props.campaign.id))
 
 const activeSettings = computed(() => {
   const allActive = campaignSettings.value.filter((s) => settingActive(campaignLog.value, s))
@@ -478,6 +480,7 @@ const submit = () => {
       v-for="setting in activeSettings"
       :step="setting"
       :campaignLog="campaignLog"
+      :scope="campaignScope"
       :key="setting.key"
       @toggle:key="toggleKey"
       @toggle:option="toggleOption"

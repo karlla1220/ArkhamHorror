@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { handleEmbeddedI18n } from '@/arkham/i18n';
-const { t } = useI18n();
+const { t, te } = useI18n();
 import {
   type CampaignSetting,
   type ChooseKey,
@@ -14,6 +14,7 @@ import {
   isForcedKey
 } from '@/arkham/types/CampaignSettings'
 import { toCapitalizedWords } from '@/arkham/helpers'
+import { localizedScenarioName } from '@/arkham/scenarioNames'
 
 const props = withDefaults(defineProps<{
   step: CampaignScenario,
@@ -21,7 +22,10 @@ const props = withDefaults(defineProps<{
   /* The seats this prefill is for, so the per-investigator controls can draw a
      row each. Empty for a campaign that has none. */
   investigators?: { id: string, name: string }[]
-}>(), { investigators: () => [] })
+  /* The campaign's i18n scope (e.g. `nightOfTheZealot`), so bare campaign log
+     keys can find their `<scope>.key.<name>` translation. */
+  scope?: string | null
+}>(), { investigators: () => [], scope: null })
 
 defineEmits<{
   'toggle:key': [step: CampaignScenario, setting: CampaignSetting],
@@ -50,8 +54,20 @@ const format = (str: string) => {
     return handleEmbeddedI18n(str, t)
   }
 
+  /* A bare key is usually a campaign log key (`YourHouseIsStillStanding`) whose
+     text already lives under `<scope>.key.<camelCase>` for the Campaign Log. */
+  if (props.scope) {
+    const key = `${props.scope}.key.${str.charAt(0).toLowerCase()}${str.slice(1)}`
+    if (te(key) || te(key, 'en')) return t(key)
+  }
+
   return toCapitalizedWords(str)
 }
+
+const stepTitle = computed(() =>
+  props.step.scenarioId
+    ? localizedScenarioName(props.step.scenarioId, format(props.step.key), t, te)
+    : format(props.step.key))
 
 const activeSettings = computed(() => props.step.settings.filter((s) => settingActive(props.campaignLog, s)))
 
@@ -93,7 +109,7 @@ const forceDisabled = (setting: CampaignSetting, option: ChooseKey) => {
 
 <template>
   <div class="settings-group">
-    <header><h3 class="title">{{ format(step.key) }}</h3></header>
+    <header><h3 class="title">{{ stepTitle }}</h3></header>
     <div v-for="setting in activeSettings" :key="setting.key">
       <div v-if="setting.type === 'SetKey'">
         <div class="options">
