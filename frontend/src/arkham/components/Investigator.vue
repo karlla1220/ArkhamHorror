@@ -659,32 +659,9 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
               @click="$emit('choose', ability.index)"
               />
             <button
-            :class="{ active: endTurnAction !== -1 && investigator.remainingActions <= blockedActions }"
-            :disabled="endTurnAction == -1"
-            :data-game-actionable="endTurnAction !== -1 || undefined"
-            @click="$emit('choose', endTurnAction)"
-            >{{ isMobile ? $t('investigator.endTurnShort') : $t('investigator.endTurn') }}</button>
-
-            <button
               v-if="devoured && devoured.length > 0"
               @click="showDevoured"
             >{{ $t('investigator.devouredCards', {count: devoured.length}) }}</button>
-
-            <span class="skip-triggers-group" :class="{ 'skip-triggers-group--paired': showSkipAll }">
-              <button
-                :disabled="!canSkipTriggers || skipAllInProgress"
-                :data-game-actionable="canSkipTriggers && !skipAllInProgress || undefined"
-                @click="skipTriggers"
-                class="skip-triggers-button"
-              >{{ isMobile ? t('skip') : $t('investigator.skipTriggers') }}</button>
-              <button
-                v-if="showSkipAll"
-                @click="skipAllTriggers && skipAllTriggers()"
-                class="skip-all-triggers-button"
-                v-tooltip="$t('investigator.skipAllTriggers')"
-                :aria-label="$t('investigator.skipAllTriggers')"
-              ><ForwardIcon class="skip-all-triggers-icon" aria-hidden="true" /></button>
-            </span>
 
             <button
               v-if="debug && debug.active && (investigator.modifiers ?? []).length > 0"

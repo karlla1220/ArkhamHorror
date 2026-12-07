@@ -1143,8 +1143,11 @@ function closeHand() {
               @choose="$emit('choose', $event)"
             />
 
+            <!-- Engaged enemies are now shown directly on each investigator's CharacterThreatCluster
+                 on the Location map. Keep an engaged enemy here only if it carries attached cards/keys
+                 that need direct board inspection. -->
             <EnemyView
-              v-for="enemy in engagedEnemies"
+              v-for="enemy in engagedEnemies.filter((e) => e.treacheries.length > 0 || e.keys.length > 0 || e.scarletKeys.length > 0 || e.assets.length > 0)"
               :key="enemy.id"
               data-card-movement="enemy"
               :enemy="enemy"
@@ -1264,9 +1267,11 @@ function closeHand() {
               @showCards="doShowCards"
             />
 
-            <div v-for="(slot, idx) in emptySlots" :key="idx" class="slot" :data-index="`${slot.tag}${idx}`">
-              <img :src="slotImg(slot)" />
-            </div>
+            <template v-if="isMobile">
+              <div v-for="(slot, idx) in emptySlots" :key="idx" class="slot" :data-index="`${slot.tag}${idx}`">
+                <img :src="slotImg(slot)" />
+              </div>
+            </template>
 
             <div v-if="debug.active" key="debug-add-slots" class="debug-add-slots" :class="{ expanded: showDebugSlotMenu }">
               <button
@@ -1402,6 +1407,7 @@ function closeHand() {
 
       <div class="investigator-and-deck">
         <Investigator
+          v-if="isMobile"
           :game="game"
           :investigator="investigator"
           :choices="choices"

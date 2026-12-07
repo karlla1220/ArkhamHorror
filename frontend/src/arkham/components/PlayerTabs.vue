@@ -37,6 +37,7 @@ const spectate = inject<Ref<boolean>>('spectate', ref(false))
 const processing = inject<Ref<boolean>>('processing', ref(false))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const switchInvestigator = inject<((i: string) => void)>('switchInvestigator')
+const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const hasChoices = (iid: string) => ArkhamGame.choices(props.game, iid).length > 0
 const isWaiting = (investigator: Investigator) => props.playerOrder.length > 1 && investigator.playerId in props.game.question
 const investigators = computed(() => 
@@ -488,6 +489,39 @@ onBeforeUnmount(() => {
 })
 
 watch(
+  () => props.playerId,
+  (nextPlayerId, prevPlayerId) => {
+    if (!nextPlayerId || nextPlayerId === prevPlayerId) return
+    // Sync tab and lock current step when perspective changes from outside PlayerTabs
+    // (e.g. SkillTestFocusModal, PhaseAndReactionDock, or InvestigatorHudDock).
+    if (pendingPerspective.value !== nextPlayerId) {
+      manualSelectionAtStep = props.game.scenarioSteps
+      selectedTab.value = nextPlayerId
+      resetSwitchStack(nextPlayerId, nextPlayerId)
+    }
+    if (selectedSeatPlayerId && selectedSeatPlayerId.value !== nextPlayerId) {
+      selectedSeatPlayerId.value = nextPlayerId
+    }
+  },
+)
+
+if (selectedSeatPlayerId) {
+  watch(selectedTab, (tab) => {
+    if (tab && selectedSeatPlayerId.value !== tab) {
+      selectedSeatPlayerId.value = tab
+    }
+  }, { immediate: true })
+
+  watch(selectedSeatPlayerId, (seat) => {
+    if (seat && seat !== selectedTab.value) {
+      manualSelectionAtStep = props.game.scenarioSteps
+      selectedTab.value = seat
+      resetSwitchStack(seat, props.playerId)
+    }
+  })
+}
+
+watch(
   () => [props.playerId, props.game.scenarioSteps, props.game.question, processing.value, uiLock.value] as const,
   scheduleActionInspection,
   { deep: true },
@@ -526,6 +560,15 @@ watch(
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
+        <span class="tab-eliminated-badge">
+          {{
+            investigator.resigned
+              ? t('hud.investigatorHud.resigned')
+              : investigator.defeated
+                ? t('hud.investigatorHud.defeated')
+                : t('hud.investigatorHud.eliminated')
+          }}
+        </span>
         <button
           v-if="solo"
           v-tooltip="instructions(investigator)"
@@ -767,6 +810,17 @@ ul.tabs__header > li.inactive {
 
 .glow-effect {
   box-shadow: inset 0 -10px 20px -10px rgba(0, 255, 0, 0.7); /* Inset shadow for glow effect */
+}
+
+.tab-eliminated-badge {
+  padding: 1px 5px !important;
+  margin-right: 4px;
+  border-radius: 3px;
+  background: rgba(186, 38, 34, 0.9);
+  color: #fff0ed;
+  font-size: 0.68em;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 </style>
