@@ -340,6 +340,9 @@ watch(choices, async (newChoices) => {
     @dragenter.prevent
   >
     <Card v-if="topOfDiscard" :game="game" :card="topOfDiscard" :playerId="playerId" :allowAbilityButtons="false" :allowInteractions="false" />
+    <div v-else class="discard-empty-frame" aria-hidden="true">
+      <span>{{ t('hud.bottomDock.discardEmpty') }}</span>
+    </div>
     <CardsUnderIndicator
       v-if="discards.length > 0"
       class="view-discard-button"
@@ -478,6 +481,27 @@ watch(choices, async (newChoices) => {
     bottom: 0;      
     z-index: var(--z-index-1);
     box-shadow: inset 0 0 0 2px var(--select);
+  }
+}
+
+.discard-empty-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--card-width);
+  aspect-ratio: 5 / 7;
+  border-radius: 5px;
+  border: 1px dashed rgba(196, 169, 118, 0.28);
+  background: rgba(12, 15, 22, 0.72);
+  color: rgba(212, 198, 170, 0.55);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  pointer-events: none;
+
+  @media (max-width: 800px) and (orientation: portrait) {
+    display: none;
   }
 }
 

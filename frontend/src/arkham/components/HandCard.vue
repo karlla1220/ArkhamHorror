@@ -369,6 +369,9 @@ function oilPaintEffect(canvas, radius, intensity) {
 
 .card--can-interact {
   border: 2px solid var(--select);
+  box-shadow:
+    0 0 12px rgba(243, 217, 153, 0.52),
+    0 4px 10px rgba(0, 0, 0, 0.55);
   cursor: pointer;
 }
 
