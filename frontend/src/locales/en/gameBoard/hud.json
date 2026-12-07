@@ -72,6 +72,8 @@
     "enemyAttackOrderHeader": "Choose enemy attack resolution order",
     "resolutionOrderHeader": "Choose resolution order",
     "chooseAmountHeader": "Choose {count} target(s)",
+    "mulliganHeader": "Mulligan — Choose cards from your hand to redraw",
+    "mulliganSelectedCount": "{count} selected to redraw",
     "defaultHeader": "Choose a Target",
     "enemyFightStat": "Fight {value}",
     "enemyEvadeStat": "Evade {value}",

@@ -2,7 +2,7 @@
 import type { CardContents } from '@/arkham/types/Card';
 import * as CardT from '@/arkham/types/Card';
 import gsap from 'gsap';
-import { computed, inject, Ref, ref, ComputedRef, reactive, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, inject, Ref, ref, ComputedRef, reactive, watch, watchEffect, onMounted, onBeforeUnmount } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSettings } from '@/stores/settings';
 import { useDebug } from '@/arkham/debug'
@@ -50,6 +50,7 @@ import { fullName } from '@/arkham/types/Name';
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import { useCardStore } from '@/stores/cards';
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage';
+import { useActionHub } from '@/arkham/composables/useActionHub';
 const { t, te } = useI18n();
 /* Card-row titles arrive as English labels from the cards that open them
  * ("Cards Underneath") or as a scenario deck's key ("ExplorationDeck"). */
@@ -1081,6 +1082,41 @@ function closeHand() {
   handAreaPointerEvents.value = 'none';
 }
 
+// Live render-registration for hand cards (Choice Conservation Law):
+// registers playable/committable hand choices rendered by HandCard / in-hand enemies & treacheries.
+const {
+  hub: actionHub,
+  registerRenderedIndices,
+  unregisterRenderedSurface,
+} = useActionHub(() => props.game, () => props.playerId)
+
+const handSurfaceId = computed(() => `playerHand:${props.investigator.id}`)
+
+watchEffect(() => {
+  if (props.investigator.playerId !== props.playerId) {
+    registerRenderedIndices(handSurfaceId.value, [])
+    return
+  }
+  const renderedHandIds = new Set<string>([
+    ...playerHand.value.map((c) => toCardContents(c).id),
+    ...asIfInHandCards.value.map((c) => toCardContents(c).id),
+    ...inHandEnemies.value.map((e) => e.cardId),
+    ...inHandTreacheries.value.map((tr) => tr.cardId),
+  ])
+  const indices: number[] = []
+  for (const item of actionHub.value.handChoices) {
+    const cid = item.targetRef?.cardId ?? item.targetRef?.id ?? item.sourceRef?.cardId ?? item.sourceRef?.id
+    if (cid && renderedHandIds.has(cid)) {
+      indices.push(item.index)
+    }
+  }
+  registerRenderedIndices(handSurfaceId.value, indices)
+})
+
+onBeforeUnmount(() => {
+  unregisterRenderedSurface(handSurfaceId.value)
+})
+
 </script>
 
 <template>
@@ -1383,7 +1419,7 @@ function closeHand() {
       @close="showCustomCardPicker = false"
     />
 
-    <div class="player">
+    <div class="player" :class="{ 'player--desktop': !isMobile }">
       <div v-if="hunchDeck" class="hunch-deck">
         <div class="top-of-deck">
           <HandCard
@@ -1673,6 +1709,30 @@ function closeHand() {
   @media (max-width: 800px) and (orientation: portrait) {
     padding-bottom: 0;
   }
+}
+
+.player--desktop {
+  width: 100%;
+  box-sizing: border-box;
+  gap: 12px;
+}
+
+.player--desktop > .hand-area {
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+
+.player--desktop > .investigator-and-deck {
+  order: 2;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.player--desktop > .hunch-deck {
+  order: 3;
+  flex-shrink: 0;
 }
 
 :deep(.location) {

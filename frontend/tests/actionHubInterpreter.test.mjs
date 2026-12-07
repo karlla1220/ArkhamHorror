@@ -737,6 +737,24 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
     assert.equal(isGenericChoiceModalQuestion(invTargetGame, PLAYER_1), false)
     assert.equal(isTargetPromptHandledByHud(invTargetGame, PLAYER_1), true)
+
+    // 5. Mulligan (doneWithMulligan + in-hand TargetLabels) -> non-blocking TargetPromptBar (NOT blocking modal)
+    const mulliganGame = makeBaseGame({
+      inSetup: true,
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'Label', label: 'doneWithMulligan' },
+            { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-1' }, messages: [{ tag: 'DiscardCard' }] },
+          ],
+        },
+      },
+    })
+    const mulliganVm = interpretGameChoices(mulliganGame, PLAYER_1)
+    assert.equal(mulliganVm.activeFocusSurface, 'targetPrompt')
+    assert.equal(isGenericChoiceModalQuestion(mulliganGame, PLAYER_1, mulliganVm), false)
+    assert.equal(isTargetPromptHandledByHud(mulliganGame, PLAYER_1, mulliganVm), true)
   })
 
   await t.test('buildScenarioSymbolTokenReference resolves counts and Easy/Standard vs Hard/Expert effects', () => {

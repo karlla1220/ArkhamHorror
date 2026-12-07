@@ -686,11 +686,17 @@ function classifySingleChoice(
         labelHint: message.label,
       })
 
-    case MessageType.LABEL:
+    case MessageType.LABEL: {
+      const isDoneMulligan =
+        message.label === 'doneWithMulligan' ||
+        message.label === '$doneWithMulligan' ||
+        message.label.toLowerCase().includes('mulligan')
       return makeBase({
         primarySlot: 'focusStage',
+        isSkipOrDone: isDoneMulligan,
         labelHint: message.label,
       })
+    }
 
     case MessageType.INVALID_LABEL:
       return makeBase({
@@ -921,6 +927,17 @@ function determineWindowAndFocus(
   }
 
   if (targetChoices.length > 0 && focusChoices.every((c) => c.isSkipOrDone) && fallbackChoices.length === 0) {
+    return { windowKind: 'targeting', focusMode: 'targetPrompt' }
+  }
+
+  // Keep final 0-cards-left Mulligan ("doneWithMulligan" only) on the same non-blocking TargetPromptBar
+  if (
+    targetChoices.length === 0 &&
+    fallbackChoices.length === 0 &&
+    focusChoices.length === 1 &&
+    focusChoices[0].isSkipOrDone &&
+    (focusChoices[0].labelHint ?? '').toLowerCase().includes('mulligan')
+  ) {
     return { windowKind: 'targeting', focusMode: 'targetPrompt' }
   }
 
@@ -1338,7 +1355,9 @@ export function isTargetPromptHandledByHud(
   if (!rawQuestion) return false
   const hub = existingHub ?? interpretGameChoices(game, playerId)
   if (hub.activeFocusSurface !== 'targetPrompt') return false
-  if (hub.targetChoices.length === 0) return false
+  const hasTargetsOrDone =
+    hub.targetChoices.length > 0 || hub.focusChoices.some((c) => c.isSkipOrDone)
+  if (!hasTargetsOrDone) return false
   if (game.skillTest !== null) return false
   if (hub.damageAssignment !== null) return false
   if (hub.envelope?.isDedicatedScreen || hub.envelope?.isStructuredPicker) return false

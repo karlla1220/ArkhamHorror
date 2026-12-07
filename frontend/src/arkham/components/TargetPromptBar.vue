@@ -1,8 +1,9 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { handleEmbeddedI18n } from '@/arkham/i18n'
 import {
   formatChoiceTitle,
   resolveEntityDisplayName,
@@ -25,7 +26,7 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const {
   hub,
@@ -50,11 +51,46 @@ const doneChoice = computed(() => {
   return hub.value.focusChoices.find((c) => c.isSkipOrDone) ?? null
 })
 
+const isMulliganPrompt = computed(() =>
+  Boolean(doneChoice.value && (doneChoice.value.labelHint ?? '').toLowerCase().includes('mulligan')),
+)
+
+// Track initial mulligan target count per player so pre-existing setup discards
+// (e.g. Daisy's discard pile before mulligan) are never miscounted as redraws.
+const mulliganBaseline = ref<{ playerId: string; initialTargetCount: number } | null>(null)
+watch(
+  () => [isMulliganPrompt.value, props.playerId, hub.value.targetChoices.length] as const,
+  ([active, pid, targetCount]) => {
+    if (!active) {
+      mulliganBaseline.value = null
+      return
+    }
+    if (
+      !mulliganBaseline.value ||
+      mulliganBaseline.value.playerId !== pid ||
+      targetCount > mulliganBaseline.value.initialTargetCount
+    ) {
+      mulliganBaseline.value = { playerId: pid, initialTargetCount: targetCount }
+    }
+  },
+  { immediate: true },
+)
+
+const mulliganRedrawCount = computed(() => {
+  if (!isMulliganPrompt.value || !mulliganBaseline.value) return 0
+  return Math.max(0, mulliganBaseline.value.initialTargetCount - hub.value.targetChoices.length)
+})
+
 const visible = computed(() => {
   if (isMoveFocusMode.value) return true
   if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) return false
   if (hub.value.fallbackChoices.length > 0) return true
-  if (hub.value.activeFocusSurface === 'targetPrompt' && hub.value.targetChoices.length > 0) return true
+  if (
+    hub.value.activeFocusSurface === 'targetPrompt' &&
+    (hub.value.targetChoices.length > 0 || doneChoice.value !== null)
+  ) {
+    return true
+  }
   return false
 })
 
@@ -73,6 +109,9 @@ onBeforeUnmount(() => unregisterRenderedSurface('targetPromptBar'))
 const headerText = computed(() => {
   if (isMoveFocusMode.value) {
     return t('hud.target.moveHeader')
+  }
+  if (isMulliganPrompt.value) {
+    return t('hud.target.mulliganHeader')
   }
   if (hub.value.promptTitle) return hub.value.promptTitle
   if (hub.value.fallbackChoices.length > 0 && hub.value.targetChoices.length === 0) {
@@ -169,6 +208,16 @@ function chipMeta(item: InterpretedChoice): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
+function doneLabel(item: InterpretedChoice): string {
+  if ('label' in item.message && typeof item.message.label === 'string') {
+    const raw = item.message.label
+    if (raw.startsWith('$')) return handleEmbeddedI18n(raw, t)
+    if (te(raw)) return t(raw)
+    return raw
+  }
+  return chipTitle(item)
+}
+
 function selectItem(item: InterpretedChoice) {
   highlight.clearHover()
   highlight.clearFocusedTargets()
@@ -192,6 +241,9 @@ function cancelMoveMode() {
   >
     <div class="target-prompt-bar__header">
       <span class="target-prompt-bar__title">{{ headerText }}</span>
+      <span v-if="isMulliganPrompt && mulliganRedrawCount > 0" class="target-prompt-bar__badge">
+        {{ t('hud.target.mulliganSelectedCount', { count: mulliganRedrawCount }) }}
+      </span>
       <button
         v-if="isMoveFocusMode"
         type="button"
@@ -234,7 +286,7 @@ function cancelMoveMode() {
         class="target-chip target-chip--done"
         @click="selectItem(doneChoice)"
       >
-        {{ chipTitle(doneChoice) }}
+        {{ doneLabel(doneChoice) }}
       </button>
     </div>
   </div>
@@ -270,6 +322,17 @@ function cancelMoveMode() {
   font-size: 0.88rem;
   font-weight: 700;
   color: #f6e7c4;
+}
+
+.target-prompt-bar__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(243, 217, 153, 0.22);
+  border: 1px solid rgba(243, 217, 153, 0.55);
+  color: #fff2b8;
+  flex-shrink: 0;
 }
 
 .target-prompt-bar__cancel {

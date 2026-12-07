@@ -192,3 +192,19 @@
   - `SkillTestFocusModal.vue`·`InvestigatorHudDock.vue`·`GenericChoiceModal.vue`의 능력치 키를 기존 공식 `log.icon.{willpower|intellect|combat|agility}`로 통일, `hudComponentsSmoke.test.mjs` 전 테스트에 미번역 점(`.`) 키 누출 차단 가드 추가.
   - 비주얼 개선 피드백은 `docs/ui-reference/VISUAL_POLISH_BACKLOG.md`에 정리하여 로직 완료 후 일괄 반영 예정.
 - **최종 자동 검증**: `node --test tests/actionHubInterpreter.test.mjs tests/hudComponentsSmoke.test.mjs` **29/29 통과**, `npm run tc` **0 에러**, `npx vite build` **성공**.
+
+---
+
+## 11. 10차·11차 실화면 검증 결과 (하단 플레이어 영역 + `GenericChoiceModal` 실상황 + 비차단 멀리건)
+
+> 10차 검증(`aa01~ab05.png`) → P2 멀리건 비차단 전환 및 `GenericChoiceModal` 제목 승격 → 11차 검증(`ac01~ac05.png`) **전원 통과**, CDP `Runtime.exceptionThrown` **0건**.
+
+- **하단 플레이어 영역 (`Player.vue` + `HandCard.vue`)**:
+  - 데스크톱에서 중앙 손패(`.hand-area`) + 우하단 덱/버림 더미(`.investigator-and-deck`) 배치 검증 완료(겹침·잘림 0건).
+  - `HandCard.vue` `useBoardHighlight` 양방향 연동(피커 호버 ↔ 하단 손패 금색 발광·부상) 및 `Player.vue` 실시간 손패 렌더 등록(`playerHand:<id>`) 완료.
+- **`GenericChoiceModal` & 비차단 멀리건**:
+  - 대표 조사자(`PortraitLabel`)·차례 진행자(`PortraitLabel`) 모달에서 단문 질문 라벨을 `h2.gc-title`로 자동 승격하고 본문 중복 제거.
+  - `READ`·멀리건 등 특수 흐름과 레거시 `ChoiceModal` 간 이중 노출 0건.
+  - 멀리건(`doneWithMulligan` + 손패 `TargetLabel`)을 백드롭 없는 `TargetPromptBar`로 전환해 하단 큰 손패를 가리지 않고 직접 클릭·호버 가능.
+  - 11차 P2(셋업 중 버림 더미 카드가 멀리건 배지에 합산되던 문제)는 `mulliganBaseline` 초기 대상 수 대비 차분 계산으로 즉시 수정 완료.
+- **최종 자동 검증**: `node --test tests/actionHubInterpreter.test.mjs tests/hudComponentsSmoke.test.mjs` **30/30 통과**, `npm run tc` **0 에러**, `npx vite build` **성공**.

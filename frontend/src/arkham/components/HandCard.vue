@@ -15,6 +15,7 @@ import { IsMobile } from '@/arkham/isMobile'
 import { useDebug } from '@/arkham/debug'
 import { useCardStore } from '@/stores/cards'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 
 export interface Props {
   game: Game
@@ -27,6 +28,7 @@ export interface Props {
 const props = defineProps<Props>()
 const debug = useDebug()
 const cardStore = useCardStore()
+const highlight = useBoardHighlight()
 
 onMounted(() => {
   if (!cardStore.loaded) cardStore.fetchCards()
@@ -136,10 +138,13 @@ const prohibited = computed(
   () => !onOffer.value && isProhibited(cardProhibition(props.game, props.ownerId, id.value)),
 )
 
+const hubHighlighted = computed(() => highlight.isHighlighted(id.value))
+
 const classObject = computed(() => {
   return {
     'card--can-interact': cardAction.value !== -1 || (isMobile.value && abilities.value.length > 0),
     'card--prohibited': prohibited.value,
+    'card--hub-highlighted': hubHighlighted.value,
   }
 })
 
@@ -301,6 +306,8 @@ function oilPaintEffect(canvas, radius, intensity) {
     :[CARD_FLIGHT_ATTR]="id"
     :style="cardFlightStyle"
     v-if="solo || showOtherPlayersHands || investigatorId == ownerId || revealed"
+    @mouseenter="highlight.setHoverIds([id])"
+    @mouseleave="highlight.clearHover()"
   >
     <img
       ref="cardFrame"
@@ -363,6 +370,13 @@ function oilPaintEffect(canvas, radius, intensity) {
 .card--can-interact {
   border: 2px solid var(--select);
   cursor: pointer;
+}
+
+.card--hub-highlighted {
+  outline: 2px solid #ffe08a;
+  box-shadow: 0 0 14px rgba(255, 224, 138, 0.72);
+  transform: translateY(-4px);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 /* Readable at a glance without hiding the card: the art stays identifiable, it

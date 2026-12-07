@@ -143,23 +143,45 @@ const rawPromptLabel = computed<string | null>(() => {
   return null
 })
 
-const modalTitle = computed(() => {
+const siblingTitleKey = computed<string | null>(() => {
   const body = rawPromptLabel.value
-  if (body?.startsWith('$')) {
-    const titleKey = body.replace('.label.', '.title.')
-    const bareKey = titleKey.slice(1).split(' ')[0]
-    if (titleKey !== body && te(bareKey)) {
-      return handleEmbeddedI18n(titleKey, t)
-    }
+  if (!body?.startsWith('$')) return null
+  const titleKey = body.replace('.label.', '.title.')
+  const bareKey = titleKey.slice(1).split(' ')[0]
+  if (titleKey !== body && te(bareKey)) return titleKey
+  return null
+})
+
+const resolvedBodyText = computed<string | null>(() => {
+  const body = rawPromptLabel.value
+  if (!body) return null
+  return handleEmbeddedI18n(body, t)
+})
+
+const promotePromptToTitle = computed<boolean>(() => {
+  if (siblingTitleKey.value) return false
+  if (hub.value.promptSourceRef) return false
+  const text = resolvedBodyText.value
+  if (!text) return false
+  return text.length <= 90 && !text.includes('\n')
+})
+
+const modalTitle = computed(() => {
+  if (siblingTitleKey.value) {
+    return handleEmbeddedI18n(siblingTitleKey.value, t)
   }
   if (hub.value.promptSourceRef) {
     const name = resolveEntityDisplayName(props.game, dbCards, hub.value.promptSourceRef, t)
     if (name) return name
   }
+  if (promotePromptToTitle.value && resolvedBodyText.value) {
+    return resolvedBodyText.value
+  }
   return t('hud.genericChoice.defaultTitle')
 })
 
 const modalBodyHtml = computed<string | null>(() => {
+  if (promotePromptToTitle.value) return null
   const body = rawPromptLabel.value
   if (!body) return null
   return formatRichLabel(body)

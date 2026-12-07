@@ -1073,6 +1073,60 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'SkillTestFocusModal should display scenario symbol token effects BEFORE drawing any token',
       )
     })
+
+    await t.test('P2 Mulligan renders non-blocking TargetPromptBar with redraw count, and PortraitLabel promotes question to title', async () => {
+      const mulliganGame = makeRichGame({
+        inSetup: true,
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'Label', label: 'doneWithMulligan' },
+              { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'card-guts' }, messages: [{ tag: 'DiscardCard' }] },
+            ],
+          },
+        },
+      })
+      mulliganGame.investigators['inv-1'].discard = [{ id: 'disc-1', cardCode: 'c01036' }]
+
+      const { html, teleportHtml } = await mountAndRender(mulliganGame, PLAYER_1)
+      assert.ok(html.includes('target-prompt-bar'), 'Mulligan should render non-blocking TargetPromptBar')
+      assert.ok(html.includes('멀리건 — 다시 뽑을 카드를 손패에서 선택하세요'), 'Mulligan bar should show contextual header')
+      assert.equal(
+        html.includes('다시 뽑을 카드 1장'),
+        false,
+        'Pre-existing discard pile cards must NOT be miscounted as mulligan redraws on entry',
+      )
+      assert.equal(teleportHtml.includes('gc-backdrop'), false, 'Mulligan must NOT open blocking GenericChoiceModal backdrop')
+
+      const leadGame = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'QuestionLabel',
+            label: '대표 조사자를 선택하세요',
+            cards: [],
+            question: {
+              tag: 'ChooseOne',
+              choices: [
+                { tag: 'PortraitLabel', investigatorId: 'inv-1' },
+                { tag: 'PortraitLabel', investigatorId: 'inv-2' },
+              ],
+            },
+          },
+        },
+      })
+      const leadRes = await mountAndRender(leadGame, PLAYER_1)
+      assert.ok(
+        leadRes.teleportHtml.includes('gc-title') &&
+          leadRes.teleportHtml.includes('>대표 조사자를 선택하세요</h2>'),
+        'GenericChoiceModal should promote prompt label directly into the modal heading',
+      )
+      assert.equal(
+        leadRes.teleportHtml.includes('gc-prompt-body'),
+        false,
+        'GenericChoiceModal should not duplicate promoted heading in gc-prompt-body',
+      )
+    })
   } finally {
     await server.close()
   }

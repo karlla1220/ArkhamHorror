@@ -233,6 +233,11 @@ const requiresModal = computed(() => {
   if (isGenericChoiceModalQuestion(props.game, props.playerId)) {
     return false
   }
+  // Non-blocking target prompts (including Mulligan and investigator target selection)
+  // are owned by TargetPromptBar; keep ChoiceModal closed to prevent backdrop overlap.
+  if (isTargetPromptHandledByHud(props.game, props.playerId)) {
+    return false
+  }
   if (props.noStory && question.value?.tag === QuestionType.READ) {
     return false
   }
