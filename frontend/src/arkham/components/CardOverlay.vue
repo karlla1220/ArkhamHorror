@@ -1810,6 +1810,16 @@ watchEffect(() => {
   margin: 0 8px;
 }
 
+/* Japanese card text sets the English term as ruby over the translated one.
+   Centre a short term under a long reading instead of spreading its letters. */
+.card-data-body .card-text :deep(ruby) {
+  ruby-align: center;
+}
+
+.card-data-body .card-text :deep(rt) {
+  font-size: 0.6em;
+}
+
 .card-data-body .card-flavor {
   font-size: 0.85em;
   font-style: italic;

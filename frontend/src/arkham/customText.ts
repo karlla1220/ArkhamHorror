@@ -25,6 +25,7 @@ export const TEXT_LANGUAGES: [string, string][] = [
   ['es', 'Español/Spanish'],
   ['fr', 'Français/French'],
   ['it', 'Italiano/Italian'],
+  ['ja', '日本語/Japanese'],
   ['ko', '한국어/Korean'],
   ['pl', 'Polski/Polish'],
   ['po', 'Português/Portuguese'],

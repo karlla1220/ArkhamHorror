@@ -160,6 +160,7 @@ const updateLanguage = async (a: Event) => {
             <option value="es">Español/Spanish</option>
             <option value="fr">Français/French</option>
             <option value="it">Italiano/Italian</option>
+            <option value="ja">日本語/Japanese</option>
             <option value="ko">한국어/Korean</option>
             <option value="pl">Polski/Polish</option>
             <option value="po">Português/Portuguese</option>
