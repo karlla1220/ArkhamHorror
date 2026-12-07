@@ -64,6 +64,7 @@ export type Done = {
 export type Label = {
   tag: MessageType.LABEL
   label: string
+  messages?: unknown[]
 }
 
 export type CostLabel = {
@@ -95,6 +96,7 @@ export type TooltipLabel = {
   tag: MessageType.TOOLTIP_LABEL
   label: string
   tooltip: string
+  messages?: unknown[]
 }
 
 export type SkillLabel = {
@@ -446,7 +448,8 @@ export const doneDecoder = JsonDecoder.object<Done>(
 export const labelDecoder = JsonDecoder.object<Label>(
   {
     tag: JsonDecoder.literal(MessageType.LABEL),
-    label: JsonDecoder.string()
+    label: JsonDecoder.string(),
+    messages: v2Optional(JsonDecoder.array(JsonDecoder.succeed(), 'unknown[]')),
   }, 'Label')
 
 export const costLabelDecoder = JsonDecoder.object<CostLabel>(
@@ -484,6 +487,7 @@ export const tooltipLabelDecoder = JsonDecoder.object<TooltipLabel>(
     tag: JsonDecoder.literal(MessageType.TOOLTIP_LABEL),
     label: JsonDecoder.string(),
     tooltip: JsonDecoder.string(),
+    messages: v2Optional(JsonDecoder.array(JsonDecoder.succeed(), 'unknown[]')),
   }, 'TooltipLabel')
 
 export const skillLabelDecoder = JsonDecoder.object<SkillLabel>(

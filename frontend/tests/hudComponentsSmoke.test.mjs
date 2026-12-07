@@ -391,6 +391,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { default: DamageSoakModal },
       { default: GenericChoiceModal },
       { default: AgendaActAdvanceSpotlight },
+      { default: HudToastBanner },
+      { showHudToast, clearAllHudToasts },
       { default: ActionCommandDock },
       { default: ActionPickerModal },
       { default: PhaseAndReactionDock },
@@ -409,6 +411,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/components/DamageSoakModal.vue'),
       server.ssrLoadModule('/src/arkham/components/GenericChoiceModal.vue'),
       server.ssrLoadModule('/src/arkham/components/AgendaActAdvanceSpotlight.vue'),
+      server.ssrLoadModule('/src/arkham/components/HudToastBanner.vue'),
+      server.ssrLoadModule('/src/arkham/composables/useHudToast.ts'),
       server.ssrLoadModule('/src/arkham/components/ActionCommandDock.vue'),
       server.ssrLoadModule('/src/arkham/components/ActionPickerModal.vue'),
       server.ssrLoadModule('/src/arkham/components/PhaseAndReactionDock.vue'),
@@ -474,6 +478,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               h(FocusSurfaceBoundary, { name: 'AgendaActAdvanceSpotlight', resetKey: game.scenarioSteps }, () =>
                 h(AgendaActAdvanceSpotlight, { game, playerId }),
               ),
+              h(HudToastBanner),
               h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
                 h(TargetPromptBar, { game, playerId }),
               ),
@@ -1412,6 +1417,106 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         false,
         'AgendaActAdvanceSpotlight must stay hidden while uiLock is active',
       )
+    })
+
+    await t.test('SkillTestFocusModal renders localized ST.7 result-order panel with auto-apply guidance and HudToastBanner persists feedback', async () => {
+      clearAllHudToasts()
+      const orderGame = makeRichGame({
+        skillTest: makeSkillTest({
+          id: 'st-order-ui',
+          investigator: 'inv-1',
+          skills: ['SkillCombat'],
+          step: 'ApplySkillTestResultsStep',
+          modifiedSkillValue: 6,
+          modifiedDifficulty: 0,
+          target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
+        }),
+        skillTestResults: {
+          skillTestResultsSkillValue: 6,
+          skillTestResultsIconValue: 0,
+          skillTestResultsChaosTokensValue: 0,
+          skillTestResultsDifficulty: 0,
+          skillTestResultsResultModifiers: 0,
+          skillTestResultsSuccess: true,
+        },
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'Label',
+                label: 'Damage Ravenous Ghoul',
+                messages: [
+                  { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
+                  { tag: 'SkillTestResultOptions', contents: [] },
+                ],
+              },
+              {
+                tag: 'Label',
+                label: '$name __name=s:"01091" name=s:"Overpower"',
+                messages: [
+                  { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
+                  { tag: 'SkillTestResultOptions', contents: [] },
+                ],
+              },
+            ],
+          },
+        },
+      })
+      orderGame.enemies['enemy-ghoul'] = {
+        id: 'enemy-ghoul',
+        cardCode: 'c01161',
+        cardId: 'card-ghoul',
+        placement: { tag: 'InThreatArea', contents: 'inv-1' },
+        exhausted: false,
+        tokens: {},
+        engagedInvestigators: ['inv-1'],
+        modifiedFight: 3,
+        modifiedHealth: 3,
+        modifiedEvade: 3,
+        healthDamage: 1,
+        sanityDamage: 1,
+        assignedDamage: 0,
+      }
+
+      const { teleportHtml } = await mountAndRender(orderGame, PLAYER_1)
+      assert.ok(
+        teleportHtml.includes('st-result-order-box'),
+        'SkillTestFocusModal should render dedicated ST.7 result ordering box',
+      )
+      assert.ok(
+        teleportHtml.includes('테스트 결과 적용 순서 선택') && teleportHtml.includes('총 2개 모두 적용'),
+        'Ordering box should clearly state that all effects will apply in chosen order',
+      )
+      assert.ok(
+        teleportHtml.includes('남은 1개 효과는 이어서 자동 적용됩니다'),
+        'Ordering box should explain that the final remaining effect resolves automatically',
+      )
+      assert.ok(
+        teleportHtml.includes('카드 1장 뽑기'),
+        'Committed skill card option should surface its concrete effect subtitle (Draw 1 card)',
+      )
+      assert.equal(
+        teleportHtml.includes('st-embedded-question'),
+        false,
+        'Raw Question choices must be suppressed while dedicated ST.7 result-order box owns them',
+      )
+
+      // Post-resolution toast must render via HudToastBanner even when SkillTestFocusModal is closed
+      showHudToast({
+        title: '테스트 결과 순서 확정 · 모두 적용',
+        detail: '제압 → 게걸스러운 구울에게 피해 적용 (자동 이어짐)',
+        tone: 'success',
+        durationMs: 0,
+      })
+      const postTestGame = makeRichGame({ skillTest: null, skillTestResults: null })
+      const afterClose = await mountAndRender(postTestGame, PLAYER_1)
+      assert.ok(
+        afterClose.teleportHtml.includes('hud-toast-stack') &&
+          afterClose.teleportHtml.includes('테스트 결과 순서 확정 · 모두 적용'),
+        'HudToastBanner should remain visible after SkillTestFocusModal unmounts',
+      )
+      clearAllHudToasts()
     })
   } finally {
     await server.close()

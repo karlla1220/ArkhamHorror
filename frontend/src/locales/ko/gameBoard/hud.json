@@ -125,7 +125,40 @@
     "discardPromptWithSource": "{source} — 버릴 카드를 선택하세요",
     "targetPromptWithSource": "{source} — 대상을 선택하세요",
     "waitingForTeammate": "다른 조사자의 결정을 기다리는 중입니다",
-    "canceledTokens": "취소된 토큰"
+    "canceledTokens": "취소된 토큰",
+    "resultOrderTitle": "테스트 결과 적용 순서 선택",
+    "resultOrderCountBadge": "총 {count}개 모두 적용",
+    "resultOrderHintTwo": "먼저 적용할 효과를 고르세요. 남은 1개 효과는 이어서 자동 적용됩니다.",
+    "resultOrderHintMany": "먼저 적용할 효과를 고르세요. 모든 효과가 순서대로 적용되며 마지막 1개는 자동 적용됩니다.",
+    "resultOrderApplyFirst": "먼저 적용",
+    "resultOrderResolvedTitle": "테스트 결과 순서 확정 · 모두 적용",
+    "resultOrderResolvedDetail": "{first} → {second} (자동 이어짐)",
+    "resultOrderStepTitle": "1단계 적용 — 남은 {remaining}개 순서 선택",
+    "resultOrderStepDetail": "{first} 먼저 적용",
+    "damageEnemyLabel": "{name}에게 피해 적용",
+    "evadeEnemyLabel": "{name} 회피 적용",
+    "resultOrderKind": {
+      "fight": "공격 결과",
+      "evade": "회피 결과",
+      "investigate": "조사 결과",
+      "card": "카드 효과",
+      "token": "혼돈 토큰",
+      "effect": "결과 효과"
+    },
+    "resultOrderSub": {
+      "fightDamage": "전투 성공 피해 적용",
+      "evadeEnemy": "회피 성공 (적 소진 · 교전 해제)",
+      "investigateClue": "조사 성공 단서 발견",
+      "drawCards": "카드 {count}장 뽑기",
+      "discoverClues": "단서 발견",
+      "dealDamage": "추가 피해 적용",
+      "gainResources": "자원 획득",
+      "heal": "피해 · 공포 회복",
+      "move": "이동 효과",
+      "exhaust": "소진 효과",
+      "returnToHand": "손으로 되돌리기",
+      "assignDamage": "피해 · 공포 배정"
+    }
   },
   "investigatorHud": {
     "ariaLabel": "조사자 상태 HUD",

@@ -120,6 +120,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
   const {
     buildScenarioSymbolTokenReference,
     findAgendaActAdvance,
+    findSkillTestResultOrder,
     interpretGameChoices,
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
@@ -943,5 +944,91 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(agendaAdv.kind, 'agenda')
     assert.equal(agendaAdv.stepLabel, '1b')
     assert.equal(agendaAdv.artId, '01105b')
+
+    // 5. findSkillTestResultOrder detects ST.7 simultaneous Fight damage + Overpower draw ordering
+    const stOrderDb = {
+      getDbCard(code) {
+        if (code === '01161') return { code: '01161', name: '게걸스러운 구울', real_name: 'Ravenous Ghoul' }
+        if (code === '01091') {
+          return {
+            code: '01091',
+            name: '제압',
+            real_name: 'Overpower',
+            text: '이 능력 테스트에 성공하면, 카드를 1장 뽑습니다.',
+          }
+        }
+        return undefined
+      },
+      dbCardsByRealName: new Map([
+        ['Ravenous Ghoul', { code: '01161', name: '게걸스러운 구울', real_name: 'Ravenous Ghoul' }],
+      ]),
+    }
+    const stOrderT = (key, params) => {
+      if (key === 'hud.skillTest.damageEnemyLabel') return `${params.name}에게 피해 적용`
+      if (key === 'hud.skillTest.resultOrderSub.drawCards') return `카드 ${params.count}장 뽑기`
+      if (key === 'name') return params?.name ?? key
+      return key
+    }
+    const stOrderGame = makeBaseGame({
+      enemies: {
+        'enemy-ghoul': {
+          id: 'enemy-ghoul',
+          cardCode: 'c01161',
+          cardId: 'card-ghoul',
+          placement: { tag: 'InThreatArea', contents: 'inv-1' },
+        },
+      },
+      skillTest: {
+        id: 'st-order',
+        investigator: 'inv-1',
+        step: 'ApplySkillTestResultsStep',
+        action: 'Fight',
+        target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
+        committedCards: [],
+      },
+      skillTestResults: {
+        skillTestResultsSkillValue: 6,
+        skillTestResultsIconValue: 0,
+        skillTestResultsChaosTokensValue: 0,
+        skillTestResultsDifficulty: 0,
+        skillTestResultsResultModifiers: 0,
+        skillTestResultsSuccess: true,
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            {
+              tag: 'Label',
+              label: 'Damage Ravenous Ghoul',
+              messages: [
+                { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
+                { tag: 'SkillTestResultOptions', contents: [] },
+              ],
+            },
+            {
+              tag: 'Label',
+              label: '$name __name=s:"01091" name=s:"Overpower"',
+              messages: [
+                { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
+                { tag: 'SkillTestResultOptions', contents: [] },
+              ],
+            },
+          ],
+        },
+      },
+    })
+    const stOrderHub = interpretGameChoices(stOrderGame, PLAYER_1)
+    const stOrder = findSkillTestResultOrder(stOrderGame, PLAYER_1, stOrderHub, stOrderDb, stOrderT)
+    assert.ok(stOrder, 'findSkillTestResultOrder should detect ST.7 simultaneous result options')
+    assert.equal(stOrder.totalCount, 2)
+    assert.equal(stOrder.autoResolvesLast, true)
+    assert.equal(stOrder.items[0].title, '게걸스러운 구울에게 피해 적용')
+    assert.equal(stOrder.items[0].kind, 'fight')
+    assert.equal(stOrder.items[0].overlayImageId, '01161')
+    assert.equal(stOrder.items[1].title, '제압')
+    assert.equal(stOrder.items[1].subtitle, '카드 1장 뽑기')
+    assert.equal(stOrder.items[1].kind, 'card')
+    assert.equal(stOrder.items[1].overlayImageId, '01091')
   })
 })
