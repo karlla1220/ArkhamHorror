@@ -1150,6 +1150,50 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'GenericChoiceModal should not duplicate promoted heading in gc-prompt-body',
       )
     })
+
+    await t.test('InvestigatorHudDock stacks non-slot assets under slots and enables Deck inspection pill without Draw action', async () => {
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [],
+          },
+        },
+      })
+      game.investigators['inv-1'].assets = ['asset-pistol', 'asset-slotless']
+      game.assets['asset-slotless'] = {
+        id: 'asset-slotless',
+        cardCode: 'c01025',
+        cardId: 'card-slotless',
+        owner: 'inv-1',
+        controller: 'inv-1',
+        slots: [],
+        exhausted: false,
+        tokens: { Resource: 2 },
+        health: null,
+        sanity: null,
+        modifiedHealth: null,
+        modifiedSanity: null,
+        assignedHealthDamage: 0,
+        assignedSanityDamage: 0,
+      }
+      game.investigators['inv-1'].deck = [
+        { tag: 'CardContents', id: 'deck-c1', cardCode: 'c01025', facedown: true },
+        { tag: 'CardContents', id: 'deck-c2', cardCode: 'c01006', facedown: true },
+      ]
+      game.investigators['inv-1'].deckSize = 2
+
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.ok(html.includes('hud-slotless-list'), 'Non-slot assets should render stacked vertically below equipment slots')
+      assert.ok(html.includes('hud-slotless-row'), 'Each non-slot asset should render as a stacked row')
+      assert.ok(html.includes('data-image-id="01025"'), 'Non-slot asset row should wire CardOverlay data-image-id')
+      assert.ok(html.includes('남은 덱 카드 (순서 무관)'), 'Deck button should expose deck list inspection title')
+      assert.equal(
+        html.includes('hud-pile-btn--actionable'),
+        false,
+        'Deck button should not act as a Draw trigger button',
+      )
+    })
   } finally {
     await server.close()
   }

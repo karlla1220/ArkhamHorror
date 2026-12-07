@@ -150,9 +150,10 @@ const deckLabel = computed(() => {
   }
 })
 const deckCaption = computed(() => {
-  if (deckLabel.value) return null
-  const key = `gameUi.scenarioDeck.${props.deck[0]}`
-  return te(key) ? t(key) : null
+  const fullKey = `gameUi.scenarioDeck.${props.deck[0]}`
+  if (te(fullKey)) return t(fullKey)
+  if (deckLabel.value && te(deckLabel.value)) return t(deckLabel.value)
+  return props.deck[0].replace(/([a-z])([A-Z])/g, '$1 $2')
 })
 </script>
 
@@ -175,7 +176,6 @@ const deckCaption = computed(() => {
           :class="{ 'can-interact': deckAction !== -1 }"
           @click="choose(deckAction)"
         />
-        <span v-if="deckLabel" class="deck-label">{{ $t(deckLabel) }}</span>
         <span class="deck-size" :class="{ 'abyss-deck-size': deck[0] === 'AbyssDeck' }">{{deck[1].length}}</span>
         <img
           v-if="investigatorPortrait"
@@ -183,7 +183,7 @@ const deckCaption = computed(() => {
           :src="investigatorPortrait"
         />
       </div>
-      <span v-if="deckCaption" class="deck-caption">{{ deckCaption }}</span>
+      <span v-if="deckCaption" class="deck-caption" :title="deckCaption">{{ deckCaption }}</span>
       <button v-if="debug.active" class="show-cards-button" @click="showCards">{{ $t('scenarioDeck.showCards') }}</button>
     </div>
   </div>
@@ -274,15 +274,22 @@ const deckCaption = computed(() => {
 }
 
 .deck-caption {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(12, 16, 24, 0.88);
-  border: 1px solid rgba(196, 169, 118, 0.36);
-  color: #efe2c4;
+  max-width: calc(var(--card-width) + 28px);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(12, 16, 24, 0.9);
+  border: 1px solid rgba(196, 169, 118, 0.38);
+  color: #f2e6cb;
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.25;
-  white-space: nowrap;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
