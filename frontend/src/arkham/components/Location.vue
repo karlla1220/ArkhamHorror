@@ -9,7 +9,9 @@ import { imgsrc } from '@/arkham/helpers'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { keyToId } from '@/arkham/types/Key'
 import { useGameChoices, useStickyChoicesSource } from '@/arkham/composables/useGameChoices'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useGameIndexes } from '@/arkham/composables/useGameIndexes'
+import CharacterThreatCluster from '@/arkham/components/CharacterThreatCluster.vue'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
 import DebugLocation from '@/arkham/components/debug/Location.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
@@ -56,6 +58,7 @@ const debugging = ref(false)
 const showAbilities = ref<boolean>(false)
 const abilitiesEl = ref<HTMLElement | null>(null)
 const highlighter = useHighlighter()
+const boardHighlight = useBoardHighlight()
 const { isMobile } = IsMobile()
 const dbCards = useDbCardStore()
 const settings = useSettings()
@@ -573,7 +576,12 @@ const canShowCardsUnderneath = computed(() => {
 })
 const showCardsUnderneath = () => emits('show', cardsUnderneathToShow, 'Cards Underneath', false, debug.active)
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.location.id))
-const highlighted = computed(() => highlighter.highlighted.value === props.location.id || isAttackTarget.value)
+const highlighted = computed(
+  () =>
+    highlighter.highlighted.value === props.location.id ||
+    boardHighlight.isHighlighted(props.location.id) ||
+    isAttackTarget.value,
+)
 
 // Yellow marks the source of a pending question (e.g. an additional move cost).
 // Offered proxied abilities highlight their origin only through button hover.
@@ -637,6 +645,12 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :playerId="playerId"
             :portrait="true"
             :investigator="investigator"
+            @choose="choose"
+          />
+          <CharacterThreatCluster
+            :game="game"
+            :investigatorId="investigator.id"
+            :playerId="playerId"
             @choose="choose"
           />
         </div>
@@ -1110,11 +1124,19 @@ img.card.source-highlight {
 
 .investigator-mini-mover {
   position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 3px;
 }
 
 .location-investigator-column {
   grid-area: investigators;
   justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 
   &:deep(.portrait) {
     height: 25%;
@@ -1125,11 +1147,7 @@ img.card.source-highlight {
     max-width: unset;
   }
 
-  div {
-    margin-top: -100%;
-  }
-
-  div:first-child {
+  :deep(.character-threat-cluster) {
     margin-top: 0;
   }
 }

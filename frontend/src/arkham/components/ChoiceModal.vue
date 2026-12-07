@@ -18,6 +18,7 @@ import { abilityNeedsGhostModal } from '@/arkham/ghostAbility';
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
 import { investigatorPortraitChoices } from '@/arkham/investigatorChoices';
 import { storyCardRead as findStoryCardRead, storyCardChoiceRead as findStoryCardChoiceRead } from '@/arkham/storyCardRead';
+import { isDamageAssignmentQuestion } from '@/arkham/interpreter';
 
 export interface Props {
   game: Game
@@ -219,9 +220,8 @@ const requiresModal = computed(() => {
   if (!question.value) {
     return false
   }
-  // Damage/horror assignment is done by clicking cards; show the pending tokens
-  // on the investigator instead of popping the choice modal.
-  if (damageAssignmentTokens.value) {
+  // Damage/horror assignment is handled by DamageSoakModal; keep ChoiceModal closed using the exact same predicate.
+  if (damageAssignmentTokens.value || isDamageAssignmentQuestion(props.game, props.playerId)) {
     return false
   }
   if (props.noStory && question.value?.tag === QuestionType.READ) {

@@ -1,0 +1,1333 @@
+<script lang="ts" setup>
+import { computed, inject, onBeforeUnmount, ref, watchEffect, type Ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import AbilityButton from '@/arkham/components/AbilityButton.vue'
+import Card from '@/arkham/components/Card.vue'
+import ChaosBagView from '@/arkham/components/ChaosBag.vue'
+import CommittedSkills from '@/arkham/components/CommittedSkills.vue'
+import ModifierChip from '@/arkham/components/ModifierChip.vue'
+import Question from '@/arkham/components/Question.vue'
+import Token from '@/arkham/components/Token.vue'
+import { cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
+import { isCollectionSearch } from '@/arkham/collectionSearch'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useDebug } from '@/arkham/debug'
+import { formatContent, imgsrc } from '@/arkham/helpers'
+import {
+  formatChoiceTitle,
+  resolveEntityOverlayImageId,
+  resolveEntityThumbnailUrl,
+} from '@/arkham/interpreter/choiceDisplay'
+import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import { describeModifier } from '@/arkham/modifierDisplay'
+import * as Cards from '@/arkham/types/Card'
+import type { ChaosBag } from '@/arkham/types/ChaosBag'
+import { chaosTokenImage, customTokenKey, type TokenFace } from '@/arkham/types/ChaosToken'
+import type { Enemy } from '@/arkham/types/Enemy'
+import * as ArkhamGame from '@/arkham/types/Game'
+import type { Game } from '@/arkham/types/Game'
+import {
+  MessageType,
+  type AbilityLabel,
+  type AbilityMessage,
+  type Message,
+  type StartSkillTestButton,
+} from '@/arkham/types/Message'
+import { cannotCommitCardsToWords, type Modifier } from '@/arkham/types/Modifier'
+import { chaosTokenEffectKey, symbolChaosTokenFaces } from '@/arkham/types/Scenario'
+import {
+  chaosTokenEffectParts,
+  type ChaosTokenFaceEffect,
+  type SkillTest,
+} from '@/arkham/types/SkillTest'
+import { useDbCardStore } from '@/stores/dbCards'
+
+const props = defineProps<{
+  game: Game
+  skillTest: SkillTest
+  chaosBag: ChaosBag
+  playerId: string
+}>()
+
+const emit = defineEmits<{
+  choose: [index: number]
+}>()
+
+const { t } = useI18n()
+const debug = useDebug()
+const dbCards = useDbCardStore()
+const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub(
+  () => props.game,
+  () => props.playerId,
+)
+
+const solo = inject<Ref<boolean>>('solo')
+const switchInvestigator = inject<((playerId: string) => void)>('switchInvestigator')
+
+const minimized = ref(false)
+const showSteps = ref(false)
+
+const normalizeSkill = (skill: string) => {
+  switch (skill) {
+    case 'SkillWillpower':
+      return 'willpower'
+    case 'SkillIntellect':
+      return 'intellect'
+    case 'SkillCombat':
+      return 'combat'
+    case 'SkillAgility':
+      return 'agility'
+    default:
+      return skill
+  }
+}
+
+const skillNameLabel = (skill: string): string => {
+  const keyMap: Record<string, string> = {
+    willpower: 'label.skill.SkillWillpower',
+    intellect: 'label.skill.SkillIntellect',
+    combat: 'label.skill.SkillCombat',
+    agility: 'label.skill.SkillAgility',
+  }
+  return keyMap[skill] ? t(keyMap[skill]) : skill
+}
+
+const skills = computed(() => props.skillTest.skills.map(normalizeSkill))
+const skillTestResults = computed(() => props.game.skillTestResults)
+const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
+const collectionSearch = computed(() => isCollectionSearch(props.game, props.playerId))
+
+const testedInvestigator = computed(() => props.game.investigators[props.skillTest.investigator] ?? null)
+const testedInvestigatorName = computed(() =>
+  testedInvestigator.value?.name?.title
+    ? localizedInvestigatorName(testedInvestigator.value.name.title)
+    : '',
+)
+
+const isSupportingOther = computed(() => {
+  const activeInv = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
+  return Boolean(activeInv && activeInv.id !== props.skillTest.investigator)
+})
+
+const testTitle = computed(() => {
+  if (isSupportingOther.value) {
+    return t('hud.skillTest.supportTitle')
+  }
+  const skillNames = skills.value.map(skillNameLabel).join(' / ')
+  if (skillNames) {
+    return t('hud.skillTest.testTitle', { skills: skillNames })
+  }
+  return t('skillTestTitle')
+})
+
+const investigatorPortrait = computed(() => {
+  const choice = choices.value.find(
+    (c): c is StartSkillTestButton => c.tag === MessageType.START_SKILL_TEST_BUTTON,
+  )
+  const invId = choice ? choice.investigatorId : props.skillTest.investigator
+  const player = props.game.investigators[invId]
+  if (!player) return null
+  const code =
+    player.form?.tag === 'YithianForm' ||
+    player.form?.tag === 'HomunculusForm' ||
+    player.form?.tag === 'ShatteredForm'
+      ? invId
+      : player.cardCode
+  return portraitImage(code)
+})
+
+// Co-located teammate switchers (Solo / multi-hand support commits).
+// Only show seats that actually have pending choices/questions in this test window.
+const supportSwitchSeats = computed(() => {
+  if (!solo?.value || !switchInvestigator) return []
+  return Object.values(props.game.investigators)
+    .filter(
+      (inv) =>
+        inv.playerId !== props.playerId &&
+        !inv.eliminated &&
+        inv.playerId in props.game.question &&
+        ArkhamGame.choices(props.game, inv.playerId).length > 0,
+    )
+    .map((inv) => ({
+      playerId: inv.playerId,
+      id: inv.id,
+      name: localizedInvestigatorName(inv.name.title),
+      portrait: portraitImage(inv.cardCode),
+      hasQuestion: true,
+    }))
+})
+
+const applyResultsAction = computed(() =>
+  choices.value.findIndex((c) => c.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON),
+)
+const startSkillTestAction = computed(() =>
+  choices.value.findIndex((c) => c.tag === MessageType.START_SKILL_TEST_BUTTON),
+)
+
+// Only true skill-test commit choices (Fast card plays are handled in PhaseAndReactionDock).
+const committableHandChoices = computed(() => hub.value.skillTestCommitChoices)
+const committedCards = computed(() => props.skillTest.committedCards)
+
+const committedCardIdSet = computed(() => {
+  const ids = new Set<string>()
+  for (const c of committedCards.value) {
+    ids.add(Cards.toCardContents(c).id)
+  }
+  return ids
+})
+
+function isUncommitChoice(item: (typeof committableHandChoices.value)[number]): boolean {
+  if (
+    item.message.tag === 'TargetLabel' &&
+    Array.isArray(item.message.messages) &&
+    item.message.messages.some(
+      (m) => typeof m === 'object' && m !== null && (m as { tag?: unknown }).tag === 'SkillTestUncommitCard',
+    )
+  ) {
+    return true
+  }
+  const refId = item.targetRef?.cardId ?? item.targetRef?.id ?? null
+  return Boolean(refId && committedCardIdSet.value.has(refId))
+}
+
+const uncommitChoices = computed(() => committableHandChoices.value.filter(isUncommitChoice))
+const availableCommitChoices = computed(() =>
+  committableHandChoices.value.filter((item) => !isUncommitChoice(item)),
+)
+
+// Single Focus Surface rule: hide SkillTest modal while DamageSoakModal or a dedicated screen owns focus.
+const modalVisible = computed(
+  () =>
+    hub.value.activeFocusSurface !== 'damageAssignment' &&
+    hub.value.activeFocusSurface !== 'dedicatedScreen',
+)
+
+function choose(idx: number) {
+  emit('choose', idx)
+}
+
+function switchToSeat(seatPlayerId: string) {
+  if (switchInvestigator) switchInvestigator(seatPlayerId)
+}
+
+// Target / source card resolution (mirrors SkillTest.vue including Swarm & DeckCardEnemy)
+const concealedTarget = computed(() => {
+  const contents = props.skillTest.target?.contents
+  if (typeof contents !== 'string') return null
+  return props.game.concealed[contents] ?? null
+})
+
+const isConcealed = computed(() => {
+  if (concealedTarget.value) return true
+  return (
+    props.skillTest.source.tag === 'AbilitySource' &&
+    props.skillTest.source.contents[0].tag === 'ConcealedCardSource'
+  )
+})
+
+const targetCardId = computed(
+  () => props.skillTest.targetCard ?? (isConcealed.value ? null : props.skillTest.sourceCard),
+)
+const targetCard = computed(() => (targetCardId.value ? props.game.cards[targetCardId.value] : null))
+
+const cardIsRevealed = (cardId: string | null | undefined) => {
+  if (!cardId) return true
+  const location = Object.values(props.game.locations).find((c) => c.cardId === cardId)
+  return location?.revealed ?? true
+}
+const targetCardRevealed = computed(() => cardIsRevealed(targetCardId.value))
+
+type SwarmEnemy = Omit<Enemy, 'placement'> & {
+  placement: { tag: 'AsSwarm'; swarmHost: string; swarmCard: Cards.Card }
+}
+const swarmEnemy = computed<SwarmEnemy | null>(() => {
+  const enemy = Object.values(props.game.enemies).find((e): e is SwarmEnemy => {
+    if (e.placement.tag !== 'AsSwarm') return false
+    return Cards.toCardContents(e.placement.swarmCard).id === props.skillTest.targetCard
+  })
+  return enemy ? { ...enemy } : null
+})
+const swarmHost = computed(() => {
+  if (!swarmEnemy.value) return null
+  const host = props.game.enemies[swarmEnemy.value.placement.swarmHost]
+  return host ? props.game.cards[host.cardId] : null
+})
+
+const deckCardEnemy = computed(() => {
+  if (!targetCardId.value || swarmEnemy.value) return null
+  const physical = targetCard.value
+  if (!physical || physical.tag !== 'PlayerCard') return null
+  const code = Cards.toCardContents(physical).cardCode
+  return (
+    Object.values(props.game.enemies).find(
+      (e) => e.cardId === targetCardId.value && e.cardCode !== code,
+    ) ?? null
+  )
+})
+
+const deckCardEnemyCard = computed<Cards.Card | null>(() => {
+  const enemy = deckCardEnemy.value
+  if (!enemy || !targetCard.value) return null
+  return {
+    tag: 'EncounterCard',
+    contents: { ...Cards.toCardContents(targetCard.value), cardCode: enemy.cardCode },
+  }
+})
+
+const sourceCard = computed(() => {
+  if (!props.skillTest.sourceCard) return null
+  if (props.skillTest.sourceCard === props.skillTest.targetCard) return null
+  const card = props.game.cards[props.skillTest.sourceCard]
+  if (targetCard.value === card) return null
+  return card
+})
+const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceCard))
+
+const skillValue = computed(() => {
+  const result = skillTestResults.value
+  const cap = (a: number) => Math.max(0, a)
+  if (result !== null) {
+    const {
+      skillTestResultsSkillValue,
+      skillTestResultsIconValue,
+      skillTestResultsChaosTokensValue,
+    } = result
+    return cap(
+      skillTestResultsSkillValue + skillTestResultsIconValue + skillTestResultsChaosTokensValue,
+    )
+  }
+  return cap(props.skillTest.modifiedSkillValue)
+})
+
+const testResult = computed(() => {
+  const result = skillTestResults.value
+  if (result !== null) {
+    const forced = props.skillTest.resultForced ? props.skillTest.result?.contents?.[1] : undefined
+    if (forced !== undefined) return forced
+    return skillValue.value - result.skillTestResultsDifficulty
+  }
+  return null
+})
+
+const resultMargin = computed(() => {
+  if (!skillTestResults.value || testResult.value === null) return 0
+  const mod = skillTestResults.value.skillTestResultsResultModifiers || 0
+  return skillTestResults.value.skillTestResultsSuccess
+    ? testResult.value + mod
+    : Math.abs(testResult.value - mod)
+})
+
+const focusedChaosTokens = computed(() => {
+  const skillTestTokenIds = new Set(props.game.skillTestChaosTokens.map((tk) => tk.id))
+  return props.game.focusedChaosTokens.filter((tk) => !skillTestTokenIds.has(tk.id))
+})
+
+const tokenEffects = computed(() => {
+  const scenario = props.game.scenario
+  const tokens =
+    props.skillTest.resolvedChaosTokens.length > 0
+      ? props.skillTest.resolvedChaosTokens
+      : props.skillTest.revealedChaosTokens
+  const skillTestTokens = new Map(props.game.skillTestChaosTokens.map((tk) => [tk.id, tk]))
+  const faces = tokens.flatMap((token) => {
+    const displayed = skillTestTokens.get(token.id) ?? token
+    return displayed.modifiedFaces?.length ? displayed.modifiedFaces : [token.face]
+  })
+  const cardEffects = new Map<TokenFace, ChaosTokenFaceEffect[]>()
+  for (const entry of props.skillTest.valueBreakdown?.tokens ?? []) {
+    if (entry.effects.length > 0) cardEffects.set(entry.face, entry.effects)
+  }
+  const effectFaces = [
+    ...(symbolChaosTokenFaces as readonly TokenFace[]).filter((f) => faces.includes(f)),
+    ...new Set(faces.filter((f) => customTokenKey(f) !== null)),
+  ]
+  for (const face of new Set(faces)) {
+    if (!effectFaces.includes(face) && cardEffects.has(face)) effectFaces.push(face)
+  }
+  return effectFaces.flatMap((face) => {
+    const key = scenario ? chaosTokenEffectKey(scenario, face) : null
+    const text = key ? t(key) : null
+    const html = text && text !== key ? formatContent(text) : null
+    const cards = (cardEffects.get(face) ?? []).map((effect) => {
+      const { value, text: effText } = chaosTokenEffectParts(effect, t)
+      return {
+        name: effect.name,
+        value,
+        text: effText === null ? null : formatContent(effText),
+        applied: effect.applied,
+      }
+    })
+    if (!html && cards.length === 0) return []
+    return [{ face, image: chaosTokenImage(face), html, cards }]
+  })
+})
+
+// Modifiers
+const shouldRender = (mod: Modifier) => {
+  const { type } = mod
+  if (!('tag' in type)) return false
+  if (
+    [
+      'DiscoveredClues',
+      'CancelEffects',
+      'DamageDealt',
+      'AnySkillValue',
+      'SkillModifier',
+      'AddSkillValue',
+      'RevealAnotherChaosToken',
+      'DoubleSuccess',
+      'DoubleDifficulty',
+      'AutomaticallyFailIfSucceedByAtLeast',
+    ].includes(type.tag)
+  ) {
+    return true
+  }
+  if (type.tag === 'ActionSkillModifier') return type.action === props.skillTest.action
+  if (type.tag === 'CannotCommitCards') {
+    return props.playerId === props.game.investigators[props.skillTest.investigator]?.playerId
+  }
+  if (
+    type.tag === 'OtherModifier' &&
+    (type.contents === 'MayIgnoreLocationEffectsAndKeywords' ||
+      type.contents === 'SkillIconsSubtract')
+  ) {
+    return true
+  }
+  return false
+}
+
+const yourModifiers = computed(() => {
+  const inv = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
+  if (!inv || inv.id === props.skillTest.investigator) return []
+  return (inv.modifiers ?? []).filter((m) => m.type.tag === 'CannotCommitCards')
+})
+
+const modifiers = computed(() => [
+  ...(props.game.investigators[props.skillTest.investigator]?.modifiers ?? []).filter(shouldRender),
+  ...yourModifiers.value,
+  ...(props.skillTest.modifiers ?? []).filter(
+    (m) =>
+      !(m.type.tag === 'OtherModifier' && m.type.contents === 'AddChaosTokenValue') &&
+      (m.type.tag !== 'MetaModifier' || m.type.contents === 'ThreeAces1'),
+  ),
+])
+
+function modifierSource(mod: Modifier) {
+  if (mod.card) return cardArt(Cards.toCardContents(mod.card).cardCode)
+  return sourceCardCode(mod.source, props.game)
+}
+
+function isSkillTestAbility(v: Message): v is AbilityLabel {
+  if ('ability' in v && 'source' in v.ability) {
+    const { source } = v.ability
+    if (source.sourceTag === 'ProxySource') return source.source.tag === 'SkillTestSource'
+  }
+  return false
+}
+
+const abilities = computed<AbilityMessage[]>(() =>
+  choices.value.reduce<AbilityMessage[]>(
+    (acc, v, i) => (isSkillTestAbility(v) ? [...acc, { contents: v, displayAsAction: false, index: i }] : acc),
+    [],
+  ),
+)
+
+const createModifier = (
+  target: { tag: string; contents: string },
+  modifier: { tag: string; contents: unknown },
+) => debug.skillTestModifier(props.game.id, props.skillTest.id, target, modifier)
+
+const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
+  const amount = event.shiftKey ? 5 : 1
+  createModifier(
+    { tag: 'InvestigatorTarget', contents: props.skillTest.investigator },
+    { tag: 'AnySkillValue', contents: direction * amount },
+  )
+}
+
+// Placed at bottom of <script setup> after all computed refs (including `abilities`) are initialized.
+watchEffect(() => {
+  if (!modalVisible.value) {
+    registerRenderedIndices('skillTestFocusModal', [])
+    return
+  }
+  const indices: number[] = []
+  if (startSkillTestAction.value !== -1) indices.push(startSkillTestAction.value)
+  if (applyResultsAction.value !== -1) indices.push(applyResultsAction.value)
+  for (const c of committableHandChoices.value) indices.push(c.index)
+  for (const a of abilities.value) indices.push(a.index)
+  registerRenderedIndices('skillTestFocusModal', indices)
+})
+
+onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
+</script>
+
+<template>
+  <Teleport to="body">
+    <template v-if="modalVisible">
+      <!-- Minimized floating pill so user can peek at the board -->
+      <div v-if="minimized" class="skill-test-minimized-pill" data-game-actionable="true">
+        <span class="pill-title">{{ testTitle }} ({{ skillValue }} vs {{ skillTest.modifiedDifficulty }})</span>
+        <button type="button" class="pill-restore-btn" @click="minimized = false">
+          {{ t('hud.skillTest.expand') }}
+        </button>
+      </div>
+
+      <div v-else class="skill-test-focus-wrapper">
+        <div class="skill-test-stage" data-game-actionable="true">
+      <!-- Left: Target / Cause Card -->
+      <div
+        v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard"
+        class="st-card-pane"
+      >
+        <div v-if="swarmEnemy || deckCardEnemy" class="st-target-card st-target-card--swarm">
+          <img :src="imgsrc('backs/back_player.jpg')" class="card" />
+          <Card
+            v-if="swarmHost ?? deckCardEnemyCard"
+            :game="game"
+            :card="(swarmHost ?? deckCardEnemyCard)!"
+            :revealed="true"
+            playerId=""
+          />
+        </div>
+        <Card
+          v-else-if="targetCard"
+          :game="game"
+          :card="targetCard"
+          :revealed="targetCardRevealed"
+          playerId=""
+          class="st-target-card"
+        />
+        <img
+          v-else-if="isConcealed"
+          :src="imgsrc('mini-cards/concealed-card.jpg')"
+          :data-image="imgsrc('mini-cards/concealed-card.jpg')"
+          class="st-target-card st-target-card--concealed"
+        />
+        <div v-if="sourceCard" class="st-source-subcard">
+          <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
+        </div>
+      </div>
+
+      <!-- Right: Parchment Panel -->
+      <div class="st-parchment-pane">
+        <header class="st-header">
+          <div class="st-header-left">
+            <img
+              v-if="investigatorPortrait"
+              :src="investigatorPortrait"
+              alt=""
+              class="st-investigator-portrait"
+            />
+            <div class="st-header-titles">
+              <h2 class="st-title">{{ testTitle }}</h2>
+              <span class="st-subtitle">{{ testedInvestigatorName }}</span>
+            </div>
+          </div>
+
+          <div class="st-header-actions">
+            <button
+              v-for="seat in supportSwitchSeats"
+              :key="seat.playerId"
+              type="button"
+              class="st-switch-btn"
+              :class="{ 'st-switch-btn--active': seat.hasQuestion }"
+              :title="t('hud.skillTest.switchSeat', { name: seat.name })"
+              @click="switchToSeat(seat.playerId)"
+            >
+              <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
+              <span>{{ seat.name }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="st-icon-btn"
+              :title="t('hud.skillTest.showSteps')"
+              @click="showSteps = !showSteps"
+            >
+              ST
+            </button>
+            <button
+              type="button"
+              class="st-icon-btn"
+              :title="t('hud.skillTest.minimize')"
+              @click="minimized = true"
+            >
+              —
+            </button>
+          </div>
+        </header>
+
+        <!-- Optional ST.1~ST.8 bar -->
+        <div v-if="showSteps || debug.active" class="st-steps-bar">
+          <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
+          <span :class="{ active: skillTest.step === 'SkillTestFastWindow1' }">⚡</span>
+          <span :class="{ active: skillTest.step === 'CommitCardsFromHandToSkillTestStep' }">ST.2</span>
+          <span :class="{ active: skillTest.step === 'SkillTestFastWindow2' }">⚡</span>
+          <span :class="{ active: skillTest.step === 'RevealChaosTokenStep' }">ST.3</span>
+          <span :class="{ active: skillTest.step === 'ResolveChaosSymbolEffectsStep' }">ST.4</span>
+          <span :class="{ active: skillTest.step === 'DetermineInvestigatorsModifiedSkillValueStep' }">ST.5</span>
+          <span :class="{ active: skillTest.step === 'DetermineSuccessOrFailureOfSkillTestStep' }">ST.6</span>
+          <span :class="{ active: skillTest.step === 'ApplySkillTestResultsStep' }">ST.7</span>
+          <span :class="{ active: skillTest.step === 'SkillTestEndsStep' }">ST.8</span>
+        </div>
+
+        <!-- Core Comparison: YOUR SKILL vs CHAOS BAG vs DIFFICULTY -->
+        <div class="st-comparison">
+          <div class="st-stat-block">
+            <span class="st-stat-label">
+              {{
+                skillTestResults
+                  ? t('hud.skillTest.finalSkill')
+                  : isSupportingOther
+                    ? t('hud.skillTest.theirSkill')
+                    : t('hud.skillTest.yourSkill')
+              }}
+            </span>
+            <div class="st-stat-value-row">
+              <button
+                v-if="debug.active"
+                type="button"
+                class="debug-stepper-button"
+                @click="adjustDebugSkillValue($event, -1)"
+              >−</button>
+              <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
+              <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
+              <button
+                v-if="debug.active"
+                type="button"
+                class="debug-stepper-button"
+                @click="adjustDebugSkillValue($event, 1)"
+              >+</button>
+            </div>
+          </div>
+
+          <div class="st-chaos-center">
+            <ChaosBagView
+              :game="game"
+              :chaosBag="chaosBag"
+              :skillTest="skillTest"
+              :playerId="playerId"
+              @choose="choose"
+            />
+          </div>
+
+          <div class="st-stat-block">
+            <span class="st-stat-label">{{ t('hud.skillTest.difficulty') }}</span>
+            <div class="st-stat-value-row">
+              <button
+                v-if="debug.active"
+                type="button"
+                class="debug-stepper-button"
+                @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
+              >−</button>
+              <span class="st-stat-number st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</span>
+              <button
+                v-if="debug.active"
+                type="button"
+                class="debug-stepper-button"
+                @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
+              >+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Focused extra chaos tokens -->
+        <div v-if="focusedChaosTokens.length > 0" class="st-focused-tokens">
+          <Token
+            v-for="focusedToken in focusedChaosTokens"
+            :key="focusedToken.id"
+            :token="focusedToken"
+            :playerId="playerId"
+            :game="game"
+            @choose="choose"
+          />
+        </div>
+
+        <!-- Token effect explanations -->
+        <div v-if="tokenEffects.length > 0" class="st-token-effects">
+          <div v-for="effect in tokenEffects" :key="effect.face" class="st-token-effect-row">
+            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+            <div class="st-token-effect-row__body">
+              <div v-if="effect.html" v-html="effect.html" />
+              <div
+                v-for="(c, i) in effect.cards"
+                :key="i"
+                class="st-token-addon"
+              >
+                <strong v-if="c.name">{{ c.name }}:</strong>
+                <span v-if="c.text" v-html="c.text" />
+                <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Result stamp (SUCCESS / FAILURE) -->
+        <div
+          v-if="skillTestResults"
+          class="st-result-stamp"
+          :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
+        >
+          <span class="st-result-stamp__word">
+            {{
+              skillTestResults.skillTestResultsSuccess
+                ? t('hud.skillTest.success')
+                : t('hud.skillTest.failure')
+            }}
+          </span>
+          <span class="st-result-stamp__margin">
+            {{
+              skillTestResults.skillTestResultsSuccess
+                ? t('hud.skillTest.succeededBy', { margin: resultMargin })
+                : t('hud.skillTest.failedBy', { margin: resultMargin })
+            }}
+          </span>
+        </div>
+
+        <!-- Committed Cards -->
+        <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" class="st-committed-box">
+          <div class="st-section-caption">
+            {{
+              skillTest.step === 'CommitCardsFromHandToSkillTestStep'
+                ? t('toBeCommitted')
+                : t('committedCards')
+            }}
+          </div>
+          <CommittedSkills
+            v-if="committedCards.length > 0"
+            :game="game"
+            :cards="committedCards"
+            :playerId="playerId"
+            @choose="choose"
+          />
+          <div v-if="uncommitChoices.length > 0" class="st-uncommit-row">
+            <button
+              v-for="item in uncommitChoices"
+              :key="item.index"
+              type="button"
+              class="st-uncommit-btn"
+              :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
+              data-card-overlay-above="true"
+              @click="choose(item.index)"
+            >
+              <span class="st-uncommit-btn__x">✕</span>
+              <span>{{ t('hud.skillTest.uncommit') }}: {{ formatChoiceTitle(item, game, dbCards, t) }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Committable Hand Cards right inside the modal (excluding already-committed cards) -->
+        <div v-if="availableCommitChoices.length > 0" class="st-commit-hand-box">
+          <div class="st-section-caption">
+            {{ t('hud.skillTest.commitFromHand') }}
+          </div>
+          <div class="st-commit-hand-list">
+            <button
+              v-for="item in availableCommitChoices"
+              :key="item.index"
+              type="button"
+              class="st-commit-card-btn"
+              :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
+              data-card-overlay-above="true"
+              @click="choose(item.index)"
+            >
+              <img
+                v-if="resolveEntityThumbnailUrl(game, item.targetRef)"
+                :src="resolveEntityThumbnailUrl(game, item.targetRef)!"
+                alt=""
+                class="st-commit-card-btn__img"
+                draggable="false"
+              />
+              <span class="st-commit-card-btn__name">
+                {{ formatChoiceTitle(item, game, dbCards, t) }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Modifiers -->
+        <div v-if="modifiers.length > 0" class="st-modifiers-row">
+          <div
+            v-for="(modifier, idx) in modifiers"
+            :key="idx"
+            class="st-modifier-pill"
+            :data-image-id="modifierSource(modifier)"
+            data-card-overlay-above="true"
+          >
+            <span v-if="modifier.type.tag === 'CannotCommitCards'">
+              {{ cannotCommitCardsToWords(modifier.type) }}
+            </span>
+            <ModifierChip v-else :display="describeModifier(modifier)" variant="rail" />
+          </div>
+        </div>
+
+        <!-- Skill test special abilities & embedded Question choices -->
+        <div v-if="abilities.length > 0" class="st-abilities-row">
+          <AbilityButton
+            v-for="ability in abilities"
+            :key="ability.index"
+            :ability="ability.contents"
+            :tooltipIsButtonText="true"
+            :game="game"
+            @click="choose(ability.index)"
+          />
+        </div>
+
+        <div class="st-embedded-question">
+          <Question
+            v-if="!collectionSearch"
+            :game="game"
+            :playerId="playerId"
+            :isSkillTest="true"
+            @choose="choose"
+          />
+        </div>
+
+        <!-- Debug Pass/Fail shortcuts -->
+        <div
+          v-if="debug.active && skillTest.result?.tag === 'Unrun'"
+          class="st-debug-bar"
+        >
+          <button
+            type="button"
+            class="st-debug-btn"
+            @click="debug.send(game.id, { tag: 'SkillTestMessage', contents: { tag: 'PassSkillTest_' } })"
+          >{{ $t('skillTestActions.passSkillTest') }}</button>
+          <button
+            type="button"
+            class="st-debug-btn"
+            @click="debug.send(game.id, { tag: 'SkillTestMessage', contents: { tag: 'FailSkillTest_' } })"
+          >{{ $t('skillTestActions.failSkillTest') }}</button>
+        </div>
+
+        <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
+        <div v-if="startSkillTestAction !== -1 || applyResultsAction !== -1" class="st-footer">
+          <button
+            v-if="startSkillTestAction !== -1"
+            type="button"
+            class="st-primary-btn"
+            @click="choose(startSkillTestAction)"
+          >
+            {{ t('hud.skillTest.drawToken') }}
+          </button>
+          <button
+            v-else-if="applyResultsAction !== -1"
+            type="button"
+            class="st-primary-btn"
+            @click="choose(applyResultsAction)"
+          >
+            {{ t('hud.skillTest.continue') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+    </template>
+  </Teleport>
+</template>
+
+<style scoped src="./debug/stepper.css"></style>
+<style scoped>
+.skill-test-minimized-pill {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(243, 217, 153, 0.75);
+  background: rgba(16, 20, 30, 0.94);
+  color: #f6ead0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.pill-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.pill-restore-btn {
+  padding: 4px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(243, 217, 153, 0.7);
+  background: linear-gradient(180deg, #4b3d24, #2d2415);
+  color: #fff2cc;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.skill-test-focus-wrapper {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 58px 290px 90px 270px;
+}
+
+.skill-test-stage {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 820px;
+  width: 100%;
+  max-height: calc(100vh - 150px);
+}
+
+.st-card-pane {
+  flex: 0 0 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-target-card :deep(.card),
+.st-target-card--concealed {
+  width: 210px !important;
+  height: auto;
+  border-radius: 10px;
+  border: 2px solid rgba(214, 184, 122, 0.72);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+}
+
+.st-source-subcard :deep(.card) {
+  width: 110px !important;
+  border-radius: 6px;
+  border: 1px solid rgba(214, 184, 122, 0.65);
+}
+
+.st-parchment-pane {
+  flex: 1;
+  min-width: 0;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 10px;
+  border: 2px solid rgba(196, 169, 118, 0.8);
+  background: linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%);
+  color: #1f1a14;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+}
+
+.st-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 2px solid rgba(46, 36, 24, 0.35);
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.6), rgba(198, 182, 150, 0.25));
+}
+
+.st-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-investigator-portrait {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid rgba(64, 48, 28, 0.55);
+}
+
+.st-header-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.st-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #19140d;
+}
+
+.st-subtitle {
+  font-size: 0.78rem;
+  font-style: italic;
+  color: #4c4030;
+}
+
+.st-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 16px;
+  border: 1px solid rgba(72, 58, 38, 0.45);
+  background: rgba(255, 251, 240, 0.85);
+  color: #211a12;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-switch-btn--active {
+  border-color: #2c7a5b;
+  box-shadow: 0 0 8px rgba(44, 122, 91, 0.4);
+}
+
+.st-switch-btn__img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.st-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(46, 36, 24, 0.35);
+  background: rgba(255, 250, 238, 0.72);
+  color: #2b2217;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.st-steps-bar {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: rgba(46, 36, 24, 0.48);
+}
+
+.st-steps-bar .active {
+  color: #fff;
+  background: #5c3d1e;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.st-comparison {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 2px;
+}
+
+.st-stat-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.st-stat-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #534634;
+}
+
+.st-stat-value-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-skill-glyph {
+  font-size: 1.3rem;
+}
+
+.st-stat-number {
+  font-family: Georgia, serif;
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.st-stat-number--skill {
+  color: #1d4e34;
+}
+
+.st-stat-number--diff {
+  color: #8b2020;
+}
+
+.st-chaos-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.st-focused-tokens {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.st-token-effects {
+  margin: 0 14px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(46, 36, 24, 0.09);
+  border: 1px solid rgba(46, 36, 24, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.st-token-effect-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.st-token-effect-row__img {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.st-token-addon {
+  margin-top: 2px;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.st-token-addon__val {
+  font-weight: 800;
+}
+
+.st-result-stamp {
+  margin: 2px auto;
+  padding: 6px 22px;
+  border-radius: 6px;
+  border: 3px double currentColor;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  transform: rotate(-1.5deg);
+}
+
+.st-result-stamp--success {
+  color: #1c5c32;
+  background: rgba(34, 128, 66, 0.12);
+}
+
+.st-result-stamp--failure {
+  color: #961e1e;
+  background: rgba(164, 34, 34, 0.12);
+}
+
+.st-result-stamp__word {
+  font-family: Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.st-result-stamp__margin {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.st-committed-box,
+.st-commit-hand-box {
+  margin: 0 14px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 252, 244, 0.52);
+  border: 1px solid rgba(72, 58, 38, 0.25);
+}
+
+.st-section-caption {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #4f4130;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.st-commit-hand-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.st-uncommit-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.st-uncommit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(154, 46, 36, 0.55);
+  background: rgba(168, 48, 38, 0.14);
+  color: #6b1d15;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-uncommit-btn:hover {
+  background: rgba(168, 48, 38, 0.24);
+  border-color: #9e2a20;
+}
+
+.st-uncommit-btn__x {
+  font-size: 0.72rem;
+}
+
+.st-commit-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(92, 70, 36, 0.55);
+  background: rgba(255, 253, 246, 0.92);
+  color: #1f1910;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.st-commit-card-btn:hover {
+  border-color: #2b7a4b;
+  box-shadow: 0 0 10px rgba(43, 122, 75, 0.35);
+  transform: translateY(-1px);
+}
+
+.st-commit-card-btn__img {
+  width: 28px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.st-commit-card-btn__name {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-modifiers-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px;
+}
+
+.st-modifier-pill {
+  font-size: 0.74rem;
+}
+
+.st-abilities-row,
+.st-embedded-question {
+  padding: 0 14px;
+}
+
+.st-debug-bar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.st-debug-btn {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(46, 36, 24, 0.45);
+  background: rgba(40, 34, 28, 0.85);
+  color: #f3e8d2;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.st-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  border-top: 1px solid rgba(46, 36, 24, 0.22);
+}
+
+.st-primary-btn {
+  padding: 9px 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(243, 217, 153, 0.8);
+  background: linear-gradient(180deg, #2d3848, #1b222e);
+  color: #f8edd4;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+  transition: all 0.14s ease;
+}
+
+.st-primary-btn:hover {
+  border-color: #fff0c2;
+  background: linear-gradient(180deg, #3c4b60, #252f40);
+  transform: translateY(-1px);
+}
+
+.st-secondary-btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(46, 36, 24, 0.45);
+  background: rgba(255, 251, 240, 0.75);
+  color: #2b2217;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .skill-test-focus-wrapper {
+    padding: 54px 16px 80px;
+  }
+  .st-card-pane {
+    flex: 0 0 150px;
+  }
+  .st-target-card :deep(.card) {
+    width: 150px !important;
+  }
+}
+</style>

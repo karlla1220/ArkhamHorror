@@ -1,0 +1,995 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import { createServer } from 'vite'
+import { createSSRApp, defineComponent, h, ref } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { createPinia } from 'pinia'
+import { createI18n } from 'vue-i18n'
+
+if (typeof globalThis.localStorage === 'undefined') {
+  const mem = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => {
+      mem.set(k, String(v))
+    },
+    removeItem: (k) => {
+      mem.delete(k)
+    },
+    clear: () => mem.clear(),
+  }
+}
+if (typeof globalThis.sessionStorage === 'undefined') {
+  const mem = new Map()
+  globalThis.sessionStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => {
+      mem.set(k, String(v))
+    },
+    removeItem: (k) => {
+      mem.delete(k)
+    },
+    clear: () => mem.clear(),
+  }
+}
+
+const PLAYER_1 = 'player-1'
+const PLAYER_2 = 'player-2'
+
+function makeRichGame(overrides = {}) {
+  const base = {
+    id: 'game-smoke-1',
+    name: 'Smoke Test Game',
+    phase: 'InvestigationPhase',
+    phaseStep: { tag: 'InvestigationPhaseStep', contents: 'InvestigatorTakesActionStep' },
+    scenarioSteps: 12,
+    activeInvestigatorId: 'inv-1',
+    activePlayerId: PLAYER_1,
+    leadInvestigatorId: 'inv-1',
+    playerOrder: ['inv-1', 'inv-2'],
+    playerCount: 2,
+    inSetup: false,
+    inAction: false,
+    totalDoom: 1,
+    totalClues: 2,
+    focusedCards: [],
+    focusedTarotCards: [],
+    focusedChaosTokens: [],
+    skillTestChaosTokens: [],
+    highlightedCards: [],
+    foundCards: {},
+    modifiers: [],
+    cards: {
+      'card-ghoul': {
+        tag: 'EncounterCard',
+        contents: {
+          id: 'card-ghoul',
+          cardCode: 'c01159',
+          title: 'Ghoul Minion',
+          encounterSet: 'TheGathering',
+        },
+      },
+      'card-mind-over-matter': {
+        tag: 'PlayerCard',
+        contents: {
+          id: 'card-mind-over-matter',
+          cardCode: 'c01036',
+          title: 'Mind over Matter',
+        },
+      },
+      'card-guts': {
+        tag: 'PlayerCard',
+        contents: {
+          id: 'card-guts',
+          cardCode: 'c01089',
+          title: 'Guts',
+        },
+      },
+      'card-pistol': {
+        tag: 'PlayerCard',
+        contents: {
+          id: 'card-pistol',
+          cardCode: 'c01006',
+          title: "Roland's .38 Special",
+        },
+      },
+    },
+    investigators: {
+      'inv-1': {
+        id: 'inv-1',
+        playerId: PLAYER_1,
+        cardId: 'card-inv-1',
+        cardCode: 'c01001',
+        art: 'c01001',
+        class: 'Guardian',
+        form: { tag: 'RegularForm' },
+        name: { title: 'Roland Banks', subtitle: 'The Fed' },
+        location: 'loc-1',
+        remainingActions: 3,
+        actionsTaken: [],
+        resources: 4,
+        clues: 1,
+        damage: 1,
+        horror: 0,
+        assignedHealthDamage: 0,
+        assignedSanityDamage: 0,
+        health: 9,
+        sanity: 5,
+        willpower: 3,
+        intellect: 3,
+        combat: 4,
+        agility: 2,
+        modifiedWillpower: 3,
+        modifiedIntellect: 3,
+        modifiedCombat: 4,
+        modifiedAgility: 2,
+        endedTurn: false,
+        additionalActions: [],
+        cardsUnderneath: [],
+        bondedCards: [],
+        sealedChaosTokens: [],
+        tokens: { Resource: 4, Clue: 1, Damage: 1 },
+        modifiers: [],
+        eliminated: false,
+        defeated: false,
+        resigned: false,
+        hand: [
+          {
+            tag: 'PlayerCard',
+            contents: { id: 'card-guts', cardCode: 'c01089' },
+          },
+          {
+            tag: 'PlayerCard',
+            contents: { id: 'card-mind-over-matter', cardCode: 'c01036' },
+          },
+        ],
+        discard: [],
+        deck: [],
+        assets: ['asset-pistol'],
+        events: [],
+        skills: [],
+        treacheries: [],
+        engagedEnemies: ['enemy-ghoul'],
+        slots: [
+          { tag: 'HandSlot', empty: false, assets: ['asset-pistol'] },
+          { tag: 'HandSlot', empty: true, assets: [] },
+          { tag: 'BodySlot', empty: true, assets: [] },
+        ],
+      },
+      'inv-2': {
+        id: 'inv-2',
+        playerId: PLAYER_2,
+        cardId: 'card-inv-2',
+        cardCode: 'c01002',
+        art: 'c01002',
+        class: 'Seeker',
+        form: { tag: 'RegularForm' },
+        name: { title: 'Daisy Walker', subtitle: 'The Librarian' },
+        location: 'loc-1',
+        remainingActions: 3,
+        actionsTaken: [],
+        resources: 5,
+        clues: 2,
+        damage: 0,
+        horror: 1,
+        assignedHealthDamage: 0,
+        assignedSanityDamage: 0,
+        health: 5,
+        sanity: 9,
+        willpower: 3,
+        intellect: 5,
+        combat: 2,
+        agility: 2,
+        modifiedWillpower: 3,
+        modifiedIntellect: 5,
+        modifiedCombat: 2,
+        modifiedAgility: 2,
+        endedTurn: false,
+        additionalActions: [],
+        cardsUnderneath: [],
+        bondedCards: [],
+        sealedChaosTokens: [],
+        tokens: { Resource: 5, Clue: 2, Horror: 1 },
+        modifiers: [],
+        eliminated: false,
+        defeated: false,
+        resigned: false,
+        hand: [
+          {
+            tag: 'PlayerCard',
+            contents: { id: 'card-mind-over-matter', cardCode: 'c01036' },
+          },
+        ],
+        discard: [],
+        deck: [],
+        assets: [],
+        events: [],
+        skills: [],
+        treacheries: [],
+        engagedEnemies: ['enemy-ghoul'],
+        slots: [
+          { tag: 'HandSlot', empty: true, assets: [] },
+          { tag: 'HandSlot', empty: true, assets: [] },
+        ],
+      },
+    },
+    locations: {
+      'loc-1': {
+        id: 'loc-1',
+        cardId: 'card-loc-1',
+        cardCode: 'c01111',
+        revealed: true,
+        shroud: 2,
+        tokens: { Clue: 2 },
+        modifiers: [],
+      },
+      'loc-2': {
+        id: 'loc-2',
+        cardId: 'card-loc-2',
+        cardCode: 'c01112',
+        revealed: false,
+        shroud: 3,
+        tokens: {},
+        modifiers: [],
+      },
+    },
+    enemies: {
+      'enemy-ghoul': {
+        id: 'enemy-ghoul',
+        cardId: 'card-ghoul',
+        cardCode: 'c01159',
+        placement: { tag: 'InThreatArea', contents: 'inv-1' },
+        engagedInvestigators: ['inv-1'],
+        exhausted: false,
+        damage: 0,
+        assignedDamage: 0,
+        modifiedHealth: 2,
+        modifiedFight: 2,
+        modifiedEvade: 2,
+        health: { tag: 'Static', contents: 2 },
+        fight: { tag: 'Static', contents: 2 },
+        evade: { tag: 'Static', contents: 2 },
+        healthDamage: 1,
+        sanityDamage: 1,
+        tokens: {},
+        modifiers: [],
+        treacheries: [],
+        assets: [],
+        events: [],
+        skills: [],
+        keys: [],
+        sealedChaosTokens: [],
+        asSelfLocation: null,
+      },
+    },
+    assets: {
+      'asset-pistol': {
+        id: 'asset-pistol',
+        cardId: 'card-pistol',
+        cardCode: 'c01006',
+        owner: 'inv-1',
+        controller: 'inv-1',
+        placement: { tag: 'InPlayArea', contents: 'inv-1' },
+        exhausted: false,
+        tokens: { Ammo: 4 },
+        health: null,
+        sanity: null,
+        modifiers: [],
+      },
+    },
+    events: {},
+    skills: {},
+    treacheries: {},
+    acts: {
+      'c01108': {
+        id: 'c01108',
+        deckId: 1,
+        sequence: { number: 1, side: 'A' },
+        tokens: { Clue: 2 },
+        treacheries: [],
+        cardsUnderneath: [],
+        breaches: null,
+        keys: [],
+        modifiers: [],
+      },
+    },
+    agendas: {
+      'c01105': {
+        id: 'c01105',
+        deckId: 1,
+        doom: 1,
+        sequence: { step: 1, side: 'A' },
+        flipped: false,
+        tokens: { Doom: 1 },
+        treacheries: [],
+        modifiers: [],
+        printedDoomThreshold: 3,
+        modifiedDoomThreshold: 3,
+      },
+    },
+    stories: {},
+    keys: {},
+    concealed: {},
+    skillTest: null,
+    skillTestResults: null,
+    question: {},
+    scenario: {
+      id: 'c01104',
+      reference: 'c01104',
+      difficulty: 'Standard',
+      name: { title: 'The Gathering', subtitle: null },
+      hasEncounterDeck: true,
+      encounterDeck: [
+        { id: 'enc-1', cardCode: 'c01159', title: 'Ghoul Minion' },
+        { id: 'enc-2', cardCode: 'c01160', title: 'Rotting Remains' },
+      ],
+      discard: [{ id: 'enc-3', cardCode: 'c01161', title: 'Ancient Evils' }],
+      victoryDisplay: [],
+      agendaStack: { 1: [{ tag: 'EncounterCard', contents: { id: 'ag-2', cardCode: 'c01106' } }] },
+      completedAgendaStack: { 1: [] },
+      actStack: { 1: [{ tag: 'EncounterCard', contents: { id: 'ac-2', cardCode: 'c01109' } }] },
+      completedActStack: { 1: [] },
+      cardsUnderAgendaDeck: [],
+      cardsNextToAgendaDeck: [],
+      cardsUnderActDeck: [],
+      cardsNextToActDeck: [],
+      chaosBag: {
+        chaosTokens: [{ id: 'tok-1', face: 'Zero', cancelled: false, ignored: false }],
+      },
+    },
+  }
+  return { ...base, ...overrides }
+}
+
+function makeSkillTest(overrides = {}) {
+  return {
+    id: 'st-smoke-1',
+    investigator: 'inv-2',
+    action: 'Fight',
+    source: { sourceTag: 'OtherSource', tag: 'EnemySource', contents: 'enemy-ghoul' },
+    sourceCard: 'card-ghoul',
+    target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
+    targetCard: 'card-ghoul',
+    skills: ['SkillCombat'],
+    baseValue: { tag: 'SkillBaseValue' },
+    modifiedDifficulty: 2,
+    modifiedSkillValue: 2,
+    committedCards: [],
+    revealedChaosTokens: [],
+    resolvedChaosTokens: [],
+    setAsideChaosTokens: [],
+    result: { tag: 'Unrun' },
+    resultForced: false,
+    step: 'SkillTestFastWindow1',
+    ...overrides,
+  }
+}
+
+test('HUD & modal components mount and SSR-render without TDZ or runtime errors', async (t) => {
+  const server = await createServer({
+    root: resolve(process.cwd()),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  })
+
+  try {
+      const [
+      { provideActionHub },
+      { provideBoardHighlight },
+      { useDbCardStore },
+      { escapeIconPlaceholders },
+      { iconPlaceholderPattern },
+      { default: SkillTestFocusModal },
+      { default: DamageSoakModal },
+      { default: ActionCommandDock },
+      { default: ActionPickerModal },
+      { default: PhaseAndReactionDock },
+      { default: TargetPromptBar },
+      { default: CharacterThreatCluster },
+      { default: InvestigatorHudDock },
+      { default: ScenarioTopBar },
+      { default: FocusSurfaceBoundary },
+    ] = await Promise.all([
+      server.ssrLoadModule('/src/arkham/composables/useActionHub.ts'),
+      server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts'),
+      server.ssrLoadModule('/src/stores/dbCards.ts'),
+      server.ssrLoadModule('/src/locales/messages.ts'),
+      server.ssrLoadModule('/src/arkham/icons.ts'),
+      server.ssrLoadModule('/src/arkham/components/SkillTestFocusModal.vue'),
+      server.ssrLoadModule('/src/arkham/components/DamageSoakModal.vue'),
+      server.ssrLoadModule('/src/arkham/components/ActionCommandDock.vue'),
+      server.ssrLoadModule('/src/arkham/components/ActionPickerModal.vue'),
+      server.ssrLoadModule('/src/arkham/components/PhaseAndReactionDock.vue'),
+      server.ssrLoadModule('/src/arkham/components/TargetPromptBar.vue'),
+      server.ssrLoadModule('/src/arkham/components/CharacterThreatCluster.vue'),
+      server.ssrLoadModule('/src/arkham/components/InvestigatorHudDock.vue'),
+      server.ssrLoadModule('/src/arkham/components/ScenarioTopBar.vue'),
+      server.ssrLoadModule('/src/arkham/components/FocusSurfaceBoundary.vue'),
+    ])
+
+    function escapeTree(val) {
+      if (typeof val === 'string') return escapeIconPlaceholders(val)
+      if (Array.isArray(val)) return val.map(escapeTree)
+      if (val && typeof val === 'object') {
+        const out = {}
+        for (const [k, v] of Object.entries(val)) out[k] = escapeTree(v)
+        return out
+      }
+      return val
+    }
+
+    async function mountAndRender(game, playerId, options = {}) {
+      const { openPickerCategory = null, rememberedSourceRef = null } = options
+      const errors = []
+      const Host = defineComponent({
+        name: 'SmokeHost',
+        setup() {
+          provideBoardHighlight()
+          const hubCtx = provideActionHub(() => game, () => playerId)
+          if (rememberedSourceRef) {
+            hubCtx.rememberActionSource(rememberedSourceRef)
+          }
+          if (openPickerCategory) {
+            hubCtx.openCategoryPicker(openPickerCategory)
+          }
+          return () =>
+            h('div', { class: 'smoke-root' }, [
+              h(FocusSurfaceBoundary, { name: 'ScenarioTopBar', resetKey: game.scenarioSteps }, () =>
+                h(ScenarioTopBar, {
+                  game,
+                  scenario: game.scenario,
+                  playerId,
+                  shelfOpen: false,
+                  shelfAutoOpen: false,
+                }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'InvestigatorHudDock', resetKey: game.scenarioSteps }, () =>
+                h(InvestigatorHudDock, { game, playerId }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'ActionCommandDock', resetKey: game.scenarioSteps }, () =>
+                h(ActionCommandDock, { game, playerId, docked: true }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'ActionPickerModal', resetKey: game.scenarioSteps }, () =>
+                h(ActionPickerModal, { game, playerId }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'DamageSoakModal', resetKey: game.scenarioSteps }, () =>
+                h(DamageSoakModal, { game, playerId }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
+                h(TargetPromptBar, { game, playerId }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'PhaseAndReactionDock', resetKey: game.scenarioSteps }, () =>
+                h(PhaseAndReactionDock, { game, playerId }),
+              ),
+              game.skillTest
+                ? h(FocusSurfaceBoundary, { name: 'SkillTestFocusModal', resetKey: game.scenarioSteps }, () =>
+                    h(SkillTestFocusModal, {
+                      game,
+                      chaosBag: game.scenario.chaosBag,
+                      skillTest: game.skillTest,
+                      playerId,
+                    }),
+                  )
+                : null,
+              h(CharacterThreatCluster, {
+                game,
+                investigatorId: 'inv-1',
+                playerId,
+              }),
+            ])
+        },
+      })
+
+      const app = createSSRApp(Host)
+      const pinia = createPinia()
+      app.use(pinia)
+      const dbCardsStore = useDbCardStore(pinia)
+      const stubCards = [
+        { code: '01159', name: '구울 하수인', text: '' },
+        { code: '01006', name: '로랜드의 38구경 특제 권총', text: '[action] 탄약 1개 소비: 전투. 이번 공격에서 [combat] +1, 피해 +1.' },
+        { code: '01036', name: '마음보다 물질', text: '빠름.' },
+        { code: '01089', name: '배짱', text: '' },
+        { code: '01105', name: '이게 무슨 일이지?!', text: '' },
+        { code: '01108', name: '갇혀버렸다', text: '' },
+      ]
+      dbCardsStore.dbCards = stubCards
+      dbCardsStore.dbCardsIndex = new Map(stubCards.map((c) => [c.code, c]))
+      dbCardsStore.loaded = true
+      dbCardsStore.lang = 'ko'
+      app.component('font-awesome-icon', defineComponent({ render: () => h('span') }))
+      const koBase = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/base.json'), 'utf8')))
+      const koHud = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/hud.json'), 'utf8')))
+      const koInvestigator = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/investigator.json'), 'utf8')))
+      const koPhases = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/phases.json'), 'utf8')))
+      const enHud = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/en/gameBoard/hud.json'), 'utf8')))
+      app.use(
+        createI18n({
+          legacy: false,
+          locale: 'ko',
+          fallbackLocale: 'en',
+          missingWarn: false,
+          fallbackWarn: false,
+          messages: {
+            ko: {
+              ...koBase,
+              investigator: koInvestigator,
+              phase: koPhases,
+              hud: koHud,
+              skillTestActions: {
+                passSkillTest: '성공',
+                failSkillTest: '실패',
+              },
+            },
+            en: {
+              hud: enHud,
+            },
+          },
+        }),
+      )
+      app.directive('tooltip', {})
+      app.provide('solo', ref(true))
+      app.provide('switchInvestigator', () => {})
+      app.provide('skipAllTriggers', () => {})
+      app.provide('skipAllAvailable', ref(true))
+      app.provide('skipAllInProgress', ref(false))
+      app.provide('choosePaymentAmounts', () => {})
+      app.provide('chooseAmounts', () => {})
+      app.config.errorHandler = (err) => {
+        errors.push(err)
+      }
+
+      const boundaryErrors = []
+      const origConsoleError = console.error
+      console.error = (...args) => {
+        if (String(args[0] ?? '').includes('[FocusSurfaceBoundary:')) {
+          const detail = args
+            .map((a) => (a instanceof Error ? a.stack : String(a)))
+            .join(' ')
+          boundaryErrors.push(detail)
+        } else {
+          origConsoleError(...args)
+        }
+      }
+      const ctx = {}
+      let html = ''
+      try {
+        html = await renderToString(app, ctx)
+      } finally {
+        console.error = origConsoleError
+      }
+      const teleportHtml = ctx.teleports?.body ?? ''
+      const combined = `${html}\n${teleportHtml}`
+      assert.equal(
+        boundaryErrors.length,
+        0,
+        `FocusSurfaceBoundary caught runtime error(s):\n${boundaryErrors.join('\n')}`,
+      )
+      assert.equal(
+        errors.length,
+        0,
+        `Unexpected Vue runtime error(s): ${errors.map((e) => (e instanceof Error ? e.stack : String(e))).join('\n')}`,
+      )
+      assert.equal(
+        combined.includes('surface-error-fallback'),
+        false,
+        `FocusSurfaceBoundary caught a render error:\n${combined}`,
+      )
+      return { html, teleportHtml, combined }
+    }
+
+    await t.test('Action window + ActionPickerModal open + CharacterThreatCluster', async () => {
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: {
+                    tag: 'ActionAbility',
+                    actions: { tag: 'SingleAction', contents: 'Fight' },
+                    skillTypes: null,
+                    cost: { tag: 'ActionCost', contents: 1 },
+                  },
+                  source: { sourceTag: 'OtherSource', tag: 'EnemySource', contents: 'enemy-ghoul' },
+                  cardCode: 'c01159',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 100,
+                  target: null,
+                  basic: true,
+                },
+              },
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: {
+                    tag: 'ActionAbility',
+                    actions: { tag: 'SingleAction', contents: 'Fight' },
+                    skillTypes: null,
+                    cost: { tag: 'ActionCost', contents: 1 },
+                  },
+                  source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-pistol' },
+                  cardCode: 'c01006',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                  target: null,
+                  basic: false,
+                },
+              },
+              { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+            ],
+          },
+        },
+      })
+
+      const { html, teleportHtml } = await mountAndRender(game, PLAYER_1, {
+        openPickerCategory: 'fight',
+      })
+      assert.ok(html.includes('investigator-hud-dock'), 'InvestigatorHudDock should render')
+      assert.ok(html.includes('hud-slots-grid'), 'InvestigatorHudDock should render equipment slot mini-grid')
+      assert.ok(html.includes('data-image-id="01006"'), 'Equipment slot cell should pass cardArt ID for CardOverlay')
+      assert.ok(html.includes('hud-threats-section'), 'InvestigatorHudDock should render Active Threats strip')
+      assert.ok(html.includes('공격 ♥1 🧠1'), 'Threat strip should label enemy attack damage/horror clearly')
+      assert.ok(html.includes('action-command-dock--docked'), 'ActionCommandDock should render in docked mode')
+      assert.ok(html.includes('character-threat-cluster'), 'CharacterThreatCluster should render')
+      assert.ok(teleportHtml.includes('action-picker-backdrop'), 'ActionPickerModal should teleport to body')
+      assert.ok(teleportHtml.includes('parchment-footer'), 'ActionPickerModal should use div.parchment-footer')
+      assert.equal(teleportHtml.includes('<footer'), false, 'ActionPickerModal must not emit <footer>')
+      // P3 #4 regression: [action] / [combat] tokens must be formatted into icons, not leaked raw
+      assert.equal(teleportHtml.includes('[action]'), false, 'Card text [action] token must be formatted')
+      assert.equal(teleportHtml.includes('[combat]'), false, 'Card text [combat] token must be formatted')
+      // P1 #1 regression: weapon fight must indicate card bonus rather than plain unarmed damage
+      assert.ok(teleportHtml.includes('(+카드 효과)'), 'Weapon Fight row should indicate card bonus')
+    })
+
+    await t.test('SkillTestFastWindow1 (exact P0 TDZ regression test: Fast play + SkipTriggers)', async () => {
+      const game = makeRichGame({
+        activeInvestigatorId: 'inv-2',
+        activePlayerId: PLAYER_2,
+        skillTest: makeSkillTest({ step: 'SkillTestFastWindow1' }),
+        question: {
+          [PLAYER_2]: {
+            tag: 'ChooseOne',
+            isWindow: true,
+            choices: [
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'CardIdTarget', contents: 'card-mind-over-matter' },
+                messages: [{ tag: 'InitiatePlayCardWithWindows' }],
+              },
+              { tag: 'SkipTriggersButton', investigatorId: 'inv-2' },
+            ],
+          },
+        },
+      })
+
+      const { html, teleportHtml } = await mountAndRender(game, PLAYER_2)
+      assert.ok(teleportHtml.includes('skill-test-focus-wrapper'), 'SkillTestFocusModal should render in body teleport')
+      assert.equal(teleportHtml.includes('<footer'), false, 'SkillTestFocusModal must not emit <footer>')
+      assert.equal(
+        teleportHtml.includes('st-commit-hand-box'),
+        false,
+        'Fast play InitiatePlayCardWithWindows must NOT appear in skill-test commit tray',
+      )
+      assert.ok(html.includes('reaction-stack-panel'), 'PhaseAndReactionDock should render Fast play + SkipTriggers')
+      assert.ok(html.includes('skip-trigger-btn'), 'SkipTriggers button should be rendered in reaction stack')
+    })
+
+    await t.test('SkillTest CommitCardsFromHandToSkillTestStep + StartSkillTestButton', async () => {
+      const game = makeRichGame({
+        skillTest: makeSkillTest({ investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'CardIdTarget', contents: 'card-guts' },
+                messages: [{ tag: 'SkillTestCommitCard' }],
+              },
+            ],
+          },
+        },
+      })
+
+      const { teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(teleportHtml.includes('st-footer'), 'SkillTestFocusModal should render st-footer')
+      assert.ok(teleportHtml.includes('st-commit-hand-box'), 'SkillTestFocusModal should render commit tray')
+      // P2-1 regression: Daisy has no question in game.question, so no dead teammate switch button
+      assert.equal(
+        teleportHtml.includes('st-support-btn'),
+        false,
+        'Teammates without pending questions must not appear as switch buttons',
+      )
+    })
+
+    await t.test('P2-2: Already-committed card moves to uncommit row instead of duplicating in hand commit list', async () => {
+      const game = makeRichGame({
+        skillTest: makeSkillTest({
+          investigator: 'inv-1',
+          step: 'CommitCardsFromHandToSkillTestStep',
+          committedCards: [
+            { tag: 'PlayerCard', contents: { tag: 'CardContents', id: 'card-guts', cardCode: 'c01089' } },
+          ],
+        }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'CardIdTarget', contents: 'card-guts' },
+                messages: [{ tag: 'SkillTestUncommitCard' }],
+              },
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'CardIdTarget', contents: 'card-mind-over-matter' },
+                messages: [{ tag: 'SkillTestCommitCard' }],
+              },
+            ],
+          },
+        },
+      })
+
+      const { teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(teleportHtml.includes('st-uncommit-btn'), 'Committed card should render explicit uncommit button')
+      assert.ok(teleportHtml.includes('st-commit-hand-box'), 'Uncommitted hand card should remain in commit tray')
+      assert.equal(
+        teleportHtml.includes('st-commit-card-btn__name">배짱'),
+        false,
+        'Already-committed card must not duplicate inside the hand commit list',
+      )
+    })
+
+    await t.test('SkillTest ApplySkillTestResultsStep', async () => {
+      const game = makeRichGame({
+        skillTest: makeSkillTest({
+          investigator: 'inv-1',
+          step: 'ApplySkillTestResultsStep',
+          revealedChaosTokens: [{ id: 'tok-1', face: 'Zero', cancelled: false, ignored: false }],
+          result: { tag: 'SucceededBy', contents: [0, 2] },
+        }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [{ tag: 'SkillTestApplyResultsButton' }],
+          },
+        },
+      })
+
+      const { teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(teleportHtml.includes('st-primary-btn'), 'Continue button should render on ApplySkillTestResultsStep')
+    })
+
+    await t.test('DamageSoakModal with EnemyAttackSource hides SkillTestFocusModal and renders clean title', async () => {
+      const game = makeRichGame({
+        skillTest: makeSkillTest({ investigator: 'inv-1', step: 'ApplySkillTestResultsStep' }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'QuestionWithSource',
+            source: { sourceTag: 'OtherSource', tag: 'EnemyAttackSource', contents: 'enemy-ghoul' },
+            tooltip: null,
+            question: {
+              tag: 'QuestionLabel',
+              label: 'Assign 1 damage and 1 horror',
+              cards: [],
+              question: {
+                tag: 'ChooseOne',
+                choices: [
+                  { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'DamageToken' } },
+                  { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
+                  { tag: 'Done', label: 'Done' },
+                ],
+              },
+            },
+          },
+        },
+      })
+
+      const { teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(teleportHtml.includes('damage-soak-backdrop'), 'DamageSoakModal should teleport to body')
+      assert.ok(teleportHtml.includes('soak-footer'), 'DamageSoakModal should use div.soak-footer')
+      assert.equal(teleportHtml.includes('<footer'), false, 'DamageSoakModal must not emit <footer>')
+      assert.equal(
+        teleportHtml.includes('skill-test-focus-wrapper'),
+        false,
+        'SkillTestFocusModal must hide while DamageSoakModal owns focus',
+      )
+      assert.equal(
+        teleportHtml.includes('enemy-ghoul —'),
+        false,
+        'DamageSoakModal header should not leak raw enemy UUID',
+      )
+    })
+
+    await t.test('EnemyPhase ChooseOneAtATime renders contextual enemy attack order header in TargetPromptBar', async () => {
+      const game = makeRichGame({
+        phase: 'EnemyPhase',
+        phaseStep: { tag: 'EnemyPhaseStep', contents: 'ResolveAttacksStep' },
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOneAtATime',
+            choices: [
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
+                messages: [{ tag: 'EnemyAttackMessage' }],
+              },
+            ],
+          },
+        },
+      })
+
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.ok(html.includes('target-prompt-bar'), 'TargetPromptBar should render')
+      assert.ok(
+        html.includes('공격을 해결할 적을 순서대로 선택하세요'),
+        'TargetPromptBar should render contextual enemy attack order header',
+      )
+    })
+
+    await t.test('P1/P2/P3: Weapon FightLabel target selection opens TargetPromptBar and defeated badge renders', async () => {
+      const game = makeRichGame({
+        inAction: true,
+        question: {
+          [PLAYER_1]: {
+            tag: 'QuestionWithSource',
+            source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-pistol' },
+            tooltip: null,
+            question: {
+              tag: 'ChooseOne',
+              choices: [{ tag: 'FightLabel', enemyId: 'enemy-ghoul' }],
+            },
+          },
+        },
+      })
+      game.investigators['inv-2'].defeated = true
+      game.investigators['inv-2'].eliminated = true
+
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.ok(html.includes('target-prompt-bar'), 'TargetPromptBar should render for FightLabel target selection')
+      assert.ok(
+        html.includes('로랜드의 38구경 특제 권총 — 공격할 대상을 선택하세요'),
+        'TargetPromptBar should include source weapon name in attack target prompt',
+      )
+      assert.ok(html.includes('전투 2'), 'TargetPromptBar chip should display enemy fight stat')
+      assert.equal(
+        html.includes('action-command-dock'),
+        false,
+        'ActionCommandDock should hide while TargetPromptBar owns target selection',
+      )
+      assert.ok(html.includes('쓰러짐'), 'Defeated investigator should show 쓰러짐 badge in seat strip')
+    })
+
+    await t.test('Phase 3-2B: ScenarioTopBar renders scenario title, Agenda doom meter, Act pill, and Encounter counts', async () => {
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'TargetLabel', target: { tag: 'EncounterDeckTarget' }, messages: [] },
+              { tag: 'TargetLabel', target: { tag: 'ActTarget', contents: 'c01108' }, messages: [] },
+            ],
+          },
+        },
+      })
+
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.ok(html.includes('scenario-top-bar'), 'ScenarioTopBar should render')
+      assert.ok(html.includes('주요사건 1a'), 'ScenarioTopBar should show localized Agenda step')
+      assert.ok(html.includes('이게 무슨 일이지?!'), 'ScenarioTopBar should show localized Agenda name')
+      assert.ok(html.includes('파멸 1/3'), 'ScenarioTopBar should show Agenda doom meter')
+      assert.ok(html.includes('주요목적 1a'), 'ScenarioTopBar should show localized Act step')
+      assert.ok(html.includes('갇혀버렸다'), 'ScenarioTopBar should show localized Act name')
+      assert.ok(html.includes('data-image-id="01105"'), 'Agenda pill should wire CardOverlay data-image-id')
+      assert.ok(html.includes('data-image-id="01108"'), 'Act pill should wire CardOverlay data-image-id')
+      assert.ok(html.includes('data-sideways="true"'), 'Agenda/Act pills should declare sideways=true for CardOverlay')
+      assert.ok(html.includes('stb-util-btn--actionable'), 'EncounterDeck pill should highlight when actionable')
+      assert.ok(html.includes('stb-card-pill--actionable'), 'Act pill should highlight when actionable')
+    })
+
+    await t.test('P1 regression: hud.json placeholders never collide with reserved icon tokens and ActionPickerModal interpolates numbers', async () => {
+      const pattern = iconPlaceholderPattern()
+      for (const localeFile of ['src/locales/ko/gameBoard/hud.json', 'src/locales/en/gameBoard/hud.json']) {
+        const json = JSON.parse(readFileSync(resolve(process.cwd(), localeFile), 'utf8'))
+        const walk = (node, path) => {
+          if (typeof node === 'string') {
+            pattern.lastIndex = 0
+            assert.equal(
+              pattern.test(node),
+              false,
+              `${localeFile} key "${path}" contains a reserved icon placeholder that loadLocaleMessages escapes: ${node}`,
+            )
+          } else if (node && typeof node === 'object') {
+            for (const [k, v] of Object.entries(node)) walk(v, path ? `${path}.${k}` : k)
+          }
+        }
+        walk(json, '')
+      }
+
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'FightLabel', enemyId: 'enemy-ghoul' },
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: {
+                    tag: 'ActionAbility',
+                    actions: { tag: 'SingleAction', contents: 'Fight' },
+                    skillTypes: null,
+                    cost: { tag: 'ActionCost', contents: 1 },
+                  },
+                  source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-pistol' },
+                  cardCode: 'c01006',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                  target: null,
+                  basic: false,
+                },
+              },
+              { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+            ],
+          },
+        },
+      })
+
+      const { teleportHtml } = await mountAndRender(game, PLAYER_1, { openPickerCategory: 'fight' })
+      assert.ok(teleportHtml.includes('힘 4 vs 전투 2'), 'Basic fight row must interpolate skill value (힘 4)')
+      assert.ok(
+        teleportHtml.includes('기본 힘 4 (+카드 효과) vs 대상 전투 2'),
+        'Untargeted weapon row must interpolate skill value (기본 힘 4)',
+      )
+      assert.equal(
+        /\{(combat|agility|intellect|willpower|skillValue|fight|evade|range)\}/.test(teleportHtml),
+        false,
+        'Rendered ActionPickerModal must never contain raw uninterpolated placeholders',
+      )
+    })
+
+    await t.test('Remembered weapon source survives ChooseOne[FightLabel] even when game.inAction is false', async () => {
+      const game = makeRichGame({
+        inAction: false,
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [{ tag: 'FightLabel', enemyId: 'enemy-ghoul' }],
+          },
+        },
+      })
+
+      const { html } = await mountAndRender(game, PLAYER_1, {
+        rememberedSourceRef: {
+          kind: 'asset',
+          id: 'asset-pistol',
+          cardCode: 'c01006',
+          label: '로랜드의 38구경 특제 권총',
+        },
+      })
+      assert.ok(html.includes('target-prompt-bar'), 'TargetPromptBar should render for ChooseOne[FightLabel]')
+      assert.ok(
+        html.includes('로랜드의 38구경 특제 권총 — 공격할 대상을 선택하세요'),
+        'TargetPromptBar must keep remembered weapon name even when game.inAction is false',
+      )
+    })
+  } finally {
+    await server.close()
+  }
+})

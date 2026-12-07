@@ -70,7 +70,8 @@ import { homebrewNamespaceOf, homebrewTotalsTokens } from '@/arkham/homebrewData
 import scenarioMetadata from '@/arkham/data/scenarios';
 import EncounterDeck from '@/arkham/components/EncounterDeck.vue';
 import VictoryDisplay from '@/arkham/components/VictoryDisplay.vue';
-import SkillTest from '@/arkham/components/SkillTest.vue';
+import SkillTestFocusModal from '@/arkham/components/SkillTestFocusModal.vue';
+import DamageSoakModal from '@/arkham/components/DamageSoakModal.vue';
 import ScenarioDeck from '@/arkham/components/ScenarioDeck.vue';
 import CthulhuBoard from '@/arkham/components/TheDrownedCity/CthulhuBoard.vue';
 import LocationCell from '@/arkham/components/LocationCell.vue';
@@ -83,6 +84,15 @@ import Location from '@/arkham/components/Location.vue';
 import TreacheryView from '@/arkham/components/Treachery.vue';
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue';
 import { useGameChoices } from '@/arkham/composables/useGameChoices';
+import { provideActionHub } from '@/arkham/composables/useActionHub';
+import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
+import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
+import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
+import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
+import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
+import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
+import ScenarioTopBar from '@/arkham/components/ScenarioTopBar.vue';
+import FocusSurfaceBoundary from '@/arkham/components/FocusSurfaceBoundary.vue';
 import { setLocationOffset, resetLocationOffsets, updateGameRaw } from '@/arkham/api';
 import { useDebug, scenarioHasDebugOptions } from '@/arkham/debug'
 import * as DebugMove from '@/arkham/debugCardMove'
@@ -128,9 +138,28 @@ const { addEntry, removeEntry } = useMenu()
 
 const upgradeDeck = computed(() => Object.values(props.game.question).some((q) => q.tag === 'ChooseUpgradeDeck'))
 
+// Shared protocol interpreter + bidirectional board highlight for all HUD & board views
+provideBoardHighlight()
+const actionHub = provideActionHub(() => props.game, () => props.playerId)
+
 // emit helpers
-const choose = async (idx: number) => emit('choose', idx)
+const choose = async (idx: number) => {
+  const picked = actionHub.hub.value.allChoices[idx]
+  if (picked && !picked.isSkipOrDone) {
+    const src =
+      picked.sourceRef ?? (picked.actionCategory === 'playCard' ? picked.targetRef : null)
+    if (src) actionHub.rememberActionSource(src)
+  }
+  emit('choose', idx)
+}
 const update = async (game: Game) => emit('update', game)
+
+// Shared seat selection synced between InvestigatorHudDock and PlayerTabs
+const selectedSeatPlayerId = ref<string>(props.playerId)
+watch(() => props.playerId, (next) => {
+  if (next) selectedSeatPlayerId.value = next
+})
+provide('selectedSeatPlayerId', selectedSeatPlayerId)
 
 //Refs
 const settingsStore = useSettings()
@@ -2407,6 +2436,115 @@ async function removeChaosToken(face: any){
 async function addChaosToken(face: any){
   debug.send(props.game.id, {tag: 'AddChaosToken', contents: face})
 }
+
+// Compact top bar (ScenarioTopBar) + collapsible scenario card shelf.
+// On desktop the legacy .scenario-cards strip is collapsed by default to give
+// the location board more vertical space, and auto-expands whenever any
+// scenario-specific gimmick, attached treachery, multi-choice agenda/act, or
+// discard/victory interaction is active so zero display info or choices hide.
+const scenarioShelfOpen = ref(false)
+const victoryDisplayHasAction = computed(() => {
+  if (victoryDisplay.value.length === 0) return false
+  const ids = new Set(victoryDisplay.value.map((c) => cardId(c)))
+  return choices.value.some((c) => {
+    if (c.tag === MessageType.TARGET_LABEL && typeof c.target.contents === 'string') {
+      return ids.has(c.target.contents)
+    }
+    if (c.tag === MessageType.CARD_PILE) {
+      return c.pile.some((entry) => ids.has(entry.cardId))
+    }
+    return false
+  })
+})
+const hasMultiChoiceAgendaOrAct = computed(() => {
+  const counts = new Map<string, number>()
+  const agendaIds = new Set(Object.keys(props.game.agendas ?? {}))
+  const actIds = new Set(Object.keys(props.game.acts ?? {}))
+  for (const c of choices.value) {
+    let targetId: string | null = null
+    if (c.tag === MessageType.TARGET_LABEL && typeof c.target.contents === 'string') {
+      targetId = c.target.contents
+    } else if (c.tag === MessageType.ABILITY_LABEL) {
+      const src = c.ability.source
+      if (src.sourceTag === 'OtherSource' && typeof src.contents === 'string') {
+        targetId = src.contents
+      } else if (src.sourceTag === 'ProxySource' && 'contents' in src.source && typeof src.source.contents === 'string') {
+        targetId = src.source.contents
+      }
+    }
+    if (targetId && (agendaIds.has(targetId) || actIds.has(targetId))) {
+      const next = (counts.get(targetId) ?? 0) + 1
+      if (next > 1) return true
+      counts.set(targetId, next)
+    }
+  }
+  return false
+})
+const openEncounterDiscard = () => doShowCards(discards, t('hud.scenarioBar.encounterDiscardPile'), true)
+const openVictoryDisplay = () => doShowCards(victoryDisplay, t('scenario.victoryDisplay'), false)
+
+const scenarioShelfAutoOpen = computed<boolean>(() => {
+  const agendas = Object.values(props.game.agendas ?? {})
+  const acts = Object.values(props.game.acts ?? {})
+  const topEncounterRevealed = Object.values(props.game.investigators ?? {}).some((inv) =>
+    (inv.modifiers ?? []).some(
+      (m) => m.type.tag === 'OtherModifier' && m.type.contents === 'TopCardOfEncounterDeckIsRevealed',
+    ),
+  )
+  return Boolean(
+    anyInTheShadowLocations.value
+    || inTheShadows.value.length > 0
+    || inTheShadowsInvestigators.value.length > 0
+    || tarotCards.value.length > 0
+    || Boolean(topEnemyInVoid.value)
+    || showCthulhuBoard.value
+    || (scenarioDecks.value?.length ?? 0) > 0
+    || pursuit.value.length > 0
+    || globalEnemies.value.length > 0
+    || globalStories.value.length > 0
+    || globalAssets.value.length > 0
+    || hollowed.value.length > 0
+    || Boolean(spectralEncounterDeck.value)
+    || spectralDiscards.value.length > 0
+    || topEncounterRevealed
+    || scenarioReferenceTreacheries.value.length > 0
+    || scenarioSealedChaosTokens.value.length > 0
+    || cardsUnderScenarioReference.value.length > 0
+    || keys.value.length > 0
+    || spentKeys.value.length > 0
+    || abilities.value.length > 0
+    || additionalReferences.value.length > 0
+    || Boolean(currentDepth.value)
+    || Boolean(civiliansSlain.value)
+    || strengthOfTheAbyss.value !== undefined
+    || Boolean(targets.value)
+    || Boolean(scraps.value)
+    || Boolean(switches.value)
+    || Boolean(darknessLevel.value)
+    || Boolean(signOfTheGods.value)
+    || Boolean(cthulhuRage.value)
+    || Boolean(distortion.value)
+    || Boolean(spiritualDisturbance.value)
+    || Boolean(hasPool.value)
+    || heededDanielsWarning.value
+    || speaksTheUnspeakableOath.value
+    || cardsUnderAgenda.value.length > 0
+    || cardsNextToAgenda.value.length > 0
+    || cardsUnderAct.value.length > 0
+    || cardsNextToAct.value.length > 0
+    || agendaGroupedTreacheries.value.length > 0
+    || agendas.some((a) => a.treacheries.length > 0)
+    || acts.some((a) => a.treacheries.length > 0 || a.cardsUnderneath.length > 0 || a.keys.length > 0)
+    || encounterDiscardCardsAction.value
+    || victoryDisplayHasAction.value
+    || hasMultiChoiceAgendaOrAct.value
+    || showScenarioNotifierBar.value
+    || forcedShowDiscard.value
+    || forcedShowOutOfPlay.value
+    || debug.active
+    || props.game.inSetup
+  )
+})
 </script>
 
 <template>
@@ -2415,6 +2553,35 @@ async function addChaosToken(face: any){
   </div>
   <div v-else-if="!gameOver" id="scenario" class="scenario" :data-scenario="scenario.id">
     <SmokePuffLayer />
+    <aside v-if="!isMobile" class="left-hud-column">
+      <div class="left-hud-column__top">
+        <FocusSurfaceBoundary name="InvestigatorHudDock" :resetKey="game.scenarioSteps">
+          <InvestigatorHudDock :game="game" :playerId="playerId" @choose="choose" />
+        </FocusSurfaceBoundary>
+      </div>
+      <FocusSurfaceBoundary name="ActionCommandDock" :resetKey="game.scenarioSteps">
+        <ActionCommandDock :game="game" :playerId="playerId" :docked="true" @choose="choose" />
+      </FocusSurfaceBoundary>
+    </aside>
+    <FocusSurfaceBoundary v-else name="ActionCommandDock" :resetKey="game.scenarioSteps">
+      <ActionCommandDock :game="game" :playerId="playerId" @choose="choose" />
+    </FocusSurfaceBoundary>
+    <FocusSurfaceBoundary name="ActionPickerModal" :resetKey="game.scenarioSteps">
+      <ActionPickerModal :game="game" :playerId="playerId" @choose="choose" />
+    </FocusSurfaceBoundary>
+    <FocusSurfaceBoundary name="DamageSoakModal" :resetKey="game.scenarioSteps">
+      <DamageSoakModal :game="game" :playerId="playerId" @choose="choose" />
+    </FocusSurfaceBoundary>
+    <FocusSurfaceBoundary name="SkillTestFocusModal" :resetKey="game.scenarioSteps">
+      <SkillTestFocusModal
+        v-if="game.skillTest"
+        :game="game"
+        :chaosBag="scenario.chaosBag"
+        :skillTest="game.skillTest"
+        :playerId="playerId"
+        @choose="choose"
+      />
+    </FocusSurfaceBoundary>
     <div class="scenario-body" :class="{'split-view': splitView, 'scenario-body--notifier-overlays': showScenarioNotifierBar }">
       <Draggable v-if="showOutOfPlay || forcedShowOutOfPlay">
         <template #handle><header><h2>{{ $t('gameBar.outOfPlay') }}</h2></header></template>
@@ -2568,7 +2735,25 @@ async function addChaosToken(face: any){
         @choose="choose"
         @close="hideCards"
       />
-      <div class="scenario-cards" :class="{ 'scenario-cards--has-badges': showScenarioNotifierBar }">
+      <div class="scenario-top-region">
+        <FocusSurfaceBoundary v-if="!isMobile" name="ScenarioTopBar" :resetKey="game.scenarioSteps">
+          <ScenarioTopBar
+            :game="game"
+            :scenario="scenario"
+            :playerId="playerId"
+            :shelfOpen="scenarioShelfOpen"
+            :shelfAutoOpen="scenarioShelfAutoOpen"
+            @choose="choose"
+            @toggleShelf="scenarioShelfOpen = !scenarioShelfOpen"
+            @openEncounterDiscard="openEncounterDiscard"
+            @openVictory="openVictoryDisplay"
+          />
+        </FocusSurfaceBoundary>
+        <div
+          v-show="isMobile || scenarioShelfOpen || scenarioShelfAutoOpen"
+          class="scenario-cards"
+          :class="{ 'scenario-cards--has-badges': showScenarioNotifierBar }"
+        >
         <div v-if="anyInTheShadowLocations || inTheShadows.length > 0 || inTheShadowsInvestigators.length > 0" class="in-the-shadows">
           <template v-if="anyInTheShadowLocations">
             <Location
@@ -3022,15 +3207,6 @@ async function addChaosToken(face: any){
             />
           </div>
         </div>
-        <SkillTest
-            v-if="game.skillTest"
-            :game="game"
-            :chaosBag="scenario.chaosBag"
-            :skillTest="game.skillTest"
-            :playerId="playerId"
-            @choose="choose"
-        >
-        </SkillTest>
 
         <div v-if="showScenarioNotifierBar" class="scenario-badges" :aria-label="$t('gameUi.scenarioReminders')">
           <div
@@ -3105,6 +3281,7 @@ async function addChaosToken(face: any){
           aria-hidden="true"
         ></div>
       </div>
+      </div>
 
       <RainOverlay :enabled="showRain" :options="rainOptions">
       <div
@@ -3124,6 +3301,9 @@ async function addChaosToken(face: any){
         @dblclick.passive="toggleZoom"
         @wheel.alt="handleZoomScroll"
       >
+        <FocusSurfaceBoundary name="TargetPromptBar" :resetKey="game.scenarioSteps">
+          <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
+        </FocusSurfaceBoundary>
         <!-- ponytail: in-board mirror of the player-zone zoom-control; duplicated markup
              beats prop-drilling ~10 handlers into a shared child. Keep the two in sync.
              Used for fullscreen (floating, top right) and for split view, where the
@@ -3363,7 +3543,7 @@ async function addChaosToken(face: any){
             </button>
           </div>
         </PlayerTabs>
-        <div id="totals">
+        <div v-if="isMobile || homebrewTotals.length > 0" id="totals">
           <PoolItem type="doom" :amount="game.totalDoom" :tooltip="$t('gameUi.totalDoom')" />
           <PoolItem type="clue" :amount="game.totalClues" :tooltip="$t('gameUi.totalClues')" />
           <hr v-if="hasBagTotals" class="totals-rule" />
@@ -3375,54 +3555,9 @@ async function addChaosToken(face: any){
         </div>
       </div>
     </div>
-    <div class="phases">
-      <div class="phase phase-mythos" :class="{ 'active-phase': phase == 'MythosPhase' }">
-        <div class="subphases">
-          <div v-tooltip.left="$t('phase.mythosPhaseBeginsStep')" :class="{'current': phaseStep?.contents === 'MythosPhaseBeginsStep' }">1.1</div>
-          <div v-tooltip.left="$t('phase.placeDoomOnAgendaStep')" :class="{'current': phaseStep?.contents === 'PlaceDoomOnAgendaStep'}">1.2</div>
-          <div v-tooltip.left="$t('phase.checkDoomThresholdStep')" :class="{'current': phaseStep?.contents === 'CheckDoomThresholdStep'}">1.3</div>
-          <div v-tooltip.left="$t('phase.eachInvestigatorDrawsEncounterCardStep')" :class="{'current': phaseStep?.contents === 'EachInvestigatorDrawsEncounterCardStep'}">1.4</div>
-          <div v-tooltip.left="$t('phase.playerWindow')" :class="{'current': phaseStep?.contents === 'MythosPhaseWindow'}"><i class="fast-icon" /></div>
-          <div v-tooltip.left="$t('phase.mythosPhaseEndsStep')" :class="{'current': phaseStep?.contents === 'MythosPhaseEndsStep'}">1.5</div>
-        </div>
-        <div>{{$t('phase.mythosPhase')}}</div>
-      </div>
-      <div class="phase phase-investigation" :class="{ 'active-phase': phase == 'InvestigationPhase' }">
-        <div class="subphases">
-          <div v-tooltip.left="$t('phase.investigationPhaseBeginsStep')" :class="{'current': phaseStep?.contents === 'InvestigationPhaseBeginsStep'}">2.1</div>
-          <div v-tooltip.left="$t('phase.playerWindow')" :class="{'current': phaseStep?.contents === 'InvestigationPhaseBeginsWindow'}"><i class="fast-icon" /></div>
-          <div v-tooltip.left="$t('phase.nextInvestigatorsTurnBeginsStep')" :class="{'current': phaseStep?.contents === 'NextInvestigatorsTurnBeginsStep'}">2.2</div>
-          <div v-tooltip.left="$t('phase.playerWindow')" :class="{'current': phaseStep?.contents === 'NextInvestigatorsTurnBeginsWindow'}"><i class="fast-icon" /></div>
-          <div v-tooltip.left="$t('phase.investigatorTakesActionStep')" :class="{'current': phaseStep?.contents === 'InvestigatorTakesActionStep'}">2.2.1</div>
-          <div v-tooltip.left="$t('phase.investigatorsTurnEndsStep')" :class="{'current': phaseStep?.contents === 'InvestigatorsTurnEndsStep'}">2.2.2</div>
-          <div v-tooltip.left="$t('phase.investigationPhaseEndsStep')" :class="{'current': phaseStep?.contents === 'InvestigationPhaseEndsStep'}">2.3</div>
-        </div>
-        <div>{{$t('phase.investigationPhase')}}</div>
-      </div>
-      <div class="phase phase-enemy" :class="{ 'active-phase': phase == 'EnemyPhase' }">
-        <div class="subphases">
-          <div v-tooltip.left="$t('phase.enemyPhaseBeginsStep')" :class="{'current': phaseStep?.contents === 'EnemyPhaseBeginsStep'}">3.1</div>
-          <div v-tooltip.left="$t('phase.hunterEnemiesMoveStep')" :class="{'current': phaseStep?.contents === 'HunterEnemiesMoveStep'}">3.2 <span v-if="phaseStep?.contents === 'HunterEnemiesMoveStep'">{{$t('phase.hunterEnemiesMoveStep')}}</span></div>
-          <div v-tooltip.left="$t('phase.playerWindow')" :class="{'current': phaseStep?.contents === 'ResolveAttacksWindow'}"><i class="fast-icon" /></div>
-          <div v-tooltip.left="$t('phase.resolveAttacksStep')" :class="{'current': phaseStep?.contents === 'ResolveAttacksStep'}">3.3</div>
-          <div v-tooltip.left="$t('phase.playerWindow')" :class="{'current': phaseStep?.contents === 'AfterResolveAttacksWindow'}"><i class="fast-icon" /></div>
-          <div v-tooltip.left="$t('phase.enemyPhaseEndsStep')" :class="{'current': phaseStep?.contents === 'EnemyPhaseEndsStep'}">3.4</div>
-        </div>  
-        <div>{{$t('phase.enemyPhase')}}</div>
-      </div>
-      <div class="phase phase-upkeep" :class="{ 'active-phase': phase == 'UpkeepPhase' }">
-        <div class="subphases">
-          <div v-tooltip.left="$t('phase.upkeepPhaseBeginsStep')" :class="{'current': phaseStep?.contents === 'UpkeepPhaseBeginsStep'}">4.1</div>
-          <div v-tooltip.left="$t('phase.playerWindow')" :class="{'current': phaseStep?.contents === 'UpkeepPhaseBeginsWindow'}"><i class="fast-icon" /></div>
-          <div v-tooltip.left="$t('phase.resetActionsStep')" :class="{'current': phaseStep?.contents === 'ResetActionsStep'}">4.2</div>
-          <div v-tooltip.left="$t('phase.readyExhaustedStep')" :class="{'current': phaseStep?.contents === 'ReadyExhaustedStep'}">4.3</div>
-          <div v-tooltip.left="$t('phase.drawCardAndGainResourceStep')" :class="{'current': phaseStep?.contents === 'DrawCardAndGainResourceStep'}">4.4</div>
-          <div v-tooltip.left="$t('phase.checkHandSizeStep')" :class="{'current': phaseStep?.contents === 'CheckHandSizeStep'}">4.5</div>
-          <div v-tooltip.left="$t('phase.upkeepPhaseEndsStep')" :class="{'current': phaseStep?.contents === 'UpkeepPhaseEndsStep'}">4.6</div>
-        </div>
-        <div>{{$t('phase.upkeepPhase')}}</div>
-      </div>
-    </div>
+    <FocusSurfaceBoundary name="PhaseAndReactionDock" :resetKey="game.scenarioSteps">
+      <PhaseAndReactionDock :game="game" :playerId="playerId" @choose="choose" />
+    </FocusSurfaceBoundary>
   </div>
 
   <Teleport to="body">
@@ -3473,6 +3608,13 @@ async function addChaosToken(face: any){
   transform: translateX(-50%) translateY(-50%);
   pointer-events: none;
   -webkit-text-stroke: 1px black;
+}
+
+.scenario-top-region {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
 }
 
 .scenario-cards {
@@ -3530,11 +3672,31 @@ async function addChaosToken(face: any){
   }
 }
 
+.left-hud-column {
+  width: 264px;
+  flex-shrink: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 14, 21, 0.96);
+  border-right: 1px solid rgba(196, 169, 118, 0.34);
+  z-index: 860;
+  overflow: hidden;
+}
+
+.left-hud-column__top {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .scenario-body {
   background: var(--background);
   z-index: var(--z-index-1);
   width: 100%;
   flex: 1;
+  min-width: 0;
   inset: 0;
   position: relative;
 
@@ -3582,9 +3744,12 @@ async function addChaosToken(face: any){
       }
     }
 
-    .scenario-cards {
+    .scenario-top-region {
       grid-column: 1;
       grid-row: 1 / 2;
+    }
+
+    .scenario-cards {
       flex-wrap: wrap;
     }
 

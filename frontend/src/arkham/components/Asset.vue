@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import { computed, watch, ref } from 'vue';
 import { Dropdown } from 'floating-vue';
-import useHighlighter from '@/composable/useHighlighter';
+import useHighlighter from '@/composable/useHighlighter'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight';
 import { useDebug } from '@/arkham/debug';
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { TokenType } from '@/arkham/types/Token';
@@ -68,7 +69,13 @@ const id = computed(() => props.asset.id)
 const exhausted = computed(() => props.asset.exhausted)
 const jammed = computed(() => props.asset.rifleStatus === 'Jammed')
 const highlighter = useHighlighter()
-const isHighlighted = computed(() => highlighter.highlighted.value === props.asset.id)
+const boardHighlight = useBoardHighlight()
+const isHighlighted = computed(
+  () =>
+    highlighter.highlighted.value === props.asset.id ||
+    boardHighlight.isHighlighted(props.asset.id) ||
+    boardHighlight.isHighlighted(props.asset.cardId),
+)
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.asset.id))
 
 const uiRotation = computed<number>(() => {
