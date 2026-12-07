@@ -42,14 +42,76 @@ const isMoveFocusMode = computed(
   () => highlight.activeCategory.value === 'move' && hub.value.actionDock.move.length > 0,
 )
 
+// Triggered / nested action prompt (e.g. Ursula Downs reaction "Take an investigate action"
+// during or outside a skill test): not a regular turn PlayerWindow, so surface direct 1-click
+// action chips with map hover highlights right above the hand fan.
+const isTriggeredActionMode = computed(
+  () =>
+    !isMoveFocusMode.value &&
+    hub.value.activeFocusSurface === 'none' &&
+    hub.value.windowKind === 'action' &&
+    hub.value.envelope !== null &&
+    !hub.value.envelope.isPlayerWindow,
+)
+
+const actionDockIndexSet = computed(() => {
+  const d = hub.value.actionDock
+  const ids = new Set<number>()
+  for (const list of [
+    d.investigate,
+    d.fight,
+    d.evade,
+    d.engage,
+    d.move,
+    d.parley,
+    d.explore,
+    d.resign,
+    d.playCard,
+    d.cardAbility,
+    d.draw,
+    d.resource,
+  ]) {
+    for (const c of list) ids.add(c.index)
+  }
+  if (d.endTurn) ids.add(d.endTurn.index)
+  return ids
+})
+
+const triggeredActionChoices = computed<InterpretedChoice[]>(() => {
+  const d = hub.value.actionDock
+  const byIdx = new Map<number, InterpretedChoice>()
+  const combined = [
+    ...d.investigate,
+    ...d.fight,
+    ...d.evade,
+    ...d.engage,
+    ...d.move,
+    ...d.parley,
+    ...d.explore,
+    ...d.resign,
+    ...d.playCard,
+    ...d.cardAbility,
+    ...d.draw,
+    ...d.resource,
+    ...(d.endTurn ? [d.endTurn] : []),
+    ...hub.value.targetChoices,
+    ...hub.value.fallbackChoices,
+  ]
+  for (const item of combined) {
+    if (!byIdx.has(item.index)) byIdx.set(item.index, item)
+  }
+  return Array.from(byIdx.values()).sort((a, b) => a.index - b.index)
+})
+
 const displayChoices = computed<InterpretedChoice[]>(() => {
   if (isMoveFocusMode.value) return hub.value.actionDock.move
+  if (isTriggeredActionMode.value) return triggeredActionChoices.value
   return [...hub.value.targetChoices, ...hub.value.fallbackChoices]
 })
 
 const doneChoice = computed(() => {
   if (isMoveFocusMode.value) return null
-  if (hub.value.activeFocusSurface !== 'targetPrompt') return null
+  if (hub.value.activeFocusSurface !== 'targetPrompt' && !isTriggeredActionMode.value) return null
   return hub.value.focusChoices.find((c) => c.isSkipOrDone) ?? null
 })
 
@@ -90,6 +152,12 @@ const visible = computed(() => {
   if (isMoveFocusMode.value) return true
   if (findAgendaActAdvance(props.game, props.playerId) !== null) return false
   if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) return false
+  if (
+    isTriggeredActionMode.value &&
+    (triggeredActionChoices.value.length > 0 || doneChoice.value !== null)
+  ) {
+    return true
+  }
   if (hub.value.fallbackChoices.length > 0) return true
   if (
     hub.value.activeFocusSurface === 'targetPrompt' &&
@@ -105,7 +173,12 @@ watchEffect(() => {
     registerRenderedIndices('targetPromptBar', [])
     return
   }
-  const indices = displayChoices.value.map((c) => c.index)
+  // When ActionCommandDock is also mounted (move-focus or triggered-action mode),
+  // avoid double-registering actionDock indices while still registering any extra target/done choices.
+  const excludeActionDock = isMoveFocusMode.value || isTriggeredActionMode.value
+  const indices = displayChoices.value
+    .filter((c) => !excludeActionDock || !actionDockIndexSet.value.has(c.index))
+    .map((c) => c.index)
   if (doneChoice.value) indices.push(doneChoice.value.index)
   registerRenderedIndices('targetPromptBar', indices)
 })
@@ -156,6 +229,20 @@ function chipTitle(item: InterpretedChoice): string {
 }
 
 function chipMeta(item: InterpretedChoice): string | null {
+  if (item.actionCategory === 'investigate' && item.sourceRef?.kind === 'location') {
+    const loc = props.game.locations?.[item.sourceRef.id]
+    if (!loc) return null
+    const parts: string[] = []
+    const shroud = loc.modifiedShroud ?? loc.shroud
+    if (shroud !== null && shroud !== undefined) {
+      parts.push(t('hud.revealModal.shroud', { value: shroud }))
+    }
+    const clues = loc.tokens?.Clue ?? 0
+    if (clues > 0) {
+      parts.push(t('hud.revealModal.clues', { value: clues }))
+    }
+    return parts.length > 0 ? parts.join(' · ') : null
+  }
   if (item.targetRef?.kind !== 'enemy') return null
   const enemy = props.game.enemies?.[item.targetRef.id]
   if (!enemy) return null

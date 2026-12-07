@@ -229,6 +229,13 @@ const modalVisible = computed(
     hub.value.activeFocusSurface !== 'cardReveal',
 )
 
+// When a mid-test reaction triggers a nested action (e.g. Ursula Downs free Investigate),
+// collapse the outer SkillTest modal into a non-blocking status pill so the map,
+// ActionCommandDock, HandFan, and TargetPromptBar are unobstructed.
+const yieldedToNestedAction = computed(
+  () => hub.value.activeFocusSurface === 'none' && hub.value.windowKind === 'action',
+)
+
 // Reactions / Forced / Fast / Skip triggers occurring during the Skill Test (e.g. Wendy Adams ST.3 cancel & redraw).
 const midTestReactions = computed<InterpretedChoice[]>(() => [
   ...hub.value.reactionStack.forced,
@@ -630,7 +637,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 // Placed at bottom of <script setup> after all computed refs (including `abilities`) are initialized.
 watchEffect(() => {
-  if (!modalVisible.value) {
+  if (!modalVisible.value || yieldedToNestedAction.value) {
     registerRenderedIndices('skillTestFocusModal', [])
     return
   }
@@ -654,10 +661,26 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
 <template>
   <Teleport to="body">
     <template v-if="modalVisible">
-      <!-- Minimized floating pill so user can peek at the board -->
-      <div v-if="minimized" class="skill-test-minimized-pill" data-game-actionable="true">
-        <span class="pill-title">{{ testTitle }} ({{ skillValue }} vs {{ skillTest.modifiedDifficulty }})</span>
-        <button type="button" class="pill-restore-btn" @click="minimized = false">
+      <!-- Minimized floating pill so user can peek at the board, or paused status pill during a nested triggered action -->
+      <div
+        v-if="minimized || yieldedToNestedAction"
+        class="skill-test-minimized-pill"
+        :class="{ 'skill-test-minimized-pill--paused': yieldedToNestedAction }"
+        data-game-actionable="true"
+      >
+        <span class="pill-title">
+          {{
+            yieldedToNestedAction
+              ? t('hud.skillTest.pausedForAction', { title: testTitle })
+              : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
+          }}
+        </span>
+        <button
+          v-if="!yieldedToNestedAction"
+          type="button"
+          class="pill-restore-btn"
+          @click="minimized = false"
+        >
           {{ t('hud.skillTest.expand') }}
         </button>
       </div>
@@ -1195,6 +1218,12 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
   background: rgba(16, 20, 30, 0.94);
   color: #f6ead0;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.skill-test-minimized-pill--paused {
+  border-color: rgba(212, 168, 79, 0.55);
+  background: rgba(20, 24, 34, 0.88);
+  color: #e9d9b4;
 }
 
 .pill-title {

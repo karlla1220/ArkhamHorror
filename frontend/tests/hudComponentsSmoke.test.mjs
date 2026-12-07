@@ -1729,6 +1729,81 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('crf-continue-btn') && html.includes('계속'), 'CardRevealFocusModal should render localized continue button')
       assert.ok(html.includes('crf-min-btn'), 'CardRevealFocusModal should offer board-peek minimize button')
     })
+
+    await t.test('Mid-test triggered Investigate action collapses SkillTestFocusModal to paused pill and surfaces ActionCommandDock + TargetPromptBar', async () => {
+      const midTestGame = makeRichGame({
+        inAction: true,
+        skillTest: makeSkillTest({
+          id: 'st-fight-outer',
+          action: 'Fight',
+          skills: ['SkillCombat'],
+          step: 'ApplySkillTestResultsStep',
+          result: { tag: 'SucceededBy', contents: ['NonAutomatic', 1] },
+        }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: {
+                    tag: 'ActionAbility',
+                    actions: { tag: 'SingleAction', contents: 'Investigate' },
+                    skillTypes: { tag: 'AbilitySkill', contents: 'SkillIntellect' },
+                    cost: { tag: 'ActionCost', contents: 0 },
+                  },
+                  source: { sourceTag: 'OtherSource', tag: 'LocationSource', contents: 'loc-1' },
+                  cardCode: 'c01111',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 103,
+                  target: null,
+                  basic: true,
+                },
+              },
+            ],
+          },
+        },
+      })
+
+      const { html, teleportHtml } = await mountAndRender(midTestGame, PLAYER_1)
+      assert.ok(
+        teleportHtml.includes('skill-test-minimized-pill--paused'),
+        'SkillTestFocusModal should collapse into paused status pill during nested triggered action',
+      )
+      assert.ok(
+        teleportHtml.includes('일시 보류 · 격발 행동 진행 중'),
+        'Paused pill should explain in Korean that the outer skill test is paused for the triggered action',
+      )
+      assert.equal(
+        teleportHtml.includes('skill-test-focus-wrapper'),
+        false,
+        'Full SkillTestFocusModal overlay must not obstruct the board during a nested triggered action',
+      )
+      assert.ok(
+        html.includes('action-command-dock'),
+        'Bottom-left ActionCommandDock must appear for mid-test triggered actions',
+      )
+      assert.ok(
+        html.includes('target-prompt-bar'),
+        'TargetPromptBar must surface direct 1-click triggered action chips above the hand fan',
+      )
+      assert.ok(
+        html.includes('격발된 행동 — 조사 방법을 선택하세요'),
+        'TargetPromptBar should show clear Korean header for triggered investigate action',
+      )
+      assert.ok(
+        html.includes('기본 조사'),
+        'TargetPromptBar should render direct 1-click Investigate chip for the location',
+      )
+      assert.ok(
+        html.includes('장막 2 · 단서 2'),
+        'TargetPromptBar Investigate chip should show location shroud and clues metadata',
+      )
+    })
   } finally {
     await server.close()
   }
