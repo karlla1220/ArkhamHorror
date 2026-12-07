@@ -179,6 +179,11 @@ function chipOverlayId(item: InterpretedChoice): string | undefined {
   )
 }
 
+function chipIsSideways(item: InterpretedChoice): boolean {
+  const kind = item.targetRef?.kind ?? item.sourceRef?.kind
+  return kind === 'agenda' || kind === 'act'
+}
+
 function chipTitle(item: InterpretedChoice): string {
   if (item.targetRef?.kind === 'enemy' && (item.actionCategory === 'fight' || item.actionCategory === 'evade' || item.actionCategory === 'engage')) {
     return resolveEntityDisplayName(props.game, dbCards, item.targetRef, t)
@@ -262,6 +267,7 @@ function cancelMoveMode() {
         class="target-chip"
         :class="{ 'target-chip--fallback': item.isFallback }"
         :data-image-id="chipOverlayId(item)"
+        :data-sideways="chipIsSideways(item) ? 'true' : undefined"
         data-card-overlay-above="true"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
