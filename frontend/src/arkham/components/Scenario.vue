@@ -2558,10 +2558,10 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     anyInTheShadowLocations.value
     || inTheShadows.value.length > 0
     || inTheShadowsInvestigators.value.length > 0
-    || tarotCards.value.length > 0
+    || (isMobile.value && tarotCards.value.length > 0)
     || Boolean(topEnemyInVoid.value)
     || showCthulhuBoard.value
-    || (scenarioDecks.value?.length ?? 0) > 0
+    || (isMobile.value && (scenarioDecks.value?.length ?? 0) > 0)
     || pursuit.value.length > 0
     || globalEnemies.value.length > 0
     || globalStories.value.length > 0
@@ -2838,7 +2838,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             :portrait="true"
           />
         </div>
-        <div v-if="tarotCards.length > 0" class="tarot-cards">
+        <div v-if="isMobile && tarotCards.length > 0" class="tarot-cards">
           <div
             v-for="tarotCard in tarotCards"
             :key="tarotCard.arcana"
@@ -2877,16 +2877,18 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             @choose="choose"
           />
         </div>
-        <ScenarioDeck
-          v-for="[,scenarioDeck] in scenarioDecks"
-          :key="scenarioDeck[0]"
-          :deck="scenarioDeck"
-          :discardPile="scenarioDeckDiscard(scenarioDeck[0])"
-          :game="game"
-          :playerId="playerId"
-          @choose="choose"
-          @show="doShowCards"
-        />
+        <template v-if="isMobile">
+          <ScenarioDeck
+            v-for="[,scenarioDeck] in scenarioDecks"
+            :key="scenarioDeck[0]"
+            :deck="scenarioDeck"
+            :discardPile="scenarioDeckDiscard(scenarioDeck[0])"
+            :game="game"
+            :playerId="playerId"
+            @choose="choose"
+            @show="doShowCards"
+          />
+        </template>
         <VictoryDisplay v-if="showVictoryInShelf" :game="game" :victoryDisplay="victoryDisplay" @choose="choose" :playerId="playerId" />
         <div v-if="showEncounterDecksInShelf" class="scenario-encounter-decks">
           <div
@@ -3340,6 +3342,34 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
         <FocusSurfaceBoundary name="TargetPromptBar" :resetKey="game.scenarioSteps">
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
+        <div
+          v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
+          class="map-scenario-tray"
+          @pointerdown.stop
+          @dblclick.stop
+        >
+          <div v-if="tarotCards.length > 0" class="map-scenario-tray__tarot">
+            <div
+              v-for="tarotCard in tarotCards"
+              :key="tarotCard.arcana"
+              class="tarot-card-container"
+              :class="{ [tarotCard.facing]: true, 'can-interact': tarotCardAbility(tarotCard) !== -1 }"
+              @click="choose(tarotCardAbility(tarotCard))"
+            >
+              <img :src="imgsrc(`tarot/${tarotCardImage(tarotCard)}`)" :class="tarotCard.facing" class="card tarot-card" />
+            </div>
+          </div>
+          <ScenarioDeck
+            v-for="[,scenarioDeck] in scenarioDecks"
+            :key="scenarioDeck[0]"
+            :deck="scenarioDeck"
+            :discardPile="scenarioDeckDiscard(scenarioDeck[0])"
+            :game="game"
+            :playerId="playerId"
+            @choose="choose"
+            @show="doShowCards"
+          />
+        </div>
         <!-- ponytail: in-board mirror of the player-zone zoom-control; duplicated markup
              beats prop-drilling ~10 handlers into a shared child. Keep the two in sync.
              Used for fullscreen (floating, top right) and for split view, where the
@@ -3924,6 +3954,33 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
   inset: 0;
   z-index: var(--z-index-50);
   background: var(--background);
+}
+
+.map-scenario-tray {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
+  padding: 2px;
+  pointer-events: none;
+  scrollbar-width: thin;
+}
+
+.map-scenario-tray > * {
+  pointer-events: auto;
+}
+
+.map-scenario-tray__tarot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 /* Split view: docked to the bottom of the locations board. Positioned against

@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { cardArt, cardImage } from '@/arkham/cardImages'
-import { imgsrc } from '@/arkham/helpers'
+import { localizeEngineText } from '@/arkham/engineText'
+import { imgsrc, replaceIcons } from '@/arkham/helpers'
+import { handleI18n } from '@/arkham/i18n'
 import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
@@ -14,6 +16,7 @@ import {
 } from '@/arkham/modifierDisplay'
 import { localizedScenarioName } from '@/arkham/scenarioNames'
 import type { Act } from '@/arkham/types/Act'
+import { actionsToList } from '@/arkham/types/Action'
 import type { Agenda } from '@/arkham/types/Agenda'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
@@ -21,6 +24,14 @@ import { MessageType, type Message } from '@/arkham/types/Message'
 import { usesHardExpertReference, type Scenario } from '@/arkham/types/Scenario'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
+
+interface CardActionBadge {
+  index: number
+  kind: 'action' | 'advance' | 'fast' | 'reaction' | 'target'
+  iconClass: string | null
+  label: string
+  tooltipHtml: string | null
+}
 
 const props = defineProps<{
   game: Game
@@ -93,21 +104,100 @@ function agendaImageUrl(agenda: Agenda): string {
   return cardImage(agenda.id)
 }
 
-function agendaChoiceIndex(agenda: Agenda): number {
-  const targetIdx = choices.value.findIndex(
-    (c) => c.tag === MessageType.TARGET_LABEL && c.target.contents === agenda.id,
-  )
-  if (targetIdx !== -1) return targetIdx
-  return choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.ABILITY_LABEL &&
-      ((c.ability.source.sourceTag === 'OtherSource' &&
-        c.ability.source.tag === 'AgendaSource' &&
-        c.ability.source.contents === agenda.id) ||
-        (c.ability.source.sourceTag === 'ProxySource' &&
-          'contents' in c.ability.source.source &&
-          c.ability.source.source.contents === agenda.id)),
-  )
+function formatAbilityTooltip(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const localized = raw.startsWith('$') ? handleI18n(raw, t) : localizeEngineText(raw)
+  return replaceIcons(localized).replace(/_([^_]*)_/g, '<b>$1</b>')
+}
+
+function extractCardActions(
+  entityId: string,
+  sourceTag: 'AgendaSource' | 'ActSource',
+  hasAdvanceCost: boolean,
+): CardActionBadge[] {
+  const result: CardActionBadge[] = []
+  choices.value.forEach((c, index) => {
+    if (c.tag === MessageType.TARGET_LABEL && c.target.contents === entityId) {
+      result.push({
+        index,
+        kind: hasAdvanceCost ? 'advance' : 'target',
+        iconClass: null,
+        label: hasAdvanceCost ? t('hud.scenarioBar.advanceReady') : t('gameUi.choose'),
+        tooltipHtml: null,
+      })
+      return
+    }
+    if (c.tag !== MessageType.ABILITY_LABEL) return
+    const src = c.ability.source
+    const matches =
+      (src.sourceTag === 'OtherSource' && src.tag === sourceTag && src.contents === entityId) ||
+      (src.sourceTag === 'ProxySource' && 'contents' in src.source && src.source.contents === entityId)
+    if (!matches) return
+
+    const rawType = c.ability.type
+    const ty = rawType.tag === 'DelayedAbility' ? rawType.abilityType : rawType
+    const tooltipHtml = formatAbilityTooltip(c.ability.tooltip)
+
+    if (ty.tag === 'Objective') {
+      result.push({
+        index,
+        kind: 'advance',
+        iconClass: null,
+        label: t('hud.scenarioBar.advanceReady'),
+        tooltipHtml,
+      })
+      return
+    }
+
+    if (ty.tag === 'ActionAbility') {
+      const actions = actionsToList(ty.actions)
+      const primary = actions.find((a) => a !== 'Activate') ?? actions[0] ?? null
+      const label = primary && te(primary) ? t(primary) : t('hud.investigatorHud.act')
+      result.push({
+        index,
+        kind: 'action',
+        iconClass: 'action-icon',
+        label,
+        tooltipHtml,
+      })
+      return
+    }
+
+    if (ty.tag === 'FastAbility') {
+      result.push({
+        index,
+        kind: 'fast',
+        iconClass: 'free-icon',
+        label: t('hud.dock.fastBadge'),
+        tooltipHtml,
+      })
+      return
+    }
+
+    if (
+      ty.tag === 'ReactionAbility' ||
+      ty.tag === 'ConstantReaction' ||
+      ty.tag === 'CustomizationReaction'
+    ) {
+      result.push({
+        index,
+        kind: 'reaction',
+        iconClass: 'reaction-icon',
+        label: t('hud.dock.reactionBadge'),
+        tooltipHtml,
+      })
+      return
+    }
+
+    result.push({
+      index,
+      kind: 'action',
+      iconClass: null,
+      label: t('gameUi.choose'),
+      tooltipHtml,
+    })
+  })
+  return result
 }
 
 const agendaEntries = computed(() =>
@@ -134,19 +224,27 @@ const agendaEntries = computed(() =>
     const extraTokens = Object.entries(agenda.tokens ?? {})
       .filter(([k, v]) => k !== TokenType.Doom && typeof v === 'number' && v > 0)
       .map(([k, v]) => ({ key: k, count: v as number }))
+    const isFlipped = agenda.flipped || agenda.sequence.side.toLowerCase() === 'b'
+    const actions = extractCardActions(agenda.id, 'AgendaSource', false)
+    const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
+    const name = lookupCardName(dbCards, agenda.id, agenda.id)
+    const stepLabel = `${agenda.sequence.step}${agenda.sequence.side.toLowerCase()}`
 
     return {
       agenda,
-      name: lookupCardName(dbCards, agenda.id, agenda.id),
-      stepLabel: `${agenda.sequence.step}${agenda.sequence.side.toLowerCase()}`,
+      name,
+      stepLabel,
+      ariaLabel: `${t('gameUi.agenda')} ${stepLabel} — ${name}`,
       artId: agendaArtId(agenda),
       imageUrl: agendaImageUrl(agenda),
+      artCrop: isFlipped ? 'full' : 'left',
       currentDoom,
       effectiveDoom,
       threshold,
       pct,
       thresholdDrift,
-      choiceIndex: agendaChoiceIndex(agenda),
+      actions,
+      primaryChoiceIndex,
       treacheryCount: agenda.treacheries?.length ?? 0,
       underCount,
       remaining,
@@ -170,28 +268,13 @@ function actArtCode(act: Act): string {
   return `${newId}${sidePart}`
 }
 
-function actChoiceIndex(act: Act): number {
-  const targetIdx = choices.value.findIndex(
-    (c) => c.tag === MessageType.TARGET_LABEL && c.target.contents === act.id,
-  )
-  if (targetIdx !== -1) return targetIdx
-  return choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.ABILITY_LABEL &&
-      ((c.ability.source.sourceTag === 'OtherSource' &&
-        c.ability.source.tag === 'ActSource' &&
-        c.ability.source.contents === act.id) ||
-        (c.ability.source.sourceTag === 'ProxySource' &&
-          'contents' in c.ability.source.source &&
-          c.ability.source.source.contents === act.id)),
-  )
-}
-
 const actEntries = computed(() =>
   Object.values(props.game.acts ?? {}).map((act) => {
     const wire = toWireModifiers(presentableModifiers(act.modifiers), props.game)
     const code = actArtCode(act)
-    const choiceIndex = actChoiceIndex(act)
+    const hasAdvanceCost = act.advanceCost !== undefined && act.advanceCost !== null
+    const actions = extractCardActions(act.id, 'ActSource', hasAdvanceCost)
+    const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
     const clues = act.tokens?.[TokenType.Clue] ?? 0
     const resources = act.tokens?.[TokenType.Resource] ?? 0
     const remaining = (props.scenario.actStack?.[act.deckId] ?? []).length
@@ -200,13 +283,19 @@ const actEntries = computed(() =>
       (props.scenario.cardsUnderActDeck?.length ?? 0) +
       (act.cardsUnderneath?.length ?? 0) +
       (props.scenario.cardsNextToActDeck?.length ?? 0)
+    const sideLower = act.sequence.side.toLowerCase()
+    const isFrontSide = sideLower === 'a' || sideLower === 'c' || sideLower === 'e' || sideLower === 'g'
+    const name = lookupCardName(dbCards, act.id, act.id)
+    const stepLabel = `${act.sequence.number}${sideLower}`
 
     return {
       act,
-      name: lookupCardName(dbCards, act.id, act.id),
-      stepLabel: `${act.sequence.number}${act.sequence.side.toLowerCase()}`,
+      name,
+      stepLabel,
+      ariaLabel: `${t('gameUi.act')} ${stepLabel} — ${name}`,
       artId: cardArt(code),
       imageUrl: cardImage(code),
+      artCrop: isFrontSide ? 'right' : 'full',
       clues,
       resources,
       breaches: act.breaches ?? 0,
@@ -215,9 +304,10 @@ const actEntries = computed(() =>
       underCount,
       remaining,
       completed,
-      advanceReady: choiceIndex !== -1 && (act.advanceCost !== undefined || true),
-      hasAdvanceCost: act.advanceCost !== undefined && act.advanceCost !== null,
-      choiceIndex,
+      hasAdvanceCost,
+      hasAdvanceAction: actions.some((a) => a.kind === 'advance'),
+      actions,
+      primaryChoiceIndex,
       modifierRows: wireModifierRows(wire),
       wireModifiers: wire.length ? JSON.stringify(wire) : undefined,
     }
@@ -291,24 +381,33 @@ const activeSymbolTokens = computed(() =>
       </div>
     </div>
 
-    <!-- Center: Agenda & Act Compact Progress Pills -->
+    <!-- Center: Agenda & Act Artwork Cards -->
     <div class="stb-center">
       <div
         v-for="item in agendaEntries"
         :key="item.agenda.id"
-        :role="item.choiceIndex !== -1 ? 'button' : undefined"
-        :tabindex="item.choiceIndex !== -1 ? 0 : undefined"
+        :role="item.primaryChoiceIndex !== -1 ? 'button' : undefined"
+        :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
+        :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--agenda"
-        :class="{ 'stb-card-pill--actionable': item.choiceIndex !== -1 }"
+        :class="{ 'stb-card-pill--actionable': item.actions.length > 0 }"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         :data-stats="item.wireStats"
-        @click="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
-        @keydown.enter.prevent="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
+        @click="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
+        @keydown.enter.prevent="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
       >
         <div class="stb-card-pill__thumb-wrap">
-          <img :src="item.imageUrl" alt="" class="stb-card-pill__thumb" draggable="false" />
+          <div class="stb-card-pill__thumb-frame">
+            <img
+              :src="item.imageUrl"
+              alt=""
+              class="stb-card-pill__thumb"
+              :class="`stb-card-pill__thumb--${item.artCrop}`"
+              draggable="false"
+            />
+          </div>
           <ModifierPip
             v-if="item.modifierRows.length > 0"
             :rows="item.modifierRows"
@@ -316,15 +415,7 @@ const activeSymbolTokens = computed(() =>
           />
         </div>
         <div class="stb-card-pill__body">
-          <div class="stb-card-pill__top">
-            <span class="stb-card-pill__tag stb-card-pill__tag--agenda">
-              {{ t('gameUi.agenda') }} {{ item.stepLabel }}
-            </span>
-            <span v-if="item.remaining + item.completed > 0" class="stb-card-pill__stack">
-              {{ item.completed + 1 }}/{{ item.completed + 1 + item.remaining }}
-            </span>
-            <span class="stb-card-pill__title">{{ item.name }}</span>
-          </div>
+          <div class="stb-card-pill__title">{{ item.name }}</div>
           <div class="stb-card-pill__meta">
             <span
               v-if="item.threshold !== null"
@@ -333,14 +424,15 @@ const activeSymbolTokens = computed(() =>
                 'stb-doom-meter--raised': item.thresholdDrift > 0,
                 'stb-doom-meter--lowered': item.thresholdDrift < 0,
               }"
+              :title="t('token.Doom')"
             >
               <span class="stb-doom-meter__fill" :style="{ width: `${item.pct}%` }" />
-              <span class="stb-doom-meter__text">
-                {{ t('hud.scenarioBar.doomProgress', { current: item.effectiveDoom, threshold: item.threshold }) }}
-              </span>
+              <img :src="imgsrc('doom.png')" alt="" class="stb-doom-icon" draggable="false" />
+              <span class="stb-doom-meter__text">{{ item.effectiveDoom }} / {{ item.threshold }}</span>
             </span>
-            <span v-else class="stb-meta-badge">
-              {{ t('token.Doom') }} {{ item.effectiveDoom }}
+            <span v-else class="stb-doom-meter stb-doom-meter--open" :title="t('token.Doom')">
+              <img :src="imgsrc('doom.png')" alt="" class="stb-doom-icon" draggable="false" />
+              <span class="stb-doom-meter__text">{{ item.effectiveDoom }}</span>
             </span>
             <span v-for="tk in item.extraTokens" :key="tk.key" class="stb-meta-badge">
               {{ tk.key }} {{ tk.count }}
@@ -353,26 +445,50 @@ const activeSymbolTokens = computed(() =>
             </span>
           </div>
         </div>
+        <div v-if="item.actions.length > 0" class="stb-card-pill__actions">
+          <button
+            v-for="act in item.actions"
+            :key="act.index"
+            type="button"
+            class="stb-action-btn"
+            :class="`stb-action-btn--${act.kind}`"
+            v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
+            @click.stop="emit('choose', act.index)"
+          >
+            <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
+            <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
+            <span>{{ act.label }}</span>
+          </button>
+        </div>
       </div>
 
       <div
         v-for="item in actEntries"
         :key="item.act.id"
-        :role="item.choiceIndex !== -1 ? 'button' : undefined"
-        :tabindex="item.choiceIndex !== -1 ? 0 : undefined"
+        :role="item.primaryChoiceIndex !== -1 ? 'button' : undefined"
+        :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
+        :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--act"
         :class="{
-          'stb-card-pill--actionable': item.choiceIndex !== -1,
-          'stb-card-pill--advance': item.choiceIndex !== -1 && item.hasAdvanceCost,
+          'stb-card-pill--actionable': item.actions.length > 0,
+          'stb-card-pill--advance': item.hasAdvanceAction,
         }"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
-        @click="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
-        @keydown.enter.prevent="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
+        @click="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
+        @keydown.enter.prevent="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
       >
         <div class="stb-card-pill__thumb-wrap">
-          <img :src="item.imageUrl" alt="" class="stb-card-pill__thumb" draggable="false" />
+          <div class="stb-card-pill__thumb-frame">
+            <img
+              :src="item.imageUrl"
+              alt=""
+              class="stb-card-pill__thumb"
+              :class="`stb-card-pill__thumb--${item.artCrop}`"
+              draggable="false"
+            />
+          </div>
           <ModifierPip
             v-if="item.modifierRows.length > 0"
             :rows="item.modifierRows"
@@ -380,21 +496,14 @@ const activeSymbolTokens = computed(() =>
           />
         </div>
         <div class="stb-card-pill__body">
-          <div class="stb-card-pill__top">
-            <span class="stb-card-pill__tag stb-card-pill__tag--act">
-              {{ t('gameUi.act') }} {{ item.stepLabel }}
-            </span>
-            <span v-if="item.remaining + item.completed > 0" class="stb-card-pill__stack">
-              {{ item.completed + 1 }}/{{ item.completed + 1 + item.remaining }}
-            </span>
-            <span class="stb-card-pill__title">{{ item.name }}</span>
-          </div>
-          <div class="stb-card-pill__meta">
-            <span v-if="item.choiceIndex !== -1" class="stb-meta-badge stb-meta-badge--advance">
-              ✦ {{ t('hud.scenarioBar.advanceReady') }}
-            </span>
-            <span v-if="item.clues > 0" class="stb-meta-badge stb-meta-badge--clue">
-              {{ t('hud.scenarioBar.cluesCount', { count: item.clues }) }}
+          <div class="stb-card-pill__title">{{ item.name }}</div>
+          <div
+            v-if="item.clues > 0 || item.resources > 0 || item.breaches > 0 || item.keysCount > 0 || item.treacheryCount > 0 || item.underCount > 0"
+            class="stb-card-pill__meta"
+          >
+            <span v-if="item.clues > 0" class="stb-meta-badge stb-meta-badge--clue" :title="t('token.Clue')">
+              <img :src="imgsrc('clue.png')" alt="" class="stb-meta-icon" draggable="false" />
+              {{ item.clues }}
             </span>
             <span v-if="item.resources > 0" class="stb-meta-badge">
               {{ t('token.Resource') }} {{ item.resources }}
@@ -412,6 +521,21 @@ const activeSymbolTokens = computed(() =>
               {{ t('hud.scenarioBar.underCount', { count: item.underCount }) }}
             </span>
           </div>
+        </div>
+        <div v-if="item.actions.length > 0" class="stb-card-pill__actions">
+          <button
+            v-for="act in item.actions"
+            :key="act.index"
+            type="button"
+            class="stb-action-btn"
+            :class="`stb-action-btn--${act.kind}`"
+            v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
+            @click.stop="emit('choose', act.index)"
+          >
+            <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
+            <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
+            <span>{{ act.label }}</span>
+          </button>
         </div>
       </div>
     </div>
@@ -491,11 +615,11 @@ const activeSymbolTokens = computed(() =>
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 5px 10px;
-  min-height: 46px;
-  background: linear-gradient(180deg, rgba(16, 21, 30, 0.96), rgba(11, 15, 22, 0.94));
-  border-bottom: 1px solid rgba(196, 169, 118, 0.34);
+  gap: 12px;
+  padding: 6px 12px;
+  min-height: 66px;
+  background: linear-gradient(180deg, rgba(16, 21, 30, 0.97), rgba(10, 14, 21, 0.95));
+  border-bottom: 1px solid rgba(196, 169, 118, 0.36);
   color: #f3ead6;
   flex-wrap: wrap;
 }
@@ -505,7 +629,7 @@ const activeSymbolTokens = computed(() =>
 .stb-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -513,32 +637,33 @@ const activeSymbolTokens = computed(() =>
   flex: 1;
   justify-content: center;
   flex-wrap: wrap;
+  gap: 10px;
 }
 
 .stb-scenario-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 8px 2px 3px;
-  border-radius: 5px;
-  background: rgba(26, 33, 46, 0.86);
-  border: 1px solid rgba(196, 169, 118, 0.32);
+  gap: 7px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 6px;
+  background: rgba(24, 31, 44, 0.88);
+  border: 1px solid rgba(196, 169, 118, 0.34);
   cursor: default;
 }
 
 .stb-ref-thumb {
-  width: 24px;
-  height: 32px;
+  width: 30px;
+  height: 42px;
   border-radius: 3px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .stb-scenario-name {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: #f5e8cc;
-  max-width: 170px;
+  max-width: 175px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -581,41 +706,42 @@ const activeSymbolTokens = computed(() =>
 .stb-card-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 9px 3px 4px;
-  border-radius: 6px;
+  gap: 10px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 7px;
   border: 1px solid rgba(196, 169, 118, 0.36);
-  background: rgba(22, 28, 40, 0.9);
+  background: rgba(20, 25, 36, 0.92);
   color: #f4ebd6;
   text-align: left;
-  max-width: 310px;
+  min-height: 58px;
+  max-width: 420px;
   cursor: default;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
 }
 
 .stb-card-pill:hover {
-  border-color: rgba(243, 217, 153, 0.65);
+  border-color: rgba(243, 217, 153, 0.72);
 }
 
 .stb-card-pill--agenda {
-  border-color: rgba(188, 78, 72, 0.55);
-  background: linear-gradient(135deg, rgba(64, 24, 26, 0.78), rgba(20, 22, 30, 0.92));
+  border-color: rgba(192, 82, 74, 0.58);
+  background: linear-gradient(135deg, rgba(66, 22, 24, 0.84), rgba(18, 21, 29, 0.94));
 }
 
 .stb-card-pill--act {
-  border-color: rgba(82, 168, 134, 0.55);
-  background: linear-gradient(135deg, rgba(22, 54, 46, 0.78), rgba(20, 24, 32, 0.92));
+  border-color: rgba(78, 170, 134, 0.58);
+  background: linear-gradient(135deg, rgba(20, 56, 46, 0.84), rgba(18, 22, 30, 0.94));
 }
 
 .stb-card-pill--actionable {
   cursor: pointer;
   border-color: #f3d999;
-  box-shadow: 0 0 10px rgba(243, 217, 153, 0.45);
+  box-shadow: 0 0 12px rgba(243, 217, 153, 0.42);
 }
 
 .stb-card-pill--advance {
   border-color: #ffe28a;
-  box-shadow: 0 0 14px rgba(255, 226, 138, 0.65);
+  box-shadow: 0 0 16px rgba(255, 226, 138, 0.65);
 }
 
 .stb-card-pill__thumb-wrap {
@@ -623,65 +749,71 @@ const activeSymbolTokens = computed(() =>
   flex-shrink: 0;
 }
 
+.stb-card-pill__thumb-frame {
+  position: relative;
+  width: 92px;
+  height: 52px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(8, 10, 15, 0.9);
+}
+
 .stb-card-pill__thumb {
-  width: 44px;
-  height: 32px;
-  border-radius: 4px;
-  object-fit: cover;
   display: block;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  object-fit: cover;
+}
+
+.stb-card-pill__thumb--left {
+  position: absolute;
+  left: 0;
+  top: -12%;
+  width: 205%;
+  height: 128%;
+  max-width: none;
+  object-position: left center;
+}
+
+.stb-card-pill__thumb--right {
+  position: absolute;
+  right: 0;
+  top: -12%;
+  width: 205%;
+  height: 128%;
+  max-width: none;
+  object-position: right center;
+}
+
+.stb-card-pill__thumb--full {
+  width: 100%;
+  height: 100%;
+  object-position: center;
 }
 
 .stb-mod-pip {
   position: absolute;
   top: -4px;
   right: -4px;
+  z-index: 2;
 }
 
 .stb-card-pill__body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.stb-card-pill__top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.stb-card-pill__tag {
-  font-size: 0.62rem;
-  font-weight: 800;
-  padding: 0 4px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.stb-card-pill__tag--agenda {
-  background: rgba(188, 56, 48, 0.68);
-  color: #ffe5e0;
-}
-
-.stb-card-pill__tag--act {
-  background: rgba(42, 132, 98, 0.68);
-  color: #dcfcf0;
-}
-
-.stb-card-pill__stack {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: rgba(243, 234, 214, 0.72);
-  flex-shrink: 0;
+  justify-content: center;
+  gap: 4px;
 }
 
 .stb-card-pill__title {
-  font-size: 0.75rem;
+  font-size: 0.84rem;
   font-weight: 700;
+  line-height: 1.2;
+  color: #f9f0dc;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 200px;
 }
 
 .stb-card-pill__meta {
@@ -695,59 +827,140 @@ const activeSymbolTokens = computed(() =>
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-width: 78px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(12, 14, 20, 0.85);
-  border: 1px solid rgba(196, 86, 78, 0.45);
+  gap: 5px;
+  min-width: 68px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 999px;
+  background: rgba(12, 14, 20, 0.88);
+  border: 1px solid rgba(196, 86, 78, 0.52);
   overflow: hidden;
-  font-size: 0.66rem;
+  font-size: 0.74rem;
   font-weight: 700;
+  color: #ffe2dc;
+}
+
+.stb-doom-meter--open {
+  min-width: auto;
 }
 
 .stb-doom-meter--raised {
-  border-color: rgba(102, 224, 146, 0.65);
+  border-color: rgba(102, 224, 146, 0.7);
 }
 
 .stb-doom-meter--lowered {
-  border-color: rgba(245, 110, 96, 0.8);
+  border-color: rgba(245, 110, 96, 0.85);
 }
 
 .stb-doom-meter__fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: rgba(198, 58, 50, 0.55);
+  background: rgba(198, 58, 50, 0.52);
   pointer-events: none;
+}
+
+.stb-doom-icon {
+  position: relative;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .stb-doom-meter__text {
   position: relative;
   z-index: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .stb-meta-badge {
-  font-size: 0.64rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 0 5px;
-  border-radius: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   color: #e6dac2;
 }
 
-.stb-meta-badge--advance {
-  background: rgba(243, 217, 153, 0.25);
-  color: #fff2b8;
-  border: 1px solid rgba(243, 217, 153, 0.6);
+.stb-meta-icon {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
 }
 
 .stb-meta-badge--clue {
-  background: rgba(42, 132, 98, 0.35);
-  color: #c2f7e4;
+  background: rgba(42, 132, 98, 0.4);
+  border: 1px solid rgba(86, 204, 168, 0.45);
+  color: #d2fbf0;
 }
 
 .stb-meta-badge--warn {
   background: rgba(196, 62, 54, 0.38);
   color: #ffd1cb;
+}
+
+.stb-card-pill__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+.stb-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #f5d887;
+  background: linear-gradient(180deg, rgba(164, 122, 34, 0.94), rgba(108, 76, 18, 0.96));
+  color: #fff8de;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 10px rgba(245, 216, 135, 0.35);
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.stb-action-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 226, 138, 0.55);
+}
+
+.stb-action-btn--advance {
+  border-color: #ffe799;
+  background: linear-gradient(180deg, rgba(46, 148, 108, 0.95), rgba(26, 98, 72, 0.96));
+  color: #effff8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 12px rgba(104, 232, 180, 0.45);
+}
+
+.stb-action-btn--fast,
+.stb-action-btn--reaction {
+  border-color: rgba(243, 217, 153, 0.85);
+  background: linear-gradient(180deg, rgba(64, 86, 128, 0.94), rgba(38, 52, 82, 0.96));
+  color: #eef4ff;
+}
+
+.stb-action-btn__icon {
+  font-style: normal;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.stb-action-btn__icon::before {
+  margin-right: 1px;
+}
+
+.stb-action-btn__glyph {
+  font-size: 0.78rem;
+  line-height: 1;
 }
 
 .stb-util-btn {

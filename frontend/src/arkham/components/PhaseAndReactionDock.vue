@@ -517,10 +517,10 @@ function triggerChoice(index: number) {
 
 .reaction-stack-panel {
   position: absolute;
-  top: 64px;
+  top: 76px;
   right: calc(100% + 8px);
   width: 268px;
-  max-height: calc(100% - 20px);
+  max-height: calc(100% - 90px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
