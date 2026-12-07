@@ -351,7 +351,7 @@ function effectActionChoiceIndex(effectId: string): number {
   )
 }
 
-// Equipment slot mini-grid (from investigator.slots + pendingAssets + non-slot assets)
+// Equipment & Asset unified 2-column grid + compact empty slot chips
 const SLOT_META: Record<string, { key: string; icon: string }> = {
   HandSlot: { key: 'slot.hand', icon: 'slots/hand.png' },
   ArcaneSlot: { key: 'slot.arcane', icon: 'slots/arcane.png' },
@@ -359,7 +359,7 @@ const SLOT_META: Record<string, { key: string; icon: string }> = {
   BodySlot: { key: 'slot.body', icon: 'slots/body.png' },
   AllySlot: { key: 'slot.ally', icon: 'slots/ally.png' },
   TarotSlot: { key: 'slot.tarot', icon: 'slots/tarot.png' },
-  HeadSlot: { key: 'slot.head', icon: 'slots/accessory.png' },
+  HeadSlot: { key: 'slot.head', icon: 'slots/head.png' },
 }
 
 function slotLabel(slotTag: string): string {
@@ -369,6 +369,62 @@ function slotLabel(slotTag: string): string {
 
 function slotIcon(slotTag: string): string {
   return imgsrc(SLOT_META[slotTag]?.icon ?? 'slots/hand.png')
+}
+
+function describeSlotOccupancy(slotTags: string[]): {
+  label: string
+  icon: string | null
+  isDoubleIcon: boolean
+} {
+  if (slotTags.length === 0) {
+    return {
+      label: t('hud.investigatorHud.slotlessTag'),
+      icon: null,
+      isDoubleIcon: false,
+    }
+  }
+  const uniqueTags = Array.from(new Set(slotTags))
+  if (uniqueTags.length === 1) {
+    const tag = uniqueTags[0]
+    if (slotTags.length === 2 && tag === 'HandSlot') {
+      return {
+        label: t('hud.investigatorHud.doubleHand'),
+        icon: imgsrc('slots/double-hand.png'),
+        isDoubleIcon: true,
+      }
+    }
+    if (slotTags.length === 2 && tag === 'ArcaneSlot') {
+      return {
+        label: t('hud.investigatorHud.doubleArcane'),
+        icon: imgsrc('slots/double-arcane.png'),
+        isDoubleIcon: true,
+      }
+    }
+    if (slotTags.length >= 2) {
+      const isDoubleIcon = tag === 'HandSlot' || tag === 'ArcaneSlot'
+      const icon =
+        tag === 'HandSlot'
+          ? imgsrc('slots/double-hand.png')
+          : tag === 'ArcaneSlot'
+            ? imgsrc('slots/double-arcane.png')
+            : slotIcon(tag)
+      return {
+        label: `${slotLabel(tag)} ×${slotTags.length}`,
+        icon,
+        isDoubleIcon,
+      }
+    }
+    return {
+      label: slotLabel(tag),
+      icon: slotIcon(tag),
+      isDoubleIcon: false,
+    }
+  }
+  return {
+    label: uniqueTags.map(slotLabel).join(' · '),
+    icon: slotIcon(uniqueTags[0]),
+    isDoubleIcon: false,
+  }
 }
 
 const pendingAssets = computed<Asset[]>(() => {
@@ -383,77 +439,121 @@ const pendingAssets = computed<Asset[]>(() => {
   )
 })
 
-interface SlotCell {
+interface HudAssetCard {
   key: string
+  asset: Asset
+  slotLabel: string
+  slotIcon: string | null
+  isDoubleIcon: boolean
+  spanTwo: boolean
+  isPending: boolean
+  isSlotless: boolean
+}
+
+interface EmptySlotChip {
   slotTag: string
   label: string
   icon: string
-  asset: Asset | null
-  isPending: boolean
+  count: number
 }
 
-const slotGridCells = computed<SlotCell[]>(() => {
+const equipmentLayout = computed<{
+  cards: HudAssetCard[]
+  emptyChips: EmptySlotChip[]
+  slotlessCount: number
+}>(() => {
   const inv = investigator.value
-  if (!inv) return []
-  const cells: SlotCell[] = []
-  const slots: Slot[] = Array.isArray(inv.slots) ? inv.slots : []
+  if (!inv) return { cards: [], emptyChips: [], slotlessCount: 0 }
 
-  for (let i = 0; i < slots.length; i++) {
-    const slot = slots[i]
-    const label = slotLabel(slot.tag)
-    const icon = slotIcon(slot.tag)
+  const slots: Slot[] = Array.isArray(inv.slots) ? inv.slots : []
+  const occupiedMap = new Map<string, { asset: Asset; slotTags: string[] }>()
+  const emptyCounts = new Map<string, number>()
+
+  for (const slot of slots) {
     const assetIds = slot.assets ?? []
     if (assetIds.length === 0) {
-      cells.push({
-        key: `${slot.tag}-${i}-empty`,
-        slotTag: slot.tag,
-        label,
-        icon,
-        asset: null,
-        isPending: false,
-      })
-    } else {
-      for (const aid of assetIds) {
-        const asset = props.game.assets?.[aid] ?? null
-        cells.push({
-          key: `${slot.tag}-${i}-${aid}`,
-          slotTag: slot.tag,
-          label,
-          icon,
-          asset,
-          isPending: false,
-        })
+      emptyCounts.set(slot.tag, (emptyCounts.get(slot.tag) ?? 0) + 1)
+      continue
+    }
+    for (const aid of assetIds) {
+      const asset = props.game.assets?.[aid]
+      if (!asset) continue
+      const existing = occupiedMap.get(aid)
+      if (existing) {
+        existing.slotTags.push(slot.tag)
+      } else {
+        occupiedMap.set(aid, { asset, slotTags: [slot.tag] })
       }
     }
   }
 
-  for (const pAsset of pendingAssets.value) {
-    const slotTag = pAsset.slots?.[0] ?? 'HandSlot'
-    cells.push({
-      key: `pending-${pAsset.id}`,
-      slotTag,
-      label: t('hud.investigatorHud.pendingSlot'),
-      icon: slotIcon(slotTag),
-      asset: pAsset,
-      isPending: true,
+  const cards: HudAssetCard[] = []
+  const includedIds = new Set<string>()
+
+  for (const [aid, entry] of occupiedMap.entries()) {
+    includedIds.add(aid)
+    const occ = describeSlotOccupancy(entry.slotTags)
+    cards.push({
+      key: `slot-${aid}`,
+      asset: entry.asset,
+      slotLabel: occ.label,
+      slotIcon: occ.icon,
+      isDoubleIcon: occ.isDoubleIcon,
+      spanTwo: entry.slotTags.length >= 2,
+      isPending: false,
+      isSlotless: false,
     })
   }
 
-  return cells
+  for (const pAsset of pendingAssets.value) {
+    if (includedIds.has(pAsset.id)) continue
+    includedIds.add(pAsset.id)
+    const pSlots = pAsset.slots?.length ? pAsset.slots : ['HandSlot']
+    const occ = describeSlotOccupancy(pSlots)
+    cards.push({
+      key: `pending-${pAsset.id}`,
+      asset: pAsset,
+      slotLabel: t('hud.investigatorHud.pendingSlot'),
+      slotIcon: occ.icon,
+      isDoubleIcon: occ.isDoubleIcon,
+      spanTwo: pSlots.length >= 2,
+      isPending: true,
+      isSlotless: false,
+    })
+  }
+
+  let slotlessCount = 0
+  for (const aid of inv.assets ?? []) {
+    if (includedIds.has(aid)) continue
+    const asset = props.game.assets?.[aid]
+    if (!asset) continue
+    includedIds.add(aid)
+    slotlessCount += 1
+    cards.push({
+      key: `slotless-${aid}`,
+      asset,
+      slotLabel: t('hud.investigatorHud.slotlessTag'),
+      slotIcon: null,
+      isDoubleIcon: false,
+      spanTwo: false,
+      isPending: false,
+      isSlotless: true,
+    })
+  }
+
+  const emptyChips: EmptySlotChip[] = Array.from(emptyCounts.entries()).map(([slotTag, count]) => ({
+    slotTag,
+    label: slotLabel(slotTag),
+    icon: slotIcon(slotTag),
+    count,
+  }))
+
+  return { cards, emptyChips, slotlessCount }
 })
 
-const slotlessAssets = computed<Asset[]>(() => {
-  const inv = investigator.value
-  if (!inv) return []
-  const inSlots = new Set<string>()
-  for (const slot of Array.isArray(inv.slots) ? inv.slots : []) {
-    for (const aid of slot.assets ?? []) inSlots.add(aid)
-  }
-  return (inv.assets ?? [])
-    .filter((aid) => !inSlots.has(aid))
-    .map((aid) => props.game.assets?.[aid])
-    .filter((a): a is Asset => Boolean(a))
-})
+const hudAssetCards = computed(() => equipmentLayout.value.cards)
+const emptySlotChips = computed(() => equipmentLayout.value.emptyChips)
+const slotlessAssetCount = computed(() => equipmentLayout.value.slotlessCount)
 
 function assetChoices(assetId: string) {
   return hub.value.allChoices.filter(
@@ -961,100 +1061,96 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- Compact Equipment Slot Mini-Grid (glanceable status mirror; full interactive cards live in Player table) -->
-    <div v-if="slotGridCells.length > 0 || slotlessAssets.length > 0" class="hud-slots-section">
+    <!-- Unified 2-Column Equipment & Assets Grid + Compact Empty Slot Chips -->
+    <div v-if="hudAssetCards.length > 0 || emptySlotChips.length > 0" class="hud-slots-section">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.equipmentSlots') }}</span>
-        <span v-if="slotlessAssets.length > 0" class="hud-slotless-count">
-          {{ t('hud.investigatorHud.nonSlotCount', { count: slotlessAssets.length }) }}
+        <span v-if="slotlessAssetCount > 0" class="hud-slotless-count">
+          {{ t('hud.investigatorHud.nonSlotCount', { count: slotlessAssetCount }) }}
         </span>
       </div>
-      <div class="hud-slots-grid">
+
+      <div v-if="hudAssetCards.length > 0" class="hud-slots-grid">
         <div
-          v-for="cell in slotGridCells"
-          :key="cell.key"
-          class="hud-slot-cell"
+          v-for="card in hudAssetCards"
+          :key="card.key"
+          :role="assetChoices(card.asset.id).length === 1 ? 'button' : undefined"
+          :tabindex="assetChoices(card.asset.id).length === 1 ? 0 : undefined"
+          class="hud-slot-cell hud-slot-cell--filled"
           :class="{
-            'hud-slot-cell--filled': cell.asset !== null,
-            'hud-slot-cell--pending': cell.isPending,
-            'hud-slot-cell--exhausted': cell.asset?.exhausted,
-            'hud-slot-cell--usable': cell.asset ? assetChoices(cell.asset.id).length > 0 : false,
+            'hud-slot-cell--span2': card.spanTwo,
+            'hud-slot-cell--slotless': card.isSlotless,
+            'hud-slot-cell--pending': card.isPending,
+            'hud-slot-cell--exhausted': card.asset.exhausted,
+            'hud-slot-cell--usable': assetChoices(card.asset.id).length > 0,
+            'hud-slot-cell--clickable': assetChoices(card.asset.id).length === 1,
           }"
-          :data-image-id="cell.asset ? cardArt(cell.asset.cardCode) : undefined"
+          :data-image-id="cardArt(card.asset.cardCode)"
           data-card-overlay-above="true"
-          :title="cell.asset ? assetDisplayName(cell.asset) : cell.label"
-          @mouseenter="cell.asset && highlight.setHoverIds([cell.asset.id])"
+          :title="`${assetDisplayName(card.asset)} (${card.slotLabel})`"
+          @mouseenter="highlight.setHoverIds([card.asset.id])"
           @mouseleave="highlight.clearHover()"
+          @click="onClickHudAsset(card.asset)"
+          @keydown.enter.prevent="onClickHudAsset(card.asset)"
         >
-          <template v-if="cell.asset">
-            <img
-              :src="cardImage(cell.asset.cardCode)"
-              :alt="assetDisplayName(cell.asset)"
-              class="hud-slot-cell__thumb"
-              draggable="false"
-            />
+          <img
+            :src="cardImage(card.asset.cardCode)"
+            :alt="assetDisplayName(card.asset)"
+            class="hud-slot-cell__thumb"
+            draggable="false"
+          />
+          <div class="hud-slot-cell__scrim" aria-hidden="true" />
+          <div class="hud-slot-cell__top">
             <span
-              v-if="assetChoices(cell.asset.id).length > 0"
-              class="hud-slot-cell__ready-dot"
-              :title="t('hud.investigatorHud.usable')"
-            />
-            <span v-if="assetPrimaryTokenBadge(cell.asset)" class="hud-slot-cell__token">
-              {{ assetPrimaryTokenBadge(cell.asset) }}
+              class="hud-slot-cell__slot-tag"
+              :class="{ 'hud-slot-cell__slot-tag--slotless': card.isSlotless }"
+            >
+              <img
+                v-if="card.slotIcon"
+                :src="card.slotIcon"
+                alt=""
+                class="hud-slot-icon"
+                :class="{ 'hud-slot-icon--wide': card.isDoubleIcon }"
+                draggable="false"
+              />
+              <span>{{ card.slotLabel }}</span>
             </span>
-            <span v-if="assetSoakBadge(cell.asset)" class="hud-slot-cell__soak">
-              {{ assetSoakBadge(cell.asset) }}
+            <div class="hud-slot-cell__top-right">
+              <span
+                v-if="assetChoices(card.asset.id).length > 0"
+                class="hud-slot-cell__ready-dot"
+                :title="t('hud.investigatorHud.usable')"
+              />
+              <span v-if="assetPrimaryTokenBadge(card.asset)" class="hud-slot-cell__token">
+                {{ assetPrimaryTokenBadge(card.asset) }}
+              </span>
+            </div>
+          </div>
+          <div class="hud-slot-cell__footer">
+            <span class="hud-slot-cell__name">{{ assetDisplayName(card.asset) }}</span>
+            <span v-if="assetSoakBadge(card.asset)" class="hud-slot-cell__soak">
+              {{ assetSoakBadge(card.asset) }}
             </span>
-          </template>
-          <template v-else>
-            <img :src="cell.icon" :alt="cell.label" class="hud-slot-cell__empty-icon" draggable="false" />
-            <span class="hud-slot-cell__empty-label">{{ cell.label }}</span>
-          </template>
+          </div>
         </div>
       </div>
 
-      <div v-if="slotlessAssets.length > 0" class="hud-slotless-list">
-        <div
-          v-for="asset in slotlessAssets"
-          :key="asset.id"
-          :role="assetChoices(asset.id).length === 1 ? 'button' : undefined"
-          :tabindex="assetChoices(asset.id).length === 1 ? 0 : undefined"
-          class="hud-slotless-row"
-          :class="{
-            'hud-slotless-row--exhausted': asset.exhausted,
-            'hud-slotless-row--usable': assetChoices(asset.id).length > 0,
-            'hud-slotless-row--clickable': assetChoices(asset.id).length === 1,
-          }"
-          :data-image-id="cardArt(asset.cardCode)"
-          data-card-overlay-above="true"
-          :title="assetDisplayName(asset)"
-          @mouseenter="highlight.setHoverIds([asset.id])"
-          @mouseleave="highlight.clearHover()"
-          @click="onClickHudAsset(asset)"
-          @keydown.enter.prevent="onClickHudAsset(asset)"
+      <div v-if="emptySlotChips.length > 0" class="hud-empty-slots">
+        <span
+          v-for="chip in emptySlotChips"
+          :key="chip.slotTag"
+          class="hud-empty-chip"
+          :title="chip.count > 1 ? `${chip.label} ×${chip.count}` : chip.label"
         >
-          <div class="hud-slotless-row__thumb-wrap">
-            <img
-              :src="cardImage(asset.cardCode)"
-              :alt="assetDisplayName(asset)"
-              class="hud-slotless-row__thumb"
-              draggable="false"
-            />
-            <span
-              v-if="assetChoices(asset.id).length > 0"
-              class="hud-slotless-row__ready-dot"
-              :title="t('hud.investigatorHud.usable')"
-            />
-          </div>
-          <span class="hud-slotless-row__name">{{ assetDisplayName(asset) }}</span>
-          <div class="hud-slotless-row__badges">
-            <span v-if="assetPrimaryTokenBadge(asset)" class="hud-slotless-row__token">
-              {{ assetPrimaryTokenBadge(asset) }}
-            </span>
-            <span v-if="assetSoakBadge(asset)" class="hud-slotless-row__soak">
-              {{ assetSoakBadge(asset) }}
-            </span>
-          </div>
-        </div>
+          <img
+            :src="chip.icon"
+            :alt="chip.label"
+            class="hud-slot-icon hud-slot-icon--muted"
+            draggable="false"
+          />
+          <span>{{ chip.label }}</span>
+          <span v-if="chip.count > 1" class="hud-empty-chip__count">×{{ chip.count }}</span>
+        </span>
       </div>
     </div>
 
@@ -1681,30 +1777,38 @@ onBeforeUnmount(() => {
 
 .hud-slots-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 5px;
 }
 
 .hud-slot-cell {
   position: relative;
-  height: 48px;
-  padding: 2px;
-  border-radius: 5px;
-  border: 1px dashed rgba(196, 169, 118, 0.28);
-  background: rgba(16, 20, 29, 0.78);
-  color: rgba(212, 198, 170, 0.6);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
+  height: 68px;
+  border-radius: 6px;
+  border: 1px solid rgba(196, 169, 118, 0.46);
+  background: rgba(14, 18, 26, 0.92);
+  color: #f5ebd4;
   overflow: hidden;
+  cursor: default;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.hud-slot-cell--filled {
-  border-style: solid;
-  border-color: rgba(196, 169, 118, 0.52);
-  padding: 0;
+.hud-slot-cell:hover {
+  border-color: rgba(243, 217, 153, 0.8);
+}
+
+.hud-slot-cell--span2 {
+  grid-column: span 2;
+  height: 74px;
+}
+
+.hud-slot-cell--slotless {
+  border-color: rgba(138, 182, 224, 0.44);
+}
+
+.hud-slot-cell--slotless:hover {
+  border-color: rgba(176, 212, 246, 0.8);
 }
 
 .hud-slot-cell--pending {
@@ -1712,181 +1816,189 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 8px rgba(245, 182, 66, 0.55);
 }
 
-.hud-slot-cell--exhausted .hud-slot-cell__thumb {
-  filter: grayscale(0.55) brightness(0.68);
-}
-
 .hud-slot-cell--usable {
-  border-color: rgba(243, 217, 153, 0.78);
+  border-color: rgba(243, 217, 153, 0.88);
+  box-shadow: 0 0 8px rgba(243, 217, 153, 0.3);
 }
 
-.hud-slot-cell__ready-dot {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f6d57a;
-  box-shadow: 0 0 5px rgba(246, 213, 122, 0.85);
-}
-
-.hud-slot-cell__thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.hud-slot-cell__token {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgba(12, 16, 24, 0.88);
-  border: 1px solid rgba(243, 217, 153, 0.7);
-  color: #ffe8a3;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-.hud-slot-cell__soak {
-  position: absolute;
-  left: 1px;
-  right: 1px;
-  bottom: 1px;
-  padding: 0 2px;
-  border-radius: 2px;
-  background: rgba(10, 14, 20, 0.82);
-  color: #f5e9d4;
-  font-size: 0.56rem;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.hud-slot-cell__empty-icon {
-  width: 18px;
-  height: 18px;
-  opacity: 0.45;
-  object-fit: contain;
-}
-
-.hud-slot-cell__empty-label {
-  font-size: 0.58rem;
-  line-height: 1;
-}
-
-.hud-slotless-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: 2px;
-}
-
-.hud-slotless-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 6px 3px 3px;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.34);
-  background: rgba(18, 24, 35, 0.88);
-  color: #f0e4cc;
-  cursor: default;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.hud-slotless-row:hover {
-  border-color: rgba(243, 217, 153, 0.65);
-  background: rgba(28, 36, 50, 0.92);
-}
-
-.hud-slotless-row--usable {
-  border-color: rgba(243, 217, 153, 0.8);
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.25);
-}
-
-.hud-slotless-row--clickable {
+.hud-slot-cell--clickable {
   cursor: pointer;
 }
 
-.hud-slotless-row--exhausted {
-  opacity: 0.72;
+.hud-slot-cell--exhausted .hud-slot-cell__thumb {
+  filter: grayscale(0.55) brightness(0.62);
 }
 
-.hud-slotless-row--exhausted .hud-slotless-row__thumb {
-  filter: grayscale(0.55) brightness(0.7);
-}
-
-.hud-slotless-row__thumb-wrap {
-  position: relative;
-  width: 28px;
-  height: 22px;
-  flex-shrink: 0;
-  border-radius: 3px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.hud-slotless-row__thumb {
+.hud-slot-cell__thumb {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
+  object-position: center 20%;
   display: block;
 }
 
-.hud-slotless-row__ready-dot {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #f6d57a;
-  box-shadow: 0 0 4px rgba(246, 213, 122, 0.9);
+.hud-slot-cell--span2 .hud-slot-cell__thumb {
+  object-position: center 24%;
 }
 
-.hud-slotless-row__name {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.7rem;
-  font-weight: 600;
+.hud-slot-cell__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 11, 18, 0.62) 0%,
+    rgba(8, 11, 18, 0.08) 38%,
+    rgba(8, 11, 18, 0.18) 62%,
+    rgba(8, 11, 18, 0.88) 100%
+  );
+  pointer-events: none;
+}
+
+.hud-slot-cell__top {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hud-slot-cell__slot-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(10, 14, 22, 0.84);
+  border: 1px solid rgba(196, 169, 118, 0.38);
+  color: #efe2c4;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.hud-slotless-row__badges {
+.hud-slot-cell__slot-tag--slotless {
+  border-color: rgba(138, 182, 224, 0.48);
+  color: #cfe4fa;
+}
+
+.hud-slot-icon {
+  width: 11px;
+  height: 11px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: brightness(0) invert(0.92) sepia(0.28) saturate(0.75);
+}
+
+.hud-slot-icon--wide {
+  width: 17px;
+  height: 11px;
+}
+
+.hud-slot-icon--muted {
+  opacity: 0.72;
+}
+
+.hud-slot-cell__top-right {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   flex-shrink: 0;
 }
 
-.hud-slotless-row__token {
+.hud-slot-cell__ready-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f6d57a;
+  box-shadow: 0 0 6px rgba(246, 213, 122, 0.95);
+  flex-shrink: 0;
+}
+
+.hud-slot-cell__token {
   padding: 0 4px;
   border-radius: 3px;
-  background: rgba(12, 16, 24, 0.88);
-  border: 1px solid rgba(243, 217, 153, 0.65);
+  background: rgba(12, 16, 24, 0.9);
+  border: 1px solid rgba(243, 217, 153, 0.72);
   color: #ffe8a3;
   font-size: 0.6rem;
   font-weight: 800;
   line-height: 1.35;
 }
 
-.hud-slotless-row__soak {
-  padding: 0 4px;
+.hud-slot-cell__footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 5px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hud-slot-cell__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #fbf3e0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-slot-cell__soak {
+  flex-shrink: 0;
+  padding: 0 3px;
   border-radius: 3px;
-  background: rgba(10, 14, 20, 0.82);
+  background: rgba(10, 14, 20, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f5e9d4;
-  font-size: 0.58rem;
+  font-size: 0.54rem;
   font-weight: 700;
   line-height: 1.35;
+  white-space: nowrap;
+}
+
+.hud-empty-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.hud-empty-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px dashed rgba(196, 169, 118, 0.28);
+  background: rgba(16, 20, 29, 0.72);
+  color: rgba(212, 198, 170, 0.76);
+  font-size: 0.61rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.hud-empty-chip__count {
+  color: rgba(243, 217, 153, 0.85);
+  font-weight: 700;
 }
 
 .hud-piles-row {

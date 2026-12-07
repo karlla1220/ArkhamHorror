@@ -1162,7 +1162,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
-    await t.test('InvestigatorHudDock stacks non-slot assets under slots and enables Deck inspection pill without Draw action', async () => {
+    await t.test('InvestigatorHudDock renders unified 2-column slotted + slotless assets, merges two-handed/two-arcane slots, and compresses empty slots into chips', async () => {
       const game = makeRichGame({
         question: {
           [PLAYER_1]: {
@@ -1171,7 +1171,47 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           },
         },
       })
-      game.investigators['inv-1'].assets = ['asset-pistol', 'asset-slotless']
+      game.investigators['inv-1'].slots = [
+        { tag: 'HandSlot', empty: false, assets: ['asset-bat'] },
+        { tag: 'HandSlot', empty: false, assets: ['asset-bat'] },
+        { tag: 'ArcaneSlot', empty: true, assets: [] },
+        { tag: 'ArcaneSlot', empty: true, assets: [] },
+        { tag: 'AllySlot', empty: false, assets: ['asset-ally'] },
+        { tag: 'HeadSlot', empty: true, assets: [] },
+      ]
+      game.investigators['inv-1'].assets = ['asset-bat', 'asset-ally', 'asset-slotless']
+      game.assets['asset-bat'] = {
+        id: 'asset-bat',
+        cardCode: 'c01074',
+        cardId: 'card-bat',
+        owner: 'inv-1',
+        controller: 'inv-1',
+        slots: ['HandSlot', 'HandSlot'],
+        exhausted: false,
+        tokens: {},
+        health: null,
+        sanity: null,
+        modifiedHealth: null,
+        modifiedSanity: null,
+        assignedHealthDamage: 0,
+        assignedSanityDamage: 0,
+      }
+      game.assets['asset-ally'] = {
+        id: 'asset-ally',
+        cardCode: 'c01048',
+        cardId: 'card-ally',
+        owner: 'inv-1',
+        controller: 'inv-1',
+        slots: ['AllySlot'],
+        exhausted: false,
+        tokens: {},
+        health: 2,
+        sanity: 2,
+        modifiedHealth: 2,
+        modifiedSanity: 2,
+        assignedHealthDamage: 0,
+        assignedSanityDamage: 0,
+      }
       game.assets['asset-slotless'] = {
         id: 'asset-slotless',
         cardCode: 'c01025',
@@ -1195,9 +1235,21 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       game.investigators['inv-1'].deckSize = 2
 
       const { html } = await mountAndRender(game, PLAYER_1)
-      assert.ok(html.includes('hud-slotless-list'), 'Non-slot assets should render stacked vertically below equipment slots')
-      assert.ok(html.includes('hud-slotless-row'), 'Each non-slot asset should render as a stacked row')
-      assert.ok(html.includes('data-image-id="01025"'), 'Non-slot asset row should wire CardOverlay data-image-id')
+      // Two-handed asset must be deduplicated into a single span-2 card with double-hand icon
+      const batMatches = html.match(/data-image-id="01074"/g) ?? []
+      assert.equal(batMatches.length, 1, 'Two-handed asset must not duplicate across two cells')
+      assert.ok(html.includes('hud-slot-cell--span2'), 'Two-handed asset should span 2 grid columns')
+      assert.ok(html.includes('slots/double-hand.png'), 'Two-handed asset should use double-hand slot icon')
+      assert.ok(html.includes('양손'), 'Two-handed asset should display localized double-hand tag')
+      // Slotless asset must use the exact same unified card grid rather than a separate list
+      assert.equal(html.includes('hud-slotless-list'), false, 'Separate slotless list should be removed')
+      assert.ok(html.includes('hud-slot-cell--slotless'), 'Non-slot asset should render inside unified 2-column grid')
+      assert.ok(html.includes('data-image-id="01025"'), 'Non-slot asset card should wire CardOverlay data-image-id')
+      // Empty slots must render as compact chips with grouped counts and head.png
+      assert.ok(html.includes('hud-empty-slots'), 'Empty slots should render in compact chip bar')
+      assert.ok(html.includes('hud-empty-chip'), 'Each empty slot group should render as a compact chip')
+      assert.ok(html.includes('×2'), 'Two empty arcane slots should group into ×2 chip')
+      assert.ok(html.includes('slots/head.png'), 'HeadSlot should use dedicated head.png icon')
       assert.ok(html.includes('남은 덱 카드 (순서 무관)'), 'Deck button should expose deck list inspection title')
       assert.equal(
         html.includes('hud-pile-btn--actionable'),
