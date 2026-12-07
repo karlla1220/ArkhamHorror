@@ -103,5 +103,10 @@
     "cthulhuWasDrivenAway": "크툴루가 격퇴당했다",
     "cthulhuAnnihilatedTheCityOfArkham": "크툴루가 아컴을 완파했다",
     "cthulhuWasBanished": "크툴루가 축출되었다"
+  },
+  "settings": {
+    "theBet": "루비의 내기",
+    "theRoute": "탐사대의 경로",
+    "thePilgrim": "순례자"
   }
 }

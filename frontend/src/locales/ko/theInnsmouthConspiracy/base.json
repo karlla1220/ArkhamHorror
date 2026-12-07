@@ -228,5 +228,13 @@
     "theRichesOfTheDeepAreLostForeverButAtWhatCost": "심해의 보화는 영원히 소실되었다... 하지만 그 대가는 무엇일까요?",
     "theDeepOnesHaveFloodedTheEarth": "심해인이 지구상에서 번영하게 되었다",
     "theHorribleTruth": "끔찍한 진실"
+  },
+  "settings": {
+    "theMission": "하퍼 요원의 임무",
+    "theKidnapper": "납치범",
+    "theHideout": "은신처",
+    "innsmouth": "인스머스",
+    "falconPoint": "송골매 곶",
+    "dagon": "데이곤"
   }
 }
