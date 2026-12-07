@@ -357,5 +357,12 @@
     "encounterDiscardEmpty": "조우 버림",
     "encounterDeck": "조우 덱",
     "handCount": "손패 {count}/{max}"
+  },
+  "revealModal": {
+    "continue": "계속",
+    "minimize": "잠시 보드 보기",
+    "restore": "카드 다시 보기",
+    "shroud": "장막 {value}",
+    "clues": "단서 {value}"
   }
 }

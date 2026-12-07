@@ -401,6 +401,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { default: InvestigatorHudDock },
       { default: ScenarioTopBar },
       { default: BottomDeckDock },
+      { default: CardRevealFocusModal },
       { default: FocusSurfaceBoundary },
     ] = await Promise.all([
       server.ssrLoadModule('/src/arkham/composables/useActionHub.ts'),
@@ -422,6 +423,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/components/InvestigatorHudDock.vue'),
       server.ssrLoadModule('/src/arkham/components/ScenarioTopBar.vue'),
       server.ssrLoadModule('/src/arkham/components/BottomDeckDock.vue'),
+      server.ssrLoadModule('/src/arkham/components/CardRevealFocusModal.vue'),
       server.ssrLoadModule('/src/arkham/components/FocusSurfaceBoundary.vue'),
     ])
 
@@ -437,7 +439,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false } = options
+      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
@@ -493,6 +495,16 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               h(FocusSurfaceBoundary, { name: 'AgendaActAdvanceSpotlight', resetKey: game.scenarioSteps }, () =>
                 h(AgendaActAdvanceSpotlight, { game, playerId }),
               ),
+              revealCard
+                ? h(FocusSurfaceBoundary, { name: 'CardRevealFocusModal', resetKey: game.scenarioSteps }, () =>
+                    h(CardRevealFocusModal, {
+                      game,
+                      playerId,
+                      title: revealCard.title,
+                      card: revealCard.card,
+                    }),
+                  )
+                : null,
               h(HudToastBanner),
               h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
                 h(TargetPromptBar, { game, playerId }),
@@ -1694,6 +1706,28 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('hud-threat-card--resolving'), 'Limbo treachery should render in resolving style inside threats')
       assert.ok(html.includes('hud-specials-section'), 'In-play events should render in HUD special section')
       assert.ok(html.includes('특수 · 효과'), 'Special in-play section should display localized Korean heading')
+    })
+
+    await t.test('CardRevealFocusModal renders 2-column card + parchment rules panel with Korean dbCard text and live enemy stats', async () => {
+      const revGame = makeRichGame()
+      const enemyCard = {
+        tag: 'EncounterCard',
+        contents: {
+          id: 'card-ghoul',
+          cardCode: 'c01161',
+          owner: null,
+          mutated: null,
+          flipped: false,
+        },
+      }
+      const { html } = await mountAndRender(revGame, PLAYER_1, {
+        revealCard: { title: '폭로', card: enemyCard },
+      })
+      assert.ok(html.includes('crf-parchment'), 'CardRevealFocusModal should render parchment rules pane')
+      assert.ok(html.includes('crf-card-flip'), 'CardRevealFocusModal should render flipping card pane')
+      assert.ok(html.includes('폭로'), 'CardRevealFocusModal should display eyebrow context title')
+      assert.ok(html.includes('crf-continue-btn') && html.includes('계속'), 'CardRevealFocusModal should render localized continue button')
+      assert.ok(html.includes('crf-min-btn'), 'CardRevealFocusModal should offer board-peek minimize button')
     })
   } finally {
     await server.close()

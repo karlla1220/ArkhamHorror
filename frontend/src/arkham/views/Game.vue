@@ -133,6 +133,7 @@ import StoryQuestion from '@/arkham/components/StoryQuestion.vue'
 import AchievementToast from '@/arkham/components/AchievementToast.vue'
 import { achievementEntryScope } from '@/arkham/achievements'
 import DrawSpotlight from '@/arkham/components/DrawSpotlight.vue'
+import CardRevealFocusModal from '@/arkham/components/CardRevealFocusModal.vue'
 import Draggable from '@/components/Draggable.vue'
 import Menu from '@/components/Menu.vue'
 import Prompt from '@/components/Prompt.vue'
@@ -3600,6 +3601,15 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
+        <CardRevealFocusModal
+          v-else-if="gameCard && !isCthulhuDeckReveal && game && playerId"
+          :game="game"
+          :playerId="playerId"
+          :title="format(gameCard.title)"
+          :card="gameCard.card"
+          :cardStyle="revelationCardStyle"
+          @continue="continueUI"
+        />
         <div
           v-else-if="gameCard"
           class="revelation"
