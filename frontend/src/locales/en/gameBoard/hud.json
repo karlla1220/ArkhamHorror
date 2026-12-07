@@ -137,6 +137,7 @@
     "nonSlotCount": "+{count} extra",
     "usable": "Usable",
     "deck": "Deck",
+    "deckTitle": "Remaining Deck (Unordered)",
     "discard": "Disc",
     "discardTitle": "Discard",
     "bonded": "Bond",

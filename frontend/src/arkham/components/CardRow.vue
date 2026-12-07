@@ -19,7 +19,8 @@ const props = withDefaults(defineProps<{
   isDiscards?: boolean
   title: string
   revealed?: boolean
-}>(), { isDiscards: false, revealed: false })
+  readOnly?: boolean
+}>(), { isDiscards: false, revealed: false, readOnly: false })
 
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 function sourceMatchesCard(source: Source, cardId: string): boolean {
@@ -80,9 +81,9 @@ function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
       <div class="card-row-cards">
         <div v-for="card in cards" :key="CardT.toCardContents(card).id" class="card-row-card" :class="{ discard: isDiscards && !isCardInChoices(card)}">
           <Card 
-            :draggable="debug.active"
+            :draggable="debug.active && !readOnly"
             @dragstart="startDrag($event, card)"
-            :game="game" :card="card" :playerId="playerId" :revealed="revealed" @choose="emit('choose', $event)" />
+            :game="game" :card="card" :playerId="playerId" :revealed="revealed" :allowInteractions="!readOnly" :allowAbilityButtons="!readOnly" @choose="emit('choose', $event)" />
         </div>
       </div>
       <button class="button close" @click="emit('close')">{{ $t('close') }}</button>

@@ -137,6 +137,7 @@
     "nonSlotCount": "+{count} 비슬롯",
     "usable": "사용 가능",
     "deck": "덱",
+    "deckTitle": "남은 덱 카드 (순서 무관)",
     "discard": "버림",
     "discardTitle": "버린 카드 더미",
     "bonded": "결속",

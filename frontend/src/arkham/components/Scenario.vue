@@ -3958,22 +3958,29 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 
 .map-scenario-tray {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: 12px;
+  bottom: 12px;
   z-index: 25;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
-  max-height: calc(100% - 80px);
+  max-height: calc(100% - 24px);
   overflow-y: auto;
-  padding: 2px;
+  overflow-x: visible;
+  padding: 4px 2px 2px;
   pointer-events: none;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.map-scenario-tray::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .map-scenario-tray > * {
   pointer-events: auto;
+  flex-shrink: 0;
 }
 
 .map-scenario-tray__tarot {

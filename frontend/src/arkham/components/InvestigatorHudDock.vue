@@ -344,16 +344,6 @@ const damageChoiceIndex = computed(() => findComponentChoice('DamageToken'))
 const horrorChoiceIndex = computed(() => findComponentChoice('HorrorToken'))
 const resourceChoiceIndex = computed(() => findComponentChoice('ResourceToken'))
 const clueChoiceIndex = computed(() => findComponentChoice('ClueToken'))
-const deckDrawChoiceIndex = computed(() => {
-  const inv = investigator.value
-  if (!inv) return -1
-  return choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.COMPONENT_LABEL &&
-      c.component.tag === 'InvestigatorDeckComponent' &&
-      c.component.investigatorId === inv.id,
-  )
-})
 
 function effectActionChoiceIndex(effectId: string): number {
   return choices.value.findIndex(
@@ -516,6 +506,14 @@ function assetDisplayName(asset: Asset): string {
   return lookupCardName(dbCards, asset.cardCode, asset.cardCode)
 }
 
+function onClickHudAsset(asset: Asset) {
+  const list = assetChoices(asset.id)
+  if (list.length === 1) {
+    highlight.clearHover()
+    emit('choose', list[0].index)
+  }
+}
+
 const engagedEnemies = computed(() => {
   const inv = investigator.value
   if (!inv) return []
@@ -551,22 +549,65 @@ function onClickThreatEnemy(enemyId: string) {
   openEnemyPicker(enemyId)
 }
 
-// CardRow viewer for Discard / Bonded / Underneath / Devoured
-const viewingCards = ref<(Card | CardContents)[]>([])
-const viewingTitle = ref('')
-const viewingDiscard = ref(false)
+// CardRow viewer for Deck (unordered) / Discard / Bonded / Underneath / Devoured
+type PileViewerKind = 'deck' | 'discard' | 'bonded' | 'under' | 'devoured'
+const viewingKind = ref<PileViewerKind | null>(null)
 const forcedShowUnder = ref(false)
 
-function openCardViewer(cards: (Card | CardContents)[], title: string, isDiscard = false) {
-  viewingCards.value = cards
-  viewingTitle.value = title
-  viewingDiscard.value = isDiscard
+const sortedDeckCards = computed<CardContents[]>(() => {
+  const deck = investigator.value?.deck ?? []
+  return [...deck].sort((a, b) => {
+    const nameA = lookupCardName(dbCards, a.cardCode, a.cardCode)
+    const nameB = lookupCardName(dbCards, b.cardCode, b.cardCode)
+    return nameA.localeCompare(nameB) || a.cardCode.localeCompare(b.cardCode)
+  })
+})
+
+const viewingCards = computed<(Card | CardContents)[]>(() => {
+  const inv = investigator.value
+  if (!inv || !viewingKind.value) return []
+  switch (viewingKind.value) {
+    case 'deck':
+      return sortedDeckCards.value
+    case 'discard':
+      return inv.discard ?? []
+    case 'bonded':
+      return inv.bondedCards ?? []
+    case 'under':
+      return inv.cardsUnderneath ?? []
+    case 'devoured':
+      return inv.devoured ?? []
+  }
+})
+
+const viewingTitle = computed(() => {
+  switch (viewingKind.value) {
+    case 'deck':
+      return t('hud.investigatorHud.deckTitle')
+    case 'discard':
+      return t('hud.investigatorHud.discardTitle')
+    case 'bonded':
+      return t('hud.investigatorHud.bondedTitle')
+    case 'under':
+      return t('gameUi.cardsUnderneath')
+    case 'devoured':
+      return t('hud.investigatorHud.devouredTitle')
+    default:
+      return ''
+  }
+})
+
+const viewingDiscard = computed(() => viewingKind.value === 'discard')
+const viewingRevealed = computed(() => viewingKind.value === 'deck')
+const viewingReadOnly = computed(() => viewingKind.value === 'deck')
+
+function toggleCardViewer(kind: PileViewerKind) {
+  forcedShowUnder.value = false
+  viewingKind.value = viewingKind.value === kind ? null : kind
 }
 
 function closeCardViewer() {
-  viewingCards.value = []
-  viewingTitle.value = ''
-  viewingDiscard.value = false
+  viewingKind.value = null
   forcedShowUnder.value = false
 }
 
@@ -594,7 +635,7 @@ watch(
         under.some((card) => cardId(card) === c.target.contents),
     )
     if (needsUnder) {
-      openCardViewer(under, t('gameUi.cardsUnderneath'), false)
+      viewingKind.value = 'under'
       forcedShowUnder.value = true
     } else if (forcedShowUnder.value) {
       closeCardViewer()
@@ -646,7 +687,8 @@ function debugLoseActions(event: MouseEvent) {
 
 function onShowUnderEvent(targetId: string) {
   if (investigator.value && targetId === investigator.value.id) {
-    openCardViewer(investigator.value.cardsUnderneath ?? [], t('gameUi.cardsUnderneath'), false)
+    viewingKind.value = 'under'
+    forcedShowUnder.value = false
   }
 }
 
@@ -967,6 +1009,51 @@ onBeforeUnmount(() => {
           </template>
         </div>
       </div>
+
+      <div v-if="slotlessAssets.length > 0" class="hud-slotless-list">
+        <div
+          v-for="asset in slotlessAssets"
+          :key="asset.id"
+          :role="assetChoices(asset.id).length === 1 ? 'button' : undefined"
+          :tabindex="assetChoices(asset.id).length === 1 ? 0 : undefined"
+          class="hud-slotless-row"
+          :class="{
+            'hud-slotless-row--exhausted': asset.exhausted,
+            'hud-slotless-row--usable': assetChoices(asset.id).length > 0,
+            'hud-slotless-row--clickable': assetChoices(asset.id).length === 1,
+          }"
+          :data-image-id="cardArt(asset.cardCode)"
+          data-card-overlay-above="true"
+          :title="assetDisplayName(asset)"
+          @mouseenter="highlight.setHoverIds([asset.id])"
+          @mouseleave="highlight.clearHover()"
+          @click="onClickHudAsset(asset)"
+          @keydown.enter.prevent="onClickHudAsset(asset)"
+        >
+          <div class="hud-slotless-row__thumb-wrap">
+            <img
+              :src="cardImage(asset.cardCode)"
+              :alt="assetDisplayName(asset)"
+              class="hud-slotless-row__thumb"
+              draggable="false"
+            />
+            <span
+              v-if="assetChoices(asset.id).length > 0"
+              class="hud-slotless-row__ready-dot"
+              :title="t('hud.investigatorHud.usable')"
+            />
+          </div>
+          <span class="hud-slotless-row__name">{{ assetDisplayName(asset) }}</span>
+          <div class="hud-slotless-row__badges">
+            <span v-if="assetPrimaryTokenBadge(asset)" class="hud-slotless-row__token">
+              {{ assetPrimaryTokenBadge(asset) }}
+            </span>
+            <span v-if="assetSoakBadge(asset)" class="hud-slotless-row__soak">
+              {{ assetSoakBadge(asset) }}
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Deck / Discard / Bonded / Underneath Quick Strip -->
@@ -974,9 +1061,10 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="hud-pile-btn"
-        :class="{ 'hud-pile-btn--actionable': deckDrawChoiceIndex !== -1 }"
-        :disabled="deckDrawChoiceIndex === -1"
-        @click="deckDrawChoiceIndex !== -1 && emit('choose', deckDrawChoiceIndex)"
+        :class="{ 'hud-pile-btn--open': viewingKind === 'deck' }"
+        :disabled="deckCount === 0"
+        :title="t('hud.investigatorHud.deckTitle')"
+        @click="toggleCardViewer('deck')"
       >
         <span>{{ t('hud.investigatorHud.deck') }}</span>
         <strong>{{ deckCount }}</strong>
@@ -984,8 +1072,9 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="hud-pile-btn"
+        :class="{ 'hud-pile-btn--open': viewingKind === 'discard' }"
         :disabled="discardCount === 0"
-        @click="openCardViewer(investigator.discard ?? [], t('hud.investigatorHud.discardTitle'), true)"
+        @click="toggleCardViewer('discard')"
       >
         <span>{{ t('hud.investigatorHud.discard') }}</span>
         <strong>{{ discardCount }}</strong>
@@ -994,7 +1083,8 @@ onBeforeUnmount(() => {
         v-if="bondedCount > 0"
         type="button"
         class="hud-pile-btn"
-        @click="openCardViewer(investigator.bondedCards ?? [], t('hud.investigatorHud.bondedTitle'), false)"
+        :class="{ 'hud-pile-btn--open': viewingKind === 'bonded' }"
+        @click="toggleCardViewer('bonded')"
       >
         <span>{{ t('hud.investigatorHud.bonded') }}</span>
         <strong>{{ bondedCount }}</strong>
@@ -1003,7 +1093,8 @@ onBeforeUnmount(() => {
         v-if="underneathCount > 0"
         type="button"
         class="hud-pile-btn"
-        @click="openCardViewer(investigator.cardsUnderneath ?? [], t('gameUi.cardsUnderneath'), false)"
+        :class="{ 'hud-pile-btn--open': viewingKind === 'under' }"
+        @click="toggleCardViewer('under')"
       >
         <span>{{ t('hud.investigatorHud.under') }}</span>
         <strong>{{ underneathCount }}</strong>
@@ -1012,7 +1103,8 @@ onBeforeUnmount(() => {
         v-if="devouredCount > 0"
         type="button"
         class="hud-pile-btn"
-        @click="openCardViewer(investigator.devoured ?? [], t('hud.investigatorHud.devouredTitle'), false)"
+        :class="{ 'hud-pile-btn--open': viewingKind === 'devoured' }"
+        @click="toggleCardViewer('devoured')"
       >
         <span>{{ t('hud.investigatorHud.devoured') }}</span>
         <strong>{{ devouredCount }}</strong>
@@ -1099,12 +1191,14 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- CardRow viewers (Discard / Underneath / Bonded) -->
+    <!-- CardRow viewers (Deck / Discard / Underneath / Bonded / Devoured) -->
     <CardRow
       v-if="viewingCards.length > 0"
       :game="game"
       :cards="viewingCards"
       :isDiscards="viewingDiscard"
+      :revealed="viewingRevealed"
+      :readOnly="viewingReadOnly"
       :title="viewingTitle"
       :playerId="playerId"
       @choose="(idx) => emit('choose', idx)"
@@ -1508,8 +1602,8 @@ onBeforeUnmount(() => {
 .hud-vital--clickable,
 .hud-pool--clickable {
   cursor: pointer;
-  border-color: #ff6be6;
-  box-shadow: 0 0 8px rgba(255, 80, 230, 0.45);
+  border-color: #f3d999;
+  box-shadow: 0 0 8px rgba(243, 217, 153, 0.45);
 }
 
 .hud-vital__bar {
@@ -1674,6 +1768,115 @@ onBeforeUnmount(() => {
   line-height: 1;
 }
 
+.hud-slotless-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.hud-slotless-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 3px;
+  border-radius: 5px;
+  border: 1px solid rgba(196, 169, 118, 0.34);
+  background: rgba(18, 24, 35, 0.88);
+  color: #f0e4cc;
+  cursor: default;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.hud-slotless-row:hover {
+  border-color: rgba(243, 217, 153, 0.65);
+  background: rgba(28, 36, 50, 0.92);
+}
+
+.hud-slotless-row--usable {
+  border-color: rgba(243, 217, 153, 0.8);
+  box-shadow: 0 0 8px rgba(243, 217, 153, 0.25);
+}
+
+.hud-slotless-row--clickable {
+  cursor: pointer;
+}
+
+.hud-slotless-row--exhausted {
+  opacity: 0.72;
+}
+
+.hud-slotless-row--exhausted .hud-slotless-row__thumb {
+  filter: grayscale(0.55) brightness(0.7);
+}
+
+.hud-slotless-row__thumb-wrap {
+  position: relative;
+  width: 28px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.hud-slotless-row__thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.hud-slotless-row__ready-dot {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f6d57a;
+  box-shadow: 0 0 4px rgba(246, 213, 122, 0.9);
+}
+
+.hud-slotless-row__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-slotless-row__badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.hud-slotless-row__token {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(12, 16, 24, 0.88);
+  border: 1px solid rgba(243, 217, 153, 0.65);
+  color: #ffe8a3;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.hud-slotless-row__soak {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(10, 14, 20, 0.82);
+  color: #f5e9d4;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
 .hud-piles-row {
   display: flex;
   gap: 4px;
@@ -1694,6 +1897,12 @@ onBeforeUnmount(() => {
   color: #e4dac4;
   font-size: 0.7rem;
   cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.hud-pile-btn:hover:not(:disabled) {
+  border-color: rgba(243, 217, 153, 0.65);
+  background: rgba(34, 42, 58, 0.9);
 }
 
 .hud-pile-btn:disabled {
@@ -1701,7 +1910,7 @@ onBeforeUnmount(() => {
   cursor: default;
 }
 
-.hud-pile-btn--actionable {
+.hud-pile-btn--open {
   border-color: #f3d999;
   background: rgba(62, 52, 26, 0.88);
   color: #fff3d1;
