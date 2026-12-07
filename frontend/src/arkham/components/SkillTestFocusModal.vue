@@ -1266,10 +1266,10 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
   flex-direction: column;
   gap: 10px;
   border-radius: 10px;
-  border: 2px solid rgba(196, 169, 118, 0.8);
-  background: linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%);
-  color: #1f1a14;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  background: var(--gothic-parchment-bg, linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%));
+  color: var(--gothic-parchment-ink, #1e1811);
+  box-shadow: var(--gothic-parchment-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
 }
 
 .st-header {
@@ -1277,9 +1277,10 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 2px solid rgba(46, 36, 24, 0.35);
-  background: linear-gradient(180deg, rgba(255, 252, 244, 0.6), rgba(198, 182, 150, 0.25));
+  padding: 11px 16px;
+  border-bottom: 2px solid var(--gothic-parchment-rule, rgba(46, 36, 24, 0.4));
+  background: var(--gothic-parchment-header, linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24)));
+  box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
 }
 
 .st-header-left {

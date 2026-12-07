@@ -374,11 +374,15 @@ function choiceTitle(item: InterpretedChoice): string {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px;
-  background: rgba(12, 16, 24, 0.92);
-  border: 1px solid rgba(196, 169, 118, 0.45);
+  padding: 9px;
+  background: linear-gradient(
+    180deg,
+    var(--gothic-obsidian-top, rgba(16, 20, 30, 0.96)),
+    var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98))
+  );
+  border: 1.5px solid var(--gothic-brass, rgba(196, 169, 118, 0.6));
   border-radius: 8px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  box-shadow: var(--gothic-frame-shadow, 0 10px 28px rgba(0, 0, 0, 0.65));
   backdrop-filter: blur(8px);
 }
 
@@ -391,9 +395,9 @@ function choiceTitle(item: InterpretedChoice): string {
   flex-shrink: 0;
   border-radius: 0;
   border: 0;
-  border-top: 1px solid rgba(196, 169, 118, 0.38);
+  border-top: 1px solid var(--gothic-brass-subtle, rgba(196, 169, 118, 0.38));
   box-shadow: none;
-  background: rgba(10, 14, 21, 0.98);
+  background: linear-gradient(180deg, rgba(12, 16, 24, 0.96), rgba(9, 12, 19, 0.99));
   box-sizing: border-box;
 }
 

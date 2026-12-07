@@ -355,12 +355,12 @@ function pick(index: number) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 18px 22px;
   border-radius: 10px;
-  border: 2px solid rgba(214, 178, 112, 0.82);
-  background: radial-gradient(circle at 50% 20%, rgba(92, 22, 24, 0.95), rgba(20, 12, 16, 0.97));
+  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  background: radial-gradient(circle at 50% 18%, rgba(86, 20, 24, 0.96), rgba(16, 10, 15, 0.98));
   color: #f8eedc;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.82);
+  box-shadow: var(--gothic-frame-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
 }
 
 .soak-header {
@@ -395,10 +395,10 @@ function pick(index: number) {
 
 .soak-title {
   margin: 0;
-  font-family: Georgia, serif;
-  font-size: 1.12rem;
+  font-family: var(--gothic-serif, Georgia, serif);
+  font-size: 1.18rem;
   font-weight: 800;
-  color: #fff2d6;
+  color: var(--gothic-gold-bright, #fff2cc);
 }
 
 .soak-totals {
