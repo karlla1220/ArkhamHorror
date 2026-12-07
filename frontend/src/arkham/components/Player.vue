@@ -1117,8 +1117,8 @@ onBeforeUnmount(() => {
   unregisterRenderedSurface(handSurfaceId.value)
 })
 
-// Desktop HandFan geometry: larger cards (freed vertical space from hiding redundant .in-play bar),
-// gentle fan arc, smooth overlap on larger hands, zero hover clipping.
+// Desktop HandFan geometry: permanently freed vertical space from migrating .in-play to HUD,
+// generous card size, gentle fan arc, smooth overlap on larger hands, zero hover clipping.
 const fanCardCount = computed(
   () => playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
 )
@@ -1126,9 +1126,9 @@ const fanCardCount = computed(
 const handFanStyle = computed<Record<string, string>>(() => {
   const n = fanCardCount.value
   let overlap = '0px'
-  if (n >= 10) overlap = '-34px'
-  else if (n >= 7) overlap = '-24px'
-  else if (n >= 5) overlap = '-14px'
+  if (n >= 10) overlap = '-44px'
+  else if (n >= 7) overlap = '-32px'
+  else if (n >= 5) overlap = '-18px'
   return { '--fan-overlap': overlap }
 })
 
@@ -1153,10 +1153,7 @@ function handFanCardStyle(index: number): Record<string, string> {
   }
 }
 
-// On desktop, ordinary assets, pending assets, and threat treacheries are already rendered
-// interactively in the left InvestigatorHudDock. Hide the redundant `.in-play` asset strip
-// unless an ephemeral/special board gimmick (or debug mode) requires it.
-const desktopEngagedEnemiesWithAttachments = computed(() =>
+const engagedEnemiesWithAttachments = computed(() =>
   engagedEnemies.value.filter(
     (e) =>
       e.treacheries.length > 0 ||
@@ -1166,72 +1163,14 @@ const desktopEngagedEnemiesWithAttachments = computed(() =>
   ),
 )
 
-const desktopSpecialAssets = computed(() => {
-  if (isMobile.value || debug.active) return visibleAssets.value
-  return visibleAssets.value.filter(
-    (a) =>
-      a.treacheries.length > 0 ||
-      a.events.length > 0 ||
-      a.enemies.length > 0 ||
-      a.assets.length > 0 ||
-      a.keys.length > 0 ||
-      a.scarletKeys.length > 0 ||
-      a.sealedChaosTokens.length > 0 ||
-      a.cardsUnderneath.length > 0 ||
-      (a.marketDeck?.length ?? 0) > 0 ||
-      (a.spiritDeck?.length ?? 0) > 0,
-  )
-})
-
-const desktopSpecialTreacheries = computed(() => {
-  if (isMobile.value || debug.active) return visibleTreacheries.value
-  return visibleTreacheries.value.filter(
-    (tr) => tr.sealedChaosTokens.length > 0 || tr.treacheries.length > 0,
-  )
-})
-
-const hasDreamZone = computed(
-  () =>
-    (props.investigator.dreamingCards?.length ?? 0) > 0 ||
-    (props.investigator.dreamingCardLimit ?? 0) > 0,
-)
-
-const showDesktopInPlayRow = computed(
-  () =>
-    debug.active ||
-    drawnCards.value.length > 0 ||
-    spawningEnemies.value.length > 0 ||
-    revelationAssets.value.length > 0 ||
-    stories.value.length > 0 ||
-    desktopEngagedEnemiesWithAttachments.value.length > 0 ||
-    desktopSpecialTreacheries.value.length > 0 ||
-    facedownThreatCards.value.length > 0 ||
-    hasDreamZone.value ||
-    props.tarotCards.length > 0 ||
-    investigatorId.value === 'c89001' ||
-    currentTreacheries.value.length > 0 ||
-    skills.value.length > 0 ||
-    events.value.length > 0 ||
-    props.investigator.scarletKeys.length > 0 ||
-    desktopSpecialAssets.value.length > 0,
-)
-
-const showDesktopInPlayDivider = computed(
-  () =>
-    hasThreatArea.value &&
-    (isMobile.value ||
-      debug.active ||
-      desktopEngagedEnemiesWithAttachments.value.length > 0 ||
-      desktopSpecialTreacheries.value.length > 0 ||
-      facedownThreatCards.value.length > 0),
-)
-
 </script>
 
 <template>
   <div class="player-cards">
-    <button v-if="isMobile || showDesktopInPlayRow" class="in-play-toggle" @click="playAreaCollapsed = !playAreaCollapsed"></button>
-    <div v-if="isMobile || showDesktopInPlayRow" class="in-play-row">
+    <!-- On desktop, all assets, threats, attachments, and special in-play items live in InvestigatorHudDock,
+         permanently freeing the bottom strip for a larger HandFan + BottomDeckDock. -->
+    <button v-if="isMobile" class="in-play-toggle" @click="playAreaCollapsed = !playAreaCollapsed"></button>
+    <div v-if="isMobile" class="in-play-row">
       <transition name="grow">
         <section
           class="in-play"
@@ -1292,7 +1231,7 @@ const showDesktopInPlayDivider = computed(
                  on the Location map. Keep an engaged enemy here only if it carries attached cards/keys
                  that need direct board inspection. -->
             <EnemyView
-              v-for="enemy in desktopEngagedEnemiesWithAttachments"
+              v-for="enemy in engagedEnemiesWithAttachments"
               :key="enemy.id"
               data-card-movement="enemy"
               :enemy="enemy"
@@ -1304,7 +1243,7 @@ const showDesktopInPlayDivider = computed(
             />
 
             <Treachery
-              v-for="treachery in desktopSpecialTreacheries"
+              v-for="treachery in visibleTreacheries"
               :key="treachery.id"
               :treachery="treachery"
               :game="game"
@@ -1323,7 +1262,7 @@ const showDesktopInPlayDivider = computed(
               <img class="card" :src="facedownThreatCardImage(facedown.cardId)" />
             </div>
 
-            <div v-if="showDesktopInPlayDivider" :key="'threat-divider'" class="threat-divider" />
+            <div v-if="hasThreatArea" :key="'threat-divider'" class="threat-divider" />
 
             <DreamZone
               :key="'dream-zone'"
@@ -1387,7 +1326,6 @@ const showDesktopInPlayDivider = computed(
               @choose="$emit('choose', $event)"
             />
             <Asset
-              v-if="isMobile || debug.active"
               v-for="asset in pendingAssets"
               :asset="asset"
               :game="game"
@@ -1399,10 +1337,10 @@ const showDesktopInPlayDivider = computed(
               @showCards="doShowCards"
             />
 
-            <div v-if="(isMobile || debug.active) && pendingAssets.length > 0" :key="'pending-divider'" class="pending-divider" />
+            <div v-if="pendingAssets.length > 0" :key="'pending-divider'" class="pending-divider" />
 
             <Asset
-              v-for="asset in desktopSpecialAssets"
+              v-for="asset in visibleAssets"
               :asset="asset"
               :game="game"
               :playerId="playerId"
@@ -1871,14 +1809,14 @@ const showDesktopInPlayDivider = computed(
 }
 
 .player--desktop .hand-fan {
-  --card-width: clamp(92px, 6.2vw, 122px);
+  --card-width: clamp(108px, 7.2vw, 138px);
   display: flex;
   align-items: flex-end;
   justify-content: safe center;
   gap: 6px;
   max-width: 100%;
-  padding: 24px 22px 10px;
-  margin-top: -14px;
+  padding: 26px 24px 10px;
+  margin-top: -16px;
   overflow-x: auto;
   overflow-y: visible;
   scrollbar-width: thin;
