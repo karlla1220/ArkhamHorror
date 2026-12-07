@@ -14,7 +14,6 @@ import {
 import type { InterpretedChoice, SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
-import type { Phase } from '@/arkham/types/Phase'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -40,46 +39,8 @@ const skipAllTriggers = inject<(() => void)>('skipAllTriggers')
 const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
 const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
 
-const PHASES: Array<{ id: Phase; numeral: string; key: string }> = [
-  { id: 'MythosPhase', numeral: 'I', key: 'phase.mythosPhase' },
-  { id: 'InvestigationPhase', numeral: 'II', key: 'phase.investigationPhase' },
-  { id: 'EnemyPhase', numeral: 'III', key: 'phase.enemyPhase' },
-  { id: 'UpkeepPhase', numeral: 'IV', key: 'phase.upkeepPhase' },
-]
-
-const currentStepTooltip = computed(() => {
-  const step = props.game.phaseStep?.contents
-  if (!step) return ''
-  const keyMap: Record<string, string> = {
-    MythosPhaseBeginsStep: 'phase.mythosPhaseBeginsStep',
-    PlaceDoomOnAgendaStep: 'phase.placeDoomOnAgendaStep',
-    CheckDoomThresholdStep: 'phase.checkDoomThresholdStep',
-    EachInvestigatorDrawsEncounterCardStep: 'phase.eachInvestigatorDrawsEncounterCardStep',
-    MythosPhaseWindow: 'phase.playerWindow',
-    MythosPhaseEndsStep: 'phase.mythosPhaseEndsStep',
-    InvestigationPhaseBeginsStep: 'phase.investigationPhaseBeginsStep',
-    InvestigationPhaseBeginsWindow: 'phase.playerWindow',
-    NextInvestigatorsTurnBeginsStep: 'phase.nextInvestigatorsTurnBeginsStep',
-    NextInvestigatorsTurnBeginsWindow: 'phase.playerWindow',
-    InvestigatorTakesActionStep: 'phase.investigatorTakesActionStep',
-    InvestigatorsTurnEndsStep: 'phase.investigatorsTurnEndsStep',
-    InvestigationPhaseEndsStep: 'phase.investigationPhaseEndsStep',
-    EnemyPhaseBeginsStep: 'phase.enemyPhaseBeginsStep',
-    HunterEnemiesMoveStep: 'phase.hunterEnemiesMoveStep',
-    ResolveAttacksWindow: 'phase.playerWindow',
-    ResolveAttacksStep: 'phase.resolveAttacksStep',
-    AfterResolveAttacksWindow: 'phase.playerWindow',
-    EnemyPhaseEndsStep: 'phase.enemyPhaseEndsStep',
-    UpkeepPhaseBeginsStep: 'phase.upkeepPhaseBeginsStep',
-    UpkeepPhaseBeginsWindow: 'phase.playerWindow',
-    ResetActionsStep: 'phase.resetActionsStep',
-    ReadyExhaustedStep: 'phase.readyExhaustedStep',
-    DrawCardAndGainResourceStep: 'phase.drawCardAndGainResourceStep',
-    CheckHandSizeStep: 'phase.checkHandSizeStep',
-    UpkeepPhaseEndsStep: 'phase.upkeepPhaseEndsStep',
-  }
-  return keyMap[step] ? t(keyMap[step]) : step
-})
+const phase = computed(() => props.game.phase)
+const phaseStep = computed(() => props.game.phaseStep)
 
 const stack = computed(() => hub.value.reactionStack)
 
@@ -309,15 +270,52 @@ function triggerChoice(index: number) {
       </div>
     </div>
 
-    <div class="phase-rail" v-tooltip.left="currentStepTooltip">
-      <div
-        v-for="p in PHASES"
-        :key="p.id"
-        class="phase-pip"
-        :class="{ 'phase-pip--active': game.phase === p.id }"
-        v-tooltip.left="`${t(p.key)}${game.phase === p.id && currentStepTooltip ? ` — ${currentStepTooltip}` : ''}`"
-      >
-        {{ p.numeral }}
+    <div class="phases">
+      <div class="phase phase-mythos" :class="{ 'active-phase': phase === 'MythosPhase' }">
+        <div class="subphases">
+          <div v-tooltip.left="$t('phase.mythosPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'MythosPhaseBeginsStep' }">1.1</div>
+          <div v-tooltip.left="$t('phase.placeDoomOnAgendaStep')" :class="{ current: phaseStep?.contents === 'PlaceDoomOnAgendaStep' }">1.2</div>
+          <div v-tooltip.left="$t('phase.checkDoomThresholdStep')" :class="{ current: phaseStep?.contents === 'CheckDoomThresholdStep' }">1.3</div>
+          <div v-tooltip.left="$t('phase.eachInvestigatorDrawsEncounterCardStep')" :class="{ current: phaseStep?.contents === 'EachInvestigatorDrawsEncounterCardStep' }">1.4</div>
+          <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'MythosPhaseWindow' }"><i class="fast-icon" /></div>
+          <div v-tooltip.left="$t('phase.mythosPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'MythosPhaseEndsStep' }">1.5</div>
+        </div>
+        <div>{{ $t('phase.mythosPhase') }}</div>
+      </div>
+      <div class="phase phase-investigation" :class="{ 'active-phase': phase === 'InvestigationPhase' }">
+        <div class="subphases">
+          <div v-tooltip.left="$t('phase.investigationPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'InvestigationPhaseBeginsStep' }">2.1</div>
+          <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'InvestigationPhaseBeginsWindow' }"><i class="fast-icon" /></div>
+          <div v-tooltip.left="$t('phase.nextInvestigatorsTurnBeginsStep')" :class="{ current: phaseStep?.contents === 'NextInvestigatorsTurnBeginsStep' }">2.2</div>
+          <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'NextInvestigatorsTurnBeginsWindow' }"><i class="fast-icon" /></div>
+          <div v-tooltip.left="$t('phase.investigatorTakesActionStep')" :class="{ current: phaseStep?.contents === 'InvestigatorTakesActionStep' }">2.2.1</div>
+          <div v-tooltip.left="$t('phase.investigatorsTurnEndsStep')" :class="{ current: phaseStep?.contents === 'InvestigatorsTurnEndsStep' }">2.2.2</div>
+          <div v-tooltip.left="$t('phase.investigationPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'InvestigationPhaseEndsStep' }">2.3</div>
+        </div>
+        <div>{{ $t('phase.investigationPhase') }}</div>
+      </div>
+      <div class="phase phase-enemy" :class="{ 'active-phase': phase === 'EnemyPhase' }">
+        <div class="subphases">
+          <div v-tooltip.left="$t('phase.enemyPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'EnemyPhaseBeginsStep' }">3.1</div>
+          <div v-tooltip.left="$t('phase.hunterEnemiesMoveStep')" :class="{ current: phaseStep?.contents === 'HunterEnemiesMoveStep' }">3.2 <span v-if="phaseStep?.contents === 'HunterEnemiesMoveStep'">{{ $t('phase.hunterEnemiesMoveStep') }}</span></div>
+          <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'ResolveAttacksWindow' }"><i class="fast-icon" /></div>
+          <div v-tooltip.left="$t('phase.resolveAttacksStep')" :class="{ current: phaseStep?.contents === 'ResolveAttacksStep' }">3.3</div>
+          <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'AfterResolveAttacksWindow' }"><i class="fast-icon" /></div>
+          <div v-tooltip.left="$t('phase.enemyPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'EnemyPhaseEndsStep' }">3.4</div>
+        </div>
+        <div>{{ $t('phase.enemyPhase') }}</div>
+      </div>
+      <div class="phase phase-upkeep" :class="{ 'active-phase': phase === 'UpkeepPhase' }">
+        <div class="subphases">
+          <div v-tooltip.left="$t('phase.upkeepPhaseBeginsStep')" :class="{ current: phaseStep?.contents === 'UpkeepPhaseBeginsStep' }">4.1</div>
+          <div v-tooltip.left="$t('phase.playerWindow')" :class="{ current: phaseStep?.contents === 'UpkeepPhaseBeginsWindow' }"><i class="fast-icon" /></div>
+          <div v-tooltip.left="$t('phase.resetActionsStep')" :class="{ current: phaseStep?.contents === 'ResetActionsStep' }">4.2</div>
+          <div v-tooltip.left="$t('phase.readyExhaustedStep')" :class="{ current: phaseStep?.contents === 'ReadyExhaustedStep' }">4.3</div>
+          <div v-tooltip.left="$t('phase.drawCardAndGainResourceStep')" :class="{ current: phaseStep?.contents === 'DrawCardAndGainResourceStep' }">4.4</div>
+          <div v-tooltip.left="$t('phase.checkHandSizeStep')" :class="{ current: phaseStep?.contents === 'CheckHandSizeStep' }">4.5</div>
+          <div v-tooltip.left="$t('phase.upkeepPhaseEndsStep')" :class="{ current: phaseStep?.contents === 'UpkeepPhaseEndsStep' }">4.6</div>
+        </div>
+        <div>{{ $t('phase.upkeepPhase') }}</div>
       </div>
     </div>
   </aside>
@@ -329,46 +327,150 @@ function triggerChoice(index: number) {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 10px 6px;
-  background: rgba(10, 14, 20, 0.9);
-  border-left: 1px solid rgba(196, 169, 118, 0.3);
+  align-items: stretch;
+  justify-content: stretch;
   z-index: 1045;
 }
 
-.phase-rail {
+.phases {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 4px;
-}
-
-.phase-pip {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: Georgia, serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: rgba(214, 206, 189, 0.52);
-  border: 1px solid rgba(196, 169, 118, 0.28);
-  background: rgba(20, 26, 34, 0.75);
-  transition: all 0.2s ease;
+  flex: 1;
+  height: 100%;
+  align-items: flex-end;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  justify-content: space-around;
+  background-color: #b8c1c6;
+  text-transform: uppercase;
+  font-family: Arial, sans-serif;
   user-select: none;
+
+  > div {
+    flex: 1;
+    text-align: center;
+  }
+
+  @media (max-width: 768px) and (orientation: portrait) {
+    display: none;
+  }
 }
 
-.phase-pip--active {
-  color: #16120c;
-  background: linear-gradient(135deg, #f3d999, #c49b4e);
-  border-color: #fff2cc;
-  box-shadow: 0 0 12px rgba(243, 217, 153, 0.65);
-  transform: scale(1.08);
+.phase {
+  display: flex;
+  overflow: visible;
+  flex-direction: column;
+  width: 100%;
 }
+
+.subphases {
+  position: relative;
+  overflow: visible;
+  font-size: 0.7em;
+  flex: 1;
+  writing-mode: lr-tb;
+  text-orientation: revert;
+  display: flex;
+  min-width: min-content;
+  flex-direction: column;
+  height: 100%;
+  justify-content: space-around;
+  color: #b8c1c6;
+  background: #484e51;
+  text-transform: uppercase;
+  font-family: Arial, sans-serif;
+
+  .current {
+    background: rgba(0, 0, 0, 0.5) !important;
+    position: relative;
+
+    span {
+      position: absolute;
+      right: 100%;
+      z-index: var(--z-index-100000);
+      background: var(--neutral-extra-dark);
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-inline: 10px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  }
+
+  > div {
+    width: 100%;
+    padding: 0 5px;
+    display: flex;
+    justify-content: center;
+    flex: 1;
+    align-items: center;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  > div:nth-of-type(2n) {
+    background: #5a6062;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.5);
+    }
+  }
+}
+
+.active-phase {
+  font-weight: bold;
+  background-color: #8e9ca4;
+
+  > div:last-child {
+    color: #fff;
+    background: var(--phase-tint);
+    border: 0;
+    border-radius: 0;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  }
+
+  .subphases {
+    background: color-mix(in srgb, var(--phase-tint) 52%, #282d30);
+    color: #f4ecd8;
+
+    > div:nth-of-type(odd) {
+      background: color-mix(in srgb, var(--phase-tint) 30%, #484e51);
+    }
+
+    > div:nth-of-type(even) {
+      background: color-mix(in srgb, var(--phase-tint) 48%, #5a6062);
+    }
+
+    .current {
+      background: var(--phase-tint) !important;
+      color: white;
+      box-shadow: inset 0 0 12px color-mix(in srgb, var(--phase-tint) 72%, transparent);
+
+      &::after {
+        content: '';
+        position: absolute;
+        right: -3px;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        transform: translateY(-50%);
+        background: color-mix(in srgb, var(--phase-tint) 35%, #f4ecd8);
+        border: 1px solid color-mix(in srgb, var(--phase-tint) 55%, #f4ecd8);
+        border-radius: 50%;
+        box-shadow: 0 0 7px color-mix(in srgb, var(--phase-tint) 85%, transparent);
+        z-index: 10;
+      }
+    }
+  }
+}
+
+.phase-mythos { --phase-tint: #7b4b91; }
+.phase-investigation { --phase-tint: #a87532; }
+.phase-enemy { --phase-tint: #9f2929; }
+.phase-upkeep { --phase-tint: #315b70; }
 
 .reaction-stack-panel {
   position: absolute;
