@@ -120,7 +120,11 @@
     "expand": "Expand",
     "showOdds": "Show Chaos Bag Odds",
     "showSteps": "Toggle Rule Steps",
-    "symbolEffectsHeader": "Scenario Chaos Token Effects"
+    "symbolEffectsHeader": "Scenario Chaos Token Effects",
+    "discardPrompt": "Choose a card to discard",
+    "discardPromptWithSource": "{source} — Choose a card to discard",
+    "targetPromptWithSource": "{source} — Choose a target",
+    "waitingForTeammate": "Waiting for another investigator's decision"
   },
   "investigatorHud": {
     "ariaLabel": "Investigator Status HUD",
