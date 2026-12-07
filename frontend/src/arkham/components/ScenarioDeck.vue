@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, type ComputedRef } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useDebug } from '@/arkham/debug';
 import type { Card } from '@/arkham/types/Card';
 import { cardImage, toCardContents } from '@/arkham/types/Card';
@@ -19,6 +20,7 @@ export interface Props {
 
 
 const debug = useDebug()
+const { t, te } = useI18n()
 const props = defineProps<Props>()
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const emits = defineEmits<{
@@ -147,6 +149,11 @@ const deckLabel = computed(() => {
       return null
   }
 })
+const deckCaption = computed(() => {
+  if (deckLabel.value) return null
+  const key = `gameUi.scenarioDeck.${props.deck[0]}`
+  return te(key) ? t(key) : null
+})
 </script>
 
 <template>
@@ -176,6 +183,7 @@ const deckLabel = computed(() => {
           :src="investigatorPortrait"
         />
       </div>
+      <span v-if="deckCaption" class="deck-caption">{{ deckCaption }}</span>
       <button v-if="debug.active" class="show-cards-button" @click="showCards">{{ $t('scenarioDeck.showCards') }}</button>
     </div>
   </div>
@@ -263,6 +271,19 @@ const deckLabel = computed(() => {
   padding: 0 2px;
   transform: translateX(-50%) translateY(50%);
   background: rgba(255,255,255,0.8);
+}
+
+.deck-caption {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(12, 16, 24, 0.88);
+  border: 1px solid rgba(196, 169, 118, 0.36);
+  color: #efe2c4;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 .deck-size {

@@ -901,7 +901,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('쓰러짐'), 'Defeated investigator should show 쓰러짐 badge in seat strip')
     })
 
-    await t.test('Phase 3-2B: ScenarioTopBar renders scenario title, Agenda doom meter, Act pill, and Encounter counts', async () => {
+    await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
       const game = makeRichGame({
         question: {
           [PLAYER_1]: {
@@ -909,6 +909,24 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: [
               { tag: 'TargetLabel', target: { tag: 'EncounterDeckTarget' }, messages: [] },
               { tag: 'TargetLabel', target: { tag: 'ActTarget', contents: 'c01108' }, messages: [] },
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: {
+                    tag: 'ActionAbility',
+                    actions: { tag: 'SingleAction', contents: 'Explore' },
+                    skillTypes: null,
+                    cost: { tag: 'ActionCost', contents: 1 },
+                  },
+                  source: { sourceTag: 'OtherSource', tag: 'AgendaSource', contents: 'c01105' },
+                  cardCode: 'c01105',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                },
+              },
             ],
           },
         },
@@ -916,16 +934,21 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
       const { html } = await mountAndRender(game, PLAYER_1)
       assert.ok(html.includes('scenario-top-bar'), 'ScenarioTopBar should render')
-      assert.ok(html.includes('주요사건 1a'), 'ScenarioTopBar should show localized Agenda step')
       assert.ok(html.includes('이게 무슨 일이지?!'), 'ScenarioTopBar should show localized Agenda name')
-      assert.ok(html.includes('파멸 1/3'), 'ScenarioTopBar should show Agenda doom meter')
-      assert.ok(html.includes('주요목적 1a'), 'ScenarioTopBar should show localized Act step')
       assert.ok(html.includes('갇혀버렸다'), 'ScenarioTopBar should show localized Act name')
+      assert.ok(html.includes('1 / 3'), 'ScenarioTopBar should show numeric doom progress without 파멸 prefix')
+      assert.equal(html.includes('파멸 1/3'), false, 'ScenarioTopBar should omit noisy 파멸 text word')
+      assert.ok(html.includes('stb-doom-icon'), 'ScenarioTopBar should render Doom icon inside meter')
+      assert.ok(html.includes('stb-card-pill__thumb--left'), 'Unflipped Agenda should crop left illustration')
+      assert.ok(html.includes('stb-card-pill__thumb--right'), 'Unflipped Act should crop right illustration')
+      assert.ok(html.includes('stb-action-btn--action'), 'Agenda Explore ability should render prominent action button')
+      assert.ok(html.includes('action-icon'), 'Agenda Explore button should include Arkham action arrow icon')
+      assert.ok(html.includes('탐사'), 'Agenda Explore button should show localized 탐사 label')
       assert.ok(html.includes('data-image-id="01105"'), 'Agenda pill should wire CardOverlay data-image-id')
       assert.ok(html.includes('data-image-id="01108"'), 'Act pill should wire CardOverlay data-image-id')
       assert.ok(html.includes('data-sideways="true"'), 'Agenda/Act pills should declare sideways=true for CardOverlay')
       assert.ok(html.includes('stb-util-btn--actionable'), 'EncounterDeck pill should highlight when actionable')
-      assert.ok(html.includes('stb-card-pill--actionable'), 'Act pill should highlight when actionable')
+      assert.ok(html.includes('stb-card-pill--actionable'), 'Actionable Agenda/Act pills should highlight')
     })
 
     await t.test('P1 regression: hud.json placeholders never collide with reserved icon tokens and ActionPickerModal interpolates numbers', async () => {
