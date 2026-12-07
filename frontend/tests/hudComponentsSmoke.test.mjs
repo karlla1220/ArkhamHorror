@@ -400,6 +400,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { default: CharacterThreatCluster },
       { default: InvestigatorHudDock },
       { default: ScenarioTopBar },
+      { default: BottomDeckDock },
       { default: FocusSurfaceBoundary },
     ] = await Promise.all([
       server.ssrLoadModule('/src/arkham/composables/useActionHub.ts'),
@@ -420,6 +421,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/components/CharacterThreatCluster.vue'),
       server.ssrLoadModule('/src/arkham/components/InvestigatorHudDock.vue'),
       server.ssrLoadModule('/src/arkham/components/ScenarioTopBar.vue'),
+      server.ssrLoadModule('/src/arkham/components/BottomDeckDock.vue'),
       server.ssrLoadModule('/src/arkham/components/FocusSurfaceBoundary.vue'),
     ])
 
@@ -441,8 +443,16 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         name: 'SmokeHost',
         setup() {
           provide('uiLock', ref(uiLock))
+          provide('scenarioHudActions', {
+            openChaosBag: () => {},
+            openEncounterDiscard: () => {},
+            openVictory: () => {},
+          })
           provideBoardHighlight()
           const hubCtx = provideActionHub(() => game, () => playerId)
+          const inv =
+            Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId) ??
+            Object.values(game.investigators ?? {})[0]
           if (rememberedSourceRef) {
             hubCtx.rememberActionSource(rememberedSourceRef)
           }
@@ -460,6 +470,11 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                   shelfAutoOpen: false,
                 }),
               ),
+              inv
+                ? h(FocusSurfaceBoundary, { name: 'BottomDeckDock', resetKey: game.scenarioSteps }, () =>
+                    h(BottomDeckDock, { game, investigator: inv, playerId }),
+                  )
+                : null,
               h(FocusSurfaceBoundary, { name: 'InvestigatorHudDock', resetKey: game.scenarioSteps }, () =>
                 h(InvestigatorHudDock, { game, playerId }),
               ),
@@ -1255,6 +1270,15 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('hud-empty-chip'), 'Each empty slot group should render as a compact chip')
       assert.ok(html.includes('×2'), 'Two empty arcane slots should group into ×2 chip')
       assert.ok(html.includes('slots/head.png'), 'HeadSlot should use dedicated head.png icon')
+      // Exact visual order: slotted assets -> compact empty slot chips -> slotless assets
+      const slottedIdx = html.indexOf('data-image-id="01074"')
+      const emptyChipsIdx = html.indexOf('hud-empty-slots')
+      const slotlessIdx = html.indexOf('data-image-id="01025"')
+      assert.ok(
+        slottedIdx !== -1 && emptyChipsIdx !== -1 && slotlessIdx !== -1 &&
+          slottedIdx < emptyChipsIdx && emptyChipsIdx < slotlessIdx,
+        `Expected slotted (${slottedIdx}) < emptyChips (${emptyChipsIdx}) < slotless (${slotlessIdx})`,
+      )
       assert.ok(html.includes('남은 덱 카드 (순서 무관)'), 'Deck button should expose deck list inspection title')
       assert.equal(
         html.includes('hud-pile-btn--actionable'),
@@ -1517,6 +1541,43 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'HudToastBanner should remain visible after SkillTestFocusModal unmounts',
       )
       clearAllHudToasts()
+    })
+
+    await t.test('BottomDeckDock renders chaos bag medallion, symbol reference strip, and 4-slot gothic deck/encounter tray', async () => {
+      const dockGame = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'EncounterDeckTarget' },
+                messages: [],
+              },
+            ],
+          },
+        },
+      })
+      dockGame.scenario.hasEncounterDeck = true
+      dockGame.scenario.encounterDeck = [
+        { id: 'enc-1', cardCode: 'c01159', owner: null, mutated: null },
+        { id: 'enc-2', cardCode: 'c01160', owner: null, mutated: null },
+      ]
+      dockGame.scenario.discard = []
+      dockGame.scenario.victoryDisplay = [
+        { tag: 'EncounterCard', contents: { id: 'vic-1', cardCode: 'c01116', owner: null, mutated: null } },
+      ]
+      dockGame.investigators['inv-1'].discard = []
+      dockGame.investigators['inv-1'].deckSize = 18
+
+      const { html } = await mountAndRender(dockGame, PLAYER_1)
+      assert.ok(html.includes('bottom-deck-dock'), 'BottomDeckDock should render')
+      assert.ok(html.includes('bdd-chaos-medallion'), 'Chaos Bag medallion button should render')
+      assert.ok(html.includes('bdd-symbol-strip'), 'BottomDeckDock should surface quick chaos symbol reference chips')
+      assert.ok(html.includes('bdd-victory-pill'), 'Victory pill should render when victory display has cards')
+      assert.ok(html.includes('discard-empty-frame'), 'Empty player discard should render dashed placeholder frame')
+      assert.ok(html.includes('bdd-slot--actionable'), 'Encounter deck slot should glow when EncounterDeckTarget is active')
+      assert.ok(html.includes('bdd-slot--empty'), 'Empty encounter discard slot should render dashed placeholder')
     })
   } finally {
     await server.close()

@@ -457,13 +457,18 @@ interface EmptySlotChip {
   count: number
 }
 
+type HudSlotSection =
+  | { kind: 'cards'; key: 'slotted' | 'slotless'; cards: HudAssetCard[] }
+  | { kind: 'empty-chips'; key: 'empty-chips'; chips: EmptySlotChip[] }
+
 const equipmentLayout = computed<{
-  cards: HudAssetCard[]
+  slottedCards: HudAssetCard[]
+  slotlessCards: HudAssetCard[]
   emptyChips: EmptySlotChip[]
-  slotlessCount: number
+  sections: HudSlotSection[]
 }>(() => {
   const inv = investigator.value
-  if (!inv) return { cards: [], emptyChips: [], slotlessCount: 0 }
+  if (!inv) return { slottedCards: [], slotlessCards: [], emptyChips: [], sections: [] }
 
   const slots: Slot[] = Array.isArray(inv.slots) ? inv.slots : []
   const occupiedMap = new Map<string, { asset: Asset; slotTags: string[] }>()
@@ -487,13 +492,13 @@ const equipmentLayout = computed<{
     }
   }
 
-  const cards: HudAssetCard[] = []
+  const slottedCards: HudAssetCard[] = []
   const includedIds = new Set<string>()
 
   for (const [aid, entry] of occupiedMap.entries()) {
     includedIds.add(aid)
     const occ = describeSlotOccupancy(entry.slotTags)
-    cards.push({
+    slottedCards.push({
       key: `slot-${aid}`,
       asset: entry.asset,
       slotLabel: occ.label,
@@ -510,7 +515,7 @@ const equipmentLayout = computed<{
     includedIds.add(pAsset.id)
     const pSlots = pAsset.slots?.length ? pAsset.slots : ['HandSlot']
     const occ = describeSlotOccupancy(pSlots)
-    cards.push({
+    slottedCards.push({
       key: `pending-${pAsset.id}`,
       asset: pAsset,
       slotLabel: t('hud.investigatorHud.pendingSlot'),
@@ -522,14 +527,13 @@ const equipmentLayout = computed<{
     })
   }
 
-  let slotlessCount = 0
+  const slotlessCards: HudAssetCard[] = []
   for (const aid of inv.assets ?? []) {
     if (includedIds.has(aid)) continue
     const asset = props.game.assets?.[aid]
     if (!asset) continue
     includedIds.add(aid)
-    slotlessCount += 1
-    cards.push({
+    slotlessCards.push({
       key: `slotless-${aid}`,
       asset,
       slotLabel: t('hud.investigatorHud.slotlessTag'),
@@ -548,12 +552,23 @@ const equipmentLayout = computed<{
     count,
   }))
 
-  return { cards, emptyChips, slotlessCount }
+  // Order: slotted assets -> compact empty slot chips -> slotless assets
+  const sections: HudSlotSection[] = []
+  if (slottedCards.length > 0) {
+    sections.push({ kind: 'cards', key: 'slotted', cards: slottedCards })
+  }
+  if (emptyChips.length > 0) {
+    sections.push({ kind: 'empty-chips', key: 'empty-chips', chips: emptyChips })
+  }
+  if (slotlessCards.length > 0) {
+    sections.push({ kind: 'cards', key: 'slotless', cards: slotlessCards })
+  }
+
+  return { slottedCards, slotlessCards, emptyChips, sections }
 })
 
-const hudAssetCards = computed(() => equipmentLayout.value.cards)
-const emptySlotChips = computed(() => equipmentLayout.value.emptyChips)
-const slotlessAssetCount = computed(() => equipmentLayout.value.slotlessCount)
+const assetGridSections = computed(() => equipmentLayout.value.sections)
+const slotlessAssetCount = computed(() => equipmentLayout.value.slotlessCards.length)
 
 function assetChoices(assetId: string) {
   return hub.value.allChoices.filter(
@@ -1061,8 +1076,8 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- Unified 2-Column Equipment & Assets Grid + Compact Empty Slot Chips -->
-    <div v-if="hudAssetCards.length > 0 || emptySlotChips.length > 0" class="hud-slots-section">
+    <!-- Unified 2-Column Equipment & Assets Grid (Order: Slotted -> Empty Chips -> Slotless) -->
+    <div v-if="assetGridSections.length > 0" class="hud-slots-section">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.equipmentSlots') }}</span>
         <span v-if="slotlessAssetCount > 0" class="hud-slotless-count">
@@ -1070,88 +1085,94 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
-      <div v-if="hudAssetCards.length > 0" class="hud-slots-grid">
+      <template v-for="section in assetGridSections" :key="section.key">
         <div
-          v-for="card in hudAssetCards"
-          :key="card.key"
-          :role="assetChoices(card.asset.id).length === 1 ? 'button' : undefined"
-          :tabindex="assetChoices(card.asset.id).length === 1 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--filled"
-          :class="{
-            'hud-slot-cell--span2': card.spanTwo,
-            'hud-slot-cell--slotless': card.isSlotless,
-            'hud-slot-cell--pending': card.isPending,
-            'hud-slot-cell--exhausted': card.asset.exhausted,
-            'hud-slot-cell--usable': assetChoices(card.asset.id).length > 0,
-            'hud-slot-cell--clickable': assetChoices(card.asset.id).length === 1,
-          }"
-          :data-image-id="cardArt(card.asset.cardCode)"
-          data-card-overlay-above="true"
-          :title="`${assetDisplayName(card.asset)} (${card.slotLabel})`"
-          @mouseenter="highlight.setHoverIds([card.asset.id])"
-          @mouseleave="highlight.clearHover()"
-          @click="onClickHudAsset(card.asset)"
-          @keydown.enter.prevent="onClickHudAsset(card.asset)"
+          v-if="section.kind === 'cards'"
+          class="hud-slots-grid"
+          :class="{ 'hud-slots-grid--slotless': section.key === 'slotless' }"
         >
-          <img
-            :src="cardImage(card.asset.cardCode)"
-            :alt="assetDisplayName(card.asset)"
-            class="hud-slot-cell__thumb"
-            draggable="false"
-          />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span
-              class="hud-slot-cell__slot-tag"
-              :class="{ 'hud-slot-cell__slot-tag--slotless': card.isSlotless }"
-            >
-              <img
-                v-if="card.slotIcon"
-                :src="card.slotIcon"
-                alt=""
-                class="hud-slot-icon"
-                :class="{ 'hud-slot-icon--wide': card.isDoubleIcon }"
-                draggable="false"
-              />
-              <span>{{ card.slotLabel }}</span>
-            </span>
-            <div class="hud-slot-cell__top-right">
+          <div
+            v-for="card in section.cards"
+            :key="card.key"
+            :role="assetChoices(card.asset.id).length === 1 ? 'button' : undefined"
+            :tabindex="assetChoices(card.asset.id).length === 1 ? 0 : undefined"
+            class="hud-slot-cell hud-slot-cell--filled"
+            :class="{
+              'hud-slot-cell--span2': card.spanTwo,
+              'hud-slot-cell--slotless': card.isSlotless,
+              'hud-slot-cell--pending': card.isPending,
+              'hud-slot-cell--exhausted': card.asset.exhausted,
+              'hud-slot-cell--usable': assetChoices(card.asset.id).length > 0,
+              'hud-slot-cell--clickable': assetChoices(card.asset.id).length === 1,
+            }"
+            :data-image-id="cardArt(card.asset.cardCode)"
+            data-card-overlay-above="true"
+            :title="`${assetDisplayName(card.asset)} (${card.slotLabel})`"
+            @mouseenter="highlight.setHoverIds([card.asset.id])"
+            @mouseleave="highlight.clearHover()"
+            @click="onClickHudAsset(card.asset)"
+            @keydown.enter.prevent="onClickHudAsset(card.asset)"
+          >
+            <img
+              :src="cardImage(card.asset.cardCode)"
+              :alt="assetDisplayName(card.asset)"
+              class="hud-slot-cell__thumb"
+              draggable="false"
+            />
+            <div class="hud-slot-cell__scrim" aria-hidden="true" />
+            <div class="hud-slot-cell__top">
               <span
-                v-if="assetChoices(card.asset.id).length > 0"
-                class="hud-slot-cell__ready-dot"
-                :title="t('hud.investigatorHud.usable')"
-              />
-              <span v-if="assetPrimaryTokenBadge(card.asset)" class="hud-slot-cell__token">
-                {{ assetPrimaryTokenBadge(card.asset) }}
+                class="hud-slot-cell__slot-tag"
+                :class="{ 'hud-slot-cell__slot-tag--slotless': card.isSlotless }"
+              >
+                <img
+                  v-if="card.slotIcon"
+                  :src="card.slotIcon"
+                  alt=""
+                  class="hud-slot-icon"
+                  :class="{ 'hud-slot-icon--wide': card.isDoubleIcon }"
+                  draggable="false"
+                />
+                <span>{{ card.slotLabel }}</span>
+              </span>
+              <div class="hud-slot-cell__top-right">
+                <span
+                  v-if="assetChoices(card.asset.id).length > 0"
+                  class="hud-slot-cell__ready-dot"
+                  :title="t('hud.investigatorHud.usable')"
+                />
+                <span v-if="assetPrimaryTokenBadge(card.asset)" class="hud-slot-cell__token">
+                  {{ assetPrimaryTokenBadge(card.asset) }}
+                </span>
+              </div>
+            </div>
+            <div class="hud-slot-cell__footer">
+              <span class="hud-slot-cell__name">{{ assetDisplayName(card.asset) }}</span>
+              <span v-if="assetSoakBadge(card.asset)" class="hud-slot-cell__soak">
+                {{ assetSoakBadge(card.asset) }}
               </span>
             </div>
           </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ assetDisplayName(card.asset) }}</span>
-            <span v-if="assetSoakBadge(card.asset)" class="hud-slot-cell__soak">
-              {{ assetSoakBadge(card.asset) }}
-            </span>
-          </div>
         </div>
-      </div>
 
-      <div v-if="emptySlotChips.length > 0" class="hud-empty-slots">
-        <span
-          v-for="chip in emptySlotChips"
-          :key="chip.slotTag"
-          class="hud-empty-chip"
-          :title="chip.count > 1 ? `${chip.label} ×${chip.count}` : chip.label"
-        >
-          <img
-            :src="chip.icon"
-            :alt="chip.label"
-            class="hud-slot-icon hud-slot-icon--muted"
-            draggable="false"
-          />
-          <span>{{ chip.label }}</span>
-          <span v-if="chip.count > 1" class="hud-empty-chip__count">×{{ chip.count }}</span>
-        </span>
-      </div>
+        <div v-else class="hud-empty-slots">
+          <span
+            v-for="chip in section.chips"
+            :key="chip.slotTag"
+            class="hud-empty-chip"
+            :title="chip.count > 1 ? `${chip.label} ×${chip.count}` : chip.label"
+          >
+            <img
+              :src="chip.icon"
+              :alt="chip.label"
+              class="hud-slot-icon hud-slot-icon--muted"
+              draggable="false"
+            />
+            <span>{{ chip.label }}</span>
+            <span v-if="chip.count > 1" class="hud-empty-chip__count">×{{ chip.count }}</span>
+          </span>
+        </div>
+      </template>
     </div>
 
     <!-- Deck / Discard / Bonded / Underneath Quick Strip -->
@@ -1980,6 +2001,12 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 2px;
+}
+
+.hud-slots-grid--slotless {
+  margin-top: 3px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(138, 182, 224, 0.22);
 }
 
 .hud-empty-chip {

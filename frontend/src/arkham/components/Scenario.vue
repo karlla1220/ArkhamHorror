@@ -2486,6 +2486,14 @@ const hasMultiChoiceAgendaOrAct = computed(() => {
 const openEncounterDiscard = () => doShowCards(discards, t('hud.scenarioBar.encounterDiscardPile'), true)
 const openVictoryDisplay = () => doShowCards(victoryDisplay, t('scenario.victoryDisplay'), false)
 
+provide('scenarioHudActions', {
+  openChaosBag: () => {
+    showChaosBag.value = true
+  },
+  openEncounterDiscard,
+  openVictory: openVictoryDisplay,
+})
+
 const topEncounterRevealed = computed(() =>
   Object.values(props.game.investigators ?? {}).some((inv) =>
     (inv.modifiers ?? []).some(

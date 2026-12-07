@@ -336,5 +336,13 @@
     "resolveAct": "Resolve Act",
     "minimize": "Peek Board",
     "restore": "Show Advancing Card"
+  },
+  "bottomDock": {
+    "ariaLabel": "Deck, Encounter, and Chaos Bag Dock",
+    "chaosBagOpen": "Open Chaos Bag & Symbol Token Reference",
+    "discardEmpty": "DISCARD",
+    "encounterDiscardEmpty": "DISCARD",
+    "encounterDeck": "Encounter",
+    "handCount": "Hand {count}/{max}"
   }
 }

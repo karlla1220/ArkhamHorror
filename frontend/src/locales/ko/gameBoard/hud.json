@@ -336,5 +336,13 @@
     "resolveAct": "주요목적 해결",
     "minimize": "잠시 보드 보기",
     "restore": "진행 카드 다시 보기"
+  },
+  "bottomDock": {
+    "ariaLabel": "덱 · 조우 · 혼돈 주머니 도크",
+    "chaosBagOpen": "혼돈 주머니 · 시나리오 토큰 효과 보기",
+    "discardEmpty": "버림",
+    "encounterDiscardEmpty": "조우 버림",
+    "encounterDeck": "조우 덱",
+    "handCount": "손패 {count}/{max}"
   }
 }

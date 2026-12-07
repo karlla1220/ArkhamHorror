@@ -35,7 +35,7 @@ import { TarotCard, tarotCardImage } from '@/arkham/types/TarotCard';
 import * as Arkham from '@/arkham/types/Investigator';
 import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName';
-import Draw from '@/arkham/components/Draw.vue'
+import BottomDeckDock from '@/arkham/components/BottomDeckDock.vue'
 import CardView from '@/arkham/components/Card.vue';
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight';
 import { usePendingDraws } from '@/arkham/pendingDraws';
@@ -1117,6 +1117,41 @@ onBeforeUnmount(() => {
   unregisterRenderedSurface(handSurfaceId.value)
 })
 
+// Desktop HandFan geometry: gentle fan arc, overlap on larger hands, zero hover clipping.
+const fanCardCount = computed(
+  () => playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
+)
+
+const handFanStyle = computed<Record<string, string>>(() => {
+  const n = fanCardCount.value
+  let overlap = '0px'
+  if (n >= 10) overlap = '-20px'
+  else if (n >= 7) overlap = '-14px'
+  else if (n >= 5) overlap = '-8px'
+  return { '--fan-overlap': overlap }
+})
+
+function handFanCardStyle(index: number): Record<string, string> {
+  const n = fanCardCount.value
+  if (n <= 1) {
+    return {
+      '--fan-rotate': '0deg',
+      '--fan-lift': '0px',
+      '--fan-z': String(index + 1),
+    }
+  }
+  const mid = (n - 1) / 2
+  const offset = index - mid
+  const stepDeg = Math.min(2.4, 14 / Math.max(n - 1, 1))
+  const angle = Math.max(-8.5, Math.min(8.5, offset * stepDeg))
+  const arcY = Math.min(16, offset * offset * 1.25)
+  return {
+    '--fan-rotate': `${angle.toFixed(2)}deg`,
+    '--fan-lift': `${arcY.toFixed(1)}px`,
+    '--fan-z': String(index + 1),
+  }
+}
+
 </script>
 
 <template>
@@ -1452,7 +1487,7 @@ onBeforeUnmount(() => {
           @showCards="doShowCards"
           @hideCards="hideCards"
         />
-        <Draw
+        <BottomDeckDock
           v-if="!isMobile"
           :game="game"
           :playerId="playerId"
@@ -1476,7 +1511,14 @@ onBeforeUnmount(() => {
         @dragend="handDraggedOver = false"
         @dragenter.prevent
       >
-        <transition-group tag="section" class="hand" @enter="onEnter" @leave="onLeave" @before-enter="onBeforeEnter">
+        <transition-group
+          tag="section"
+          class="hand hand-fan"
+          :style="handFanStyle"
+          @enter="onEnter"
+          @leave="onLeave"
+          @before-enter="onBeforeEnter"
+        >
           <div v-if="asIfInHandCards.length > 0" class="special-hand-card-stack">
             <span
               v-for="card in asIfInHandPhantomCards"
@@ -1509,53 +1551,60 @@ onBeforeUnmount(() => {
             </CardsUnderIndicator>
           </div>
           <HandCard
-            v-for="card in playerHand"
+            v-for="(card, idx) in playerHand"
             :card="card"
             :game="game"
             :playerId="playerId"
             :ownerId="investigator.id"
             :mobileHandOpen="handAreaPointerEvents === 'auto'"
             :key="toCardContents(card).id"
+            :style="handFanCardStyle(idx)"
             @choose="$emit('choose', $event)"
             :draggable="debug.active"
             @dragstart="startHandDrag($event, card)"
           />
 
-          <template v-for="enemy in inHandEnemies" :key="enemy.id">
+          <template v-for="(enemy, eIdx) in inHandEnemies" :key="enemy.id">
             <EnemyView
               v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
               :enemy="enemy"
               :game="game"
               :data-index="enemy.cardId"
               :playerId="playerId"
+              :style="handFanCardStyle(playerHand.length + eIdx)"
               @choose="$emit('choose', $event)"
             />
-            <div class="card-container" v-else>
+            <div class="card-container" :style="handFanCardStyle(playerHand.length + eIdx)" v-else>
               <img class="card" :src="backForEnemy(enemy)" />
             </div>
           </template>
 
-          <template v-for="treachery in inHandTreacheries" :key="treachery.id">
+          <template v-for="(treachery, tIdx) in inHandTreacheries" :key="treachery.id">
             <Treachery
               v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
               :treachery="treachery"
               :game="game"
               :data-index="treachery.cardId"
               :playerId="playerId"
+              :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)"
               @choose="$emit('choose', $event)"
             />
-            <div class="card-container" v-else>
+            <div class="card-container" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)" v-else>
               <img class="card" :src="ENCOUNTER_BACK" />
             </div>
           </template>
 
         </transition-group>
-        <div class="hand-debug-actions" v-if="debug.active">
-          <button type="button" @click="openDebugAddCard">{{ $t('debugUi.cardToHand') }}</button>
-          <button v-if="customCardsEnabled" type="button" @click="showCustomCardPicker = true">{{ $t('debugUi.customCard') }}</button>
-          <button type="button" :disabled="investigator.hand.length === 0" @click="discardRandom">{{ $t('debug.hand.discardRandom') }}</button>
+        <div class="hand-meta-row">
+          <div class="hand-debug-actions" v-if="debug.active">
+            <button type="button" @click="openDebugAddCard">{{ $t('debugUi.cardToHand') }}</button>
+            <button v-if="customCardsEnabled" type="button" @click="showCustomCardPicker = true">{{ $t('debugUi.customCard') }}</button>
+            <button type="button" :disabled="investigator.hand.length === 0" @click="discardRandom">{{ $t('debug.hand.discardRandom') }}</button>
+          </div>
+          <div v-if="investigator.handSize" class="hand-size" :class="handSizeClasses" :current-length="totalHandSize">
+            {{ t('hud.bottomDock.handCount', { count: totalHandSize, max: investigator.handSize }) }}
+          </div>
         </div>
-        <div v-if="investigator.handSize" class="hand-size" :class="handSizeClasses" :current-length="totalHandSize">{{ t('handSize') }}: {{totalHandSize}}/{{investigator.handSize}}</div>
       </div>
     </div>
     <div
@@ -1714,7 +1763,15 @@ onBeforeUnmount(() => {
 .player--desktop {
   width: 100%;
   box-sizing: border-box;
-  gap: 12px;
+  gap: 14px;
+  align-items: flex-end;
+  padding: 6px 12px 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 15, 23, 0.86) 0%,
+    rgba(9, 12, 19, 0.96) 100%
+  );
+  border-top: 1px solid rgba(196, 169, 118, 0.24);
 }
 
 .player--desktop > .hand-area {
@@ -1722,17 +1779,78 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   align-items: center;
+  gap: 2px;
+  overflow: visible;
 }
 
 .player--desktop > .investigator-and-deck {
   order: 2;
   flex-shrink: 0;
   margin-left: auto;
+  align-self: flex-end;
 }
 
 .player--desktop > .hunch-deck {
   order: 3;
   flex-shrink: 0;
+}
+
+.player--desktop .hand-fan {
+  display: flex;
+  align-items: flex-end;
+  justify-content: safe center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 20px 18px 10px;
+  margin-top: -12px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: thin;
+}
+
+.player--desktop .hand-fan > :deep(.card-container) {
+  position: relative;
+  flex-shrink: 0;
+  transform: translateY(var(--fan-lift, 0px)) rotate(var(--fan-rotate, 0deg));
+  transform-origin: center 125%;
+  z-index: var(--fan-z, 1);
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.16s ease,
+    filter 0.14s ease;
+}
+
+.player--desktop .hand-fan > :deep(.card-container + .card-container) {
+  margin-left: var(--fan-overlap, 0px);
+}
+
+.player--desktop .hand-fan > :deep(.card-container:has(.card--can-interact)) {
+  transform: translateY(calc(var(--fan-lift, 0px) - 6px)) rotate(var(--fan-rotate, 0deg));
+}
+
+.player--desktop .hand-fan > :deep(.card-container:hover),
+.player--desktop .hand-fan > :deep(.card-container:focus-within) {
+  transform: translateY(-16px) rotate(0deg) scale(1.06);
+  z-index: 40;
+}
+
+.split-view .player--desktop .hand-fan {
+  flex-wrap: wrap;
+  padding: 8px 6px;
+  margin-top: 0;
+}
+
+.split-view .player--desktop .hand-fan > :deep(.card-container) {
+  transform: none;
+  margin-left: 0;
+}
+
+.hand-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 :deep(.location) {
@@ -2177,29 +2295,34 @@ onBeforeUnmount(() => {
 }
 
 .hand-size {
-  padding: 3px;
-  justify-items: center;
-  font-size: 0.7rem;
-  color: white;
-  background-color: var(--neutral-dark);
-  display: grid;
-  grid-template-columns: 1fr;
-  width: calc((v-bind(actualHandSize) * var(--card-width)) + ((v-bind(actualHandSize) - 1) * 5px));
-  max-width: 100%;
-  min-width: fit-content;
-
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 169, 118, 0.34);
+  background: rgba(14, 18, 28, 0.88);
+  color: #e9dec4;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  width: fit-content;
 }
 
 .hand-size-ok {
-  background-color: var(--rogue-dark);
+  border-color: rgba(114, 184, 134, 0.5);
+  color: #cfead6;
 }
 
 .hand-size-warn {
-  background-color: var(--seeker-dark);
+  border-color: rgba(240, 190, 92, 0.65);
+  background: rgba(54, 40, 14, 0.88);
+  color: #ffe3a3;
 }
 
 .hand-size-alert {
-  background-color: var(--survivor-dark);
+  border-color: rgba(236, 102, 102, 0.78);
+  background: rgba(66, 20, 24, 0.9);
+  color: #ffd0d0;
 }
 
 .hand-area {

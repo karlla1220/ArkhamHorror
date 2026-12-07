@@ -8,12 +8,13 @@
 - [x] **카드 썸네일 크기/크롭 및 행동 화살표**: 상단 바 높이를 `66px`로 키우고 `92×52px` 프레임에 Agenda 좌측 일러스트·Act 우측 일러스트 크롭 적용, 행동 가능 시 금색 화살표 버튼(`→ 탐사`, `✦ 진행 가능` 등) 노출.
 - [x] **시나리오 덱 / 타로 카드 재배치**: 데스크톱에서 `ScenarioDeck`(탐사 덱 등)과 `TarotCard`를 맵 우하단 세로 트레이(`.map-scenario-tray`)로 이동해 상단 빈 선반 자동 열림 제거.
 
-## 2. 혼돈 토큰 참조 (항상 접근 가능 유지)
-- 혼돈 토큰 효과는 행동 전략 결정에 직접 영향을 미치므로, 토큰이 공개된 순간뿐 아니라 **항상 조회 가능**해야 함.
-- 로직 계층(`buildScenarioSymbolTokenReference`)은 `ScenarioTopBar` 심볼 칩·`ChaosBagWindow`·`SkillTestFocusModal`에 이미 연결 완료 → 비주얼 패스에서 공식 화면의 우하단 혼돈 주머니·덱 영역과 어울리도록 크기·아이콘·배치를 정교화.
+## 2. 혼돈 토큰 참조 (항상 접근 가능 유지) (완료)
+- [x] 혼돈 토큰 효과는 행동 전략 결정에 직접 영향을 미치므로, 토큰이 공개된 순간뿐 아니라 **항상 조회 가능**해야 함.
+- [x] 로직 계층(`buildScenarioSymbolTokenReference`)을 `ScenarioTopBar` 심볼 칩·`ChaosBagWindow`·`SkillTestFocusModal`뿐 아니라 우하단 `BottomDeckDock` 원형 혼돈 주머니 메달리온 + 심볼 빠른 참조 스트립까지 연결 완료 (`ChaosBagWindow` 고딕 옵시디언/브래스 테마 정돈 포함).
 
-## 3. 하단 손패·덱 영역 (`HandFan` & 우하단 덱/버림/혼돈 주머니)
-- 중앙 부채꼴 손패(`HandFan`) + 우하단 덱/버림/혼돈 주머니/조우 덱 배치를 공식 스크린샷 비율에 맞춰 스타일링.
+## 3. 하단 손패·덱 영역 (`HandFan` & 우하단 덱/버림/혼돈 주머니) (완료)
+- [x] 중앙 부채꼴 손패(`Player.vue` `.hand-fan` + `HandCard.vue` 금색 발광·호버 부상·콤팩트 손패 수 알약) 구현.
+- [x] 우하단 4슬롯 고딕 트레이(`BottomDeckDock.vue` + `Draw.vue` 빈 버림 슬롯 프레임): `[조사자 덱][조사자 버림] | [조우 덱][조우 버림]` + 상단 혼돈 주머니 메달리온·심볼 칩·승점 알약 배치 완료.
 
 ## 4. 공통 고딕 프레임·타이포·여백
 - 좌측 HUD, 상단 바, 모달 프레임(`ActionPickerModal`, `GenericChoiceModal`, `SkillTestFocusModal`, `DamageSoakModal`)의 금테/양피지/어두운 보드 톤앤매너를 공식 스크린샷 기준으로 통일.
