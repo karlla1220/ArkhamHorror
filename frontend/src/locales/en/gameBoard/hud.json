@@ -357,5 +357,12 @@
     "encounterDiscardEmpty": "DISCARD",
     "encounterDeck": "Encounter",
     "handCount": "Hand {count}/{max}"
+  },
+  "revealModal": {
+    "continue": "Continue",
+    "minimize": "Peek Board",
+    "restore": "Show Card",
+    "shroud": "Shroud {value}",
+    "clues": "Clues {value}"
   }
 }
