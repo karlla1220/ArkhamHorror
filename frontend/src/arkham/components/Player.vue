@@ -1117,7 +1117,8 @@ onBeforeUnmount(() => {
   unregisterRenderedSurface(handSurfaceId.value)
 })
 
-// Desktop HandFan geometry: gentle fan arc, overlap on larger hands, zero hover clipping.
+// Desktop HandFan geometry: larger cards (freed vertical space from hiding redundant .in-play bar),
+// gentle fan arc, smooth overlap on larger hands, zero hover clipping.
 const fanCardCount = computed(
   () => playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
 )
@@ -1125,9 +1126,9 @@ const fanCardCount = computed(
 const handFanStyle = computed<Record<string, string>>(() => {
   const n = fanCardCount.value
   let overlap = '0px'
-  if (n >= 10) overlap = '-20px'
-  else if (n >= 7) overlap = '-14px'
-  else if (n >= 5) overlap = '-8px'
+  if (n >= 10) overlap = '-34px'
+  else if (n >= 7) overlap = '-24px'
+  else if (n >= 5) overlap = '-14px'
   return { '--fan-overlap': overlap }
 })
 
@@ -1144,7 +1145,7 @@ function handFanCardStyle(index: number): Record<string, string> {
   const offset = index - mid
   const stepDeg = Math.min(2.4, 14 / Math.max(n - 1, 1))
   const angle = Math.max(-8.5, Math.min(8.5, offset * stepDeg))
-  const arcY = Math.min(16, offset * offset * 1.25)
+  const arcY = Math.min(18, offset * offset * 1.35)
   return {
     '--fan-rotate': `${angle.toFixed(2)}deg`,
     '--fan-lift': `${arcY.toFixed(1)}px`,
@@ -1152,12 +1153,85 @@ function handFanCardStyle(index: number): Record<string, string> {
   }
 }
 
+// On desktop, ordinary assets, pending assets, and threat treacheries are already rendered
+// interactively in the left InvestigatorHudDock. Hide the redundant `.in-play` asset strip
+// unless an ephemeral/special board gimmick (or debug mode) requires it.
+const desktopEngagedEnemiesWithAttachments = computed(() =>
+  engagedEnemies.value.filter(
+    (e) =>
+      e.treacheries.length > 0 ||
+      e.keys.length > 0 ||
+      e.scarletKeys.length > 0 ||
+      e.assets.length > 0,
+  ),
+)
+
+const desktopSpecialAssets = computed(() => {
+  if (isMobile.value || debug.active) return visibleAssets.value
+  return visibleAssets.value.filter(
+    (a) =>
+      a.treacheries.length > 0 ||
+      a.events.length > 0 ||
+      a.enemies.length > 0 ||
+      a.assets.length > 0 ||
+      a.keys.length > 0 ||
+      a.scarletKeys.length > 0 ||
+      a.sealedChaosTokens.length > 0 ||
+      a.cardsUnderneath.length > 0 ||
+      (a.marketDeck?.length ?? 0) > 0 ||
+      (a.spiritDeck?.length ?? 0) > 0,
+  )
+})
+
+const desktopSpecialTreacheries = computed(() => {
+  if (isMobile.value || debug.active) return visibleTreacheries.value
+  return visibleTreacheries.value.filter(
+    (tr) => tr.sealedChaosTokens.length > 0 || tr.treacheries.length > 0,
+  )
+})
+
+const hasDreamZone = computed(
+  () =>
+    (props.investigator.dreamingCards?.length ?? 0) > 0 ||
+    (props.investigator.dreamingCardLimit ?? 0) > 0,
+)
+
+const showDesktopInPlayRow = computed(
+  () =>
+    debug.active ||
+    drawnCards.value.length > 0 ||
+    spawningEnemies.value.length > 0 ||
+    revelationAssets.value.length > 0 ||
+    stories.value.length > 0 ||
+    desktopEngagedEnemiesWithAttachments.value.length > 0 ||
+    desktopSpecialTreacheries.value.length > 0 ||
+    facedownThreatCards.value.length > 0 ||
+    hasDreamZone.value ||
+    props.tarotCards.length > 0 ||
+    investigatorId.value === 'c89001' ||
+    currentTreacheries.value.length > 0 ||
+    skills.value.length > 0 ||
+    events.value.length > 0 ||
+    props.investigator.scarletKeys.length > 0 ||
+    desktopSpecialAssets.value.length > 0,
+)
+
+const showDesktopInPlayDivider = computed(
+  () =>
+    hasThreatArea.value &&
+    (isMobile.value ||
+      debug.active ||
+      desktopEngagedEnemiesWithAttachments.value.length > 0 ||
+      desktopSpecialTreacheries.value.length > 0 ||
+      facedownThreatCards.value.length > 0),
+)
+
 </script>
 
 <template>
   <div class="player-cards">
-    <button class="in-play-toggle" @click="playAreaCollapsed = !playAreaCollapsed"></button>
-    <div class="in-play-row">
+    <button v-if="isMobile || showDesktopInPlayRow" class="in-play-toggle" @click="playAreaCollapsed = !playAreaCollapsed"></button>
+    <div v-if="isMobile || showDesktopInPlayRow" class="in-play-row">
       <transition name="grow">
         <section
           class="in-play"
@@ -1218,7 +1292,7 @@ function handFanCardStyle(index: number): Record<string, string> {
                  on the Location map. Keep an engaged enemy here only if it carries attached cards/keys
                  that need direct board inspection. -->
             <EnemyView
-              v-for="enemy in engagedEnemies.filter((e) => e.treacheries.length > 0 || e.keys.length > 0 || e.scarletKeys.length > 0 || e.assets.length > 0)"
+              v-for="enemy in desktopEngagedEnemiesWithAttachments"
               :key="enemy.id"
               data-card-movement="enemy"
               :enemy="enemy"
@@ -1230,7 +1304,7 @@ function handFanCardStyle(index: number): Record<string, string> {
             />
 
             <Treachery
-              v-for="treachery in visibleTreacheries"
+              v-for="treachery in desktopSpecialTreacheries"
               :key="treachery.id"
               :treachery="treachery"
               :game="game"
@@ -1249,7 +1323,7 @@ function handFanCardStyle(index: number): Record<string, string> {
               <img class="card" :src="facedownThreatCardImage(facedown.cardId)" />
             </div>
 
-            <div v-if="hasThreatArea" :key="'threat-divider'" class="threat-divider" />
+            <div v-if="showDesktopInPlayDivider" :key="'threat-divider'" class="threat-divider" />
 
             <DreamZone
               :key="'dream-zone'"
@@ -1313,6 +1387,7 @@ function handFanCardStyle(index: number): Record<string, string> {
               @choose="$emit('choose', $event)"
             />
             <Asset
+              v-if="isMobile || debug.active"
               v-for="asset in pendingAssets"
               :asset="asset"
               :game="game"
@@ -1324,10 +1399,10 @@ function handFanCardStyle(index: number): Record<string, string> {
               @showCards="doShowCards"
             />
 
-            <div v-if="pendingAssets.length > 0" :key="'pending-divider'" class="pending-divider" />
+            <div v-if="(isMobile || debug.active) && pendingAssets.length > 0" :key="'pending-divider'" class="pending-divider" />
 
             <Asset
-              v-for="asset in visibleAssets"
+              v-for="asset in desktopSpecialAssets"
               :asset="asset"
               :game="game"
               :playerId="playerId"
@@ -1796,13 +1871,14 @@ function handFanCardStyle(index: number): Record<string, string> {
 }
 
 .player--desktop .hand-fan {
+  --card-width: clamp(92px, 6.2vw, 122px);
   display: flex;
   align-items: flex-end;
   justify-content: safe center;
-  gap: 5px;
+  gap: 6px;
   max-width: 100%;
-  padding: 20px 18px 10px;
-  margin-top: -12px;
+  padding: 24px 22px 10px;
+  margin-top: -14px;
   overflow-x: auto;
   overflow-y: visible;
   scrollbar-width: thin;
@@ -1825,16 +1901,17 @@ function handFanCardStyle(index: number): Record<string, string> {
 }
 
 .player--desktop .hand-fan > :deep(.card-container:has(.card--can-interact)) {
-  transform: translateY(calc(var(--fan-lift, 0px) - 6px)) rotate(var(--fan-rotate, 0deg));
+  transform: translateY(calc(var(--fan-lift, 0px) - 7px)) rotate(var(--fan-rotate, 0deg));
 }
 
 .player--desktop .hand-fan > :deep(.card-container:hover),
 .player--desktop .hand-fan > :deep(.card-container:focus-within) {
-  transform: translateY(-16px) rotate(0deg) scale(1.06);
+  transform: translateY(-20px) rotate(0deg) scale(1.06);
   z-index: 40;
 }
 
 .split-view .player--desktop .hand-fan {
+  --card-width: clamp(72px, 5vw, 90px);
   flex-wrap: wrap;
   padding: 8px 6px;
   margin-top: 0;
