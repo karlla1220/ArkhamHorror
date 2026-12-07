@@ -119,10 +119,12 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
   const {
     buildScenarioSymbolTokenReference,
+    findAgendaActAdvance,
     interpretGameChoices,
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
     parseScenarioReferenceLines,
+    resolvePromptHeader,
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const { resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
@@ -850,5 +852,96 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     const actRef = { kind: 'act', id: 'c01108', cardCode: 'c01108' }
     assert.equal(resolveEntityOverlayImageId(game, actRef), '01108b')
+  })
+
+  await t.test('resolvePromptHeader infers contextual prompts across Question/Message/TargetLabel variants and findAgendaActAdvance detects flip advances', () => {
+    setActivePinia(createPinia())
+    const fakeT = (key, params = {}) => {
+      if (key === 'hud.prompts.withSource') return `${params.source} — ${params.prompt}`
+      if (key === 'hud.prompts.withCountExact') return `${params.prompt} (${params.count}개 선택)`
+      if (key === 'hud.prompts.withCountUpTo') return `${params.prompt} (최대 ${params.count}개 선택)`
+      if (key === 'hud.prompts.payCost') return `비용 지불 — ${params.cost}`
+      return key
+    }
+    const fakeDb = { getDbCard: () => undefined }
+
+    // 1. ChooseN(2) + RefillSlots
+    const slotGame = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseN',
+          amount: 2,
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'AssetTarget', contents: 'asset-bat' }, messages: [{ tag: 'RefillSlots' }] },
+          ],
+        },
+      },
+    })
+    assert.equal(
+      resolvePromptHeader(interpretGameChoices(slotGame, PLAYER_1), slotGame, fakeDb, fakeT),
+      'hud.prompts.refillSlots (2개 선택)',
+    )
+
+    // 2. ChooseUpToN(3) + Exhaust
+    const exhaustGame = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseUpToN',
+          amount: 3,
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'AssetTarget', contents: 'asset-bat' }, messages: [{ tag: 'Exhaust' }] },
+          ],
+        },
+      },
+    })
+    assert.equal(
+      resolvePromptHeader(interpretGameChoices(exhaustGame, PLAYER_1), exhaustGame, fakeDb, fakeT),
+      'hud.prompts.exhaustTarget (최대 3개 선택)',
+    )
+
+    // 3. SkillLabel fallback
+    const skillGame = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [{ tag: 'SkillLabel', skillType: 'SkillWillpower' }],
+        },
+      },
+    })
+    assert.equal(
+      resolvePromptHeader(interpretGameChoices(skillGame, PLAYER_1), skillGame, fakeDb, fakeT, { defaultStyle: 'choice' }),
+      'hud.prompts.chooseSkill',
+    )
+
+    // 4. findAgendaActAdvance detects single TargetLabel(AgendaTarget, [AdvanceAgendaBy]) and ActTarget([AdvanceAct])
+    const agendaAdvGame = makeBaseGame({
+      agendas: {
+        'c01105': {
+          id: 'c01105',
+          deckId: 1,
+          doom: 0,
+          flipped: true,
+          sequence: { step: 1, side: 'B' },
+          tokens: {},
+          treacheries: [],
+          modifiers: [],
+          printedDoomThreshold: 3,
+          modifiedDoomThreshold: 3,
+        },
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'AgendaTarget', contents: 'c01105' }, messages: [{ tag: 'AdvanceAgendaBy', contents: ['c01105', 'AgendaAdvancedWithDoom'] }] },
+          ],
+        },
+      },
+    })
+    const agendaAdv = findAgendaActAdvance(agendaAdvGame, PLAYER_1)
+    assert.ok(agendaAdv, 'findAgendaActAdvance should detect single AdvanceAgendaBy choice')
+    assert.equal(agendaAdv.kind, 'agenda')
+    assert.equal(agendaAdv.stepLabel, '1b')
+    assert.equal(agendaAdv.artId, '01105b')
   })
 })

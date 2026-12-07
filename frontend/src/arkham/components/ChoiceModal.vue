@@ -19,6 +19,7 @@ import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
 import { investigatorPortraitChoices } from '@/arkham/investigatorChoices';
 import { storyCardRead as findStoryCardRead, storyCardChoiceRead as findStoryCardChoiceRead } from '@/arkham/storyCardRead';
 import {
+  findAgendaActAdvance,
   isDamageAssignmentQuestion,
   isGenericChoiceModalQuestion,
   isTargetPromptHandledByHud,
@@ -222,6 +223,10 @@ const requiresModal = computed(() => {
   // clear the question while focused cards, tokens and search results still hold
   // the old state -- without this the modal stays up completely empty.
   if (!question.value) {
+    return false
+  }
+  // Agenda/Act flip-and-advance single-target prompt is owned by AgendaActAdvanceSpotlight.
+  if (findAgendaActAdvance(props.game, props.playerId) !== null) {
     return false
   }
   // Damage/horror assignment is handled by DamageSoakModal; keep ChoiceModal closed using the exact same predicate.

@@ -390,6 +390,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { default: SkillTestFocusModal },
       { default: DamageSoakModal },
       { default: GenericChoiceModal },
+      { default: AgendaActAdvanceSpotlight },
       { default: ActionCommandDock },
       { default: ActionPickerModal },
       { default: PhaseAndReactionDock },
@@ -407,6 +408,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/components/SkillTestFocusModal.vue'),
       server.ssrLoadModule('/src/arkham/components/DamageSoakModal.vue'),
       server.ssrLoadModule('/src/arkham/components/GenericChoiceModal.vue'),
+      server.ssrLoadModule('/src/arkham/components/AgendaActAdvanceSpotlight.vue'),
       server.ssrLoadModule('/src/arkham/components/ActionCommandDock.vue'),
       server.ssrLoadModule('/src/arkham/components/ActionPickerModal.vue'),
       server.ssrLoadModule('/src/arkham/components/PhaseAndReactionDock.vue'),
@@ -468,6 +470,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               ),
               h(FocusSurfaceBoundary, { name: 'GenericChoiceModal', resetKey: game.scenarioSteps }, () =>
                 h(GenericChoiceModal, { game, playerId }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'AgendaActAdvanceSpotlight', resetKey: game.scenarioSteps }, () =>
+                h(AgendaActAdvanceSpotlight, { game, playerId }),
               ),
               h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
                 h(TargetPromptBar, { game, playerId }),
@@ -1309,6 +1314,51 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(
         wendyDiscard.teleportHtml.includes('st-target-btn'),
         'Each discardable hand card should render as a clickable button inside SkillTestFocusModal',
+      )
+    })
+
+    await t.test('AgendaActAdvanceSpotlight renders full-size landscape spotlight with Korean text and suppresses TargetPromptBar', async () => {
+      const agendaGame = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'AgendaTarget', contents: 'c01105' },
+                messages: [{ tag: 'AdvanceAgendaBy', contents: ['c01105', 'AgendaAdvancedWithDoom'] }],
+              },
+            ],
+          },
+        },
+      })
+      agendaGame.agendas['c01105'].flipped = true
+      agendaGame.agendas['c01105'].sequence = { step: 1, side: 'B' }
+
+      const { html, teleportHtml } = await mountAndRender(agendaGame, PLAYER_1)
+      assert.ok(
+        teleportHtml.includes('aas-backdrop--agenda'),
+        'Flipped Agenda advance should open full-size AgendaActAdvanceSpotlight',
+      )
+      assert.ok(
+        teleportHtml.includes('주요사건 진행') && teleportHtml.includes('주요사건 해결'),
+        'Agenda spotlight should display Korean advance header and resolve button',
+      )
+      assert.ok(
+        teleportHtml.includes('01105b'),
+        'Agenda spotlight should render the flipped back card image (1b)',
+      )
+      assert.equal(
+        html.includes('target-prompt-bar'),
+        false,
+        'TargetPromptBar must NOT duplicate single-target Agenda advance while spotlight owns it',
+      )
+
+      const locked = await mountAndRender(agendaGame, PLAYER_1, { uiLock: true })
+      assert.equal(
+        locked.teleportHtml.includes('aas-backdrop--agenda'),
+        false,
+        'AgendaActAdvanceSpotlight must stay hidden while uiLock is active',
       )
     })
   } finally {
