@@ -72,6 +72,8 @@
     "enemyAttackOrderHeader": "공격을 해결할 적을 순서대로 선택하세요",
     "resolutionOrderHeader": "해결할 순서를 선택하세요",
     "chooseAmountHeader": "대상 {count}개를 선택하세요",
+    "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손패에서 선택하세요",
+    "mulliganSelectedCount": "다시 뽑을 카드 {count}장",
     "defaultHeader": "대상을 선택하세요",
     "enemyFightStat": "전투 {value}",
     "enemyEvadeStat": "회피 {value}",
