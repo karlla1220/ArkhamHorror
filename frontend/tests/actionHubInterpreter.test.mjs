@@ -1031,4 +1031,101 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(stOrder.items[1].kind, 'card')
     assert.equal(stOrder.items[1].overlayImageId, '01091')
   })
+
+  await t.test('yields SkillTest focus when a mid-test reaction triggers a nested action (Ursula Downs Investigate) and classifies non-window hand plays as playCard', () => {
+    const nestedInvestigateGame = makeBaseGame({
+      inAction: true,
+      skillTest: {
+        id: 'c821a317-7fa0-4b50-b4b7-530d6656c759',
+        investigator: 'inv-1',
+        action: 'Fight',
+        step: 'ApplySkillTestResultsStep',
+        result: { tag: 'SucceededBy', contents: ['NonAutomatic', 1] },
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            {
+              tag: 'AbilityLabel',
+              investigatorId: 'inv-1',
+              windows: [],
+              ability: {
+                type: {
+                  tag: 'ActionAbility',
+                  actions: { tag: 'SingleAction', contents: 'Investigate' },
+                  skillTypes: { tag: 'AbilitySkill', contents: 'SkillIntellect' },
+                  cost: { tag: 'ActionCost', contents: 0 },
+                },
+                source: { sourceTag: 'OtherSource', tag: 'LocationSource', contents: 'loc-1' },
+                cardCode: 'c01111',
+                tooltip: null,
+                displayAs: null,
+                index: 103,
+                target: null,
+                basic: true,
+              },
+            },
+            {
+              tag: 'TargetLabel',
+              target: { tag: 'CardIdTarget', contents: 'hand-card-1' },
+              messages: [{ tag: 'InitiatePlayCardWithWindows' }],
+            },
+          ],
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(nestedInvestigateGame, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.windowKind, 'action')
+    assert.equal(vm.focusMode, 'none')
+    assert.equal(vm.activeFocusSurface, 'none')
+    assert.deepEqual(vm.actionDock.investigate.map((c) => c.index), [0])
+    assert.deepEqual(vm.actionDock.playCard.map((c) => c.index), [1])
+    assert.deepEqual(vm.handChoices.map((c) => c.index), [1])
+    assert.deepEqual(vm.reactionStack.fasts, [])
+
+    const promptKey = resolvePromptHeader(
+      vm,
+      nestedInvestigateGame,
+      { dbCardsIndex: new Map() },
+      (k) => k,
+      { choices: [...vm.actionDock.investigate, ...vm.actionDock.playCard], defaultStyle: 'target' },
+    )
+    assert.equal(promptKey, 'hud.prompts.triggeredInvestigate')
+
+    // Attack of Opportunity ChooseOneAtATime during the same ApplySkillTestResultsStep stays in SkillTest modal with EnemyAttack prompt
+    const aooDuringTest = makeBaseGame({
+      inAction: true,
+      skillTest: {
+        id: 'c821a317-7fa0-4b50-b4b7-530d6656c759',
+        investigator: 'inv-1',
+        action: 'Fight',
+        step: 'ApplySkillTestResultsStep',
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOneAtATime',
+          choices: [
+            {
+              tag: 'TargetLabel',
+              target: { tag: 'EnemyTarget', contents: 'enemy-unengaged' },
+              messages: [{ tag: 'EnemyAttackMessage', contents: { tag: 'EnemyAttack_' } }],
+            },
+          ],
+        },
+      },
+    })
+    const vmAoo = interpretGameChoices(aooDuringTest, PLAYER_1)
+    assert.equal(vmAoo.activeFocusSurface, 'skillTest')
+    const aooHeader = resolvePromptHeader(
+      vmAoo,
+      aooDuringTest,
+      { dbCardsIndex: new Map() },
+      (k) => k,
+      { choices: vmAoo.targetChoices, defaultStyle: 'target' },
+    )
+    assert.equal(aooHeader, 'hud.prompts.enemyAttackOrder')
+  })
 })

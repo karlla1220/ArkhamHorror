@@ -563,14 +563,14 @@ function classifySingleChoice(
         })
       }
 
-      // 2. Fast card play in hand during a reaction/fast window (e.g. FastPlayerWindow before skill test)
+      // 2. Card play in hand (Fast window play -> ReactionStack, non-window action/triggered play -> HandFan + ActionDock)
       if (
         targetRef?.inHand &&
         (envelope.isWindow ||
           targetMessagesContainPrefix(message, 'InitiatePlayCard') ||
           targetMessagesContainTag(message, 'PlayCard'))
       ) {
-        if (envelope.isPlayerWindow) {
+        if (!envelope.isWindow) {
           return makeBase({
             primarySlot: 'handFan',
             secondarySlots: ['actionDock'],
@@ -844,6 +844,24 @@ function addToReactionStack(stack: ReactionStackBuckets, item: InterpretedChoice
   }
 }
 
+function hasActionDockChoices(dock: ActionDockBuckets): boolean {
+  return (
+    dock.investigate.length > 0 ||
+    dock.move.length > 0 ||
+    dock.fight.length > 0 ||
+    dock.evade.length > 0 ||
+    dock.engage.length > 0 ||
+    dock.parley.length > 0 ||
+    dock.explore.length > 0 ||
+    dock.resign.length > 0 ||
+    dock.draw.length > 0 ||
+    dock.resource.length > 0 ||
+    dock.playCard.length > 0 ||
+    dock.cardAbility.length > 0 ||
+    dock.endTurn !== null
+  )
+}
+
 function hasAnyReactionTrigger(stack: ReactionStackBuckets): boolean {
   return (
     stack.forced.length > 0 ||
@@ -857,12 +875,14 @@ function hasAnyReactionTrigger(stack: ReactionStackBuckets): boolean {
 function determineWindowAndFocus(
   game: Game,
   envelope: QuestionEnvelope | null,
+  actionDock: ActionDockBuckets,
   reactionStack: ReactionStackBuckets,
   damageAssignment: DamageAssignmentSummary | null,
   targetChoices: InterpretedChoice[],
   focusChoices: InterpretedChoice[],
   fallbackChoices: InterpretedChoice[],
   skillTestControls: InterpretedChoice[],
+  skillTestCommitChoices: InterpretedChoice[],
 ): { windowKind: WindowKind; focusMode: FocusMode } {
   if (!envelope) {
     return { windowKind: 'idle', focusMode: 'none' }
@@ -885,6 +905,20 @@ function determineWindowAndFocus(
   }
 
   if (game.skillTest) {
+    // Nested triggered action during an outer skill test (e.g. Ursula Downs Elder Sign move -> reaction Investigate).
+    // Yield central SkillTestFocusModal focus so ActionCommandDock, HandFan, and TargetPromptBar can resolve the action cleanly.
+    const isNestedActionDuringSkillTest =
+      !envelope.isWindow &&
+      hasActionDockChoices(actionDock) &&
+      skillTestControls.length === 0 &&
+      skillTestCommitChoices.length === 0 &&
+      reactionStack.forced.length === 0 &&
+      reactionStack.reactions.length === 0 &&
+      focusChoices.every((c) => c.isSkipOrDone)
+    if (isNestedActionDuringSkillTest) {
+      return { windowKind: 'action', focusMode: 'none' }
+    }
+
     const hasForced = reactionStack.forced.length > 0
     const hasReaction = reactionStack.reactions.length > 0
     const hasFastOnly = !hasForced && !hasReaction && reactionStack.fasts.length > 0 && skillTestControls.length === 0
@@ -920,6 +954,10 @@ function determineWindowAndFocus(
           ? 'targetPrompt'
           : 'none'
     return { windowKind, focusMode }
+  }
+
+  if (hasActionDockChoices(actionDock) && focusChoices.every((c) => c.isSkipOrDone)) {
+    return { windowKind: 'action', focusMode: 'none' }
   }
 
   if (targetChoices.length > 0 && focusChoices.length === 0 && fallbackChoices.length === 0) {
@@ -1208,19 +1246,23 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
   const { windowKind, focusMode } = determineWindowAndFocus(
     game,
     envelope,
+    actionDock,
     reactionStack,
     damageAssignment,
     targetChoices,
     focusChoices,
     fallbackChoices,
     skillTestControls,
+    skillTestCommitChoices,
   )
 
   // Mutually exclusive central focus modal owner (prevents stacked modals like DamageSoak over SkillTest).
+  // When a nested triggered action interrupts an outer skill test (`windowKind === 'action'`),
+  // keep `activeFocusSurface = 'none'` so SkillTestFocusModal yields cleanly to ActionCommandDock & TargetPromptBar.
   let activeFocusSurface: FocusMode = focusMode
   if (damageAssignment) {
     activeFocusSurface = 'damageAssignment'
-  } else if (focusMode === 'none' && game.skillTest) {
+  } else if (focusMode === 'none' && game.skillTest && windowKind !== 'action') {
     activeFocusSurface = 'skillTest'
   }
 

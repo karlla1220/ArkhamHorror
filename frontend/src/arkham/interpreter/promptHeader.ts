@@ -47,8 +47,10 @@ function collectMessageTags(messages: unknown[] | undefined): string[] {
 function inferPromptKeyFromTargetMessages(
   choices: readonly InterpretedChoice[],
 ): string | null {
-  const targetLabels = choices.filter((c) => c.message.tag === MessageType.TARGET_LABEL)
-  if (targetLabels.length === 0) return null
+  const nonSkip = choices.filter((c) => !c.isSkipOrDone)
+  if (nonSkip.length === 0) return null
+  const targetLabels = nonSkip.filter((c) => c.message.tag === MessageType.TARGET_LABEL)
+  if (targetLabels.length === 0 || targetLabels.length !== nonSkip.length) return null
 
   const allTagSets = targetLabels.map((c) =>
     collectMessageTags(c.message.tag === MessageType.TARGET_LABEL ? c.message.messages : undefined),
@@ -63,7 +65,7 @@ function inferPromptKeyFromTargetMessages(
   if (everyHas('AdvanceAgendaBy', 'AdvanceAgenda')) return 'hud.prompts.advanceAgenda'
   if (everyHas('AdvanceAct')) return 'hud.prompts.advanceAct'
   if (everyHas('RefillSlots')) return 'hud.prompts.refillSlots'
-  if (everyHas('EnemyAttack')) return 'hud.prompts.enemyAttackOrder'
+  if (everyHas('EnemyAttack', 'EnemyAttackMessage', 'EnemyAttack_')) return 'hud.prompts.enemyAttackOrder'
   if (everyHas('SkillTestCommitCard', 'SkillTestUncommitCard')) return 'hud.prompts.commitCard'
   if (everyHas('InitiatePlayCardWithWindows', 'InitiatePlayCard', 'PlayCard')) return 'hud.prompts.playCard'
   if (everyHas('DiscardCard', 'HandDiscardCost')) return 'hud.prompts.discardCard'
@@ -125,6 +127,15 @@ function inferPromptKeyFromChoices(
   if (nonSkip.every((c) => c.actionCategory === 'evade')) return 'hud.prompts.evadeTarget'
   if (nonSkip.every((c) => c.actionCategory === 'engage')) return 'hud.prompts.engageTarget'
   if (nonSkip.every((c) => c.actionCategory === 'move')) return 'hud.prompts.moveToLocation'
+  if (
+    nonSkip.some((c) => c.actionCategory === 'investigate') &&
+    nonSkip.every((c) => c.actionCategory === 'investigate' || c.actionCategory === 'playCard')
+  ) {
+    return 'hud.prompts.triggeredInvestigate'
+  }
+  if (nonSkip.every((c) => c.actionCategory !== null)) {
+    return 'hud.prompts.triggeredAction'
+  }
 
   const tags = new Set(nonSkip.map((c) => c.message.tag))
   if (tags.size === 1) {
