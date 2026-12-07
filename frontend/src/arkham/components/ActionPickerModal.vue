@@ -40,19 +40,25 @@ const {
   hub,
   activePickerCategory,
   activePickerEnemyId,
+  activePickerEntityId,
   closePicker,
   choicesForCategory,
   choicesForEnemy,
+  choicesForEntity,
   rememberActionSource,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const isOpen = computed(
-  () => activePickerCategory.value !== null || activePickerEnemyId.value !== null,
+  () =>
+    activePickerCategory.value !== null ||
+    activePickerEnemyId.value !== null ||
+    activePickerEntityId.value !== null,
 )
 
 const pickerChoices = computed<InterpretedChoice[]>(() => {
   if (activePickerEnemyId.value) return choicesForEnemy(activePickerEnemyId.value)
+  if (activePickerEntityId.value) return choicesForEntity(activePickerEntityId.value)
   if (activePickerCategory.value) return choicesForCategory(activePickerCategory.value)
   return []
 })
@@ -118,6 +124,9 @@ const spotlightOverlayId = computed(() => {
 
 const modalTitle = computed(() => {
   if (spotlightEnemy.value && activePickerEnemyId.value) {
+    return resolveEntityDisplayName(props.game, dbCards, spotlightRef.value)
+  }
+  if (activePickerEntityId.value && spotlightRef.value) {
     return resolveEntityDisplayName(props.game, dbCards, spotlightRef.value)
   }
   if (activePickerCategory.value) {

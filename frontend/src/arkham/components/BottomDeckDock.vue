@@ -427,23 +427,23 @@ function onOpenVictory() {
 
 .bdd-player-piles :deep(.deck),
 .bdd-player-piles :deep(.discard .card) {
-  width: 56px;
-  max-width: 56px;
+  width: 64px;
+  max-width: 64px;
   border-radius: 5px;
 }
 
 .bdd-player-piles :deep(.discard) {
-  width: 56px;
+  width: 64px;
 }
 
 .bdd-player-piles :deep(.view-discard-button.cards-under-indicator) {
-  width: 56px;
-  max-width: 56px;
+  width: 64px;
+  max-width: 64px;
 }
 
 .bdd-player-piles :deep(.discard-empty-frame) {
-  width: 56px;
-  height: 78px;
+  width: 64px;
+  height: 90px;
 }
 
 .bdd-player-piles :deep(.deck-size) {
@@ -478,8 +478,8 @@ function onOpenVictory() {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 78px;
+  width: 64px;
+  height: 90px;
   padding: 0;
   border-radius: 5px;
   border: 1px solid rgba(196, 169, 118, 0.34);

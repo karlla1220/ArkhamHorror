@@ -1248,6 +1248,22 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         assignedHealthDamage: 0,
         assignedSanityDamage: 0,
       }
+      game.investigators['inv-1'].treacheries = ['tr-1']
+      game.treacheries = {
+        'tr-1': {
+          id: 'tr-1',
+          cardId: 'card-tr-1',
+          cardCode: 'c01015',
+          tokens: {},
+          drawnBy: 'inv-1',
+          peril: false,
+          placement: { tag: 'InThreatArea', contents: 'inv-1' },
+          sealedChaosTokens: [],
+          exhausted: false,
+          treacheries: [],
+          modifiers: [],
+        },
+      }
       game.investigators['inv-1'].deck = [
         { tag: 'CardContents', id: 'deck-c1', cardCode: 'c01025', facedown: true },
         { tag: 'CardContents', id: 'deck-c2', cardCode: 'c01006', facedown: true },
@@ -1261,8 +1277,11 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('hud-slot-cell--span2'), 'Two-handed asset should span 2 grid columns')
       assert.ok(html.includes('slots/double-hand.png'), 'Two-handed asset should use double-hand slot icon')
       assert.ok(html.includes('양손'), 'Two-handed asset should display localized double-hand tag')
-      // Slotless asset must use the exact same unified card grid rather than a separate list
+      // Slotless asset uses unified 2-column grid under plain "자산" heading with no "비슬롯" badge
       assert.equal(html.includes('hud-slotless-list'), false, 'Separate slotless list should be removed')
+      assert.equal(html.includes('비슬롯'), false, 'Non-slot badge and count should be omitted')
+      assert.ok(html.includes('hud-section-head--assets'), 'Non-slot assets should use dedicated 자산 section heading')
+      assert.ok(html.includes('>자산<'), 'Non-slot section heading should read 자산')
       assert.ok(html.includes('hud-slot-cell--slotless'), 'Non-slot asset should render inside unified 2-column grid')
       assert.ok(html.includes('data-image-id="01025"'), 'Non-slot asset card should wire CardOverlay data-image-id')
       // Empty slots must render as compact chips with grouped counts and head.png
@@ -1270,15 +1289,22 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('hud-empty-chip'), 'Each empty slot group should render as a compact chip')
       assert.ok(html.includes('×2'), 'Two empty arcane slots should group into ×2 chip')
       assert.ok(html.includes('slots/head.png'), 'HeadSlot should use dedicated head.png icon')
-      // Exact visual order: slotted assets -> compact empty slot chips -> slotless assets
+      // Exact visual order: slotted assets -> compact empty slot chips -> 자산 heading -> slotless assets
       const slottedIdx = html.indexOf('data-image-id="01074"')
       const emptyChipsIdx = html.indexOf('hud-empty-slots')
+      const assetsHeadIdx = html.indexOf('hud-section-head--assets')
       const slotlessIdx = html.indexOf('data-image-id="01025"')
       assert.ok(
-        slottedIdx !== -1 && emptyChipsIdx !== -1 && slotlessIdx !== -1 &&
-          slottedIdx < emptyChipsIdx && emptyChipsIdx < slotlessIdx,
-        `Expected slotted (${slottedIdx}) < emptyChips (${emptyChipsIdx}) < slotless (${slotlessIdx})`,
+        slottedIdx !== -1 && emptyChipsIdx !== -1 && assetsHeadIdx !== -1 && slotlessIdx !== -1 &&
+          slottedIdx < emptyChipsIdx && emptyChipsIdx < assetsHeadIdx && assetsHeadIdx < slotlessIdx,
+        `Expected slotted (${slottedIdx}) < emptyChips (${emptyChipsIdx}) < assetsHead (${assetsHeadIdx}) < slotless (${slotlessIdx})`,
       )
+      // Engaged enemies & threat treacheries must match the 1-column full-bleed art card tone
+      assert.ok(
+        html.includes('hud-slot-cell--span2') && html.includes('hud-threat-card--treachery'),
+        'Threat treacheries should render in 1-column full-bleed art card style',
+      )
+      assert.ok(html.includes('data-image-id="01015"'), 'Threat treachery card should render with CardOverlay art ID')
       assert.ok(html.includes('남은 덱 카드 (순서 무관)'), 'Deck button should expose deck list inspection title')
       assert.equal(
         html.includes('hud-pile-btn--actionable'),

@@ -56,7 +56,7 @@ const { showBonded } = storeToRefs(settingsStore)
 const { toggleShowBonded } = settingsStore
 const emitter = useEmitter()
 
-const { hub, openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo')
@@ -536,7 +536,7 @@ const equipmentLayout = computed<{
     slotlessCards.push({
       key: `slotless-${aid}`,
       asset,
-      slotLabel: t('hud.investigatorHud.slotlessTag'),
+      slotLabel: '',
       slotIcon: null,
       isDoubleIcon: false,
       spanTwo: false,
@@ -568,7 +568,9 @@ const equipmentLayout = computed<{
 })
 
 const assetGridSections = computed(() => equipmentLayout.value.sections)
-const slotlessAssetCount = computed(() => equipmentLayout.value.slotlessCards.length)
+const hasSlottedOrEmptySection = computed(
+  () => equipmentLayout.value.slottedCards.length > 0 || equipmentLayout.value.emptyChips.length > 0,
+)
 
 function assetChoices(assetId: string) {
   return hub.value.allChoices.filter(
@@ -626,6 +628,9 @@ function onClickHudAsset(asset: Asset) {
   if (list.length === 1) {
     highlight.clearHover()
     emit('choose', list[0].index)
+  } else if (list.length > 1) {
+    highlight.clearHover()
+    openEntityPicker(asset.id)
   }
 }
 
@@ -662,6 +667,39 @@ function onClickThreatEnemy(enemyId: string) {
   if (!enemyHasChoices(enemyId)) return
   highlight.clearHover()
   openEnemyPicker(enemyId)
+}
+
+function treacheryChoices(treacheryId: string) {
+  return hub.value.allChoices.filter(
+    (c) => c.sourceRef?.id === treacheryId || c.targetRef?.id === treacheryId,
+  )
+}
+
+function onClickThreatTreachery(treacheryId: string) {
+  const list = treacheryChoices(treacheryId)
+  if (list.length === 1) {
+    highlight.clearHover()
+    emit('choose', list[0].index)
+  } else if (list.length > 1) {
+    highlight.clearHover()
+    openEntityPicker(treacheryId)
+  }
+}
+
+function treacheryTokenBadge(tr: (typeof threatTreacheries.value)[number]): string | null {
+  const tokens = tr.tokens ?? {}
+  const parts: string[] = []
+  const doom = tokens[TokenType.Doom] ?? 0
+  const clue = tokens[TokenType.Clue] ?? 0
+  const res = tokens[TokenType.Resource] ?? 0
+  const horror = tokens[TokenType.Horror] ?? 0
+  const dmg = tokens[TokenType.Damage] ?? 0
+  if (doom > 0) parts.push(`${t('token.Doom')} ${doom}`)
+  if (clue > 0) parts.push(`${t('token.Clue')} ${clue}`)
+  if (res > 0) parts.push(`${t('hud.investigatorHud.tokenShort.Resource')}${res}`)
+  if (dmg > 0) parts.push(`♥${dmg}`)
+  if (horror > 0) parts.push(`🧠${horror}`)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 // CardRow viewer for Deck (unordered) / Discard / Bonded / Underneath / Devoured
@@ -1078,14 +1116,18 @@ onBeforeUnmount(() => {
 
     <!-- Unified 2-Column Equipment & Assets Grid (Order: Slotted -> Empty Chips -> Slotless) -->
     <div v-if="assetGridSections.length > 0" class="hud-slots-section">
-      <div class="hud-section-head">
+      <div v-if="hasSlottedOrEmptySection" class="hud-section-head">
         <span>{{ t('hud.investigatorHud.equipmentSlots') }}</span>
-        <span v-if="slotlessAssetCount > 0" class="hud-slotless-count">
-          {{ t('hud.investigatorHud.nonSlotCount', { count: slotlessAssetCount }) }}
-        </span>
       </div>
 
       <template v-for="section in assetGridSections" :key="section.key">
+        <div
+          v-if="section.kind === 'cards' && section.key === 'slotless'"
+          class="hud-section-head hud-section-head--assets"
+        >
+          <span>{{ t('hud.investigatorHud.assetsHeading') }}</span>
+        </div>
+
         <div
           v-if="section.kind === 'cards'"
           class="hud-slots-grid"
@@ -1094,8 +1136,8 @@ onBeforeUnmount(() => {
           <div
             v-for="card in section.cards"
             :key="card.key"
-            :role="assetChoices(card.asset.id).length === 1 ? 'button' : undefined"
-            :tabindex="assetChoices(card.asset.id).length === 1 ? 0 : undefined"
+            :role="assetChoices(card.asset.id).length > 0 ? 'button' : undefined"
+            :tabindex="assetChoices(card.asset.id).length > 0 ? 0 : undefined"
             class="hud-slot-cell hud-slot-cell--filled"
             :class="{
               'hud-slot-cell--span2': card.spanTwo,
@@ -1103,11 +1145,11 @@ onBeforeUnmount(() => {
               'hud-slot-cell--pending': card.isPending,
               'hud-slot-cell--exhausted': card.asset.exhausted,
               'hud-slot-cell--usable': assetChoices(card.asset.id).length > 0,
-              'hud-slot-cell--clickable': assetChoices(card.asset.id).length === 1,
+              'hud-slot-cell--clickable': assetChoices(card.asset.id).length > 0,
             }"
             :data-image-id="cardArt(card.asset.cardCode)"
             data-card-overlay-above="true"
-            :title="`${assetDisplayName(card.asset)} (${card.slotLabel})`"
+            :title="card.slotLabel ? `${assetDisplayName(card.asset)} (${card.slotLabel})` : assetDisplayName(card.asset)"
             @mouseenter="highlight.setHoverIds([card.asset.id])"
             @mouseleave="highlight.clearHover()"
             @click="onClickHudAsset(card.asset)"
@@ -1122,8 +1164,8 @@ onBeforeUnmount(() => {
             <div class="hud-slot-cell__scrim" aria-hidden="true" />
             <div class="hud-slot-cell__top">
               <span
+                v-if="card.slotLabel"
                 class="hud-slot-cell__slot-tag"
-                :class="{ 'hud-slot-cell__slot-tag--slotless': card.isSlotless }"
               >
                 <img
                   v-if="card.slotIcon"
@@ -1135,6 +1177,7 @@ onBeforeUnmount(() => {
                 />
                 <span>{{ card.slotLabel }}</span>
               </span>
+              <span v-else aria-hidden="true" />
               <div class="hud-slot-cell__top-right">
                 <span
                   v-if="assetChoices(card.asset.id).length > 0"
@@ -1234,7 +1277,7 @@ onBeforeUnmount(() => {
       {{ t('hud.investigatorHud.viewingTeammate') }}
     </div>
 
-    <!-- Active Threats Mini-Strip (Engaged Enemies + Threat Treacheries) -->
+    <!-- Active Threats (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
     <div v-if="engagedEnemies.length > 0 || threatTreacheries.length > 0" class="hud-threats-section">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.activeThreats') }}</span>
@@ -1243,68 +1286,123 @@ onBeforeUnmount(() => {
         </span>
       </div>
       <div class="hud-threats-list">
-        <button
+        <div
           v-for="enemy in engagedEnemies"
           :key="enemy.id"
-          type="button"
-          class="hud-threat-card hud-threat-card--enemy"
+          :role="enemyHasChoices(enemy.id) ? 'button' : undefined"
+          :tabindex="enemyHasChoices(enemy.id) ? 0 : undefined"
+          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--enemy"
           :class="{
+            'hud-slot-cell--exhausted': enemy.exhausted,
             'hud-threat-card--exhausted': enemy.exhausted,
+            'hud-slot-cell--usable': enemyHasChoices(enemy.id),
+            'hud-slot-cell--clickable': enemyHasChoices(enemy.id),
             'hud-threat-card--actionable': enemyHasChoices(enemy.id),
           }"
-          :disabled="!enemyHasChoices(enemy.id)"
           :data-image-id="cardArt(enemy.cardCode)"
           data-card-overlay-above="true"
+          :title="lookupCardName(dbCards, enemy.cardCode, enemy.cardCode)"
           @mouseenter="highlight.setHoverIds([enemy.id])"
           @mouseleave="highlight.clearHover()"
           @click="onClickThreatEnemy(enemy.id)"
+          @keydown.enter.prevent="onClickThreatEnemy(enemy.id)"
         >
           <img
             :src="cardImage(enemy.cardCode)"
-            alt=""
-            class="hud-threat-card__thumb"
+            :alt="lookupCardName(dbCards, enemy.cardCode, enemy.cardCode)"
+            class="hud-slot-cell__thumb"
             draggable="false"
           />
-          <div class="hud-threat-card__body">
-            <div class="hud-threat-card__name">
-              {{ lookupCardName(dbCards, enemy.cardCode, enemy.cardCode) }}
-              <span v-if="enemy.exhausted" class="hud-threat-tag">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
-            </div>
-            <div class="hud-threat-card__stats">
-              <span v-if="enemy.modifiedFight !== null && enemy.modifiedFight !== undefined">
+          <div class="hud-slot-cell__scrim" aria-hidden="true" />
+          <div class="hud-slot-cell__top">
+            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--enemy">
+              <span>{{ t('hud.investigatorHud.engagedTag') }}</span>
+              <span v-if="enemy.exhausted" class="hud-threat-tag">· {{ t('hud.investigatorHud.exhaustedShort') }}</span>
+            </span>
+            <div class="hud-slot-cell__top-right">
+              <span
+                v-if="enemyHasChoices(enemy.id)"
+                class="hud-slot-cell__ready-dot"
+                :title="t('hud.investigatorHud.usable')"
+              />
+              <span
+                v-if="enemy.modifiedFight !== null && enemy.modifiedFight !== undefined"
+                class="hud-slot-cell__token hud-threat-stat-chip"
+              >
                 ⚔{{ enemy.modifiedFight }}
               </span>
-              <span v-if="enemyRemainingHealth(enemy)">♥{{ enemyRemainingHealth(enemy) }}</span>
-              <span v-if="enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined">
+              <span
+                v-if="enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined"
+                class="hud-slot-cell__token hud-threat-stat-chip"
+              >
                 💨{{ enemy.modifiedEvade }}
               </span>
-              <span v-if="(enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0" class="hud-threat-dmg">
+            </div>
+          </div>
+          <div class="hud-slot-cell__footer">
+            <span class="hud-slot-cell__name">
+              {{ lookupCardName(dbCards, enemy.cardCode, enemy.cardCode) }}
+            </span>
+            <div class="hud-threat-footer-badges">
+              <span v-if="enemyRemainingHealth(enemy)" class="hud-slot-cell__soak">
+                ♥{{ enemyRemainingHealth(enemy) }}
+              </span>
+              <span
+                v-if="(enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0"
+                class="hud-slot-cell__soak hud-threat-dmg"
+              >
                 {{ t('hud.investigatorHud.attackShort') }} ♥{{ enemy.healthDamage ?? 0 }} 🧠{{ enemy.sanityDamage ?? 0 }}
               </span>
             </div>
           </div>
-        </button>
+        </div>
 
         <div
           v-for="tr in threatTreacheries"
           :key="tr.id"
-          class="hud-threat-card hud-threat-card--treachery"
+          :role="treacheryChoices(tr.id).length > 0 ? 'button' : undefined"
+          :tabindex="treacheryChoices(tr.id).length > 0 ? 0 : undefined"
+          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--treachery"
+          :class="{
+            'hud-slot-cell--exhausted': tr.exhausted,
+            'hud-slot-cell--usable': treacheryChoices(tr.id).length > 0,
+            'hud-slot-cell--clickable': treacheryChoices(tr.id).length > 0,
+            'hud-threat-card--actionable': treacheryChoices(tr.id).length > 0,
+          }"
           :data-image-id="cardArt(tr.cardCode)"
           data-card-overlay-above="true"
+          :title="lookupCardName(dbCards, tr.cardCode, tr.cardCode)"
+          @mouseenter="highlight.setHoverIds([tr.id])"
+          @mouseleave="highlight.clearHover()"
+          @click="onClickThreatTreachery(tr.id)"
+          @keydown.enter.prevent="onClickThreatTreachery(tr.id)"
         >
           <img
             :src="cardImage(tr.cardCode)"
-            alt=""
-            class="hud-threat-card__thumb"
+            :alt="lookupCardName(dbCards, tr.cardCode, tr.cardCode)"
+            class="hud-slot-cell__thumb"
             draggable="false"
           />
-          <div class="hud-threat-card__body">
-            <div class="hud-threat-card__name">
-              {{ lookupCardName(dbCards, tr.cardCode, tr.cardCode) }}
-            </div>
-            <div class="hud-threat-card__stats">
+          <div class="hud-slot-cell__scrim" aria-hidden="true" />
+          <div class="hud-slot-cell__top">
+            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--treachery">
               <span>{{ t('hud.investigatorHud.threatTreachery') }}</span>
+            </span>
+            <div class="hud-slot-cell__top-right">
+              <span
+                v-if="treacheryChoices(tr.id).length > 0"
+                class="hud-slot-cell__ready-dot"
+                :title="t('hud.investigatorHud.usable')"
+              />
+              <span v-if="treacheryTokenBadge(tr)" class="hud-slot-cell__token">
+                {{ treacheryTokenBadge(tr) }}
+              </span>
             </div>
+          </div>
+          <div class="hud-slot-cell__footer">
+            <span class="hud-slot-cell__name">
+              {{ lookupCardName(dbCards, tr.cardCode, tr.cardCode) }}
+            </span>
           </div>
         </div>
       </div>
@@ -1825,11 +1923,11 @@ onBeforeUnmount(() => {
 }
 
 .hud-slot-cell--slotless {
-  border-color: rgba(138, 182, 224, 0.44);
+  border-color: rgba(196, 169, 118, 0.44);
 }
 
 .hud-slot-cell--slotless:hover {
-  border-color: rgba(176, 212, 246, 0.8);
+  border-color: rgba(243, 217, 153, 0.8);
 }
 
 .hud-slot-cell--pending {
@@ -1908,9 +2006,14 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 
-.hud-slot-cell__slot-tag--slotless {
-  border-color: rgba(138, 182, 224, 0.48);
-  color: #cfe4fa;
+.hud-slot-cell__slot-tag--enemy {
+  border-color: rgba(220, 108, 98, 0.56);
+  color: #ffd7d2;
+}
+
+.hud-slot-cell__slot-tag--treachery {
+  border-color: rgba(172, 130, 220, 0.56);
+  color: #e9d9ff;
 }
 
 .hud-slot-icon {
@@ -2003,10 +2106,14 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
+.hud-section-head--assets {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(196, 169, 118, 0.22);
+}
+
 .hud-slots-grid--slotless {
-  margin-top: 3px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(138, 182, 224, 0.22);
+  margin-top: 0;
 }
 
 .hud-empty-chip {
@@ -2032,6 +2139,9 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  padding-top: 7px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(196, 169, 118, 0.24);
 }
 
 .hud-pile-btn {
@@ -2096,87 +2206,50 @@ onBeforeUnmount(() => {
 .hud-threats-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .hud-threat-card {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   width: 100%;
-  padding: 4px 6px;
-  border-radius: 5px;
-  border: 1px solid rgba(206, 86, 76, 0.45);
-  background: linear-gradient(135deg, rgba(64, 24, 24, 0.72), rgba(24, 18, 22, 0.92));
-  color: #f6e9dc;
-  text-align: left;
   box-sizing: border-box;
 }
 
-.hud-threat-card--actionable {
-  cursor: pointer;
+.hud-threat-card--enemy {
+  border-color: rgba(214, 104, 96, 0.56);
+}
+
+.hud-threat-card--treachery {
+  border-color: rgba(166, 126, 214, 0.54);
 }
 
 .hud-threat-card--actionable:hover {
-  border-color: #f3d999;
+  border-color: rgba(243, 217, 153, 0.9);
   box-shadow: 0 0 8px rgba(243, 217, 153, 0.35);
 }
 
 .hud-threat-card--exhausted {
-  opacity: 0.72;
-}
-
-.hud-threat-card--treachery {
-  border-color: rgba(154, 98, 206, 0.5);
-  background: linear-gradient(135deg, rgba(48, 26, 68, 0.72), rgba(20, 16, 28, 0.92));
-}
-
-.hud-threat-card__thumb {
-  width: 28px;
-  height: 36px;
-  border-radius: 3px;
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.hud-threat-card__body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hud-threat-card__name {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #fbeee0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  opacity: 0.76;
 }
 
 .hud-threat-tag {
-  font-size: 0.58rem;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(140, 150, 165, 0.35);
   color: #dce2ec;
+  opacity: 0.88;
 }
 
-.hud-threat-card__stats {
-  display: flex;
+.hud-threat-stat-chip {
+  border-color: rgba(214, 104, 96, 0.56);
+  color: #ffe2dc;
+}
+
+.hud-threat-footer-badges {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.66rem;
-  color: #dfcfb5;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 .hud-threat-dmg {
-  color: #ffada4;
+  border-color: rgba(214, 104, 96, 0.45);
+  color: #ffc2ba;
 }
 </style>

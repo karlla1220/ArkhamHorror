@@ -30,11 +30,14 @@ export interface ActionHubContext {
   hub: ComputedRef<ActionHubViewModel>
   activePickerCategory: Ref<ActionCategory | null>
   activePickerEnemyId: Ref<string | null>
+  activePickerEntityId: Ref<string | null>
   openCategoryPicker: (category: ActionCategory) => void
   openEnemyPicker: (enemyId: string) => void
+  openEntityPicker: (entityId: string) => void
   closePicker: () => void
   choicesForCategory: (category: ActionCategory) => InterpretedChoice[]
   choicesForEnemy: (enemyId: string) => InterpretedChoice[]
+  choicesForEntity: (entityId: string) => InterpretedChoice[]
   /** Render-registration conservation: each primary UI surface registers the backend choice indices it renders. */
   registerRenderedIndices: (surfaceId: string, indices: Iterable<number>) => void
   unregisterRenderedSurface: (surfaceId: string) => void
@@ -53,6 +56,7 @@ export function createActionHub(
   const hub = computed<ActionHubViewModel>(() => interpretGameChoices(game(), playerId()))
   const activePickerCategory = ref<ActionCategory | null>(null)
   const activePickerEnemyId = ref<string | null>(null)
+  const activePickerEntityId = ref<string | null>(null)
   const lastActionSourceRef = ref<EntityRef | null>(null)
   const boardHighlight = useBoardHighlight()
 
@@ -72,6 +76,7 @@ export function createActionHub(
     ([, nextPhase, nextPlayer], prev) => {
       activePickerCategory.value = null
       activePickerEnemyId.value = null
+      activePickerEntityId.value = null
       boardHighlight.clearFocusedTargets()
       boardHighlight.clearHover()
       const phaseChanged = prev && prev[1] !== nextPhase
@@ -116,17 +121,26 @@ export function createActionHub(
 
   const openCategoryPicker = (category: ActionCategory) => {
     activePickerEnemyId.value = null
+    activePickerEntityId.value = null
     activePickerCategory.value = category
   }
 
   const openEnemyPicker = (enemyId: string) => {
     activePickerCategory.value = null
+    activePickerEntityId.value = null
     activePickerEnemyId.value = enemyId
+  }
+
+  const openEntityPicker = (entityId: string) => {
+    activePickerCategory.value = null
+    activePickerEnemyId.value = null
+    activePickerEntityId.value = entityId
   }
 
   const closePicker = () => {
     activePickerCategory.value = null
     activePickerEnemyId.value = null
+    activePickerEntityId.value = null
   }
 
   const choicesForCategory = (category: ActionCategory): InterpretedChoice[] => {
@@ -143,15 +157,24 @@ export function createActionHub(
     )
   }
 
+  const choicesForEntity = (entityId: string): InterpretedChoice[] => {
+    return hub.value.allChoices.filter(
+      (choice) => choice.targetRef?.id === entityId || choice.sourceRef?.id === entityId,
+    )
+  }
+
   return {
     hub,
     activePickerCategory,
     activePickerEnemyId,
+    activePickerEntityId,
     openCategoryPicker,
     openEnemyPicker,
+    openEntityPicker,
     closePicker,
     choicesForCategory,
     choicesForEnemy,
+    choicesForEntity,
     registerRenderedIndices,
     unregisterRenderedSurface,
     renderConservation,
