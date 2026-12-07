@@ -157,7 +157,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center 84%;
   display: block;
 }
 

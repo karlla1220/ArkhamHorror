@@ -1605,6 +1605,96 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('bdd-slot--actionable'), 'Encounter deck slot should glow when EncounterDeckTarget is active')
       assert.ok(html.includes('bdd-slot--empty'), 'Empty encounter discard slot should render dashed placeholder')
     })
+
+    await t.test('InvestigatorHudDock surfaces migrated attachments, resolving limbo cards, and special in-play items', async () => {
+      const specialGame = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [],
+          },
+        },
+      })
+      specialGame.investigators['inv-1'].slots = [
+        { tag: 'HandSlot', empty: false, assets: ['asset-host'] },
+      ]
+      specialGame.investigators['inv-1'].assets = ['asset-host']
+      specialGame.investigators['inv-1'].events = ['ev-1']
+      specialGame.assets['asset-host'] = {
+        id: 'asset-host',
+        cardCode: 'c01074',
+        cardId: 'card-host',
+        owner: 'inv-1',
+        controller: 'inv-1',
+        slots: ['HandSlot'],
+        exhausted: false,
+        tokens: {},
+        health: null,
+        sanity: null,
+        modifiedHealth: null,
+        modifiedSanity: null,
+        assignedHealthDamage: 0,
+        assignedSanityDamage: 0,
+        treacheries: ['tr-attached'],
+        events: [],
+        enemies: [],
+        assets: [],
+        scarletKeys: [],
+        keys: [],
+        sealedChaosTokens: [],
+        cardsUnderneath: [
+          { tag: 'PlayerCard', contents: { id: 'under-1', cardCode: 'c01006', owner: 'inv-1', mutated: null } },
+        ],
+      }
+      specialGame.treacheries = {
+        'tr-attached': {
+          id: 'tr-attached',
+          cardId: 'card-tr-att',
+          cardCode: 'c01015',
+          tokens: {},
+          drawnBy: 'inv-1',
+          peril: false,
+          placement: { tag: 'AttachedToAsset', contents: ['asset-host', null] },
+          sealedChaosTokens: [],
+          exhausted: false,
+          treacheries: [],
+          modifiers: [],
+        },
+        'tr-limbo': {
+          id: 'tr-limbo',
+          cardId: 'card-tr-limbo',
+          cardCode: 'c01164',
+          tokens: {},
+          drawnBy: 'inv-1',
+          peril: false,
+          placement: { tag: 'Limbo' },
+          sealedChaosTokens: [],
+          exhausted: false,
+          treacheries: [],
+          modifiers: [],
+        },
+      }
+      specialGame.events = {
+        'ev-1': {
+          id: 'ev-1',
+          cardId: 'card-ev-1',
+          cardCode: 'c01025',
+          owner: 'inv-1',
+          controller: 'inv-1',
+          tokens: {},
+          exhausted: false,
+          placement: { tag: 'InPlayArea', contents: 'inv-1' },
+        },
+      }
+
+      const { html } = await mountAndRender(specialGame, PLAYER_1)
+      assert.ok(html.includes('hud-attach-strip'), 'Asset attachments should render in hud-attach-strip')
+      assert.ok(html.includes('data-image-id="01015"'), 'Attached treachery chip should wire CardOverlay data-image-id')
+      assert.ok(html.includes('아래 1'), 'Asset cardsUnderneath pile chip should show count')
+      assert.ok(html.includes('hud-threat-card--resolving'), 'Limbo treachery should render in resolving style inside threats')
+      assert.ok(html.includes('hud-specials-section'), 'In-play events should render in HUD special section')
+      assert.ok(html.includes('특수 · 효과'), 'Special in-play section should display localized Korean heading')
+    })
   } finally {
     await server.close()
   }
