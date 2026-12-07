@@ -11,16 +11,24 @@ import Token from '@/arkham/components/Token.vue'
 import { cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
-import { formatContent, imgsrc } from '@/arkham/helpers'
-import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
+import { localizeEngineText } from '@/arkham/engineText'
+import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
+import { handleEmbeddedI18n, handleI18n } from '@/arkham/i18n'
+import { buildScenarioSymbolTokenReference, type InterpretedChoice } from '@/arkham/interpreter'
 import {
   formatChoiceTitle,
+  resolveEntityDisplayName,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { describeModifier } from '@/arkham/modifierDisplay'
+import {
+  storyCardChoiceRead as findStoryCardChoiceRead,
+  storyCardRead as findStoryCardRead,
+} from '@/arkham/storyCardRead'
 import * as Cards from '@/arkham/types/Card'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
 import { chaosTokenImage, type TokenFace } from '@/arkham/types/ChaosToken'
@@ -59,9 +67,11 @@ const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub
   () => props.game,
   () => props.playerId,
 )
+const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo')
 const switchInvestigator = inject<((playerId: string) => void)>('switchInvestigator')
+const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const minimized = ref(false)
 const showSteps = ref(false)
@@ -194,14 +204,110 @@ const availableCommitChoices = computed(() =>
   committableHandChoices.value.filter((item) => !isUncommitChoice(item)),
 )
 
-// Single Focus Surface rule: hide SkillTest modal while DamageSoakModal or a dedicated screen owns focus.
+// Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
+// StorySpotlight, DamageSoakModal, card reveal, or a dedicated screen owns focus.
+const hasStorySpotlight = computed(() =>
+  Boolean(
+    findStoryCardRead(props.game, props.playerId) ||
+      findStoryCardChoiceRead(props.game, props.playerId),
+  ),
+)
 const modalVisible = computed(
   () =>
+    !uiLock.value &&
+    !hasStorySpotlight.value &&
     hub.value.activeFocusSurface !== 'damageAssignment' &&
-    hub.value.activeFocusSurface !== 'dedicatedScreen',
+    hub.value.activeFocusSurface !== 'dedicatedScreen' &&
+    hub.value.activeFocusSurface !== 'cardReveal',
 )
 
+// Reactions / Forced / Fast / Skip triggers occurring during the Skill Test (e.g. Wendy Adams ST.3 cancel & redraw).
+const midTestReactions = computed<InterpretedChoice[]>(() => [
+  ...hub.value.reactionStack.forced,
+  ...hub.value.reactionStack.reactions,
+  ...hub.value.reactionStack.objectives,
+  ...hub.value.reactionStack.fasts,
+  ...hub.value.reactionStack.other,
+])
+const midTestSkipChoice = computed(() => hub.value.reactionStack.skipChoice)
+const hasMidTestReactionPanel = computed(
+  () => midTestReactions.value.length > 0 || midTestSkipChoice.value !== null,
+)
+
+const midTestReactionHeader = computed(() => {
+  const stack = hub.value.reactionStack
+  if (stack.forced.length > 0) return t('hud.dock.forcedHeader')
+  if (stack.reactions.length > 0) return t('hud.dock.reactionHeader')
+  if (stack.objectives.length > 0) return t('hud.dock.objectiveHeader')
+  if (stack.fasts.length > 0) return t('hud.dock.fastHeader')
+  return t('hud.dock.timingHeader')
+})
+
+function reactionBadgeLabel(item: InterpretedChoice): string {
+  switch (item.triggerKind) {
+    case 'forced':
+      return t('hud.dock.forcedBadge')
+    case 'reaction':
+      return t('hud.dock.reactionBadge')
+    case 'objective':
+      return t('hud.dock.objectiveBadge')
+    case 'fast':
+      return t('hud.dock.fastBadge')
+    default:
+      return t('hud.dock.triggerBadge')
+  }
+}
+
+function reactionTooltipHtml(item: InterpretedChoice): string | null {
+  const raw = item.ability?.tooltip ?? null
+  if (!raw) return null
+  const localized = raw.startsWith('$') ? handleI18n(raw, t) : localizeEngineText(raw)
+  return replaceIcons(localized).replace(/_([^_]*)_/g, '<b>$1</b>')
+}
+
+// Mid-test target/cost prompts (e.g. Wendy Adams's HandDiscardCost 1 #any after triggering her reaction).
+const commitIndexSet = computed(() => new Set(committableHandChoices.value.map((c) => c.index)))
+const midTestTargetChoices = computed<InterpretedChoice[]>(() => {
+  const byIdx = new Map<number, InterpretedChoice>()
+  for (const item of [...hub.value.targetChoices, ...hub.value.fallbackChoices]) {
+    if (commitIndexSet.value.has(item.index)) continue
+    if (!byIdx.has(item.index)) byIdx.set(item.index, item)
+  }
+  return Array.from(byIdx.values())
+})
+
+const midTestTargetHeader = computed(() => {
+  if (hub.value.promptTitle && hub.value.promptTitle !== '@none') {
+    const raw = hub.value.promptTitle
+    return raw.startsWith('$') ? handleEmbeddedI18n(raw, t) : localizeEngineText(raw)
+  }
+  const targets = midTestTargetChoices.value
+  const isDiscardPrompt =
+    targets.length > 0 &&
+    targets.every(
+      (c) =>
+        c.message.tag === MessageType.TARGET_LABEL &&
+        Array.isArray(c.message.messages) &&
+        c.message.messages.some(
+          (m) => typeof m === 'object' && m !== null && (m as { tag?: unknown }).tag === 'DiscardCard',
+        ),
+    )
+  const sourceName = hub.value.promptSourceRef
+    ? resolveEntityDisplayName(props.game, dbCards, hub.value.promptSourceRef, t)
+    : ''
+  if (isDiscardPrompt) {
+    return sourceName
+      ? t('hud.skillTest.discardPromptWithSource', { source: sourceName })
+      : t('hud.skillTest.discardPrompt')
+  }
+  if (sourceName) {
+    return t('hud.skillTest.targetPromptWithSource', { source: sourceName })
+  }
+  return t('hud.target.defaultHeader')
+})
+
 function choose(idx: number) {
+  highlight.clearHover()
   emit('choose', idx)
 }
 
@@ -477,6 +583,9 @@ watchEffect(() => {
   if (applyResultsAction.value !== -1) indices.push(applyResultsAction.value)
   for (const c of committableHandChoices.value) indices.push(c.index)
   for (const a of abilities.value) indices.push(a.index)
+  for (const r of midTestReactions.value) indices.push(r.index)
+  if (midTestSkipChoice.value) indices.push(midTestSkipChoice.value.index)
+  for (const tgt of midTestTargetChoices.value) indices.push(tgt.index)
   registerRenderedIndices('skillTestFocusModal', indices)
 })
 
@@ -692,6 +801,102 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
           </div>
         </div>
 
+        <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
+        <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
+          <div class="st-reaction-box__head">
+            <span class="st-reaction-box__title">{{ midTestReactionHeader }}</span>
+            <span v-if="midTestReactions.length > 0" class="st-reaction-box__count">
+              {{ midTestReactions.length }}
+            </span>
+          </div>
+          <div class="st-reaction-list">
+            <button
+              v-for="item in midTestReactions"
+              :key="item.index"
+              type="button"
+              class="st-reaction-btn"
+              :class="`st-reaction-btn--${item.triggerKind ?? 'other'}`"
+              :data-image-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
+              data-card-overlay-above="true"
+              v-tooltip="reactionTooltipHtml(item) ? { content: reactionTooltipHtml(item), html: true } : undefined"
+              @mouseenter="highlight.setHoverIds(item.highlightIds)"
+              @mouseleave="highlight.clearHover()"
+              @click="choose(item.index)"
+            >
+              <img
+                v-if="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)"
+                :src="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)!"
+                alt=""
+                class="st-reaction-btn__img"
+                draggable="false"
+              />
+              <div class="st-reaction-btn__body">
+                <span class="st-reaction-btn__badge">{{ reactionBadgeLabel(item) }}</span>
+                <span class="st-reaction-btn__name">
+                  {{ formatChoiceTitle(item, game, dbCards, t) }}
+                </span>
+              </div>
+            </button>
+          </div>
+          <button
+            v-if="midTestSkipChoice"
+            type="button"
+            class="st-skip-btn"
+            @click="choose(midTestSkipChoice.index)"
+          >
+            {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
+          </button>
+        </div>
+
+        <!-- Mid-test Target / Cost Prompts (e.g. Wendy Adams HandDiscardCost 1 #any) -->
+        <div v-if="midTestTargetChoices.length > 0" class="st-target-box">
+          <div class="st-target-box__head">{{ midTestTargetHeader }}</div>
+          <div class="st-target-list">
+            <button
+              v-for="item in midTestTargetChoices"
+              :key="item.index"
+              type="button"
+              class="st-target-btn"
+              :data-image-id="resolveEntityOverlayImageId(game, item.targetRef ?? item.sourceRef)"
+              data-card-overlay-above="true"
+              @mouseenter="highlight.setHoverIds(item.highlightIds)"
+              @mouseleave="highlight.clearHover()"
+              @click="choose(item.index)"
+            >
+              <img
+                v-if="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)"
+                :src="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)!"
+                alt=""
+                class="st-target-btn__img"
+                draggable="false"
+              />
+              <span class="st-target-btn__name">
+                {{ formatChoiceTitle(item, game, dbCards, t) }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Waiting for teammate seat switcher banner when current seat has 0 choices -->
+        <div
+          v-if="choices.length === 0 && supportSwitchSeats.length > 0"
+          class="st-teammate-wait-box"
+        >
+          <span class="st-teammate-wait-box__label">{{ t('hud.skillTest.waitingForTeammate') }}</span>
+          <div class="st-teammate-wait-box__seats">
+            <button
+              v-for="seat in supportSwitchSeats"
+              :key="`wait-${seat.playerId}`"
+              type="button"
+              class="st-switch-btn st-switch-btn--active"
+              @click="switchToSeat(seat.playerId)"
+            >
+              <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
+              <span>{{ seat.name }}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Result stamp (SUCCESS / FAILURE) -->
         <div
           v-if="skillTestResults"
@@ -860,10 +1065,10 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
 <style scoped>
 .skill-test-minimized-pill {
   position: fixed;
-  top: 56px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1050;
+  z-index: 945;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -894,7 +1099,7 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
 .skill-test-focus-wrapper {
   position: fixed;
   inset: 0;
-  z-index: 1040;
+  z-index: 940;
   pointer-events: none;
   display: flex;
   align-items: center;
@@ -1368,6 +1573,153 @@ onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
   border-color: #fff0c2;
   background: linear-gradient(180deg, #3c4b60, #252f40);
   transform: translateY(-1px);
+}
+
+.st-reaction-box,
+.st-target-box,
+.st-teammate-wait-box {
+  margin: 0 14px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: rgba(18, 22, 30, 0.92);
+  border: 1px solid rgba(243, 217, 153, 0.65);
+  color: #f4ebd6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.st-reaction-box__head,
+.st-target-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffe8a3;
+}
+
+.st-reaction-box__count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(243, 217, 153, 0.2);
+  border: 1px solid rgba(243, 217, 153, 0.55);
+  color: #fff3c4;
+  font-size: 0.7rem;
+}
+
+.st-reaction-list,
+.st-target-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-reaction-btn,
+.st-target-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(243, 217, 153, 0.72);
+  background: linear-gradient(180deg, rgba(48, 56, 72, 0.94), rgba(26, 32, 44, 0.96));
+  color: #fff6de;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.st-reaction-btn:hover,
+.st-target-btn:hover {
+  transform: translateY(-1px);
+  border-color: #fff0bd;
+  box-shadow: 0 0 12px rgba(243, 217, 153, 0.45);
+}
+
+.st-reaction-btn--forced {
+  border-color: rgba(236, 108, 98, 0.85);
+  background: linear-gradient(180deg, rgba(96, 30, 30, 0.94), rgba(56, 18, 20, 0.96));
+}
+
+.st-reaction-btn--reaction {
+  border-color: rgba(245, 206, 114, 0.9);
+  background: linear-gradient(180deg, rgba(96, 72, 26, 0.94), rgba(58, 42, 16, 0.96));
+}
+
+.st-reaction-btn--fast {
+  border-color: rgba(94, 206, 168, 0.82);
+  background: linear-gradient(180deg, rgba(24, 72, 58, 0.94), rgba(16, 46, 38, 0.96));
+}
+
+.st-reaction-btn__img,
+.st-target-btn__img {
+  width: 30px;
+  height: 38px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  flex-shrink: 0;
+}
+
+.st-reaction-btn__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.st-reaction-btn__badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #ffe28a;
+  letter-spacing: 0.02em;
+}
+
+.st-reaction-btn__name,
+.st-target-btn__name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff7e4;
+}
+
+.st-skip-btn {
+  align-self: flex-end;
+  padding: 5px 14px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 196, 162, 0.5);
+  background: rgba(36, 42, 54, 0.9);
+  color: #ebe0c8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.st-skip-btn:hover {
+  border-color: rgba(243, 217, 153, 0.82);
+  background: rgba(54, 62, 78, 0.95);
+  color: #fff6dc;
+}
+
+.st-teammate-wait-box {
+  align-items: center;
+  text-align: center;
+}
+
+.st-teammate-wait-box__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f3e4c4;
+}
+
+.st-teammate-wait-box__seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }
 
 .st-secondary-btn {

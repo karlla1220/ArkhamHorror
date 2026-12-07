@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch, watchEffect, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue'
@@ -46,9 +46,10 @@ const {
 } = useActionHub(() => props.game, () => props.playerId)
 
 const minimized = ref(false)
+const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const visible = computed(() =>
-  isGenericChoiceModalQuestion(props.game, props.playerId, hub.value),
+  !uiLock.value && isGenericChoiceModalQuestion(props.game, props.playerId, hub.value),
 )
 
 // Reset minimize state whenever the active question changes
@@ -608,7 +609,7 @@ watchEffect(() => {
   top: 72px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1035;
+  z-index: 935;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -639,7 +640,7 @@ watchEffect(() => {
 .gc-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1030;
+  z-index: 930;
   display: flex;
   align-items: center;
   justify-content: center;

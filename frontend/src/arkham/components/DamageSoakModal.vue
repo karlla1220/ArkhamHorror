@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -35,10 +35,11 @@ const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub
 const highlight = useBoardHighlight()
 
 const minimized = ref(false)
+const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const damageSummary = computed(() => hub.value.damageAssignment)
 const visible = computed(
-  () => hub.value.activeFocusSurface === 'damageAssignment' && damageSummary.value !== null,
+  () => !uiLock.value && hub.value.activeFocusSurface === 'damageAssignment' && damageSummary.value !== null,
 )
 
 watchEffect(() => {
@@ -306,10 +307,10 @@ function pick(index: number) {
 <style scoped>
 .damage-soak-minimized {
   position: fixed;
-  top: 56px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1080;
+  z-index: 965;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -337,7 +338,7 @@ function pick(index: number) {
 .damage-soak-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1070;
+  z-index: 960;
   pointer-events: none;
   display: flex;
   align-items: center;

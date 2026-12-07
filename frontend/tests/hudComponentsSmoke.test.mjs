@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'vite'
-import { createSSRApp, defineComponent, h, ref } from 'vue'
+import { createSSRApp, defineComponent, h, provide, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -429,11 +429,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, rememberedSourceRef = null } = options
+      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
         setup() {
+          provide('uiLock', ref(uiLock))
           provideBoardHighlight()
           const hubCtx = provideActionHub(() => game, () => playerId)
           if (rememberedSourceRef) {
@@ -1192,6 +1193,116 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         html.includes('hud-pile-btn--actionable'),
         false,
         'Deck button should not act as a Draw trigger button',
+      )
+    })
+
+    await t.test('P0 regression: uiLock hides SkillTestFocusModal during Revelation spotlight, and Wendy ST.3 reaction + discard cost render inside modal', async () => {
+      // 1. Revelation spotlight active (`uiLock: true`) while skillTest exists -> modal must stay hidden
+      const revelationTestGame = makeRichGame({
+        skillTest: makeSkillTest({
+          id: 'st-rev',
+          investigator: 'inv-1',
+          skills: ['SkillWillpower'],
+          step: 'DetermineSkillOfTestStep',
+          modifiedSkillValue: 3,
+          modifiedDifficulty: 4,
+          source: { sourceTag: 'OtherSource', tag: 'TreacherySource', contents: 'tr-1' },
+          target: { tag: 'InvestigatorTarget', contents: 'inv-1' },
+        }),
+        question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [] } },
+      })
+      const locked = await mountAndRender(revelationTestGame, PLAYER_1, { uiLock: true })
+      assert.equal(
+        locked.teleportHtml.includes('skill-test-focus-wrapper'),
+        false,
+        'SkillTestFocusModal must stay hidden while uiLock (Revelation/DrawSpotlight) is active',
+      )
+
+      // 2. Wendy Adams ST.3 chaos token reveal reaction window -> reaction + skip buttons render inside SkillTestFocusModal
+      const wendyReactionGame = makeRichGame({
+        skillTest: makeSkillTest({
+          id: 'st-wendy',
+          investigator: 'inv-1',
+          skills: ['SkillAgility'],
+          step: 'RevealChaosTokenStep',
+          modifiedSkillValue: 4,
+          modifiedDifficulty: 1,
+          source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+          target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
+        }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [{ tag: 'RevealChaosToken' }],
+                ability: {
+                  type: { tag: 'ReactionAbility', cost: { tag: 'HandDiscardCost', contents: 1 } },
+                  source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+                  cardCode: 'c01005',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                },
+              },
+              { tag: 'SkipTriggersButton', investigatorId: 'inv-1' },
+            ],
+          },
+        },
+      })
+      const wendyReaction = await mountAndRender(wendyReactionGame, PLAYER_1)
+      assert.ok(
+        wendyReaction.teleportHtml.includes('st-reaction-box'),
+        'SkillTestFocusModal should surface mid-test reaction panel directly inside modal',
+      )
+      assert.ok(
+        wendyReaction.teleportHtml.includes('st-reaction-btn--reaction'),
+        'Wendy reaction trigger should render as a prominent reaction button inside SkillTestFocusModal',
+      )
+      assert.ok(
+        wendyReaction.teleportHtml.includes('st-skip-btn'),
+        'SkipTriggersButton should render directly inside SkillTestFocusModal reaction panel',
+      )
+
+      // 3. Wendy Adams HandDiscardCost 1 #any after activating reaction -> discard choices render inside SkillTestFocusModal
+      const wendyDiscardGame = makeRichGame({
+        skillTest: makeSkillTest({
+          id: 'st-wendy',
+          investigator: 'inv-1',
+          skills: ['SkillAgility'],
+          step: 'RevealChaosTokenStep',
+          modifiedSkillValue: 4,
+          modifiedDifficulty: 1,
+          source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+          target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
+        }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'TargetLabel',
+                target: { tag: 'CardIdTarget', contents: 'card-guts' },
+                messages: [{ tag: 'DiscardCard', contents: ['inv-1', 'card-guts'] }],
+              },
+            ],
+          },
+        },
+      })
+      const wendyDiscard = await mountAndRender(wendyDiscardGame, PLAYER_1)
+      assert.ok(
+        wendyDiscard.teleportHtml.includes('st-target-box'),
+        'SkillTestFocusModal should surface mid-test discard/target prompt inside modal',
+      )
+      assert.ok(
+        wendyDiscard.teleportHtml.includes('버릴 카드를 선택하세요'),
+        'SkillTestFocusModal should display discard prompt header for HandDiscardCost',
+      )
+      assert.ok(
+        wendyDiscard.teleportHtml.includes('st-target-btn'),
+        'Each discardable hand card should render as a clickable button inside SkillTestFocusModal',
       )
     })
   } finally {
