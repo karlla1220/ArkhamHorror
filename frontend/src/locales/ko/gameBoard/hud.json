@@ -223,6 +223,7 @@
     "ActAdvances": "주요 목적 진행",
     "RevealLocation": "장소 공개",
     "SuccessfulInvestigation": "조사 성공",
-    "PerformAction": "행동 수행"
+    "PerformAction": "행동 수행",
+    "DuringTurn": "차례 중"
   }
 }

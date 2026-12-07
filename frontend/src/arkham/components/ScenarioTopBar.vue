@@ -293,18 +293,19 @@ const activeSymbolTokens = computed(() =>
 
     <!-- Center: Agenda & Act Compact Progress Pills -->
     <div class="stb-center">
-      <button
+      <div
         v-for="item in agendaEntries"
         :key="item.agenda.id"
-        type="button"
+        :role="item.choiceIndex !== -1 ? 'button' : undefined"
+        :tabindex="item.choiceIndex !== -1 ? 0 : undefined"
         class="stb-card-pill stb-card-pill--agenda"
         :class="{ 'stb-card-pill--actionable': item.choiceIndex !== -1 }"
-        :disabled="item.choiceIndex === -1"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         :data-stats="item.wireStats"
         @click="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
+        @keydown.enter.prevent="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
       >
         <div class="stb-card-pill__thumb-wrap">
           <img :src="item.imageUrl" alt="" class="stb-card-pill__thumb" draggable="false" />
@@ -352,22 +353,23 @@ const activeSymbolTokens = computed(() =>
             </span>
           </div>
         </div>
-      </button>
+      </div>
 
-      <button
+      <div
         v-for="item in actEntries"
         :key="item.act.id"
-        type="button"
+        :role="item.choiceIndex !== -1 ? 'button' : undefined"
+        :tabindex="item.choiceIndex !== -1 ? 0 : undefined"
         class="stb-card-pill stb-card-pill--act"
         :class="{
           'stb-card-pill--actionable': item.choiceIndex !== -1,
           'stb-card-pill--advance': item.choiceIndex !== -1 && item.hasAdvanceCost,
         }"
-        :disabled="item.choiceIndex === -1"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         @click="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
+        @keydown.enter.prevent="item.choiceIndex !== -1 && emit('choose', item.choiceIndex)"
       >
         <div class="stb-card-pill__thumb-wrap">
           <img :src="item.imageUrl" alt="" class="stb-card-pill__thumb" draggable="false" />
@@ -411,7 +413,7 @@ const activeSymbolTokens = computed(() =>
             </span>
           </div>
         </div>
-      </button>
+      </div>
     </div>
 
     <!-- Right: Encounter Deck / Discard / Victory / Shelf Toggle -->
@@ -434,18 +436,19 @@ const activeSymbolTokens = computed(() =>
         </button>
       </div>
 
-      <button
+      <div
         v-if="scenario.hasEncounterDeck"
-        type="button"
+        :role="encounterDeckChoiceIndex !== -1 ? 'button' : undefined"
+        :tabindex="encounterDeckChoiceIndex !== -1 ? 0 : undefined"
         class="stb-util-btn"
-        :class="{ 'stb-util-btn--actionable': encounterDeckChoiceIndex !== -1 }"
-        :disabled="encounterDeckChoiceIndex === -1"
+        :class="{ 'stb-util-btn--actionable': encounterDeckChoiceIndex !== -1, 'stb-util-btn--passive': encounterDeckChoiceIndex === -1 }"
         :title="t('gameUi.encounterDeck')"
         @click="encounterDeckChoiceIndex !== -1 && emit('choose', encounterDeckChoiceIndex)"
+        @keydown.enter.prevent="encounterDeckChoiceIndex !== -1 && emit('choose', encounterDeckChoiceIndex)"
       >
         <span>{{ t('gameUi.encounterDeck') }}</span>
         <strong>{{ encounterDeckCount }}</strong>
-      </button>
+      </div>
 
       <button
         type="button"
@@ -586,11 +589,12 @@ const activeSymbolTokens = computed(() =>
   color: #f4ebd6;
   text-align: left;
   max-width: 310px;
-  transition: all 0.14s ease;
+  cursor: default;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.stb-card-pill:disabled {
-  cursor: default;
+.stb-card-pill:hover {
+  border-color: rgba(243, 217, 153, 0.65);
 }
 
 .stb-card-pill--agenda {
@@ -758,6 +762,11 @@ const activeSymbolTokens = computed(() =>
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.stb-util-btn--passive {
+  cursor: default;
+  opacity: 0.9;
 }
 
 .stb-util-btn:disabled {
