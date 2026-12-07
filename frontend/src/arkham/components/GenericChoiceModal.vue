@@ -11,6 +11,7 @@ import { formatContent, imgsrc } from '@/arkham/helpers'
 import { handleEmbeddedI18n, parseInput } from '@/arkham/i18n'
 import {
   isGenericChoiceModalQuestion,
+  resolvePromptHeader,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import {
@@ -178,7 +179,10 @@ const modalTitle = computed(() => {
   if (promotePromptToTitle.value && resolvedBodyText.value) {
     return resolvedBodyText.value
   }
-  return t('hud.genericChoice.defaultTitle')
+  return resolvePromptHeader(hub.value, props.game, dbCards, t, {
+    choices: allModalChoices.value,
+    defaultStyle: 'choice',
+  })
 })
 
 const modalBodyHtml = computed<string | null>(() => {

@@ -15,11 +15,15 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
-import { handleEmbeddedI18n, handleI18n } from '@/arkham/i18n'
-import { buildScenarioSymbolTokenReference, type InterpretedChoice } from '@/arkham/interpreter'
+import { handleI18n } from '@/arkham/i18n'
+import {
+  buildScenarioSymbolTokenReference,
+  findAgendaActAdvance,
+  resolvePromptHeader,
+  type InterpretedChoice,
+} from '@/arkham/interpreter'
 import {
   formatChoiceTitle,
-  resolveEntityDisplayName,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
@@ -209,7 +213,8 @@ const availableCommitChoices = computed(() =>
 const hasStorySpotlight = computed(() =>
   Boolean(
     findStoryCardRead(props.game, props.playerId) ||
-      findStoryCardChoiceRead(props.game, props.playerId),
+      findStoryCardChoiceRead(props.game, props.playerId) ||
+      findAgendaActAdvance(props.game, props.playerId),
   ),
 )
 const modalVisible = computed(
@@ -276,35 +281,12 @@ const midTestTargetChoices = computed<InterpretedChoice[]>(() => {
   return Array.from(byIdx.values())
 })
 
-function targetIsHandDiscardCost(item: InterpretedChoice): boolean {
-  if (item.message.tag !== MessageType.TARGET_LABEL) return false
-  const msgs = item.message.messages
-  if (!Array.isArray(msgs) || msgs.length === 0) return false
-  const blob = JSON.stringify(msgs)
-  if (blob.includes('"DiscardCard"') || blob.includes('"HandDiscardCost"')) return true
-  return Boolean(item.targetRef?.inHand && blob.includes('"PayCost"'))
-}
-
-const midTestTargetHeader = computed(() => {
-  if (hub.value.promptTitle && hub.value.promptTitle !== '@none') {
-    const raw = hub.value.promptTitle
-    return raw.startsWith('$') ? handleEmbeddedI18n(raw, t) : localizeEngineText(raw)
-  }
-  const targets = midTestTargetChoices.value
-  const isDiscardPrompt = targets.length > 0 && targets.every(targetIsHandDiscardCost)
-  const sourceName = hub.value.promptSourceRef
-    ? resolveEntityDisplayName(props.game, dbCards, hub.value.promptSourceRef, t)
-    : ''
-  if (isDiscardPrompt) {
-    return sourceName
-      ? t('hud.skillTest.discardPromptWithSource', { source: sourceName })
-      : t('hud.skillTest.discardPrompt')
-  }
-  if (sourceName) {
-    return t('hud.skillTest.targetPromptWithSource', { source: sourceName })
-  }
-  return t('hud.target.defaultHeader')
-})
+const midTestTargetHeader = computed(() =>
+  resolvePromptHeader(hub.value, props.game, dbCards, t, {
+    choices: midTestTargetChoices.value,
+    defaultStyle: 'target',
+  }),
+)
 
 // Track chaos tokens canceled mid-test (e.g. Wendy Adams cancel & redraw) within the same skillTest.id
 const seenTokensInTest = ref<Map<string, { id: string; face: TokenFace }>>(new Map())

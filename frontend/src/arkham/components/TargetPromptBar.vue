@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -11,7 +11,9 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import {
+  findAgendaActAdvance,
   isGenericChoiceModalQuestion,
+  resolvePromptHeader,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
@@ -81,8 +83,12 @@ const mulliganRedrawCount = computed(() => {
   return Math.max(0, mulliganBaseline.value.initialTargetCount - hub.value.targetChoices.length)
 })
 
+const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
+
 const visible = computed(() => {
+  if (uiLock.value) return false
   if (isMoveFocusMode.value) return true
+  if (findAgendaActAdvance(props.game, props.playerId) !== null) return false
   if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) return false
   if (hub.value.fallbackChoices.length > 0) return true
   if (
@@ -113,56 +119,14 @@ const headerText = computed(() => {
   if (isMulliganPrompt.value) {
     return t('hud.target.mulliganHeader')
   }
-  if (hub.value.promptTitle) return hub.value.promptTitle
-  if (hub.value.fallbackChoices.length > 0 && hub.value.targetChoices.length === 0) {
+  if (hub.value.fallbackChoices.length > 0 && hub.value.targetChoices.length === 0 && !hub.value.promptTitle) {
     return t('hud.target.availableHeader')
   }
-  const targets = hub.value.targetChoices
-  const effectiveSourceRef =
-    hub.value.promptSourceRef ?? (hub.value.windowKind !== 'action' ? lastActionSourceRef.value : null)
-  const sourceName = effectiveSourceRef
-    ? resolveEntityDisplayName(props.game, dbCards, effectiveSourceRef, t)
-    : ''
-
-  if (targets.length > 0 && targets.every((c) => c.actionCategory === 'fight')) {
-    return sourceName
-      ? t('hud.target.attackHeaderWithSource', { source: sourceName })
-      : t('hud.target.attackHeader')
-  }
-  if (targets.length > 0 && targets.every((c) => c.actionCategory === 'evade')) {
-    return sourceName
-      ? t('hud.target.evadeHeaderWithSource', { source: sourceName })
-      : t('hud.target.evadeHeader')
-  }
-  if (targets.length > 0 && targets.every((c) => c.actionCategory === 'engage')) {
-    return sourceName
-      ? t('hud.target.engageHeaderWithSource', { source: sourceName })
-      : t('hud.target.engageHeader')
-  }
-  const env = hub.value.envelope
-  if (env?.leafTag === 'ChooseOneAtATime' || env?.leafTag === 'ChooseOneAtATimeWithAuto') {
-    const isEnemyAttackOrder = hub.value.targetChoices.every(
-      (c) =>
-        c.targetRef?.kind === 'enemy' &&
-        (props.game.phase === 'EnemyPhase' ||
-          (c.message.tag === 'TargetLabel' &&
-            Array.isArray(c.message.messages) &&
-            c.message.messages.some(
-              (m) =>
-                typeof m === 'object' &&
-                m !== null &&
-                String((m as { tag?: unknown }).tag ?? '').includes('Attack'),
-            ))),
-    )
-    if (isEnemyAttackOrder && hub.value.targetChoices.length > 0) {
-      return t('hud.target.enemyAttackOrderHeader')
-    }
-    return t('hud.target.resolutionOrderHeader')
-  }
-  if (env?.selectionAmount && env.selectionAmount > 0) {
-    return t('hud.target.chooseAmountHeader', { count: env.selectionAmount })
-  }
-  return t('hud.target.defaultHeader')
+  return resolvePromptHeader(hub.value, props.game, dbCards, t, {
+    choices: displayChoices.value,
+    fallbackSourceRef: lastActionSourceRef.value,
+    defaultStyle: 'target',
+  })
 })
 
 function chipThumb(item: InterpretedChoice): string | null {
