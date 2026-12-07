@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, watchEffect, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watchEffect, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ForwardIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -13,6 +13,10 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice, SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import {
+  storyCardChoiceRead as findStoryCardChoiceRead,
+  storyCardRead as findStoryCardRead,
+} from '@/arkham/storyCardRead'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -38,6 +42,25 @@ const switchInvestigator = inject<((playerId: string) => void)>('switchInvestiga
 const skipAllTriggers = inject<(() => void)>('skipAllTriggers')
 const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
 const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
+const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
+
+const hasStorySpotlight = computed(() =>
+  Boolean(
+    findStoryCardRead(props.game, props.playerId) ||
+      findStoryCardChoiceRead(props.game, props.playerId),
+  ),
+)
+
+// While SkillTestFocusModal is openly mounted and owns the reaction/timing UI,
+// suppress the right-rail duplicate panel so triggers appear in one clear place.
+const skillTestOwnsReactions = computed(() =>
+  Boolean(
+    props.game.skillTest &&
+      !uiLock.value &&
+      !hasStorySpotlight.value &&
+      hub.value.activeFocusSurface === 'skillTest',
+  ),
+)
 
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
@@ -95,6 +118,10 @@ const showSkipAll = computed(
 )
 
 watchEffect(() => {
+  if (skillTestOwnsReactions.value) {
+    registerRenderedIndices('phaseAndReactionDock', [])
+    return
+  }
   const indices: number[] = []
   for (const g of triggerGroups.value) {
     for (const item of g.items) indices.push(item.index)
@@ -186,7 +213,7 @@ function triggerChoice(index: number) {
 
 <template>
   <aside class="phase-reaction-dock" :aria-label="t('hud.dock.ariaLabel')">
-    <div v-if="hasTriggers || otherSeatAlerts.length > 0" class="reaction-stack-panel" data-game-actionable="true">
+    <div v-if="!skillTestOwnsReactions && (hasTriggers || otherSeatAlerts.length > 0)" class="reaction-stack-panel" data-game-actionable="true">
       <div v-if="hasTriggers" class="stack-header" :class="{ 'stack-header--forced': stack.forced.length > 0, 'stack-header--reaction': stack.forced.length === 0 && stack.reactions.length > 0 }">
         <span class="stack-header__title">{{ windowHeader }}</span>
         <span v-if="stack.forced.length + stack.reactions.length + stack.fasts.length + stack.objectives.length > 0" class="stack-header__count">

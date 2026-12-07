@@ -124,7 +124,8 @@
     "discardPrompt": "Choose a card to discard",
     "discardPromptWithSource": "{source} — Choose a card to discard",
     "targetPromptWithSource": "{source} — Choose a target",
-    "waitingForTeammate": "Waiting for another investigator's decision"
+    "waitingForTeammate": "Waiting for another investigator's decision",
+    "canceledTokens": "Canceled"
   },
   "investigatorHud": {
     "ariaLabel": "Investigator Status HUD",
