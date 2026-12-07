@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { imgsrc } from '@/arkham/helpers'
+import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
   agendaThresholdReading,
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   toggleShelf: []
   openEncounterDiscard: []
   openVictory: []
+  openChaosBag: []
 }>()
 
 const { t, te } = useI18n()
@@ -232,6 +234,14 @@ const encounterDeckChoiceIndex = computed(() =>
     (c) => c.tag === MessageType.TARGET_LABEL && c.target.tag === 'EncounterDeckTarget',
   ),
 )
+
+// Always-accessible strategic symbol token reference (hover any symbol for full effect, click for Chaos Bag)
+const symbolTokenReference = computed(() =>
+  buildScenarioSymbolTokenReference(props.game, props.scenario, dbCards, t, te),
+)
+const activeSymbolTokens = computed(() =>
+  symbolTokenReference.value.filter((entry) => entry.count > 0 || entry.effectHtml),
+)
 </script>
 
 <template>
@@ -406,6 +416,24 @@ const encounterDeckChoiceIndex = computed(() =>
 
     <!-- Right: Encounter Deck / Discard / Victory / Shelf Toggle -->
     <div class="stb-right">
+      <div
+        v-if="activeSymbolTokens.length > 0"
+        class="stb-symbol-strip"
+        :aria-label="t('gameBar.chaosBag')"
+      >
+        <button
+          v-for="sym in activeSymbolTokens"
+          :key="sym.face"
+          type="button"
+          class="stb-symbol-chip"
+          v-tooltip="sym.effectHtml ? { content: sym.effectHtml, html: true } : t('gameBar.chaosBag')"
+          @click="emit('openChaosBag')"
+        >
+          <img :src="sym.image" :alt="sym.face" class="stb-symbol-chip__img" draggable="false" />
+          <span v-if="sym.count > 0" class="stb-symbol-chip__count">×{{ sym.count }}</span>
+        </button>
+      </div>
+
       <button
         v-if="scenario.hasEncounterDeck"
         type="button"
@@ -751,5 +779,45 @@ const encounterDeckChoiceIndex = computed(() =>
 .stb-util-btn--open {
   border-color: rgba(243, 217, 153, 0.65);
   background: rgba(46, 42, 30, 0.9);
+}
+
+.stb-symbol-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(18, 23, 34, 0.88);
+  border: 1px solid rgba(196, 169, 118, 0.3);
+}
+
+.stb-symbol-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #f0e4c8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stb-symbol-chip:hover {
+  border-color: rgba(243, 217, 153, 0.65);
+  background: rgba(68, 56, 30, 0.55);
+}
+
+.stb-symbol-chip__img {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+
+.stb-symbol-chip__count {
+  font-size: 0.65rem;
+  color: rgba(243, 234, 214, 0.85);
 }
 </style>

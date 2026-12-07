@@ -18,7 +18,11 @@ import { abilityNeedsGhostModal } from '@/arkham/ghostAbility';
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
 import { investigatorPortraitChoices } from '@/arkham/investigatorChoices';
 import { storyCardRead as findStoryCardRead, storyCardChoiceRead as findStoryCardChoiceRead } from '@/arkham/storyCardRead';
-import { isDamageAssignmentQuestion } from '@/arkham/interpreter';
+import {
+  isDamageAssignmentQuestion,
+  isGenericChoiceModalQuestion,
+  isTargetPromptHandledByHud,
+} from '@/arkham/interpreter';
 
 export interface Props {
   game: Game
@@ -224,6 +228,11 @@ const requiresModal = computed(() => {
   if (damageAssignmentTokens.value || isDamageAssignmentQuestion(props.game, props.playerId)) {
     return false
   }
+  // Standard generic choices (Label / SkillLabel / CardLabel<=10 / PortraitLabel / Done / etc.)
+  // are owned by GenericChoiceModal; keep ChoiceModal closed using the exact same predicate.
+  if (isGenericChoiceModalQuestion(props.game, props.playerId)) {
+    return false
+  }
   if (props.noStory && question.value?.tag === QuestionType.READ) {
     return false
   }
@@ -238,7 +247,9 @@ const requiresModal = computed(() => {
   // A prompt that only offers investigators drew nothing at all: the choices
   // carry no label, and the investigator cards they point at sit in their own
   // player tabs. Render it as portraits instead. #6085
-  if (investigatorPortraits.value.length > 0) {
+  // When TargetPromptBar already renders these investigator target chips cleanly,
+  // avoid opening a duplicate portrait ChoiceModal on top of it.
+  if (investigatorPortraits.value.length > 0 && !isTargetPromptHandledByHud(props.game, props.playerId)) {
     return true
   }
 

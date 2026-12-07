@@ -1,5 +1,11 @@
+import { abilityNeedsGhostModal } from '@/arkham/ghostAbility'
+import { isCollectionSearch } from '@/arkham/collectionSearch'
+import { pendingDraws } from '@/arkham/pendingDraws'
+import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder'
+import { storyCardChoiceRead as findStoryCardChoiceRead, storyCardRead as findStoryCardRead } from '@/arkham/storyCardRead'
 import type { Ability, AbilityType } from '@/arkham/types/Ability'
 import { actionsToList, type Action } from '@/arkham/types/Action'
+import { toCardContents } from '@/arkham/types/Card'
 import { damageAssignmentTokens, type Game } from '@/arkham/types/Game'
 import { MessageType, type AbilityLabel, type Component, type Message, type TargetLabel } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
@@ -1233,4 +1239,111 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
     seatQuestions,
     conservation,
   }
+}
+
+function hasSearchedCards(game: Game, playerId: string): boolean {
+  const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
+  if (Object.values(inv?.foundCards ?? {}).some((cards) => cards.length > 0)) return true
+  if (Object.values(game.scenario?.foundCards ?? {}).some((cards) => cards.length > 0)) return true
+  if (Object.values(game.foundCards ?? {}).some((cards) => cards.length > 0)) return true
+  return false
+}
+
+function hasNonPendingFocusedCards(game: Game, playerId: string): boolean {
+  if (!game.focusedCards || game.focusedCards.length === 0) return false
+  if (hasSearchedCards(game, playerId)) return false
+  const drawnIds = new Set(pendingDraws(game, playerId).map(({ card }) => toCardContents(card).id))
+  return game.focusedCards.some((card) => !drawnIds.has(toCardContents(card).id))
+}
+
+function hasCollectionWrapper(rawQuestion: unknown): boolean {
+  let q = rawQuestion as { tag?: string; label?: string; question?: unknown } | null | undefined
+  let depth = 0
+  while (q && typeof q === 'object' && depth < 10) {
+    if (q.tag === 'ChooseFromCollection' || q.label === '$questionFilter.collectionTitle') return true
+    q = q.question as typeof q
+    depth++
+  }
+  return false
+}
+
+/**
+ * Single source of truth shared between GenericChoiceModal.vue, ChoiceModal.vue,
+ * and TargetPromptBar.vue so generic choice prompts are rendered by exactly one
+ * surface while specialized legacy modals (story spotlight, deck search, focused
+ * cards, chaos bag token choice, collection search, put-back-in-any-order,
+ * structured pickers, >10 card choice picker, ghost abilities) remain untouched.
+ */
+export function isGenericChoiceModalQuestion(
+  game: Game,
+  playerId: string,
+  existingHub?: ActionHubViewModel,
+): boolean {
+  const rawQuestion = game.question?.[playerId]
+  if (!rawQuestion) return false
+  const hub = existingHub ?? interpretGameChoices(game, playerId)
+  if (hub.activeFocusSurface !== 'genericChoice') return false
+  if (!hub.envelope) return false
+  if (hub.focusChoices.length === 0 && hub.fallbackChoices.length === 0) return false
+
+  // Defer to specialized dedicated / legacy modals
+  if (game.skillTest !== null) return false
+  if (hub.damageAssignment !== null) return false
+  if (hub.envelope.isDedicatedScreen || hub.envelope.isStructuredPicker) return false
+  if (
+    hub.envelope.leafTag === QuestionType.READ ||
+    hub.envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD
+  ) {
+    return false
+  }
+  if (isCollectionSearch(game, playerId)) return false
+  if (hasCollectionWrapper(rawQuestion)) return false
+  if (findStoryCardRead(game, playerId) || findStoryCardChoiceRead(game, playerId)) return false
+  if (putBackInAnyOrderPicks(game, playerId) !== null) return false
+  if (hasSearchedCards(game, playerId)) return false
+  if (hasNonPendingFocusedCards(game, playerId)) return false
+  if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
+  if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
+
+  let cardLabelCount = 0
+  for (const item of hub.focusChoices) {
+    const msg = item.message
+    if (msg.tag === MessageType.TOKEN_GROUP_CHOICE || msg.tag === MessageType.CARD_PILE) {
+      return false
+    }
+    if (msg.tag === MessageType.ABILITY_LABEL && abilityNeedsGhostModal(game, msg)) {
+      return false
+    }
+    if (msg.tag === MessageType.CARD_LABEL) {
+      if (msg.flippable) return false
+      cardLabelCount++
+      if (cardLabelCount > 10) return false
+    }
+  }
+
+  return true
+}
+
+/**
+ * Returns true when TargetPromptBar already owns an investigator-only target prompt
+ * without any focused/searched cards or chaos tokens, so ChoiceModal does not open a
+ * redundant portrait modal on top of TargetPromptBar.
+ */
+export function isTargetPromptHandledByHud(
+  game: Game,
+  playerId: string,
+  existingHub?: ActionHubViewModel,
+): boolean {
+  const rawQuestion = game.question?.[playerId]
+  if (!rawQuestion) return false
+  const hub = existingHub ?? interpretGameChoices(game, playerId)
+  if (hub.activeFocusSurface !== 'targetPrompt') return false
+  if (hub.targetChoices.length === 0) return false
+  if (game.skillTest !== null) return false
+  if (hub.damageAssignment !== null) return false
+  if (hub.envelope?.isDedicatedScreen || hub.envelope?.isStructuredPicker) return false
+  if (hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId)) return false
+  if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
+  if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
+  return true
 }

@@ -9,7 +9,10 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import type { InterpretedChoice } from '@/arkham/interpreter'
+import {
+  isGenericChoiceModalQuestion,
+  type InterpretedChoice,
+} from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -49,6 +52,7 @@ const doneChoice = computed(() => {
 
 const visible = computed(() => {
   if (isMoveFocusMode.value) return true
+  if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) return false
   if (hub.value.fallbackChoices.length > 0) return true
   if (hub.value.activeFocusSurface === 'targetPrompt' && hub.value.targetChoices.length > 0) return true
   return false

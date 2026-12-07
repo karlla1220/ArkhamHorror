@@ -336,7 +336,12 @@ function makeRichGame(overrides = {}) {
       cardsUnderActDeck: [],
       cardsNextToActDeck: [],
       chaosBag: {
-        chaosTokens: [{ id: 'tok-1', face: 'Zero', cancelled: false, ignored: false }],
+        chaosTokens: [
+          { id: 'tok-1', face: 'Zero', cancelled: false, ignored: false },
+          { id: 'tok-2', face: 'Skull', cancelled: false, ignored: false },
+          { id: 'tok-3', face: 'Skull', cancelled: false, ignored: false },
+          { id: 'tok-4', face: 'Cultist', cancelled: false, ignored: false },
+        ],
       },
     },
   }
@@ -384,6 +389,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { iconPlaceholderPattern },
       { default: SkillTestFocusModal },
       { default: DamageSoakModal },
+      { default: GenericChoiceModal },
       { default: ActionCommandDock },
       { default: ActionPickerModal },
       { default: PhaseAndReactionDock },
@@ -400,6 +406,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/icons.ts'),
       server.ssrLoadModule('/src/arkham/components/SkillTestFocusModal.vue'),
       server.ssrLoadModule('/src/arkham/components/DamageSoakModal.vue'),
+      server.ssrLoadModule('/src/arkham/components/GenericChoiceModal.vue'),
       server.ssrLoadModule('/src/arkham/components/ActionCommandDock.vue'),
       server.ssrLoadModule('/src/arkham/components/ActionPickerModal.vue'),
       server.ssrLoadModule('/src/arkham/components/PhaseAndReactionDock.vue'),
@@ -458,6 +465,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               h(FocusSurfaceBoundary, { name: 'DamageSoakModal', resetKey: game.scenarioSteps }, () =>
                 h(DamageSoakModal, { game, playerId }),
               ),
+              h(FocusSurfaceBoundary, { name: 'GenericChoiceModal', resetKey: game.scenarioSteps }, () =>
+                h(GenericChoiceModal, { game, playerId }),
+              ),
               h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
                 h(TargetPromptBar, { game, playerId }),
               ),
@@ -494,6 +504,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         { code: '01089', name: '배짱', text: '' },
         { code: '01105', name: '이게 무슨 일이지?!', text: '' },
         { code: '01108', name: '갇혀버렸다', text: '' },
+        {
+          code: '01104',
+          name: '회합',
+          text: '쉬움 / 보통\n[skull]: -X. X 는 당신이 위치한 장소에 있는 [[구울]] 적의 수입니다.\n[cultist]: -1. 실패하면, 공포를 1 받습니다.',
+          back_text: '어려움 / 전문가\n[skull]: -2.\n[cultist]: 다른 혼돈 토큰을 하나 더 공개합니다.',
+        },
       ]
       dbCardsStore.dbCards = stubCards
       dbCardsStore.dbCardsIndex = new Map(stubCards.map((c) => [c.code, c]))
@@ -501,6 +517,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       dbCardsStore.lang = 'ko'
       app.component('font-awesome-icon', defineComponent({ render: () => h('span') }))
       const koBase = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/base.json'), 'utf8')))
+      const koGameBoardBase = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/base.json'), 'utf8')))
+      const koGameBar = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/game_bar.json'), 'utf8')))
+      const koLog = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/log.json'), 'utf8')))
       const koHud = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/hud.json'), 'utf8')))
       const koInvestigator = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/investigator.json'), 'utf8')))
       const koPhases = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/phases.json'), 'utf8')))
@@ -515,6 +534,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           messages: {
             ko: {
               ...koBase,
+              ...koGameBoardBase,
+              gameBar: koGameBar,
+              log: koLog,
               investigator: koInvestigator,
               phase: koPhases,
               hud: koHud,
@@ -576,6 +598,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         combined.includes('surface-error-fallback'),
         false,
         `FocusSurfaceBoundary caught a render error:\n${combined}`,
+      )
+      const rawI18nKeyMatch = combined.match(/\b(?:hud|label|gameUi|investigator|scenario|slot|token|log)\.[A-Za-z0-9_.]+/)
+      assert.equal(
+        rawI18nKeyMatch,
+        null,
+        `Rendered HTML leaked raw untranslated i18n key: ${rawI18nKeyMatch?.[0]}`,
       )
       return { html, teleportHtml, combined }
     }
@@ -987,6 +1015,62 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(
         html.includes('로랜드의 38구경 특제 권총 — 공격할 대상을 선택하세요'),
         'TargetPromptBar must keep remembered weapon name even when game.inAction is false',
+      )
+    })
+
+    await t.test('Phase 3-3A: GenericChoiceModal renders Label/Skill/Card/Done prompts without TargetPromptBar overlap', async () => {
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'QuestionLabel',
+            label: '방의 문을 여시겠습니까?',
+            cards: ['c01006'],
+            question: {
+              tag: 'ChooseOne',
+              choices: [
+                { tag: 'Label', label: '문을 연다' },
+                { tag: 'SkillLabel', skillType: 'SkillCombat' },
+                { tag: 'CardLabel', cardCode: 'c01089', flippable: false },
+                { tag: 'Done', label: '취소' },
+              ],
+            },
+          },
+        },
+      })
+
+      const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(teleportHtml.includes('gc-backdrop'), 'GenericChoiceModal should teleport to body')
+      assert.ok(teleportHtml.includes('방의 문을 여시겠습니까?'), 'GenericChoiceModal should render QuestionLabel prompt')
+      assert.ok(teleportHtml.includes('문을 연다'), 'GenericChoiceModal should render Label button')
+      assert.ok(teleportHtml.includes('iconSkillCombat'), 'GenericChoiceModal should render SkillLabel icon')
+      assert.ok(teleportHtml.includes('배짱'), 'GenericChoiceModal should render CardLabel tile')
+      assert.ok(teleportHtml.includes('gc-footer'), 'GenericChoiceModal should render Done in div.gc-footer')
+      assert.equal(teleportHtml.includes('<footer'), false, 'GenericChoiceModal must never emit <footer>')
+      assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must hide while GenericChoiceModal owns focus')
+    })
+
+    await t.test('Always-accessible chaos symbol reference renders in ScenarioTopBar and SkillTestFocusModal before token draw', async () => {
+      const game = makeRichGame({
+        skillTest: makeSkillTest({
+          investigator: 'inv-1',
+          step: 'CommitCardsFromHandToSkillTestStep',
+          revealedChaosTokens: [],
+          resolvedChaosTokens: [],
+        }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [{ tag: 'StartSkillTestButton', investigatorId: 'inv-1' }],
+          },
+        },
+      })
+
+      const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(html.includes('stb-symbol-strip'), 'ScenarioTopBar should render always-visible symbol token chips')
+      assert.ok(html.includes('×2'), 'ScenarioTopBar symbol strip should show Skull count ×2')
+      assert.ok(
+        teleportHtml.includes('st-token-effects') && teleportHtml.includes('당신이 위치한 장소에 있는'),
+        'SkillTestFocusModal should display scenario symbol token effects BEFORE drawing any token',
       )
     })
   } finally {

@@ -10,13 +10,21 @@ import { fullName } from '@/arkham/types/Name'
 import { asCardCode } from '@/arkham/types/Card'
 import { useCardStore } from '@/stores/cards'
 import { scenarioTokenBagsFor, useDebug } from '@/arkham/debug'
+import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
 import TokenBagDebug from '@/arkham/components/debug/TokenBag.vue'
+import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{ game: Game }>()
 const emit = defineEmits<{ close: [] }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const cards = useCardStore()
+const dbCards = useDbCardStore()
 const debug = useDebug()
+const symbolTokenReference = computed(() =>
+  buildScenarioSymbolTokenReference(props.game, props.game.scenario, dbCards, t, te).filter(
+    (entry) => entry.effectHtml || entry.liveEffects.length > 0,
+  ),
+)
 const selected = ref('chaos')
 const bags = computed(() => [
   ...(props.game.scenario ? scenarioTokenBagsFor(props.game.scenario).map(entry => ({
@@ -62,6 +70,23 @@ watch(() => props.game.id, () => { selected.value = 'chaos' })
           :src="chaosTokenImage(token.face)" :alt="token.face" :title="token.face" />
       </div>
       <slot v-else />
+      <section
+        v-if="!active && symbolTokenReference.length > 0"
+        class="bag-symbol-reference"
+      >
+        <h3>{{ t('hud.skillTest.symbolEffectsHeader') }}</h3>
+        <div
+          v-for="sym in symbolTokenReference"
+          :key="sym.face"
+          class="bag-symbol-row"
+        >
+          <div class="bag-symbol-row__head">
+            <img :src="sym.image" :alt="sym.face" class="bag-symbol-row__img" />
+            <span v-if="sym.count > 0" class="bag-symbol-row__count">×{{ sym.count }}</span>
+          </div>
+          <div class="bag-symbol-row__text" v-html="sym.effectHtml" />
+        </div>
+      </section>
       <section v-if="active && debug.active" :key="active.id" class="bag-debug">
         <h3>{{ $t('debugUi.debugBagControls') }}</h3>
         <TokenBagDebug :game-id="game.id" :bag="active.bag" :bag-key="active.bagKey" :story-id="active.storyId" />
@@ -79,6 +104,13 @@ watch(() => props.game.id, () => { selected.value = 'chaos' })
 .custom-bag { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 5px; padding: 10px; min-height: 70px; background: rgba(0, 0, 0, .5); }
 .bag-token { width: 50px; height: 50px; margin-bottom: 10px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 50%; box-shadow: 0 4px 4px rgba(0, 0, 0, .5); transition: transform .2s; }
 .bag-token:hover { transform: scale(1.2); }
+.bag-symbol-reference { padding: 10px 12px; background: rgba(12, 16, 24, 0.92); border-top: 1px solid rgba(196, 169, 118, 0.32); display: flex; flex-direction: column; gap: 6px; }
+.bag-symbol-reference h3 { margin: 0 0 2px; font-size: 0.76rem; font-weight: 700; color: #f3d999; }
+.bag-symbol-row { display: flex; align-items: flex-start; gap: 8px; font-size: 0.78rem; line-height: 1.4; color: #ece2cc; }
+.bag-symbol-row__head { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; min-width: 44px; }
+.bag-symbol-row__img { width: 22px; height: 22px; display: block; }
+.bag-symbol-row__count { font-size: 0.7rem; font-weight: 700; color: rgba(243, 234, 214, 0.8); }
+.bag-symbol-row__text { flex: 1; min-width: 0; }
 .close-button { display: block; width: 100%; min-height: 44px; padding: 12px 20px; margin: 0; border: 0; border-top: 1px solid var(--box-border); border-radius: 0; background: var(--button); color: var(--text); font: inherit; font-size: .85rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; transition: background .15s; }
 .close-button:hover { background: var(--button-highlight); }
 .close-button:focus-visible { outline: 2px solid var(--spooky-green); outline-offset: -3px; }

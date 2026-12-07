@@ -179,3 +179,16 @@
   2. **무기 대상 선택 제목 출처 유지**: `TargetPromptBar.vue` 및 `useActionHub.ts`의 조건을 `game.inAction` 대신 `hub.windowKind !== 'action'` 기준으로 전환하고 `Scenario.vue`의 `choose`에서도 출처를 기억하도록 보강. → 7차 실측: `.38` 클릭 후 `ChooseOne[FightLabel]`에서 `"로랜드의 38구경 특제 권총 — 공격할 대상을 선택하세요"` 정상 표시.
   3. **P3 조우 버림 창 제목**: `hud.scenarioBar.encounterDiscardPile` (`"조우 버림 더미"`) 적용. → 7차 실측 통과.
 - **최종 자동 검증**: `node --test tests/actionHubInterpreter.test.mjs tests/hudComponentsSmoke.test.mjs` **25/25 통과**, `npm run tc` **0 에러**, `npx vite build` **성공**.
+
+---
+
+## 10. 8차·9차 실화면 검증 결과 (`GenericChoiceModal` + 상시 혼돈 토큰 참조)
+
+> 8차 검증(`y01~y05.png`) → P1 `label.skill.*` 키 누출 및 P3 2건 수정 → 9차 검증(`z01~z03.png`) **전원 통과**, CDP `Runtime.exceptionThrown` **0건**.
+
+- **구현 완료**:
+  - `GenericChoiceModal.vue` 신설 및 `isGenericChoiceModalQuestion` / `isTargetPromptHandledByHud` 단일 판별자로 `ChoiceModal.vue`·`TargetPromptBar.vue`와 완전 상호배타 연결.
+  - `chaosTokenReference.ts` (`buildScenarioSymbolTokenReference`, `parseScenarioReferenceLines`) 신설: `ScenarioTopBar` 상시 심볼 칩 + 호버 효과 툴팁, `ChaosBagWindow` 전체 시나리오 토큰 효과 목록, `SkillTestFocusModal` 투입 단계 사전 심볼 효과 표시 + 공개 토큰 강조 + 테스트 중 총 개수 유지.
+  - `SkillTestFocusModal.vue`·`InvestigatorHudDock.vue`·`GenericChoiceModal.vue`의 능력치 키를 기존 공식 `log.icon.{willpower|intellect|combat|agility}`로 통일, `hudComponentsSmoke.test.mjs` 전 테스트에 미번역 점(`.`) 키 누출 차단 가드 추가.
+  - 비주얼 개선 피드백은 `docs/ui-reference/VISUAL_POLISH_BACKLOG.md`에 정리하여 로직 완료 후 일괄 반영 예정.
+- **최종 자동 검증**: `node --test tests/actionHubInterpreter.test.mjs tests/hudComponentsSmoke.test.mjs` **29/29 통과**, `npm run tc` **0 에러**, `npx vite build` **성공**.

@@ -90,6 +90,14 @@
     "addDamage": "피해",
     "addHorror": "공포"
   },
+  "genericChoice": {
+    "ariaLabel": "선택 창",
+    "defaultTitle": "선택하세요",
+    "selectCount": "{count}개 선택",
+    "minimize": "최소화 (보드 보기)",
+    "expand": "펼치기",
+    "fallbackBadge": "기타 선택지"
+  },
   "skillTest": {
     "supportTitle": "동료 테스트 지원",
     "testTitle": "{skills} 테스트",
@@ -109,7 +117,8 @@
     "minimize": "최소화 (보드 보기)",
     "expand": "펼치기",
     "showOdds": "혼돈 주머니 확률 보기",
-    "showSteps": "세부 단계 보기"
+    "showSteps": "세부 단계 보기",
+    "symbolEffectsHeader": "시나리오 혼돈 토큰 효과"
   },
   "investigatorHud": {
     "ariaLabel": "조사자 상태 HUD",
