@@ -74,7 +74,7 @@ const bloodCount = computed(
 
 // Agendas
 function agendaArtId(agenda: Agenda): string {
-  if (agenda.flipped) {
+  if (agenda.flipped || agenda.sequence.side.toLowerCase() === 'b') {
     if (['c03276a', 'c03279a'].includes(agenda.id)) {
       return cardArt(agenda.id, 'b')
     }
@@ -84,7 +84,7 @@ function agendaArtId(agenda: Agenda): string {
 }
 
 function agendaImageUrl(agenda: Agenda): string {
-  if (agenda.flipped) {
+  if (agenda.flipped || agenda.sequence.side.toLowerCase() === 'b') {
     if (['c03276a', 'c03279a'].includes(agenda.id)) {
       return cardImage(agenda.id, 'b')
     }

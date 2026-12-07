@@ -125,6 +125,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     parseScenarioReferenceLines,
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+  const { resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
+    await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
 
   await t.test('classifies a full action window without losing a single choice', () => {
     const choices = [
@@ -808,5 +810,45 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       () => false,
     )
     assert.ok(hardEntries[2].effectHtml?.includes('-4'))
+  })
+
+  await t.test('resolveEntityOverlayImageId and ThumbnailUrl respect flipped Agenda/Act/Enemy/Story/Location faces', () => {
+    setActivePinia(createPinia())
+    const game = makeBaseGame({
+      agendas: {
+        'c10181': {
+          id: 'c10181',
+          deckId: 1,
+          doom: 0,
+          flipped: true,
+          sequence: { step: 1, side: 'B' },
+          tokens: {},
+          treacheries: [],
+          modifiers: [],
+          printedDoomThreshold: 6,
+          modifiedDoomThreshold: 6,
+        },
+      },
+      acts: {
+        'c01108': {
+          id: 'c01108',
+          deckId: 1,
+          sequence: { number: 1, side: 'B' },
+          tokens: {},
+          treacheries: [],
+          cardsUnderneath: [],
+          breaches: null,
+          keys: [],
+          modifiers: [],
+        },
+      },
+    })
+
+    const agendaRef = { kind: 'agenda', id: 'c10181', cardCode: 'c10181' }
+    assert.equal(resolveEntityOverlayImageId(game, agendaRef), '10181b')
+    assert.ok(resolveEntityThumbnailUrl(game, agendaRef)?.includes('10181b'))
+
+    const actRef = { kind: 'act', id: 'c01108', cardCode: 'c01108' }
+    assert.equal(resolveEntityOverlayImageId(game, actRef), '01108b')
   })
 })

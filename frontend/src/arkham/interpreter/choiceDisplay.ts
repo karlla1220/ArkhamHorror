@@ -93,6 +93,62 @@ export function resolveEntityDisplayName(
   return ref.id
 }
 
+function resolveEntityArtId(
+  game: Game,
+  ref: EntityRef | null | undefined,
+): string | null {
+  if (!ref?.cardCode) return null
+  if (ref.kind === 'location') {
+    const loc = game.locations?.[ref.id]
+    return cardArt(ref.cardCode, loc?.revealed === false ? 'b' : '')
+  }
+  if (ref.kind === 'agenda') {
+    const agenda = game.agendas?.[ref.id]
+    if (agenda && (agenda.flipped || agenda.sequence?.side?.toLowerCase() === 'b')) {
+      if (['c03276a', 'c03279a'].includes(agenda.id)) {
+        return cardArt(agenda.id, 'b')
+      }
+      return cardArt(agenda.id.replace(/a$/, ''), 'b')
+    }
+    return cardArt(ref.cardCode)
+  }
+  if (ref.kind === 'act') {
+    const act = game.acts?.[ref.id]
+    if (act) {
+      const side = act.sequence.side.toLowerCase().replace('a', '')
+      const sidePart = act.id.endsWith(side) ? '' : side
+      let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
+      if (sidePart === 'd') newId = newId.replace(/c$/, '')
+      if (sidePart === 'f') newId = newId.replace(/e$/, '')
+      if (sidePart === 'h') newId = newId.replace(/g$/, '')
+      return cardArt(`${newId}${sidePart}`)
+    }
+    return cardArt(ref.cardCode)
+  }
+  if (ref.kind === 'story') {
+    const story = game.stories?.[ref.id]
+    if (story?.flipped) {
+      return story.flippedArt ? cardArt(story.flippedArt) : cardArt(ref.cardCode.replace(/a$/, ''), 'b')
+    }
+    return cardArt(ref.cardCode)
+  }
+  if (ref.kind === 'enemy') {
+    const enemy = game.enemies?.[ref.id]
+    if (enemy?.flipped) {
+      return cardArt(ref.cardCode.replace(/a$/, ''), 'b')
+    }
+    return cardArt(ref.cardCode)
+  }
+  if (ref.kind === 'asset') {
+    const asset = game.assets?.[ref.id]
+    if (asset?.flipped) {
+      return cardArt(ref.cardCode.replace(/a$/, ''), 'b')
+    }
+    return cardArt(ref.cardCode)
+  }
+  return cardArt(ref.cardCode)
+}
+
 export function resolveEntityThumbnailUrl(
   game: Game,
   ref: EntityRef | null | undefined,
@@ -103,26 +159,15 @@ export function resolveEntityThumbnailUrl(
     const code = normalizeCardCode(inv?.cardCode ?? ref.cardCode)
     if (code) return imgsrc(`portraits/${code}.jpg`)
   }
-  if (ref.cardCode) {
-    if (ref.kind === 'location') {
-      const loc = game.locations?.[ref.id]
-      return cardImage(ref.cardCode, loc?.revealed === false ? 'b' : '')
-    }
-    return cardImage(ref.cardCode)
-  }
-  return null
+  const artId = resolveEntityArtId(game, ref)
+  return artId ? cardImage(artId) : null
 }
 
 export function resolveEntityOverlayImageId(
   game: Game,
   ref: EntityRef | null | undefined,
 ): string | undefined {
-  if (!ref?.cardCode) return undefined
-  if (ref.kind === 'location') {
-    const loc = game.locations?.[ref.id]
-    return cardArt(ref.cardCode, loc?.revealed === false ? 'b' : '')
-  }
-  return cardArt(ref.cardCode)
+  return resolveEntityArtId(game, ref) ?? undefined
 }
 
 export function formatAbilityTooltipHtml(
