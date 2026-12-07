@@ -663,12 +663,12 @@ watchEffect(() => {
 
 .gc-card-pane {
   flex-shrink: 0;
-  width: 220px;
+  width: 224px;
   border-radius: 10px;
   overflow: hidden;
-  border: 2px solid rgba(196, 169, 118, 0.65);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
-  background: rgba(14, 18, 26, 0.94);
+  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  box-shadow: var(--gothic-frame-shadow, 0 18px 46px rgba(0, 0, 0, 0.78));
+  background: var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98));
 }
 
 .gc-card-pane__img {
@@ -685,11 +685,15 @@ watchEffect(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 18px 22px;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(24, 29, 40, 0.97), rgba(15, 19, 27, 0.98));
-  border: 1px solid rgba(196, 169, 118, 0.55);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+  background: linear-gradient(
+    180deg,
+    var(--gothic-obsidian-top, rgba(16, 20, 30, 0.96)),
+    var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98))
+  );
+  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  box-shadow: var(--gothic-frame-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
   color: #f4ebd6;
 }
 
@@ -699,7 +703,7 @@ watchEffect(() => {
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(196, 169, 118, 0.3);
+  border-bottom: 1.5px solid var(--gothic-brass-subtle, rgba(196, 169, 118, 0.34));
 }
 
 .gc-header__left {
@@ -711,9 +715,11 @@ watchEffect(() => {
 
 .gc-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-family: var(--gothic-serif, Georgia, serif);
+  font-size: 1.16rem;
   font-weight: 800;
-  color: #f7ebd0;
+  letter-spacing: 0.02em;
+  color: var(--gothic-gold-bright, #fff2cc);
 }
 
 .gc-count-badge {

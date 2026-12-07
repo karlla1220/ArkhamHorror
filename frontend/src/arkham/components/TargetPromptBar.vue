@@ -273,11 +273,15 @@ function cancelMoveMode() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(243, 217, 153, 0.72);
-  background: rgba(14, 18, 28, 0.94);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: 1.5px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.82));
+  background: linear-gradient(
+    180deg,
+    var(--gothic-obsidian-top, rgba(16, 20, 30, 0.96)),
+    var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98))
+  );
+  box-shadow: var(--gothic-frame-shadow, 0 14px 36px rgba(0, 0, 0, 0.78));
   backdrop-filter: blur(8px);
 }
 
@@ -289,9 +293,11 @@ function cancelMoveMode() {
 }
 
 .target-prompt-bar__title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #f6e7c4;
+  font-family: var(--gothic-serif, Georgia, serif);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  color: var(--gothic-gold-bright, #fff2cc);
 }
 
 .target-prompt-bar__badge {

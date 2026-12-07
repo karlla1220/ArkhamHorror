@@ -189,17 +189,17 @@
 ### Phase 2: 중앙 포커스 스테이지 (Skill Test / Damage Soak / Card Reveal)
 - [x] `SkillTestFocusModal.vue` 구현 (기존 `SkillTest.vue` 대체, 2단 카드+양피지, 모달 내 손패 커밋, 동료 지원 전환, 성공/실패 스탬프, 보드 엿보기 최소화)
 - [x] `DamageSoakModal.vue` 구현 (적 공격/음모 피해·공포 할당 전용 모달)
-- [ ] `CardRevealFocusModal.vue` 고도화 (적 스폰 / 장소 공개 / 조우 카드 공개)
+- [x] `CardRevealFocusModal.vue` 고도화 (적 스폰 / 장소 공개 / 조우 카드 공개 2단 양피지 포커스 + 보드 엿보기 최소화)
 
 ### Phase 3: 전체 테이블 HUD 리레이아웃 (Digital Edition 완성)
-- [ ] 상단 `ScenarioTopBar.vue` (Act/Agenda 콤팩트 필)
-- [ ] 좌측 `InvestigatorHudDock.vue` (포트레이트 + 장비 슬롯 미니 그리드 + 스탯/행동 바)
-- [ ] 하단 `HandFan.vue` + 위협영역 미니 카드 + 우하단 혼돈 주머니/덱 도크
-- [ ] 기존 `PlayerTabs.vue` / `Player.vue` 거대 하단 영역 정리 및 시나리오 특수 기믹(`CthulhuBoard`, `ConcealedCard`, `ScenarioDeck`, `VictoryDisplay`, `Debug` 도구 등) 호환 검증
+- [x] 상단 `ScenarioTopBar.vue` (Act/Agenda 콤팩트 필 + 시나리오 덱/타로 맵 우하단 트레이)
+- [x] 좌측 `InvestigatorHudDock.vue` (포트레이트 + 2열 장비/빈슬롯 칩/자산 그리드 + 1열 풀블리드 위협·부착물·특수 효과 + 스탯/행동 바)
+- [x] 하단 `HandFan` (`Player.vue`) + 우하단 4슬롯 덱/버림/조우/혼돈 주머니 독 (`BottomDeckDock.vue`)
+- [x] 기존 `Player.vue` 데스크톱 거대 `.in-play` 영역 제거 및 시나리오 특수 기믹(`CthulhuBoard`, `ConcealedCard`, `DreamZone`, `ScenarioDeck`, `VictoryDisplay`, `Debug` 도구 등) 호환 검증
 
 ### Phase 4: 시각적 폴리싱 & 한국어 UX 다듬기
-- [ ] 아컴 다크 코스믹 테마, 양피지 패널, 황동 테두리, 방향성 연결선 스타일 정돈
-- [ ] `windowType.tag` 및 액션/트리거 라벨 한국어(`ko`) 번역 정교화
+- [x] 아컴 다크 코스믹 테마, 양피지 패널, 황동 테두리, 공통 `--gothic-*` 디자인 토큰 정돈
+- [x] `windowType.tag` 및 액션/트리거/전수 프롬프트(`resolvePromptHeader`)·ST.7 동시 결과 순서 한국어(`ko`) 번역 정교화
 - [ ] (선택) 슬롯 탭 기반 덱 빌더 UI 개선 (`screenshot_03.jpg` 참고)
 
 ---

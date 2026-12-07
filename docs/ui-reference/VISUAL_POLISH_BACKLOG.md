@@ -16,5 +16,6 @@
 - [x] 중앙 부채꼴 손패(`Player.vue` `.hand-fan` + `HandCard.vue` 금색 발광·호버 부상·콤팩트 손패 수 알약) 구현.
 - [x] 우하단 4슬롯 고딕 트레이(`BottomDeckDock.vue` + `Draw.vue` 빈 버림 슬롯 프레임): `[조사자 덱][조사자 버림] | [조우 덱][조우 버림]` + 상단 혼돈 주머니 메달리온·심볼 칩·승점 알약 배치 완료.
 
-## 4. 공통 고딕 프레임·타이포·여백
-- 좌측 HUD, 상단 바, 모달 프레임(`ActionPickerModal`, `GenericChoiceModal`, `SkillTestFocusModal`, `DamageSoakModal`)의 금테/양피지/어두운 보드 톤앤매너를 공식 스크린샷 기준으로 통일.
+## 4. 공통 고딕 프레임·타이포·여백 (완료)
+- [x] `frontend/src/styles/tokens.css`에 공통 `--gothic-*` 디자인 토큰(`--gothic-serif`, `--gothic-obsidian-*`, `--gothic-brass-*`, `--gothic-parchment-*`, `--gothic-frame-shadow`, `--gothic-btn-*`) 정의.
+- [x] `CardRevealFocusModal`, `GenericChoiceModal`, `ActionPickerModal`, `SkillTestFocusModal`, `DamageSoakModal`, `DrawSpotlight`, `TargetPromptBar`, `ActionCommandDock`, `ChaosBagWindow`의 이중 브래스 테두리·양피지 헤더·세리프 타이포·버튼 톤앤매너 통일 완료.

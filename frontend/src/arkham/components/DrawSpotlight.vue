@@ -315,18 +315,31 @@ onMounted(() => {
 
 .spotlight__ok {
   width: 100%;
-  border: 0;
-  padding: 10px;
+  border: 1.5px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  border-radius: 6px;
+  padding: 10px 18px;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-family: var(--gothic-serif, Georgia, serif);
   /* A caller that is not a card draw -- a story card read -- overrides this to
      sit with its own glow instead of the draw's amber. */
-  background-color: var(--story-button-color, oklch(38% 0.08 55));
-  font-weight: bold;
-  color: #eee;
+  background: var(--story-button-color, linear-gradient(180deg, #3b3120 0%, #241d12 100%));
+  font-weight: 800;
+  color: var(--gothic-gold-bright, #fff2cc);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(243, 217, 153, 0.16);
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
 .spotlight__ok:hover {
-  background-color: var(--story-button-hover-color, oklch(44% 0.1 58));
+  background: var(--story-button-hover-color, linear-gradient(180deg, #4f4129 0%, #312717 100%));
+  border-color: var(--gothic-gold, #f3d999);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.6),
+    0 0 12px rgba(243, 217, 153, 0.34);
+  transform: translateY(-1px);
 }
 
 @keyframes spotlight-in {

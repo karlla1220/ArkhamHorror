@@ -492,33 +492,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   display: flex;
   flex-direction: column;
   border-radius: 10px;
-  border: 2px solid rgba(196, 169, 118, 0.75);
-  background: linear-gradient(160deg, #ece3cf 0%, #dcd0b6 55%, #cec0a2 100%);
-  color: #1f1a14;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  background: var(--gothic-parchment-bg, linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%));
+  color: var(--gothic-parchment-ink, #1e1811);
+  box-shadow: var(--gothic-parchment-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
   overflow: hidden;
 }
 
 .parchment-header {
   position: relative;
-  padding: 14px 40px 12px 18px;
-  border-bottom: 2px solid rgba(46, 36, 24, 0.35);
-  background: linear-gradient(180deg, rgba(255, 252, 242, 0.55), rgba(198, 182, 150, 0.25));
+  padding: 14px 42px 12px 20px;
+  border-bottom: 2px solid var(--gothic-parchment-rule, rgba(46, 36, 24, 0.4));
+  background: var(--gothic-parchment-header, linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24)));
+  box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
   text-align: center;
 }
 
 .parchment-title {
   margin: 0;
-  font-family: Georgia, serif;
-  font-size: 1.18rem;
-  font-weight: 700;
-  color: #1b1610;
+  font-family: var(--gothic-serif, Georgia, serif);
+  font-size: 1.24rem;
+  font-weight: 800;
+  color: #19130c;
 }
 
 .parchment-subtitle {
   margin: 4px 0 0;
   font-size: 0.8rem;
-  color: #4a3f30;
+  color: var(--gothic-parchment-muted, #4c3e2b);
 }
 
 .parchment-close {
@@ -633,18 +634,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 }
 
 .cancel-btn {
-  padding: 6px 16px;
-  border-radius: 5px;
-  border: 1px solid rgba(46, 36, 24, 0.45);
-  background: rgba(36, 32, 26, 0.88);
-  color: #f3e8d2;
-  font-size: 0.82rem;
+  padding: 7px 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--gothic-brass, rgba(196, 169, 118, 0.72));
+  background: var(--gothic-btn-bg, linear-gradient(180deg, #32394a 0%, #1d222e 100%));
+  color: #f7ebd0;
+  font-family: var(--gothic-serif, Georgia, serif);
+  font-size: 0.86rem;
   font-weight: 700;
+  letter-spacing: 0.03em;
   cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
 }
 
 .cancel-btn:hover {
-  background: #1d1914;
+  border-color: var(--gothic-gold, #f3d999);
+  background: var(--gothic-btn-hover, linear-gradient(180deg, #3e475c 0%, #262c3b 100%));
+  box-shadow: 0 0 10px rgba(243, 217, 153, 0.28);
 }
 
 @media (max-width: 720px) {
