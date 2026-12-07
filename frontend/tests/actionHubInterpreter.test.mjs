@@ -1,0 +1,662 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import { createServer } from 'vite'
+
+const PLAYER_1 = 'player-1'
+const PLAYER_2 = 'player-2'
+
+function makeBaseGame(overrides = {}) {
+  return {
+    id: 'game-1',
+    name: 'Test Game',
+    phase: 'InvestigationPhase',
+    phaseStep: { tag: 'InvestigationPhaseStep', contents: 'InvestigatorTakesActionStep' },
+    scenarioSteps: 10,
+    activeInvestigatorId: 'inv-1',
+    activePlayerId: PLAYER_1,
+    leadInvestigatorId: 'inv-1',
+    playerOrder: ['inv-1', 'inv-2'],
+    playerCount: 2,
+    inSetup: false,
+    inAction: false,
+    investigators: {
+      'inv-1': {
+        id: 'inv-1',
+        playerId: PLAYER_1,
+        cardId: 'card-inv-1',
+        cardCode: 'c01001',
+        location: 'loc-1',
+        hand: [
+          { tag: 'PlayerCard', contents: { id: 'hand-card-1', cardCode: 'c01020' } },
+          { tag: 'PlayerCard', contents: { id: 'hand-card-2', cardCode: 'c01088' } },
+        ],
+      },
+      'inv-2': {
+        id: 'inv-2',
+        playerId: PLAYER_2,
+        cardId: 'card-inv-2',
+        cardCode: 'c01002',
+        location: 'loc-1',
+        hand: [
+          { tag: 'PlayerCard', contents: { id: 'hand-card-3', cardCode: 'c01039' } },
+        ],
+      },
+    },
+    otherInvestigators: {},
+    locations: {
+      'loc-1': { id: 'loc-1', cardId: 'card-loc-1', cardCode: 'c01111', enemies: ['enemy-unengaged'] },
+      'loc-2': { id: 'loc-2', cardId: 'card-loc-2', cardCode: 'c01112', enemies: [] },
+    },
+    enemies: {
+      'enemy-unengaged': {
+        id: 'enemy-unengaged',
+        cardId: 'card-enemy-1',
+        cardCode: 'c01159',
+        placement: { tag: 'AtLocation', contents: 'loc-1' },
+        engagedInvestigators: [],
+      },
+      'enemy-on-teammate': {
+        id: 'enemy-on-teammate',
+        cardId: 'card-enemy-2',
+        cardCode: 'c01160',
+        placement: { tag: 'InThreatArea', contents: 'inv-2' },
+        engagedInvestigators: ['inv-2'],
+      },
+    },
+    assets: {
+      'asset-bat': {
+        id: 'asset-bat',
+        cardId: 'card-asset-1',
+        cardCode: 'c01074',
+        controller: 'inv-1',
+        owner: 'inv-1',
+        placement: { tag: 'InPlayArea', contents: 'inv-1' },
+      },
+    },
+    events: {},
+    skills: {},
+    treacheries: {},
+    acts: {
+      'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108' },
+    },
+    agendas: {},
+    stories: {},
+    scarletKeys: {},
+    concealed: {},
+    cards: {},
+    focusedCards: [],
+    foundCards: {},
+    focusedChaosTokens: [],
+    skillTest: null,
+    skillTestResults: null,
+    activeCard: null,
+    scenario: { id: 'c01104' },
+    question: {},
+    ...overrides,
+  }
+}
+
+test('ActionHub backend protocol interpreter satisfies Choice Conservation Law across protocol variants', async (t) => {
+  const server = await createServer({
+    root: resolve('.'),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  })
+  t.after(() => server.close())
+
+  const { interpretGameChoices, unwrapQuestion } =
+    await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+
+  await t.test('classifies a full action window without losing a single choice', () => {
+    const choices = [
+      // 0: Draw
+      { tag: 'ComponentLabel', component: { tag: 'InvestigatorDeckComponent', investigatorId: 'inv-1' } },
+      // 1: Resource
+      { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'ResourceToken' } },
+      // 2: Move to loc-2
+      { tag: 'TargetLabel', target: { tag: 'LocationTarget', contents: 'loc-2' } },
+      // 3: Basic Investigate on loc-1
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [],
+        ability: {
+          type: { tag: 'ActionAbility', actions: { tag: 'SingleAction', contents: 'Investigate' }, skillTypes: null, cost: { tag: 'ActionCost', contents: 1 } },
+          source: { sourceTag: 'OtherSource', tag: 'LocationSource', contents: 'loc-1' },
+          cardCode: 'c01111',
+          tooltip: 'Investigate',
+          displayAs: null,
+          index: 101,
+          target: null,
+          basic: true,
+        },
+      },
+      // 4: Weapon Fight on asset-bat
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [],
+        ability: {
+          type: { tag: 'ActionAbility', actions: { tag: 'SingleAction', contents: 'Fight' }, skillTypes: null, cost: { tag: 'ActionCost', contents: 1 } },
+          source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' },
+          cardCode: 'c01074',
+          tooltip: 'Fight with Baseball Bat',
+          displayAs: null,
+          index: 1,
+          target: { tag: 'EnemyTarget', contents: 'enemy-on-teammate' },
+          basic: false,
+        },
+      },
+      // 5: Basic FightLabel on teammate-engaged enemy
+      { tag: 'FightLabel', enemyId: 'enemy-on-teammate' },
+      // 6: EngageLabel on teammate-engaged enemy
+      { tag: 'EngageLabel', enemyId: 'enemy-on-teammate' },
+      // 7: EvadeLabel on unengaged enemy
+      { tag: 'EvadeLabel', enemyId: 'enemy-unengaged' },
+      // 8: Play card in hand
+      { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-1' } },
+      // 9: Fast ability on asset
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [],
+        ability: {
+          type: { tag: 'FastAbility', cost: { tag: 'Free' } },
+          source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' },
+          cardCode: 'c01074',
+          tooltip: 'Fast trigger',
+          displayAs: null,
+          index: 2,
+          target: null,
+          basic: false,
+        },
+      },
+      // 10: Objective on Act
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [],
+        ability: {
+          type: { tag: 'Objective', abilityType: { tag: 'FastAbility', cost: { tag: 'Free' } } },
+          source: { sourceTag: 'OtherSource', tag: 'ActSource', contents: 'act-1' },
+          cardCode: 'c01108',
+          tooltip: 'Advance Act',
+          displayAs: null,
+          index: 1,
+          target: null,
+          basic: false,
+        },
+      },
+      // 11: Custom homebrew action ability
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [],
+        ability: {
+          type: { tag: 'ActionAbility', actions: { tag: 'SingleAction', contents: 'HomebrewRitual' }, skillTypes: null, cost: { tag: 'ActionCost', contents: 1 } },
+          source: { sourceTag: 'OtherSource', tag: 'ScenarioSource', contents: 'c01104' },
+          cardCode: null,
+          tooltip: 'Perform ritual',
+          displayAs: null,
+          index: 3,
+          target: null,
+          basic: false,
+        },
+      },
+      // 12: End turn
+      { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+    ]
+
+    const game = makeBaseGame({
+      question: {
+        [PLAYER_1]: { tag: 'ChooseOne', isPlayerWindow: true, choices },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.windowKind, 'action')
+    assert.equal(vm.focusMode, 'none')
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.conservation.interpretedCount, choices.length)
+    assert.deepEqual(vm.conservation.missingIndices, [])
+
+    assert.deepEqual(vm.actionDock.draw.map((c) => c.index), [0])
+    assert.deepEqual(vm.actionDock.resource.map((c) => c.index), [1])
+    assert.deepEqual(vm.actionDock.move.map((c) => c.index), [2])
+    assert.deepEqual(vm.actionDock.investigate.map((c) => c.index), [3])
+    assert.deepEqual(vm.actionDock.fight.map((c) => c.index), [4, 5])
+    assert.deepEqual(vm.actionDock.engage.map((c) => c.index), [6])
+    assert.deepEqual(vm.actionDock.evade.map((c) => c.index), [7])
+    assert.deepEqual(vm.actionDock.playCard.map((c) => c.index), [8])
+    assert.deepEqual(vm.handChoices.map((c) => c.index), [8])
+    assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [9])
+    assert.deepEqual(vm.reactionStack.objectives.map((c) => c.index), [10])
+    assert.deepEqual(vm.actionDock.cardAbility.map((c) => c.index), [11])
+    assert.equal(vm.actionDock.endTurn?.index, 12)
+
+    // Verify teammate-engaged enemy resolution preserves engagedInvestigatorIds & locationId
+    const engageChoice = vm.actionDock.engage[0]
+    assert.equal(engageChoice.targetRef?.kind, 'enemy')
+    assert.deepEqual(engageChoice.targetRef?.engagedInvestigatorIds, ['inv-2'])
+    assert.equal(engageChoice.targetRef?.locationId, 'loc-1')
+  })
+
+  await t.test('routes reaction windows, ghost forced abilities, fast hand events, and SkipTriggers to ReactionStack', () => {
+    const choices = [
+      // 0: Ghost forced ability (event left play, #5743)
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [{ windowType: { tag: 'EnemySpawns', contents: 'enemy-unengaged' } }],
+        ability: {
+          type: { tag: 'ForcedAbility' },
+          source: { sourceTag: 'OtherSource', tag: 'EventSource', contents: 'discarded-event-99' },
+          cardCode: 'c05123',
+          tooltip: 'Caught in the Crossfire',
+          displayAs: null,
+          index: 1,
+          target: null,
+          basic: false,
+        },
+      },
+      // 1: Reaction ability
+      {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [{ windowType: { tag: 'EnemySpawns', contents: 'enemy-unengaged' } }],
+        ability: {
+          type: { tag: 'ReactionAbility', cost: { tag: 'Free' } },
+          source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' },
+          cardCode: 'c01074',
+          tooltip: 'React to spawn',
+          displayAs: null,
+          index: 2,
+          target: null,
+          basic: false,
+        },
+      },
+      // 2: Fast event in hand during reaction window
+      { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-2' } },
+      // 3: Skip triggers
+      { tag: 'SkipTriggersButton', investigatorId: 'inv-1' },
+    ]
+
+    const game = makeBaseGame({
+      question: {
+        [PLAYER_1]: { tag: 'ChooseOne', isWindow: true, choices },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.windowKind, 'forced')
+    assert.equal(vm.conservation.conserved, true)
+    assert.deepEqual(vm.reactionStack.forced.map((c) => c.index), [0])
+    assert.equal(vm.reactionStack.forced[0].sourceRef?.isGhost, true)
+    assert.equal(vm.reactionStack.forced[0].sourceRef?.cardCode, 'c05123')
+    assert.deepEqual(vm.reactionStack.reactions.map((c) => c.index), [1])
+    assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [2])
+    assert.deepEqual(vm.handChoices.map((c) => c.index), [2])
+    assert.equal(vm.reactionStack.skipChoice?.index, 3)
+    assert.deepEqual(vm.reactionStack.windowTags, ['EnemySpawns'])
+  })
+
+  await t.test('exposes multi-investigator TargetLabel prompts as targetPrompt chips (#6085) and routes unknown targets to fallback', () => {
+    const choices = [
+      { tag: 'TargetLabel', target: { tag: 'InvestigatorTarget', contents: 'inv-1' } },
+      { tag: 'TargetLabel', target: { tag: 'InvestigatorTarget', contents: 'inv-2' } },
+      { tag: 'TargetLabel', target: { tag: 'BrandNewFutureTarget', contents: 'mystery-1' } },
+    ]
+    const game = makeBaseGame({
+      question: {
+        [PLAYER_1]: { tag: 'ChooseOne', choices },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.deepEqual(vm.targetChoices.map((c) => c.index), [0, 1])
+    assert.deepEqual(vm.fallbackChoices.map((c) => c.index), [2])
+    assert.equal(vm.fallbackChoices[0].isFallback, true)
+  })
+
+  await t.test('detects damage/horror assignment wrapped in QuestionWithSource + QuestionLabel', () => {
+    const game = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'QuestionWithSource',
+          source: { sourceTag: 'OtherSource', tag: 'EnemySource', contents: 'enemy-unengaged' },
+          tooltip: null,
+          question: {
+            tag: 'QuestionLabel',
+            label: 'Assign 2 damage and 1 horror',
+            cards: [],
+            question: {
+              tag: 'ChooseOne',
+              choices: [
+                { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'DamageToken' } },
+                { tag: 'ComponentLabel', component: { tag: 'AssetComponent', assetId: 'asset-bat', tokenType: 'DamageToken' } },
+                { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
+                { tag: 'Done', label: 'Confirm' },
+              ],
+            },
+          },
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.windowKind, 'damageAssignment')
+    assert.equal(vm.focusMode, 'damageAssignment')
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.promptSourceRef?.kind, 'enemy')
+    assert.equal(vm.promptSourceRef?.id, 'enemy-unengaged')
+    assert.equal(vm.damageAssignment?.damage, 2)
+    assert.equal(vm.damageAssignment?.horror, 1)
+    assert.deepEqual(vm.damageAssignment?.choices.map((c) => c.index), [0, 1, 2])
+    assert.equal(vm.damageAssignment?.doneChoice?.index, 3)
+  })
+
+  await t.test('interprets skill test commits, controls, and fast window triggers together', () => {
+    const game = makeBaseGame({
+      skillTest: {
+        id: 'st-1',
+        investigator: 'inv-1',
+        step: 'CommitCardsFromHandToSkillTestStep',
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+            {
+              tag: 'TargetLabel',
+              target: { tag: 'CardIdTarget', contents: 'hand-card-1' },
+              messages: [{ tag: 'SkillTestCommitCard' }],
+            },
+            {
+              tag: 'AbilityLabel',
+              investigatorId: 'inv-1',
+              windows: [],
+              ability: {
+                type: { tag: 'FastAbility', cost: { tag: 'Free' } },
+                source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' },
+                cardCode: 'c01074',
+                tooltip: 'Boost skill',
+                displayAs: null,
+                index: 5,
+                target: null,
+                basic: false,
+              },
+            },
+          ],
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.focusMode, 'skillTest')
+    assert.equal(vm.activeFocusSurface, 'skillTest')
+    assert.equal(vm.conservation.conserved, true)
+    assert.deepEqual(vm.skillTestControls.map((c) => c.index), [0])
+    assert.deepEqual(vm.skillTestCommitChoices.map((c) => c.index), [1])
+    assert.deepEqual(vm.handChoices.map((c) => c.index), [1])
+    assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [2])
+  })
+
+  await t.test('never misclassifies FastPlayerWindow InitiatePlayCardWithWindows as a skill test commit', () => {
+    const game = makeBaseGame({
+      skillTest: {
+        id: 'st-2',
+        investigator: 'inv-1',
+        step: 'SkillTestFastWindow1',
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          isWindow: true,
+          choices: [
+            {
+              tag: 'TargetLabel',
+              target: { tag: 'CardIdTarget', contents: 'hand-card-1' },
+              messages: [{ tag: 'InitiatePlayCardWithWindows' }],
+            },
+            { tag: 'SkipTriggersButton', investigatorId: 'inv-1' },
+          ],
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.deepEqual(vm.skillTestCommitChoices, [])
+    assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [0])
+    assert.equal(vm.reactionStack.skipChoice?.index, 1)
+  })
+
+  await t.test('gives DamageSoak exclusive activeFocusSurface even while skillTest is still present, and resolves EncounterDeckTarget cleanly', () => {
+    const damageDuringSkillTest = makeBaseGame({
+      skillTest: {
+        id: 'st-3',
+        investigator: 'inv-1',
+        step: 'ApplySkillTestResultsStep',
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'QuestionLabel',
+          label: 'Assign 1 damage',
+          cards: [],
+          question: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'DamageToken' } },
+            ],
+          },
+        },
+      },
+    })
+    const vmDamage = interpretGameChoices(damageDuringSkillTest, PLAYER_1)
+    assert.equal(vmDamage.activeFocusSurface, 'damageAssignment')
+    assert.equal(vmDamage.damageAssignment?.damage, 1)
+
+    const encounterDraw = makeBaseGame({
+      phase: 'MythosPhase',
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'EncounterDeckTarget' } },
+          ],
+        },
+      },
+    })
+    const vmEnc = interpretGameChoices(encounterDraw, PLAYER_1)
+    assert.equal(vmEnc.conservation.conserved, true)
+    assert.deepEqual(vmEnc.fallbackChoices, [])
+    assert.equal(vmEnc.targetChoices.length, 1)
+    assert.equal(vmEnc.targetChoices[0].targetRef?.kind, 'scenario')
+    assert.equal(vmEnc.targetChoices[0].targetRef?.id, 'EncounterDeck')
+  })
+
+  await t.test('unwraps PayCostQuestion and ChooseOneAtATimeWithAuto and summarizes multi-seat questions', () => {
+    const wrapped = {
+      tag: 'PayCostQuestion',
+      cost: { tag: 'ResourceCost', contents: 2 },
+      question: {
+        tag: 'ChooseOneAtATimeWithAuto',
+        label: 'Resolve all automatically',
+        choices: [
+          { tag: 'Label', label: 'First' },
+          { tag: 'Label', label: 'Second' },
+        ],
+      },
+    }
+    const env = unwrapQuestion(wrapped)
+    assert.equal(env.costs.length, 1)
+    assert.equal(env.indexedChoices.length, 3)
+    assert.equal(env.indexedChoices[0].message.label, 'Resolve all automatically')
+
+    const game = makeBaseGame({
+      question: {
+        [PLAYER_1]: wrapped,
+        [PLAYER_2]: {
+          tag: 'ChooseOne',
+          isWindow: true,
+          choices: [
+            {
+              tag: 'AbilityLabel',
+              investigatorId: 'inv-2',
+              windows: [{ windowType: { tag: 'DrawCard', contents: null } }],
+              ability: {
+                type: { tag: 'ReactionAbility', cost: { tag: 'Free' } },
+                source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-2' },
+                cardCode: 'c01002',
+                tooltip: 'Daisy reaction',
+                displayAs: null,
+                index: 1,
+                target: null,
+                basic: false,
+              },
+            },
+            { tag: 'SkipTriggersButton', investigatorId: 'inv-2' },
+          ],
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.seatQuestions.length, 2)
+    const seat2 = vm.seatQuestions.find((s) => s.playerId === PLAYER_2)
+    assert.equal(seat2?.investigatorId, 'inv-2')
+    assert.equal(seat2?.hasReaction, true)
+    assert.equal(seat2?.isSkippable, true)
+    assert.equal(seat2?.isCurrentPlayer, false)
+  })
+
+  await t.test('never drops an unknown future Message variant (Fallback Conservation Guarantee)', () => {
+    const game = makeBaseGame({
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'Label', label: 'Normal option' },
+            { tag: 'BrandNewFutureMessage', label: 'Future backend option' },
+          ],
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.conservation.interpretedCount, 2)
+    assert.deepEqual(vm.focusChoices.map((c) => c.index), [0])
+    assert.deepEqual(vm.fallbackChoices.map((c) => c.index), [1])
+    assert.equal(vm.fallbackChoices[0].isFallback, true)
+  })
+
+  await t.test('resolves EnemyAttackSource & unknown source tag UUID to enemy entity', () => {
+    const game = makeBaseGame({
+      enemies: {
+        '54dc45cc-7075-48f1-b8d1-e3e51ff530f6': {
+          id: '54dc45cc-7075-48f1-b8d1-e3e51ff530f6',
+          cardId: 'card-ghoul-minion',
+          cardCode: 'c01159',
+          placement: { tag: 'InThreatArea', contents: 'inv-1' },
+          exhausted: false,
+          damage: 0,
+        },
+      },
+      question: {
+        [PLAYER_1]: {
+          tag: 'QuestionWithSource',
+          source: {
+            sourceTag: 'OtherSource',
+            tag: 'EnemyAttackSource',
+            contents: '54dc45cc-7075-48f1-b8d1-e3e51ff530f6',
+          },
+          tooltip: null,
+          question: {
+            tag: 'QuestionLabel',
+            label: 'Assign 1 damage and 1 horror',
+            cards: [],
+            question: {
+              tag: 'ChooseOne',
+              choices: [
+                { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'DamageToken' } },
+                { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
+              ],
+            },
+          },
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.activeFocusSurface, 'damageAssignment')
+    assert.equal(vm.promptSourceRef?.kind, 'enemy')
+    assert.equal(vm.promptSourceRef?.id, '54dc45cc-7075-48f1-b8d1-e3e51ff530f6')
+    assert.equal(vm.promptSourceRef?.cardCode, 'c01159')
+  })
+
+  await t.test('preserves ChooseOneAtATime envelope for EnemyPhase enemy attack resolution order', () => {
+    const game = makeBaseGame({
+      phase: 'EnemyPhase',
+      phaseStep: { tag: 'EnemyPhaseStep', contents: 'ResolveAttacksStep' },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOneAtATime',
+          choices: [
+            {
+              tag: 'TargetLabel',
+              target: { tag: 'EnemyTarget', contents: 'enemy-engaged-1' },
+              messages: [{ tag: 'EnemyAttackMessage' }],
+            },
+            {
+              tag: 'TargetLabel',
+              target: { tag: 'EnemyTarget', contents: 'enemy-unengaged' },
+              messages: [{ tag: 'EnemyAttackMessage' }],
+            },
+          ],
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.activeFocusSurface, 'targetPrompt')
+    assert.equal(vm.envelope?.leafTag, 'ChooseOneAtATime')
+    assert.equal(vm.targetChoices.length, 2)
+    assert.equal(vm.targetChoices.every((c) => c.targetRef?.kind === 'enemy'), true)
+  })
+
+  await t.test('routes FightLabel sub-target selection during inAction to targetPrompt (not basic actionDock fight)', () => {
+    const game = makeBaseGame({
+      inAction: true,
+      question: {
+        [PLAYER_1]: {
+          tag: 'QuestionWithSource',
+          source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' },
+          tooltip: null,
+          question: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'FightLabel', enemyId: 'enemy-engaged-1' },
+              { tag: 'FightLabel', enemyId: 'enemy-unengaged' },
+            ],
+          },
+        },
+      },
+    })
+
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.equal(vm.conservation.conserved, true)
+    assert.equal(vm.activeFocusSurface, 'targetPrompt')
+    assert.equal(vm.targetChoices.length, 2)
+    assert.equal(vm.actionDock.fight.length, 0)
+    assert.equal(vm.targetChoices.every((c) => c.isBasic === false && c.actionCategory === 'fight'), true)
+    assert.equal(vm.promptSourceRef?.kind, 'asset')
+    assert.equal(vm.promptSourceRef?.id, 'asset-bat')
+  })
+})

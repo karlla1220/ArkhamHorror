@@ -1,0 +1,226 @@
+import type { Ability, AbilityType } from '@/arkham/types/Ability'
+import type { Action } from '@/arkham/types/Action'
+import type { Cost } from '@/arkham/types/Cost'
+import type { FlavorText } from '@/arkham/types/FlavorText'
+import type { AbilityLabelWindow, Message } from '@/arkham/types/Message'
+import type { Phase, PhaseStep } from '@/arkham/types/Phase'
+import type { Question, QuestionType } from '@/arkham/types/Question'
+import type { Source } from '@/arkham/types/Source'
+import type { Target } from '@/arkham/types/Target'
+
+export type EntityKind =
+  | 'investigator'
+  | 'enemy'
+  | 'location'
+  | 'asset'
+  | 'event'
+  | 'skill'
+  | 'treachery'
+  | 'act'
+  | 'agenda'
+  | 'story'
+  | 'scarletKey'
+  | 'concealed'
+  | 'card'
+  | 'chaosToken'
+  | 'tarot'
+  | 'scenario'
+  | 'unknown'
+
+export interface EntityRef {
+  kind: EntityKind
+  id: string
+  cardCode: string | null
+  cardId: string | null
+  locationId: string | null
+  ownerInvestigatorId: string | null
+  engagedInvestigatorIds: string[]
+  inPlay: boolean
+  inHand: boolean
+  isGhost: boolean
+}
+
+export interface IndexedChoice {
+  index: number
+  message: Message
+}
+
+export interface QuestionEnvelope {
+  rawQuestion: Question
+  leafQuestion: Question
+  leafTag: QuestionType
+  labels: string[]
+  costs: Cost[]
+  sources: Source[]
+  tooltips: string[]
+  promptCards: string[]
+  flavorText: FlavorText | null
+  isPlayerWindow: boolean
+  isWindow: boolean
+  indexedChoices: IndexedChoice[]
+  /** For ChooseN / ChooseUpToN */
+  selectionAmount: number | null
+  /** True when this question is handled by a full-screen dedicated flow (deck/campaign setup). */
+  isDedicatedScreen: boolean
+  /** True when this question uses structured non-button controls (amounts/dropdown/supplies/destiny). */
+  isStructuredPicker: boolean
+}
+
+export type WindowKind =
+  | 'idle'
+  | 'action'
+  | 'reaction'
+  | 'fast'
+  | 'forced'
+  | 'skillTest'
+  | 'damageAssignment'
+  | 'cardReveal'
+  | 'targeting'
+  | 'prompt'
+  | 'dedicatedScreen'
+
+export type PresentationSlot =
+  | 'actionDock'
+  | 'reactionStack'
+  | 'focusStage'
+  | 'targetPrompt'
+  | 'handFan'
+  | 'fallback'
+
+export type ActionCategory =
+  | 'investigate'
+  | 'move'
+  | 'fight'
+  | 'evade'
+  | 'engage'
+  | 'parley'
+  | 'explore'
+  | 'resign'
+  | 'draw'
+  | 'resource'
+  | 'playCard'
+  | 'cardAbility'
+  | 'endTurn'
+
+export type TriggerKind = 'forced' | 'reaction' | 'fast' | 'objective' | 'other'
+
+export type FocusMode =
+  | 'none'
+  | 'skillTest'
+  | 'damageAssignment'
+  | 'cardReveal'
+  | 'structuredPicker'
+  | 'targetPrompt'
+  | 'genericChoice'
+  | 'dedicatedScreen'
+
+export interface InterpretedChoice {
+  index: number
+  message: Message
+  primarySlot: PresentationSlot
+  /** Secondary slots where this choice is also mirrored (e.g. hand card playable from both HandFan and ActionDock). */
+  secondarySlots: PresentationSlot[]
+  actionCategory: ActionCategory | null
+  triggerKind: TriggerKind | null
+  actions: Action[]
+  ability: Ability | null
+  abilityType: AbilityType | null
+  sourceRef: EntityRef | null
+  targetRef: EntityRef | null
+  /** Highlight key(s) on the board (entity ids or card ids) linked to this choice. */
+  highlightIds: string[]
+  /** Window trigger reason(s) from AbilityLabel.windows, if present. */
+  windowTags: string[]
+  windows: AbilityLabelWindow[]
+  /** Raw or structured hint label for fallback/display before localization. */
+  labelHint: string | null
+  isBasic: boolean
+  isSkipOrDone: boolean
+  isFallback: boolean
+  fallbackReason: string | null
+}
+
+export interface ActionDockBuckets {
+  investigate: InterpretedChoice[]
+  move: InterpretedChoice[]
+  fight: InterpretedChoice[]
+  evade: InterpretedChoice[]
+  engage: InterpretedChoice[]
+  parley: InterpretedChoice[]
+  explore: InterpretedChoice[]
+  resign: InterpretedChoice[]
+  draw: InterpretedChoice[]
+  resource: InterpretedChoice[]
+  playCard: InterpretedChoice[]
+  cardAbility: InterpretedChoice[]
+  endTurn: InterpretedChoice | null
+}
+
+export interface ReactionStackBuckets {
+  forced: InterpretedChoice[]
+  reactions: InterpretedChoice[]
+  fasts: InterpretedChoice[]
+  objectives: InterpretedChoice[]
+  other: InterpretedChoice[]
+  skipChoice: InterpretedChoice | null
+  /** Derived trigger reason tags across items in the stack (e.g. EnemySpawns, DrawCard). */
+  windowTags: string[]
+}
+
+export interface DamageAssignmentSummary {
+  damage: number
+  horror: number
+  choices: InterpretedChoice[]
+  doneChoice: InterpretedChoice | null
+}
+
+export interface SeatQuestionSummary {
+  playerId: string
+  investigatorId: string | null
+  windowKind: WindowKind
+  choiceCount: number
+  hasForced: boolean
+  hasReaction: boolean
+  hasFast: boolean
+  isSkippable: boolean
+  isCurrentPlayer: boolean
+}
+
+export interface ChoiceConservationReport {
+  rawChoiceCount: number
+  interpretedCount: number
+  missingIndices: number[]
+  fallbackIndices: number[]
+  conserved: boolean
+}
+
+export interface ActionHubViewModel {
+  playerId: string
+  investigatorId: string | null
+  phase: Phase
+  phaseStep: PhaseStep | null
+  envelope: QuestionEnvelope | null
+  windowKind: WindowKind
+  focusMode: FocusMode
+  /** Single mutually-exclusive central focus modal owner (prevents stacked modals). */
+  activeFocusSurface: FocusMode
+  promptTitle: string | null
+  promptSourceRef: EntityRef | null
+  /** All interpreted choices in original backend index order (0..N-1). */
+  allChoices: InterpretedChoice[]
+  actionDock: ActionDockBuckets
+  reactionStack: ReactionStackBuckets
+  handChoices: InterpretedChoice[]
+  /** Strictly skill-test card commit/uncommit choices (never mixed with Fast plays). */
+  skillTestCommitChoices: InterpretedChoice[]
+  targetChoices: InterpretedChoice[]
+  focusChoices: InterpretedChoice[]
+  fallbackChoices: InterpretedChoice[]
+  damageAssignment: DamageAssignmentSummary | null
+  /** Skill test primary controls (StartSkillTestButton / SkillTestApplyResultsButton). */
+  skillTestControls: InterpretedChoice[]
+  /** All seats currently holding a question in game.question (for multi-hand / co-op awareness). */
+  seatQuestions: SeatQuestionSummary[]
+  /** Guarantees the Choice Conservation Law: every backend index 0..N-1 is accounted for. */
+  conservation: ChoiceConservationReport
+}
