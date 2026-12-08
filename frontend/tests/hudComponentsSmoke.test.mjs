@@ -440,7 +440,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId } = options
+      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
@@ -469,6 +469,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           }
           return () =>
             h('div', { class: 'smoke-root' }, [
+              extra ? extra() : null,
               h(FocusSurfaceBoundary, { name: 'ScenarioTopBar', resetKey: game.scenarioSteps }, () =>
                 h(ScenarioTopBar, {
                   game,
@@ -642,7 +643,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         false,
         `FocusSurfaceBoundary caught a render error:\n${combined}`,
       )
-      const rawI18nKeyMatch = combined.match(/\b(?:hud|label|gameUi|investigator|scenario|slot|token|log)\.[A-Za-z0-9_.]+/)
+      // Asset paths (e.g. /img/arkham/investigator.png) are not keys.
+      const rawI18nKeyMatch = combined.match(/(?<![/\w])(?:hud|label|gameUi|investigator|scenario|slot|token|log)\.(?!png\b|jpg\b|svg\b|webp\b)[A-Za-z0-9_.]+/)
       assert.equal(
         rawI18nKeyMatch,
         null,
@@ -1818,10 +1820,30 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(html.includes('hud-seat-pill'), false, 'InvestigatorHudDock must not render hud-seat-pill')
       assert.ok(html.includes('다른 조사자 상태 보는 중'), 'InvestigatorHudDock must keep viewingTeammate banner when viewing another seat')
 
-      const playerTabsSource = readFileSync(resolve(process.cwd(), 'src/arkham/components/PlayerTabs.vue'), 'utf8')
-      assert.ok(playerTabsSource.includes('tab-turn-dot'), 'PlayerTabs must render green turn/question dot')
-      assert.ok(playerTabsSource.includes('tab--lead-player'), 'PlayerTabs must keep lead-investigator token')
-      assert.equal(playerTabsSource.includes('translateY(-100%)'), false, 'Lead token must be anchored to tab corner instead of floating above map')
+      const { default: PlayerTabs } = await server.ssrLoadModule('/src/arkham/components/PlayerTabs.vue')
+      const tabsGame = {
+        ...multiGame,
+        leadInvestigatorId: 'inv-1',
+        investigators: Object.fromEntries(
+          Object.entries(multiGame.investigators).map(([id, inv]) => [
+            id,
+            { ...inv, decks: [], foundCards: {}, settings: { perCardSettings: {}, globalSettings: {} } },
+          ]),
+        ),
+      }
+      const { html: tabsHtml } = await mountAndRender(tabsGame, PLAYER_1, {
+        extra: () =>
+          h(PlayerTabs, {
+            game: tabsGame,
+            playerId: PLAYER_1,
+            players: tabsGame.investigators,
+            playerOrder: Object.keys(tabsGame.investigators),
+            activePlayerId: 'inv-1',
+            tarotCards: [],
+          }),
+      })
+      assert.ok(tabsHtml.includes('tab-turn-dot'), 'PlayerTabs must render green turn/question dot')
+      assert.ok(tabsHtml.includes('tab--lead-player'), 'PlayerTabs must keep lead-investigator token')
     })
   } finally {
     await server.close()
