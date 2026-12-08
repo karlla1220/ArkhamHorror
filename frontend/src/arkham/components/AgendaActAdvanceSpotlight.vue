@@ -1,7 +1,6 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useActionHub } from '@/arkham/composables/useActionHub'
 import { findAgendaActAdvance } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import type { Game } from '@/arkham/types/Game'
@@ -20,10 +19,6 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const dbCards = useDbCardStore()
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
-const { registerRenderedIndices, unregisterRenderedSurface } = useActionHub(
-  () => props.game,
-  () => props.playerId,
-)
 
 const minimized = ref(false)
 
@@ -36,16 +31,6 @@ watch(
     minimized.value = false
   },
 )
-
-watchEffect(() => {
-  if (!visible.value || !advance.value) {
-    registerRenderedIndices('agendaActAdvanceSpotlight', [])
-    return
-  }
-  registerRenderedIndices('agendaActAdvanceSpotlight', [advance.value.choiceIndex])
-})
-
-onBeforeUnmount(() => unregisterRenderedSurface('agendaActAdvanceSpotlight'))
 
 function formatCardHtml(raw: string | null | undefined): string | null {
   if (!raw) return null

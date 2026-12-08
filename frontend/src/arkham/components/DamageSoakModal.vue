@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -28,7 +28,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
-const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub(
+const { hub } = useActionHub(
   () => props.game,
   () => props.playerId,
 )
@@ -41,18 +41,6 @@ const damageSummary = computed(() => hub.value.damageAssignment)
 const visible = computed(
   () => !uiLock.value && hub.value.activeFocusSurface === 'damageAssignment' && damageSummary.value !== null,
 )
-
-watchEffect(() => {
-  if (!visible.value || !damageSummary.value) {
-    registerRenderedIndices('damageSoakModal', [])
-    return
-  }
-  const indices = damageSummary.value.choices.map((c) => c.index)
-  if (damageSummary.value.doneChoice) indices.push(damageSummary.value.doneChoice.index)
-  registerRenderedIndices('damageSoakModal', indices)
-})
-
-onBeforeUnmount(() => unregisterRenderedSurface('damageSoakModal'))
 
 watch(visible, (next) => {
   if (!next) minimized.value = false

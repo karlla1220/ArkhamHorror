@@ -2,13 +2,12 @@
 import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Draw from '@/arkham/components/Draw.vue'
+import EncounterDeck from '@/arkham/components/EncounterDeck.vue'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { imgsrc } from '@/arkham/helpers'
 import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
-import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import type { Investigator } from '@/arkham/types/Investigator'
-import { MessageType } from '@/arkham/types/Message'
 import { useDbCardStore } from '@/stores/dbCards'
 
 export interface ScenarioHudActions {
@@ -32,7 +31,6 @@ const dbCards = useDbCardStore()
 const hudActions = inject<ScenarioHudActions | null>('scenarioHudActions', null)
 
 const scenario = computed(() => props.game.scenario)
-const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
 const chaosTokenCount = computed(
   () => scenario.value?.chaosBag?.chaosTokens?.length ?? 0,
@@ -52,9 +50,8 @@ const hasEncounterDeck = computed(
   () => Boolean(scenario.value?.hasEncounterDeck),
 )
 
-const encounterDeckCount = computed(
-  () => scenario.value?.encounterDeck?.length ?? 0,
-)
+// Mirrors Scenario.vue: The Fate of the Vale replaces the encounter deck.
+const hideEncounterDeck = computed(() => scenario.value?.id === 'c10651')
 
 const encounterDiscardCount = computed(
   () => scenario.value?.discard?.length ?? 0,
@@ -63,28 +60,6 @@ const encounterDiscardCount = computed(
 const victoryCount = computed(
   () => scenario.value?.victoryDisplay?.length ?? 0,
 )
-
-const topEncounterRevealed = computed(() =>
-  Object.values(props.game.investigators ?? {}).some((inv) =>
-    (inv.modifiers ?? []).some(
-      (m) =>
-        m.type.tag === 'OtherModifier' &&
-        m.type.contents === 'TopCardOfEncounterDeckIsRevealed',
-    ),
-  ),
-)
-
-const topEncounterDeckCard = computed(() =>
-  topEncounterRevealed.value ? scenario.value?.encounterDeck?.[0] ?? null : null,
-)
-
-const encounterDeckImage = computed(() => {
-  const card = topEncounterDeckCard.value
-  if (card) {
-    return cardImage(card.cardCode, card.mutated ? `_${card.mutated}` : '')
-  }
-  return imgsrc('backs/back_encounter.jpg')
-})
 
 const topEncounterDiscardCard = computed(
   () => scenario.value?.discard?.[0] ?? null,
@@ -101,20 +76,6 @@ const topEncounterDiscardArt = computed(() => {
   if (!card) return undefined
   return cardArt(card.cardCode, card.mutated ? `_${card.mutated}` : '')
 })
-
-const encounterDeckChoiceIndex = computed(() =>
-  choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.TARGET_LABEL &&
-      c.target.tag === 'EncounterDeckTarget',
-  ),
-)
-
-function onClickEncounterDeck() {
-  if (encounterDeckChoiceIndex.value !== -1) {
-    emit('choose', encounterDeckChoiceIndex.value)
-  }
-}
 
 function onOpenChaosBag() {
   hudActions?.openChaosBag()
@@ -205,24 +166,12 @@ function onOpenVictory() {
       <template v-if="hasEncounterDeck">
         <div class="bdd-divider" aria-hidden="true" />
         <div class="bdd-encounter-piles">
-          <div
-            :role="encounterDeckChoiceIndex !== -1 ? 'button' : undefined"
-            :tabindex="encounterDeckChoiceIndex !== -1 ? 0 : undefined"
-            class="bdd-slot bdd-slot--encounter-deck"
-            :class="{ 'bdd-slot--actionable': encounterDeckChoiceIndex !== -1 }"
-            :title="`${t('gameUi.encounterDeck')} (${encounterDeckCount})`"
-            :data-image-id="topEncounterDeckCard ? cardArt(topEncounterDeckCard.cardCode) : undefined"
-            @click="onClickEncounterDeck"
-            @keydown.enter.prevent="onClickEncounterDeck"
-          >
-            <img
-              :src="encounterDeckImage"
-              :alt="t('hud.bottomDock.encounterDeck')"
-              class="bdd-slot__img"
-              draggable="false"
-            />
-            <span class="bdd-slot__count">{{ encounterDeckCount }}</span>
-          </div>
+          <EncounterDeck
+            v-if="!hideEncounterDeck"
+            :game="game"
+            :playerId="playerId"
+            @choose="emit('choose', $event)"
+          />
 
           <button
             type="button"
@@ -446,7 +395,8 @@ function onOpenVictory() {
   height: 90px;
 }
 
-.bdd-player-piles :deep(.deck-size) {
+.bdd-player-piles :deep(.deck-size),
+.bdd-encounter-piles :deep(.deck-size) {
   font-size: 0.78rem;
   padding: 3px 5px;
   border: 1px solid rgba(196, 169, 118, 0.55);
@@ -468,6 +418,7 @@ function onOpenVictory() {
 }
 
 .bdd-encounter-piles {
+  --card-width: 64px;
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -487,16 +438,6 @@ function onOpenVictory() {
   overflow: hidden;
   flex-shrink: 0;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
-}
-
-.bdd-slot--actionable {
-  border: 2px solid #f3d999;
-  box-shadow: 0 0 12px rgba(243, 217, 153, 0.58);
-  cursor: pointer;
-}
-
-.bdd-slot--actionable:hover {
-  transform: translateY(-2px);
 }
 
 .bdd-slot--encounter-discard:not(:disabled) {

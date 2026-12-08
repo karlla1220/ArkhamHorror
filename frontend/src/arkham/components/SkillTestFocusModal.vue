@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Card from '@/arkham/components/Card.vue'
@@ -12,7 +12,7 @@ import { cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { showHudToast } from '@/arkham/composables/useHudToast'
+import { useToast } from '@/toasts'
 import { useDebug } from '@/arkham/debug'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
@@ -70,7 +70,7 @@ const emit = defineEmits<{
 const { t, te } = useI18n()
 const debug = useDebug()
 const dbCards = useDbCardStore()
-const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub(
+const { hub } = useActionHub(
   () => props.game,
   () => props.playerId,
 )
@@ -303,33 +303,30 @@ const resultOrderPrompt = computed(() =>
   findSkillTestResultOrder(props.game, props.playerId, hub.value, dbCards, t),
 )
 
+const toast = useToast()
+
 function chooseResultOrderItem(item: SkillTestResultOrderItem) {
   const prompt = resultOrderPrompt.value
   if (prompt) {
     if (prompt.items.length === 2) {
       const other = prompt.items.find((entry) => entry.index !== item.index)
       if (other) {
-        showHudToast({
-          title: t('hud.skillTest.resultOrderResolvedTitle'),
-          detail: t('hud.skillTest.resultOrderResolvedDetail', {
+        toast.success(
+          `${t('hud.skillTest.resultOrderResolvedTitle')} — ${t('hud.skillTest.resultOrderResolvedDetail', {
             first: item.title,
             second: other.title,
-          }),
-          tone: 'success',
-          durationMs: 4200,
-        })
+          })}`,
+          { timeout: 4200 },
+        )
       }
     } else if (prompt.items.length > 2) {
-      showHudToast({
-        title: t('hud.skillTest.resultOrderStepTitle', {
-          remaining: prompt.items.length - 1,
-        }),
-        detail: t('hud.skillTest.resultOrderStepDetail', {
-          first: item.title,
-        }),
-        tone: 'info',
-        durationMs: 2800,
-      })
+      toast.info(
+        `${t('hud.skillTest.resultOrderStepTitle', { remaining: prompt.items.length - 1 })} — ${t(
+          'hud.skillTest.resultOrderStepDetail',
+          { first: item.title },
+        )}`,
+        { timeout: 2800 },
+      )
     }
   }
   choose(item.index)
@@ -635,27 +632,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   )
 }
 
-// Placed at bottom of <script setup> after all computed refs (including `abilities`) are initialized.
-watchEffect(() => {
-  if (!modalVisible.value || yieldedToNestedAction.value) {
-    registerRenderedIndices('skillTestFocusModal', [])
-    return
-  }
-  const indices: number[] = []
-  if (startSkillTestAction.value !== -1) indices.push(startSkillTestAction.value)
-  if (applyResultsAction.value !== -1) indices.push(applyResultsAction.value)
-  for (const c of committableHandChoices.value) indices.push(c.index)
-  for (const a of abilities.value) indices.push(a.index)
-  for (const r of midTestReactions.value) indices.push(r.index)
-  if (midTestSkipChoice.value) indices.push(midTestSkipChoice.value.index)
-  for (const tgt of midTestTargetChoices.value) indices.push(tgt.index)
-  if (resultOrderPrompt.value) {
-    for (const item of resultOrderPrompt.value.items) indices.push(item.index)
-  }
-  registerRenderedIndices('skillTestFocusModal', indices)
-})
-
-onBeforeUnmount(() => unregisterRenderedSurface('skillTestFocusModal'))
 </script>
 
 <template>

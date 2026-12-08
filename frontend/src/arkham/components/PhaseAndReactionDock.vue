@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watchEffect, type Ref } from 'vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ForwardIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -31,7 +31,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
-const { hub, registerRenderedIndices, unregisterRenderedSurface } = useActionHub(
+const { hub } = useActionHub(
   () => props.game,
   () => props.playerId,
 )
@@ -116,21 +116,6 @@ const hasTriggers = computed(() => triggerGroups.value.length > 0 || stack.value
 const showSkipAll = computed(
   () => Boolean(stack.value.skipChoice && skipAllAvailable?.value && !skipAllInProgress?.value),
 )
-
-watchEffect(() => {
-  if (skillTestOwnsReactions.value) {
-    registerRenderedIndices('phaseAndReactionDock', [])
-    return
-  }
-  const indices: number[] = []
-  for (const g of triggerGroups.value) {
-    for (const item of g.items) indices.push(item.index)
-  }
-  if (stack.value.skipChoice) indices.push(stack.value.skipChoice.index)
-  registerRenderedIndices('phaseAndReactionDock', indices)
-})
-
-onBeforeUnmount(() => unregisterRenderedSurface('phaseAndReactionDock'))
 
 const windowHeader = computed(() => {
   if (stack.value.windowTags.length > 0) {

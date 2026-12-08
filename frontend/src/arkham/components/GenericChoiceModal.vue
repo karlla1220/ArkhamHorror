@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch, watchEffect, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue'
@@ -42,8 +42,6 @@ const dbCards = useDbCardStore()
 const highlight = useBoardHighlight()
 const {
   hub,
-  registerRenderedIndices,
-  unregisterRenderedSurface,
 } = useActionHub(() => props.game, () => props.playerId)
 
 const minimized = ref(false)
@@ -279,22 +277,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown, true))
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown, true)
-  unregisterRenderedSurface('genericChoiceModal')
-})
-
-// Keep registerRenderedIndices watchEffect at the bottom of <script setup> (zero TDZ risk)
-watchEffect(() => {
-  if (!visible.value) {
-    registerRenderedIndices('genericChoiceModal', [])
-    return
-  }
-  registerRenderedIndices(
-    'genericChoiceModal',
-    allModalChoices.value.map((c) => c.index),
-  )
-})
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </script>
 
 <template>

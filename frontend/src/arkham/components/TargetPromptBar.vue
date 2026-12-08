@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -33,8 +33,6 @@ const dbCards = useDbCardStore()
 const {
   hub,
   lastActionSourceRef,
-  registerRenderedIndices,
-  unregisterRenderedSurface,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
@@ -53,29 +51,6 @@ const isTriggeredActionMode = computed(
     hub.value.envelope !== null &&
     !hub.value.envelope.isPlayerWindow,
 )
-
-const actionDockIndexSet = computed(() => {
-  const d = hub.value.actionDock
-  const ids = new Set<number>()
-  for (const list of [
-    d.investigate,
-    d.fight,
-    d.evade,
-    d.engage,
-    d.move,
-    d.parley,
-    d.explore,
-    d.resign,
-    d.playCard,
-    d.cardAbility,
-    d.draw,
-    d.resource,
-  ]) {
-    for (const c of list) ids.add(c.index)
-  }
-  if (d.endTurn) ids.add(d.endTurn.index)
-  return ids
-})
 
 const triggeredActionChoices = computed<InterpretedChoice[]>(() => {
   const d = hub.value.actionDock
@@ -167,23 +142,6 @@ const visible = computed(() => {
   }
   return false
 })
-
-watchEffect(() => {
-  if (!visible.value) {
-    registerRenderedIndices('targetPromptBar', [])
-    return
-  }
-  // When ActionCommandDock is also mounted (move-focus or triggered-action mode),
-  // avoid double-registering actionDock indices while still registering any extra target/done choices.
-  const excludeActionDock = isMoveFocusMode.value || isTriggeredActionMode.value
-  const indices = displayChoices.value
-    .filter((c) => !excludeActionDock || !actionDockIndexSet.value.has(c.index))
-    .map((c) => c.index)
-  if (doneChoice.value) indices.push(doneChoice.value.index)
-  registerRenderedIndices('targetPromptBar', indices)
-})
-
-onBeforeUnmount(() => unregisterRenderedSurface('targetPromptBar'))
 
 const headerText = computed(() => {
   if (isMoveFocusMode.value) {

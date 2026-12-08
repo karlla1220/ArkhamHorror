@@ -1,6 +1,6 @@
-import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
-import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
+import { formatContent, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -45,13 +45,13 @@ const SCENARIO_TARGET_KEYS: Record<string, string> = {
   VictoryDisplay: 'scenario.victoryDisplay',
 }
 
+// Translation with a fallback for keys a locale has not filled in yet.
 function tryT(
-  t: TranslateFn | undefined,
+  t: TranslateFn,
   key: string,
   fallback: string,
   params?: Record<string, unknown>,
 ): string {
-  if (!t) return fallback
   const out = params ? t(key, params) : t(key)
   return out && out !== key ? out : fallback
 }
@@ -60,33 +60,17 @@ export function resolveEntityDisplayName(
   game: Game,
   dbCards: CardLookup | null | undefined,
   ref: EntityRef | null | undefined,
-  isKoOrT: boolean | TranslateFn = false,
+  t: TranslateFn,
 ): string {
   if (!ref) return ''
-  const tFn = typeof isKoOrT === 'function' ? isKoOrT : undefined
-  const isKo = typeof isKoOrT === 'boolean' ? isKoOrT : false
   if (ref.kind === 'investigator') {
     const inv = game.investigators?.[ref.id] ?? game.otherInvestigators?.[ref.id]
     if (inv?.name?.title) return localizedInvestigatorName(inv.name.title)
   }
   if (ref.kind === 'scenario') {
     const key = SCENARIO_TARGET_KEYS[ref.id]
-    const enFallback: Record<string, string> = {
-      EncounterDeck: 'Draw from Encounter Deck',
-      InvestigatorDeck: 'Investigator Deck',
-      ScenarioDeck: 'Scenario Deck',
-      ChaosBag: 'Chaos Bag',
-      VictoryDisplay: 'Victory Display',
-    }
-    const koFallback: Record<string, string> = {
-      EncounterDeck: '조우 덱에서 카드 뽑기',
-      InvestigatorDeck: '조사자 덱',
-      ScenarioDeck: '시나리오 덱',
-      ChaosBag: '혼돈 주머니',
-      VictoryDisplay: '승점 더미',
-    }
     if (key) {
-      return tryT(tFn, key, (isKo ? koFallback : enFallback)[ref.id] ?? ref.id)
+      return tryT(t, key, ref.id)
     }
   }
   const byCode = lookupCardName(dbCards, ref.cardCode)
@@ -142,9 +126,9 @@ export function resolveEntityThumbnailUrl(
 ): string | null {
   if (!ref) return null
   if (ref.kind === 'investigator') {
-    const inv = game.investigators?.[ref.id] ?? game.otherInvestigators?.[ref.id]
-    const code = normalizeCardCode(inv?.cardCode ?? ref.cardCode)
-    if (code) return imgsrc(`portraits/${code}.jpg`)
+    if (game.investigators?.[ref.id]) return investigatorPortrait(game, ref.id)
+    const code = game.otherInvestigators?.[ref.id]?.cardCode ?? ref.cardCode
+    if (code) return portraitImage(code)
   }
   const artId = resolveEntityArtId(game, ref)
   return artId ? cardImage(artId) : null
@@ -173,22 +157,21 @@ export function formatChoiceTitle(
   game: Game,
   dbCards: CardLookup | null | undefined,
   t: TranslateFn,
-  isKo = false,
 ): string {
   const { message } = choice
 
   if (message.tag === MessageType.FIGHT_LABEL || message.tag === MessageType.FIGHT_LABEL_WITH_SKILL) {
     const enemyName = resolveEntityDisplayName(game, dbCards, choice.targetRef, t)
     return enemyName
-      ? tryT(t, 'hud.actions.basicFightTarget', isKo ? `기본 전투 — ${enemyName}` : `Basic Fight — ${enemyName}`, { name: enemyName })
-      : tryT(t, 'hud.actions.basicFight', isKo ? '기본 전투' : 'Basic Fight')
+      ? tryT(t, 'hud.actions.basicFightTarget', `Basic Fight — ${enemyName}`, { name: enemyName })
+      : tryT(t, 'hud.actions.basicFight', 'Basic Fight')
   }
 
   if (message.tag === MessageType.EVADE_LABEL || message.tag === MessageType.EVADE_LABEL_WITH_SKILL) {
     const enemyName = resolveEntityDisplayName(game, dbCards, choice.targetRef, t)
     return enemyName
-      ? tryT(t, 'hud.actions.basicEvadeTarget', isKo ? `기본 회피 — ${enemyName}` : `Basic Evade — ${enemyName}`, { name: enemyName })
-      : tryT(t, 'hud.actions.basicEvade', isKo ? '기본 회피' : 'Basic Evade')
+      ? tryT(t, 'hud.actions.basicEvadeTarget', `Basic Evade — ${enemyName}`, { name: enemyName })
+      : tryT(t, 'hud.actions.basicEvade', 'Basic Evade')
   }
 
   if (message.tag === MessageType.ENGAGE_LABEL) {
@@ -201,7 +184,7 @@ export function formatChoiceTitle(
         return tryT(
           t,
           'hud.actions.engageFromHost',
-          isKo ? `${enemyName} 교전 (${hostName}에게서 데려오기)` : `Engage ${enemyName} (from ${hostName})`,
+          `Engage ${enemyName} (from ${hostName})`,
           { name: enemyName, host: hostName },
         )
       }
@@ -209,7 +192,7 @@ export function formatChoiceTitle(
     return tryT(
       t,
       'hud.actions.engageTarget',
-      isKo ? `${enemyName} 교전` : `Engage ${enemyName}`,
+      `Engage ${enemyName}`,
       { name: enemyName },
     )
   }
@@ -219,13 +202,13 @@ export function formatChoiceTitle(
     if (choice.isBasic) {
       if (choice.actionCategory === 'investigate') {
         return sourceName
-          ? tryT(t, 'hud.actions.basicInvestigateTarget', isKo ? `기본 조사 — ${sourceName}` : `Basic Investigate — ${sourceName}`, { name: sourceName })
-          : tryT(t, 'hud.actions.basicInvestigate', isKo ? '기본 조사' : 'Basic Investigate')
+          ? tryT(t, 'hud.actions.basicInvestigateTarget', `Basic Investigate — ${sourceName}`, { name: sourceName })
+          : tryT(t, 'hud.actions.basicInvestigate', 'Basic Investigate')
       }
       if (choice.actionCategory === 'move') {
         return sourceName
-          ? tryT(t, 'hud.actions.moveToTarget', isKo ? `${sourceName}(으)로 이동` : `Move to ${sourceName}`, { name: sourceName })
-          : tryT(t, 'hud.actions.move', isKo ? '이동' : 'Move')
+          ? tryT(t, 'hud.actions.moveToTarget', `Move to ${sourceName}`, { name: sourceName })
+          : tryT(t, 'hud.actions.move', 'Move')
       }
     }
     if (sourceName) return sourceName
@@ -239,21 +222,21 @@ export function formatChoiceTitle(
 
   if (message.tag === MessageType.COMPONENT_LABEL || message.tag === MessageType.AUXILIARY_COMPONENT_LABEL) {
     if (choice.actionCategory === 'draw') {
-      return tryT(t, 'hud.actions.drawCard', isKo ? '카드 뽑기' : 'Draw Card')
+      return tryT(t, 'hud.actions.drawCard', 'Draw Card')
     }
     if (choice.actionCategory === 'resource') {
-      return tryT(t, 'hud.actions.takeResource', isKo ? '자원 획득' : 'Take Resource')
+      return tryT(t, 'hud.actions.takeResource', 'Take Resource')
     }
     const targetName = resolveEntityDisplayName(game, dbCards, choice.targetRef, t)
     return targetName || (choice.labelHint ?? message.tag)
   }
 
   if (message.tag === MessageType.SKIP_TRIGGERS_BUTTON) {
-    return tryT(t, 'investigator.skipTriggers', isKo ? '격발 건너뛰기' : 'Skip Triggers')
+    return tryT(t, 'investigator.skipTriggers', 'Skip Triggers')
   }
 
   if (message.tag === MessageType.END_TURN_BUTTON) {
-    return tryT(t, 'investigator.endTurn', isKo ? '차례 마치기' : 'End turn')
+    return tryT(t, 'investigator.endTurn', 'End turn')
   }
 
   if (message.tag === MessageType.DONE) {
@@ -266,12 +249,12 @@ export function formatChoiceTitle(
       const dmg = trimmed.match(/^Damage\s+(.+)$/)
       if (dmg) {
         const enemyName = resolveEnemyNameByHint(dmg[1], game, dbCards)
-        return tryT(t, 'hud.skillTest.damageEnemyLabel', isKo ? `${enemyName}에게 피해 적용` : `Damage ${enemyName}`, { name: enemyName })
+        return tryT(t, 'hud.skillTest.damageEnemyLabel', `Damage ${enemyName}`, { name: enemyName })
       }
       const evd = trimmed.match(/^Evade\s+(.+)$/)
       if (evd) {
         const enemyName = resolveEnemyNameByHint(evd[1], game, dbCards)
-        return tryT(t, 'hud.skillTest.evadeEnemyLabel', isKo ? `${enemyName} 회피 적용` : `Evade ${enemyName}`, { name: enemyName })
+        return tryT(t, 'hud.skillTest.evadeEnemyLabel', `Evade ${enemyName}`, { name: enemyName })
       }
     }
     return choice.labelHint.startsWith('$')
@@ -316,146 +299,26 @@ export function formatChoiceDescriptionHtml(
   return null
 }
 
-const WINDOW_TAG_LABELS_KO: Record<string, string> = {
-  EnemySpawns: '적 출현 시',
-  EnemyAttacks: '적 공격 시',
-  EnemyAttacked: '적 공격 후',
-  EnemyDefeated: '적 처치 시',
-  EnemyEngaged: '적 교전 시',
-  EnemyEvaded: '적 회피 시',
-  EnemyMoves: '적 이동 시',
-  DrawCard: '카드 뽑기',
-  DrawCards: '카드 뽑기',
-  DrawEncounterCard: '조우 카드 뽑기',
-  EnterLocation: '장소 진입',
-  Leaving: '장소 이탈',
-  MoveAction: '이동 행동',
-  DiscoverClues: '단서 발견',
-  DiscoveringLastClue: '마지막 단서 발견',
-  PlayCard: '카드 플레이',
-  SkillTestResult: '능력 테스트 결과',
-  PassedSkillTest: '능력 테스트 성공',
-  FailedSkillTest: '능력 테스트 실패',
-  InitiateSkillTest: '능력 테스트 개시',
-  RevealChaosToken: '혼돈 토큰 공개',
-  TakeDamage: '피해 받음',
-  TakeHorror: '공포 받음',
-  DealtDamage: '피해 할당',
-  DealtHorror: '공포 할당',
-  TurnBegins: '차례 시작',
-  TurnEnds: '차례 종료',
-  PhaseBegins: '단계 시작',
-  PhaseEnds: '단계 종료',
-  FastPlayerWindow: '자유 격발 기회',
-  NonFast: '반응 격발',
-  AgendaAdvances: '주요 사건 진행',
-  ActAdvances: '주요 목적 진행',
-  RevealLocation: '장소 공개',
-  SuccessfulInvestigation: '조사 성공',
-  PerformAction: '행동 수행',
+export function formatWindowTag(tag: string, t: TranslateFn): string {
+  return tryT(t, `hud.windows.${tag}`, tag.replace(/([a-z])([A-Z])/g, '$1 $2'))
 }
 
-const WINDOW_TAG_LABELS_EN: Record<string, string> = {
-  EnemySpawns: 'Enemy Spawns',
-  EnemyAttacks: 'Enemy Attacks',
-  EnemyAttacked: 'After Enemy Attack',
-  EnemyDefeated: 'Enemy Defeated',
-  EnemyEngaged: 'Enemy Engaged',
-  EnemyEvaded: 'Enemy Evaded',
-  EnemyMoves: 'Enemy Moves',
-  DrawCard: 'Card Drawn',
-  DrawCards: 'Cards Drawn',
-  DrawEncounterCard: 'Encounter Drawn',
-  EnterLocation: 'Enter Location',
-  Leaving: 'Leave Location',
-  MoveAction: 'Move Action',
-  DiscoverClues: 'Clues Discovered',
-  DiscoveringLastClue: 'Last Clue Discovered',
-  PlayCard: 'Card Played',
-  SkillTestResult: 'Skill Test Result',
-  PassedSkillTest: 'Passed Skill Test',
-  FailedSkillTest: 'Failed Skill Test',
-  InitiateSkillTest: 'Skill Test Begins',
-  RevealChaosToken: 'Chaos Token Revealed',
-  TakeDamage: 'Take Damage',
-  TakeHorror: 'Take Horror',
-  DealtDamage: 'Damage Dealt',
-  DealtHorror: 'Horror Dealt',
-  TurnBegins: 'Turn Begins',
-  TurnEnds: 'Turn Ends',
-  PhaseBegins: 'Phase Begins',
-  PhaseEnds: 'Phase Ends',
-  FastPlayerWindow: 'Fast Window',
-  NonFast: 'Reaction Window',
-  AgendaAdvances: 'Agenda Advances',
-  ActAdvances: 'Act Advances',
-  RevealLocation: 'Location Revealed',
-  SuccessfulInvestigation: 'Investigation Succeeded',
-  PerformAction: 'Action Performed',
+const ACTION_CATEGORY_KEYS: Record<ActionCategory, string> = {
+  investigate: 'Investigate',
+  move: 'hud.actions.move',
+  fight: 'Fight',
+  evade: 'Evade',
+  engage: 'Engage',
+  parley: 'Parley',
+  explore: 'Explore',
+  resign: 'Resign',
+  draw: 'hud.actions.draw',
+  resource: 'hud.actions.resource',
+  playCard: 'hud.actions.playCard',
+  cardAbility: 'hud.actions.cardAbility',
+  endTurn: 'investigator.endTurn',
 }
 
-export function formatWindowTag(
-  tag: string,
-  isKoOrT: boolean | TranslateFn = false,
-): string {
-  const tFn = typeof isKoOrT === 'function' ? isKoOrT : undefined
-  const isKo = typeof isKoOrT === 'boolean' ? isKoOrT : false
-  const fallback =
-    (isKo ? WINDOW_TAG_LABELS_KO[tag] : WINDOW_TAG_LABELS_EN[tag]) ??
-    tag.replace(/([a-z])([A-Z])/g, '$1 $2')
-  return tryT(tFn, `hud.windows.${tag}`, fallback)
-}
-
-export function actionCategoryLabel(
-  category: ActionCategory,
-  isKoOrT: boolean | TranslateFn = false,
-): string {
-  const tFn = typeof isKoOrT === 'function' ? isKoOrT : undefined
-  const isKo = typeof isKoOrT === 'boolean' ? isKoOrT : false
-  const existingKeys: Record<ActionCategory, string> = {
-    investigate: 'Investigate',
-    move: 'hud.actions.move',
-    fight: 'Fight',
-    evade: 'Evade',
-    engage: 'Engage',
-    parley: 'Parley',
-    explore: 'Explore',
-    resign: 'Resign',
-    draw: 'hud.actions.draw',
-    resource: 'hud.actions.resource',
-    playCard: 'hud.actions.playCard',
-    cardAbility: 'hud.actions.cardAbility',
-    endTurn: 'investigator.endTurn',
-  }
-  const ko: Record<ActionCategory, string> = {
-    investigate: '조사',
-    move: '이동',
-    fight: '전투',
-    evade: '회피',
-    engage: '교전',
-    parley: '협상',
-    explore: '탐사',
-    resign: '후퇴',
-    draw: '드로우',
-    resource: '자원',
-    playCard: '카드 사용',
-    cardAbility: '특수 행동',
-    endTurn: '차례 마치기',
-  }
-  const en: Record<ActionCategory, string> = {
-    investigate: 'Investigate',
-    move: 'Move',
-    fight: 'Fight',
-    evade: 'Evade',
-    engage: 'Engage',
-    parley: 'Parley',
-    explore: 'Explore',
-    resign: 'Resign',
-    draw: 'Draw',
-    resource: 'Resource',
-    playCard: 'Play Card',
-    cardAbility: 'Abilities',
-    endTurn: 'End Turn',
-  }
-  return tryT(tFn, existingKeys[category], isKo ? ko[category] : en[category])
+export function actionCategoryLabel(category: ActionCategory, t: TranslateFn): string {
+  return tryT(t, ACTION_CATEGORY_KEYS[category], category)
 }
