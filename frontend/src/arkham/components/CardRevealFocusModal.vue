@@ -203,11 +203,12 @@ const isTreacheryCard = computed(
           </blockquote>
         </div>
 
-        <footer class="crf-footer">
+        <!-- Use div (not footer element) to avoid base.css global fixed footer rule! -->
+        <div class="crf-footer">
           <button type="button" class="crf-continue-btn" @click="emit('continue')">
             {{ t('hud.revealModal.continue') }}
           </button>
-        </footer>
+        </div>
       </div>
     </div>
   </div>

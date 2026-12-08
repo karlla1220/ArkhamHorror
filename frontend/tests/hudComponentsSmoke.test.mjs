@@ -1727,6 +1727,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('crf-card-flip'), 'CardRevealFocusModal should render flipping card pane')
       assert.ok(html.includes('폭로'), 'CardRevealFocusModal should display eyebrow context title')
       assert.ok(html.includes('crf-continue-btn') && html.includes('계속'), 'CardRevealFocusModal should render localized continue button')
+      assert.equal(html.includes('<footer'), false, 'CardRevealFocusModal must never emit <footer> (conflicts with base.css global fixed footer)')
       assert.ok(html.includes('crf-min-btn'), 'CardRevealFocusModal should offer board-peek minimize button')
     })
 
