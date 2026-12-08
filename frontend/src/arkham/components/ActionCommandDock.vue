@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, ref, watchEffect } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -9,7 +9,7 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import type { ActionCategory, InterpretedChoice } from '@/arkham/interpreter'
-import { imgsrc } from '@/arkham/helpers'
+import { investigatorPortrait } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -30,8 +30,6 @@ const {
   hub,
   openCategoryPicker,
   activePickerCategory,
-  registerRenderedIndices,
-  unregisterRenderedSurface,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
@@ -47,10 +45,9 @@ const investigatorName = computed(() => {
   return title ? localizedInvestigatorName(title) : ''
 })
 
-const investigatorPortrait = computed(() => {
-  const code = investigator.value?.cardCode?.replace(/^c/, '')
-  return code ? imgsrc(`portraits/${code}.jpg`) : null
-})
+const portrait = computed(() =>
+  investigator.value ? investigatorPortrait(props.game, investigator.value.id) : null,
+)
 
 const dock = computed(() => hub.value.actionDock)
 
@@ -81,32 +78,6 @@ const showDock = computed(
     hub.value.activeFocusSurface === 'none' &&
     (hub.value.windowKind === 'action' || hasAnyAction.value),
 )
-
-watchEffect(() => {
-  if (!showDock.value) {
-    registerRenderedIndices('actionCommandDock', [])
-    return
-  }
-  const d = dock.value
-  const indices: number[] = [
-    ...d.investigate.map((c) => c.index),
-    ...d.move.map((c) => c.index),
-    ...d.fight.map((c) => c.index),
-    ...d.evade.map((c) => c.index),
-    ...d.engage.map((c) => c.index),
-    ...d.parley.map((c) => c.index),
-    ...d.explore.map((c) => c.index),
-    ...d.resign.map((c) => c.index),
-    ...d.draw.map((c) => c.index),
-    ...d.resource.map((c) => c.index),
-    ...d.playCard.map((c) => c.index),
-    ...d.cardAbility.map((c) => c.index),
-  ]
-  if (d.endTurn) indices.push(d.endTurn.index)
-  registerRenderedIndices('actionCommandDock', indices)
-})
-
-onBeforeUnmount(() => unregisterRenderedSurface('actionCommandDock'))
 
 const coreGridCategories: ActionCategory[] = [
   'investigate',
@@ -198,8 +169,8 @@ function choiceTitle(item: InterpretedChoice): string {
       </div>
       <div v-else class="dock-investigator">
         <img
-          v-if="investigatorPortrait"
-          :src="investigatorPortrait"
+          v-if="portrait"
+          :src="portrait"
           alt=""
           class="dock-investigator__portrait"
           draggable="false"

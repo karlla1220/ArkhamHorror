@@ -123,10 +123,10 @@ const spotlightOverlayId = computed(() => {
 
 const modalTitle = computed(() => {
   if (spotlightEnemy.value && activePickerEnemyId.value) {
-    return resolveEntityDisplayName(props.game, dbCards, spotlightRef.value)
+    return resolveEntityDisplayName(props.game, dbCards, spotlightRef.value, t)
   }
   if (activePickerEntityId.value && spotlightRef.value) {
-    return resolveEntityDisplayName(props.game, dbCards, spotlightRef.value)
+    return resolveEntityDisplayName(props.game, dbCards, spotlightRef.value, t)
   }
   if (activePickerCategory.value) {
     return actionCategoryLabel(activePickerCategory.value, t)

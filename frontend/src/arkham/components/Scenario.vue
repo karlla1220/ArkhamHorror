@@ -90,7 +90,6 @@ import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
 import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
 import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
 import AgendaActAdvanceSpotlight from '@/arkham/components/AgendaActAdvanceSpotlight.vue';
-import HudToastBanner from '@/arkham/components/HudToastBanner.vue';
 import GenericChoiceModal from '@/arkham/components/GenericChoiceModal.vue';
 import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
 import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
@@ -2620,7 +2619,6 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     <FocusSurfaceBoundary name="AgendaActAdvanceSpotlight" :resetKey="game.scenarioSteps">
       <AgendaActAdvanceSpotlight :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
-    <HudToastBanner />
     <FocusSurfaceBoundary name="SkillTestFocusModal" :resetKey="game.scenarioSteps">
       <SkillTestFocusModal
         v-if="game.skillTest"
