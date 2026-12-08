@@ -13,8 +13,7 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import type { EntityRef, InterpretedChoice } from '@/arkham/interpreter'
 import { cardArt, cardImage } from '@/arkham/cardImages'
-import { formatContent } from '@/arkham/helpers'
-import { iconClasses } from '@/arkham/icons'
+import { isTypingTarget, replaceArkhamDbText } from '@/arkham/helpers'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useCardStore } from '@/stores/cards'
@@ -176,30 +175,15 @@ function itemTitle(item: InterpretedChoice): string {
   return formatChoiceTitle(item, props.game, dbCards, t)
 }
 
-const ARKHAMDB_ICON_ALIASES: Record<string, string> = {
-  free: 'fast',
-  elder_sign: 'elderSign',
-  auto_fail: 'autoFail',
-  elder_thing: 'elderThing',
-  per_investigator: 'perPlayer',
-}
-
 function formatArkhamDbText(raw: string): string {
-  const normalized = raw
-    .replace(/\n+/g, ' · ')
-    .replace(/\[([a-z_]+)\]/gi, (match, rawKey: string) => {
-      const lower = rawKey.toLowerCase()
-      const mapped = ARKHAMDB_ICON_ALIASES[lower] ?? lower
-      return mapped in iconClasses ? `{${mapped}}` : match
-    })
-  return formatContent(normalized.slice(0, 180))
+  return replaceArkhamDbText(raw.replace(/\n+/g, ' · ').slice(0, 180))
 }
 
 function itemDescHtml(item: InterpretedChoice): string | null {
   const explicit = formatChoiceDescriptionHtml(item, t)
   if (explicit) return explicit
   // Fallback to card text from ArkhamDB when an asset ability has no custom tooltip,
-  // converting ArkhamDB [action]/[combat] tokens into icon spans via formatContent.
+  // converting ArkhamDB [action]/[combat] tokens into icon spans.
   if (item.sourceRef?.kind === 'asset' && item.sourceRef.cardCode) {
     const rec = dbCards.getDbCard(item.sourceRef.cardCode.replace(/^c/, ''))
     if (rec?.text) {
@@ -349,6 +333,7 @@ function selectOption(item: InterpretedChoice) {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (isTypingTarget(e.target)) return
   if (!isOpen.value) return
   if (e.key === 'Escape') {
     e.preventDefault()

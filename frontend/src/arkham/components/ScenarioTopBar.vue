@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
-import { cardArt, cardImage } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
@@ -85,23 +85,7 @@ const bloodCount = computed(
 
 // Agendas
 function agendaArtId(agenda: Agenda): string {
-  if (agenda.flipped || agenda.sequence.side.toLowerCase() === 'b') {
-    if (['c03276a', 'c03279a'].includes(agenda.id)) {
-      return cardArt(agenda.id, 'b')
-    }
-    return cardArt(agenda.id.replace(/a$/, ''), 'b')
-  }
-  return cardArt(agenda.id)
-}
-
-function agendaImageUrl(agenda: Agenda): string {
-  if (agenda.flipped || agenda.sequence.side.toLowerCase() === 'b') {
-    if (['c03276a', 'c03279a'].includes(agenda.id)) {
-      return cardImage(agenda.id, 'b')
-    }
-    return cardImage(agenda.id.replace(/a$/, ''), 'b')
-  }
-  return cardImage(agenda.id)
+  return agendaCode(agenda, agenda.flipped || agenda.sequence.side.toLowerCase() === 'b')
 }
 
 function formatAbilityTooltip(raw: string | null | undefined): string | null {
@@ -236,7 +220,7 @@ const agendaEntries = computed(() =>
       stepLabel,
       ariaLabel: `${t('gameUi.agenda')} ${stepLabel} — ${name}`,
       artId: agendaArtId(agenda),
-      imageUrl: agendaImageUrl(agenda),
+      imageUrl: cardImage(agendaArtId(agenda)),
       artCrop: isFlipped ? 'full' : 'left',
       currentDoom,
       effectiveDoom,
@@ -258,20 +242,10 @@ const agendaEntries = computed(() =>
 )
 
 // Acts
-function actArtCode(act: Act): string {
-  const side = act.sequence.side.toLowerCase().replace('a', '')
-  const sidePart = act.id.endsWith(side) ? '' : side
-  let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
-  if (sidePart === 'd') newId = newId.replace(/c$/, '')
-  if (sidePart === 'f') newId = newId.replace(/e$/, '')
-  if (sidePart === 'h') newId = newId.replace(/g$/, '')
-  return `${newId}${sidePart}`
-}
-
 const actEntries = computed(() =>
   Object.values(props.game.acts ?? {}).map((act) => {
     const wire = toWireModifiers(presentableModifiers(act.modifiers), props.game)
-    const code = actArtCode(act)
+    const code = actCode(act)
     const hasAdvanceCost = act.advanceCost !== undefined && act.advanceCost !== null
     const actions = extractCardActions(act.id, 'ActSource', hasAdvanceCost)
     const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1

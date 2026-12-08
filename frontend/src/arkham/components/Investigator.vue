@@ -276,17 +276,15 @@ const cardsUnderneath = computed(() => props.investigator.cardsUnderneath)
 const cardsUnderneathLabel = computed(() => t('investigator.underneathCards', {count: cardsUnderneath.value.length}))
 const devoured = computed(() => props.investigator.devoured)
 
-onMounted(() => {
-  emitter.on('showUnder', (id: string) => {
-    if (id === props.investigator.id) {
-      showCardsUnderneath(new Event('click'))
-    }
-  })
-})
+function onShowUnder(id: string) {
+  if (id === props.investigator.id) showCardsUnderneath(new Event('click'))
+}
+
+onMounted(() => emitter.on('showUnder', onShowUnder))
 
 onUnmounted(() => {
   if (!props.portrait) removeEntry(`viewBonded-${props.investigator.playerId}`)
-  emitter.off('showUnder')
+  emitter.off('showUnder', onShowUnder)
 })
 
 

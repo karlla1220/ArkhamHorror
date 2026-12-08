@@ -7,7 +7,7 @@ import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { costSkill, formatCost } from '@/arkham/cost'
-import { formatContent, imgsrc } from '@/arkham/helpers'
+import { formatContent, imgsrc, isTypingTarget } from '@/arkham/helpers'
 import { handleEmbeddedI18n, parseInput } from '@/arkham/i18n'
 import {
   isGenericChoiceModalQuestion,
@@ -270,6 +270,7 @@ function selectIndex(index: number) {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (isTypingTarget(e.target)) return
   if (!visible.value || minimized.value) return
   if (e.key === ' ' || e.code === 'Space') {
     e.preventDefault()

@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n';
 import { cardImg, imgsrc, groupBy } from '@/arkham/helpers';
 import { type Game } from '@/arkham/types/Game';
 import { type Card, cardImage, asCardCode, toCardContents } from '@/arkham/types/Card'
-import { cardImage as cardCodeImage, resolvedSideArt } from '@/arkham/cardImages'
+import { agendaCode, resolvedSideArt } from '@/arkham/cardImages'
 import * as ArkhamGame from '@/arkham/types/Game';
 import { AbilityLabel, AbilityMessage, type Message } from '@/arkham/types/Message';
 import { MessageType } from '@/arkham/types/Message';
@@ -53,17 +53,7 @@ const canViewUnder = computed(() => {
 
 const { t } = useI18n()
 
-const image = computed(() => {
-  if (props.agenda.flipped) {
-    // c03276a and c03279a flip to their own 'b' side; other agendas drop the
-    // trailing 'a' before appending 'b'.
-    if (["c03276a", "c03279a"].includes(id.value)) {
-      return cardCodeImage(id.value, 'b')
-    }
-    return cardCodeImage(id.value.replace(/a$/, ''), 'b')
-  }
-  return cardCodeImage(id.value)
-})
+const image = computed(() => cardImg(agendaCode(props.agenda)))
 const { displayedImage, flipping, flippingDiagonally } = useCardFlip(image)
 
 /* Errata that applies only to an agenda's back, so it is shown while the agenda is

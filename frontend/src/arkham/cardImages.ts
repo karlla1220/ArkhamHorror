@@ -9,6 +9,8 @@ import {
 } from '@/arkham/customCards'
 import type { CardDef } from '@/arkham/types/CardDef'
 import type { Game } from '@/arkham/types/Game'
+import type { Act } from '@/arkham/types/Act'
+import type { Agenda } from '@/arkham/types/Agenda'
 import type { Source } from '@/arkham/types/Source'
 
 export function cardArt(cardCode: string, suffix: string = ''): string {
@@ -114,6 +116,33 @@ export function investigatorPortrait(
   return portraitImage(code, suffix)
 }
 
+// Art code of an agenda. c03276a and c03279a flip to their own `b` side; other
+// agendas drop the trailing `a` before appending `b`.
+export function agendaCode(agenda: Pick<Agenda, 'id' | 'flipped'>, back: boolean = agenda.flipped): string {
+  if (!back) return cardArt(agenda.id)
+  if (['c03276a', 'c03279a'].includes(agenda.id)) return cardArt(agenda.id, 'b')
+  return cardArt(agenda.id.replace(/a$/, ''), 'b')
+}
+
+// Art code of an act's current side.
+export function actCode(act: Pick<Act, 'id' | 'sequence'>): string {
+  const side = act.sequence.side.toLowerCase().replace('a', '')
+  const sidePart = act.id.endsWith(side) ? '' : side
+  let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
+  if (sidePart === 'd') newId = newId.replace(/c$/, '')
+  if (sidePart === 'f') newId = newId.replace(/e$/, '')
+  if (sidePart === 'h') newId = newId.replace(/g$/, '')
+  const numeric = parseInt(newId, 10)
+  // Threads of Fate acts are four-sided; side d reuses side b's art.
+  if (numeric >= 4117 && numeric <= 4140) {
+    return `${newId}${sidePart.replace(/[ace]/, '').replace(/[df]/, 'b')}`
+  }
+  if (numeric >= 53029 && numeric <= 53036) {
+    return `${newId}${sidePart.replace(/[g]/, '').replace(/[h]/, 'b')}`
+  }
+  return `${newId}${sidePart}`
+}
+
 // Resolves an in-game Source to the art code used for its card image.
 // Returns null when the source has no associated card art or the referenced
 // entity is no longer in play.
@@ -167,14 +196,7 @@ export function sourceCardCode(source: Source, game: Game): string | null {
   if (source.tag === 'AgendaSource') {
     const id = source.contents as string
     const agenda = game.agendas[id]
-    if (!agenda) return id.replace(/^c/, '')
-    if (agenda.flipped) {
-      if (['c03276a', 'c03279a'].includes(agenda.id)) {
-        return `${agenda.id.replace(/^c/, '')}b`
-      }
-      return `${agenda.id.replace(/^c/, '').replace(/a$/, '')}b`
-    }
-    return agenda.id.replace(/^c/, '')
+    return agenda ? agendaCode(agenda) : id.replace(/^c/, '')
   }
 
   if (source.tag === 'ActSource') {

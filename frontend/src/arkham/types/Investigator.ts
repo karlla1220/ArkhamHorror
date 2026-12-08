@@ -273,6 +273,26 @@ export const slotsDecoder = JsonDecoder.
         value.map((contents) => ({ tag: key , empty: contents.assets.length === 0, ...contents })
   )))
 
+// Empty slots left after FewerSlots modifiers knock out that many of each type.
+export function emptySlots(investigator: { slots: Slot[]; modifiers?: Modifier[] }): Slot[] {
+  const fewer: Record<string, number> = {}
+  for (const m of investigator.modifiers ?? []) {
+    if (m.type.tag === 'FewerSlots') {
+      const [slotType, n] = m.type.contents
+      fewer[slotType] = (fewer[slotType] ?? 0) + n
+    }
+  }
+  return investigator.slots.filter((s) => {
+    if (!s.empty) return false
+    const remaining = fewer[s.tag] ?? 0
+    if (remaining > 0) {
+      fewer[s.tag] = remaining - 1
+      return false
+    }
+    return true
+  })
+}
+
 export const investigatorDetailsDecoder = JsonDecoder.object<InvestigatorDetails>({
   id: JsonDecoder.string(),
   classSymbol: classSymbolDecoder,

@@ -10,9 +10,8 @@ import {
   onUnmounted,
   type VNodeRef,
 } from 'vue'
-import { cardImg, formatContent, imgsrc, isLocalized, toCamelCase, withoutLanguageRoot } from '@/arkham/helpers'
+import { ARKHAMDB_TOKEN_MAP, arkhamDbTokenRE, cardImg, formatContent, imgsrc, isLocalized, replaceArkhamDbText, toCamelCase, withoutLanguageRoot } from '@/arkham/helpers'
 import { useUnwatermarked, warmCards } from '@/arkham/unwatermark'
-import { homebrewTokenMap } from '@/arkham/homebrewAssets'
 import { originalArt } from '@/arkham/artVariants'
 import { hasEngineCardDef } from '@/arkham/customCards'
 import { BugAntIcon } from '@heroicons/vue/20/solid'
@@ -1240,57 +1239,11 @@ const dbCardData = computed<boolean>(() =>
   !!(dbCardName.value || dbCardTypeName.value || dbCardFactionName.value || dbCardTraits.value || dbCardText.value || dbCardCustomizationText.value || dbCardFlavor.value)
 )
 
-const TOKEN_MAP: Record<string, string> = {
-  '[action]': '<span class="action-icon"></span>',
-  '[fast]': '<span class="fast-icon"></span>',
-  '[free]': '<span class="free-icon"></span>',
-  '[reaction]': '<span class="reaction-icon"></span>',
-  '[willpower]': '<span class="willpower-icon"></span>',
-  '[intellect]': '<span class="intellect-icon"></span>',
-  '[combat]': '<span class="combat-icon"></span>',
-  '[agility]': '<span class="agility-icon"></span>',
-  '[wild]': '<span class="wild-icon"></span>',
-  '[guardian]': '<span class="guardian-icon"></span>',
-  '[seeker]': '<span class="seeker-icon"></span>',
-  '[rogue]': '<span class="rogue-icon"></span>',
-  '[mystic]': '<span class="mystic-icon"></span>',
-  '[survivor]': '<span class="survivor-icon"></span>',
-  '[elder_sign]': '<span class="elder-sign"></span>',
-  '[auto_fail]': '<span class="auto-fail"></span>',
-  '[skull]': '<span class="skull-icon"></span>',
-  '[cultist]': '<span class="cultist-icon"></span>',
-  '[tablet]': '<span class="tablet-icon"></span>',
-  '[elder_thing]': '<span class="elder-thing-icon"></span>',
-  '[bless]': '<span class="bless-icon"></span>',
-  '[curse]': '<span class="curse-icon"></span>',
-  '[frost]': '<span class="frost-icon"></span>',
-  '[blood]': '<span class="blood-icon"></span>',
-  '[per_investigator]': '<span class="per-player"></span>',
-  '[seal_a]': '<span class="seal-a-icon"></span>',
-  '[seal_b]': '<span class="seal-b-icon"></span>',
-  '[seal_c]': '<span class="seal-c-icon"></span>',
-  '[seal_d]': '<span class="seal-d-icon"></span>',
-  '[seal_e]': '<span class="seal-e-icon"></span>',
-  '[day]': '<span class="day-icon"></span>',
-  '[night]': '<span class="night-icon"></span>',
-  '[codex]': '<span class="codex-icon"></span>',
-  ...homebrewTokenMap,
-}
-
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const tokenRE = new RegExp(Object.keys(TOKEN_MAP).map(escapeRegExp).join('|'), 'g')
-const replaceText = (text: string): string => !text ? '' :
-  text
-    .replaceAll('[[', '<span style="font-style: italic; font-weight: bold">')
-    .replaceAll(']]', '</span>')
-    .replaceAll('<i>', '<span style="font-style: italic;">')
-    .replaceAll('</i>', '</span>')
-    .replace(tokenRE, (m) => TOKEN_MAP[m] ?? m)
 
 /* The name is plain text, yet ArkhamDB puts icons in a few subnames (The Crossroads,
  * "Day [day]"): escape it, then swap in the same icons as the card text. */
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const dbCardNameHtml = computed(() => escapeHtml(dbCardName.value).replace(tokenRE, (m) => TOKEN_MAP[m] ?? m))
+const dbCardNameHtml = computed(() => escapeHtml(dbCardName.value).replace(arkhamDbTokenRE, (m) => ARKHAMDB_TOKEN_MAP[m] ?? m))
 
 const getCardName = (dbCard: ArkhamDBCard, needBack: boolean): string | null => {
   if (!card.value || isLocalized(card.value)) return null
@@ -1306,13 +1259,13 @@ const getCardName = (dbCard: ArkhamDBCard, needBack: boolean): string | null => 
 const getCardTypeName = (dbCard: ArkhamDBCard,): string | null => {
   if (!card.value || isLocalized(card.value)) return null
   const t = dbCard.type_name || null
-  return t ? replaceText(t) : null
+  return t ? replaceArkhamDbText(t) : null
 }
 
 const getCardFactionName = (dbCard: ArkhamDBCard,): string | null => {
   if (!card.value || isLocalized(card.value)) return null
   const t = dbCard.faction_name || null
-  return t ? replaceText(t) : null
+  return t ? replaceArkhamDbText(t) : null
 }
 
 const getCardFactionCode = (dbCard: ArkhamDBCard,): string | null => {
@@ -1327,17 +1280,17 @@ const getCardTraits = (dbCard: ArkhamDBCard, needBack: boolean): string | null =
 const getCardText = (dbCard: ArkhamDBCard, needBack: boolean): string | null => {
   if (!card.value || isLocalized(card.value)) return null
   const t = needBack ? (dbCard.back_text || null) : (dbCard.text || null)
-  return t ? replaceText(t) : null
+  return t ? replaceArkhamDbText(t) : null
 }
 
 const getCardFlavor = (dbCard: ArkhamDBCard, needBack: boolean): string | null => {
   if (!card.value || isLocalized(card.value)) return null
   const t = needBack ? (dbCard.back_flavor || null) : (dbCard.flavor || null)
-  return t ? replaceText(t) : null
+  return t ? replaceArkhamDbText(t) : null
 }
 
 const getCardCustomizationText = (dbCard: ArkhamDBCard): string | null =>
-  (!card.value || isLocalized(card.value)) ? null : replaceText(dbCard.customization_text || '')
+  (!card.value || isLocalized(card.value)) ? null : replaceArkhamDbText(dbCard.customization_text || '')
 
 const applyDbCard = (dbCard: ArkhamDBCard, needBack: boolean, tabooSuffix: string | undefined) => {
   const name = getCardName(dbCard, needBack)

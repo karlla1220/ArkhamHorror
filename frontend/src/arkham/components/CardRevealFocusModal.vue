@@ -2,7 +2,7 @@
 import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
-import { formatContent, imgsrc } from '@/arkham/helpers'
+import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode, cardId, toCardContents, type Card } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
@@ -64,7 +64,7 @@ const cardTextHtml = computed<string | null>(() => {
     dbCard.value?.real_text ??
     null
   if (!raw || !raw.trim()) return null
-  return formatContent(raw).replace(/\n/g, '<br />')
+  return replaceArkhamDbText(raw).replace(/\n/g, '<br />')
 })
 
 const cardFlavor = computed<string | null>(() => {

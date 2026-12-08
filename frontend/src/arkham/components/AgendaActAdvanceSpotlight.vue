@@ -5,6 +5,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { findAgendaActAdvance } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import type { Game } from '@/arkham/types/Game'
+import { replaceArkhamDbText } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -46,47 +47,9 @@ watchEffect(() => {
 
 onBeforeUnmount(() => unregisterRenderedSurface('agendaActAdvanceSpotlight'))
 
-const TOKEN_MAP: Record<string, string> = {
-  '[action]': '<span class="action-icon"></span>',
-  '[fast]': '<span class="fast-icon"></span>',
-  '[free]': '<span class="free-icon"></span>',
-  '[reaction]': '<span class="reaction-icon"></span>',
-  '[willpower]': '<span class="willpower-icon"></span>',
-  '[intellect]': '<span class="intellect-icon"></span>',
-  '[combat]': '<span class="combat-icon"></span>',
-  '[agility]': '<span class="agility-icon"></span>',
-  '[wild]': '<span class="wild-icon"></span>',
-  '[guardian]': '<span class="guardian-icon"></span>',
-  '[seeker]': '<span class="seeker-icon"></span>',
-  '[rogue]': '<span class="rogue-icon"></span>',
-  '[mystic]': '<span class="mystic-icon"></span>',
-  '[survivor]': '<span class="survivor-icon"></span>',
-  '[elder_sign]': '<span class="elder-sign"></span>',
-  '[auto_fail]': '<span class="auto-fail"></span>',
-  '[skull]': '<span class="skull-icon"></span>',
-  '[cultist]': '<span class="cultist-icon"></span>',
-  '[tablet]': '<span class="tablet-icon"></span>',
-  '[elder_thing]': '<span class="elder-thing-icon"></span>',
-  '[bless]': '<span class="bless-icon"></span>',
-  '[curse]': '<span class="curse-icon"></span>',
-  '[frost]': '<span class="frost-icon"></span>',
-  '[blood]': '<span class="blood-icon"></span>',
-  '[per_investigator]': '<span class="per-player"></span>',
-  '[day]': '<span class="day-icon"></span>',
-  '[night]': '<span class="night-icon"></span>',
-  '[codex]': '<span class="codex-icon"></span>',
-}
-
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const tokenRE = new RegExp(Object.keys(TOKEN_MAP).map(escapeRegExp).join('|'), 'g')
-
 function formatCardHtml(raw: string | null | undefined): string | null {
   if (!raw) return null
-  return raw
-    .replaceAll('[[', '<span class="aas-trait">')
-    .replaceAll(']]', '</span>')
-    .replaceAll('\n', '<br />')
-    .replace(tokenRE, (m) => TOKEN_MAP[m] ?? m)
+  return replaceArkhamDbText(raw).replaceAll('\n', '<br />')
 }
 
 const dbCard = computed(() => {
@@ -457,11 +420,6 @@ function confirmAdvance() {
   font-size: 0.9rem;
   line-height: 1.62;
   color: #1c1610;
-}
-
-.aas-text-panel__rules :deep(.aas-trait) {
-  font-style: italic;
-  font-weight: 700;
 }
 
 .aas-actions {

@@ -23,7 +23,7 @@ import { AbilityLabel, AbilityMessage, type Message } from '@/arkham/types/Messa
 import { MessageType } from '@/arkham/types/Message'
 import { keyToId } from '@/arkham/types/Key'
 import { cardImg, imgsrc } from '@/arkham/helpers'
-import { cardArt, resolvedSideArt, sourceCardCode } from '@/arkham/cardImages'
+import { actCode, cardArt, resolvedSideArt, sourceCardCode } from '@/arkham/cardImages'
 import * as Arkham from '@/arkham/types/Act'
 import { useEventStore } from '@/arkham/stores/event'
 import { actContribution, actSpend } from '@/arkham/types/EpicEvent'
@@ -53,37 +53,7 @@ const id = computed(() => props.act.id)
 
 const keys = computed(() => props.act.keys)
 
-const cardCode = computed(() => {
-  const side = props.act.sequence.side.toLowerCase().replace('a', '')
-  const sidePart = id.value.endsWith(side) ? '' : side
-
-  let newId = side == 'b' && id.value === 'c10607a' ? '10607' : id.value.replace(/^c/, '')
-
-  if (sidePart == 'd') {
-    newId = newId.replace(/c$/, '')
-  }
-
-  if (sidePart == 'f') {
-    newId = newId.replace(/e$/, '')
-  }
-
-  if (sidePart == 'h') {
-    newId = newId.replace(/g$/, '')
-  }
-
-  // handle threads of fate as hardcoded values because I don't want to deal with it
-  if (parseInt(newId) >= 4117 && parseInt(newId) <= 4140) {
-    const adjustedSidePart = sidePart.replace(/[ace]/, '').replace(/[df]/, 'b')
-    return `${newId}${adjustedSidePart}`
-  }
-
-  if (parseInt(newId) >= 53029 && parseInt(newId) <= 53036) {
-    const adjustedSidePart = sidePart.replace(/[g]/, '').replace(/[h]/, 'b')
-    return `${newId}${adjustedSidePart}`
-  }
-
-  return `${newId}${sidePart}`
-})
+const cardCode = computed(() => actCode(props.act))
 
 const image = computed(() => {
   return cardImg(cardCode.value)
