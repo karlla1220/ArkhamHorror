@@ -1,4 +1,4 @@
-import { formatContent } from '@/arkham/helpers'
+import { formatContent, replaceArkhamDbText } from '@/arkham/helpers'
 import { chaosTokenImage, customTokenKey, type TokenFace } from '@/arkham/types/ChaosToken'
 import type { Game } from '@/arkham/types/Game'
 import {
@@ -35,30 +35,6 @@ const ARKHAMDB_TOKEN_PREFIXES: Array<{ regex: RegExp; face: TokenFace }> = [
   { regex: /^\[tablet\]\s*:?\s*/i, face: 'Tablet' },
   { regex: /^\[elder_thing\]\s*:?\s*/i, face: 'ElderThing' },
 ]
-
-function normalizeArkhamDbText(raw: string): string {
-  return raw
-    .replace(/\[\[([^\]]+)\]\]/g, '<em>$1</em>')
-    .replace(/\[action\]/gi, '{action}')
-    .replace(/\[free\]/gi, '{fast}')
-    .replace(/\[fast\]/gi, '{fast}')
-    .replace(/\[reaction\]/gi, '{reaction}')
-    .replace(/\[willpower\]/gi, '{willpower}')
-    .replace(/\[intellect\]/gi, '{intellect}')
-    .replace(/\[combat\]/gi, '{combat}')
-    .replace(/\[agility\]/gi, '{agility}')
-    .replace(/\[wild\]/gi, '{wild}')
-    .replace(/\[skull\]/gi, '{skull}')
-    .replace(/\[cultist\]/gi, '{cultist}')
-    .replace(/\[tablet\]/gi, '{tablet}')
-    .replace(/\[elder_thing\]/gi, '{elderThing}')
-    .replace(/\[elder_sign\]/gi, '{elderSign}')
-    .replace(/\[auto_fail\]/gi, '{autoFail}')
-    .replace(/\[bless\]/gi, '{bless}')
-    .replace(/\[curse\]/gi, '{curse}')
-    .replace(/\[frost\]/gi, '{frost}')
-    .replace(/\[per_investigator\]/gi, '{perPlayer}')
-}
 
 /**
  * Parses ArkhamDB scenario reference `text` / `back_text` lines into a face->effect map.
@@ -161,7 +137,7 @@ export function buildScenarioSymbolTokenReference(
     }
 
     if (!effectHtml && fallbackMap[face]) {
-      effectHtml = formatContent(normalizeArkhamDbText(fallbackMap[face]!))
+      effectHtml = replaceArkhamDbText(fallbackMap[face]!)
     }
 
     const liveEffects: ScenarioSymbolTokenCardEffect[] = (cardEffectsByFace.get(face) ?? []).map(

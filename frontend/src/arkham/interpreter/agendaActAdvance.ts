@@ -1,4 +1,4 @@
-import { cardArt, cardImage } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import type { Act } from '@/arkham/types/Act'
 import type { Agenda } from '@/arkham/types/Agenda'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -33,32 +33,6 @@ function hasAdvanceTag(messages: unknown[] | undefined, targetTags: string[]): b
   return walk(messages, 0)
 }
 
-function agendaBackCode(agenda: Agenda): string {
-  if (['c03276a', 'c03279a'].includes(agenda.id)) {
-    return `${agenda.id.replace(/^c/, '')}b`
-  }
-  return `${agenda.id.replace(/^c/, '').replace(/a$/, '')}b`
-}
-
-function actSideCode(act: Act): string {
-  const side = act.sequence.side.toLowerCase().replace('a', '')
-  const sidePart = act.id.endsWith(side) ? '' : side
-  let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
-  if (sidePart === 'd') newId = newId.replace(/c$/, '')
-  if (sidePart === 'f') newId = newId.replace(/e$/, '')
-  if (sidePart === 'h') newId = newId.replace(/g$/, '')
-  const numeric = parseInt(newId, 10)
-  if (numeric >= 4117 && numeric <= 4140) {
-    const adjusted = sidePart.replace(/[ace]/, '').replace(/[df]/, 'b')
-    return `${newId}${adjusted}`
-  }
-  if (numeric >= 53029 && numeric <= 53036) {
-    const adjusted = sidePart.replace(/[g]/, '').replace(/[h]/, 'b')
-    return `${newId}${adjusted}`
-  }
-  return `${newId}${sidePart}`
-}
-
 /**
  * Detects the single-option prompt emitted by `Agenda/Runner.hs` (`AdvanceAgendaBy`)
  * and `Act/Runner.hs` (`AdvanceAct`) when an Agenda or Act flips to its back side
@@ -82,7 +56,7 @@ export function findAgendaActAdvance(
     const agenda = game.agendas?.[choice.target.contents]
     if (!agenda) return null
     const isBack = agenda.flipped || agenda.sequence.side.toLowerCase() === 'b' || agenda.sequence.side.toLowerCase() === 'd'
-    const backCode = isBack ? agendaBackCode(agenda) : agenda.id.replace(/^c/, '')
+    const backCode = agendaCode(agenda, isBack)
     return {
       kind: 'agenda',
       entityId: agenda.id,
@@ -102,7 +76,7 @@ export function findAgendaActAdvance(
   ) {
     const act = game.acts?.[choice.target.contents]
     if (!act) return null
-    const code = actSideCode(act)
+    const code = actCode(act)
     const sideLower = act.sequence.side.toLowerCase()
     const isBack = sideLower === 'b' || sideLower === 'd' || sideLower === 'f' || sideLower === 'h'
     return {

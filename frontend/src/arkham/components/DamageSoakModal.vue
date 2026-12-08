@@ -71,6 +71,7 @@ interface SoakRecipient {
   maxSanity: number | null
   damageChoiceIndex: number | null
   horrorChoiceIndex: number | null
+  horrorAllChoiceIndex: number | null
 }
 
 const recipients = computed<SoakRecipient[]>(() => {
@@ -105,11 +106,17 @@ const recipients = computed<SoakRecipient[]>(() => {
           maxSanity: inv?.sanity ?? null,
           damageChoiceIndex: null,
           horrorChoiceIndex: null,
+          horrorAllChoiceIndex: null,
         }
         map.set(key, rec)
       }
-      if (comp.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
-      if (comp.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
+      if (item.message.tag === MessageType.AUXILIARY_COMPONENT_LABEL) {
+        // AuxiliaryHorrorLabel = "assign all remaining horror here"; keep it apart from the +1 choice
+        if (comp.tokenType === 'HorrorToken') rec.horrorAllChoiceIndex = item.index
+      } else {
+        if (comp.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
+        if (comp.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
+      }
     } else if (comp.tag === 'AssetComponent') {
       const asset = props.game.assets?.[comp.assetId]
       const key = `asset:${comp.assetId}`
@@ -128,6 +135,7 @@ const recipients = computed<SoakRecipient[]>(() => {
           maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
           damageChoiceIndex: null,
           horrorChoiceIndex: null,
+          horrorAllChoiceIndex: null,
         }
         map.set(key, rec)
       }
@@ -289,6 +297,14 @@ function pick(index: number) {
               @click="pick(rec.horrorChoiceIndex)"
             >
               + {{ t('hud.damage.addHorror') }}
+            </button>
+            <button
+              v-if="rec.horrorAllChoiceIndex !== null"
+              type="button"
+              class="assign-btn assign-btn--horror"
+              @click="pick(rec.horrorAllChoiceIndex)"
+            >
+              {{ t('resourcesAria.assignAllHorror') }}
             </button>
           </div>
         </div>

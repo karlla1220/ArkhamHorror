@@ -34,7 +34,7 @@ import { asCardCode, cardId, cardImage as cardModelImage, toCardContents, type C
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
-import type { Investigator, Slot } from '@/arkham/types/Investigator'
+import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investigator'
 import type { ArkhamKey } from '@/arkham/types/Key'
 import { MessageType, type Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
@@ -486,13 +486,11 @@ const equipmentLayout = computed<{
   const occupiedMap = new Map<string, { asset: Asset; slotTags: string[] }>()
   const emptyCounts = new Map<string, number>()
 
+  for (const slot of emptySlots(inv)) {
+    emptyCounts.set(slot.tag, (emptyCounts.get(slot.tag) ?? 0) + 1)
+  }
   for (const slot of slots) {
-    const assetIds = slot.assets ?? []
-    if (assetIds.length === 0) {
-      emptyCounts.set(slot.tag, (emptyCounts.get(slot.tag) ?? 0) + 1)
-      continue
-    }
-    for (const aid of assetIds) {
+    for (const aid of slot.assets ?? []) {
       const asset = props.game.assets?.[aid]
       if (!asset) continue
       const existing = occupiedMap.get(aid)

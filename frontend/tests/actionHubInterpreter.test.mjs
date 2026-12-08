@@ -799,7 +799,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(entries.length, 3)
     assert.equal(entries[0].face, 'Skull')
     assert.equal(entries[0].count, 2)
-    assert.ok(entries[0].effectHtml?.includes('<em>구울</em>'))
+    assert.ok(entries[0].effectHtml?.includes('font-weight: bold">구울</span>'))
     assert.equal(entries[1].face, 'Cultist')
     assert.equal(entries[1].count, 1)
 

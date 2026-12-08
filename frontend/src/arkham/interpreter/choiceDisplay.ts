@@ -1,4 +1,4 @@
-import { cardArt, cardImage } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
@@ -105,26 +105,12 @@ function resolveEntityArtId(
   }
   if (ref.kind === 'agenda') {
     const agenda = game.agendas?.[ref.id]
-    if (agenda && (agenda.flipped || agenda.sequence?.side?.toLowerCase() === 'b')) {
-      if (['c03276a', 'c03279a'].includes(agenda.id)) {
-        return cardArt(agenda.id, 'b')
-      }
-      return cardArt(agenda.id.replace(/a$/, ''), 'b')
-    }
+    if (agenda) return agendaCode(agenda, agenda.flipped || agenda.sequence?.side?.toLowerCase() === 'b')
     return cardArt(ref.cardCode)
   }
   if (ref.kind === 'act') {
     const act = game.acts?.[ref.id]
-    if (act) {
-      const side = act.sequence.side.toLowerCase().replace('a', '')
-      const sidePart = act.id.endsWith(side) ? '' : side
-      let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
-      if (sidePart === 'd') newId = newId.replace(/c$/, '')
-      if (sidePart === 'f') newId = newId.replace(/e$/, '')
-      if (sidePart === 'h') newId = newId.replace(/g$/, '')
-      return cardArt(`${newId}${sidePart}`)
-    }
-    return cardArt(ref.cardCode)
+    return act ? actCode(act) : cardArt(ref.cardCode)
   }
   if (ref.kind === 'story') {
     const story = game.stories?.[ref.id]
