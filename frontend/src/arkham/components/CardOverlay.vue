@@ -675,8 +675,28 @@ const getPosition = (el: HTMLElement): { top: number; left: number } => {
 watch([hoveredElement, sideways], ([el]) => {
   if (!el) { overlayPosition.value = { top: 0, left: 0 }; return }
   if (posRAF !== null) cancelAnimationFrame(posRAF)
-  posRAF = requestAnimationFrame(() => { overlayPosition.value = getPosition(el as HTMLElement) })
+  posRAF = requestAnimationFrame(() => {
+    overlayPosition.value = getPosition(el as HTMLElement)
+    requestAnimationFrame(() => clampToViewport(el as HTMLElement))
+  })
 }, { flush: 'post' })
+
+/* getPosition estimates the width; the translated text panel beside the card is
+   not in that estimate, so measure the laid-out overlay and pull it back on screen
+   (flipping to the hovered element's left when the right side has no room). */
+function clampToViewport(el: HTMLElement) {
+  const overlay = cardOverlay.value
+  if (!overlay || hoveredElement.value !== el || isMobile.value) return
+  const pad = 10
+  const width = overlay.offsetWidth
+  const maxLeft = window.scrollX + window.innerWidth - width - pad
+  if (overlayPosition.value.left <= maxLeft) return
+  const flipped = el.getBoundingClientRect().left + window.scrollX - width - 10
+  overlayPosition.value = {
+    ...overlayPosition.value,
+    left: Math.max(window.scrollX + pad, flipped >= window.scrollX + pad ? flipped : maxLeft),
+  }
+}
 
 /* =============================================================================
  * SVG sizing & transforms

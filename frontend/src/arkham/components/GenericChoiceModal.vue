@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
+import HybridCard from '@/arkham/components/HybridCard.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
@@ -343,23 +344,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
           <!-- Compact CardLabel grid (<= 10 non-flippable cards) -->
           <div v-if="cardChoices.length > 0" class="gc-card-grid">
-            <button
+            <HybridCard
               v-for="item in cardChoices"
               :key="item.index"
-              type="button"
-              class="gc-card-tile"
-              :data-image-id="cardArt(item.message.cardCode)"
-              data-card-overlay-above="true"
+              :code="item.message.cardCode"
+              :name="cardChoiceName(item.message.cardCode)"
               @click="selectIndex(item.index)"
-            >
-              <img
-                :src="cardImage(item.message.cardCode)"
-                alt=""
-                class="gc-card-tile__img"
-                draggable="false"
-              />
-              <span class="gc-card-tile__name">{{ cardChoiceName(item.message.cardCode) }}</span>
-            </button>
+            />
           </div>
 
           <!-- Investigator PortraitLabel grid -->

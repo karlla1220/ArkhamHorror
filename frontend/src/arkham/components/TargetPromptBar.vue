@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
@@ -257,31 +258,20 @@ function cancelMoveMode() {
     </div>
 
     <div class="target-prompt-bar__chips">
-      <button
+      <WideCardTile
         v-for="item in displayChoices"
         :key="item.index"
-        type="button"
-        class="target-chip"
-        :class="{ 'target-chip--fallback': item.isFallback }"
-        :data-image-id="chipOverlayId(item)"
-        :data-sideways="chipIsSideways(item) ? 'true' : undefined"
-        data-card-overlay-above="true"
+        :title="chipTitle(item)"
+        :meta="chipMeta(item)"
+        :image="chipThumb(item)"
+        :kind="(item.targetRef ?? item.sourceRef)?.kind"
+        :overlay-id="chipOverlayId(item)"
+        :sideways="chipIsSideways(item)"
+        :dashed="item.isFallback"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectItem(item)"
-      >
-        <img
-          v-if="chipThumb(item)"
-          :src="chipThumb(item)!"
-          alt=""
-          class="target-chip__thumb"
-          draggable="false"
-        />
-        <span class="target-chip__text">
-          <span class="target-chip__label">{{ chipTitle(item) }}</span>
-          <span v-if="chipMeta(item)" class="target-chip__meta">{{ chipMeta(item) }}</span>
-        </span>
-      </button>
+      />
 
       <button
         v-if="doneChoice"
@@ -356,8 +346,8 @@ function cancelMoveMode() {
 }
 
 .target-prompt-bar__chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 6px;
 }
 
@@ -382,41 +372,9 @@ function cancelMoveMode() {
   box-shadow: 0 0 10px rgba(255, 226, 158, 0.35);
 }
 
-.target-chip--fallback {
-  border-style: dashed;
-  border-color: rgba(242, 178, 92, 0.75);
-}
-
 .target-chip--done {
   border-color: rgba(142, 184, 224, 0.65);
   background: linear-gradient(180deg, #24384e, #182736);
 }
 
-.target-chip__thumb {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-}
-
-.target-chip__text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.2;
-}
-
-.target-chip__label {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.target-chip__meta {
-  font-size: 0.68rem;
-  font-weight: 500;
-  color: #d8c8a2;
-}
 </style>

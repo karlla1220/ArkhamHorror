@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ForwardIcon } from '@heroicons/vue/20/solid'
@@ -179,7 +180,7 @@ function itemTitle(item: InterpretedChoice): string {
 }
 
 function itemDescHtml(item: InterpretedChoice): string | null {
-  return formatChoiceDescriptionHtml(item, t)
+  return formatChoiceDescriptionHtml(item, t, dbCards)
 }
 
 function onHoverItem(item: InterpretedChoice) {
@@ -207,38 +208,20 @@ function triggerChoice(index: number) {
       </div>
 
       <div v-for="group in triggerGroups" :key="group.kind" class="trigger-group">
-        <button
+        <WideCardTile
           v-for="item in group.items"
           :key="item.index"
-          type="button"
-          class="trigger-card"
-          :class="`trigger-card--${group.kind}`"
-          :data-image-id="itemOverlayId(item)"
-          data-card-overlay-above="true"
+          :title="itemTitle(item)"
+          :image="itemThumbnail(item)"
+          :overlay-id="itemOverlayId(item)"
+          :badge="group.badge"
+          :tone="group.kind"
+          :note="item.sourceRef?.isGhost ? t('hud.dock.resolving') : null"
+          :desc-html="itemDescHtml(item)"
           @mouseenter="onHoverItem(item)"
           @mouseleave="onLeaveItem"
           @click="triggerChoice(item.index)"
-        >
-          <img
-            v-if="itemThumbnail(item)"
-            :src="itemThumbnail(item)!"
-            alt=""
-            class="trigger-card__thumb"
-            draggable="false"
-          />
-          <div class="trigger-card__body">
-            <div class="trigger-card__meta">
-              <span class="trigger-card__badge" :class="`trigger-card__badge--${group.kind}`">{{ group.badge }}</span>
-              <span v-if="item.sourceRef?.isGhost" class="trigger-card__ghost">{{ t('hud.dock.resolving') }}</span>
-            </div>
-            <div class="trigger-card__title">{{ itemTitle(item) }}</div>
-            <div
-              v-if="itemDescHtml(item)"
-              class="trigger-card__desc"
-              v-html="itemDescHtml(item)"
-            />
-          </div>
-        </button>
+        />
       </div>
 
       <div v-if="stack.skipChoice" class="skip-trigger-row">
@@ -529,10 +512,10 @@ function triggerChoice(index: number) {
 
 .reaction-stack-panel {
   position: absolute;
-  top: 76px;
+  top: 88px;
   right: calc(100% + 8px);
   width: 268px;
-  max-height: calc(100% - 90px);
+  max-height: calc(100% - 102px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -617,123 +600,6 @@ function triggerChoice(index: number) {
   display: flex;
   flex-direction: column;
   gap: 5px;
-}
-
-.trigger-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(196, 169, 118, 0.35);
-  background: rgba(24, 30, 42, 0.92);
-  color: #f4eee1;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-}
-
-.trigger-card:hover {
-  transform: translateX(-2px);
-  border-color: #f0d28d;
-  box-shadow: 0 0 12px rgba(240, 210, 141, 0.35);
-  background: rgba(36, 44, 60, 0.98);
-}
-
-.trigger-card--forced {
-  border-color: rgba(235, 102, 84, 0.72);
-  background: linear-gradient(135deg, rgba(96, 26, 26, 0.92), rgba(34, 20, 24, 0.94));
-}
-
-.trigger-card--objective {
-  border-color: rgba(242, 204, 102, 0.85);
-  background: linear-gradient(135deg, rgba(96, 74, 24, 0.92), rgba(34, 28, 16, 0.94));
-}
-
-.trigger-card--reaction {
-  border-color: rgba(186, 134, 252, 0.72);
-  background: linear-gradient(135deg, rgba(68, 38, 104, 0.92), rgba(26, 22, 44, 0.94));
-}
-
-.trigger-card--fast {
-  border-color: rgba(102, 194, 164, 0.65);
-  background: linear-gradient(135deg, rgba(24, 66, 58, 0.9), rgba(18, 30, 34, 0.94));
-}
-
-.trigger-card__thumb {
-  width: 36px;
-  height: 48px;
-  object-fit: cover;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  flex-shrink: 0;
-}
-
-.trigger-card__body {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.trigger-card__meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.trigger-card__badge {
-  font-size: 0.64rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.trigger-card__badge--forced {
-  background: rgba(235, 86, 68, 0.35);
-  color: #ffd3cc;
-}
-
-.trigger-card__badge--objective {
-  background: rgba(242, 204, 102, 0.32);
-  color: #fff0c2;
-}
-
-.trigger-card__badge--reaction {
-  background: rgba(186, 134, 252, 0.32);
-  color: #ebd9ff;
-}
-
-.trigger-card__badge--fast {
-  background: rgba(102, 194, 164, 0.28);
-  color: #c8f7e6;
-}
-
-.trigger-card__ghost {
-  font-size: 0.62rem;
-  color: rgba(240, 220, 175, 0.78);
-}
-
-.trigger-card__title {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #faf4e6;
-  line-height: 1.25;
-  word-break: keep-all;
-}
-
-.trigger-card__desc {
-  font-size: 0.72rem;
-  color: rgba(234, 226, 208, 0.86);
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .skip-trigger-btn {

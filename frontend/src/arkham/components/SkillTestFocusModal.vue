@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
+import HybridCard from '@/arkham/components/HybridCard.vue'
+import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
@@ -17,9 +19,7 @@ import { useToast } from '@/toasts'
 import { useMenu } from '@/composable/menu'
 import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
-import { localizeEngineText } from '@/arkham/engineText'
-import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
-import { handleI18n } from '@/arkham/i18n'
+import { formatContent, imgsrc } from '@/arkham/helpers'
 import {
   buildScenarioSymbolTokenReference,
   findAgendaActAdvance,
@@ -29,6 +29,7 @@ import {
   type SkillTestResultOrderItem,
 } from '@/arkham/interpreter'
 import {
+  formatChoiceDescriptionHtml,
   formatChoiceTitle,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
@@ -289,13 +290,6 @@ function reactionBadgeLabel(item: InterpretedChoice): string {
   }
 }
 
-function reactionTooltipHtml(item: InterpretedChoice): string | null {
-  const raw = item.ability?.tooltip ?? null
-  if (!raw) return null
-  const localized = raw.startsWith('$') ? handleI18n(raw, t) : localizeEngineText(raw)
-  return replaceIcons(localized).replace(/_([^_]*)_/g, '<b>$1</b>')
-}
-
 // Mid-test target/cost prompts (e.g. Wendy Adams's HandDiscardCost 1 #any after triggering her reaction).
 const commitIndexSet = computed(() => new Set(committableHandChoices.value.map((c) => c.index)))
 const midTestTargetChoices = computed<InterpretedChoice[]>(() => {
@@ -502,6 +496,12 @@ const focusedChaosTokens = computed(() => {
   const skillTestTokenIds = new Set(props.game.skillTestChaosTokens.map((tk) => tk.id))
   return props.game.focusedChaosTokens.filter((tk) => !skillTestTokenIds.has(tk.id))
 })
+
+// In a reveal window (e.g. Wendy's reaction) the drawn token is only focused, not
+// yet a skill-test token; show it in the medallion where the drawn token belongs.
+const focusedInMedallion = computed(
+  () => focusedChaosTokens.value.length > 0 && props.game.skillTestChaosTokens.length === 0,
+)
 
 const revealedFaceSet = computed(() => {
   const tokens =
@@ -773,8 +773,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
 
         <!-- Core Comparison: YOUR SKILL vs CHAOS BAG vs DIFFICULTY -->
-        <div class="st-comparison">
-          <div class="st-stat-block">
+        <div class="st-comparison" :class="{ 'st-comparison--focused': focusedInMedallion }">
+          <div class="st-stat-block st-stat-block--skill">
             <span class="st-stat-label">
               {{
                 skillTestResults
@@ -795,6 +795,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
                 <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
               </span>
+              <span class="st-stat-times">×</span>
               <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
               <button
                 v-if="debug.active"
@@ -815,8 +816,19 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             />
           </div>
 
-          <div class="st-stat-block">
-            <span class="st-stat-label">{{ t('hud.skillTest.difficulty') }}</span>
+          <div v-if="focusedInMedallion" class="st-medallion-tokens">
+            <Token
+              v-for="focusedToken in focusedChaosTokens"
+              :key="focusedToken.id"
+              :token="focusedToken"
+              :playerId="playerId"
+              :game="game"
+              @choose="choose"
+            />
+          </div>
+
+          <div class="st-stat-block st-stat-block--diff">
+            <span class="st-stat-label st-stat-label--diff">{{ t('hud.skillTest.difficulty') }}</span>
             <div class="st-stat-value-row">
               <button
                 v-if="debug.active"
@@ -824,6 +836,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
                 class="debug-stepper-button"
                 @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
               >−</button>
+              <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph st-skill-glyph--diff`" />
+              <span v-if="skills.length > 0" class="st-stat-times">×</span>
               <span class="st-stat-number st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</span>
               <button
                 v-if="debug.active"
@@ -850,7 +864,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
 
         <!-- Focused extra chaos tokens -->
-        <div v-if="focusedChaosTokens.length > 0" class="st-focused-tokens">
+        <div v-if="focusedChaosTokens.length > 0 && !focusedInMedallion" class="st-focused-tokens">
           <Token
             v-for="focusedToken in focusedChaosTokens"
             :key="focusedToken.id"
@@ -898,33 +912,19 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             </span>
           </div>
           <div class="st-reaction-list">
-            <button
+            <WideCardTile
               v-for="item in midTestReactions"
               :key="item.index"
-              type="button"
-              class="st-reaction-btn"
-              :class="`st-reaction-btn--${item.triggerKind ?? 'other'}`"
-              :data-image-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
-              data-card-overlay-above="true"
-              v-tooltip="reactionTooltipHtml(item) ? { content: reactionTooltipHtml(item), html: true } : undefined"
+              :title="formatChoiceTitle(item, game, dbCards, t)"
+              :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)"
+              :overlay-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
+              :badge="reactionBadgeLabel(item)"
+              :tone="item.triggerKind"
+              :desc-html="formatChoiceDescriptionHtml(item, t, dbCards)"
               @mouseenter="highlight.setHoverIds(item.highlightIds)"
               @mouseleave="highlight.clearHover()"
               @click="choose(item.index)"
-            >
-              <img
-                v-if="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)"
-                :src="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)!"
-                alt=""
-                class="st-reaction-btn__img"
-                draggable="false"
-              />
-              <div class="st-reaction-btn__body">
-                <span class="st-reaction-btn__badge">{{ reactionBadgeLabel(item) }}</span>
-                <span class="st-reaction-btn__name">
-                  {{ formatChoiceTitle(item, game, dbCards, t) }}
-                </span>
-              </div>
-            </button>
+            />
           </div>
           <button
             v-if="midTestSkipChoice"
@@ -940,28 +940,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <div v-if="midTestTargetChoices.length > 0" class="st-target-box">
           <div class="st-target-box__head">{{ midTestTargetHeader }}</div>
           <div class="st-target-list">
-            <button
+            <WideCardTile
               v-for="item in midTestTargetChoices"
               :key="item.index"
-              type="button"
-              class="st-target-btn"
-              :data-image-id="resolveEntityOverlayImageId(game, item.targetRef ?? item.sourceRef)"
-              data-card-overlay-above="true"
+              :title="formatChoiceTitle(item, game, dbCards, t)"
+              :image="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)"
+              :kind="(item.targetRef ?? item.sourceRef)?.kind"
+              :overlay-id="resolveEntityOverlayImageId(game, item.targetRef ?? item.sourceRef)"
               @mouseenter="highlight.setHoverIds(item.highlightIds)"
               @mouseleave="highlight.clearHover()"
               @click="choose(item.index)"
-            >
-              <img
-                v-if="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)"
-                :src="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)!"
-                alt=""
-                class="st-target-btn__img"
-                draggable="false"
-              />
-              <span class="st-target-btn__name">
-                {{ formatChoiceTitle(item, game, dbCards, t) }}
-              </span>
-            </button>
+            />
           </div>
         </div>
 
@@ -1045,26 +1034,14 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             {{ t('hud.skillTest.commitFromHand') }}
           </div>
           <div class="st-commit-hand-list">
-            <button
+            <HybridCard
               v-for="item in availableCommitChoices"
               :key="item.index"
-              type="button"
-              class="st-commit-card-btn"
-              :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
-              data-card-overlay-above="true"
+              :code="item.targetRef?.cardCode ?? ''"
+              :name="formatChoiceTitle(item, game, dbCards, t)"
+              :image="resolveEntityThumbnailUrl(game, item.targetRef) ?? undefined"
               @click="choose(item.index)"
-            >
-              <img
-                v-if="resolveEntityThumbnailUrl(game, item.targetRef)"
-                :src="resolveEntityThumbnailUrl(game, item.targetRef)!"
-                alt=""
-                class="st-commit-card-btn__img"
-                draggable="false"
-              />
-              <span class="st-commit-card-btn__name">
-                {{ formatChoiceTitle(item, game, dbCards, t) }}
-              </span>
-            </button>
+            />
           </div>
         </div>
 
@@ -1203,7 +1180,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 58px 290px 90px 270px;
+  padding: 58px 290px 90px calc(var(--hud-left-width) + 6px);
 }
 
 .skill-test-stage {
@@ -1364,9 +1341,21 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-comparison {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
+  grid-template-areas:
+    'skill token diff'
+    'bag bag bag'
+    'stats stats stats';
   align-items: center;
-  gap: 10px;
-  padding: 6px 16px 2px;
+  gap: 8px 10px;
+  padding: 10px 16px 2px;
+}
+
+.st-stat-block--skill {
+  grid-area: skill;
+}
+
+.st-stat-block--diff {
+  grid-area: diff;
 }
 
 .st-stat-block {
@@ -1377,10 +1366,29 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-stat-label {
-  font-size: 0.7rem;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(83, 70, 52, 0.4);
+  font-family: Georgia, serif;
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   color: #534634;
+}
+
+.st-stat-label--diff {
+  border-bottom-color: rgba(139, 32, 32, 0.45);
+  color: #8b2020;
+}
+
+.st-stat-times {
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #5a4a36;
+}
+
+.st-skill-glyph--diff {
+  color: #8b2020;
 }
 
 .st-stat-value-row {
@@ -1408,10 +1416,56 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   color: #8b2020;
 }
 
-.st-chaos-center {
+/* ChaosBag's three parts join this grid: the drawn token sits between the two
+   numbers like a central medallion, the bag contents and odds go below. */
+.st-chaos-center,
+.st-chaos-center :deep(.chaos-bag) {
+  display: contents;
+}
+
+.st-comparison--focused .st-chaos-center :deep(.chaos-bag-contents) {
+  display: none;
+}
+
+.st-medallion-tokens,
+.st-chaos-center :deep(.chaos-bag-contents) {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+  grid-area: token;
+  justify-self: center;
+  min-width: 104px;
+  min-height: 104px;
+  padding: 10px;
+  border-radius: 999px;
+  gap: 4px;
+  background: radial-gradient(circle, #e9dcc0 56%, #b49a6a 58%, #8a7148 68%, #d6c39c 71%, #b49a6a 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.st-medallion-tokens :deep(.token),
+.st-chaos-center :deep(.chaos-bag-contents .token) {
+  width: 72px;
+  margin: 0;
+}
+
+.st-chaos-center :deep(.token-preview) {
+  grid-area: bag;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(46, 36, 24, 0.12);
+}
+
+.st-chaos-center :deep(.token-preview img) {
+  width: 24px;
+}
+
+.st-chaos-center :deep(.bag-toolbar) {
+  grid-area: stats;
+  margin: -4px 0 0;
+  border-radius: 6px;
+  background: rgba(40, 32, 22, 0.82);
 }
 
 .st-focused-tokens {
@@ -1585,10 +1639,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-commit-hand-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 92px);
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .st-uncommit-row {
@@ -1620,41 +1674,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 .st-uncommit-btn__x {
   font-size: 0.72rem;
-}
-
-.st-commit-card-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px 4px 4px;
-  border-radius: 5px;
-  border: 1px solid rgba(92, 70, 36, 0.55);
-  background: rgba(255, 253, 246, 0.92);
-  color: #1f1910;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.st-commit-card-btn:hover {
-  border-color: #2b7a4b;
-  box-shadow: 0 0 10px rgba(43, 122, 75, 0.35);
-  transform: translateY(-1px);
-}
-
-.st-commit-card-btn__img {
-  width: 28px;
-  height: 38px;
-  object-fit: cover;
-  border-radius: 3px;
-}
-
-.st-commit-card-btn__name {
-  max-width: 130px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .st-modifiers-row {
@@ -1798,79 +1817,16 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-size: 0.7rem;
 }
 
-.st-reaction-list,
-.st-target-list {
-  display: flex;
-  flex-wrap: wrap;
+.st-reaction-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 6px;
 }
 
-.st-reaction-btn,
-.st-target-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 6px 6px;
-  border-radius: 6px;
-  border: 1px solid rgba(243, 217, 153, 0.72);
-  background: linear-gradient(180deg, rgba(48, 56, 72, 0.94), rgba(26, 32, 44, 0.96));
-  color: #fff6de;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
-}
-
-.st-reaction-btn:hover,
-.st-target-btn:hover {
-  transform: translateY(-1px);
-  border-color: #fff0bd;
-  box-shadow: 0 0 12px rgba(243, 217, 153, 0.45);
-}
-
-.st-reaction-btn--forced {
-  border-color: rgba(236, 108, 98, 0.85);
-  background: linear-gradient(180deg, rgba(96, 30, 30, 0.94), rgba(56, 18, 20, 0.96));
-}
-
-.st-reaction-btn--reaction {
-  border-color: rgba(245, 206, 114, 0.9);
-  background: linear-gradient(180deg, rgba(96, 72, 26, 0.94), rgba(58, 42, 16, 0.96));
-}
-
-.st-reaction-btn--fast {
-  border-color: rgba(94, 206, 168, 0.82);
-  background: linear-gradient(180deg, rgba(24, 72, 58, 0.94), rgba(16, 46, 38, 0.96));
-}
-
-.st-reaction-btn__img,
-.st-target-btn__img {
-  width: 30px;
-  height: 38px;
-  border-radius: 4px;
-  object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  flex-shrink: 0;
-}
-
-.st-reaction-btn__body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.st-reaction-btn__badge {
-  font-size: 0.64rem;
-  font-weight: 800;
-  color: #ffe28a;
-  letter-spacing: 0.02em;
-}
-
-.st-reaction-btn__name,
-.st-target-btn__name {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #fff7e4;
+.st-target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
 }
 
 .st-skip-btn {

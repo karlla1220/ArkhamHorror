@@ -5,6 +5,7 @@ import { useDbCardStore } from '@/stores/dbCards'
 import { useCardStore } from '@/stores/cards'
 import { useSettings } from '@/stores/settings'
 import { cardImage, cardArt } from '@/arkham/cardImages'
+import HybridCard from '@/arkham/components/HybridCard.vue'
 import { customCardDef, isCustomCardCode } from '@/arkham/customCards'
 import { cardText } from '@/arkham/customText'
 import {
@@ -257,16 +258,14 @@ function reset() {
         @choose="chooseListCard"
       />
       <template v-else>
-        <button
+        <HybridCard
           v-for="card in filtered"
           :key="card.index"
-          type="button"
-          class="picker-card"
-          :aria-label="t('questionFilter.choose', { name: card.name })"
+          :code="card.code"
+          :name="card.name"
+          :image="cardImage(card.code)"
           @click="emit('choose', card.index)"
-        >
-          <img class="card" :src="cardImage(card.code)" :alt="card.name" loading="lazy" />
-        </button>
+        />
       </template>
     </div>
     <div v-else class="picker-empty">
@@ -413,33 +412,6 @@ button:focus-visible {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px 14px;
-}
-.picker-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  text-align: left;
-  padding: 0;
-  margin: 0;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  min-width: 0;
-  transition: transform 0.15s ease;
-  &:hover {
-    transform: translateY(-3px);
-  }
-  &:active {
-    transform: translateY(0);
-  }
-  img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 419 / 595;
-    object-fit: contain;
-    border-radius: 7px;
-  }
 }
 .view-toggle {
   margin-left: auto;

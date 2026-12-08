@@ -1,6 +1,6 @@
 import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
-import { formatContent, replaceIcons } from '@/arkham/helpers'
+import { formatContent, replaceArkhamDbText, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -260,6 +260,7 @@ export function formatChoiceTitle(
 export function formatChoiceDescriptionHtml(
   choice: InterpretedChoice,
   t: TranslateFn,
+  dbCards?: CardLookup | null,
 ): string | null {
   if (choice.ability?.tooltip) {
     return formatAbilityTooltipHtml(choice.ability.tooltip, t)
@@ -273,7 +274,10 @@ export function formatChoiceDescriptionHtml(
   if (choice.isFallback && choice.fallbackReason) {
     return choice.fallbackReason
   }
-  return null
+  // No engine tooltip: show the source card's translated text instead of nothing.
+  const code = normalizeCardCode(choice.sourceRef?.cardCode)
+  const text = code ? dbCards?.getDbCard?.(code)?.text : null
+  return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
 }
 
 export function formatWindowTag(tag: string, t: TranslateFn): string {

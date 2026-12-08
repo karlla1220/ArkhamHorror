@@ -13,7 +13,8 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import type { EntityRef, InterpretedChoice } from '@/arkham/interpreter'
 import { cardArt, cardImage } from '@/arkham/cardImages'
-import { isTypingTarget, replaceArkhamDbText } from '@/arkham/helpers'
+import { isTypingTarget } from '@/arkham/helpers'
+import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useCardStore } from '@/stores/cards'
@@ -174,22 +175,8 @@ function itemTitle(item: InterpretedChoice): string {
   return formatChoiceTitle(item, props.game, dbCards, t)
 }
 
-function formatArkhamDbText(raw: string): string {
-  return replaceArkhamDbText(raw.replace(/\n+/g, ' · ').slice(0, 180))
-}
-
 function itemDescHtml(item: InterpretedChoice): string | null {
-  const explicit = formatChoiceDescriptionHtml(item, t)
-  if (explicit) return explicit
-  // Fallback to card text from ArkhamDB when an asset ability has no custom tooltip,
-  // converting ArkhamDB [action]/[combat] tokens into icon spans.
-  if (item.sourceRef?.kind === 'asset' && item.sourceRef.cardCode) {
-    const rec = dbCards.getDbCard(item.sourceRef.cardCode.replace(/^c/, ''))
-    if (rec?.text) {
-      return formatArkhamDbText(rec.text)
-    }
-  }
-  return null
+  return formatChoiceDescriptionHtml(item, t, dbCards)
 }
 
 function itemStatHints(item: InterpretedChoice): string[] {
@@ -384,43 +371,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </header>
 
           <div class="option-list">
-            <button
+            <WideCardTile
               v-for="item in pickerChoices"
               :key="item.index"
-              type="button"
-              class="option-card"
-              :data-image-id="itemOverlayId(item)"
-              data-card-overlay-above="true"
+              :title="itemTitle(item)"
+              :image="itemThumb(item)"
+              :overlay-id="itemOverlayId(item)"
+              :badge="item.actionCategory ? actionCategoryLabel(item.actionCategory, t) : null"
+              :meta="itemStatHints(item).join(' · ') || null"
+              :desc-html="itemDescHtml(item)"
               @mouseenter="hoveredOption = item; highlight.setHoverIds(item.highlightIds)"
               @mouseleave="hoveredOption = null; highlight.clearHover()"
               @click="selectOption(item)"
-            >
-              <img
-                v-if="itemThumb(item)"
-                :src="itemThumb(item)!"
-                alt=""
-                class="option-card__thumb"
-                draggable="false"
-              />
-              <div class="option-card__body">
-                <div class="option-card__title">
-                  {{ itemTitle(item) }}
-                  <span v-if="item.actionCategory" class="option-card__tag">
-                    {{ actionCategoryLabel(item.actionCategory, t) }}
-                  </span>
-                </div>
-                <div v-if="itemStatHints(item).length > 0" class="option-card__hints">
-                  <span v-for="(hint, hi) in itemStatHints(item)" :key="hi" class="option-card__hint">
-                    {{ hint }}
-                  </span>
-                </div>
-                <div
-                  v-if="itemDescHtml(item)"
-                  class="option-card__desc"
-                  v-html="itemDescHtml(item)"
-                />
-              </div>
-            </button>
+            />
           </div>
 
           <div class="parchment-footer">
@@ -528,87 +491,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.option-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(72, 58, 38, 0.42);
-  background: rgba(255, 251, 240, 0.82);
-  color: #1c1710;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.option-card:hover {
-  border-color: #7c5820;
-  background: #fffdf5;
-  box-shadow: 0 3px 12px rgba(92, 66, 24, 0.24);
-  transform: translateY(-1px);
-}
-
-.option-card__thumb {
-  width: 40px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 4px;
-  border: 1px solid rgba(60, 48, 32, 0.35);
-  flex-shrink: 0;
-}
-
-.option-card__body {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.option-card__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #19140d;
-}
-
-.option-card__tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: rgba(114, 82, 34, 0.16);
-  color: #5c4014;
-}
-
-.option-card__hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 2px;
-}
-
-.option-card__hint {
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(34, 62, 92, 0.12);
-  border: 1px solid rgba(34, 62, 92, 0.24);
-  color: #1f3954;
-}
-
-.option-card__desc {
-  font-size: 0.8rem;
-  color: #3f3528;
-  line-height: 1.35;
 }
 
 .parchment-footer {

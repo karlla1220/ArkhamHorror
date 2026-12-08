@@ -173,7 +173,7 @@
     "devoured": "삼켜짐",
     "devouredTitle": "삼켜짐",
     "viewingTeammate": "다른 조사자 상태 보는 중",
-    "activeThreats": "교전 · 위협 현황",
+    "activeThreats": "위협 영역",
     "engagedTag": "교전 중",
     "exhaustedShort": "소진",
     "attackShort": "공격",
@@ -214,6 +214,7 @@
     "hideCards": "카드 접기"
   },
   "windows": {
+    "EnterPlay": "플레이 진입 시",
     "EnemySpawns": "적 출현 시",
     "EnemyAttacks": "적 공격 시",
     "EnemyAttacked": "적 공격 후",
