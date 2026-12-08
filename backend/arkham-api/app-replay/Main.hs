@@ -21,17 +21,22 @@ import Arkham.Classes.GameLogger (ClientMessage (..))
 import Arkham.Classes.HasQueue (newQueue, pushAll)
 import Arkham.Game (Game (..), PublicGame (..), RunObservers (..), runMessages)
 import Arkham.Game.Diff (diff, patchValueWithRecovery)
+import Arkham.Id (PlayerId)
 import Arkham.Game.Runner (handleActionDiff)
 import Arkham.Log.Entry (logEntryToLines)
 import Arkham.Log.Narrator (emptyNarrator, flushNarrator)
 import Arkham.Message (Message (ClearUI, SetActivePlayer))
+import Arkham.Question (AmountChoice (..), PaymentAmountChoice (..), Question (..), ReadChoices (..), UI (..))
 import Arkham.Metrics (dumpMetricsTo, enableMetrics, withMetric)
-import Control.Exception (evaluate)
+import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (forM, forM_, when)
-import Control.Monad.Random (mkStdGen)
+import Control.Monad.Random (StdGen, mkStdGen, randomR)
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Aeson (
   Result (..),
-  Value,
+  Value (..),
   eitherDecode,
   eitherDecodeFileStrict',
   encode,
@@ -40,12 +45,21 @@ import Data.Aeson (
  )
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Lazy.Char8 qualified as BL8
-import Data.IORef (newIORef, readIORef)
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.List (sortOn)
-import Data.Maybe (fromMaybe)
+import Data.Foldable (toList)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Ord (Down (..))
 import Data.Text qualified as T
-import Entity.Answer (Reply (..), answerPlayer, handleAnswerPure)
+import Entity.Answer (
+  Answer (..),
+  AmountsResponse (..),
+  PaymentAmountsResponse (..),
+  QuestionResponse (..),
+  Reply (..),
+  answerPlayer,
+  handleAnswerPure,
+ )
 import Entity.Arkham.Step (ArkhamStep (..), Choice (..))
 import GHC.Clock (getMonotonicTimeNSec)
 import System.Environment (getArgs)
@@ -68,10 +82,12 @@ data Opts = Opts
   , optSimulateServer :: Bool
   , optBenchActionDiff :: Int
   , optDumpDir :: Maybe FilePath
+  , optRandomWalk :: Maybe Int
+  , optSeed :: Int
   }
 
 defaultOpts :: Opts
-defaultOpts = Opts "" Nothing Nothing False 0 Nothing 50 False Nothing 30 False 0 Nothing
+defaultOpts = Opts "" Nothing Nothing False 0 Nothing 50 False Nothing 30 False 0 Nothing Nothing 0
 
 {- | One-line rendering of a client (UI) message. 'ClientMessage' has no 'Show'
 instance, and the embedded card 'Value's are enormous, so keep it terse.
@@ -131,6 +147,12 @@ usage =
     , "                     question to DIR/step-N.json, as the PublicGame the client"
     , "                     received (DIR must exist), then exit. Walks the undo patches"
     , "                     back from the latest state; no engine run."
+    , "  --random-walk N    From the export's latest state, answer up to N questions at"
+    , "                     random (headless, the server's answer path). With --dump-dir,"
+    , "                     writes each state with a question shape not seen yet in this"
+    , "                     walk (walk-K.json), and crash-K.json before an answer that"
+    , "                     threw. Stops at a question it cannot answer headlessly."
+    , "  --seed S           Random seed for --random-walk (default 0)."
     ]
 
 parseArgs :: [String] -> IO Opts
@@ -157,6 +179,12 @@ parseArgs = go defaultOpts
   go o ("--bench-action-diff" : n : rest) = case reads n of
     [(k, "")] -> go o {optBenchActionDiff = k} rest
     _ -> die $ "--bench-action-diff expects an integer, got: " <> n
+  go o ("--random-walk" : n : rest) = case reads n of
+    [(k, "")] -> go o {optRandomWalk = Just k} rest
+    _ -> die $ "--random-walk expects an integer, got: " <> n
+  go o ("--seed" : n : rest) = case reads n of
+    [(k, "")] -> go o {optSeed = k} rest
+    _ -> die $ "--seed expects an integer, got: " <> n
   go o ("--dump-dir" : d : rest) = go o {optDumpDir = Just d} rest
   go o ("--per-step-report" : f : rest) = go o {optPerStepReport = Just f} rest
   go o ("--per-step-top" : n : rest) = case reads n of
@@ -182,8 +210,9 @@ main = do
         either (die . ("Failed to parse answers: " <>)) pure
           =<< eitherDecodeFileStrict' f
 
-  -- --dump-dir: the states the players actually saw, rebuilt from the undo patches.
-  forM_ (optDumpDir opts) \dir -> do
+  -- --dump-dir alone: the states the players actually saw, rebuilt from the undo patches.
+  -- (With --random-walk it is where the walk's states go instead.)
+  forM_ (if isJust (optRandomWalk opts) then Nothing else optDumpDir opts) \dir -> do
     let desc = sortOn (Down . arkhamStepStep) agedSteps
         states = zip (agedStep : map (subtract 1 . arkhamStepStep) desc) (scanl applyUndo (Right (toJSON agedCurrentData)) desc)
     forM_ states \case
@@ -283,6 +312,55 @@ main = do
   -- answer to a [Message] via handleAnswerPure, push it (bracketed by
   -- SetActivePlayer if the answering player isn't the active player), and
   -- run the queue.
+  -- Like the server: the saved queue waits behind the first answer, so the walk does not drain it first.
+  forM_ (optRandomWalk opts) \limit -> do
+    seen <- newIORef (mempty :: Set.Set String)
+    let writeState label g = forM_ (optDumpDir opts) \dir ->
+          BSL.writeFile (dir <> "/" <> label <> ".json") (encode (PublicGame ("walk" :: T.Text) "walk" [] g))
+        dumpNew label = do
+          g <- readIORef gameRef
+          new <- atomicModifyIORef' seen \s -> let k = walkShape g in (Set.insert k s, not (null (gameQuestion g)) && Set.notMember k s)
+          when new (writeState label g)
+        firstHandled _ _ [] = pure Nothing
+        firstHandled g pid (a : as) =
+          handleAnswerPure g pid a >>= \case
+            Handled msgs -> pure (Just (a, msgs))
+            Unhandled _ -> firstHandled g pid as
+        walk :: StdGen -> Int -> IO ()
+        walk gen k
+          | k >= limit = hPutStrLn stderr ("random-walk: answered " <> show k)
+          | otherwise = do
+              g <- readIORef gameRef
+              case Map.toList (gameQuestion g) of
+                [] -> hPutStrLn stderr ("random-walk: no question left after " <> show k <> " answers")
+                seats -> do
+                  let (i, gen1) = randomR (0, length seats - 1) gen
+                      (j, gen2) = randomR (0, 1000 :: Int) gen1
+                      -- every seat, from a random one: some asks (a lead-only Read) only one seat can answer
+                      tryFrom = \case
+                        [] -> pure Nothing
+                        (pid, q) : rest -> do
+                          let cands = walkAnswers pid q
+                              r = if null cands then 0 else j `mod` length cands
+                          firstHandled g pid (drop r cands <> take r cands) >>= \case
+                            Just (a, msgs) -> pure (Just (pid, a, msgs))
+                            Nothing -> tryFrom rest
+                  tryFrom (drop i seats <> take i seats) >>= \case
+                    Nothing -> hPutStrLn stderr ("random-walk: stuck at " <> unwords [takeWhile (/= ' ') (show q) | (_, q) <- seats] <> " after " <> show k <> " answers")
+                    Just (pid, a, msgs) -> do
+                      let activePid = gameActivePlayerId g
+                      runGameApp app
+                        $ pushAll
+                        $ ClearUI : [SetActivePlayer pid | activePid /= pid] <> msgs <> [SetActivePlayer activePid | activePid /= pid]
+                      try @SomeException (runGameApp app (runMessages "headless" (observers narratorRef) >> flushNarrator narratorRef)) >>= \case
+                        Left e -> do
+                          hPutStrLn stderr ("random-walk: engine error on answer " <> show (k + 1) <> " " <> show a <> ": " <> show e)
+                          writeState ("crash-" <> show (k + 1)) g
+                        Right _ -> dumpNew ("walk-" <> show (k + 1)) >> walk gen2 (k + 1)
+    dumpNew "walk-0"
+    walk (mkStdGen (optSeed opts)) 0
+    exitSuccess
+
   wallStart <- getMonotonicTimeNSec
   runGameApp app (runMessages "headless" (observers narratorRef) >> flushNarrator narratorRef)
 
@@ -440,3 +518,77 @@ printfMs ms =
    in show whole <> "." <> padFrac frac
  where
   padFrac f = (if f < 10 then "0" else "") <> show f
+
+{- | Every answer worth trying for one seat's question: each choice index, or
+for amount pickers all-minimum and all-maximum. Empty for the screens that
+need the database or a person (decks, campaign settings, destiny, exchanges).
+-}
+walkAnswers :: PlayerId -> Question Message -> [Answer]
+walkAnswers pid = \case
+  QuestionLabel _ _ q -> walkAnswers pid q
+  QuestionWithSource _ _ q -> walkAnswers pid q
+  PayCostQuestion _ q -> walkAnswers pid q
+  PickScenarioSettings -> [StandaloneSettingsAnswer []]
+  ChooseAmounts _ _ cs _ ->
+    [AmountsAnswer (AmountsResponse (Map.fromList [(cid, pick mn mx) | AmountChoice cid _ mn mx <- cs]) Nothing (Just pid)) | pick <- [const, flip const]]
+  ChoosePaymentAmounts _ _ cs ->
+    [PaymentAmountsAnswer (PaymentAmountsResponse (Map.fromList [(cid, pick mn mx) | PaymentAmountChoice cid _ mn mx _ _ <- cs]) Nothing (Just pid)) | pick <- [const, flip const]]
+  q -> [Answer (QuestionResponse i (Just pid) Nothing) | i <- indices q]
+ where
+  -- a disabled (InvalidLabel) or display-only (Info) choice is not something a player can pick
+  indices q = case uis q of
+    Just cs -> [i | (i, c) <- zip [0 ..] cs, pickable c]
+    Nothing -> [0 .. others q - 1]
+  pickable = \case
+    InvalidLabel {} -> False
+    Info {} -> False
+    _ -> True
+  uis = \case
+    ChooseOne cs -> Just cs
+    PlayerWindowChooseOne cs -> Just cs
+    WindowChooseOne cs -> Just cs
+    ChooseOneFromEach gs -> Just (concat gs)
+    ChooseN _ cs -> Just cs
+    ChooseSome cs -> Just cs
+    ChooseSome1 _ cs -> Just cs
+    ChooseUpToN _ cs -> Just cs
+    ChooseOneAtATime cs -> Just cs
+    ChooseOneAtATimeWithAuto _ cs -> Just cs
+    PickSupplies _ _ cs _ -> Just cs
+    Read _ rc _ -> Just case rc of
+      BasicReadChoices cs -> cs
+      BasicReadChoicesN _ cs -> cs
+      BasicReadChoicesUpToN _ cs -> cs
+      LeadInvestigatorMustDecide cs -> cs
+    _ -> Nothing
+  others = \case
+    ChooseFromCollection _ _ codes -> length codes
+    ChooseOneWizard _ ws _ _ -> length ws
+    DropDown os -> length os
+    _ -> 0
+
+{- | What the HUD routes on, for keeping one state per shape: each seat's
+question wrappers and every choice's UI tag with its ability type or target,
+plus whether a skill test is running.
+shortcut: copy of tests/QuestionDump.hs's shape; move both to the library if a third user appears.
+-}
+walkShape :: Game -> String
+walkShape g = unwords (show (isJust (gameSkillTest g)) : Set.toList (foldMap (Set.fromList . wrappers . toJSON) (toList (gameQuestion g))))
+ where
+  wrappers = \case
+    Object o -> tagOf o : maybe [] wrappers (KeyMap.lookup "question" o) <> concatMap choice (choicesOf o)
+    _ -> []
+  choicesOf o = [c | k <- ["choices", "groups"], Just (Array a) <- [KeyMap.lookup k o], x <- toList a, c <- cells x]
+  cells = \case
+    Array a -> toList a
+    x -> [x]
+  choice = \case
+    Object c -> ["  " <> tagOf c <> detail c]
+    _ -> []
+  detail c = case (KeyMap.lookup "ability" c, KeyMap.lookup "target" c) of
+    (Just (Object a), _) | Just (Object t) <- KeyMap.lookup "type" a -> ":" <> tagOf t
+    (_, Just (Object t)) -> ":" <> tagOf t
+    _ -> ""
+  tagOf o = case KeyMap.lookup "tag" o of
+    Just (String t) -> T.unpack t
+    _ -> "?"

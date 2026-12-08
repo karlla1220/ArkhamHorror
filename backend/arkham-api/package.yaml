@@ -167,6 +167,7 @@ executables:
       - aeson
       - arkham-api
       - bytestring
+      - containers
       - MonadRandom
       - text
     when:
@@ -208,6 +209,7 @@ tests:
       - aeson-diff
       - exceptions
       - hspec
+      - hspec-core
       - hspec-expectations-lifted
       - lens
       - uuid

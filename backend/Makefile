@@ -373,5 +373,5 @@ api.metrics.frontend:
 ## frontend/tests/protocolFixtures.test.mjs and the dev HUD gallery (?hudFixture).
 .PHONY: ui-fixtures
 ui-fixtures:
-	stack build --fast arkham-api:exe:arkham-ui-fixtures $(EXTRA_STACK_FLAGS)
+	stack build --fast --test --no-run-tests arkham-api:exe:arkham-ui-fixtures $(EXTRA_STACK_FLAGS)
 	stack exec $(EXTRA_STACK_FLAGS) -- arkham-ui-fixtures ../frontend/tests/fixtures/protocol/samples.json

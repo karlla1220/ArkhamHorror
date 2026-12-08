@@ -70,6 +70,9 @@ export const api = {
       body: { tag: 'Answer', contents: { choice, investigatorId } },
     }),
 
+  // Any other answer body (DeckAnswer, AmountsAnswer, ...)
+  update: (gameId, body) => authedRequest('PUT', `arkham/games/${gameId}`, { body }),
+
   // Debug: inject a raw Message into the game
   raw: (gameId, gameMessage) =>
     authedRequest('PUT', `arkham/games/${gameId}/raw`, {
