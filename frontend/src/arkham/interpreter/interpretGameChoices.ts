@@ -7,7 +7,7 @@ import type { Ability, AbilityType } from '@/arkham/types/Ability'
 import { actionsToList, type Action } from '@/arkham/types/Action'
 import { toCardContents } from '@/arkham/types/Card'
 import { damageAssignmentTokens, type Game } from '@/arkham/types/Game'
-import { MessageType, type AbilityLabel, type Component, type Message, type TargetLabel } from '@/arkham/types/Message'
+import { MessageType, type AbilityLabel, type Component, type TargetLabel } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
 import { proxyOriginId } from '@/arkham/types/Source'
 import {
@@ -32,7 +32,6 @@ import type {
   QuestionEnvelope,
   ReactionStackBuckets,
   SeatQuestionSummary,
-  TriggerKind,
   WindowKind,
 } from './types'
 

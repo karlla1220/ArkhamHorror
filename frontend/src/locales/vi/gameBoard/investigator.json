@@ -1,7 +1,6 @@
 {
   "discards": "Discard",
   "endTurn": "Kết thúc lượt",
-  "endTurnShort": "Xong",
   "skipTriggers": "Bỏ qua việc kích hoạt",
   "skipAllTriggers": "Bỏ qua việc kích hoạt cho mọi điều tra viên",
   "devouredCards": "Bị nuốt ({count})",

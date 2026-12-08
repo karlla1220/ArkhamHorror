@@ -1,12 +1,12 @@
 import { cardId, toCardContents } from '@/arkham/types/Card'
 import type { Cost } from '@/arkham/types/Cost'
 import type { FlavorText } from '@/arkham/types/FlavorText'
-import type { Game } from '@/arkham/types/Game'
-import { MessageType, type AbilityLabelWindow, type Message } from '@/arkham/types/Message'
+import { questionChoices, type Game } from '@/arkham/types/Game'
+import type { AbilityLabelWindow, Message } from '@/arkham/types/Message'
 import { QuestionType, type Question } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 import type { Target } from '@/arkham/types/Target'
-import type { EntityRef, IndexedChoice, QuestionEnvelope } from './types'
+import type { EntityKind, EntityRef, IndexedChoice, QuestionEnvelope } from './types'
 
 const DEDICATED_SCREEN_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_DECK,
@@ -29,78 +29,44 @@ const STRUCTURED_PICKER_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_FROM_COLLECTION,
 ])
 
-/**
- * Extracts raw indexed choices from a leaf Question.
- * Mirrors `Game.ts`'s `questionChoices` while also supporting `ChooseOneFromEach`
- * and `PayCostQuestion` (which `Game.ts` omitted).
- */
-export function extractLeafChoices(leaf: Question): IndexedChoice[] {
-  const wrap = (messages: Message[]): IndexedChoice[] =>
-    messages.map((message, index) => ({ index, message }))
-
-  switch (leaf.tag) {
-    case QuestionType.CHOOSE_ONE:
-    case QuestionType.CHOOSE_ONE_FROM_EACH:
-    case QuestionType.CHOOSE_N:
-    case QuestionType.CHOOSE_UP_TO_N:
-    case QuestionType.CHOOSE_SOME:
-    case QuestionType.CHOOSE_SOME_1:
-    case QuestionType.CHOOSE_ONE_AT_A_TIME:
-    case QuestionType.PICK_SUPPLIES:
-      return wrap(leaf.choices)
-
-    case QuestionType.CHOOSE_ONE_AT_A_TIME_WITH_AUTO:
-      return wrap([{ tag: MessageType.LABEL, label: leaf.label }, ...leaf.choices])
-
-    case QuestionType.CHOOSE_FROM_COLLECTION:
-      return wrap(
-        leaf.cardCodes.map((cardCode) => ({
-          tag: MessageType.CARD_LABEL,
-          cardCode,
-          flippable: false,
-        })),
-      )
-
-    case QuestionType.READ:
-      return wrap(leaf.readChoices.contents)
-
-    case QuestionType.CHOOSE_ONE_WIZARD:
-      return wrap(
-        leaf.wizardChoices.map(({ label }) => ({
-          tag: MessageType.LABEL,
-          label,
-        })),
-      )
-
-    case QuestionType.QUESTION_LABEL:
-    case QuestionType.QUESTION_WITH_SOURCE:
-    case QuestionType.PAY_COST_QUESTION:
-      return extractLeafChoices(leaf.question)
-
-    case QuestionType.CHOOSE_PAYMENT_AMOUNTS:
-    case QuestionType.CHOOSE_AMOUNTS:
-    case QuestionType.CHOOSE_EXCHANGE_AMOUNTS:
-    case QuestionType.DROP_DOWN:
-    case QuestionType.PICK_DESTINY:
-    case QuestionType.CHOOSE_DECK:
-    case QuestionType.CHOOSE_JOIN_DECK:
-    case QuestionType.CHOOSE_UPGRADE_DECK:
-    case QuestionType.PICK_SCENARIO_SETTINGS:
-    case QuestionType.PICK_CAMPAIGN_SETTINGS:
-    case QuestionType.PICK_CAMPAIGN_SPECIFIC:
-    case QuestionType.PICK_SCENARIO_SPECIFIC:
-    case QuestionType.CONTINUE_CAMPAIGN:
-      return []
-
-    default: {
-      // Defensive fallback for any unknown future backend Question carrying `choices`.
-      const fallback = (leaf as { choices?: unknown }).choices
-      if (Array.isArray(fallback)) {
-        return wrap(fallback as Message[])
-      }
-      return []
+/** Every `tag` nested in a message list (through `contents` / `message` / `messages`). */
+export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5): string[] {
+  if (!Array.isArray(messages) || messages.length === 0) return []
+  const tags: string[] = []
+  const walk = (node: unknown, depth: number) => {
+    if (depth > maxDepth || node === null || node === undefined) return
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, depth + 1)
+      return
+    }
+    if (typeof node === 'object') {
+      const obj = node as Record<string, unknown>
+      if (typeof obj.tag === 'string') tags.push(obj.tag)
+      if ('contents' in obj) walk(obj.contents, depth + 1)
+      if ('message' in obj) walk(obj.message, depth + 1)
+      if ('messages' in obj) walk(obj.messages, depth + 1)
     }
   }
+  walk(messages, 0)
+  return tags
+}
+
+/**
+ * Raw indexed choices of a leaf Question: `Game.ts`'s `questionChoices`, plus
+ * `ChooseOneFromEach` / `PayCostQuestion` and any future question carrying `choices`.
+ */
+export function extractLeafChoices(leaf: Question): IndexedChoice[] {
+  if (
+    leaf.tag === QuestionType.PAY_COST_QUESTION ||
+    leaf.tag === QuestionType.QUESTION_LABEL ||
+    leaf.tag === QuestionType.QUESTION_WITH_SOURCE
+  ) {
+    return extractLeafChoices(leaf.question)
+  }
+  let messages = leaf.tag === QuestionType.CHOOSE_ONE_FROM_EACH ? leaf.choices : questionChoices(leaf)
+  const fallback = (leaf as { choices?: unknown }).choices
+  if (messages.length === 0 && Array.isArray(fallback)) messages = fallback as Message[]
+  return messages.map((message, index) => ({ index, message }))
 }
 
 /**
@@ -260,6 +226,21 @@ function unwrapSourceLeaf(source: Source): Source {
   return current
 }
 
+function entityRef(kind: EntityKind, id: string, fields: Partial<EntityRef> = {}): EntityRef {
+  return {
+    kind,
+    id,
+    cardCode: null,
+    cardId: null,
+    locationId: null,
+    engagedInvestigatorIds: [],
+    inPlay: false,
+    inHand: false,
+    isGhost: false,
+    ...fields,
+  }
+}
+
 export function resolveEntityByTagAndId(
   game: Game,
   tag: string,
@@ -270,220 +251,146 @@ export function resolveEntityByTagAndId(
 
   if (normalized === 'Investigator') {
     const inv = game.investigators?.[id] ?? game.otherInvestigators?.[id]
-    return {
-      kind: 'investigator',
-      id,
+    return entityRef('investigator', id, {
       cardCode: inv?.cardCode ?? fallbackCardCode,
-      cardId: null,
       locationId: inv?.location ?? null,
-      ownerInvestigatorId: inv?.id ?? id,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(inv),
-      inHand: false,
       isGhost: !inv,
-    }
+    })
   }
 
   if (normalized === 'Enemy' || normalized === 'EnemyAttack') {
     const enemy = game.enemies?.[id]
-    return {
-      kind: 'enemy',
-      id,
+    return entityRef('enemy', id, {
       cardCode: enemy?.cardCode ?? fallbackCardCode,
       cardId: enemy?.cardId ?? null,
       locationId: enemy ? findLocationOfEnemy(game, id) : null,
-      ownerInvestigatorId:
-        enemy?.placement?.tag === 'InThreatArea' && typeof enemy.placement.contents === 'string'
-          ? enemy.placement.contents
-          : (enemy?.engagedInvestigators?.[0] ?? null),
       engagedInvestigatorIds: enemy?.engagedInvestigators ?? [],
       inPlay: Boolean(enemy),
-      inHand: false,
       isGhost: !enemy,
-    }
+    })
   }
 
   if (normalized === 'Location') {
     const loc = game.locations?.[id]
-    return {
-      kind: 'location',
-      id,
+    return entityRef('location', id, {
       cardCode: loc?.cardCode ?? fallbackCardCode,
       cardId: loc?.cardId ?? null,
       locationId: loc?.id ?? null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(loc),
-      inHand: false,
       isGhost: !loc,
-    }
+    })
   }
 
   if (normalized === 'Asset') {
     const asset = game.assets?.[id]
     const inHandInfo = asset ? null : findCardInHands(game, id)
-    return {
-      kind: 'asset',
-      id,
+    return entityRef('asset', id, {
       cardCode: asset?.cardCode ?? inHandInfo?.cardCode ?? fallbackCardCode,
       cardId: asset?.cardId ?? (inHandInfo ? id : null),
-      locationId:
+      locationId: 
         asset?.placement?.tag === 'AtLocation' && typeof asset.placement.contents === 'string'
           ? asset.placement.contents
           : null,
-      ownerInvestigatorId: asset?.controller ?? asset?.owner ?? inHandInfo?.ownerId ?? null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(asset),
       inHand: Boolean(inHandInfo),
       isGhost: !asset && !inHandInfo,
-    }
+    })
   }
 
   if (normalized === 'Event') {
     const event = game.events?.[id]
     const inHandInfo = event ? null : findCardInHands(game, id)
-    const placementOwner =
-      event &&
-      (event.placement.tag === 'InPlayArea' || event.placement.tag === 'InThreatArea') &&
-      typeof event.placement.contents === 'string'
-        ? event.placement.contents
-        : null
-    return {
-      kind: 'event',
-      id,
+    return entityRef('event', id, {
       cardCode: event?.cardCode ?? inHandInfo?.cardCode ?? fallbackCardCode,
       cardId: event?.cardId ?? (inHandInfo ? id : null),
-      locationId:
+      locationId: 
         event?.placement.tag === 'AtLocation' && typeof event.placement.contents === 'string'
           ? event.placement.contents
           : null,
-      ownerInvestigatorId: placementOwner ?? inHandInfo?.ownerId ?? null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(event),
       inHand: Boolean(inHandInfo),
       isGhost: !event && !inHandInfo,
-    }
+    })
   }
 
   if (normalized === 'Skill') {
     const skill = game.skills?.[id]
     const inHandInfo = skill ? null : findCardInHands(game, id)
-    return {
-      kind: 'skill',
-      id,
+    return entityRef('skill', id, {
       cardCode: skill?.cardCode ?? inHandInfo?.cardCode ?? fallbackCardCode,
       cardId: skill?.cardId ?? (inHandInfo ? id : null),
-      locationId: null,
-      ownerInvestigatorId: inHandInfo?.ownerId ?? null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(skill),
       inHand: Boolean(inHandInfo),
       isGhost: !skill && !inHandInfo,
-    }
+    })
   }
 
   if (normalized === 'Treachery') {
     const treachery = game.treacheries?.[id]
     const inHandInfo = treachery ? null : findCardInHands(game, id)
-    return {
-      kind: 'treachery',
-      id,
+    return entityRef('treachery', id, {
       cardCode: treachery?.cardCode ?? inHandInfo?.cardCode ?? fallbackCardCode,
       cardId: treachery?.cardId ?? (inHandInfo ? id : null),
-      locationId:
-        treachery?.placement?.tag === 'AttachedToLocation' &&
+      locationId: treachery?.placement?.tag === 'AttachedToLocation' &&
         typeof treachery.placement.contents === 'string'
           ? treachery.placement.contents
           : null,
-      ownerInvestigatorId: treachery?.drawnBy ?? inHandInfo?.ownerId ?? null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(treachery),
       inHand: Boolean(inHandInfo),
       isGhost: !treachery && !inHandInfo,
-    }
+    })
   }
 
   if (normalized === 'Act') {
     const act = game.acts?.[id]
-    return {
-      kind: 'act',
-      id,
+    return entityRef('act', id, {
       cardCode: act ? act.id : fallbackCardCode,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(act),
-      inHand: false,
       isGhost: !act,
-    }
+    })
   }
 
   if (normalized === 'Agenda') {
     const agenda = game.agendas?.[id]
-    return {
-      kind: 'agenda',
-      id,
+    return entityRef('agenda', id, {
       cardCode: agenda ? agenda.id : fallbackCardCode,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(agenda),
-      inHand: false,
       isGhost: !agenda,
-    }
+    })
   }
 
   if (normalized === 'Story') {
     const story = game.stories?.[id]
-    return {
-      kind: 'story',
-      id,
+    return entityRef('story', id, {
       cardCode: story ? (story.flipped ? story.flippedArt : story.art) : fallbackCardCode,
       cardId: story?.cardId ?? null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(story),
-      inHand: false,
       isGhost: !story,
-    }
+    })
   }
 
   if (normalized === 'ScarletKey') {
     const sk = game.scarletKeys?.[id]
-    return {
-      kind: 'scarletKey',
-      id,
+    return entityRef('scarletKey', id, {
       cardCode: sk ? sk.id : fallbackCardCode,
       cardId: sk?.cardId ?? null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(sk),
-      inHand: false,
       isGhost: !sk,
-    }
+    })
   }
 
   if (normalized === 'Concealed' || normalized === 'ConcealedCard') {
     const concealed = game.concealed?.[id]
-    return {
-      kind: 'concealed',
-      id,
+    return entityRef('concealed', id, {
       cardCode: fallbackCardCode,
-      cardId: null,
-      locationId:
+      locationId: 
         concealed?.placement?.tag === 'AtLocation' && typeof concealed.placement.contents === 'string'
           ? concealed.placement.contents
           : null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(concealed),
-      inHand: false,
       isGhost: !concealed,
-    }
+    })
   }
 
   if (normalized === 'CardId' || normalized === 'Card' || normalized === 'CardCode') {
@@ -493,33 +400,20 @@ export function resolveEntityByTagAndId(
       inHandInfo?.cardCode ??
       (rawCard ? toCardContents(rawCard).cardCode : null) ??
       (normalized === 'CardCode' ? id : fallbackCardCode)
-    return {
-      kind: 'card',
-      id,
+    return entityRef('card', id, {
       cardCode: resolvedCode,
       cardId: id,
-      locationId: null,
-      ownerInvestigatorId: inHandInfo?.ownerId ?? null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(rawCard),
       inHand: Boolean(inHandInfo),
       isGhost: !rawCard && !inHandInfo,
-    }
+    })
   }
 
   if (normalized === 'Scenario') {
-    return {
-      kind: 'scenario',
-      id,
+    return entityRef('scenario', id, {
       cardCode: game.scenario?.id ?? fallbackCardCode,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: Boolean(game.scenario),
-      inHand: false,
-      isGhost: false,
-    }
+    })
   }
 
   if (
@@ -529,18 +423,10 @@ export function resolveEntityByTagAndId(
     normalized === 'ChaosBag' ||
     normalized === 'VictoryDisplay'
   ) {
-    return {
-      kind: 'scenario',
-      id: normalized,
+    return entityRef('scenario', normalized, {
       cardCode: fallbackCardCode,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: true,
-      inHand: false,
-      isGhost: false,
-    }
+    })
   }
 
   // Universal UUID fallback: if an unfamiliar *Source/*Target tag carries a real in-play entity id
@@ -555,18 +441,10 @@ export function resolveEntityByTagAndId(
   if (id in (game.events ?? {})) return resolveEntityByTagAndId(game, 'EventSource', id, fallbackCardCode)
   if (id in (game.skills ?? {})) return resolveEntityByTagAndId(game, 'SkillSource', id, fallbackCardCode)
 
-  return {
-    kind: 'unknown',
-    id,
+  return entityRef('unknown', id, {
     cardCode: fallbackCardCode,
-    cardId: null,
-    locationId: null,
-    ownerInvestigatorId: null,
-    engagedInvestigatorIds: [],
-    inPlay: false,
-    inHand: false,
     isGhost: true,
-  }
+  })
 }
 
 export function resolveSourceEntity(
@@ -577,18 +455,10 @@ export function resolveSourceEntity(
   if (!source) return null
   const leaf = unwrapSourceLeaf(source)
   if (leaf.sourceTag === 'TarotSource') {
-    return {
-      kind: 'tarot',
-      id: leaf.contents.arcana,
+    return entityRef('tarot', leaf.contents.arcana, {
       cardCode: fallbackCardCode,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
       inPlay: true,
-      inHand: false,
-      isGhost: false,
-    }
+    })
   }
   if (leaf.sourceTag === 'OtherSource') {
     if (leaf.tag === 'ScenarioSource') {
@@ -598,18 +468,10 @@ export function resolveSourceEntity(
       return resolveEntityByTagAndId(game, leaf.tag, leaf.contents, fallbackCardCode)
     }
     if (fallbackCardCode) {
-      return {
-        kind: 'unknown',
-        id: leaf.tag,
+      return entityRef('unknown', leaf.tag, {
         cardCode: fallbackCardCode,
-        cardId: null,
-        locationId: null,
-        ownerInvestigatorId: null,
-        engagedInvestigatorIds: [],
-        inPlay: false,
-        inHand: false,
         isGhost: true,
-      }
+      })
     }
   }
   return null
@@ -631,33 +493,11 @@ export function resolveTargetEntity(game: Game, target: Target | null | undefine
   }
 
   if (target.tag === 'ChaosTokenTarget' && target.contents && typeof target.contents === 'object' && 'id' in target.contents) {
-    return {
-      kind: 'chaosToken',
-      id: target.contents.id,
-      cardCode: null,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
-      inPlay: true,
-      inHand: false,
-      isGhost: false,
-    }
+    return entityRef('chaosToken', target.contents.id, { inPlay: true })
   }
 
   if (target.tag === 'ChaosTokenFaceTarget' && typeof target.contents === 'string') {
-    return {
-      kind: 'chaosToken',
-      id: target.contents,
-      cardCode: null,
-      cardId: null,
-      locationId: null,
-      ownerInvestigatorId: null,
-      engagedInvestigatorIds: [],
-      inPlay: true,
-      inHand: false,
-      isGhost: false,
-    }
+    return entityRef('chaosToken', target.contents, { inPlay: true })
   }
 
   if (typeof target.contents === 'string') {

@@ -651,7 +651,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :game="game"
             :investigatorId="investigator.id"
             :playerId="playerId"
-            @choose="choose"
           />
         </div>
       </div>
@@ -1145,10 +1144,6 @@ img.card.source-highlight {
 
   &:deep(img) {
     max-width: unset;
-  }
-
-  :deep(.character-threat-cluster) {
-    margin-top: 0;
   }
 }
 

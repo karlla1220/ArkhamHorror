@@ -10,7 +10,7 @@ import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { investigatorSkillReadings, presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue';
 import { useDebug } from '@/arkham/debug'
-import { ForwardIcon, PaperClipIcon } from '@heroicons/vue/20/solid'
+import { PaperClipIcon } from '@heroicons/vue/20/solid'
 import type { Game } from '@/arkham/types/Game'
 import { imgsrc } from '@/arkham/helpers'
 import { cardArt, cardImage, customInvestigatorUsesCardPortrait, portraitImage, sourceCardCode } from '@/arkham/cardImages'
@@ -165,37 +165,8 @@ const abilities = computed(() => {
     }, []);
 })
 
-const endTurnAction = computed(() => {
-  return props.choices
-    .findIndex((c) => c.tag === MessageType.END_TURN_BUTTON && c.investigatorId === id.value);
-})
-
-const skipTriggersAction = computed(() => {
-  return props.choices
-    .findIndex((c) => c.tag === MessageType.SKIP_TRIGGERS_BUTTON && c.investigatorId === id.value);
-})
-
-const skipAllTriggers = inject<(() => void)>('skipAllTriggers')
-const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
 const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
-const solo = inject<Ref<boolean>>('solo')
 const isCurrentPlayersInvestigator = computed(() => props.investigator.playerId === props.playerId)
-const showSkipAll = computed(() => {
-  if (solo?.value === true) {
-    return skipTriggersAction.value !== -1 && skipAllAvailable?.value === true
-  }
-
-  return isCurrentPlayersInvestigator.value && skipAllAvailable?.value === true
-})
-// "Skip Triggers" skips only the current player's own window; it is greyed out
-// when this investigator has no window of their own. "Skip All" (showSkipAll) is
-// a separate button that handles the other players' windows.
-const canSkipTriggers = computed(() => skipTriggersAction.value !== -1)
-
-function skipTriggers() {
-  if (skipTriggersAction.value === -1) return
-  emit('choose', skipTriggersAction.value)
-}
 
 const investigatorClass = computed(() => {
   return ['c03006', 'c90087'].includes(props.investigator.cardCode) && props.investigator.meta !== 'Neutral' ? (props.investigator.meta ?? props.investigator.class) : props.investigator.class
@@ -1118,14 +1089,9 @@ i.action {
   }
 }
 
-.button-group--skip-all-pending > :not(.skip-triggers-group) {
+.button-group--skip-all-pending > * {
   opacity: 0.35;
   filter: grayscale(1);
-  pointer-events: none;
-}
-
-.button-group--skip-all-pending .skip-triggers-button {
-  opacity: 0.55;
   pointer-events: none;
 }
 
@@ -1157,55 +1123,6 @@ i.action {
     flex: 1;
     min-width: 0;
   }
-}
-
-.skip-triggers-group {
-  display: inline-flex;
-  align-items: stretch;
-}
-
-.skip-triggers-button {
-  transition: all 0.2s ease-in;
-  background-color: var(--select);
-  color: white;
-  border: 0;
-  border-radius: 2px;
-
-  &[disabled] {
-    background-color: #999;
-    color: #666;
-  }
-
-  &:not([disabled]):hover {
-    background-color: var(--select-dark);
-  }
-}
-
-.skip-triggers-group--paired .skip-triggers-button {
-  border-radius: 2px 0 0 2px;
-}
-
-.skip-all-triggers-button {
-  transition: all 0.2s ease-in;
-  background-color: var(--select);
-  color: white;
-  border: 0;
-  border-left: 1px solid rgba(0, 0, 0, 0.25);
-  border-radius: 0 2px 2px 0;
-  padding-inline: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--select-dark);
-  }
-}
-
-.skip-all-triggers-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .investigator-pending-tokens {

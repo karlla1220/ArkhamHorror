@@ -6,6 +6,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { MessageType } from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
+import { localizeEnemyActionLabel } from './skillTestResultOrder'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -245,17 +246,8 @@ export function formatChoiceTitle(
 
   if (choice.labelHint) {
     if (message.tag === MessageType.LABEL || message.tag === MessageType.TOOLTIP_LABEL) {
-      const trimmed = choice.labelHint.trim()
-      const dmg = trimmed.match(/^Damage\s+(.+)$/)
-      if (dmg) {
-        const enemyName = resolveEnemyNameByHint(dmg[1], game, dbCards)
-        return tryT(t, 'hud.skillTest.damageEnemyLabel', `Damage ${enemyName}`, { name: enemyName })
-      }
-      const evd = trimmed.match(/^Evade\s+(.+)$/)
-      if (evd) {
-        const enemyName = resolveEnemyNameByHint(evd[1], game, dbCards)
-        return tryT(t, 'hud.skillTest.evadeEnemyLabel', `Evade ${enemyName}`, { name: enemyName })
-      }
+      const enemyAction = localizeEnemyActionLabel(choice.labelHint, game, dbCards, t)
+      if (enemyAction) return enemyAction.title
     }
     return choice.labelHint.startsWith('$')
       ? handleI18n(choice.labelHint, t)
@@ -263,21 +255,6 @@ export function formatChoiceTitle(
   }
 
   return message.tag
-}
-
-function resolveEnemyNameByHint(
-  rawName: string,
-  game: Game,
-  dbCards: CardLookup | null | undefined,
-): string {
-  const stTarget = game.skillTest?.target
-  if (stTarget?.tag === 'EnemyTarget' && typeof stTarget.contents === 'string') {
-    const enemy = game.enemies?.[stTarget.contents]
-    if (enemy) return lookupCardName(dbCards, enemy.cardCode, rawName)
-  }
-  const byRealName = dbCards?.dbCardsByRealName?.get?.(rawName.trim())
-  if (byRealName?.name) return byRealName.name
-  return rawName
 }
 
 export function formatChoiceDescriptionHtml(

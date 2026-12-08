@@ -2,23 +2,22 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
-import { PaperClipIcon } from '@heroicons/vue/20/solid'
+import { EyeSlashIcon, PaperClipIcon } from '@heroicons/vue/20/solid'
 import CardRow from '@/arkham/components/CardRow.vue'
+import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
+import HudCardTile, { type HudAttachments, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import {
-  cardArt,
-  cardImage,
-  portraitImage,
-} from '@/arkham/cardImages'
+import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
-import { cardDropHandlers, investigatorTarget } from '@/arkham/debugCardDrop'
+import { assetTarget, cardDropHandlers, enemyTarget, investigatorTarget, treacheryTarget } from '@/arkham/debugCardDrop'
 import { imgsrc } from '@/arkham/helpers'
+import { getGameLocalStorageItem } from '@/arkham/localStorage'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import {
@@ -32,6 +31,7 @@ import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuB
 import type { Asset } from '@/arkham/types/Asset'
 import { asCardCode, cardId, cardImage as cardModelImage, toCardContents, type Card, type CardContents } from '@/arkham/types/Card'
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
+import type { Enemy } from '@/arkham/types/Enemy'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investigator'
@@ -41,6 +41,7 @@ import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
 import { TokenType } from '@/arkham/types/Token'
 import useEmitter from '@/composable/useEmitter'
 import { useMenu } from '@/composable/menu'
+import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
 
@@ -55,6 +56,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
+const cardStore = useCardStore()
 const debug = useDebug()
 const { addEntry, removeEntry } = useMenu()
 const settingsStore = useSettings()
@@ -62,7 +64,7 @@ const { showBonded } = storeToRefs(settingsStore)
 const { toggleShowBonded } = settingsStore
 const emitter = useEmitter()
 
-const { hub, openEnemyPicker, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
+const { choicesForEntity, openEnemyPicker, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
@@ -139,16 +141,7 @@ const investigatorName = computed(() =>
 
 const portraitUrl = computed(() => {
   const inv = investigator.value
-  if (!inv) return null
-  const suffix = inv.endedTurn ? 'b' : ''
-  if (
-    inv.form?.tag === 'YithianForm' ||
-    inv.form?.tag === 'HomunculusForm' ||
-    inv.form?.tag === 'ShatteredForm'
-  ) {
-    return portraitImage(inv.id, suffix)
-  }
-  return portraitImage(inv.cardCode, suffix)
+  return inv ? investigatorPortrait(props.game, inv.id, inv.endedTurn ? 'b' : '') : null
 })
 
 const fullCardImageUrl = computed(() => {
@@ -439,6 +432,141 @@ function describeSlotOccupancy(slotTags: string[]): {
   }
 }
 
+const nameOf = (code: string, fallback: string = code) => lookupCardName(dbCards, code, fallback)
+const hasChoices = (id: string) => choicesForEntity(id).length > 0
+
+// Inert-card tucking, as Player.vue does it: once setup is over, cards whose text
+// has nothing left to do go into a Hidden stack instead of taking a tile. The
+// per-game drag overrides Player.vue saves are honoured here but only edited there.
+const INERT_CARD_TAGS = ['no-gameplay-effect', 'setup-only']
+const tuckInertCards = computed(() => settingsStore.hideInertCards && !props.game.inSetup)
+const codesTagged = (tags: string[]) =>
+  new Set(cardStore.cards.filter((c) => c.tags?.some((tag) => tags.includes(tag))).map((c) => c.cardCode))
+const inertCardCodes = computed(() => codesTagged(INERT_CARD_TAGS))
+const hideWhenUsedCardCodes = computed(() => codesTagged(['hide-when-used']))
+
+function storedIds(key: string): string[] {
+  try {
+    const parsed = JSON.parse(getGameLocalStorageItem(props.game.id, `${key}:${investigator.value?.id}`) ?? '[]')
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+const tuckOverrides = computed(() => ({ hidden: storedIds('hiddenCards'), shown: storedIds('shownCards') }))
+// A tucked card the engine is asking about has to come back, or the question has no answer.
+const choiceBlob = computed(() => JSON.stringify(choices.value))
+
+function isTucked(entity: { id: string; cardCode: string }): boolean {
+  if (!tuckInertCards.value || choiceBlob.value.includes(entity.id)) return false
+  if (tuckOverrides.value.shown.includes(entity.id)) return false
+  if (tuckOverrides.value.hidden.includes(entity.id)) return true
+  if (inertCardCodes.value.has(entity.cardCode)) return true
+  return (
+    hideWhenUsedCardCodes.value.has(entity.cardCode) &&
+    (investigator.value?.usedAbilityCardCodes ?? []).includes(entity.cardCode)
+  )
+}
+
+function attachmentsOf(
+  ids: { treacheries?: string[]; events?: string[]; enemies?: string[]; assets?: string[]; scarletKeys?: string[] },
+  sealedTokens: ChaosToken[] = [],
+  keys: ArkhamKey[] = [],
+  piles: HudPile[] = [],
+): HudAttachments | undefined {
+  const chip = (id: string, code: string, fallback = code) => ({
+    key: id,
+    entityId: id,
+    name: nameOf(code, fallback),
+    artId: cardArt(code),
+    thumbUrl: cardImage(code),
+    clickable: hasChoices(id),
+  })
+  const tables: Array<[string[] | undefined, Record<string, { cardCode: string }> | undefined]> = [
+    [ids.treacheries, props.game.treacheries],
+    [ids.events, props.game.events],
+    [ids.enemies, props.game.enemies],
+    [ids.assets, props.game.assets],
+  ]
+  const cards = [
+    ...tables.flatMap(([xs, table]) => (xs ?? []).flatMap((id) => (table?.[id] ? [chip(id, table[id].cardCode)] : []))),
+    ...(ids.scarletKeys ?? []).map((id) => chip(id, scarletKeyCode(id), t('hud.investigatorHud.scarletKeyTag'))),
+  ]
+  const shownPiles = piles.filter((p) => p.cards.length > 0)
+  if (!cards.length && !sealedTokens.length && !keys.length && !shownPiles.length) return undefined
+  return { cards, sealedTokens, keys: keys.map(keyLabel), piles: shownPiles }
+}
+
+function tile(
+  entity: { id: string; cardId?: string; cardCode: string },
+  tag: string,
+  extra: Partial<HudTile> = {},
+): HudTile {
+  return {
+    key: entity.id,
+    id: entity.id,
+    cardId: entity.cardId,
+    artId: cardArt(entity.cardCode),
+    image: cardImage(entity.cardCode),
+    name: nameOf(entity.cardCode),
+    tag,
+    span2: true,
+    actionable: hasChoices(entity.id),
+    ...extra,
+  }
+}
+
+function assetSoakBadge(asset: Asset): string | null {
+  const parts: string[] = []
+  const hp = asset.modifiedHealth ?? asset.health
+  if (hp !== null && hp !== undefined) {
+    const dmg = (asset.tokens?.[TokenType.Damage] ?? 0) + (asset.assignedHealthDamage ?? 0)
+    parts.push(`♥${Math.max(0, hp - dmg)}/${hp}`)
+  }
+  const san = asset.modifiedSanity ?? asset.sanity
+  if (san !== null && san !== undefined) {
+    const hor = (asset.tokens?.[TokenType.Horror] ?? 0) + (asset.assignedSanityDamage ?? 0)
+    parts.push(`🧠${Math.max(0, san - hor)}/${san}`)
+  }
+  return parts.length > 0 ? parts.join(' ') : null
+}
+
+function assetTile(
+  asset: Asset,
+  slot: { label: string; icon: string | null; isDoubleIcon: boolean },
+  extra: Partial<HudTile>,
+): HudTile {
+  const name = nameOf(asset.cardCode)
+  const { Damage: _damage, Horror: _horror, ...tokens } = asset.tokens ?? {}
+  const pile = (key: string, label: string, cards: Card[] | null | undefined): HudPile => ({
+    key,
+    label: `${label} ${cards?.length ?? 0}`,
+    cards: cards ?? [],
+    title: `${name} — ${key === 'under' ? t('gameUi.cardsUnderneath') : label}`,
+  })
+  return tile(asset, slot.label, {
+    tagIcon: slot.icon,
+    tagIconWide: slot.isDoubleIcon,
+    title: slot.label ? `${name} (${slot.label})` : name,
+    exhausted: asset.exhausted,
+    tokens,
+    tokenTarget: assetTarget(asset.id),
+    soak: assetSoakBadge(asset),
+    attachments: attachmentsOf(
+      asset,
+      asset.sealedChaosTokens ?? [],
+      asset.keys ?? [],
+      [
+        pile('under', t('hud.investigatorHud.under'), asset.cardsUnderneath),
+        pile('market', t('hud.investigatorHud.marketDeck'), asset.marketDeck),
+        pile('spirit', t('hud.investigatorHud.spiritDeck'), asset.spiritDeck),
+      ],
+    ),
+    ...extra,
+  })
+}
+
 const pendingAssets = computed<Asset[]>(() => {
   const inv = investigator.value
   if (!inv) return []
@@ -451,17 +579,6 @@ const pendingAssets = computed<Asset[]>(() => {
   )
 })
 
-interface HudAssetCard {
-  key: string
-  asset: Asset
-  slotLabel: string
-  slotIcon: string | null
-  isDoubleIcon: boolean
-  spanTwo: boolean
-  isPending: boolean
-  isSlotless: boolean
-}
-
 interface EmptySlotChip {
   slotTag: string
   label: string
@@ -470,17 +587,16 @@ interface EmptySlotChip {
 }
 
 type HudSlotSection =
-  | { kind: 'cards'; key: 'slotted' | 'slotless'; cards: HudAssetCard[] }
+  | { kind: 'cards'; key: 'slotted' | 'slotless'; cards: HudTile[] }
   | { kind: 'empty-chips'; key: 'empty-chips'; chips: EmptySlotChip[] }
 
 const equipmentLayout = computed<{
-  slottedCards: HudAssetCard[]
-  slotlessCards: HudAssetCard[]
+  slottedCards: HudTile[]
   emptyChips: EmptySlotChip[]
   sections: HudSlotSection[]
 }>(() => {
   const inv = investigator.value
-  if (!inv) return { slottedCards: [], slotlessCards: [], emptyChips: [], sections: [] }
+  if (!inv) return { slottedCards: [], emptyChips: [], sections: [] }
 
   const slots: Slot[] = Array.isArray(inv.slots) ? inv.slots : []
   const occupiedMap = new Map<string, { asset: Asset; slotTags: string[] }>()
@@ -502,22 +618,18 @@ const equipmentLayout = computed<{
     }
   }
 
-  const slottedCards: HudAssetCard[] = []
+  const slottedCards: HudTile[] = []
   const includedIds = new Set<string>()
 
   for (const [aid, entry] of occupiedMap.entries()) {
     includedIds.add(aid)
-    const occ = describeSlotOccupancy(entry.slotTags)
-    slottedCards.push({
-      key: `slot-${aid}`,
-      asset: entry.asset,
-      slotLabel: occ.label,
-      slotIcon: occ.icon,
-      isDoubleIcon: occ.isDoubleIcon,
-      spanTwo: entry.slotTags.length >= 2,
-      isPending: false,
-      isSlotless: false,
-    })
+    if (isTucked(entry.asset)) continue
+    slottedCards.push(
+      assetTile(entry.asset, describeSlotOccupancy(entry.slotTags), {
+        key: `slot-${aid}`,
+        span2: entry.slotTags.length >= 2,
+      }),
+    )
   }
 
   for (const pAsset of pendingAssets.value) {
@@ -525,34 +637,29 @@ const equipmentLayout = computed<{
     includedIds.add(pAsset.id)
     const pSlots = pAsset.slots?.length ? pAsset.slots : ['HandSlot']
     const occ = describeSlotOccupancy(pSlots)
-    slottedCards.push({
-      key: `pending-${pAsset.id}`,
-      asset: pAsset,
-      slotLabel: t('hud.investigatorHud.pendingSlot'),
-      slotIcon: occ.icon,
-      isDoubleIcon: occ.isDoubleIcon,
-      spanTwo: pSlots.length >= 2,
-      isPending: true,
-      isSlotless: false,
-    })
+    slottedCards.push(
+      assetTile(pAsset, { ...occ, label: t('hud.investigatorHud.pendingSlot') }, {
+        key: `pending-${pAsset.id}`,
+        span2: pSlots.length >= 2,
+        pending: true,
+      }),
+    )
   }
 
-  const slotlessCards: HudAssetCard[] = []
+  const slotlessCards: HudTile[] = []
   for (const aid of inv.assets ?? []) {
     if (includedIds.has(aid)) continue
     const asset = props.game.assets?.[aid]
     if (!asset) continue
     includedIds.add(aid)
-    slotlessCards.push({
-      key: `slotless-${aid}`,
-      asset,
-      slotLabel: '',
-      slotIcon: null,
-      isDoubleIcon: false,
-      spanTwo: false,
-      isPending: false,
-      isSlotless: true,
-    })
+    if (isTucked(asset)) continue
+    slotlessCards.push(
+      assetTile(asset, { label: '', icon: null, isDoubleIcon: false }, {
+        key: `slotless-${aid}`,
+        span2: false,
+        slotless: true,
+      }),
+    )
   }
 
   const emptyChips: EmptySlotChip[] = Array.from(emptyCounts.entries()).map(([slotTag, count]) => ({
@@ -574,7 +681,7 @@ const equipmentLayout = computed<{
     sections.push({ kind: 'cards', key: 'slotless', cards: slotlessCards })
   }
 
-  return { slottedCards, slotlessCards, emptyChips, sections }
+  return { slottedCards, emptyChips, sections }
 })
 
 const assetGridSections = computed(() => equipmentLayout.value.sections)
@@ -582,66 +689,11 @@ const hasSlottedOrEmptySection = computed(
   () => equipmentLayout.value.slottedCards.length > 0 || equipmentLayout.value.emptyChips.length > 0,
 )
 
-function assetChoices(assetId: string) {
-  return hub.value.allChoices.filter(
-    (c) => c.sourceRef?.id === assetId || c.targetRef?.id === assetId,
-  )
-}
-
-function assetPrimaryTokenBadge(asset: Asset): string | null {
-  const tokens = asset.tokens ?? {}
-  const keys: Array<{ key: (typeof TokenType)[keyof typeof TokenType]; labelKey: string }> = [
-    { key: TokenType.Ammo, labelKey: 'hud.investigatorHud.tokenShort.Ammo' },
-    { key: TokenType.Charge, labelKey: 'hud.investigatorHud.tokenShort.Charge' },
-    { key: TokenType.Secret, labelKey: 'hud.investigatorHud.tokenShort.Secret' },
-    { key: TokenType.Supply, labelKey: 'hud.investigatorHud.tokenShort.Supply' },
-    { key: TokenType.Resource, labelKey: 'hud.investigatorHud.tokenShort.Resource' },
-    { key: TokenType.Evidence, labelKey: 'hud.investigatorHud.tokenShort.Evidence' },
-    { key: TokenType.Offering, labelKey: 'hud.investigatorHud.tokenShort.Offering' },
-    { key: TokenType.Bounty, labelKey: 'hud.investigatorHud.tokenShort.Bounty' },
-  ]
-  for (const { key, labelKey } of keys) {
-    const count = tokens[key]
-    if (typeof count === 'number' && count > 0) return `${t(labelKey)}${count}`
-  }
-  return null
-}
-
-function assetSoakBadge(asset: Asset): string | null {
-  const parts: string[] = []
-  const hp = asset.modifiedHealth ?? asset.health
-  if (hp !== null && hp !== undefined) {
-    const dmg = (asset.tokens?.[TokenType.Damage] ?? 0) + (asset.assignedHealthDamage ?? 0)
-    parts.push(`♥${Math.max(0, hp - dmg)}/${hp}`)
-  }
-  const san = asset.modifiedSanity ?? asset.sanity
-  if (san !== null && san !== undefined) {
-    const hor = (asset.tokens?.[TokenType.Horror] ?? 0) + (asset.assignedSanityDamage ?? 0)
-    parts.push(`🧠${Math.max(0, san - hor)}/${san}`)
-  }
-  return parts.length > 0 ? parts.join(' ') : null
-}
-
 function eliminationLabel(inv: Investigator): string | null {
   if (inv.resigned) return t('hud.investigatorHud.resigned')
   if (inv.defeated) return t('hud.investigatorHud.defeated')
   if (inv.eliminated) return t('hud.investigatorHud.eliminated')
   return null
-}
-
-function assetDisplayName(asset: Asset): string {
-  return lookupCardName(dbCards, asset.cardCode, asset.cardCode)
-}
-
-function onClickHudAsset(asset: Asset) {
-  const list = assetChoices(asset.id)
-  if (list.length === 1) {
-    highlight.clearHover()
-    emit('choose', list[0].index)
-  } else if (list.length > 1) {
-    highlight.clearHover()
-    openEntityPicker(asset.id)
-  }
 }
 
 const engagedEnemies = computed(() => {
@@ -660,6 +712,19 @@ const threatTreacheries = computed(() => {
   return (inv.treacheries ?? [])
     .map((tid) => props.game.treacheries?.[tid])
     .filter((tr): tr is NonNullable<typeof tr> => Boolean(tr))
+})
+
+// Cards in play that the Hidden stack holds instead of a tile.
+const inertCards = computed(() => {
+  const inv = investigator.value
+  if (!inv || !tuckInertCards.value) return []
+  return [
+    ...(inv.assets ?? []).map((aid) => props.game.assets?.[aid]).filter((a): a is Asset => Boolean(a)),
+    ...threatTreacheries.value,
+  ]
+    .filter(isTucked)
+    .map((e) => props.game.cards?.[e.cardId])
+    .filter((c): c is Card => Boolean(c))
 })
 
 // Ephemeral / resolving cards & threat-area gimmicks (migrated from desktop Player.vue .in-play)
@@ -741,33 +806,87 @@ function facedownThreatImage(cId: string): string {
   return card ? imgsrc(cardModelImage({ ...toCardContents(card), facedown: false })) : ENCOUNTER_BACK
 }
 
-const totalThreatCount = computed(
-  () =>
-    drawnCards.value.length +
-    spawningEnemies.value.length +
-    revelationAssets.value.length +
-    currentTreacheries.value.length +
-    engagedEnemies.value.length +
-    threatTreacheries.value.length +
-    storiesInThreatArea.value.length +
-    facedownThreatCards.value.length,
-)
+function enemyTile(enemy: Enemy): HudTile {
+  const hp = enemy.modifiedHealth
+  const dmg = (enemy.tokens?.[TokenType.Damage] ?? 0) + (enemy.assignedDamage ?? 0)
+  const { Damage: _damage, ...tokens } = enemy.tokens ?? {}
+  const exhausted = enemy.exhausted ? ` · ${t('hud.investigatorHud.exhaustedShort')}` : ''
+  // No cardId: CharacterThreatCluster on the map is this enemy's card-flight target.
+  return tile({ id: enemy.id, cardCode: enemy.cardCode }, `${t('hud.investigatorHud.engagedTag')}${exhausted}`, {
+    kind: 'enemy',
+    exhausted: enemy.exhausted,
+    stats: [
+      enemy.modifiedFight !== null && enemy.modifiedFight !== undefined ? `⚔${enemy.modifiedFight}` : '',
+      enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined ? `💨${enemy.modifiedEvade}` : '',
+    ].filter(Boolean),
+    tokens,
+    tokenTarget: enemyTarget(enemy.id),
+    soak: hp !== null && hp !== undefined ? `♥${Math.max(0, hp - dmg)}/${hp}` : null,
+    attack:
+      (enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0
+        ? `${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`
+        : null,
+    attachments: attachmentsOf(
+      { treacheries: enemy.treacheries, assets: enemy.assets, scarletKeys: enemy.scarletKeys },
+      enemy.sealedChaosTokens ?? [], enemy.keys ?? []),
+  })
+}
 
-// Investigator special in-play items (events, skills, tarot, scarlet keys, DreamZone, Reality Acid)
-const inPlayEvents = computed(() => {
-  const inv = investigator.value
-  if (!inv) return []
-  return (inv.events ?? [])
-    .map((eid) => props.game.events?.[eid])
-    .filter((ev): ev is NonNullable<typeof ev> => Boolean(ev))
+const threatTiles = computed<HudTile[]>(() => {
+  const resolving = t('hud.investigatorHud.resolvingTag')
+  return [
+    ...drawnCards.value.map((c) =>
+      tile({ id: cardId(c), cardId: cardId(c), cardCode: asCardCode(c) }, resolving, {
+        image: imgsrc(cardModelImage(c)),
+        resolving: true,
+      }),
+    ),
+    ...spawningEnemies.value.map((e) =>
+      tile(e, t('hud.investigatorHud.spawningTag'), { kind: 'enemy', resolving: true }),
+    ),
+    ...revelationAssets.value.map((a) => tile(a, resolving, { resolving: true })),
+    ...currentTreacheries.value.map((tr) => tile(tr, resolving, { kind: 'treachery', resolving: true })),
+    ...engagedEnemies.value.map(enemyTile),
+    ...threatTreacheries.value
+      .filter((tr) => !isTucked(tr))
+      .map((tr) =>
+        tile(tr, t('hud.investigatorHud.threatTreachery'), {
+          kind: 'treachery',
+          exhausted: tr.exhausted,
+          tokens: tr.tokens,
+          tokenTarget: treacheryTarget(tr.id),
+          attachments: attachmentsOf({ treacheries: tr.treacheries }, tr.sealedChaosTokens ?? []),
+        }),
+      ),
+    ...storiesInThreatArea.value.map((s) =>
+      tile({ id: s.id, cardId: s.cardId, cardCode: s.art }, t('hud.investigatorHud.storyTag')),
+    ),
+    ...facedownThreatCards.value.map((fd) => ({
+      key: `fd-${fd.id}`,
+      image: facedownThreatImage(fd.cardId),
+      tag: t('hud.investigatorHud.facedownThreat'),
+      kind: 'treachery' as const,
+      span2: true,
+    })),
+  ]
 })
 
-const inPlaySkills = computed(() => {
+// Investigator special in-play items (events, skills, tarot, scarlet keys, DreamZone, Reality Acid)
+const specialTiles = computed<HudTile[]>(() => {
   const inv = investigator.value
   if (!inv) return []
-  return (inv.skills ?? [])
-    .map((sid) => props.game.skills?.[sid])
-    .filter((sk): sk is NonNullable<typeof sk> => Boolean(sk))
+  const lookup = <T,>(ids: string[] | undefined, table: Record<string, T> | undefined) =>
+    (ids ?? []).map((id) => table?.[id]).filter((x): x is T => Boolean(x))
+  return [
+    ...lookup(inv.events, props.game.events).map((ev) => tile(ev, t('hud.investigatorHud.eventTag'))),
+    ...lookup(inv.skills, props.game.skills).map((sk) => tile(sk, t('hud.investigatorHud.skillTag'))),
+    ...lookup(inv.scarletKeys, props.game.scarletKeys).map((sk) => {
+      const code = scarletKeyCode(sk.id)
+      return tile({ id: sk.id, cardId: sk.cardId, cardCode: code }, t('hud.investigatorHud.scarletKeyTag'), {
+        name: nameOf(code, t('hud.investigatorHud.scarletKeyTag')),
+      })
+    }),
+  ]
 })
 
 const investigatorTarotCards = computed<TarotCard[]>(() => {
@@ -776,14 +895,6 @@ const investigatorTarotCards = computed<TarotCard[]>(() => {
   return (props.game.scenario?.tarotCards ?? []).filter(
     (tc) => tc.scope.tag === 'InvestigatorTarot' && tc.scope.contents === inv.id,
   )
-})
-
-const investigatorScarletKeys = computed(() => {
-  const inv = investigator.value
-  if (!inv) return []
-  return (inv.scarletKeys ?? [])
-    .map((skId) => props.game.scarletKeys?.[skId])
-    .filter((sk): sk is NonNullable<typeof sk> => Boolean(sk))
 })
 
 const hasDreamZone = computed(() => {
@@ -796,10 +907,8 @@ const hasSpecialInPlaySection = computed(() => {
   const inv = investigator.value
   if (!inv) return false
   return (
-    inPlayEvents.value.length > 0 ||
-    inPlaySkills.value.length > 0 ||
+    specialTiles.value.length > 0 ||
     investigatorTarotCards.value.length > 0 ||
-    investigatorScarletKeys.value.length > 0 ||
     hasDreamZone.value ||
     inv.id === 'c89001'
   )
@@ -816,25 +925,13 @@ function tarotCardAbility(card: TarotCard): number {
   )
 }
 
-function entityChoices(entityId: string) {
-  return hub.value.allChoices.filter(
-    (c) =>
-      c.sourceRef?.id === entityId ||
-      c.targetRef?.id === entityId ||
-      c.sourceRef?.cardId === entityId ||
-      c.targetRef?.cardId === entityId,
-  )
-}
-
-function onClickEntity(entityId: string) {
-  const list = entityChoices(entityId)
-  if (list.length === 1) {
-    highlight.clearHover()
-    emit('choose', list[0].index)
-  } else if (list.length > 1) {
-    highlight.clearHover()
-    openEntityPicker(entityId)
-  }
+function activate(entityId: string) {
+  const list = choicesForEntity(entityId)
+  if (list.length === 0) return
+  highlight.clearHover()
+  if (engagedEnemies.value.some((e) => e.id === entityId)) openEnemyPicker(entityId)
+  else if (list.length === 1) emit('choose', list[0].index)
+  else openEntityPicker(entityId)
 }
 
 function scarletKeyCode(skId: string): string {
@@ -847,222 +944,6 @@ function scarletKeyCode(skId: string): string {
 function keyLabel(key: ArkhamKey): string {
   if ('contents' in key && typeof key.contents === 'string') return key.contents
   return key.tag.replace(/Key$/, '')
-}
-
-interface HudAttachmentChip {
-  key: string
-  entityId: string
-  name: string
-  artId?: string
-  thumbUrl?: string
-  clickable: boolean
-}
-
-interface HudEntityAttachments {
-  cards: HudAttachmentChip[]
-  sealedTokens: ChaosToken[]
-  keys: string[]
-  piles: Array<{ key: string; label: string; cards: Card[]; title: string }>
-}
-
-function buildAttachmentChips(
-  ids: {
-    treacheries?: string[]
-    events?: string[]
-    enemies?: string[]
-    assets?: string[]
-    scarletKeys?: string[]
-  },
-  sealedTokens: ChaosToken[] = [],
-  keys: ArkhamKey[] = [],
-  piles: Array<{ key: string; label: string; cards: Card[]; title: string }> = [],
-): HudEntityAttachments {
-  const cards: HudAttachmentChip[] = []
-  for (const tid of ids.treacheries ?? []) {
-    const tr = props.game.treacheries?.[tid]
-    if (!tr) continue
-    cards.push({
-      key: `att-tr-${tid}`,
-      entityId: tid,
-      name: lookupCardName(dbCards, tr.cardCode, tr.cardCode),
-      artId: cardArt(tr.cardCode),
-      thumbUrl: cardImage(tr.cardCode),
-      clickable: entityChoices(tid).length > 0,
-    })
-  }
-  for (const eid of ids.events ?? []) {
-    const ev = props.game.events?.[eid]
-    if (!ev) continue
-    cards.push({
-      key: `att-ev-${eid}`,
-      entityId: eid,
-      name: lookupCardName(dbCards, ev.cardCode, ev.cardCode),
-      artId: cardArt(ev.cardCode),
-      thumbUrl: cardImage(ev.cardCode),
-      clickable: entityChoices(eid).length > 0,
-    })
-  }
-  for (const enemyId of ids.enemies ?? []) {
-    const en = props.game.enemies?.[enemyId]
-    if (!en) continue
-    cards.push({
-      key: `att-en-${enemyId}`,
-      entityId: enemyId,
-      name: lookupCardName(dbCards, en.cardCode, en.cardCode),
-      artId: cardArt(en.cardCode),
-      thumbUrl: cardImage(en.cardCode),
-      clickable: entityChoices(enemyId).length > 0,
-    })
-  }
-  for (const aid of ids.assets ?? []) {
-    const as = props.game.assets?.[aid]
-    if (!as) continue
-    cards.push({
-      key: `att-as-${aid}`,
-      entityId: aid,
-      name: lookupCardName(dbCards, as.cardCode, as.cardCode),
-      artId: cardArt(as.cardCode),
-      thumbUrl: cardImage(as.cardCode),
-      clickable: entityChoices(aid).length > 0,
-    })
-  }
-  for (const skId of ids.scarletKeys ?? []) {
-    const code = scarletKeyCode(skId)
-    cards.push({
-      key: `att-sk-${skId}`,
-      entityId: skId,
-      name: lookupCardName(dbCards, code, t('hud.investigatorHud.scarletKeyTag')),
-      artId: cardArt(code),
-      thumbUrl: cardImage(code),
-      clickable: entityChoices(skId).length > 0,
-    })
-  }
-  return {
-    cards,
-    sealedTokens,
-    keys: keys.map(keyLabel),
-    piles: piles.filter((p) => p.cards.length > 0),
-  }
-}
-
-function hasAttachments(att: HudEntityAttachments): boolean {
-  return (
-    att.cards.length > 0 ||
-    att.sealedTokens.length > 0 ||
-    att.keys.length > 0 ||
-    att.piles.length > 0
-  )
-}
-
-function assetAttachments(asset: Asset): HudEntityAttachments {
-  const piles: Array<{ key: string; label: string; cards: Card[]; title: string }> = []
-  if ((asset.cardsUnderneath?.length ?? 0) > 0) {
-    piles.push({
-      key: `under-${asset.id}`,
-      label: `${t('hud.investigatorHud.under')} ${asset.cardsUnderneath.length}`,
-      cards: asset.cardsUnderneath,
-      title: `${assetDisplayName(asset)} — ${t('gameUi.cardsUnderneath')}`,
-    })
-  }
-  if ((asset.marketDeck?.length ?? 0) > 0) {
-    piles.push({
-      key: `market-${asset.id}`,
-      label: `${t('hud.investigatorHud.marketDeck')} ${asset.marketDeck!.length}`,
-      cards: asset.marketDeck!,
-      title: `${assetDisplayName(asset)} — ${t('hud.investigatorHud.marketDeck')}`,
-    })
-  }
-  if ((asset.spiritDeck?.length ?? 0) > 0) {
-    piles.push({
-      key: `spirit-${asset.id}`,
-      label: `${t('hud.investigatorHud.spiritDeck')} ${asset.spiritDeck!.length}`,
-      cards: asset.spiritDeck!,
-      title: `${assetDisplayName(asset)} — ${t('hud.investigatorHud.spiritDeck')}`,
-    })
-  }
-  return buildAttachmentChips(
-    {
-      treacheries: asset.treacheries,
-      events: asset.events,
-      enemies: asset.enemies,
-      assets: asset.assets,
-      scarletKeys: asset.scarletKeys,
-    },
-    asset.sealedChaosTokens ?? [],
-    asset.keys ?? [],
-    piles,
-  )
-}
-
-function enemyAttachments(enemy: (typeof engagedEnemies.value)[number]): HudEntityAttachments {
-  return buildAttachmentChips(
-    {
-      treacheries: enemy.treacheries,
-      assets: enemy.assets,
-      scarletKeys: enemy.scarletKeys,
-    },
-    enemy.sealedChaosTokens ?? [],
-    enemy.keys ?? [],
-  )
-}
-
-function treacheryAttachments(tr: (typeof threatTreacheries.value)[number]): HudEntityAttachments {
-  return buildAttachmentChips(
-    { treacheries: tr.treacheries },
-    tr.sealedChaosTokens ?? [],
-  )
-}
-
-function enemyRemainingHealth(enemy: (typeof engagedEnemies.value)[number]): string | null {
-  const hp = enemy.modifiedHealth
-  if (hp === null || hp === undefined) return null
-  const dmg = (enemy.tokens?.[TokenType.Damage] ?? 0) + (enemy.assignedDamage ?? 0)
-  return `${Math.max(0, hp - dmg)}/${hp}`
-}
-
-function enemyHasChoices(enemyId: string): boolean {
-  return hub.value.allChoices.some(
-    (c) => c.targetRef?.id === enemyId || c.sourceRef?.id === enemyId,
-  )
-}
-
-function onClickThreatEnemy(enemyId: string) {
-  if (!enemyHasChoices(enemyId)) return
-  highlight.clearHover()
-  openEnemyPicker(enemyId)
-}
-
-function treacheryChoices(treacheryId: string) {
-  return hub.value.allChoices.filter(
-    (c) => c.sourceRef?.id === treacheryId || c.targetRef?.id === treacheryId,
-  )
-}
-
-function onClickThreatTreachery(treacheryId: string) {
-  const list = treacheryChoices(treacheryId)
-  if (list.length === 1) {
-    highlight.clearHover()
-    emit('choose', list[0].index)
-  } else if (list.length > 1) {
-    highlight.clearHover()
-    openEntityPicker(treacheryId)
-  }
-}
-
-function treacheryTokenBadge(tr: (typeof threatTreacheries.value)[number]): string | null {
-  const tokens = tr.tokens ?? {}
-  const parts: string[] = []
-  const doom = tokens[TokenType.Doom] ?? 0
-  const clue = tokens[TokenType.Clue] ?? 0
-  const res = tokens[TokenType.Resource] ?? 0
-  const horror = tokens[TokenType.Horror] ?? 0
-  const dmg = tokens[TokenType.Damage] ?? 0
-  if (doom > 0) parts.push(`${t('token.Doom')} ${doom}`)
-  if (clue > 0) parts.push(`${t('token.Clue')} ${clue}`)
-  if (res > 0) parts.push(`${t('hud.investigatorHud.tokenShort.Resource')}${res}`)
-  if (dmg > 0) parts.push(`♥${dmg}`)
-  if (horror > 0) parts.push(`🧠${horror}`)
-  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 // CardRow viewer for Deck (unordered) / Discard / Bonded / Underneath / Devoured / Asset Sub-Piles
@@ -1227,9 +1108,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   emitter.off('showUnder', onShowUnderEvent)
-  if (investigator.value) {
-    removeEntry(`viewBonded-${investigator.value.playerId}`)
-  }
+  // The entry is only ever added under our own playerId, whichever seat is viewed now.
+  removeEntry(`viewBonded-${props.playerId}`)
 })
 </script>
 
@@ -1489,121 +1369,17 @@ onBeforeUnmount(() => {
           <span>{{ t('hud.investigatorHud.assetsHeading') }}</span>
         </div>
 
-        <div
-          v-if="section.kind === 'cards'"
-          class="hud-slots-grid"
-          :class="{ 'hud-slots-grid--slotless': section.key === 'slotless' }"
-        >
-          <div
-            v-for="card in section.cards"
-            :key="card.key"
-            class="hud-slot-wrap"
-            :class="{ 'hud-slot-wrap--span2': card.spanTwo }"
-          >
-            <div
-              :role="assetChoices(card.asset.id).length > 0 ? 'button' : undefined"
-              :tabindex="assetChoices(card.asset.id).length > 0 ? 0 : undefined"
-              class="hud-slot-cell hud-slot-cell--filled"
-              :class="{
-                'hud-slot-cell--span2': card.spanTwo,
-                'hud-slot-cell--slotless': card.isSlotless,
-                'hud-slot-cell--pending': card.isPending,
-                'hud-slot-cell--exhausted': card.asset.exhausted,
-                'hud-slot-cell--usable': assetChoices(card.asset.id).length > 0,
-                'hud-slot-cell--clickable': assetChoices(card.asset.id).length > 0,
-              }"
-              :data-image-id="cardArt(card.asset.cardCode)"
-              data-card-overlay-above="true"
-              :title="card.slotLabel ? `${assetDisplayName(card.asset)} (${card.slotLabel})` : assetDisplayName(card.asset)"
-              @mouseenter="highlight.setHoverIds([card.asset.id])"
-              @mouseleave="highlight.clearHover()"
-              @click="onClickHudAsset(card.asset)"
-              @keydown.enter.prevent="onClickHudAsset(card.asset)"
-            >
-              <img
-                :src="cardImage(card.asset.cardCode)"
-                :alt="assetDisplayName(card.asset)"
-                class="hud-slot-cell__thumb"
-                draggable="false"
-              />
-              <div class="hud-slot-cell__scrim" aria-hidden="true" />
-              <div class="hud-slot-cell__top">
-                <span
-                  v-if="card.slotLabel"
-                  class="hud-slot-cell__slot-tag"
-                >
-                  <img
-                    v-if="card.slotIcon"
-                    :src="card.slotIcon"
-                    alt=""
-                    class="hud-slot-icon"
-                    :class="{ 'hud-slot-icon--wide': card.isDoubleIcon }"
-                    draggable="false"
-                  />
-                  <span>{{ card.slotLabel }}</span>
-                </span>
-                <span v-else aria-hidden="true" />
-                <div class="hud-slot-cell__top-right">
-                  <span
-                    v-if="assetChoices(card.asset.id).length > 0"
-                    class="hud-slot-cell__ready-dot"
-                    :title="t('hud.investigatorHud.usable')"
-                  />
-                  <span v-if="assetPrimaryTokenBadge(card.asset)" class="hud-slot-cell__token">
-                    {{ assetPrimaryTokenBadge(card.asset) }}
-                  </span>
-                </div>
-              </div>
-              <div class="hud-slot-cell__footer">
-                <span class="hud-slot-cell__name">{{ assetDisplayName(card.asset) }}</span>
-                <span v-if="assetSoakBadge(card.asset)" class="hud-slot-cell__soak">
-                  {{ assetSoakBadge(card.asset) }}
-                </span>
-              </div>
-            </div>
-
-            <div v-if="hasAttachments(assetAttachments(card.asset))" class="hud-attach-strip">
-              <button
-                v-for="att in assetAttachments(card.asset).cards"
-                :key="att.key"
-                type="button"
-                class="hud-attach-chip"
-                :class="{ 'hud-attach-chip--clickable': att.clickable }"
-                :disabled="!att.clickable"
-                :data-image-id="att.artId"
-                data-card-overlay-above="true"
-                @mouseenter="highlight.setHoverIds([att.entityId])"
-                @mouseleave="highlight.clearHover()"
-                @click.stop="onClickEntity(att.entityId)"
-              >
-                <img v-if="att.thumbUrl" :src="att.thumbUrl" alt="" class="hud-attach-chip__thumb" draggable="false" />
-                <span>{{ att.name }}</span>
-              </button>
-              <span
-                v-for="(k, kIdx) in assetAttachments(card.asset).keys"
-                :key="`key-${kIdx}`"
-                class="hud-attach-chip hud-attach-chip--key"
-              >
-                🔑 {{ k }}
-              </span>
-              <button
-                v-for="pile in assetAttachments(card.asset).piles"
-                :key="pile.key"
-                type="button"
-                class="hud-attach-chip hud-attach-chip--clickable"
-                @click.stop="openCustomCardPile(pile.cards, pile.title)"
-              >
-                {{ pile.label }}
-              </button>
-              <SealedChaosTokens
-                v-if="assetAttachments(card.asset).sealedTokens.length > 0"
-                :tokens="assetAttachments(card.asset).sealedTokens"
-                :game="game"
-                :playerId="playerId"
-                @choose="(idx) => emit('choose', idx)"
-              />
-            </div>
-          </div>
+        <div v-if="section.kind === 'cards'" class="hud-slots-grid">
+          <HudCardTile
+            v-for="tile in section.cards"
+            :key="tile.key"
+            :tile="tile"
+            :game="game"
+            :playerId="playerId"
+            @activate="activate"
+            @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
+            @choose="(idx) => emit('choose', idx)"
+          />
         </div>
 
         <div v-else class="hud-empty-slots">
@@ -1642,94 +1418,17 @@ onBeforeUnmount(() => {
         @choose="(idx) => emit('choose', idx)"
       />
 
-      <div v-if="inPlayEvents.length > 0 || inPlaySkills.length > 0 || investigatorScarletKeys.length > 0" class="hud-threats-list">
-        <div
-          v-for="ev in inPlayEvents"
-          :key="ev.id"
-          :role="entityChoices(ev.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(ev.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(ev.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(ev.id).length > 0,
-          }"
-          :data-image-id="cardArt(ev.cardCode)"
-          data-card-overlay-above="true"
-          @mouseenter="highlight.setHoverIds([ev.id])"
-          @mouseleave="highlight.clearHover()"
-          @click="onClickEntity(ev.id)"
-          @keydown.enter.prevent="onClickEntity(ev.id)"
-        >
-          <img :src="cardImage(ev.cardCode)" :alt="lookupCardName(dbCards, ev.cardCode, ev.cardCode)" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag">{{ t('hud.investigatorHud.eventTag') }}</span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(ev.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, ev.cardCode, ev.cardCode) }}</span>
-          </div>
-        </div>
-
-        <div
-          v-for="sk in inPlaySkills"
-          :key="sk.id"
-          :role="entityChoices(sk.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(sk.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(sk.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(sk.id).length > 0,
-          }"
-          :data-image-id="cardArt(sk.cardCode)"
-          data-card-overlay-above="true"
-          @mouseenter="highlight.setHoverIds([sk.id])"
-          @mouseleave="highlight.clearHover()"
-          @click="onClickEntity(sk.id)"
-          @keydown.enter.prevent="onClickEntity(sk.id)"
-        >
-          <img :src="cardImage(sk.cardCode)" :alt="lookupCardName(dbCards, sk.cardCode, sk.cardCode)" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag">{{ t('hud.investigatorHud.skillTag') }}</span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(sk.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, sk.cardCode, sk.cardCode) }}</span>
-          </div>
-        </div>
-
-        <div
-          v-for="sKey in investigatorScarletKeys"
-          :key="sKey.id"
-          :role="entityChoices(sKey.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(sKey.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(sKey.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(sKey.id).length > 0,
-          }"
-          :data-image-id="cardArt(scarletKeyCode(sKey.id))"
-          data-card-overlay-above="true"
-          @click="onClickEntity(sKey.id)"
-          @keydown.enter.prevent="onClickEntity(sKey.id)"
-        >
-          <img :src="cardImage(scarletKeyCode(sKey.id))" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag">{{ t('hud.investigatorHud.scarletKeyTag') }}</span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(sKey.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, scarletKeyCode(sKey.id), t('hud.investigatorHud.scarletKeyTag')) }}</span>
-          </div>
-        </div>
+      <div v-if="specialTiles.length > 0" class="hud-threats-list">
+        <HudCardTile
+          v-for="tile in specialTiles"
+          :key="tile.key"
+          :tile="tile"
+          :game="game"
+          :playerId="playerId"
+          @activate="activate"
+          @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
+          @choose="(idx) => emit('choose', idx)"
+        />
       </div>
 
       <div v-if="investigatorTarotCards.length > 0 || investigator.id === 'c89001'" class="hud-special-thumbs">
@@ -1814,6 +1513,19 @@ onBeforeUnmount(() => {
         <span>{{ t('hud.investigatorHud.devoured') }}</span>
         <strong>{{ devouredCount }}</strong>
       </button>
+      <CardsUnderIndicator
+        v-if="inertCards.length > 0"
+        :label="t('gameUi.hidden')"
+        placement="right"
+        allowInPlayAbilities
+        autoShowWhenOnlyChoice
+        :cards="inertCards"
+        :game="game"
+        :playerId="playerId"
+        @choose="(idx) => emit('choose', idx)"
+      >
+        <template #icon><EyeSlashIcon /></template>
+      </CardsUnderIndicator>
     </div>
 
     <div v-if="!isControllingViewed" class="hud-spectating-banner">
@@ -1821,364 +1533,22 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Active Threats & Resolving Cards (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
-    <div v-if="totalThreatCount > 0" class="hud-threats-section">
+    <div v-if="threatTiles.length > 0" class="hud-threats-section">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.activeThreats') }}</span>
-        <span class="hud-threats-count">
-          {{ totalThreatCount }}
-        </span>
+        <span class="hud-threats-count">{{ threatTiles.length }}</span>
       </div>
       <div class="hud-threats-list">
-        <!-- Pending Drawn Cards (cancel window) -->
-        <div
-          v-for="dCard in drawnCards"
-          :key="`drawn-${cardId(dCard)}`"
-          :role="entityChoices(cardId(dCard)).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(cardId(dCard)).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--resolving"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(cardId(dCard)).length > 0,
-            'hud-slot-cell--clickable': entityChoices(cardId(dCard)).length > 0,
-          }"
-          :data-image-id="cardArt(asCardCode(dCard))"
-          data-card-overlay-above="true"
-          @click="onClickEntity(cardId(dCard))"
-          @keydown.enter.prevent="onClickEntity(cardId(dCard))"
-        >
-          <img :src="imgsrc(cardModelImage(dCard))" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--resolving">
-              {{ t('hud.investigatorHud.resolvingTag') }}
-            </span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(cardId(dCard)).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, asCardCode(dCard), asCardCode(dCard)) }}</span>
-          </div>
-        </div>
-
-        <!-- Spawning Enemies (Unplaced mid-revelation, bottom artwork crop) -->
-        <div
-          v-for="sEnemy in spawningEnemies"
-          :key="`spawn-${sEnemy.id}`"
-          :role="entityChoices(sEnemy.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(sEnemy.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--enemy hud-threat-card--resolving"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(sEnemy.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(sEnemy.id).length > 0,
-          }"
-          :data-image-id="cardArt(sEnemy.cardCode)"
-          data-card-overlay-above="true"
-          @click="onClickEntity(sEnemy.id)"
-          @keydown.enter.prevent="onClickEntity(sEnemy.id)"
-        >
-          <img :src="cardImage(sEnemy.cardCode)" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--resolving">
-              {{ t('hud.investigatorHud.spawningTag') }}
-            </span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(sEnemy.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, sEnemy.cardCode, sEnemy.cardCode) }}</span>
-          </div>
-        </div>
-
-        <!-- Encounter Assets mid-revelation -->
-        <div
-          v-for="rAsset in revelationAssets"
-          :key="`rev-asset-${rAsset.id}`"
-          :role="entityChoices(rAsset.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(rAsset.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--resolving"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(rAsset.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(rAsset.id).length > 0,
-          }"
-          :data-image-id="cardArt(rAsset.cardCode)"
-          data-card-overlay-above="true"
-          @click="onClickEntity(rAsset.id)"
-          @keydown.enter.prevent="onClickEntity(rAsset.id)"
-        >
-          <img :src="cardImage(rAsset.cardCode)" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--resolving">
-              {{ t('hud.investigatorHud.resolvingTag') }}
-            </span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(rAsset.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, rAsset.cardCode, rAsset.cardCode) }}</span>
-          </div>
-        </div>
-
-        <!-- Limbo Treacheries currently resolving -->
-        <div
-          v-for="limboTr in currentTreacheries"
-          :key="`limbo-${limboTr.id}`"
-          :role="entityChoices(limboTr.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(limboTr.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--treachery hud-threat-card--resolving"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(limboTr.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(limboTr.id).length > 0,
-          }"
-          :data-image-id="cardArt(limboTr.cardCode)"
-          data-card-overlay-above="true"
-          @click="onClickEntity(limboTr.id)"
-          @keydown.enter.prevent="onClickEntity(limboTr.id)"
-        >
-          <img :src="cardImage(limboTr.cardCode)" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--resolving">
-              {{ t('hud.investigatorHud.resolvingTag') }}
-            </span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(limboTr.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, limboTr.cardCode, limboTr.cardCode) }}</span>
-          </div>
-        </div>
-
-        <!-- Engaged Enemies (bottom artwork crop + optional attachment chips) -->
-        <div v-for="enemy in engagedEnemies" :key="enemy.id" class="hud-threat-wrap">
-          <div
-            :role="enemyHasChoices(enemy.id) ? 'button' : undefined"
-            :tabindex="enemyHasChoices(enemy.id) ? 0 : undefined"
-            class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--enemy"
-            :class="{
-              'hud-slot-cell--exhausted': enemy.exhausted,
-              'hud-threat-card--exhausted': enemy.exhausted,
-              'hud-slot-cell--usable': enemyHasChoices(enemy.id),
-              'hud-slot-cell--clickable': enemyHasChoices(enemy.id),
-              'hud-threat-card--actionable': enemyHasChoices(enemy.id),
-            }"
-            :data-image-id="cardArt(enemy.cardCode)"
-            data-card-overlay-above="true"
-            :title="lookupCardName(dbCards, enemy.cardCode, enemy.cardCode)"
-            @mouseenter="highlight.setHoverIds([enemy.id])"
-            @mouseleave="highlight.clearHover()"
-            @click="onClickThreatEnemy(enemy.id)"
-            @keydown.enter.prevent="onClickThreatEnemy(enemy.id)"
-          >
-            <img
-              :src="cardImage(enemy.cardCode)"
-              :alt="lookupCardName(dbCards, enemy.cardCode, enemy.cardCode)"
-              class="hud-slot-cell__thumb"
-              draggable="false"
-            />
-            <div class="hud-slot-cell__scrim" aria-hidden="true" />
-            <div class="hud-slot-cell__top">
-              <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--enemy">
-                <span>{{ t('hud.investigatorHud.engagedTag') }}</span>
-                <span v-if="enemy.exhausted" class="hud-threat-tag">· {{ t('hud.investigatorHud.exhaustedShort') }}</span>
-              </span>
-              <div class="hud-slot-cell__top-right">
-                <span
-                  v-if="enemyHasChoices(enemy.id)"
-                  class="hud-slot-cell__ready-dot"
-                  :title="t('hud.investigatorHud.usable')"
-                />
-                <span
-                  v-if="enemy.modifiedFight !== null && enemy.modifiedFight !== undefined"
-                  class="hud-slot-cell__token hud-threat-stat-chip"
-                >
-                  ⚔{{ enemy.modifiedFight }}
-                </span>
-                <span
-                  v-if="enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined"
-                  class="hud-slot-cell__token hud-threat-stat-chip"
-                >
-                  💨{{ enemy.modifiedEvade }}
-                </span>
-              </div>
-            </div>
-            <div class="hud-slot-cell__footer">
-              <span class="hud-slot-cell__name">
-                {{ lookupCardName(dbCards, enemy.cardCode, enemy.cardCode) }}
-              </span>
-              <div class="hud-threat-footer-badges">
-                <span v-if="enemyRemainingHealth(enemy)" class="hud-slot-cell__soak">
-                  ♥{{ enemyRemainingHealth(enemy) }}
-                </span>
-                <span
-                  v-if="(enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0"
-                  class="hud-slot-cell__soak hud-threat-dmg"
-                >
-                  {{ t('hud.investigatorHud.attackShort') }} ♥{{ enemy.healthDamage ?? 0 }} 🧠{{ enemy.sanityDamage ?? 0 }}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="hasAttachments(enemyAttachments(enemy))" class="hud-attach-strip">
-            <button
-              v-for="att in enemyAttachments(enemy).cards"
-              :key="att.key"
-              type="button"
-              class="hud-attach-chip"
-              :class="{ 'hud-attach-chip--clickable': att.clickable }"
-              :disabled="!att.clickable"
-              :data-image-id="att.artId"
-              data-card-overlay-above="true"
-              @mouseenter="highlight.setHoverIds([att.entityId])"
-              @mouseleave="highlight.clearHover()"
-              @click.stop="onClickEntity(att.entityId)"
-            >
-              <img v-if="att.thumbUrl" :src="att.thumbUrl" alt="" class="hud-attach-chip__thumb" draggable="false" />
-              <span>{{ att.name }}</span>
-            </button>
-            <span
-              v-for="(k, kIdx) in enemyAttachments(enemy).keys"
-              :key="`ekey-${kIdx}`"
-              class="hud-attach-chip hud-attach-chip--key"
-            >
-              🔑 {{ k }}
-            </span>
-            <SealedChaosTokens
-              v-if="enemyAttachments(enemy).sealedTokens.length > 0"
-              :tokens="enemyAttachments(enemy).sealedTokens"
-              :game="game"
-              :playerId="playerId"
-              @choose="(idx) => emit('choose', idx)"
-            />
-          </div>
-        </div>
-
-        <!-- Threat Area Treacheries (+ optional attachment chips) -->
-        <div v-for="tr in threatTreacheries" :key="tr.id" class="hud-threat-wrap">
-          <div
-            :role="treacheryChoices(tr.id).length > 0 ? 'button' : undefined"
-            :tabindex="treacheryChoices(tr.id).length > 0 ? 0 : undefined"
-            class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--treachery"
-            :class="{
-              'hud-slot-cell--exhausted': tr.exhausted,
-              'hud-slot-cell--usable': treacheryChoices(tr.id).length > 0,
-              'hud-slot-cell--clickable': treacheryChoices(tr.id).length > 0,
-              'hud-threat-card--actionable': treacheryChoices(tr.id).length > 0,
-            }"
-            :data-image-id="cardArt(tr.cardCode)"
-            data-card-overlay-above="true"
-            :title="lookupCardName(dbCards, tr.cardCode, tr.cardCode)"
-            @mouseenter="highlight.setHoverIds([tr.id])"
-            @mouseleave="highlight.clearHover()"
-            @click="onClickThreatTreachery(tr.id)"
-            @keydown.enter.prevent="onClickThreatTreachery(tr.id)"
-          >
-            <img
-              :src="cardImage(tr.cardCode)"
-              :alt="lookupCardName(dbCards, tr.cardCode, tr.cardCode)"
-              class="hud-slot-cell__thumb"
-              draggable="false"
-            />
-            <div class="hud-slot-cell__scrim" aria-hidden="true" />
-            <div class="hud-slot-cell__top">
-              <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--treachery">
-                <span>{{ t('hud.investigatorHud.threatTreachery') }}</span>
-              </span>
-              <div class="hud-slot-cell__top-right">
-                <span
-                  v-if="treacheryChoices(tr.id).length > 0"
-                  class="hud-slot-cell__ready-dot"
-                  :title="t('hud.investigatorHud.usable')"
-                />
-                <span v-if="treacheryTokenBadge(tr)" class="hud-slot-cell__token">
-                  {{ treacheryTokenBadge(tr) }}
-                </span>
-              </div>
-            </div>
-            <div class="hud-slot-cell__footer">
-              <span class="hud-slot-cell__name">
-                {{ lookupCardName(dbCards, tr.cardCode, tr.cardCode) }}
-              </span>
-            </div>
-          </div>
-
-          <div v-if="hasAttachments(treacheryAttachments(tr))" class="hud-attach-strip">
-            <button
-              v-for="att in treacheryAttachments(tr).cards"
-              :key="att.key"
-              type="button"
-              class="hud-attach-chip"
-              :class="{ 'hud-attach-chip--clickable': att.clickable }"
-              :disabled="!att.clickable"
-              :data-image-id="att.artId"
-              data-card-overlay-above="true"
-              @mouseenter="highlight.setHoverIds([att.entityId])"
-              @mouseleave="highlight.clearHover()"
-              @click.stop="onClickEntity(att.entityId)"
-            >
-              <img v-if="att.thumbUrl" :src="att.thumbUrl" alt="" class="hud-attach-chip__thumb" draggable="false" />
-              <span>{{ att.name }}</span>
-            </button>
-            <SealedChaosTokens
-              v-if="treacheryAttachments(tr).sealedTokens.length > 0"
-              :tokens="treacheryAttachments(tr).sealedTokens"
-              :game="game"
-              :playerId="playerId"
-              @choose="(idx) => emit('choose', idx)"
-            />
-          </div>
-        </div>
-
-        <!-- Threat Area Stories -->
-        <div
-          v-for="story in storiesInThreatArea"
-          :key="story.id"
-          :role="entityChoices(story.id).length > 0 ? 'button' : undefined"
-          :tabindex="entityChoices(story.id).length > 0 ? 0 : undefined"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card"
-          :class="{
-            'hud-slot-cell--usable': entityChoices(story.id).length > 0,
-            'hud-slot-cell--clickable': entityChoices(story.id).length > 0,
-          }"
-          :data-image-id="cardArt(story.art)"
-          data-card-overlay-above="true"
-          @mouseenter="highlight.setHoverIds([story.id])"
-          @mouseleave="highlight.clearHover()"
-          @click="onClickEntity(story.id)"
-          @keydown.enter.prevent="onClickEntity(story.id)"
-        >
-          <img :src="cardImage(story.art)" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag">{{ t('hud.investigatorHud.storyTag') }}</span>
-            <div class="hud-slot-cell__top-right">
-              <span v-if="entityChoices(story.id).length > 0" class="hud-slot-cell__ready-dot" />
-            </div>
-          </div>
-          <div class="hud-slot-cell__footer">
-            <span class="hud-slot-cell__name">{{ lookupCardName(dbCards, story.art, story.art) }}</span>
-          </div>
-        </div>
-
-        <!-- Facedown Threat Cards (Lost Quantum etc.) -->
-        <div
-          v-for="fd in facedownThreatCards"
-          :key="`fd-${fd.id}`"
-          class="hud-slot-cell hud-slot-cell--span2 hud-threat-card hud-threat-card--treachery"
-        >
-          <img :src="facedownThreatImage(fd.cardId)" alt="" class="hud-slot-cell__thumb" draggable="false" />
-          <div class="hud-slot-cell__scrim" aria-hidden="true" />
-          <div class="hud-slot-cell__top">
-            <span class="hud-slot-cell__slot-tag hud-slot-cell__slot-tag--treachery">
-              {{ t('hud.investigatorHud.facedownThreat') }}
-            </span>
-          </div>
-        </div>
+        <HudCardTile
+          v-for="tile in threatTiles"
+          :key="tile.key"
+          :tile="tile"
+          :game="game"
+          :playerId="playerId"
+          @activate="activate"
+          @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
+          @choose="(idx) => emit('choose', idx)"
+        />
       </div>
     </div>
 
@@ -2584,131 +1954,11 @@ onBeforeUnmount(() => {
   letter-spacing: 0.03em;
 }
 
-.hud-slotless-count {
-  color: #b7d7f4;
-  font-weight: 600;
-}
-
 .hud-slots-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-flow: dense;
   gap: 5px;
-}
-
-.hud-slot-cell {
-  position: relative;
-  height: 68px;
-  border-radius: 6px;
-  border: 1px solid rgba(196, 169, 118, 0.46);
-  background: rgba(14, 18, 26, 0.92);
-  color: #f5ebd4;
-  overflow: hidden;
-  cursor: default;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.hud-slot-cell:hover {
-  border-color: rgba(243, 217, 153, 0.8);
-}
-
-.hud-slot-cell--span2 {
-  grid-column: span 2;
-  height: 74px;
-}
-
-.hud-slot-cell--slotless {
-  border-color: rgba(196, 169, 118, 0.44);
-}
-
-.hud-slot-cell--slotless:hover {
-  border-color: rgba(243, 217, 153, 0.8);
-}
-
-.hud-slot-cell--pending {
-  border-color: #f5b642;
-  box-shadow: 0 0 8px rgba(245, 182, 66, 0.55);
-}
-
-.hud-slot-cell--usable {
-  border-color: rgba(243, 217, 153, 0.88);
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.3);
-}
-
-.hud-slot-cell--clickable {
-  cursor: pointer;
-}
-
-.hud-slot-cell--exhausted .hud-slot-cell__thumb {
-  filter: grayscale(0.55) brightness(0.62);
-}
-
-.hud-slot-cell__thumb {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 20%;
-  display: block;
-}
-
-.hud-slot-cell--span2 .hud-slot-cell__thumb {
-  object-position: center 24%;
-}
-
-.hud-slot-cell__scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(8, 11, 18, 0.62) 0%,
-    rgba(8, 11, 18, 0.08) 38%,
-    rgba(8, 11, 18, 0.18) 62%,
-    rgba(8, 11, 18, 0.88) 100%
-  );
-  pointer-events: none;
-}
-
-.hud-slot-cell__top {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  right: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.hud-slot-cell__slot-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(10, 14, 22, 0.84);
-  border: 1px solid rgba(196, 169, 118, 0.38);
-  color: #efe2c4;
-  font-size: 0.58rem;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hud-slot-cell__slot-tag--enemy {
-  border-color: rgba(220, 108, 98, 0.56);
-  color: #ffd7d2;
-}
-
-.hud-slot-cell__slot-tag--treachery {
-  border-color: rgba(172, 130, 220, 0.56);
-  color: #e9d9ff;
 }
 
 .hud-slot-icon {
@@ -2719,79 +1969,8 @@ onBeforeUnmount(() => {
   filter: brightness(0) invert(0.92) sepia(0.28) saturate(0.75);
 }
 
-.hud-slot-icon--wide {
-  width: 17px;
-  height: 11px;
-}
-
 .hud-slot-icon--muted {
   opacity: 0.72;
-}
-
-.hud-slot-cell__top-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
-.hud-slot-cell__ready-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f6d57a;
-  box-shadow: 0 0 6px rgba(246, 213, 122, 0.95);
-  flex-shrink: 0;
-}
-
-.hud-slot-cell__token {
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgba(12, 16, 24, 0.9);
-  border: 1px solid rgba(243, 217, 153, 0.72);
-  color: #ffe8a3;
-  font-size: 0.6rem;
-  font-weight: 800;
-  line-height: 1.35;
-}
-
-.hud-slot-cell__footer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 2px 5px 3px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.hud-slot-cell__name {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: #fbf3e0;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-slot-cell__soak {
-  flex-shrink: 0;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(10, 14, 20, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #f5e9d4;
-  font-size: 0.54rem;
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
 }
 
 .hud-empty-slots {
@@ -2805,10 +1984,6 @@ onBeforeUnmount(() => {
   margin-top: 4px;
   padding-top: 6px;
   border-top: 1px solid rgba(196, 169, 118, 0.22);
-}
-
-.hud-slots-grid--slotless {
-  margin-top: 0;
 }
 
 .hud-empty-chip {
@@ -2902,138 +2077,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 5px;
-}
-
-.hud-threat-card {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.hud-threat-card--enemy {
-  border-color: rgba(214, 104, 96, 0.56);
-}
-
-.hud-threat-card--enemy .hud-slot-cell__thumb {
-  object-position: center 84%;
-}
-
-.hud-threat-card--treachery {
-  border-color: rgba(166, 126, 214, 0.54);
-}
-
-.hud-threat-card--actionable:hover {
-  border-color: rgba(243, 217, 153, 0.9);
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.35);
-}
-
-.hud-threat-card--exhausted {
-  opacity: 0.76;
-}
-
-.hud-threat-tag {
-  color: #dce2ec;
-  opacity: 0.88;
-}
-
-.hud-threat-stat-chip {
-  border-color: rgba(214, 104, 96, 0.56);
-  color: #ffe2dc;
-}
-
-.hud-threat-footer-badges {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
-.hud-threat-dmg {
-  border-color: rgba(214, 104, 96, 0.45);
-  color: #ffc2ba;
-}
-
-.hud-slot-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.hud-slot-wrap--span2 {
-  grid-column: span 2;
-}
-
-.hud-threat-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  width: 100%;
-}
-
-.hud-threat-card--resolving {
-  border-color: rgba(245, 198, 92, 0.85);
-  box-shadow: 0 0 10px rgba(245, 198, 92, 0.35);
-}
-
-.hud-slot-cell__slot-tag--resolving {
-  border-color: rgba(245, 198, 92, 0.72);
-  color: #ffe8a8;
-}
-
-.hud-attach-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 4px;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.24);
-  background: rgba(12, 16, 24, 0.86);
-}
-
-.hud-attach-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 5px;
-  border-radius: 4px;
-  border: 1px solid rgba(196, 169, 118, 0.34);
-  background: rgba(22, 28, 40, 0.9);
-  color: #ece2cc;
-  font-size: 0.6rem;
-  font-weight: 600;
-  line-height: 1.25;
-  max-width: 100%;
-  cursor: default;
-}
-
-.hud-attach-chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-attach-chip--clickable {
-  cursor: pointer;
-  border-color: rgba(243, 217, 153, 0.78);
-  color: #fff2cc;
-}
-
-.hud-attach-chip--clickable:hover {
-  background: rgba(58, 48, 22, 0.9);
-}
-
-.hud-attach-chip--key {
-  border-color: rgba(236, 196, 112, 0.48);
-  color: #f6df9e;
-}
-
-.hud-attach-chip__thumb {
-  width: 14px;
-  height: 18px;
-  border-radius: 2px;
-  object-fit: cover;
-  flex-shrink: 0;
 }
 
 .hud-specials-section {

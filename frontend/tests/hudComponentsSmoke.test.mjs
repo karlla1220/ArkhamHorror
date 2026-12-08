@@ -35,6 +35,11 @@ if (typeof globalThis.sessionStorage === 'undefined') {
   }
 }
 
+// BottomDeckDock renders EncounterDeck, whose useEscape registers a window keydown listener at setup.
+if (typeof globalThis.window === 'undefined') {
+  globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} }
+}
+
 const PLAYER_1 = 'player-1'
 const PLAYER_2 = 'player-2'
 
@@ -391,8 +396,6 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { default: DamageSoakModal },
       { default: GenericChoiceModal },
       { default: AgendaActAdvanceSpotlight },
-      { default: HudToastBanner },
-      { showHudToast, clearAllHudToasts },
       { default: ActionCommandDock },
       { default: ActionPickerModal },
       { default: PhaseAndReactionDock },
@@ -413,8 +416,6 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/components/DamageSoakModal.vue'),
       server.ssrLoadModule('/src/arkham/components/GenericChoiceModal.vue'),
       server.ssrLoadModule('/src/arkham/components/AgendaActAdvanceSpotlight.vue'),
-      server.ssrLoadModule('/src/arkham/components/HudToastBanner.vue'),
-      server.ssrLoadModule('/src/arkham/composables/useHudToast.ts'),
       server.ssrLoadModule('/src/arkham/components/ActionCommandDock.vue'),
       server.ssrLoadModule('/src/arkham/components/ActionPickerModal.vue'),
       server.ssrLoadModule('/src/arkham/components/PhaseAndReactionDock.vue'),
@@ -510,7 +511,6 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                     }),
                   )
                 : null,
-              h(HudToastBanner),
               h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
                 h(TargetPromptBar, { game, playerId }),
               ),
@@ -1490,8 +1490,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
-    await t.test('SkillTestFocusModal renders localized ST.7 result-order panel with auto-apply guidance and HudToastBanner persists feedback', async () => {
-      clearAllHudToasts()
+    await t.test('SkillTestFocusModal renders localized ST.7 result-order panel with auto-apply guidance', async () => {
       const orderGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-order-ui',
@@ -1573,21 +1572,6 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'Raw Question choices must be suppressed while dedicated ST.7 result-order box owns them',
       )
 
-      // Post-resolution toast must render via HudToastBanner even when SkillTestFocusModal is closed
-      showHudToast({
-        title: '테스트 결과 순서 확정 · 모두 적용',
-        detail: '제압 → 게걸스러운 구울에게 피해 적용 (자동 이어짐)',
-        tone: 'success',
-        durationMs: 0,
-      })
-      const postTestGame = makeRichGame({ skillTest: null, skillTestResults: null })
-      const afterClose = await mountAndRender(postTestGame, PLAYER_1)
-      assert.ok(
-        afterClose.teleportHtml.includes('hud-toast-stack') &&
-          afterClose.teleportHtml.includes('테스트 결과 순서 확정 · 모두 적용'),
-        'HudToastBanner should remain visible after SkillTestFocusModal unmounts',
-      )
-      clearAllHudToasts()
     })
 
     await t.test('BottomDeckDock renders chaos bag medallion, symbol reference strip, and 4-slot gothic deck/encounter tray', async () => {
@@ -1623,7 +1607,11 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('bdd-symbol-strip'), 'BottomDeckDock should surface quick chaos symbol reference chips')
       assert.ok(html.includes('bdd-victory-pill'), 'Victory pill should render when victory display has cards')
       assert.ok(html.includes('discard-empty-frame'), 'Empty player discard should render dashed placeholder frame')
-      assert.ok(html.includes('bdd-slot--actionable'), 'Encounter deck slot should glow when EncounterDeckTarget is active')
+      assert.match(
+        html,
+        /class="encounter-deck"[\s\S]*class="[^"]*can-interact/,
+        'Dock should render the shared EncounterDeck, highlighted when EncounterDeckTarget is active',
+      )
       assert.ok(html.includes('bdd-slot--empty'), 'Empty encounter discard slot should render dashed placeholder')
     })
 

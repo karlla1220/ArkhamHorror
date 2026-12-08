@@ -262,17 +262,6 @@ const deckCaption = computed(() => {
   visibility: hidden;
 }
 
-.deck-label {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  font-weight: bold;
-  border-radius: 3px;
-  padding: 0 2px;
-  transform: translateX(-50%) translateY(50%);
-  background: rgba(255,255,255,0.8);
-}
-
 .deck-caption {
   max-width: calc(var(--card-width) + 28px);
   padding: 2px 8px;

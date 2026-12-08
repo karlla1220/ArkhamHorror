@@ -151,7 +151,6 @@ const effectiveSourceRef = computed(() => {
       cardCode: enemy.cardCode,
       cardId: enemy.cardId,
       locationId: null,
-      ownerInvestigatorId: null,
       engagedInvestigatorIds: enemy.engagedInvestigators ?? [],
       inPlay: true,
       inHand: false,
