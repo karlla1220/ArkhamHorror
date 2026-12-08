@@ -13,6 +13,8 @@ import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useToast } from '@/toasts'
+import { useMenu } from '@/composable/menu'
+import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, imgsrc, replaceIcons } from '@/arkham/helpers'
@@ -119,6 +121,19 @@ const testedInvestigatorName = computed(() =>
     ? localizedInvestigatorName(testedInvestigator.value.name.title)
     : '',
 )
+
+// Skip Triggers hides fast triggers unrelated to the test; say so, or the player hunts for them.
+const { menuItems } = useMenu()
+const { focusSetting } = useSettingsFocus()
+const skipTriggersEnabled = computed(() =>
+  Object.values(props.game.investigators).some(
+    (i) => i.playerId === props.playerId && i.settings?.globalSettings?.ignoreUnrelatedSkillTestTriggers,
+  ),
+)
+function openSkipTriggersSetting() {
+  focusSetting('skipTriggers')
+  menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
+}
 
 const isSupportingOther = computed(() => {
   const activeInv = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
@@ -747,6 +762,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </header>
 
         <!-- Optional ST.1~ST.8 bar -->
+        <div v-if="skipTriggersEnabled" class="st-skip-notice">
+          <span>{{ t('skillTest.skipTriggersActiveNotice') }}</span>
+          <button type="button" class="st-skip-notice__btn" @click="openSkipTriggersSetting">
+            {{ t('skillTest.skipTriggersAdjust') }}
+          </button>
+        </div>
+
         <div v-if="showSteps || debug.active" class="st-steps-bar">
           <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
           <span :class="{ active: skillTest.step === 'SkillTestFastWindow1' }">⚡</span>
@@ -780,6 +802,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
                 @click="adjustDebugSkillValue($event, -1)"
               >−</button>
               <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
+              <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
+                <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
+              </span>
               <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
               <button
                 v-if="debug.active"
@@ -864,6 +889,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
                 v-for="(c, i) in effect.cards"
                 :key="i"
                 class="st-token-addon"
+                :class="{ 'st-token-addon--pending': !c.applied }"
               >
                 <strong v-if="c.name">{{ c.name }}:</strong>
                 <span v-if="c.text" v-html="c.text" />
@@ -1513,6 +1539,50 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-weight: 800;
 }
 
+/* Declared but not yet resolved. */
+.st-token-addon--pending {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+.st-skip-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px dashed rgba(92, 61, 30, 0.55);
+  background: rgba(92, 61, 30, 0.12);
+  color: #3d2f1d;
+  font-size: 0.76rem;
+}
+
+.st-skip-notice__btn {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(72, 58, 38, 0.55);
+  background: rgba(255, 251, 240, 0.9);
+  color: #211a12;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-half-resources {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 800;
+  color: #3d2f1d;
+}
+
+.st-half-resources img {
+  width: 22px;
+}
+
 .st-result-stamp {
   margin: 2px auto;
   padding: 6px 22px;
@@ -2043,17 +2113,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-size: 0.72rem;
   font-weight: 800;
   white-space: nowrap;
-}
-
-.st-secondary-btn {
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: 1px solid rgba(46, 36, 24, 0.45);
-  background: rgba(255, 251, 240, 0.75);
-  color: #2b2217;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 @media (max-width: 1100px) {

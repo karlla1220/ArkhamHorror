@@ -1,9 +1,12 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import TokenPool from '@/arkham/components/TokenPool.vue'
+import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { enemyTarget } from '@/arkham/debugCardDrop'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import type { Enemy } from '@/arkham/types/Enemy'
@@ -16,10 +19,6 @@ const props = defineProps<{
   playerId: string
 }>()
 
-const emit = defineEmits<{
-  choose: [index: number]
-}>()
-
 const { t } = useI18n()
 const dbCards = useDbCardStore()
 const { choicesForEnemy, openEnemyPicker, activePickerCategory, activePickerEnemyId } = useActionHub(
@@ -27,6 +26,8 @@ const { choicesForEnemy, openEnemyPicker, activePickerCategory, activePickerEnem
   () => props.playerId,
 )
 const highlight = useBoardHighlight()
+// Engaged enemies are drawn only here (not in Location's enemy row), so this is where a revealed one flies to.
+const flightState = useCardFlightState()
 const pickerOpen = computed(
   () => activePickerCategory.value !== null || activePickerEnemyId.value !== null,
 )
@@ -46,6 +47,12 @@ function enemyActions(enemy: Enemy) {
 
 function canEngage(enemy: Enemy): boolean {
   return enemyActions(enemy).some((c) => c.actionCategory === 'engage')
+}
+
+// Damage is shown as remaining health, as Enemy.vue does.
+function enemyTokens(enemy: Enemy) {
+  const { Damage: _damage, ...rest } = enemy.tokens ?? {}
+  return rest
 }
 
 function remainingHealth(enemy: Enemy): string | null {
@@ -103,6 +110,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       :data-card-code="pickerOpen ? undefined : enemy.cardCode"
       :data-game-id="game.id"
       :data-player-id="playerId"
+      :[CARD_FLIGHT_ATTR]="enemy.cardId"
+      :style="cardFlightStyle(flightState, enemy.cardId)"
       :data-game-actionable="enemyActions(enemy).length > 0 ? 'true' : undefined"
       :title="enemyTooltip(enemy)"
       @mouseenter="highlight.setHoverIds([enemy.id, enemy.cardId])"
@@ -118,6 +127,9 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       <span v-if="remainingHealth(enemy) !== null" class="engaged-enemy-thumb__hp">
         {{ remainingHealth(enemy) }}
       </span>
+      <div class="engaged-enemy-thumb__tokens">
+        <TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" />
+      </div>
       <span v-if="canEngage(enemy)" class="engaged-enemy-thumb__engage-pip">
         {{ t('Engage') }}
       </span>
@@ -199,6 +211,23 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   font-weight: 800;
   line-height: 17px;
   text-align: center;
+}
+
+/* TokenPool is sized for full cards; shrink it into the thumb's top-left corner. */
+.engaged-enemy-thumb__tokens {
+  --pool-token-width: 13px;
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 30px;
+  font-size: 0.55rem;
+}
+
+.engaged-enemy-thumb__tokens :deep(.token-pool--clumped) {
+  --token-size: 13px !important;
 }
 
 .engaged-enemy-thumb__engage-pip {

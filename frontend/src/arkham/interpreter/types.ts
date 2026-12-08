@@ -6,7 +6,6 @@ import type { AbilityLabelWindow, Message } from '@/arkham/types/Message'
 import type { Phase, PhaseStep } from '@/arkham/types/Phase'
 import type { Question, QuestionType } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
-import type { Target } from '@/arkham/types/Target'
 
 export type EntityKind =
   | 'investigator'
@@ -33,7 +32,6 @@ export interface EntityRef {
   cardCode: string | null
   cardId: string | null
   locationId: string | null
-  ownerInvestigatorId: string | null
   engagedInvestigatorIds: string[]
   inPlay: boolean
   inHand: boolean

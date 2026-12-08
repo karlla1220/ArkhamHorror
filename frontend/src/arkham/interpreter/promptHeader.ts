@@ -5,6 +5,7 @@ import type { Game } from '@/arkham/types/Game'
 import { MessageType } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
 import type { useDbCardStore } from '@/stores/dbCards'
+import { collectMessageTags } from './protocolEnvelope'
 import { resolveEntityDisplayName } from './choiceDisplay'
 import type { ActionHubViewModel, EntityRef, InterpretedChoice } from './types'
 
@@ -17,27 +18,6 @@ export interface PromptHeaderOptions {
   fallbackSourceRef?: EntityRef | null
   /** Prefer modal-style default ("선택하세요") vs target-bar default ("대상을 선택하세요"). */
   defaultStyle?: 'target' | 'choice'
-}
-
-function collectMessageTags(messages: unknown[] | undefined): string[] {
-  if (!Array.isArray(messages) || messages.length === 0) return []
-  const tags: string[] = []
-  const walk = (node: unknown, depth: number) => {
-    if (depth > 4 || node === null || node === undefined) return
-    if (Array.isArray(node)) {
-      for (const item of node) walk(item, depth + 1)
-      return
-    }
-    if (typeof node === 'object') {
-      const obj = node as Record<string, unknown>
-      if (typeof obj.tag === 'string') tags.push(obj.tag)
-      if ('contents' in obj) walk(obj.contents, depth + 1)
-      if ('message' in obj) walk(obj.message, depth + 1)
-      if ('messages' in obj) walk(obj.messages, depth + 1)
-    }
-  }
-  walk(messages, 0)
-  return tags
 }
 
 /**
@@ -53,7 +33,7 @@ function inferPromptKeyFromTargetMessages(
   if (targetLabels.length === 0 || targetLabels.length !== nonSkip.length) return null
 
   const allTagSets = targetLabels.map((c) =>
-    collectMessageTags(c.message.tag === MessageType.TARGET_LABEL ? c.message.messages : undefined),
+    collectMessageTags(c.message.tag === MessageType.TARGET_LABEL ? c.message.messages : undefined, 4),
   )
   const everyHas = (...candidates: string[]) =>
     allTagSets.every((tags) => candidates.some((cand) => tags.includes(cand)))

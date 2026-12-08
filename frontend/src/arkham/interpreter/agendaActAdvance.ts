@@ -1,9 +1,8 @@
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
-import type { Act } from '@/arkham/types/Act'
-import type { Agenda } from '@/arkham/types/Agenda'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import { MessageType } from '@/arkham/types/Message'
+import { collectMessageTags } from './protocolEnvelope'
 
 export interface AgendaActAdvanceInfo {
   kind: 'agenda' | 'act'
@@ -18,19 +17,7 @@ export interface AgendaActAdvanceInfo {
 }
 
 function hasAdvanceTag(messages: unknown[] | undefined, targetTags: string[]): boolean {
-  if (!Array.isArray(messages) || messages.length === 0) return false
-  const walk = (node: unknown, depth: number): boolean => {
-    if (depth > 4 || node === null || node === undefined) return false
-    if (Array.isArray(node)) return node.some((item) => walk(item, depth + 1))
-    if (typeof node === 'object') {
-      const obj = node as Record<string, unknown>
-      if (typeof obj.tag === 'string' && targetTags.includes(obj.tag)) return true
-      if ('contents' in obj && walk(obj.contents, depth + 1)) return true
-      if ('message' in obj && walk(obj.message, depth + 1)) return true
-    }
-    return false
-  }
-  return walk(messages, 0)
+  return collectMessageTags(messages, 4).some((tag) => targetTags.includes(tag))
 }
 
 /**

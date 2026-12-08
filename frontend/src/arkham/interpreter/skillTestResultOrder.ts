@@ -6,7 +6,8 @@ import type { Game } from '@/arkham/types/Game'
 import { MessageType, type Message } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
 import type { useDbCardStore } from '@/stores/dbCards'
-import { lookupCardName } from './choiceDisplay'
+import { lookupCardName, type CardLookup } from './choiceDisplay'
+import { collectMessageTags } from './protocolEnvelope'
 import type { ActionHubViewModel, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -60,27 +61,6 @@ const TOKEN_NAME_TO_FACE: Record<string, TokenFace> = {
   '{curse}': 'CurseToken',
   Frost: 'FrostToken',
   '{frost}': 'FrostToken',
-}
-
-function collectMessageTags(messages: unknown[] | undefined): string[] {
-  if (!Array.isArray(messages) || messages.length === 0) return []
-  const tags: string[] = []
-  const walk = (node: unknown, depth: number) => {
-    if (depth > 5 || node === null || node === undefined) return
-    if (Array.isArray(node)) {
-      for (const item of node) walk(item, depth + 1)
-      return
-    }
-    if (typeof node === 'object') {
-      const obj = node as Record<string, unknown>
-      if (typeof obj.tag === 'string') tags.push(obj.tag)
-      if ('contents' in obj) walk(obj.contents, depth + 1)
-      if ('message' in obj) walk(obj.message, depth + 1)
-      if ('messages' in obj) walk(obj.messages, depth + 1)
-    }
-  }
-  walk(messages, 0)
-  return tags
 }
 
 function findDrawCardsAmount(messages: unknown[] | undefined): number | null {
@@ -157,7 +137,7 @@ function resolveEnemyMatch(
   rawEnemyName: string,
   messages: unknown[] | undefined,
   game: Game,
-  dbCards: ReturnType<typeof useDbCardStore>,
+  dbCards: CardLookup | null | undefined,
 ): { enemyId: string | null; cardCode: string | null; localizedName: string } {
   const fromMessages = findEnemyIdInMessages(messages)
   if (fromMessages && game.enemies?.[fromMessages]) {
@@ -184,7 +164,7 @@ function resolveEnemyMatch(
   const trimmed = rawEnemyName.trim().toLowerCase()
   for (const enemy of Object.values(game.enemies ?? {})) {
     const cleanCode = enemy.cardCode.replace(/^c/, '')
-    const record = dbCards.getDbCard(cleanCode)
+    const record = dbCards?.getDbCard?.(cleanCode)
     if (
       record &&
       (record.real_name?.toLowerCase() === trimmed || record.name?.toLowerCase() === trimmed)
@@ -197,7 +177,7 @@ function resolveEnemyMatch(
     }
   }
 
-  const byRealName = dbCards.dbCardsByRealName?.get?.(rawEnemyName.trim())
+  const byRealName = dbCards?.dbCardsByRealName?.get?.(rawEnemyName.trim())
   if (byRealName) {
     return {
       enemyId: null,
@@ -227,7 +207,7 @@ export interface LocalizedEnemyActionLabel {
 export function localizeEnemyActionLabel(
   rawLabel: string,
   game: Game,
-  dbCards: ReturnType<typeof useDbCardStore>,
+  dbCards: CardLookup | null | undefined,
   t: TranslateFn,
   messages?: unknown[],
 ): LocalizedEnemyActionLabel | null {

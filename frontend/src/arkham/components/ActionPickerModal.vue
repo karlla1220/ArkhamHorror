@@ -99,7 +99,6 @@ const spotlightRef = computed<EntityRef | null>(() => {
       cardCode: spotlightEnemy.value.cardCode,
       cardId: spotlightEnemy.value.cardId,
       locationId: null,
-      ownerInvestigatorId: null,
       engagedInvestigatorIds: spotlightEnemy.value.engagedInvestigators ?? [],
       inPlay: true,
       inHand: false,

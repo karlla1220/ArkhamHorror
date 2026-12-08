@@ -234,7 +234,7 @@ function cachedByPlayer<T>(cache: WeakMap<Game, Map<string, T>>, game: Game, pla
   return value;
 }
 
-function questionChoices(question: Question): Message[] {
+export function questionChoices(question: Question): Message[] {
   switch (question.tag) {
     case 'ChooseOne':
       return question.choices;
