@@ -142,3 +142,19 @@ harness/
 - **Pre-baked fixture for the mega-components.** Save snapshots of game state
   that exercise Scenario.vue / Question.vue / Location.vue so verifying their
   refactors becomes a one-liner.
+
+## Question corpus triage
+
+Captured game states (one PublicGame JSON per file) go through the real
+decoder and ActionHub interpreter; each seat's question gets a signature, and
+decode failures, dropped choices, ability fallbacks and dock choices hidden
+under the skill test modal are reported (exit 1 on any problem).
+
+```bash
+# states a player actually saw, rebuilt from a game export's undo patches
+(cd ../backend && stack exec -- arkham-replay export.json --dump-dir /tmp/corpus/bug-123)
+node harness/corpus/triage.mjs /tmp/corpus/bug-123 --index /tmp/corpus/index.json
+```
+
+`--index` keeps the signatures seen so far; only `NEW` ones need a look in the
+dev HUD gallery.
