@@ -173,6 +173,20 @@ executables:
       - condition: flag(library-only)
         buildable: false
 
+  arkham-ui-fixtures:
+    main: Main.hs
+    source-dirs: app-ui-fixtures
+    dependencies:
+      - aeson
+      - arkham-api
+      - bytestring
+      - mtl
+      - text
+      - uuid
+    when:
+      - condition: flag(library-only)
+        buildable: false
+
 flags:
   library-only:
     description: Build for use with "yesod devel"

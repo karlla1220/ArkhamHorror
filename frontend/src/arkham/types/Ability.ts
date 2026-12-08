@@ -167,7 +167,13 @@ export const customKeywordAbilityDecoder = JsonDecoder.object<CustomKeywordAbili
 }, 'CustomKeywordAbility')
 
 
-export type AbilityType = ServitorAbility | FastAbility | ReactionAbility | CustomizationReaction | ConstantReaction | ActionAbility | SilentForcedAbility | ForcedAbility | ForcedAbilityWithCost | AbilityEffect | Objective | Haunted | CustomKeywordAbility | DelayedAbility
+// A Before the Black Throne location's Cosmos keyword, and a scripted constant ability: tag only.
+export type Cosmos = { tag: "Cosmos" }
+export const cosmosDecoder = JsonDecoder.object<Cosmos>({ tag: JsonDecoder.literal("Cosmos") }, 'Cosmos')
+export type ConstantAbility = { tag: "ConstantAbility" }
+export const constantAbilityDecoder = JsonDecoder.object<ConstantAbility>({ tag: JsonDecoder.literal("ConstantAbility") }, 'ConstantAbility')
+
+export type AbilityType = ServitorAbility | FastAbility | ReactionAbility | CustomizationReaction | ConstantReaction | ActionAbility | SilentForcedAbility | ForcedAbility | ForcedAbilityWithCost | AbilityEffect | Objective | Haunted | CustomKeywordAbility | DelayedAbility | Cosmos | ConstantAbility
 
 export type ForcedWhen = {
   tag: "ForcedWhen"
@@ -195,6 +201,8 @@ export const abilityTypeDecoder: JsonDecoder.Decoder<AbilityType> = JsonDecoder.
   delayedAbilityDecoder,
   hauntedDecoder,
   customKeywordAbilityDecoder,
+  cosmosDecoder,
+  constantAbilityDecoder,
   forcedWhenDecoder.map((fw: ForcedWhen) => fw.abilityType)
 ], 'AbilityType')
 

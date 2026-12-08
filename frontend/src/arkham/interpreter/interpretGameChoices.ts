@@ -281,6 +281,7 @@ function classifyAbilityLabel(
     case 'ForcedAbilityWithCost':
     case 'SilentForcedAbility':
     case 'Haunted':
+    case 'Cosmos':
     case 'CustomKeywordAbility': {
       return {
         ...base,
@@ -334,7 +335,8 @@ function classifyAbilityLabel(
     }
 
     case 'Objective':
-    case 'DelayedAbility': {
+    case 'DelayedAbility':
+    case 'ConstantAbility': {
       return {
         ...base,
         primarySlot: 'reactionStack',
@@ -773,7 +775,8 @@ function classifySingleChoice(
     case MessageType.KEY_LABEL:
       return makeBase({
         primarySlot: 'targetPrompt',
-        labelHint: typeof message.key === 'string' ? message.key : JSON.stringify(message.key),
+        // A chaos token used as a key shows its face; any other key its name.
+        labelHint: message.key.tag === 'TokenKey' ? message.key.contents.face : message.key.tag,
       })
 
     case MessageType.GRID_LABEL:
@@ -817,8 +820,9 @@ function addToActionDock(dock: ActionDockBuckets, item: InterpretedChoice): void
 }
 
 function addToReactionStack(stack: ReactionStackBuckets, item: InterpretedChoice): void {
-  if (item.isSkipOrDone) {
-    if (!stack.skipChoice) stack.skipChoice = item
+  // Only one skip button; a second skip/done (e.g. Done beside Skip Triggers) is still a choice.
+  if (item.isSkipOrDone && !stack.skipChoice) {
+    stack.skipChoice = item
     return
   }
   for (const tag of item.windowTags) {
@@ -1004,6 +1008,7 @@ function summarizeSeatQuestion(
         leafType.tag === 'ForcedAbilityWithCost' ||
         leafType.tag === 'SilentForcedAbility' ||
         leafType.tag === 'Haunted' ||
+        leafType.tag === 'Cosmos' ||
         leafType.tag === 'CustomKeywordAbility'
       ) {
         hasForced = true

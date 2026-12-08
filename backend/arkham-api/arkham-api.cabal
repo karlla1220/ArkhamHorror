@@ -9787,6 +9787,51 @@ executable arkham-replay
   if flag(library-only)
     buildable: False
 
+executable arkham-ui-fixtures
+  main-is: Main.hs
+  other-modules:
+      Paths_arkham_api
+  hs-source-dirs:
+      app-ui-fixtures
+  default-extensions:
+      AllowAmbiguousTypes
+      BlockArguments
+      DataKinds
+      DeriveAnyClass
+      DerivingStrategies
+      DerivingVia
+      ExtendedDefaultRules
+      FunctionalDependencies
+      GADTs
+      LambdaCase
+      MultiWayIf
+      NoImplicitPrelude
+      NoMonomorphismRestriction
+      OverloadedLabels
+      OverloadedRecordDot
+      OverloadedStrings
+      PatternSynonyms
+      RecordWildCards
+      StrictData
+      TypeFamilies
+      TypeFamilyDependencies
+      TypeOperators
+      UndecidableInstances
+      ViewPatterns
+  build-tool-depends:
+      cards-discover:cards-discover
+  build-depends:
+      aeson
+    , arkham-api
+    , base
+    , bytestring
+    , mtl
+    , text
+    , uuid
+  default-language: GHC2021
+  if flag(library-only)
+    buildable: False
+
 test-suite spec
   type: exitcode-stdio-1.0
   main-is: Spec.hs

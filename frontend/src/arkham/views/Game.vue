@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -216,6 +217,19 @@ const showEntityBrowser = ref(false)
 const emitter = useEmitter()
 const router = useRouter()
 const route = useRoute()
+// Dev HUD gallery (?hudFixture): draws backend protocol fixtures on this board; answers stay local.
+const hudFixtureMode = import.meta.env.DEV && route.query.hudFixture !== undefined
+const HudFixtureGallery = hudFixtureMode
+  ? defineAsyncComponent(() => import('@/arkham/components/debug/HudFixtureGallery.vue'))
+  : null
+// Read-only while it is open: some screens (scenario settings, destiny, exchanges) answer over HTTP by themselves.
+if (hudFixtureMode) {
+  const blockWrites = api.interceptors.request.use((config) => {
+    if ((config.method ?? 'get').toLowerCase() !== 'get') throw new Error(`[hudFixture] blocked ${config.method} ${config.url}`)
+    return config
+  })
+  onUnmounted(() => api.interceptors.request.eject(blockWrites))
+}
 const store = useCardStore()
 const userStore = useUserStore()
 const settings = useSettings()
@@ -1769,6 +1783,10 @@ async function resyncGame() {
 // Every path that answers a question goes through here, so there is one place to
 // change if answering ever needs to do more than flip `processing`.
 function sendAnswer(payload: string) {
+  if (hudFixtureMode) {
+    console.info('[hudFixture] answer not sent', payload)
+    return
+  }
   processing.value = true
   send(payload)
 }
@@ -3100,6 +3118,7 @@ onUnmounted(() => {
 
 <template>
   <div id="game" v-if="ready && game && playerId" :class="{ 'game--inline-modals': inlineModals }" :style="{ '--epic-bar-height': epicBarHeight + 'px' }">
+    <component :is="HudFixtureGallery" v-if="HudFixtureGallery" :game="game" :playerId="playerId" @apply="setGameQuestion" />
     <dialog v-if="roomAbandoned" class="error-dialog">
       <h2>{{ $t('gameAbandonedTitle') }}</h2>
       <p>{{ $t('gameAbandoned') }}</p>

@@ -594,13 +594,14 @@ export const chooseOneDecoder = JsonDecoder.object<{ tag: QuestionType, choices:
   isWindow: tag === QuestionType.WINDOW_CHOOSE_ONE,
 }));
 
-export const chooseOneFromEachDecoder = JsonDecoder.object<ChooseOneFromEach>(
+// The backend sends `groups` (one list per group); the answer index runs over them flattened.
+export const chooseOneFromEachDecoder: JsonDecoder.Decoder<ChooseOneFromEach> = JsonDecoder.object(
   {
     tag: JsonDecoder.literal(QuestionType.CHOOSE_ONE_FROM_EACH),
-    choices: JsonDecoder.array<Message[]>(JsonDecoder.array<Message>(messageDecoder, 'Message[]'), 'Message[][]').map(xs => xs.flat()),
+    groups: JsonDecoder.array<Message[]>(JsonDecoder.array<Message>(messageDecoder, 'Message[]'), 'Message[][]'),
   },
   'ChooseOneFromEach',
-);
+).map(({ tag, groups }) => ({ tag, choices: groups.flat() }));
 
 export const chooseSomeDecoder = JsonDecoder.object<ChooseSome>(
   {
