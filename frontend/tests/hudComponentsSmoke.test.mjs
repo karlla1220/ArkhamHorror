@@ -439,12 +439,17 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null } = options
+      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
         setup() {
+          provide('solo', ref(true))
+          provide('spectate', ref(false))
+          provide('processing', ref(false))
           provide('uiLock', ref(uiLock))
+          provide('switchInvestigator', () => {})
+          provide('selectedSeatPlayerId', ref(selectedSeatId))
           provide('scenarioHudActions', {
             openChaosBag: () => {},
             openEncounterDiscard: () => {},
@@ -941,7 +946,11 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         false,
         'ActionCommandDock should hide while TargetPromptBar owns target selection',
       )
-      assert.ok(html.includes('쓰러짐'), 'Defeated investigator should show 쓰러짐 badge in seat strip')
+      assert.equal(
+        html.includes('hud-seats'),
+        false,
+        'InvestigatorHudDock must not render top switcher strip (unified into PlayerTabs)',
+      )
     })
 
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
@@ -1804,6 +1813,27 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         html.includes('장막 2 · 단서 2'),
         'TargetPromptBar Investigate chip should show location shroud and clues metadata',
       )
+    })
+
+    await t.test('Investigator switcher is unified in PlayerTabs (no HUD seat chips, viewingTeammate banner preserved, green turn dot & lead token in tabs)', async () => {
+      const multiGame = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            isPlayerWindow: true,
+            choices: [{ tag: 'EndTurnButton', investigatorId: 'inv-1' }],
+          },
+        },
+      })
+      const { html } = await mountAndRender(multiGame, PLAYER_1, { selectedSeatId: PLAYER_2 })
+      assert.equal(html.includes('hud-seats'), false, 'InvestigatorHudDock must not render top switcher chips')
+      assert.equal(html.includes('hud-seat-pill'), false, 'InvestigatorHudDock must not render hud-seat-pill')
+      assert.ok(html.includes('다른 조사자 상태 보는 중'), 'InvestigatorHudDock must keep viewingTeammate banner when viewing another seat')
+
+      const playerTabsSource = readFileSync(resolve(process.cwd(), 'src/arkham/components/PlayerTabs.vue'), 'utf8')
+      assert.ok(playerTabsSource.includes('tab-turn-dot'), 'PlayerTabs must render green turn/question dot')
+      assert.ok(playerTabsSource.includes('tab--lead-player'), 'PlayerTabs must keep lead-investigator token')
+      assert.equal(playerTabsSource.includes('translateY(-100%)'), false, 'Lead token must be anchored to tab corner instead of floating above map')
     })
   } finally {
     await server.close()
