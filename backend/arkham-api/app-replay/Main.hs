@@ -67,10 +67,11 @@ data Opts = Opts
   , optPerStepTopN :: Int
   , optSimulateServer :: Bool
   , optBenchActionDiff :: Int
+  , optDumpDir :: Maybe FilePath
   }
 
 defaultOpts :: Opts
-defaultOpts = Opts "" Nothing Nothing False 0 Nothing 50 False Nothing 30 False 0
+defaultOpts = Opts "" Nothing Nothing False 0 Nothing 50 False Nothing 30 False 0 Nothing
 
 {- | One-line rendering of a client (UI) message. 'ClientMessage' has no 'Show'
 instance, and the embedded card 'Value's are enormous, so keep it terse.
@@ -126,6 +127,10 @@ usage =
     , "                     re-parse it (DB row load), and encode the PublicGame broadcast."
     , "                     Timings appear as server/* spans in --metrics and server_ms in"
     , "                     the per-step report."
+    , "  --dump-dir DIR     Write every retained step's recorded state that waits on a"
+    , "                     question to DIR/step-N.json, as the PublicGame the client"
+    , "                     received (DIR must exist), then exit. Walks the undo patches"
+    , "                     back from the latest state; no engine run."
     ]
 
 parseArgs :: [String] -> IO Opts
@@ -152,6 +157,7 @@ parseArgs = go defaultOpts
   go o ("--bench-action-diff" : n : rest) = case reads n of
     [(k, "")] -> go o {optBenchActionDiff = k} rest
     _ -> die $ "--bench-action-diff expects an integer, got: " <> n
+  go o ("--dump-dir" : d : rest) = go o {optDumpDir = Just d} rest
   go o ("--per-step-report" : f : rest) = go o {optPerStepReport = Just f} rest
   go o ("--per-step-top" : n : rest) = case reads n of
     [(k, "")] -> go o {optPerStepTopN = k} rest
@@ -175,6 +181,18 @@ main = do
       Just f ->
         either (die . ("Failed to parse answers: " <>)) pure
           =<< eitherDecodeFileStrict' f
+
+  -- --dump-dir: the states the players actually saw, rebuilt from the undo patches.
+  forM_ (optDumpDir opts) \dir -> do
+    let desc = sortOn (Down . arkhamStepStep) agedSteps
+        states = zip (agedStep : map (subtract 1 . arkhamStepStep) desc) (scanl applyUndo (Right (toJSON agedCurrentData)) desc)
+    forM_ states \case
+      (n, Right v)
+        | Success (g :: Game) <- fromJSON v
+        , not (null (gameQuestion g)) ->
+            BSL.writeFile (dir <> "/step-" <> show n <> ".json") (encode (PublicGame ("replay" :: T.Text) "replay" [] g))
+      _ -> pure ()
+    exitSuccess
 
   -- Apply --undo (or full undo for --replay-all): step back N steps by
   -- replaying their choicePatchDown patches (most-recent-step first).
