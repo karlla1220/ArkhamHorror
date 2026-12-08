@@ -565,6 +565,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const koGameBar = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/game_bar.json'), 'utf8')))
       const koLog = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/log.json'), 'utf8')))
       const koHud = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/hud.json'), 'utf8')))
+      const koLabel = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/label.json'), 'utf8')))
       const koInvestigator = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/investigator.json'), 'utf8')))
       const koPhases = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/phases.json'), 'utf8')))
       const enHud = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/en/gameBoard/hud.json'), 'utf8')))
@@ -584,6 +585,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               investigator: koInvestigator,
               phase: koPhases,
               hud: koHud,
+              label: koLabel,
               skillTestActions: {
                 passSkillTest: '성공',
                 failSkillTest: '실패',
@@ -1844,6 +1846,22 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
       assert.ok(tabsHtml.includes('tab-turn-dot'), 'PlayerTabs must render green turn/question dot')
       assert.ok(tabsHtml.includes('tab--lead-player'), 'PlayerTabs must keep lead-investigator token')
+    })
+
+    await t.test('Every backend protocol fixture renders through the HUD without errors', async () => {
+      const samples = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/protocol/samples.json'), 'utf8'))
+      const { questionDecoder } = await server.ssrLoadModule('/src/arkham/types/Question.ts')
+      const { fixtureEntries, rebindFixture } = await server.ssrLoadModule('/src/arkham/components/debug/hudFixtures.ts')
+      const failures = []
+      for (const entry of fixtureEntries(samples)) {
+        try {
+          const question = await questionDecoder.decodePromise(rebindFixture(entry.question, makeRichGame(), PLAYER_1))
+          await mountAndRender(makeRichGame({ question: { [PLAYER_1]: question } }), PLAYER_1)
+        } catch (e) {
+          failures.push(`${entry.name}: ${String(e?.message ?? e).split('\n').slice(0, 3).join(' | ')}`)
+        }
+      }
+      assert.deepEqual(failures, [])
     })
   } finally {
     await server.close()

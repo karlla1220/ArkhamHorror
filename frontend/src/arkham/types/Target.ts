@@ -60,6 +60,18 @@ export const targetDecoder: JsonDecoder.Decoder<Target> = JsonDecoder.lazy(() =>
       },
       'Target'
     ),
+    // Wrappers around another target: read as the wrapped one, like LabeledTarget.
+    JsonDecoder.object(
+      { tag: JsonDecoder.literal('SkillTestInitiatorTarget'), contents: targetDecoder },
+      'SkillTestInitiatorTarget'
+    ).map(({ tag, contents: inner }) => ({ tag, innerTag: inner.tag, contents: inner.contents })),
+    JsonDecoder.object(
+      { tag: JsonDecoder.literal('IndexedTarget'), contents: JsonDecoder.tuple([JsonDecoder.number(), targetDecoder], 'IndexedTargetContents') },
+      'IndexedTarget'
+    ).map(({ tag, contents: [, inner] }) => ({ tag, innerTag: inner.tag, contents: inner.contents })),
+    // Any other target whose contents the HUD never reads (matchers, tarot, keys, ...):
+    // keep the tag rather than fail the whole game's decode.
+    JsonDecoder.object({ tag: JsonDecoder.string() }, 'OpaqueTarget'),
   ],
   'Target')
 );
