@@ -1123,15 +1123,6 @@ const fanCardCount = computed(
   () => playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
 )
 
-const handFanStyle = computed<Record<string, string>>(() => {
-  const n = fanCardCount.value
-  let overlap = '0px'
-  if (n >= 10) overlap = '-44px'
-  else if (n >= 7) overlap = '-32px'
-  else if (n >= 5) overlap = '-18px'
-  return { '--fan-overlap': overlap }
-})
-
 function handFanCardStyle(index: number): Record<string, string> {
   const n = fanCardCount.value
   if (n <= 1) {
@@ -1527,7 +1518,6 @@ const engagedEnemiesWithAttachments = computed(() =>
         <transition-group
           tag="section"
           class="hand hand-fan"
-          :style="handFanStyle"
           @enter="onEnter"
           @leave="onLeave"
           @before-enter="onBeforeEnter"
@@ -1812,30 +1802,31 @@ const engagedEnemiesWithAttachments = computed(() =>
   --card-width: clamp(108px, 7.2vw, 138px);
   display: flex;
   align-items: flex-end;
-  justify-content: safe center;
+  justify-content: center;
   gap: 6px;
+  min-width: 0;
   max-width: 100%;
   padding: 26px 24px 10px;
   margin-top: -16px;
-  overflow-x: auto;
-  overflow-y: visible;
-  scrollbar-width: thin;
+  overflow: visible;
 }
 
-.player--desktop .hand-fan > :deep(.card-container) {
+.player--desktop .hand-fan > :deep(.card-container),
+.player--desktop .hand-fan > .special-hand-card-stack {
   position: relative;
-  flex-shrink: 0;
+  flex: 0 1 var(--card-width);
+  min-width: 28px;
   transform: translateY(var(--fan-lift, 0px)) rotate(var(--fan-rotate, 0deg));
   transform-origin: center 125%;
   z-index: var(--fan-z, 1);
   transition:
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    margin-left 0.16s ease,
     filter 0.14s ease;
 }
 
-.player--desktop .hand-fan > :deep(.card-container + .card-container) {
-  margin-left: var(--fan-overlap, 0px);
+.player--desktop .hand-fan > :deep(.card-container:last-child),
+.player--desktop .hand-fan > .special-hand-card-stack:last-child {
+  flex-shrink: 0;
 }
 
 .player--desktop .hand-fan > :deep(.card-container:has(.card--can-interact)) {
