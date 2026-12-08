@@ -63,18 +63,8 @@
   "target": {
     "moveHeader": "이동할 장소를 선택하세요",
     "availableHeader": "선택 가능한 항목",
-    "attackHeader": "공격할 대상을 선택하세요",
-    "attackHeaderWithSource": "{source} — 공격할 대상을 선택하세요",
-    "evadeHeader": "회피할 대상을 선택하세요",
-    "evadeHeaderWithSource": "{source} — 회피할 대상을 선택하세요",
-    "engageHeader": "교전할 대상을 선택하세요",
-    "engageHeaderWithSource": "{source} — 교전할 대상을 선택하세요",
-    "enemyAttackOrderHeader": "공격을 해결할 적을 순서대로 선택하세요",
-    "resolutionOrderHeader": "해결할 순서를 선택하세요",
-    "chooseAmountHeader": "대상 {count}개를 선택하세요",
     "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손패에서 선택하세요",
     "mulliganSelectedCount": "다시 뽑을 카드 {count}장",
-    "defaultHeader": "대상을 선택하세요",
     "enemyFightStat": "전투 {value}",
     "enemyEvadeStat": "회피 {value}",
     "enemyHpStat": "체력 {current}/{max}"
@@ -94,7 +84,6 @@
   },
   "genericChoice": {
     "ariaLabel": "선택 창",
-    "defaultTitle": "선택하세요",
     "selectCount": "{count}개 선택",
     "minimize": "최소화 (보드 보기)",
     "expand": "펼치기",
@@ -119,12 +108,8 @@
     "minimize": "최소화 (보드 보기)",
     "expand": "펼치기",
     "pausedForAction": "{title} 일시 보류 · 격발 행동 진행 중",
-    "showOdds": "혼돈 주머니 확률 보기",
     "showSteps": "세부 단계 보기",
     "symbolEffectsHeader": "시나리오 혼돈 토큰 효과",
-    "discardPrompt": "버릴 카드를 선택하세요",
-    "discardPromptWithSource": "{source} — 버릴 카드를 선택하세요",
-    "targetPromptWithSource": "{source} — 대상을 선택하세요",
     "waitingForTeammate": "다른 조사자의 결정을 기다리는 중입니다",
     "canceledTokens": "취소된 토큰",
     "resultOrderTitle": "테스트 결과 적용 순서 선택",
@@ -174,7 +159,6 @@
     "clueShort": "단서",
     "equipmentSlots": "장비 · 자산",
     "assetsHeading": "자산",
-    "nonSlotCount": "+{count} 비슬롯",
     "doubleHand": "양손",
     "doubleArcane": "양마법",
     "slotlessTag": "비슬롯",
@@ -208,17 +192,7 @@
     "resigned": "후퇴",
     "defeated": "쓰러짐",
     "eliminated": "탈락",
-    "pendingSlot": "교체 대기",
-    "tokenShort": {
-      "Ammo": "탄",
-      "Charge": "충",
-      "Secret": "비",
-      "Supply": "보",
-      "Resource": "자",
-      "Evidence": "증",
-      "Offering": "공",
-      "Bounty": "현"
-    }
+    "pendingSlot": "교체 대기"
   },
   "scenarioTargets": {
     "EncounterDeck": "조우 덱에서 카드 뽑기",
@@ -228,14 +202,10 @@
   "scenarioBar": {
     "ariaLabel": "시나리오 상태 바",
     "referenceCard": "시나리오 참조 카드",
-    "doomProgress": "파멸 {current}/{threshold}",
-    "doomTotalNote": "전체 {total}",
-    "cluesCount": "단서 {count}",
     "breachesCount": "균열 {count}",
     "keysCount": "열쇠 {count}",
     "treacheriesCount": "부착 {count}",
     "underCount": "아래 {count}",
-    "stackCount": "{done}/{total}",
     "advanceReady": "진행 가능",
     "encounterDiscard": "조우 버림",
     "encounterDiscardPile": "조우 버림 더미",
@@ -358,7 +328,6 @@
     "chaosBagOpen": "혼돈 주머니 · 시나리오 토큰 효과 보기",
     "discardEmpty": "버림",
     "encounterDiscardEmpty": "조우 버림",
-    "encounterDeck": "조우 덱",
     "handCount": "손패 {count}/{max}"
   },
   "revealModal": {

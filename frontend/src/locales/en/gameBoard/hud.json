@@ -63,18 +63,8 @@
   "target": {
     "moveHeader": "Choose a destination location",
     "availableHeader": "Available Choices",
-    "attackHeader": "Choose a target to attack",
-    "attackHeaderWithSource": "{source} — Choose a target to attack",
-    "evadeHeader": "Choose a target to evade",
-    "evadeHeaderWithSource": "{source} — Choose a target to evade",
-    "engageHeader": "Choose a target to engage",
-    "engageHeaderWithSource": "{source} — Choose a target to engage",
-    "enemyAttackOrderHeader": "Choose enemy attack resolution order",
-    "resolutionOrderHeader": "Choose resolution order",
-    "chooseAmountHeader": "Choose {count} target(s)",
     "mulliganHeader": "Mulligan — Choose cards from your hand to redraw",
     "mulliganSelectedCount": "{count} selected to redraw",
-    "defaultHeader": "Choose a Target",
     "enemyFightStat": "Fight {value}",
     "enemyEvadeStat": "Evade {value}",
     "enemyHpStat": "HP {current}/{max}"
@@ -94,7 +84,6 @@
   },
   "genericChoice": {
     "ariaLabel": "Choice Prompt",
-    "defaultTitle": "Choose an option",
     "selectCount": "Choose {count}",
     "minimize": "Minimize (peek board)",
     "expand": "Expand",
@@ -119,12 +108,8 @@
     "minimize": "Minimize (peek board)",
     "expand": "Expand",
     "pausedForAction": "{title} Paused · Resolving Triggered Action",
-    "showOdds": "Show Chaos Bag Odds",
     "showSteps": "Toggle Rule Steps",
     "symbolEffectsHeader": "Scenario Chaos Token Effects",
-    "discardPrompt": "Choose a card to discard",
-    "discardPromptWithSource": "{source} — Choose a card to discard",
-    "targetPromptWithSource": "{source} — Choose a target",
     "waitingForTeammate": "Waiting for another investigator's decision",
     "canceledTokens": "Canceled",
     "resultOrderTitle": "Choose Resolution Order",
@@ -174,7 +159,6 @@
     "clueShort": "Clue",
     "equipmentSlots": "Equipment & Assets",
     "assetsHeading": "Assets",
-    "nonSlotCount": "+{count} extra",
     "doubleHand": "2 Hands",
     "doubleArcane": "2 Arcane",
     "slotlessTag": "Extra",
@@ -208,17 +192,7 @@
     "resigned": "Resigned",
     "defeated": "Defeated",
     "eliminated": "Eliminated",
-    "pendingSlot": "Pending",
-    "tokenShort": {
-      "Ammo": "A",
-      "Charge": "C",
-      "Secret": "S",
-      "Supply": "Su",
-      "Resource": "R",
-      "Evidence": "E",
-      "Offering": "O",
-      "Bounty": "B"
-    }
+    "pendingSlot": "Pending"
   },
   "scenarioTargets": {
     "EncounterDeck": "Draw from Encounter Deck",
@@ -228,14 +202,10 @@
   "scenarioBar": {
     "ariaLabel": "Scenario Status Bar",
     "referenceCard": "Scenario Reference",
-    "doomProgress": "Doom {current}/{threshold}",
-    "doomTotalNote": "Total {total}",
-    "cluesCount": "Clues {count}",
     "breachesCount": "Breaches {count}",
     "keysCount": "Keys {count}",
     "treacheriesCount": "Attached {count}",
     "underCount": "Under {count}",
-    "stackCount": "{done}/{total}",
     "advanceReady": "Advance",
     "encounterDiscard": "Discard",
     "encounterDiscardPile": "Encounter Discard",
@@ -358,7 +328,6 @@
     "chaosBagOpen": "Open Chaos Bag & Symbol Token Reference",
     "discardEmpty": "DISCARD",
     "encounterDiscardEmpty": "DISCARD",
-    "encounterDeck": "Encounter",
     "handCount": "Hand {count}/{max}"
   },
   "revealModal": {
