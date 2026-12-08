@@ -7,7 +7,7 @@ import CardRow from '@/arkham/components/CardRow.vue'
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
-import HudCardTile, { type HudAttachments, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
+import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
@@ -16,7 +16,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
 import { assetTarget, cardDropHandlers, enemyTarget, investigatorTarget, treacheryTarget } from '@/arkham/debugCardDrop'
-import { imgsrc } from '@/arkham/helpers'
+import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
 import { getGameLocalStorageItem } from '@/arkham/localStorage'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -38,7 +38,7 @@ import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investi
 import type { ArkhamKey } from '@/arkham/types/Key'
 import { MessageType, type Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
-import { TokenType } from '@/arkham/types/Token'
+import { TokenType, type Token } from '@/arkham/types/Token'
 import useEmitter from '@/composable/useEmitter'
 import { useMenu } from '@/composable/menu'
 import { useCardStore } from '@/stores/cards'
@@ -498,6 +498,12 @@ function attachmentsOf(
   return { cards, sealedTokens, keys: keys.map(keyLabel), piles: shownPiles }
 }
 
+// Translated traits and rules text, shown on the tile so an English image still reads in the user's language.
+function cardTextOf(code: string): Pick<HudTile, 'traits' | 'text'> {
+  const rec = dbCards.getDbCard(code.replace(/^c/, ''))
+  return { traits: rec?.traits ?? null, text: rec?.text ? replaceArkhamDbText(rec.text) : null }
+}
+
 function tile(
   entity: { id: string; cardId?: string; cardCode: string },
   tag: string,
@@ -510,6 +516,7 @@ function tile(
     artId: cardArt(entity.cardCode),
     image: cardImage(entity.cardCode),
     name: nameOf(entity.cardCode),
+    ...cardTextOf(entity.cardCode),
     tag,
     span2: true,
     actionable: hasChoices(entity.id),
@@ -517,20 +524,23 @@ function tile(
   }
 }
 
-function assetSoakBadge(asset: Asset): string | null {
-  const parts: string[] = []
+function assetMeters(asset: Asset): HudMeter[] {
+  const meters: HudMeter[] = []
   const hp = asset.modifiedHealth ?? asset.health
   if (hp !== null && hp !== undefined) {
     const dmg = (asset.tokens?.[TokenType.Damage] ?? 0) + (asset.assignedHealthDamage ?? 0)
-    parts.push(`♥${Math.max(0, hp - dmg)}/${hp}`)
+    meters.push({ kind: 'health', value: `${Math.max(0, hp - dmg)}/${hp}` })
   }
   const san = asset.modifiedSanity ?? asset.sanity
   if (san !== null && san !== undefined) {
     const hor = (asset.tokens?.[TokenType.Horror] ?? 0) + (asset.assignedSanityDamage ?? 0)
-    parts.push(`🧠${Math.max(0, san - hor)}/${san}`)
+    meters.push({ kind: 'sanity', value: `${Math.max(0, san - hor)}/${san}` })
   }
-  return parts.length > 0 ? parts.join(' ') : null
+  return meters
 }
+
+const printedUseType = (code: string): Token | undefined =>
+  cardStore.cards.find((def) => def.cardCode === code)?.uses?.type as Token | undefined
 
 function assetTile(
   asset: Asset,
@@ -551,8 +561,10 @@ function assetTile(
     title: slot.label ? `${name} (${slot.label})` : name,
     exhausted: asset.exhausted,
     tokens,
+    // A spent "uses" card (e.g. ammo 0) still shows its pool at 0.
+    tokenOverrides: printedUseType(asset.cardCode) ? { [printedUseType(asset.cardCode)!]: { force: true } } : undefined,
     tokenTarget: assetTarget(asset.id),
-    soak: assetSoakBadge(asset),
+    meters: assetMeters(asset),
     attachments: attachmentsOf(
       asset,
       asset.sealedChaosTokens ?? [],
@@ -815,13 +827,11 @@ function enemyTile(enemy: Enemy): HudTile {
   return tile({ id: enemy.id, cardCode: enemy.cardCode }, `${t('hud.investigatorHud.engagedTag')}${exhausted}`, {
     kind: 'enemy',
     exhausted: enemy.exhausted,
-    stats: [
-      enemy.modifiedFight !== null && enemy.modifiedFight !== undefined ? `⚔${enemy.modifiedFight}` : '',
-      enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined ? `💨${enemy.modifiedEvade}` : '',
-    ].filter(Boolean),
+    stats: ([['combat-icon', 'Fight', enemy.modifiedFight], ['agility-icon', 'Evade', enemy.modifiedEvade]] as const)
+      .flatMap(([icon, key, value]) => (value === null || value === undefined ? [] : [{ icon, label: t(key), value }])),
     tokens,
     tokenTarget: enemyTarget(enemy.id),
-    soak: hp !== null && hp !== undefined ? `♥${Math.max(0, hp - dmg)}/${hp}` : null,
+    meters: hp !== null && hp !== undefined ? [{ kind: 'health', value: `${Math.max(0, hp - dmg)}/${hp}` }] : [],
     attack:
       (enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0
         ? `${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`

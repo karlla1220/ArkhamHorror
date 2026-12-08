@@ -157,6 +157,8 @@
   --teal: #66C8D6;
 
   /* Arkham Digital Edition Gothic HUD & Focus Modal tokens */
+  /* Desktop investigator HUD column; focus modals pad past it. */
+  --hud-left-width: clamp(264px, 20vw, 340px);
   --gothic-serif: Teutonic, Georgia, 'Noto Serif KR', serif;
   --gothic-obsidian-top: rgba(16, 20, 30, 0.96);
   --gothic-obsidian-bottom: rgba(10, 13, 20, 0.98);

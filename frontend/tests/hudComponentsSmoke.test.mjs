@@ -1400,7 +1400,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'SkillTestFocusModal should surface mid-test reaction panel directly inside modal',
       )
       assert.ok(
-        wendyReaction.teleportHtml.includes('st-reaction-btn--reaction'),
+        wendyReaction.teleportHtml.includes('wide-tile--tone-reaction'),
         'Wendy reaction trigger should render as a prominent reaction button inside SkillTestFocusModal',
       )
       assert.ok(
@@ -1444,7 +1444,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'SkillTestFocusModal should display discard prompt header for PayCost + hand CardIdTarget',
       )
       assert.ok(
-        wendyDiscard.teleportHtml.includes('st-target-btn'),
+        wendyDiscard.teleportHtml.includes('wide-tile'),
         'Each discardable hand card should render as a clickable button inside SkillTestFocusModal',
       )
     })

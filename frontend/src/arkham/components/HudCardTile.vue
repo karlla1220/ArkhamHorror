@@ -1,15 +1,16 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { imgsrc } from '@/arkham/helpers'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import TokenPool from '@/arkham/components/TokenPool.vue'
+import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import type { RemoveTarget } from '@/arkham/debugCardDrop'
 import type { Card } from '@/arkham/types/Card'
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import type { Game } from '@/arkham/types/Game'
-import type { Tokens } from '@/arkham/types/Token'
+import type { Token, Tokens } from '@/arkham/types/Token'
 
 export interface HudPile {
   key: string
@@ -23,6 +24,18 @@ export interface HudAttachments {
   sealedTokens: ChaosToken[]
   keys: string[]
   piles: HudPile[]
+}
+
+/* An enemy's fight / evade, drawn with the Arkham icon font like the investigator's skills. */
+export interface HudStat {
+  icon: string
+  label: string
+  value: number | string
+}
+
+export interface HudMeter {
+  kind: 'health' | 'sanity'
+  value: string
 }
 
 /* One card in the investigator HUD: an asset, threat, resolving card or in-play
@@ -48,10 +61,14 @@ export interface HudTile {
   pending?: boolean
   exhausted?: boolean
   actionable?: boolean
-  stats?: string[]
+  stats?: HudStat[]
   tokens?: Tokens
+  tokenOverrides?: Partial<Record<Token, TokenPoolOverride>>
   tokenTarget?: RemoveTarget
-  soak?: string | null
+  /** Translated traits / rules text (HTML) from the card database. */
+  traits?: string | null
+  text?: string | null
+  meters?: HudMeter[]
   attack?: string | null
   attachments?: HudAttachments
 }
@@ -68,7 +85,10 @@ const { t } = useI18n()
 const highlight = useBoardHighlight()
 const flightStyle = useCardFlight(() => props.tile.cardId)
 const tagTone = computed(() => (props.tile.resolving ? 'resolving' : props.tile.kind))
-const hasTokens = computed(() => Object.values(props.tile.tokens ?? {}).some(Boolean))
+const hasTokens = computed(
+  () => Object.values(props.tile.tokens ?? {}).some(Boolean) || Object.keys(props.tile.tokenOverrides ?? {}).length > 0,
+)
+const meterIcon = { health: imgsrc('health.png'), sanity: imgsrc('horror.png') }
 
 function activate() {
   if (props.tile.id && props.tile.actionable) emit('activate', props.tile.id)
@@ -94,17 +114,18 @@ function activate() {
       ]"
       :data-image-id="tile.artId"
       :data-card-overlay-above="tile.artId ? 'true' : undefined"
+      data-delay="600"
       :[CARD_FLIGHT_ATTR]="tile.cardId"
       :style="flightStyle"
-      :title="tile.title ?? tile.name"
+      :aria-label="tile.title ?? tile.name"
       @mouseenter="tile.id && highlight.setHoverIds([tile.id])"
       @mouseleave="highlight.clearHover()"
       @click="activate"
       @keydown.enter.prevent="activate"
     >
-      <img :src="tile.image" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" draggable="false" />
-      <div class="hud-slot-cell__scrim" aria-hidden="true" />
-      <div class="hud-slot-cell__top">
+      <div class="hud-slot-cell__art">
+        <img :src="tile.image" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" draggable="false" />
+        <div class="hud-slot-cell__scrim" aria-hidden="true" />
         <span v-if="tile.tag" class="hud-slot-cell__slot-tag" :class="tagTone && `hud-slot-cell__slot-tag--${tagTone}`">
           <img
             v-if="tile.tagIcon"
@@ -116,19 +137,43 @@ function activate() {
           />
           <span>{{ tile.tag }}</span>
         </span>
-        <span v-else aria-hidden="true" />
-        <div class="hud-slot-cell__top-right">
-          <span v-if="tile.actionable" class="hud-slot-cell__ready-dot" :title="t('hud.investigatorHud.usable')" />
-          <span v-for="stat in tile.stats" :key="stat" class="hud-slot-cell__stat">{{ stat }}</span>
-          <div v-if="hasTokens" class="hud-slot-cell__tokens">
-            <TokenPool :tokens="tile.tokens" :target="tile.tokenTarget" />
-          </div>
+        <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
+        <div v-if="tile.name" class="hud-slot-cell__ribbon">
+          <span class="hud-slot-cell__name">{{ tile.name }}</span>
+          <span class="hud-slot-cell__subline">
+            <span v-if="tile.traits" class="hud-slot-cell__traits">{{ tile.traits }}</span>
+            <template v-if="!tile.span2">
+              <span v-for="m in tile.meters" :key="m.kind" class="hud-slot-cell__meter">
+                <img :src="meterIcon[m.kind]" alt="" />{{ m.value }}
+              </span>
+            </template>
+          </span>
         </div>
       </div>
-      <div v-if="tile.name" class="hud-slot-cell__footer">
-        <span class="hud-slot-cell__name">{{ tile.name }}</span>
-        <span v-if="tile.soak" class="hud-slot-cell__soak">{{ tile.soak }}</span>
-        <span v-if="tile.attack" class="hud-slot-cell__soak hud-slot-cell__soak--attack">{{ tile.attack }}</span>
+
+      <!-- span2: the art keeps a single tile's shape and the freed width carries the card text. -->
+      <div v-if="tile.span2" class="hud-slot-cell__side">
+        <div v-if="tile.text" class="hud-slot-cell__text" v-html="tile.text" />
+      </div>
+
+      <div class="hud-slot-cell__status">
+        <span v-for="stat in tile.stats" :key="stat.icon" class="hud-slot-cell__skill" :title="stat.label">
+          <i :class="stat.icon" role="img" :aria-label="stat.label" />{{ stat.value }}
+        </span>
+        <div v-if="hasTokens" class="hud-slot-cell__tokens">
+          <TokenPool :tokens="tile.tokens ?? {}" :overrides="tile.tokenOverrides" :target="tile.tokenTarget" />
+        </div>
+        <template v-if="tile.span2">
+          <span v-for="m in tile.meters" :key="m.kind" class="hud-slot-cell__meter">
+            <img :src="meterIcon[m.kind]" alt="" />{{ m.value }}
+          </span>
+        </template>
+        <span v-if="tile.attack" class="hud-slot-cell__attack">{{ tile.attack }}</span>
+      </div>
+
+      <div v-if="tile.text && !tile.span2" class="hud-slot-cell__hover" aria-hidden="true">
+        <b>{{ tile.name }}</b>
+        <div v-html="tile.text" />
       </div>
     </div>
 
@@ -186,10 +231,9 @@ function activate() {
 
 .hud-slot-cell {
   position: relative;
-  height: 68px;
-  border-radius: 6px;
-  border: 1px solid rgba(196, 169, 118, 0.46);
-  background: rgba(14, 18, 26, 0.92);
+  border-radius: 7px;
+  border: 1px solid rgba(196, 169, 118, 0.4);
+  background: rgba(14, 18, 26, 0.94);
   color: #f5ebd4;
   overflow: hidden;
   cursor: default;
@@ -200,12 +244,15 @@ function activate() {
   border-color: rgba(243, 217, 153, 0.8);
 }
 
+/* A double-width tile keeps a single tile's art box; the second column holds the text. */
 .hud-slot-cell--span2 {
-  height: 74px;
+  display: grid;
+  grid-template-columns: calc(50% - 2.5px) 1fr;
+  grid-template-rows: 1fr auto;
 }
 
-.hud-slot-cell--slotless {
-  border-color: rgba(196, 169, 118, 0.44);
+.hud-slot-cell--span2 .hud-slot-cell__art {
+  grid-row: 1 / span 2;
 }
 
 .hud-slot-cell--pending {
@@ -215,16 +262,12 @@ function activate() {
 
 .hud-slot-cell--usable {
   cursor: pointer;
-  border-color: rgba(243, 217, 153, 0.88);
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.3);
+  border-color: #f3d999;
+  box-shadow: 0 0 0 1px rgba(243, 217, 153, 0.45), 0 0 12px rgba(243, 217, 153, 0.32);
 }
 
 .hud-threat-card--enemy {
   border-color: rgba(214, 104, 96, 0.56);
-}
-
-.hud-threat-card--enemy.hud-slot-cell--exhausted {
-  opacity: 0.76;
 }
 
 .hud-threat-card--treachery {
@@ -236,26 +279,30 @@ function activate() {
   box-shadow: 0 0 10px rgba(245, 198, 92, 0.35);
 }
 
-.hud-slot-cell--exhausted .hud-slot-cell__thumb {
-  filter: grayscale(0.55) brightness(0.62);
+.hud-slot-cell__art {
+  position: relative;
+  aspect-ratio: 1.9;
+  overflow: hidden;
 }
 
+/* Overscan left so the card's printed commit icons don't read as UI badges. */
 .hud-slot-cell__thumb {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  inset: 0 0 0 -14%;
+  width: 114%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center 22%;
   display: block;
-}
-
-.hud-slot-cell--span2 .hud-slot-cell__thumb {
-  object-position: center 24%;
+  transition: filter 0.2s ease;
 }
 
 .hud-threat-card--enemy .hud-slot-cell__thumb {
   object-position: center 84%;
+}
+
+.hud-slot-cell--exhausted .hud-slot-cell__thumb {
+  filter: grayscale(0.85) brightness(0.55);
 }
 
 .hud-slot-cell__scrim {
@@ -263,102 +310,218 @@ function activate() {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(8, 11, 18, 0.62) 0%,
-    rgba(8, 11, 18, 0.08) 38%,
-    rgba(8, 11, 18, 0.18) 62%,
-    rgba(8, 11, 18, 0.88) 100%
+    rgba(6, 8, 13, 0.5) 0%,
+    rgba(6, 8, 13, 0) 30%,
+    rgba(6, 8, 13, 0.15) 50%,
+    rgba(6, 8, 13, 0.94) 100%
   );
   pointer-events: none;
 }
 
-.hud-slot-cell__top {
+/* Parchment pill: the slot PNGs are black glyphs and read as-is on it. */
+.hud-slot-cell__slot-tag {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  right: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
+  top: 4px;
+  left: 4px;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 52%;
+  padding: 1px 7px 1px 4px;
+  border-radius: 999px;
+  border: 1px solid #b49a6a;
+  background: #e9dcc0;
+  color: #2b2217;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
 
-.hud-slot-cell__slot-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(10, 14, 22, 0.84);
-  border: 1px solid rgba(196, 169, 118, 0.38);
-  color: #efe2c4;
-  font-size: 0.58rem;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .hud-slot-cell__slot-tag--enemy {
-  border-color: rgba(220, 108, 98, 0.56);
-  color: #ffd7d2;
+  border-color: #b5544b;
+  color: #7a1c16;
 }
 
 .hud-slot-cell__slot-tag--treachery {
-  border-color: rgba(172, 130, 220, 0.56);
-  color: #e9d9ff;
+  border-color: #8f6dbb;
+  color: #4a2c72;
 }
 
 .hud-slot-cell__slot-tag--resolving {
-  border-color: rgba(245, 198, 92, 0.72);
-  color: #ffe8a8;
+  border-color: #c99a3a;
+  color: #6b4708;
 }
 
 .hud-slot-icon {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   object-fit: contain;
   flex-shrink: 0;
-  filter: brightness(0) invert(0.92) sepia(0.28) saturate(0.75);
 }
 
 .hud-slot-icon--wide {
-  width: 17px;
+  width: 18px;
 }
 
-.hud-slot-cell__top-right {
+.hud-slot-cell__stamp {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  padding: 1px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(217, 207, 184, 0.6);
+  background: rgba(8, 11, 18, 0.6);
+  color: #d9cfb8;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  pointer-events: none;
+}
+
+.hud-slot-cell__ribbon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 2px 6px 4px;
+  pointer-events: none;
+}
+
+.hud-slot-cell__name {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-slot-cell__subline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hud-slot-cell__traits {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.58rem;
+  color: #c9c2ae;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-slot-cell__meter {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
-}
-
-.hud-slot-cell__ready-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f6d57a;
-  box-shadow: 0 0 6px rgba(246, 213, 122, 0.95);
-  flex-shrink: 0;
-}
-
-.hud-slot-cell__stat {
   padding: 0 4px;
   border-radius: 3px;
-  background: rgba(12, 16, 24, 0.9);
-  border: 1px solid rgba(214, 104, 96, 0.56);
-  color: #ffe2dc;
-  font-size: 0.6rem;
+  background: rgba(8, 11, 18, 0.86);
+  color: #f5e9d4;
+  font-size: 0.58rem;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
-/* TokenPool is sized for full cards; shrink it to fit the tile's top row. */
+.hud-slot-cell__meter img {
+  width: 10px;
+  height: 10px;
+}
+
+/* contain: size keeps the text from growing the row past the art box's height. */
+.hud-slot-cell__side {
+  contain: size;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px 7px 2px;
+}
+
+.hud-slot-cell__text {
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+  font-size: 0.6rem;
+  line-height: 1.4;
+  color: #ddd3bd;
+  word-break: keep-all;
+}
+
+/* Top-right on a single tile; bottom row of the text column on a double one. */
+.hud-slot-cell__status {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px 6px;
+  max-width: 46%;
+  pointer-events: none;
+}
+
+.hud-slot-cell--span2 .hud-slot-cell__slot-tag {
+  max-width: calc(100% - 8px);
+}
+
+.hud-slot-cell--span2 .hud-slot-cell__status {
+  position: static;
+  grid-column: 2;
+  justify-content: flex-start;
+  max-width: none;
+  padding: 0 6px 5px;
+}
+
+.hud-slot-cell__skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #f5ebd4;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.hud-slot-cell__skill i {
+  font-size: 0.9rem;
+  font-style: normal;
+}
+
+.hud-slot-cell__attack {
+  color: #ffc2ba;
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The double tile's text column is solid, so its meters need no plate. */
+.hud-slot-cell--span2 .hud-slot-cell__meter {
+  padding: 0;
+  background: none;
+}
+
 .hud-slot-cell__tokens {
-  --pool-token-width: 16px;
+  --pool-token-width: 18px;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -367,51 +530,37 @@ function activate() {
 }
 
 .hud-slot-cell__tokens :deep(.token-pool--clumped) {
-  --token-size: 16px !important;
+  --token-size: 18px !important;
 }
 
-.hud-slot-cell__footer {
+/* Translated rules text on hover; the full card overlay follows after data-delay. */
+.hud-slot-cell__hover {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 2px 5px 3px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  z-index: 2;
+  inset: 0;
+  z-index: 4;
+  padding: 5px 7px;
+  background: rgba(9, 12, 16, 0.95);
+  color: #ece6d6;
+  font-size: 0.6rem;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 72%, transparent);
+  opacity: 0;
+  transition: opacity 0.15s ease;
   pointer-events: none;
 }
 
-.hud-slot-cell__name {
-  flex: 1;
-  min-width: 0;
+.hud-slot-cell__hover b {
+  display: block;
+  margin-bottom: 1px;
+  color: #e8d6a3;
   font-size: 0.66rem;
-  font-weight: 700;
-  color: #fbf3e0;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.hud-slot-cell__soak {
-  flex-shrink: 0;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(10, 14, 20, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #f5e9d4;
-  font-size: 0.54rem;
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.hud-slot-cell__soak--attack {
-  border-color: rgba(214, 104, 96, 0.45);
-  color: #ffc2ba;
+.hud-slot-cell:hover .hud-slot-cell__hover,
+.hud-slot-cell:focus-visible .hud-slot-cell__hover {
+  opacity: 1;
 }
 
 .hud-attach-strip {

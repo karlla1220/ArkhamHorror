@@ -3755,7 +3755,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 }
 
 .left-hud-column {
-  width: 264px;
+  width: var(--hud-left-width);
   flex-shrink: 0;
   height: 100%;
   display: flex;

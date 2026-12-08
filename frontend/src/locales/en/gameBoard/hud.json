@@ -173,7 +173,7 @@
     "devoured": "Dev",
     "devouredTitle": "Devoured",
     "viewingTeammate": "Viewing teammate",
-    "activeThreats": "Active Threats",
+    "activeThreats": "Threat Area",
     "engagedTag": "Engaged",
     "exhaustedShort": "Exh",
     "attackShort": "Atk",
@@ -214,6 +214,7 @@
     "hideCards": "Hide Cards"
   },
   "windows": {
+    "EnterPlay": "Enter Play",
     "EnemySpawns": "Enemy Spawns",
     "EnemyAttacks": "Enemy Attacks",
     "EnemyAttacked": "After Enemy Attack",
