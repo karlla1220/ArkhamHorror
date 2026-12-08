@@ -3745,6 +3745,15 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
   }
 }
 
+/* Left HUD column, board and phase dock side by side; without it they stack and the board falls below the fold. */
+.scenario {
+  display: flex;
+  user-select: none;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+}
+
 .left-hud-column {
   width: 264px;
   flex-shrink: 0;
