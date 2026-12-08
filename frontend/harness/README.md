@@ -158,3 +158,23 @@ node harness/corpus/triage.mjs /tmp/corpus/bug-123 --index /tmp/corpus/index.jso
 
 `--index` keeps the signatures seen so far; only `NEW` ones need a look in the
 dev HUD gallery.
+
+Two more sources feed the same triage:
+
+```bash
+# every question shape the spec suite reaches, named after the spec (file-line)
+(cd ../backend/arkham-api && ARKHAM_QUESTION_DUMP=/tmp/corpus/specs stack test --fast)
+
+# random play: seed games over HTTP (decks need the database), then walk headlessly
+HARNESS_API_BASE=http://127.0.0.1:8080/api/v1 node harness/corpus/seed.mjs /tmp/seeds 01104 02041
+HARNESS_API_BASE=http://127.0.0.1:8080/api/v1 node harness/corpus/seed.mjs /tmp/seeds --players 2 01104
+harness/corpus/walk.sh /tmp/seeds /tmp/corpus/walks 400 4   # 400 answers x 4 rng seeds per seed game
+
+node harness/corpus/triage.mjs /tmp/corpus/specs /tmp/corpus/walks/* --index /tmp/corpus/index.json --view
+```
+
+A walk that throws leaves `crash-K.json` (the state before the answer that
+threw) and the answer in its `walk.log`. `--view` copies one example per new
+signature to `harness/corpus/view/`; open any game with `?hudCorpus` to page
+through them on a real board. Spec states are synthetic games that never
+started a scenario, so they check decoding and routing, not layout.

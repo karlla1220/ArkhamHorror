@@ -217,8 +217,8 @@ const showEntityBrowser = ref(false)
 const emitter = useEmitter()
 const router = useRouter()
 const route = useRoute()
-// Dev HUD gallery (?hudFixture): draws backend protocol fixtures on this board; answers stay local.
-const hudFixtureMode = import.meta.env.DEV && route.query.hudFixture !== undefined
+// Dev HUD gallery (?hudFixture, ?hudCorpus): draws protocol fixtures or captured games on this board; answers stay local.
+const hudFixtureMode = import.meta.env.DEV && (route.query.hudFixture !== undefined || route.query.hudCorpus !== undefined)
 const HudFixtureGallery = hudFixtureMode
   ? defineAsyncComponent(() => import('@/arkham/components/debug/HudFixtureGallery.vue'))
   : null
@@ -3118,7 +3118,14 @@ onUnmounted(() => {
 
 <template>
   <div id="game" v-if="ready && game && playerId" :class="{ 'game--inline-modals': inlineModals }" :style="{ '--epic-bar-height': epicBarHeight + 'px' }">
-    <component :is="HudFixtureGallery" v-if="HudFixtureGallery" :game="game" :playerId="playerId" @apply="setGameQuestion" />
+    <component
+      :is="HudFixtureGallery"
+      v-if="HudFixtureGallery"
+      :game="game"
+      :playerId="playerId"
+      @apply="setGameQuestion"
+      @replace="(g: Arkham.Game, pid: string) => { game = g; playerId = pid }"
+    />
     <dialog v-if="roomAbandoned" class="error-dialog">
       <h2>{{ $t('gameAbandonedTitle') }}</h2>
       <p>{{ $t('gameAbandoned') }}</p>

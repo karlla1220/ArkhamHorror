@@ -9782,6 +9782,7 @@ executable arkham-replay
     , arkham-api
     , base
     , bytestring
+    , containers
     , text
   default-language: GHC2021
   if flag(library-only)
@@ -10279,6 +10280,7 @@ test-suite spec
       Helpers.Achievements
       Helpers.Message
       Helpers.UltimatumsAndBoons
+      QuestionDump
       SpecHook
       TestImport
       TestImport.Lifted
@@ -10322,6 +10324,7 @@ test-suite spec
     , containers
     , exceptions
     , hspec
+    , hspec-core
     , hspec-expectations-lifted
     , lens
     , mtl

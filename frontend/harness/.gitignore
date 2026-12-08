@@ -7,3 +7,6 @@ snapshots/baseline/*
 snapshots/current/*
 !snapshots/baseline/.gitkeep
 !snapshots/current/.gitkeep
+
+# triage.mjs --view output: examples of new signatures for the dev gallery (?hudCorpus)
+corpus/view/

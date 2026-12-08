@@ -11,6 +11,8 @@ module TestImport (
 
 import Arkham.Prelude as X hiding (assert, async)
 
+import QuestionDump (dumpQuestion)
+
 import Arkham.Agenda as X
 import Arkham.Asset as X (createAsset, lookupAsset)
 import Arkham.Card as X
@@ -112,6 +114,7 @@ runMessages = do
   -- No narration in the harness: specs assert on game state, and a spec that
   -- wants to check the log should opt in by passing observeNarration itself.
   runReaderT (Game.runMessages "TEST" Game.noRunObservers {Game.observeMessage = logger}) env
+  liftIO . dumpQuestion =<< getGame
 
 pushAndRun :: Message -> TestAppT ()
 pushAndRun msg = push msg >> runMessages

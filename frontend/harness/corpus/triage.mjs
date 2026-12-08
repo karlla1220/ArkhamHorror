@@ -1,7 +1,7 @@
 // Triage captured game states (PublicGame JSON, one per file) through the real
 // frontend decoder and ActionHub interpreter.
 //
-//   node harness/corpus/triage.mjs <dir>... [--index <index.json>]
+//   node harness/corpus/triage.mjs <dir>... [--index <index.json>] [--view]
 //
 // Sources: `arkham-replay --dump-dir`, the spec-suite question hook, the
 // random walker. Per seat with a question it builds a signature (question
@@ -9,13 +9,17 @@
 // reports decode failures, choices the HUD drops, and ability choices that
 // fall back. With --index, signatures already in that file are "seen"; new
 // ones are added and listed, so only those need a look in the gallery.
-import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
+// --view copies one example of each new signature to harness/corpus/view/,
+// which the dev gallery shows at #/games/<any id>?hudCorpus.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createServer } from 'vite'
 
 const args = process.argv.slice(2)
 const indexAt = args.indexOf('--index')
 const indexFile = indexAt >= 0 ? resolve(args.splice(indexAt, 2)[1]) : null
+const viewAt = args.indexOf('--view')
+const view = viewAt >= 0 && args.splice(viewAt, 1).length > 0
 if (args.length === 0) {
   console.error('usage: node harness/corpus/triage.mjs <dir>... [--index <index.json>]')
   process.exit(2)
@@ -91,6 +95,16 @@ await server.close()
 
 const fresh = Object.keys(index).filter((s) => !seenBefore.has(s))
 if (indexFile) writeFileSync(indexFile, JSON.stringify(index, null, 1))
+if (view) {
+  const viewDir = resolve(import.meta.dirname, 'view')
+  rmSync(viewDir, { recursive: true, force: true })
+  mkdirSync(viewDir)
+  const list = fresh.map((sig, i) => {
+    copyFileSync(index[sig].example.file, join(viewDir, `${i}.json`))
+    return { name: sig, file: `${i}.json`, playerId: index[sig].example.playerId }
+  })
+  writeFileSync(join(viewDir, 'index.json'), JSON.stringify(list, null, 1))
+}
 console.log(JSON.stringify({ states, signatures: Object.keys(index).length, new: fresh.length, problems: problems.length }))
 for (const s of fresh) console.log(`NEW  ${s}\n     ${index[s].example.file} (${index[s].example.playerId})`)
 for (const p of problems) console.log(`PROBLEM ${p.problem} ${p.file}${p.playerId ? ` (${p.playerId})` : ''}: ${JSON.stringify(p.detail)}`)
