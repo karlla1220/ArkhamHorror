@@ -843,22 +843,14 @@ function addToReactionStack(stack: ReactionStackBuckets, item: InterpretedChoice
   }
 }
 
+/** Every choice in the action dock, endTurn included. */
+export function actionDockChoices(dock: ActionDockBuckets): InterpretedChoice[] {
+  const { endTurn, ...buckets } = dock
+  return [...Object.values(buckets).flat(), ...(endTurn ? [endTurn] : [])]
+}
+
 function hasActionDockChoices(dock: ActionDockBuckets): boolean {
-  return (
-    dock.investigate.length > 0 ||
-    dock.move.length > 0 ||
-    dock.fight.length > 0 ||
-    dock.evade.length > 0 ||
-    dock.engage.length > 0 ||
-    dock.parley.length > 0 ||
-    dock.explore.length > 0 ||
-    dock.resign.length > 0 ||
-    dock.draw.length > 0 ||
-    dock.resource.length > 0 ||
-    dock.playCard.length > 0 ||
-    dock.cardAbility.length > 0 ||
-    dock.endTurn !== null
-  )
+  return actionDockChoices(dock).length > 0
 }
 
 function hasAnyReactionTrigger(stack: ReactionStackBuckets): boolean {

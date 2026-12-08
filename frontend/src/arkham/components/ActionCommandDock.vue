@@ -8,7 +8,7 @@ import {
   formatChoiceTitle,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import type { ActionCategory, InterpretedChoice } from '@/arkham/interpreter'
+import { actionDockChoices, type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
 import { investigatorPortrait } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -51,24 +51,7 @@ const portrait = computed(() =>
 
 const dock = computed(() => hub.value.actionDock)
 
-const hasAnyAction = computed(() => {
-  const d = dock.value
-  return (
-    d.investigate.length > 0 ||
-    d.fight.length > 0 ||
-    d.move.length > 0 ||
-    d.evade.length > 0 ||
-    d.engage.length > 0 ||
-    d.parley.length > 0 ||
-    d.explore.length > 0 ||
-    d.resign.length > 0 ||
-    d.draw.length > 0 ||
-    d.resource.length > 0 ||
-    d.playCard.length > 0 ||
-    d.cardAbility.length > 0 ||
-    d.endTurn !== null
-  )
-})
+const hasAnyAction = computed(() => actionDockChoices(dock.value).length > 0)
 
 // Strict visibility: only show during an active player action window (or when real action-dock
 // buttons exist with no blocking modal). Never linger during Mythos, setup, or another seat's prompt.
@@ -87,6 +70,18 @@ const coreGridCategories: ActionCategory[] = [
   'draw',
   'resource',
 ]
+
+const CONTEXTUAL_BUTTONS = [
+  { cat: 'engage', mod: 'engage' },
+  { cat: 'parley', mod: 'special' },
+  { cat: 'explore', mod: 'special' },
+  { cat: 'resign', mod: 'resign' },
+  { cat: 'playCard', mod: 'play' },
+] as const
+
+const contextualButtons = computed(() =>
+  CONTEXTUAL_BUTTONS.map((b) => ({ ...b, count: dock.value[b.cat].length })).filter((b) => b.count > 0),
+)
 
 function itemsFor(category: ActionCategory): InterpretedChoice[] {
   if (category === 'endTurn') return dock.value.endTurn ? [dock.value.endTurn] : []
@@ -222,73 +217,19 @@ function choiceTitle(item: InterpretedChoice): string {
       </div>
 
       <!-- Contextual prominent action buttons (Engage / Parley / Explore / Resign / Play Card) -->
-      <div
-        v-if="
-          dock.engage.length > 0 ||
-          dock.parley.length > 0 ||
-          dock.explore.length > 0 ||
-          dock.resign.length > 0 ||
-          dock.playCard.length > 0
-        "
-        class="contextual-stack"
-      >
+      <div v-if="contextualButtons.length > 0" class="contextual-stack">
         <button
-          v-if="dock.engage.length > 0"
+          v-for="b in contextualButtons"
+          :key="b.cat"
           type="button"
-          class="cmd-btn cmd-btn--wide cmd-btn--engage"
-          @mouseenter="onHoverCategory('engage')"
+          class="cmd-btn cmd-btn--wide"
+          :class="`cmd-btn--${b.mod}`"
+          @mouseenter="onHoverCategory(b.cat)"
           @mouseleave="onLeaveCategory"
-          @click="onClickCategory('engage')"
+          @click="b.cat === 'playCard' ? openCategoryPicker(b.cat) : onClickCategory(b.cat)"
         >
-          <span class="cmd-btn__label">{{ actionCategoryLabel('engage', t) }}</span>
-          <span v-if="dock.engage.length > 1" class="cmd-btn__count">{{ dock.engage.length }}</span>
-        </button>
-
-        <button
-          v-if="dock.parley.length > 0"
-          type="button"
-          class="cmd-btn cmd-btn--wide cmd-btn--special"
-          @mouseenter="onHoverCategory('parley')"
-          @mouseleave="onLeaveCategory"
-          @click="onClickCategory('parley')"
-        >
-          <span class="cmd-btn__label">{{ actionCategoryLabel('parley', t) }}</span>
-          <span v-if="dock.parley.length > 1" class="cmd-btn__count">{{ dock.parley.length }}</span>
-        </button>
-
-        <button
-          v-if="dock.explore.length > 0"
-          type="button"
-          class="cmd-btn cmd-btn--wide cmd-btn--special"
-          @mouseenter="onHoverCategory('explore')"
-          @mouseleave="onLeaveCategory"
-          @click="onClickCategory('explore')"
-        >
-          <span class="cmd-btn__label">{{ actionCategoryLabel('explore', t) }}</span>
-          <span v-if="dock.explore.length > 1" class="cmd-btn__count">{{ dock.explore.length }}</span>
-        </button>
-
-        <button
-          v-if="dock.resign.length > 0"
-          type="button"
-          class="cmd-btn cmd-btn--wide cmd-btn--resign"
-          @mouseenter="onHoverCategory('resign')"
-          @mouseleave="onLeaveCategory"
-          @click="onClickCategory('resign')"
-        >
-          <span class="cmd-btn__label">{{ actionCategoryLabel('resign', t) }}</span>
-        </button>
-
-        <button
-          v-if="dock.playCard.length > 0"
-          type="button"
-          class="cmd-btn cmd-btn--wide cmd-btn--play"
-          @mouseenter="onHoverCategory('playCard')"
-          @mouseleave="onLeaveCategory"
-          @click="openCategoryPicker('playCard')"
-        >
-          <span class="cmd-btn__label">{{ actionCategoryLabel('playCard', t) }}</span>
-          <span class="cmd-btn__count">{{ dock.playCard.length }}</span>
+          <span class="cmd-btn__label">{{ actionCategoryLabel(b.cat, t) }}</span>
+          <span v-if="b.count > 1 || b.cat === 'playCard'" class="cmd-btn__count">{{ b.count }}</span>
         </button>
       </div>
 
@@ -348,12 +289,12 @@ function choiceTitle(item: InterpretedChoice): string {
   padding: 9px;
   background: linear-gradient(
     180deg,
-    var(--gothic-obsidian-top, rgba(16, 20, 30, 0.96)),
-    var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98))
+    var(--gothic-obsidian-top),
+    var(--gothic-obsidian-bottom)
   );
-  border: 1.5px solid var(--gothic-brass, rgba(196, 169, 118, 0.6));
+  border: 1.5px solid var(--gothic-brass);
   border-radius: 8px;
-  box-shadow: var(--gothic-frame-shadow, 0 10px 28px rgba(0, 0, 0, 0.65));
+  box-shadow: var(--gothic-frame-shadow);
   backdrop-filter: blur(8px);
 }
 
@@ -366,7 +307,7 @@ function choiceTitle(item: InterpretedChoice): string {
   flex-shrink: 0;
   border-radius: 0;
   border: 0;
-  border-top: 1px solid var(--gothic-brass-subtle, rgba(196, 169, 118, 0.38));
+  border-top: 1px solid var(--gothic-brass-subtle);
   box-shadow: none;
   background: linear-gradient(180deg, rgba(12, 16, 24, 0.96), rgba(9, 12, 19, 0.99));
   box-sizing: border-box;

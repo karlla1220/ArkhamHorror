@@ -156,11 +156,8 @@ const choose = async (idx: number) => {
 }
 const update = async (game: Game) => emit('update', game)
 
-// Shared seat selection synced between InvestigatorHudDock and PlayerTabs
+// Seat shown by InvestigatorHudDock; written only by PlayerTabs' selected tab
 const selectedSeatPlayerId = ref<string>(props.playerId)
-watch(() => props.playerId, (next) => {
-  if (next) selectedSeatPlayerId.value = next
-})
 provide('selectedSeatPlayerId', selectedSeatPlayerId)
 
 //Refs

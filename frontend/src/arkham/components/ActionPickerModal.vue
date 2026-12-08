@@ -299,12 +299,13 @@ function itemStatHints(item: InterpretedChoice): string[] {
     item.actionCategory === 'investigate' && inv?.location
       ? props.game.locations?.[inv.location] ?? null
       : null
-  if (loc && inv && loc.shroud !== null && loc.shroud !== undefined) {
+  const shroud = loc ? (loc.modifiedShroud ?? loc.shroud) : null
+  if (loc && inv && shroud !== null && shroud !== undefined) {
     const intVal = inv.modifiedIntellect ?? inv.intellect
     hints.push(
       t('hud.picker.investigateHint', {
         skillValue: intVal,
-        shroud: loc.shroud,
+        shroud,
         clues: loc.tokens?.Clue ?? 0,
       }),
     )
@@ -476,25 +477,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   display: flex;
   flex-direction: column;
   border-radius: 10px;
-  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
-  background: var(--gothic-parchment-bg, linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%));
-  color: var(--gothic-parchment-ink, #1e1811);
-  box-shadow: var(--gothic-parchment-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
+  border: 2px solid var(--gothic-brass-strong);
+  background: var(--gothic-parchment-bg);
+  color: var(--gothic-parchment-ink);
+  box-shadow: var(--gothic-parchment-shadow);
   overflow: hidden;
 }
 
 .parchment-header {
   position: relative;
   padding: 14px 42px 12px 20px;
-  border-bottom: 2px solid var(--gothic-parchment-rule, rgba(46, 36, 24, 0.4));
-  background: var(--gothic-parchment-header, linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24)));
+  border-bottom: 2px solid var(--gothic-parchment-rule);
+  background: var(--gothic-parchment-header);
   box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
   text-align: center;
 }
 
 .parchment-title {
   margin: 0;
-  font-family: var(--gothic-serif, Georgia, serif);
+  font-family: var(--gothic-serif);
   font-size: 1.24rem;
   font-weight: 800;
   color: #19130c;
@@ -503,7 +504,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 .parchment-subtitle {
   margin: 4px 0 0;
   font-size: 0.8rem;
-  color: var(--gothic-parchment-muted, #4c3e2b);
+  color: var(--gothic-parchment-muted);
 }
 
 .parchment-close {
@@ -620,10 +621,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 .cancel-btn {
   padding: 7px 18px;
   border-radius: 6px;
-  border: 1.5px solid var(--gothic-brass, rgba(196, 169, 118, 0.72));
-  background: var(--gothic-btn-bg, linear-gradient(180deg, #32394a 0%, #1d222e 100%));
+  border: 1.5px solid var(--gothic-brass);
+  background: var(--gothic-btn-bg);
   color: #f7ebd0;
-  font-family: var(--gothic-serif, Georgia, serif);
+  font-family: var(--gothic-serif);
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -632,8 +633,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 }
 
 .cancel-btn:hover {
-  border-color: var(--gothic-gold, #f3d999);
-  background: var(--gothic-btn-hover, linear-gradient(180deg, #3e475c 0%, #262c3b 100%));
+  border-color: var(--gothic-gold);
+  background: var(--gothic-btn-hover);
   box-shadow: 0 0 10px rgba(243, 217, 153, 0.28);
 }
 

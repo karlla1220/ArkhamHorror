@@ -24,6 +24,7 @@ import {
   isGenericChoiceModalQuestion,
   isTargetPromptHandledByHud,
 } from '@/arkham/interpreter';
+import { useActionHub } from '@/arkham/composables/useActionHub';
 
 export interface Props {
   game: Game
@@ -32,6 +33,7 @@ export interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), { noStory: false })
+const { hub } = useActionHub(() => props.game, () => props.playerId)
 const emit = defineEmits(['choose'])
 const { t, te } = useI18n()
 const processing = inject<Ref<boolean>>('processing')
@@ -235,12 +237,12 @@ const requiresModal = computed(() => {
   }
   // Standard generic choices (Label / SkillLabel / CardLabel<=10 / PortraitLabel / Done / etc.)
   // are owned by GenericChoiceModal; keep ChoiceModal closed using the exact same predicate.
-  if (isGenericChoiceModalQuestion(props.game, props.playerId)) {
+  if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) {
     return false
   }
   // Non-blocking target prompts (including Mulligan and investigator target selection)
   // are owned by TargetPromptBar; keep ChoiceModal closed to prevent backdrop overlap.
-  if (isTargetPromptHandledByHud(props.game, props.playerId)) {
+  if (isTargetPromptHandledByHud(props.game, props.playerId, hub.value)) {
     return false
   }
   if (props.noStory && question.value?.tag === QuestionType.READ) {
@@ -257,9 +259,8 @@ const requiresModal = computed(() => {
   // A prompt that only offers investigators drew nothing at all: the choices
   // carry no label, and the investigator cards they point at sit in their own
   // player tabs. Render it as portraits instead. #6085
-  // When TargetPromptBar already renders these investigator target chips cleanly,
-  // avoid opening a duplicate portrait ChoiceModal on top of it.
-  if (investigatorPortraits.value.length > 0 && !isTargetPromptHandledByHud(props.game, props.playerId)) {
+  // (TargetPromptBar-owned prompts already returned above.)
+  if (investigatorPortraits.value.length > 0) {
     return true
   }
 

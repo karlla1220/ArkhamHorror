@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
@@ -130,15 +131,15 @@ const isTreacheryCard = computed(
 
 <template>
   <!-- Minimized floating pill so the player can inspect the board before continuing -->
-  <div v-if="minimized" class="crf-minimized-pill" role="status">
-    <span class="crf-minimized-pill__label">{{ title }} — {{ cardTitle }}</span>
-    <button type="button" class="crf-minimized-pill__btn" @click="minimized = false">
-      {{ t('hud.revealModal.restore') }}
-    </button>
-    <button type="button" class="crf-minimized-pill__btn crf-minimized-pill__btn--ok" @click="emit('continue')">
-      {{ t('hud.revealModal.continue') }}
-    </button>
-  </div>
+  <MinimizedPill
+    v-if="minimized"
+    :title="`${title} — ${cardTitle}`"
+    :expand-label="t('hud.revealModal.restore')"
+    z-index="var(--z-index-1000)"
+    @expand="minimized = false"
+  >
+    <button type="button" @click="emit('continue')">{{ t('hud.revealModal.continue') }}</button>
+  </MinimizedPill>
 
   <!-- Full 2-Column Digital Edition Card Reveal Stage -->
   <div
@@ -215,41 +216,6 @@ const isTreacheryCard = computed(
 </template>
 
 <style scoped>
-.crf-minimized-pill {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-index-1000);
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(214, 184, 122, 0.82);
-  background: linear-gradient(180deg, rgba(22, 26, 36, 0.96), rgba(12, 15, 22, 0.98));
-  color: #f6ebd2;
-  font-size: 0.84rem;
-  font-weight: 700;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
-}
-
-.crf-minimized-pill__btn {
-  padding: 4px 11px;
-  border-radius: 14px;
-  border: 1px solid rgba(214, 184, 122, 0.65);
-  background: rgba(42, 36, 24, 0.9);
-  color: #fff2cc;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.crf-minimized-pill__btn--ok {
-  background: linear-gradient(180deg, #5d4a26, #3a2d15);
-  border-color: #f3d999;
-}
-
 .crf-backdrop {
   position: fixed;
   inset: 0;

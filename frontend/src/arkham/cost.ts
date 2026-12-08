@@ -4,7 +4,7 @@
 // fall back to a literal "X" so a missing case never breaks the UI.
 import type { Cost } from '@/arkham/types/Cost'
 import { chaosTokenTag, type TokenFace } from '@/arkham/types/ChaosToken'
-import { handleEmbeddedI18n } from '@/arkham/i18n'
+import { handleEmbeddedI18n, parseInput } from '@/arkham/i18n'
 
 type Translate = (key: string, params?: Record<string, unknown>) => string
 
@@ -554,4 +554,15 @@ export function formatCost(cost: Cost, t: Translate): string {
       // Unknown variant — show tag name as a last resort. Better than blank.
       return typeof tag === 'string' ? tag : ''
   }
+}
+
+/* The skill a `$…testWillpower`-style label tests, painted like costSkill. */
+export function labelSkill(body: string): string | undefined {
+  if (!body.startsWith('$')) return undefined
+  return parseInput(body).key.match(/(?:^|\.)test(Willpower|Intellect|Combat|Agility)$/)?.[1].toLowerCase()
+}
+
+export function connectionImage(connection: string): string {
+  const filename = connection === 'Equals' ? 'slash' : connection.toLowerCase()
+  return `/img/arkham/connections/${filename}.svg`
 }
