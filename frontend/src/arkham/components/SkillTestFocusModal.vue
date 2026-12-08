@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
@@ -653,28 +654,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   <Teleport to="body">
     <template v-if="modalVisible">
       <!-- Minimized floating pill so user can peek at the board, or paused status pill during a nested triggered action -->
-      <div
+      <MinimizedPill
         v-if="minimized || yieldedToNestedAction"
-        class="skill-test-minimized-pill"
-        :class="{ 'skill-test-minimized-pill--paused': yieldedToNestedAction }"
-        data-game-actionable="true"
-      >
-        <span class="pill-title">
-          {{
-            yieldedToNestedAction
-              ? t('hud.skillTest.pausedForAction', { title: testTitle })
-              : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
-          }}
-        </span>
-        <button
-          v-if="!yieldedToNestedAction"
-          type="button"
-          class="pill-restore-btn"
-          @click="minimized = false"
-        >
-          {{ t('hud.skillTest.expand') }}
-        </button>
-      </div>
+        :title="
+          yieldedToNestedAction
+            ? t('hud.skillTest.pausedForAction', { title: testTitle })
+            : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
+        "
+        :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
+        :tone="yieldedToNestedAction ? 'muted' : 'default'"
+        @expand="minimized = false"
+      />
 
       <div v-else class="skill-test-focus-wrapper">
         <div class="skill-test-stage" data-game-actionable="true">
@@ -1205,45 +1195,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 <style scoped src="./debug/stepper.css"></style>
 <style scoped>
-.skill-test-minimized-pill {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 945;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border-radius: 22px;
-  border: 1px solid rgba(243, 217, 153, 0.75);
-  background: rgba(16, 20, 30, 0.94);
-  color: #f6ead0;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-}
-
-.skill-test-minimized-pill--paused {
-  border-color: rgba(212, 168, 79, 0.55);
-  background: rgba(20, 24, 34, 0.88);
-  color: #e9d9b4;
-}
-
-.pill-title {
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
-.pill-restore-btn {
-  padding: 4px 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(243, 217, 153, 0.7);
-  background: linear-gradient(180deg, #4b3d24, #2d2415);
-  color: #fff2cc;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .skill-test-focus-wrapper {
   position: fixed;
   inset: 0;
@@ -1297,10 +1248,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex-direction: column;
   gap: 10px;
   border-radius: 10px;
-  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
-  background: var(--gothic-parchment-bg, linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%));
-  color: var(--gothic-parchment-ink, #1e1811);
-  box-shadow: var(--gothic-parchment-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
+  border: 2px solid var(--gothic-brass-strong);
+  background: var(--gothic-parchment-bg);
+  color: var(--gothic-parchment-ink);
+  box-shadow: var(--gothic-parchment-shadow);
 }
 
 .st-header {
@@ -1309,8 +1260,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   justify-content: space-between;
   gap: 10px;
   padding: 11px 16px;
-  border-bottom: 2px solid var(--gothic-parchment-rule, rgba(46, 36, 24, 0.4));
-  background: var(--gothic-parchment-header, linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24)));
+  border-bottom: 2px solid var(--gothic-parchment-rule);
+  background: var(--gothic-parchment-header);
   box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
 }
 

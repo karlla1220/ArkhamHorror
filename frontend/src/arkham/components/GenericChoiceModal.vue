@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
@@ -6,9 +7,9 @@ import FormattedEntry from '@/arkham/components/FormattedEntry.vue'
 import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { costSkill, formatCost } from '@/arkham/cost'
+import { connectionImage, costSkill, formatCost, labelSkill } from '@/arkham/cost'
 import { formatContent, imgsrc, isTypingTarget } from '@/arkham/helpers'
-import { handleEmbeddedI18n, parseInput } from '@/arkham/i18n'
+import { handleEmbeddedI18n } from '@/arkham/i18n'
 import {
   isGenericChoiceModalQuestion,
   resolvePromptHeader,
@@ -225,14 +226,8 @@ function skillCostClass(cost: Parameters<typeof formatCost>[0]): string[] {
 }
 
 function skillLabelClass(body: string): string[] {
-  if (!body.startsWith('$')) return []
-  const match = parseInput(body).key.match(/(?:^|\.)test(Willpower|Intellect|Combat|Agility)$/)
-  return match ? ['gc-skill-tint', `gc-skill-tint--${match[1].toLowerCase()}`] : []
-}
-
-function connectionImage(connection: string): string {
-  const filename = connection === 'Equals' ? 'slash' : connection.toLowerCase()
-  return `/img/arkham/connections/${filename}.svg`
+  const skill = labelSkill(body)
+  return skill ? ['gc-skill-tint', `gc-skill-tint--${skill}`] : []
 }
 
 function portraitName(investigatorId: string): string {
@@ -282,20 +277,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 <template>
   <Teleport to="body">
-    <div
+    <MinimizedPill
       v-if="visible && minimized"
-      class="gc-minimized-pill"
-      data-game-actionable="true"
-    >
-      <span class="gc-minimized-pill__title">{{ modalTitle }}</span>
-      <button
-        type="button"
-        class="gc-minimized-pill__btn"
-        @click="minimized = false"
-      >
-        {{ t('hud.genericChoice.expand') }}
-      </button>
-    </div>
+      :title="modalTitle"
+      :expand-label="t('hud.genericChoice.expand')"
+      :z-index="935"
+      @expand="minimized = false"
+    />
 
     <div
       v-else-if="visible"
@@ -592,39 +580,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </template>
 
 <style scoped>
-.gc-minimized-pill {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 935;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(24, 30, 42, 0.96), rgba(14, 18, 26, 0.96));
-  border: 1px solid rgba(212, 182, 126, 0.65);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-  color: #f4ebd6;
-}
-
-.gc-minimized-pill__title {
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.gc-minimized-pill__btn {
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(243, 217, 153, 0.7);
-  background: rgba(74, 58, 24, 0.9);
-  color: #fff3c4;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .gc-backdrop {
   position: fixed;
   inset: 0;
@@ -650,9 +605,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   width: 224px;
   border-radius: 10px;
   overflow: hidden;
-  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
-  box-shadow: var(--gothic-frame-shadow, 0 18px 46px rgba(0, 0, 0, 0.78));
-  background: var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98));
+  border: 2px solid var(--gothic-brass-strong);
+  box-shadow: var(--gothic-frame-shadow);
+  background: var(--gothic-obsidian-bottom);
 }
 
 .gc-card-pane__img {
@@ -673,11 +628,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   border-radius: 10px;
   background: linear-gradient(
     180deg,
-    var(--gothic-obsidian-top, rgba(16, 20, 30, 0.96)),
-    var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98))
+    var(--gothic-obsidian-top),
+    var(--gothic-obsidian-bottom)
   );
-  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
-  box-shadow: var(--gothic-frame-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
+  border: 2px solid var(--gothic-brass-strong);
+  box-shadow: var(--gothic-frame-shadow);
   color: #f4ebd6;
 }
 
@@ -687,7 +642,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1.5px solid var(--gothic-brass-subtle, rgba(196, 169, 118, 0.34));
+  border-bottom: 1.5px solid var(--gothic-brass-subtle);
 }
 
 .gc-header__left {
@@ -699,11 +654,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 .gc-title {
   margin: 0;
-  font-family: var(--gothic-serif, Georgia, serif);
+  font-family: var(--gothic-serif);
   font-size: 1.16rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: var(--gothic-gold-bright, #fff2cc);
+  color: var(--gothic-gold-bright);
 }
 
 .gc-count-badge {

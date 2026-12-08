@@ -11,6 +11,7 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import {
+  actionDockChoices,
   findAgendaActAdvance,
   isGenericChoiceModalQuestion,
   resolvePromptHeader,
@@ -53,22 +54,9 @@ const isTriggeredActionMode = computed(
 )
 
 const triggeredActionChoices = computed<InterpretedChoice[]>(() => {
-  const d = hub.value.actionDock
   const byIdx = new Map<number, InterpretedChoice>()
   const combined = [
-    ...d.investigate,
-    ...d.fight,
-    ...d.evade,
-    ...d.engage,
-    ...d.move,
-    ...d.parley,
-    ...d.explore,
-    ...d.resign,
-    ...d.playCard,
-    ...d.cardAbility,
-    ...d.draw,
-    ...d.resource,
-    ...(d.endTurn ? [d.endTurn] : []),
+    ...actionDockChoices(hub.value.actionDock),
     ...hub.value.targetChoices,
     ...hub.value.fallbackChoices,
   ]
@@ -320,13 +308,13 @@ function cancelMoveMode() {
   gap: 8px;
   padding: 10px 16px;
   border-radius: 9px;
-  border: 1.5px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.82));
+  border: 1.5px solid var(--gothic-brass-strong);
   background: linear-gradient(
     180deg,
-    var(--gothic-obsidian-top, rgba(16, 20, 30, 0.96)),
-    var(--gothic-obsidian-bottom, rgba(10, 13, 20, 0.98))
+    var(--gothic-obsidian-top),
+    var(--gothic-obsidian-bottom)
   );
-  box-shadow: var(--gothic-frame-shadow, 0 14px 36px rgba(0, 0, 0, 0.78));
+  box-shadow: var(--gothic-frame-shadow);
   backdrop-filter: blur(8px);
 }
 
@@ -338,11 +326,11 @@ function cancelMoveMode() {
 }
 
 .target-prompt-bar__title {
-  font-family: var(--gothic-serif, Georgia, serif);
+  font-family: var(--gothic-serif);
   font-size: 0.92rem;
   font-weight: 800;
   letter-spacing: 0.015em;
-  color: var(--gothic-gold-bright, #fff2cc);
+  color: var(--gothic-gold-bright);
 }
 
 .target-prompt-bar__badge {

@@ -501,26 +501,14 @@ watch(
       selectedTab.value = nextPlayerId
       resetSwitchStack(nextPlayerId, nextPlayerId)
     }
-    if (selectedSeatPlayerId && selectedSeatPlayerId.value !== nextPlayerId) {
-      selectedSeatPlayerId.value = nextPlayerId
-    }
   },
 )
 
+// One-way: the selected tab drives the seat the HUD shows.
 if (selectedSeatPlayerId) {
   watch(selectedTab, (tab) => {
-    if (tab && selectedSeatPlayerId.value !== tab) {
-      selectedSeatPlayerId.value = tab
-    }
+    if (tab) selectedSeatPlayerId.value = tab
   }, { immediate: true })
-
-  watch(selectedSeatPlayerId, (seat) => {
-    if (seat && seat !== selectedTab.value) {
-      manualSelectionAtStep = props.game.scenarioSteps
-      selectedTab.value = seat
-      resetSwitchStack(seat, props.playerId)
-    }
-  })
 }
 
 watch(

@@ -1769,7 +1769,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
       const { html, teleportHtml } = await mountAndRender(midTestGame, PLAYER_1)
       assert.ok(
-        teleportHtml.includes('skill-test-minimized-pill--paused'),
+        teleportHtml.includes('minimized-pill--muted'),
         'SkillTestFocusModal should collapse into paused status pill during nested triggered action',
       )
       assert.ok(

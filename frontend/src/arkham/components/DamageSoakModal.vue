@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
@@ -187,12 +188,14 @@ function pick(index: number) {
 
 <template>
   <Teleport to="body">
-    <div v-if="visible && minimized" class="damage-soak-minimized" data-game-actionable="true">
-      <span>{{ modalHeading }}</span>
-      <button type="button" class="restore-btn" @click="minimized = false">
-        {{ t('hud.damage.expand') }}
-      </button>
-    </div>
+    <MinimizedPill
+      v-if="visible && minimized"
+      :title="modalHeading"
+      :expand-label="t('hud.damage.expand')"
+      tone="danger"
+      :z-index="965"
+      @expand="minimized = false"
+    />
 
     <div v-else-if="visible && damageSummary" class="damage-soak-backdrop">
     <div class="damage-soak-modal" data-game-actionable="true">
@@ -308,36 +311,6 @@ function pick(index: number) {
 </template>
 
 <style scoped>
-.damage-soak-minimized {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 965;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border-radius: 20px;
-  border: 1px solid rgba(235, 110, 96, 0.8);
-  background: rgba(52, 16, 18, 0.94);
-  color: #ffe9e2;
-  font-size: 0.82rem;
-  font-weight: 700;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-}
-
-.restore-btn {
-  padding: 3px 10px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 200, 180, 0.65);
-  background: rgba(120, 32, 32, 0.9);
-  color: #fff;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .damage-soak-backdrop {
   position: fixed;
   inset: 0;
@@ -360,10 +333,10 @@ function pick(index: number) {
   gap: 12px;
   padding: 18px 22px;
   border-radius: 10px;
-  border: 2px solid var(--gothic-brass-strong, rgba(214, 184, 122, 0.86));
+  border: 2px solid var(--gothic-brass-strong);
   background: radial-gradient(circle at 50% 18%, rgba(86, 20, 24, 0.96), rgba(16, 10, 15, 0.98));
   color: #f8eedc;
-  box-shadow: var(--gothic-frame-shadow, 0 20px 50px rgba(0, 0, 0, 0.82));
+  box-shadow: var(--gothic-frame-shadow);
 }
 
 .soak-header {
@@ -398,10 +371,10 @@ function pick(index: number) {
 
 .soak-title {
   margin: 0;
-  font-family: var(--gothic-serif, Georgia, serif);
+  font-family: var(--gothic-serif);
   font-size: 1.18rem;
   font-weight: 800;
-  color: var(--gothic-gold-bright, #fff2cc);
+  color: var(--gothic-gold-bright);
 }
 
 .soak-totals {

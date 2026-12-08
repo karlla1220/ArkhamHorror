@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { findAgendaActAdvance } from '@/arkham/interpreter'
@@ -101,18 +102,15 @@ function confirmAdvance() {
   <Teleport to="body">
     <template v-if="visible && advance">
       <!-- Minimized pill for peeking at the board -->
-      <div
+      <MinimizedPill
         v-if="minimized"
-        class="aas-minimized-pill"
-        :class="`aas-minimized-pill--${advance.kind}`"
-        data-game-actionable="true"
-      >
-        <span class="aas-minimized-pill__badge">{{ headerLabel }} {{ advance.stepLabel }}</span>
-        <span class="aas-minimized-pill__title">{{ cardDisplayTitle }}</span>
-        <button type="button" class="aas-minimized-pill__btn" @click="minimized = false">
-          {{ t('hud.advanceSpotlight.restore') }}
-        </button>
-      </div>
+        :badge="`${headerLabel} ${advance.stepLabel}`"
+        :title="cardDisplayTitle"
+        :expand-label="t('hud.advanceSpotlight.restore')"
+        :tone="advance.kind"
+        :z-index="975"
+        @expand="minimized = false"
+      />
 
       <!-- Full dramatic landscape spotlight -->
       <div
@@ -187,53 +185,6 @@ function confirmAdvance() {
 </template>
 
 <style scoped>
-.aas-minimized-pill {
-  position: fixed;
-  top: 74px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 975;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(16, 20, 28, 0.96);
-  border: 1px solid rgba(243, 217, 153, 0.78);
-  color: #f8efd8;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
-}
-
-.aas-minimized-pill--agenda {
-  border-color: rgba(226, 108, 96, 0.85);
-}
-
-.aas-minimized-pill--act {
-  border-color: rgba(96, 214, 166, 0.85);
-}
-
-.aas-minimized-pill__badge {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #ffe28a;
-}
-
-.aas-minimized-pill__title {
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.aas-minimized-pill__btn {
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(243, 217, 153, 0.75);
-  background: linear-gradient(180deg, #544224, #322614);
-  color: #fff3cc;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .aas-backdrop {
   position: fixed;
   inset: 0;

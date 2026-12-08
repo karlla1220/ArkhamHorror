@@ -5,8 +5,8 @@ import { ghostCardCode } from '@/arkham/ghostAbility'
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue'
 import { MessageType, Message } from '@/arkham/types/Message';
 import { formatContent } from '@/arkham/helpers';
-import { handleEmbeddedI18n, parseInput } from '@/arkham/i18n';
-import { costSkill, formatCost } from '@/arkham/cost';
+import { handleEmbeddedI18n } from '@/arkham/i18n';
+import { connectionImage, costSkill, formatCost, labelSkill } from '@/arkham/cost';
 import { useI18n } from 'vue-i18n';
 import type { Game } from '@/arkham/types/Game';
 
@@ -20,10 +20,6 @@ const emit = defineEmits<{
 }>()
 
 const choose = (idx: number) => emit('choose', idx)
-const connectionImage = (connection: string) => {
-  const filename = connection === 'Equals' ? 'slash' : connection.toLowerCase()
-  return `/img/arkham/connections/${filename}.svg`
-}
 
 const { t } = useI18n()
 const label = function(body: string) {
@@ -38,8 +34,8 @@ const skillCostClass = (cost: Parameters<typeof formatCost>[0]) => {
 }
 
 const skillLabelClass = (body: string) => {
-  const match = parseInput(body).key.match(/(?:^|\.)test(Willpower|Intellect|Combat|Agility)$/)
-  return match ? ['skill-cost', `skill-cost-${match[1].toLowerCase()}`] : []
+  const skill = labelSkill(body)
+  return skill ? ['skill-cost', `skill-cost-${skill}`] : []
 }
 
 const drownedCityTaskCards: Record<string, string> = {
