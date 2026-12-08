@@ -39,6 +39,8 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const switchInvestigator = inject<((i: string) => void)>('switchInvestigator')
 const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const hasChoices = (iid: string) => ArkhamGame.choices(props.game, iid).length > 0
+const hasPendingQuestion = (investigator: Investigator) =>
+  investigator.playerId in (props.game.question ?? {}) && hasChoices(investigator.playerId)
 const isWaiting = (investigator: Investigator) => props.playerOrder.length > 1 && investigator.playerId in props.game.question
 const investigators = computed(() => 
   props.playerOrder.filter(iid => !props.game.investigators[iid]?.eliminated).map(iid => props.players[iid])
@@ -540,6 +542,7 @@ watch(
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
         <span v-else>{{ getInvestigatorName(investigator.name.title) }}</span>
+        <i v-if="hasPendingQuestion(investigator)" class="tab-turn-dot" aria-hidden="true"></i>
         <button
           v-if="solo"
           v-tooltip="instructions(investigator)"
@@ -560,6 +563,7 @@ watch(
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
+        <i v-if="hasPendingQuestion(investigator)" class="tab-turn-dot" aria-hidden="true"></i>
         <span class="tab-eliminated-badge">
           {{
             investigator.resigned
@@ -633,14 +637,17 @@ watch(
 
 ul.tabs__header {
   flex: 1;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
   list-style: none;
   padding: 0;
   margin: 0;
   user-select: none;
-  padding-left: 5px;
-  padding-top: 5px;
-  font-size: min(16px, 2vw);
+  padding-left: 8px;
+  padding-top: 8px;
+  font-size: clamp(12px, 1.35vw, 15px);
   @media (max-width: 800px) and (orientation: portrait) {
     font-size: min(16px, 3vw);
   }
@@ -648,7 +655,9 @@ ul.tabs__header {
 
 ul.tabs__header > li {
   margin: 0;
-  margin-right: 3px;
+  margin-right: 4px;
+  min-width: 0;
+  max-width: 100%;
   cursor: pointer;
   color: white;
   opacity: 0.5;
@@ -660,7 +669,19 @@ ul.tabs__header > li {
     display: block;
     width: fit-content;
     padding: 5px 10px;
+    white-space: nowrap;
   }
+}
+
+.tab-turn-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #67e89d;
+  box-shadow: 0 0 6px #67e89d;
+  flex-shrink: 0;
 }
 
 ul.tabs__header > li.tab--selected {
@@ -722,17 +743,19 @@ ul.tabs__header > li.tab--has-actions {
 
 
 .tab--lead-player {
+  padding-left: 10px;
   &:after {
     position: absolute;
     content: "";
-    inset: 0;
-    top: -5px;
-    margin-inline: auto;
-    transform: translateY(-100%);
-    width: 25px;
-    height: 25px;
+    top: -8px;
+    left: -6px;
+    width: 20px;
+    height: 20px;
     background-image: v-bind(lead);
     background-size: contain;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 2;
   }
 }
 

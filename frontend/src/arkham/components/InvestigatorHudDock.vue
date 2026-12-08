@@ -67,7 +67,6 @@ const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
 const showOtherPlayersHands = inject<Ref<boolean>>('showOtherPlayersHands', ref(false))
-const switchInvestigator = inject<((playerId: string) => void) | null>('switchInvestigator', null)
 const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const pendingDraws = usePendingDraws(() => props.game, () => props.playerId)
 const ENCOUNTER_BACK = imgsrc('backs/back_encounter.jpg')
@@ -121,22 +120,6 @@ const isControllingViewed = computed(
 const choices = computed<readonly Message[]>(() =>
   ArkhamGame.choices(props.game, props.playerId),
 )
-
-function selectSeat(inv: Investigator) {
-  if (selectedSeatPlayerId) {
-    selectedSeatPlayerId.value = inv.playerId
-  }
-  if (solo?.value && switchInvestigator && inv.playerId !== props.playerId) {
-    switchInvestigator(inv.playerId)
-  }
-}
-
-function seatHasPendingQuestion(inv: Investigator): boolean {
-  return (
-    inv.playerId in (props.game.question ?? {}) &&
-    ArkhamGame.choices(props.game, inv.playerId).length > 0
-  )
-}
 
 function investigatorClassOf(inv: Investigator): string {
   return ['c03006', 'c90087'].includes(inv.cardCode) && inv.meta !== 'Neutral'
@@ -1265,42 +1248,6 @@ onBeforeUnmount(() => {
     ]"
     :aria-label="t('hud.investigatorHud.ariaLabel')"
   >
-    <!-- Multi-seat quick switcher strip -->
-    <div v-if="allInvestigators.length > 1" class="hud-seats">
-      <button
-        v-for="seat in allInvestigators"
-        :key="seat.id"
-        type="button"
-        class="hud-seat-pill"
-        :class="[
-          `hud-seat-pill--${investigatorClassOf(seat).toLowerCase()}`,
-          {
-            'hud-seat-pill--selected': seat.id === investigator.id,
-            'hud-seat-pill--active': seat.id === game.activeInvestigatorId,
-            'hud-seat-pill--waiting': seatHasPendingQuestion(seat),
-            'hud-seat-pill--eliminated': seat.eliminated,
-          },
-        ]"
-        :title="localizedInvestigatorName(seat.name.title)"
-        @click="selectSeat(seat)"
-      >
-        <img
-          :src="portraitImage(seat.cardCode, seat.endedTurn ? 'b' : '')"
-          alt=""
-          class="hud-seat-pill__img"
-          draggable="false"
-        />
-        <span class="hud-seat-pill__name">
-          {{ localizedInvestigatorName(seat.name.title).split(' ')[0] }}
-        </span>
-        <span v-if="eliminationLabel(seat)" class="hud-seat-pill__elim">
-          {{ eliminationLabel(seat) }}
-        </span>
-        <span v-else-if="seat.id === game.leadInvestigatorId" class="hud-seat-pill__lead" title="Lead">★</span>
-        <span v-if="seatHasPendingQuestion(seat)" class="hud-seat-pill__dot" />
-      </button>
-    </div>
-
     <!-- Investigator Identity Card -->
     <div
       class="hud-identity"
@@ -2294,85 +2241,6 @@ onBeforeUnmount(() => {
 
 .hud--attack-target {
   box-shadow: inset 0 0 18px rgba(220, 48, 48, 0.45);
-}
-
-.hud-seats {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.hud-seat-pill {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.25);
-  background: rgba(24, 30, 42, 0.82);
-  color: #d4cab4;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.hud-seat-pill--selected {
-  border-color: #f3d999;
-  background: rgba(54, 46, 28, 0.92);
-  color: #fff4d6;
-}
-
-.hud-seat-pill--active {
-  box-shadow: 0 0 0 1px rgba(243, 217, 153, 0.45);
-}
-
-.hud-seat-pill--eliminated {
-  opacity: 0.65;
-  border-color: rgba(212, 72, 66, 0.5);
-}
-
-.hud-seat-pill__elim {
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgba(180, 40, 36, 0.85);
-  color: #ffe3df;
-  font-size: 0.58rem;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.hud-seat-pill__img {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.hud-seat-pill__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-seat-pill__lead {
-  color: #f3d999;
-  font-size: 0.68rem;
-  flex-shrink: 0;
-}
-
-.hud-seat-pill__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #67e89d;
-  box-shadow: 0 0 6px #67e89d;
-  flex-shrink: 0;
-  margin-left: auto;
 }
 
 .hud-identity {
