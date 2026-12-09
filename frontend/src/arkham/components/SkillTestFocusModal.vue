@@ -146,6 +146,16 @@ const isSupportingOther = computed(() => {
   return Boolean(activeInv && activeInv.id !== props.skillTest.investigator)
 })
 
+// A seat whose investigator is out (defeated or resigned) and has nothing to do in
+// this test only watches it: a status pill, not a support screen it cannot use.
+const watchingOnly = computed(() => {
+  const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
+  return Boolean(mine && mine.id !== props.skillTest.investigator && (mine.defeated || mine.resigned) && choices.value.length === 0)
+})
+// Still free to open it and look.
+const watchExpanded = ref(false)
+watch(() => props.skillTest.id, () => { watchExpanded.value = false })
+
 const testTitle = computed(() => {
   if (isSupportingOther.value) {
     return t('hud.skillTest.supportTitle')
@@ -241,8 +251,23 @@ const hasStorySpotlight = computed(() =>
       findAgendaActAdvance(props.game, props.playerId),
   ),
 )
+// Once a resolved test has handed over to damage/horror assignment, coming back
+// to it for the moment before it ends is only a flash. Stay away unless this seat
+// still has something to choose in it (an "after the test" reaction).
+const assignedAfterResultFor = ref<string | null>(null)
+watch(
+  () => [hub.value.activeFocusSurface, props.skillTest.id, props.skillTest.result] as const,
+  ([surface, id, result]) => {
+    if (surface === 'damageAssignment' && result) assignedAfterResultFor.value = id
+  },
+)
+const flashAfterAssignment = computed(
+  () => assignedAfterResultFor.value === props.skillTest.id && choices.value.length === 0,
+)
+
 const modalVisible = computed(
   () =>
+    !flashAfterAssignment.value &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
     hub.value.activeFocusSurface !== 'damageAssignment' &&
@@ -673,15 +698,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     <template v-if="modalVisible">
       <!-- Minimized floating pill so user can peek at the board, or paused status pill during a nested triggered action -->
       <MinimizedPill
-        v-if="minimized || yieldedToNestedAction"
+        v-if="minimized || yieldedToNestedAction || (watchingOnly && !watchExpanded)"
         :title="
           yieldedToNestedAction
             ? t('hud.skillTest.pausedForAction', { title: testTitle })
-            : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
+            : watchingOnly
+              ? `${testedInvestigatorName} · ${causeChip} ${cause.name} (${skillValue} vs ${skillTest.modifiedDifficulty})`
+              : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
         "
         :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
         :tone="yieldedToNestedAction ? 'muted' : 'default'"
-        @expand="minimized = false"
+        @expand="minimized = false; watchExpanded = true"
       />
 
       <div v-else class="skill-test-focus-wrapper" :class="{ 'st-intro-pending': introState.pending.value }">
