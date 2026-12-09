@@ -178,3 +178,6 @@ threw) and the answer in its `walk.log`. `--view` copies one example per new
 signature to `harness/corpus/view/`; open any game with `?hudCorpus` to page
 through them on a real board. Spec states are synthetic games that never
 started a scenario, so they check decoding and routing, not layout.
+
+Keys the backend sends that no frontend decoder reads (and declared keys never
+sent), over the same corpus dirs: `node harness/scripts/decoder-field-audit.mjs /tmp/corpus/walks/* > audit.md`
