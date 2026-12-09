@@ -14,7 +14,6 @@
     "drawCard": "카드 뽑기",
     "takeResource": "자원 획득",
     "basicFight": "기본 전투",
-    "basicEvade": "기본 회피",
     "basicFightTarget": "기본 전투 — {name}",
     "basicEvade": "기본 회피",
     "basicEvadeTarget": "기본 회피 — {name}",
@@ -26,6 +25,7 @@
   },
   "picker": {
     "basicFight": "기본 공격",
+    "basicEvade": "기본 회피",
     "discardThis": "이 카드 버리기",
     "attackChecking": "이 적을 칠 수 있는지 확인하는 중",
     "attackUnknown": "추가 선택 뒤 이 적을 공격합니다",
