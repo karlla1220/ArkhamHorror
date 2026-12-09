@@ -227,6 +227,11 @@ onUnmounted(() => {
 
 const CARD_SELECTOR = '.card,[data-image-id],[data-target],[data-image]'
 const OVERLAY_BLOCKER_SELECTOR = '.draggable,.intro-text,.choice-modal-wrapper,.no-card-overlay'
+// A focus screen over the board (a skill test, a choice, a reveal, an action list). While
+// one is up, only its own cards preview: a board card glimpsed around it (a location
+// under the skill test) would put its big preview over what is being chosen.
+const FOCUS_SCREEN_SELECTOR =
+  '[role="dialog"],[aria-modal="true"],.skill-test-focus-wrapper,.damage-soak-backdrop,.action-picker-backdrop'
 let hoverTimer: number | null = null
 let pressTimer: number | null = null
 let canDisablePress = false
@@ -249,7 +254,10 @@ const endDragIfIdle = (e: MouseEvent) => {
 const targetFromEvent = (e: Event): HTMLElement | null => {
   const raw = e.target as HTMLElement | null
   const closest = raw ? (raw.closest(CARD_SELECTOR) as HTMLElement | null) : null
-  if (closest) return closest
+  const focusOpen = document.querySelector(FOCUS_SCREEN_SELECTOR) !== null
+  if (closest) return !focusOpen || closest.closest(FOCUS_SCREEN_SELECTOR) ? closest : null
+  // Nor the geometry fallback below, which finds board cards under a screen's backdrop.
+  if (focusOpen) return null
 
   // Do not fall through to the geometry fallback when a modal/story entry is
   // over the board. Otherwise hovering resolution text can still find cards
