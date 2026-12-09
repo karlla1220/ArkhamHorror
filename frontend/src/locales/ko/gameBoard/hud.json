@@ -373,8 +373,10 @@
       "triggersForcedAbility": "강제 효과",
       "triggersAbility": "능력 발동",
       "triggersHauntedAbility": "출몰 효과",
+      "drawsCard": "카드 뽑기",
       "drawsTreachery": "음모 카드"
     },
+    "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
     "waiting": "대기 {count}"
   },
   "advanceSpotlight": {
