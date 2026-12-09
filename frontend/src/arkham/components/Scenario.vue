@@ -151,6 +151,7 @@ const actionHub = provideActionHub(() => props.game, () => props.playerId, board
 const focusKind = computed<'move' | 'fight' | null>(() => {
   const category = boardHighlight.activeCategory.value
   if (category === 'move' || category === 'fight') return category
+  if (category === 'evade') return 'fight' // enemies are the choices, lit the same way
   return actionHub.activePickerEnemyId.value ? 'fight' : null
 })
 

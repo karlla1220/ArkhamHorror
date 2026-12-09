@@ -59,7 +59,9 @@ export function questionChoices(q: Json): Json[] | null {
 
 export function fightTargetOf(choice: Json): string | null {
   if (!isObject(choice)) return null
-  if ((choice.tag === 'FightLabel' || choice.tag === 'FightLabelWithSkill') && typeof choice.enemyId === 'string') {
+  // The enemy a target question offers: to fight, or (the same flow for evade) to evade.
+  const ENEMY_TARGETS = ['FightLabel', 'FightLabelWithSkill', 'EvadeLabel', 'EvadeLabelWithSkill']
+  if (typeof choice.tag === 'string' && ENEMY_TARGETS.includes(choice.tag) && typeof choice.enemyId === 'string') {
     return choice.enemyId
   }
   return null

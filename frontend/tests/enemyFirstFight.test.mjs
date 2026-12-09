@@ -23,6 +23,9 @@ test('enemy-first fight reads target questions the way the engine asks them', as
   const mode = { tag: 'ChooseOne', choices: [{ tag: 'Label', label: '$cookiesCustom32.a', messages: [] }, { tag: 'Label', label: '$cookiesCustom32.b', messages: [] }] }
   assert.deepEqual(questionChoices(mode).map(fightTargetOf), [null, null])
 
+  // Evading goes the same way: the evade target question names the enemy too.
+  assert.equal(fightTargetOf({ tag: 'EvadeLabel', enemyId: 'e3', messages: [] }), 'e3')
+
   // Something that is not a question at all.
   assert.equal(questionChoices(null), null)
   assert.equal(questionChoices({ tag: 'ChooseAmounts' }), null)
