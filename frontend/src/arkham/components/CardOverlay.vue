@@ -297,7 +297,15 @@ const clippedAt = (el: HTMLElement, x: number, y: number): boolean => {
   return false
 }
 
+// The card a panel was just opened from: still under the pointer, but showing its
+// overlay again would cover that panel. Held until the pointer moves to another card.
+let heldElement: HTMLElement | null = null
+let lastQueued: HTMLElement | null = null
+
 const queueHover = (el: HTMLElement) => {
+  if (el === heldElement) return
+  heldElement = null
+  lastQueued = el
   hoverTimer = clearTimer(hoverTimer)
   const delay = el.dataset.delay ? parseInt(el.dataset.delay, 10) : 0
   // Probe before the overlay opens rather than after, so a card whose art is
@@ -399,6 +407,11 @@ const clearOverlay = () => {
   hoveredElement.value = null
 }
 
+const clearAndHold = () => {
+  heldElement = hoveredElement.value ?? lastQueued
+  clearOverlay()
+}
+
 const onDragStart = () => {
   dragActive = true
   clearOverlay()
@@ -425,7 +438,7 @@ onMounted(() => {
   document.addEventListener('dragstart', onDragStart)
   document.addEventListener('dragend', onDragEnd)
   document.addEventListener('drop', onDragEnd)
-  document.addEventListener('arkham:clear-card-overlay', clearOverlay)
+  document.addEventListener('arkham:clear-card-overlay', clearAndHold)
   // only block context menu inside the overlay, not globally
   cardOverlay.value?.addEventListener('contextmenu', onOverlayContextMenu)
 })
@@ -438,7 +451,7 @@ onUnmounted(() => {
   document.removeEventListener('dragstart', onDragStart)
   document.removeEventListener('dragend', onDragEnd)
   document.removeEventListener('drop', onDragEnd)
-  document.removeEventListener('arkham:clear-card-overlay', clearOverlay)
+  document.removeEventListener('arkham:clear-card-overlay', clearAndHold)
   cardOverlay.value?.removeEventListener('contextmenu', onOverlayContextMenu)
   clearOverlay()
 })
