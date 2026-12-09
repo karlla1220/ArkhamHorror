@@ -151,7 +151,7 @@ const isTreacheryCard = computed(
   <!-- Minimized floating pill so the player can inspect the board before continuing -->
   <MinimizedPill
     v-if="minimized"
-    :title="`${title} — ${cardTitle}`"
+    :title="`${eyebrow} — ${cardTitle}`"
     :expand-label="t('hud.revealModal.restore')"
     z-index="var(--z-index-1000)"
     @expand="minimized = false"
