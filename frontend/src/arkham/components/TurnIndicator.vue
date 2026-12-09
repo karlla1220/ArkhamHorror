@@ -92,6 +92,9 @@ const peer = computed(() => {
 const watchedRow = (row: { ids: string[] }) => !!peer.value?.entityId && row.ids.includes(peer.value.entityId)
 
 const collapsed = ref(false)
+watch(() => (peer.value && !collapsed.value ? waitingOn.value?.playerId ?? null : null), (id) => {
+  if (sharedFocus) sharedFocus.mirrored.value = id
+}, { immediate: true })
 // A new wait opens the copy again.
 watch(() => waitingOn.value?.playerId ?? null, () => {
   collapsed.value = false
