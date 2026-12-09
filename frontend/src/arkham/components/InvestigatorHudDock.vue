@@ -552,7 +552,9 @@ function assetTile(
   slot: { label: string; icon: string | null; isDoubleIcon: boolean },
   extra: Partial<HudTile>,
 ): HudTile {
-  const name = nameOf(asset.cardCode)
+  // Physical Training and Physical Training (2) side by side would otherwise read the same.
+  const xp = dbCards.getDbCard(asset.cardCode.replace(/^c/, ''))?.xp
+  const name = xp ? `${nameOf(asset.cardCode)} (${xp})` : nameOf(asset.cardCode)
   const { Damage: _damage, Horror: _horror, ...tokens } = asset.tokens ?? {}
   const pile = (key: string, label: string, cards: Card[] | null | undefined): HudPile => ({
     key,
@@ -561,6 +563,7 @@ function assetTile(
     title: `${name} — ${key === 'under' ? t('gameUi.cardsUnderneath') : label}`,
   })
   return tile(asset, slot.label, {
+    name,
     tagIcon: slot.icon,
     tagIconWide: slot.isDoubleIcon,
     title: slot.label ? `${name} (${slot.label})` : name,
