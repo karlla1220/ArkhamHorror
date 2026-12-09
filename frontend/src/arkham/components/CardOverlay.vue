@@ -30,6 +30,7 @@ import {
   type WireModifier,
 } from '@/arkham/modifierDisplay'
 import { useDbCardStore, ArkhamDBCard } from '@/stores/dbCards'
+import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 
 /* =============================================================================
  * Constants, basic helpers, and caches
@@ -536,6 +537,23 @@ const card = computed<string | null>(() => {
   // whole magnifier off rather than framing a broken image. See `imgBroken`.
   return src && imgBroken.has(src) ? null : src
 })
+/* What this seat is looking at, for the others at the table (useSharedFocus): the card
+ * this overlay shows, and the entity it belongs to. A Hidden card in hand is its holder's
+ * secret, so it is not passed on. */
+const sharedFocus = useSharedFocus()
+function focusEntityId(el: HTMLElement): string | null {
+  const holder = el.closest<HTMLElement>('[data-entity-id], [data-enemy-id], [data-engaged-enemy-id], .card-container[data-index]')
+  return holder?.dataset.entityId ?? holder?.dataset.enemyId ?? holder?.dataset.engagedEnemyId ?? holder?.dataset.index ?? el.dataset.id ?? null
+}
+watch(card, (image) => {
+  if (!sharedFocus) return
+  const el = hoveredElement.value
+  if (!image || !el) return sharedFocus.report(null)
+  const code = overlayCardCode.value
+  const hiddenInHand = !!el.closest('.card-container') && !!code && /\bHidden\./.test(store.getDbCard(code)?.real_text ?? '')
+  sharedFocus.report(hiddenInHand ? null : { image, entityId: focusEntityId(el) })
+})
+
 const overlayCardCode = computed<string | null>(() => {
   void hoveredVersion.value
   const el = hoveredElement.value

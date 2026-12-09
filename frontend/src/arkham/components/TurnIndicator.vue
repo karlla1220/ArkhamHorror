@@ -16,6 +16,7 @@ import { agendaActChoice, sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 
 const props = defineProps<{ game: Game; playerId: string }>()
 const { t } = useI18n()
@@ -80,6 +81,16 @@ const mirror = computed(() => {
   return seatMirrorRows(props.game, seat.playerId, t, dbCards)
 })
 
+/* The card the chooser is looking at (shared focus), in one fixed place beside the copy
+ * so it does not jump as they move between options; the row it belongs to is marked.
+ * My own hover opens the ordinary overlay, and this one steps back meanwhile. */
+const sharedFocus = useSharedFocus()
+const peer = computed(() => {
+  const seat = waitingOn.value
+  return seat && mirror.value.length > 0 ? sharedFocus?.peers.value[seat.playerId] ?? null : null
+})
+const watchedRow = (row: { ids: string[] }) => !!peer.value?.entityId && row.ids.includes(peer.value.entityId)
+
 const collapsed = ref(false)
 // A new wait opens the copy again.
 watch(() => waitingOn.value?.playerId ?? null, () => {
@@ -88,7 +99,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
 </script>
 
 <template>
-  <div v-if="multi && subject" class="turn-indicator" :class="{ 'turn-indicator--waiting': waitingOn, 'turn-indicator--mine': mine }" role="status">
+  <div v-if="multi && subject" class="turn-indicator" :class="{ 'turn-indicator--waiting': waitingOn, 'turn-indicator--mine': mine, 'turn-indicator--mirror': mirror.length > 0 && !collapsed }" role="status">
     <div class="turn-indicator__face">
       <span v-if="waitingOn" class="turn-indicator__ring" aria-hidden="true" />
       <img :src="portraitImage(subject.cardCode)" alt="" class="turn-indicator__portrait" />
@@ -105,13 +116,25 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
         >{{ collapsed ? t('hud.turn.expand') : t('hud.turn.collapse') }}</button>
       </div>
       <div v-if="mirror.length > 0 && !collapsed" class="turn-indicator__mirror">
-        <div v-for="row in mirror.slice(0, MIRROR_ROWS)" :key="row.key" class="turn-indicator__row">
-          <img v-if="row.image" :src="row.image" alt="" />
-          <span v-html="row.title" />
+        <div
+          v-for="row in mirror.slice(0, MIRROR_ROWS)"
+          :key="row.key"
+          class="turn-indicator__row"
+          :class="{ 'turn-indicator__row--watched': watchedRow(row) }"
+          :data-image-id="row.art"
+          data-card-overlay-above="true"
+        >
+          <span class="turn-indicator__art" :style="row.image ? { backgroundImage: `url(${row.image})` } : undefined" aria-hidden="true" />
+          <span class="turn-indicator__title" v-html="row.title" />
+          <span v-if="watchedRow(row)" class="turn-indicator__eye" aria-hidden="true">👁</span>
         </div>
         <div v-if="mirror.length > MIRROR_ROWS" class="turn-indicator__more">{{ t('hud.turn.more', { count: mirror.length - MIRROR_ROWS }) }}</div>
         <div class="turn-indicator__note">{{ t('hud.turn.mirrorNote', { name }) }}</div>
       </div>
+    </div>
+    <div v-if="peer && !collapsed" class="turn-indicator__peer" :class="{ 'turn-indicator__peer--under': sharedFocus?.local.value }">
+      <span class="turn-indicator__caption">{{ t('hud.turn.peerLooking', { name }) }}</span>
+      <img :src="peer.image" alt="" />
     </div>
   </div>
 </template>
@@ -126,7 +149,12 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   align-items: flex-start;
   gap: 10px;
   pointer-events: none;
-  max-width: min(360px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+}
+/* A fixed width while the copy is open, so the chooser's card beside it holds still. */
+.turn-indicator--mirror .turn-indicator__body {
+  width: 284px;
+  box-sizing: border-box;
 }
 .turn-indicator__face {
   position: relative;
@@ -198,13 +226,13 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   content: '···';
   display: inline-block;
   width: 1.1em;
+  /* Revealed by clipping, never by width: the panel keeps its size. */
   animation: turn-indicator-dots 1.2s steps(3, end) infinite;
-  overflow: hidden;
   vertical-align: bottom;
 }
 @keyframes turn-indicator-dots {
-  from { width: 0; }
-  to { width: 1.1em; }
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
 }
 .turn-indicator__toggle {
   all: unset;
@@ -221,23 +249,71 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   max-height: 260px;
   overflow-y: auto;
 }
+/* Shaped like the HUD's asset tiles: an art band fading out under the name. */
 .turn-indicator__row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
+  height: 42px;
   border-radius: 6px;
-  border: 1px solid #3b465a;
-  background: #1a212d;
-  font-size: 0.74rem;
-  opacity: 0.75;
-}
-.turn-indicator__row img {
-  width: 24px;
-  height: 32px;
-  border-radius: 3px;
-  object-fit: cover;
+  border: 1.5px solid #3a4355;
+  background: #1b2230;
+  overflow: hidden;
+  font-size: 0.76rem;
   flex: none;
+}
+.turn-indicator__art {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 96px;
+  background-size: cover;
+  background-position: 50% 22%;
+  -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent);
+  mask-image: linear-gradient(90deg, #000 45%, transparent);
+  opacity: 0.85;
+}
+.turn-indicator__title {
+  position: relative;
+  padding: 0 28px 0 56px;
+  font-weight: 700;
+  text-shadow: 0 1px 3px #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn-indicator__row--watched {
+  border-color: #7fb4ff;
+  box-shadow: 0 0 0 1px rgba(127, 180, 255, 0.55), 0 0 12px rgba(127, 180, 255, 0.35);
+}
+.turn-indicator__eye {
+  position: absolute;
+  right: 7px;
+  font-size: 0.8rem;
+}
+.turn-indicator__peer {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  transition: opacity 0.15s;
+}
+.turn-indicator__peer--under { opacity: 0.35; }
+.turn-indicator__caption {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #cfe2ff;
+  background: rgba(18, 24, 34, 0.92);
+  border: 1px solid #7fb4ff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+.turn-indicator__peer img {
+  width: 200px;
+  border-radius: 10px;
+  border: 2px solid #7fb4ff;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8);
 }
 .turn-indicator__more,
 .turn-indicator__note {
