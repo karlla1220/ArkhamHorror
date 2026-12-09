@@ -45,6 +45,22 @@ const SETTLE_MS = 350
 // (An enemy engaging is the enemy's doing, so log.engages is not one of them. A
 // treachery drawn is otherwise seen only by the investigator who drew it.)
 const ANNOUNCED_MECHANICS = new Set(['log.evades', 'log.gainsResources', 'log.resigns', 'log.drawsTreachery'])
+/* A mechanic logged during a test, or just as it ends, is that test's result
+ * ("evaded the Ghoul"). The test already showed it, so it is not announced again. */
+const RESULT_MS = 1500
+let lastTestEnd: { investigator: string; at: number } | null = null
+// sync: the same update that ends the test brings its result line.
+watch(
+  () => props.game.skillTest?.investigator ?? null,
+  (_now, before) => {
+    if (before) lastTestEnd = { investigator: before, at: Date.now() }
+  },
+  { flush: 'sync' },
+)
+function fromTest(actorId: string): boolean {
+  if (props.game.skillTest?.investigator === actorId) return true
+  return lastTestEnd?.investigator === actorId && Date.now() - lastTestEnd.at < RESULT_MS
+}
 
 function keyOf(entry: LogEntry): string | null {
   const head = entry.body.find((p) => p.tag === 'LogI18n')
@@ -113,6 +129,7 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (!actorId) return null
   const actor = props.game.investigators[actorId]
   if (!actor || actor.playerId === viewedPlayerId()) return null
+  if (entry.kind !== 'Action' && fromTest(actorId)) return null
   const art = Object.entries(vars)
     .filter(([name]) => name !== 'investigator')
     .map(([, part]) => refOf(part))
