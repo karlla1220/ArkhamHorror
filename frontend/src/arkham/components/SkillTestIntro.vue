@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -28,15 +28,24 @@ const SLOT_WAIT_MS = 600
 
 const shown = ref<{ cause: SkillTestCause; line: string; chip: string } | null>(null)
 const causeArt = ref<HTMLElement | null>(null)
-let lastPress: { rect: DOMRect; image: string | null } | null = null
 let run = 0
 
-function onPress(event: Event) {
-  const target = event.target as Element | null
-  const el = target?.closest?.('[data-image-id], .wide-tile, .hud-tile, .hand-card, .card')
-  if (!el) return
-  const img = el.querySelector('img') ?? (el instanceof HTMLImageElement ? el : null)
-  lastPress = { rect: (img ?? el).getBoundingClientRect(), image: img?.currentSrc || img?.src || null }
+// Where the cause sits on screen: its HUD tile, the hand (a card's entity takes its card's
+// id), then the board.
+function causeRect(entityId: string | null): DOMRect | null {
+  if (!entityId) return null
+  const id = CSS.escape(entityId)
+  const el = [
+    ...document.querySelectorAll(`.hud-tile[data-entity-id="${id}"]`),
+    ...document.querySelectorAll(`.card-container[data-index="${id}"]`),
+    ...document.querySelectorAll(`[data-enemy-id="${id}"], [data-engaged-enemy-id="${id}"]`),
+    ...document.querySelectorAll(`img.card--locations[data-id="${id}"]`),
+    ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
+  ].find((e) => {
+    const r = e.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
+  })
+  return el ? (el.querySelector('img') ?? el).getBoundingClientRect() : null
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -108,12 +117,11 @@ async function introduce(mine: number) {
     }
     if (afterReveal) {
       from = fromCentre()
-    } else if (mineToStart && lastPress) {
-      from = { rect: lastPress.rect, image: lastPress.image ?? cause.image }
     } else if (mineToStart) {
-      // My own test, but other questions came between the click and it (attacks of
-      // opportunity...): I know why it is happening, so no cause card, just the flight.
-      from = fromCentre()
+      // My own test: I know why it is happening, so no cause card, just the flight from
+      // where the cause sits (the HUD, the board), or from the middle when it is not on screen.
+      const rect = causeRect(cause.entityId)
+      from = rect ? { rect, image: cause.image } : fromCentre()
     } else if (cause.image) {
       shown.value = { cause, ...describe(cause) }
       await wait(CAUSE_MS)
@@ -122,7 +130,6 @@ async function introduce(mine: number) {
       shown.value = null
       from = art ? { rect: art, image: cause.image } : null
     }
-    lastPress = null
     if (!from?.image) return
     const slot = await landingSlot()
     if (!slot || mine !== run) return
@@ -135,16 +142,6 @@ async function introduce(mine: number) {
   }
 }
 
-// A press opened the test only if the update it brought is the one with the test: one
-// that came back without a test (an attack of opportunity, a target to pick) means
-// other questions came between the click and it.
-watch(
-  () => props.game,
-  (game) => {
-    if (!game.skillTest) lastPress = null
-  },
-)
-
 watch(
   () => props.game.skillTest?.id ?? null,
   (id, previous) => {
@@ -156,9 +153,7 @@ watch(
 
 const sideways = computed(() => shown.value?.cause.sideways ?? false)
 
-onMounted(() => document.addEventListener('pointerdown', onPress, true))
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPress, true)
   run += 1
   intro.pending.value = false
 })

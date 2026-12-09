@@ -34,4 +34,6 @@ test('a skill test names its cause from its own source', async t => {
   assert.equal(kind({ tag: 'TreacherySource', contents: 't2' }), 'revelation')
   assert.equal(kind({ tag: 'AbilitySource', contents: [{ tag: 'AssetSource', contents: 'a1' }, 1] }, { action: 'Fight' }), 'action')
   assert.equal(skillTestCause(game, { ...base, source: { tag: 'AssetSource', contents: 'a1' } }, null).art, '01016')
+  // Found on screen by the entity it came from, through an ability wrapper too.
+  assert.equal(skillTestCause(game, { ...base, source: { tag: 'AbilitySource', contents: [{ tag: 'AssetSource', contents: 'a1' }, 1] } }, null).entityId, 'a1')
 })
