@@ -853,6 +853,13 @@ const FIXED_CARD_TITLES: Record<string, string> = {
 // "Roland Banks drew Enemy". Read the name back out and say it in the locale.
 const DREW_ENEMY = /^(.+) drew Enemy$/
 
+// The investigator an enemy draw names in its title ("Roland Banks drew Enemy").
+const revealDrawerId = computed(() => {
+  const drew = gameCard.value ? DREW_ENEMY.exec(gameCard.value.title) : null
+  if (!drew || !game.value) return null
+  return Object.values(game.value.investigators).find((i) => i.name.title === drew[1])?.id ?? null
+})
+
 const format = (str: string) => {
   const fixed = FIXED_CARD_TITLES[str]
   if (fixed) return t(fixed)
@@ -3694,6 +3701,7 @@ onUnmounted(() => {
           :title="format(gameCard.title)"
           :card="gameCard.card"
           :cardStyle="revelationCardStyle"
+          :drawerId="revealDrawerId"
           @continue="continueUI"
         />
         <div

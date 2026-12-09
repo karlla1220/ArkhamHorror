@@ -19,6 +19,8 @@ import {
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
+import { MessageType } from '@/arkham/types/Message'
+import { imgsrc } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -142,7 +144,16 @@ const visible = computed(() => {
   return false
 })
 
+// "Draw from the encounter deck": the deck has no card of its own to show, so it read
+// as an empty tile under "Choose a target". Say it plainly, with the encounter back.
+const isEncounterDeckTarget = (item: InterpretedChoice) =>
+  item.message.tag === MessageType.TARGET_LABEL && item.message.target.tag === 'EncounterDeckTarget'
+const encounterDraw = computed(
+  () => displayChoices.value.length > 0 && displayChoices.value.every(isEncounterDeckTarget),
+)
+
 const headerText = computed(() => {
+  if (encounterDraw.value) return t('hud.target.encounterDrawHeader')
   if (isMoveFocusMode.value) {
     return t('hud.target.moveHeader')
   }
@@ -160,6 +171,7 @@ const headerText = computed(() => {
 })
 
 function chipThumb(item: InterpretedChoice): string | null {
+  if (isEncounterDeckTarget(item)) return imgsrc('backs/back_encounter.jpg')
   return (
     resolveEntityThumbnailUrl(props.game, item.targetRef) ??
     resolveEntityThumbnailUrl(props.game, item.sourceRef)
@@ -179,6 +191,7 @@ function chipIsSideways(item: InterpretedChoice): boolean {
 }
 
 function chipTitle(item: InterpretedChoice): string {
+  if (isEncounterDeckTarget(item)) return t('hud.target.encounterDraw')
   if (item.targetRef?.kind === 'enemy' && (item.actionCategory === 'fight' || item.actionCategory === 'evade' || item.actionCategory === 'engage')) {
     return resolveEntityDisplayName(props.game, dbCards, item.targetRef, t)
   }

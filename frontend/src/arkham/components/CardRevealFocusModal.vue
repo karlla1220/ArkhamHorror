@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import { portraitImage } from '@/arkham/cardImages'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,6 +18,8 @@ const props = defineProps<{
   title: string
   card: Card
   cardStyle?: CSSProperties
+  /** Who drew it, when the caller can tell (an enemy draw names them in its title). */
+  drawerId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -27,6 +31,20 @@ const dbCards = useDbCardStore()
 const minimized = ref(false)
 
 const currentCardId = computed(() => cardId(props.card))
+
+// Who drew it: named by the caller, or the treachery's own drawnBy in the state.
+const drawer = computed(() => {
+  const id =
+    props.drawerId ??
+    Object.values(props.game.treacheries ?? {}).find((tr) => tr.cardId === currentCardId.value)?.drawnBy ??
+    null
+  return id ? props.game.investigators[id] ?? null : null
+})
+const drawerName = computed(() => (drawer.value ? localizedInvestigatorName(drawer.value.name.title) : ''))
+// "Revelation" alone does not say whose: put the name in front unless the title has it.
+const eyebrow = computed(() =>
+  drawerName.value && !props.title.includes(drawerName.value) ? `${drawerName.value} — ${props.title}` : props.title,
+)
 watch(currentCardId, () => {
   minimized.value = false
 })
@@ -172,7 +190,10 @@ const isTreacheryCard = computed(
       <!-- Right: Gothic Parchment Rules Panel -->
       <div class="crf-parchment">
         <header class="crf-header">
-          <div class="crf-header__eyebrow">{{ title }}</div>
+          <div class="crf-header__eyebrow">
+            <img v-if="drawer" :src="portraitImage(drawer.cardCode)" alt="" class="crf-header__portrait" />
+            <span>{{ eyebrow }}</span>
+          </div>
           <h2 class="crf-header__title">{{ cardTitle }}</h2>
           <div v-if="cardSubname" class="crf-header__subname">{{ cardSubname }}</div>
           <button
@@ -362,12 +383,25 @@ const isTreacheryCard = computed(
 }
 
 .crf-header__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #6b4e24;
   margin-bottom: 2px;
+}
+
+.crf-header__portrait {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 1.5px solid #6b4e24;
 }
 
 .crf-header__title {
