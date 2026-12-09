@@ -186,6 +186,7 @@
       "Circle": "Circle"
     },
     "causeLine": "{name} · {skills} test",
+    "feedTitle": "During this test",
     "pumpTitle": "Boost this test"
   },
   "investigatorHud": {

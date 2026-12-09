@@ -9,8 +9,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import { findAgendaActAdvance, interpretGameChoices, type SeatQuestionSummary } from '@/arkham/interpreter'
-import { formatChoiceTitle, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
+import { findAgendaActAdvance, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { portraitImage } from '@/arkham/cardImages'
 import { agendaActChoice, sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -55,21 +55,10 @@ const subject = computed(() => {
 
 const mine = computed(() => subject.value?.playerId === props.playerId)
 
-function doing(seat: SeatQuestionSummary): string {
-  if (seat.hasForced) return t('hud.turn.doing.forced')
-  if (seat.hasReaction) return t('hud.turn.doing.reaction')
-  switch (seat.windowKind) {
-    case 'damageAssignment': return t('hud.turn.doing.damage')
-    case 'skillTest': return t('hud.turn.doing.skillTest')
-    case 'action': return t('hud.turn.doing.action')
-    case 'fast': return t('hud.turn.doing.fast')
-    default: return t('hud.turn.doing.choosing')
-  }
-}
 
 const line = computed(() => {
   const seat = activeSeat.value
-  if (seat && seat.windowKind !== 'action') return doing(seat)
+  if (seat && seat.windowKind !== 'action') return seatDoing(seat, t)
   const inv = subject.value
   return inv ? t('hud.turn.actionsLeft', { count: inv.remainingActions }) : ''
 })
@@ -87,15 +76,7 @@ const mirror = computed(() => {
     sharedLeadChoice(props.game, props.playerId) === seat.playerId ||
     agendaActChoice(props.game, props.playerId)?.lead === seat.playerId
   ) return []
-  const choices = interpretGameChoices(props.game, seat.playerId).allChoices
-  // A hand (a mulligan), a deck being searched: theirs to see, not the table's.
-  const hidden = (r: (typeof choices)[number]['targetRef']) => r !== null && (r.inHand || (r.kind === 'card' && !r.inPlay))
-  if (choices.some((c) => hidden(c.sourceRef) || hidden(c.targetRef))) return []
-  return choices.map((c) => ({
-    key: c.index,
-    title: formatChoiceTitle(c, props.game, dbCards, t),
-    image: resolveEntityThumbnailUrl(props.game, c.sourceRef ?? c.targetRef),
-  }))
+  return seatMirrorRows(props.game, seat.playerId, t, dbCards)
 })
 
 const collapsed = ref(false)
