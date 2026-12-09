@@ -188,6 +188,7 @@
     "clues": "Clues",
     "damage": "Damage",
     "horror": "Horror",
+    "horrorAll": "All remaining horror",
     "mental": "Mental",
     "physical": "Physical",
     "resources": "Resources",

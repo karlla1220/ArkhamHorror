@@ -89,7 +89,10 @@ const peer = computed(() => {
   const seat = waitingOn.value
   return seat && mirror.value.length > 0 ? sharedFocus?.peers.value[seat.playerId] ?? null : null
 })
-const watchedRow = (row: { ids: string[] }) => !!peer.value?.entityId && row.ids.includes(peer.value.entityId)
+const watchedRow = (row: { ids: string[]; art: string | undefined }) => {
+  const p = peer.value
+  return !!p && ((!!p.entityId && row.ids.includes(p.entityId)) || (!!p.art && row.art === p.art))
+}
 
 const collapsed = ref(false)
 watch(() => (peer.value && !collapsed.value ? waitingOn.value?.playerId ?? null : null), (id) => {
@@ -313,7 +316,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   white-space: nowrap;
 }
 .turn-indicator__peer img {
-  width: 200px;
+  width: 168px;
   border-radius: 10px;
   border: 2px solid #7fb4ff;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8);

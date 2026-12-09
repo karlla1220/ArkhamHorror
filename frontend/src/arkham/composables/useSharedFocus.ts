@@ -9,6 +9,9 @@ export interface FocusTarget {
   image: string
   /** The board entity it belongs to, when there is one. */
   entityId: string | null
+  /** The art id the hovered element names (data-image-id / data-card-code), when it does:
+   *  a choice tile has no entity, but says which card it is. */
+  art: string | null
 }
 
 export interface FocusMessage {

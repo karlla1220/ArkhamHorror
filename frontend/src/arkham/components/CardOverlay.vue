@@ -551,7 +551,7 @@ watch(card, (image) => {
   if (!image || !el) return sharedFocus.report(null)
   const code = overlayCardCode.value
   const hiddenInHand = !!el.closest('.card-container') && !!code && /\bHidden\./.test(store.getDbCard(code)?.real_text ?? '')
-  sharedFocus.report(hiddenInHand ? null : { image, entityId: focusEntityId(el) })
+  sharedFocus.report(hiddenInHand ? null : { image, entityId: focusEntityId(el), art: el.dataset.imageId ?? el.dataset.cardCode ?? null })
 })
 
 const overlayCardCode = computed<string | null>(() => {

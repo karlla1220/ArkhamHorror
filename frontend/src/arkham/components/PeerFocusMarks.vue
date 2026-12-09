@@ -24,6 +24,9 @@ interface Mark {
 }
 
 const marks = ref<Mark[]>([])
+// The board's top-right corner, where cards not on this screen are shown: inside the board,
+// never over the log beside it.
+const corner = ref<{ top: number; right: number } | null>(null)
 
 // The same places a test's cause is looked for: its HUD tile, a hand, then the board.
 function onScreen(entityId: string | null) {
@@ -36,8 +39,12 @@ function onScreen(entityId: string | null) {
     ...document.querySelectorAll(`img.card--locations[data-id="${id}"]`),
     ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
   ].find((e) => {
+    // Seen, not merely laid out: a location zoomed out under the HUD or past the board's
+    // edge is not on this screen, and its card is shown instead.
     const r = e.getBoundingClientRect()
-    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
+    if (r.width === 0 || r.height === 0) return false
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return !!hit && (hit === e || e.contains(hit))
   })
   if (!el) return null
   const r = el.getBoundingClientRect()
@@ -60,6 +67,9 @@ function measure() {
   })
   // Only a change re-renders; most frames nothing moved.
   if (JSON.stringify(next) !== JSON.stringify(marks.value)) marks.value = next
+  const board = document.querySelector('.location-cards-container')?.getBoundingClientRect()
+  const at = board ? { top: Math.round(board.top + 12), right: Math.round(window.innerWidth - board.right + 12) } : null
+  if (JSON.stringify(at) !== JSON.stringify(corner.value)) corner.value = at
 }
 
 // Followed every frame while anyone is looking at something: the board pans and scrolls.
@@ -89,7 +99,7 @@ const cards = computed(() => marks.value.filter((m) => !m.rect && m.playerId !==
     >
       <img :src="m.portrait" alt="" class="peer-focus__badge" />
     </div>
-    <div class="peer-focus__cards">
+    <div class="peer-focus__cards" :style="corner ? { top: `${corner.top}px`, right: `${corner.right}px` } : undefined">
       <div v-for="m in cards" :key="`card-${m.playerId}`" class="peer-focus__card" :style="{ '--peer': m.color }">
         <img :src="m.image" alt="" class="peer-focus__art" />
         <span class="peer-focus__who">
