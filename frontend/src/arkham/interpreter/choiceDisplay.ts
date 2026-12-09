@@ -150,6 +150,8 @@ export function formatAbilityTooltipHtml(
   const localized = tooltip.startsWith('$')
     ? handleI18n(tooltip, t)
     : localizeEngineText(tooltip)
+  // A key with no message comes back as itself; say nothing rather than print it.
+  if (tooltip.startsWith('$') && tooltip.slice(1).startsWith(localized)) return null
   return replaceIcons(localized).replace(/_([^_]*)_/g, '<b>$1</b>')
 }
 
@@ -262,15 +264,13 @@ export function formatChoiceDescriptionHtml(
   t: TranslateFn,
   dbCards?: CardLookup | null,
 ): string | null {
-  if (choice.ability?.tooltip) {
-    return formatAbilityTooltipHtml(choice.ability.tooltip, t)
-  }
-  if (choice.message.tag === MessageType.EFFECT_ACTION_BUTTON && choice.message.tooltip) {
-    return formatAbilityTooltipHtml(choice.message.tooltip, t)
-  }
-  if (choice.message.tag === MessageType.TOOLTIP_LABEL && choice.message.tooltip) {
-    return formatAbilityTooltipHtml(choice.message.tooltip, t)
-  }
+  const tooltip =
+    choice.ability?.tooltip ??
+    (choice.message.tag === MessageType.EFFECT_ACTION_BUTTON || choice.message.tag === MessageType.TOOLTIP_LABEL
+      ? choice.message.tooltip
+      : null)
+  const tooltipHtml = formatAbilityTooltipHtml(tooltip, t)
+  if (tooltipHtml) return tooltipHtml
   if (choice.isFallback && choice.fallbackReason) {
     return choice.fallbackReason
   }
