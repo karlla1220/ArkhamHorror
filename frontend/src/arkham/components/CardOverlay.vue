@@ -227,11 +227,15 @@ onUnmounted(() => {
 
 const CARD_SELECTOR = '.card,[data-image-id],[data-target],[data-image]'
 const OVERLAY_BLOCKER_SELECTOR = '.draggable,.intro-text,.choice-modal-wrapper,.no-card-overlay'
-// A focus screen over the board (a skill test, a choice, a reveal, an action list). While
-// one is up, only its own cards preview: a board card glimpsed around it (a location
-// under the skill test) would put its big preview over what is being chosen.
+// A focus screen over the board (a skill test, a choice, a reveal, an action list). A card
+// outside it still previews -- a HUD asset during a test, say -- but never on top of the
+// screen's own panel, where it would cover what is being chosen (keepOffFocusPanel).
 const FOCUS_SCREEN_SELECTOR =
   '[role="dialog"],[aria-modal="true"],.skill-test-focus-wrapper,.damage-soak-backdrop,.action-picker-backdrop'
+// The part of each screen that holds what is being chosen. For the skill test that is its
+// parchment, not the cause card beside it -- whose own preview must not cover the numbers.
+const FOCUS_PANEL_SELECTOR =
+  '.st-parchment-pane,.gc-stage,.aas-stage,.crf-stage,.action-picker-stage,.damage-soak-modal'
 let hoverTimer: number | null = null
 let pressTimer: number | null = null
 let canDisablePress = false
@@ -254,10 +258,9 @@ const endDragIfIdle = (e: MouseEvent) => {
 const targetFromEvent = (e: Event): HTMLElement | null => {
   const raw = e.target as HTMLElement | null
   const closest = raw ? (raw.closest(CARD_SELECTOR) as HTMLElement | null) : null
-  const focusOpen = document.querySelector(FOCUS_SCREEN_SELECTOR) !== null
-  if (closest) return !focusOpen || closest.closest(FOCUS_SCREEN_SELECTOR) ? closest : null
-  // Nor the geometry fallback below, which finds board cards under a screen's backdrop.
-  if (focusOpen) return null
+  if (closest) return closest
+  // No geometry fallback while a focus screen is up: it finds board cards under its backdrop.
+  if (document.querySelector(FOCUS_SCREEN_SELECTOR)) return null
 
   // Do not fall through to the geometry fallback when a modal/story entry is
   // over the board. Otherwise hovering resolution text can still find cards
@@ -630,6 +633,11 @@ watch(card, (src) => { if (src) loadAR(src) })
  * ========================================================================== */
 
 const overlayPosition = ref<{ top: number; left: number }>({ top: 0, left: 0 })
+// The preview would land on an open focus screen's panel from either side: not shown.
+const offPanelBlocked = ref(false)
+// Shrunk to fit the free space beside the panel (a wide investigator card during a test).
+const offPanelScale = ref(1)
+const MIN_OFF_PANEL_SCALE = 0.55
 let posRAF: number | null = null
 
 const cardHeight = computed(() => (sideways.value ? OVERLAY_W : Math.round(OVERLAY_W / CARD_RATIO)))
@@ -694,13 +702,54 @@ const getPosition = (el: HTMLElement): { top: number; left: number } => {
 }
 
 watch([hoveredElement, sideways], ([el]) => {
+  offPanelBlocked.value = false
+  offPanelScale.value = 1
   if (!el) { overlayPosition.value = { top: 0, left: 0 }; return }
   if (posRAF !== null) cancelAnimationFrame(posRAF)
   posRAF = requestAnimationFrame(() => {
     overlayPosition.value = getPosition(el as HTMLElement)
-    requestAnimationFrame(() => clampToViewport(el as HTMLElement))
+    requestAnimationFrame(() => {
+      clampToViewport(el as HTMLElement)
+      keepOffFocusPanel(el as HTMLElement)
+    })
   })
 }, { flush: 'post' })
+
+/* A card outside an open focus screen's panel (a HUD asset, the test's cause card)
+   previews beside itself, unless that lands on the panel: then the other side, then
+   shrunk into the free strip left of it, and failing that not at all. */
+function keepOffFocusPanel(el: HTMLElement) {
+  const overlay = cardOverlay.value
+  if (!overlay || hoveredElement.value !== el) return
+  // A card in the panel itself (a commit candidate) previews over it, as it is being read.
+  if (!document.querySelector(FOCUS_SCREEN_SELECTOR) || el.closest(FOCUS_PANEL_SELECTOR)) return
+  const panels = Array.from(document.querySelectorAll(FOCUS_PANEL_SELECTOR)).map((p) => p.getBoundingClientRect())
+  const width = overlay.offsetWidth
+  const height = overlay.offsetHeight
+  const top = overlayPosition.value.top - window.scrollY
+  const lands = (left: number) => {
+    const x = left - window.scrollX
+    return panels.some((p) => x < p.right && x + width > p.left && top < p.bottom && top + height > p.top)
+  }
+  if (!lands(overlayPosition.value.left)) return
+  const otherSide = el.getBoundingClientRect().right + window.scrollX + 10
+  const flipped = otherSide + width <= window.scrollX + window.innerWidth ? otherSide : el.getBoundingClientRect().left + window.scrollX - width - 10
+  if (flipped >= window.scrollX && !lands(flipped)) {
+    overlayPosition.value = { ...overlayPosition.value, left: flipped }
+    return
+  }
+  // Neither side fits whole: shrink it into the free strip left of the panels, if that
+  // leaves it readable.
+  const pad = 10
+  const room = Math.min(...panels.map((p) => p.left)) - 2 * pad
+  const scale = Math.min(1, room / width)
+  if (scale >= MIN_OFF_PANEL_SCALE) {
+    offPanelScale.value = scale
+    overlayPosition.value = { ...overlayPosition.value, left: window.scrollX + pad }
+    return
+  }
+  offPanelBlocked.value = true
+}
 
 /* getPosition estimates the width; the translated text panel beside the card is
    not in that estimate, so measure the laid-out overlay and pull it back on screen
@@ -1407,8 +1456,12 @@ watchEffect(() => {
     <div
       class="card-overlay"
       ref="cardOverlay"
-      :style="{ top: overlayPosition.top + 'px', left: overlayPosition.left + 'px'}"
-      :class="{ sideways, tarot, isMobile, overPopover, overModal, textOnly }"
+      :style="{
+        top: overlayPosition.top + 'px',
+        left: overlayPosition.left + 'px',
+        ...(offPanelScale < 1 ? { transform: `scale(${offPanelScale})`, transformOrigin: 'top left' } : {}),
+      }"
+      :class="{ sideways, tarot, isMobile, overPopover, overModal, textOnly, 'card-overlay--off-panel': offPanelBlocked }"
     >
     <div class="card-image">
       <svg
@@ -1658,6 +1711,9 @@ watchEffect(() => {
 </template>
 
 <style scoped>
+.card-overlay--off-panel {
+  visibility: hidden;
+}
 .fight, .evade, .health, .swarm {
   font-family: "Teutonic";
   position: absolute;
