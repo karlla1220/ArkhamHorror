@@ -379,12 +379,9 @@ const testFeed = computed(() => {
     if (DEFEAT_KEYS.has(key)) {
       const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents : null
       const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents : null
-      // A basic attack is the enemy's own Fight ability, so the engine names the enemy as
-      // what defeated it, and not who used it: "by itself" is left unsaid, and no one is named.
-      const selfSourced = !!source?.entityId && source.entityId === target?.entityId
-      const ownerId = selfSourced
-        ? null
-        : source?.kind === 'RefInvestigator'
+      // No source (a basic attack's, which names only the enemy; see GameLog): no one is named.
+      const ownerId =
+        source?.kind === 'RefInvestigator'
           ? source.entityId
           : source?.kind === 'RefAsset' && source.entityId
             ? props.game.assets?.[source.entityId]?.controller ?? null
@@ -394,9 +391,7 @@ const testFeed = computed(() => {
         key: e.seq,
         portrait: owner ? portraitImage(owner.cardCode) : null,
         image: target?.cardCode ? cardImage(target.cardCode) : null,
-        text: selfSourced
-          ? renderLogPart({ tag: 'LogI18n', contents: ['log.defeated', { target: vars.target }] }, { t, dbCards, playerId: props.playerId })
-          : text,
+        text,
       }]
     }
     if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []

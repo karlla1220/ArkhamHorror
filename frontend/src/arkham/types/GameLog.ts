@@ -156,6 +156,27 @@ export const logRefDecoder = JsonDecoder.object<LogRef>(
   'LogRef',
 )
 
+/* "The Ghoul Priest is defeated by the Ghoul Priest": a basic attack is the enemy's own
+ * Fight ability, and the engine names an ability by the card it is on, not by who used
+ * it. A source that is the very thing the line is about says nothing, so the line is
+ * told without it, as the plain variant the locale has for that. */
+const SELF_SOURCE_VARIANTS: Record<string, string> = {
+  'log.defeatedBy': 'log.defeated',
+  'log.takesDamageFrom': 'log.takesDamage',
+  'log.takesHorrorFrom': 'log.takesHorror',
+  'log.takesDamageAndHorrorFrom': 'log.takesDamageAndHorror',
+}
+type LogI18nPart = Extract<LogPart, { tag: 'LogI18n' }>
+function withoutSelfSource(part: LogI18nPart): LogI18nPart {
+  const [key, vars] = part.contents
+  const plain = SELF_SOURCE_VARIANTS[key]
+  const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents.entityId : null
+  const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.entityId : null
+  if (!plain || !source || source !== target) return part
+  const { source: _dropped, ...rest } = vars
+  return { tag: 'LogI18n', contents: [plain, rest] }
+}
+
 export const logPartDecoder: JsonDecoder.Decoder<LogPart> = JsonDecoder.oneOf<LogPart>(
   [
     JsonDecoder.object(
@@ -177,7 +198,7 @@ export const logPartDecoder: JsonDecoder.Decoder<LogPart> = JsonDecoder.oneOf<Lo
         ),
       },
       'LogI18n',
-    ),
+    ).map(withoutSelfSource),
     JsonDecoder.object(
       { tag: JsonDecoder.literal('LogRefPart'), contents: logRefDecoder },
       'LogRefPart',
