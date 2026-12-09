@@ -27,8 +27,8 @@
   "chaosTokenCancelled": "{token} 취소",
   "chaosTokenCancelledBy": "{source}에 의해 {token} 취소",
   "choosingSpawnLocation": "{enemy}의 출현 장소 선택 중",
-  "commits": "{investigator}: {card} 투입",
-  "committed": "{card} 투입",
+  "commits": "{investigator}: {card} 소모",
+  "committed": "{card} 소모",
   "concealed": {
     "card": "은신 카드",
     "cityOfRemnants": "잔재의 도시",

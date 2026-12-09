@@ -4,6 +4,7 @@ import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { findAgendaActAdvance } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { replaceArkhamDbText } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -23,7 +24,24 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const minimized = ref(false)
 
-const advance = computed(() => findAgendaActAdvance(props.game, props.playerId))
+const solo = inject<Ref<boolean>>('solo', ref(false))
+const ownAdvance = computed(() => findAgendaActAdvance(props.game, props.playerId))
+// Only the lead is asked to resolve the flip; every other seat gets the same card
+// read-only (the question map holds all seats' questions), so the table reads it together.
+const resolvingPlayerId = computed(() => {
+  if (ownAdvance.value || solo.value) return null
+  return Object.keys(props.game.question ?? {}).find(
+    (pid) => pid !== props.playerId && findAgendaActAdvance(props.game, pid) !== null,
+  ) ?? null
+})
+const advance = computed(
+  () => ownAdvance.value ?? (resolvingPlayerId.value ? findAgendaActAdvance(props.game, resolvingPlayerId.value) : null),
+)
+const readOnly = computed(() => ownAdvance.value === null)
+const resolverName = computed(() => {
+  const inv = Object.values(props.game.investigators).find((i) => i.playerId === resolvingPlayerId.value)
+  return inv?.name?.title ? localizedInvestigatorName(inv.name.title) : ''
+})
 const visible = computed(() => !uiLock.value && advance.value !== null)
 
 watch(
@@ -93,7 +111,7 @@ const resolveLabel = computed(() =>
 )
 
 function confirmAdvance() {
-  if (!advance.value) return
+  if (!advance.value || readOnly.value) return
   emit('choose', advance.value.choiceIndex)
 }
 </script>
@@ -168,7 +186,11 @@ function confirmAdvance() {
           </div>
 
           <div class="aas-actions">
+            <span v-if="readOnly" class="aas-waiting">
+              {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
+            </span>
             <button
+              v-else
               type="button"
               class="aas-resolve-btn"
               :class="`aas-resolve-btn--${advance.kind}`"
@@ -185,6 +207,15 @@ function confirmAdvance() {
 </template>
 
 <style scoped>
+.aas-waiting {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px dashed rgba(243, 217, 153, 0.55);
+  color: #f3e6c4;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .aas-backdrop {
   position: fixed;
   inset: 0;

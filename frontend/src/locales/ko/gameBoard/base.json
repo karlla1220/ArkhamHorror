@@ -1,8 +1,8 @@
 {
   "applyAll": "전부",
   "skillTestTitle": "능력 테스트",
-  "toBeCommitted": "투입 예정",
-  "committedCards": "투입한 카드",
+  "toBeCommitted": "소모 예정",
+  "committedCards": "소모한 카드",
   "waitingForMorePlayers": "다른 플레이어를 기다리는 중",
   "showInviteLink": "다음 주소로 다른 플레이어를 초대하세요:",
   "gameOver": "게임 종료",

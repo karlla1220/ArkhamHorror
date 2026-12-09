@@ -440,12 +440,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null } = options
+      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
         setup() {
-          provide('solo', ref(true))
+          provide('solo', ref(solo))
           provide('spectate', ref(false))
           provide('processing', ref(false))
           provide('uiLock', ref(uiLock))
@@ -1491,6 +1491,24 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         locked.teleportHtml.includes('aas-backdrop--agenda'),
         false,
         'AgendaActAdvanceSpotlight must stay hidden while uiLock is active',
+      )
+
+      // Multiplayer: only the lead is asked, but every seat reads the same card.
+      const otherSeat = await mountAndRender(agendaGame, PLAYER_2, { solo: false })
+      assert.ok(
+        otherSeat.teleportHtml.includes('aas-backdrop--agenda') && otherSeat.teleportHtml.includes('aas-waiting'),
+        'A non-lead seat should see the advancing agenda read-only with a waiting note',
+      )
+      assert.equal(
+        otherSeat.teleportHtml.includes('aas-resolve-btn'),
+        false,
+        'A non-lead seat must not get the resolve button',
+      )
+      const soloOther = await mountAndRender(agendaGame, PLAYER_2)
+      assert.equal(
+        soloOther.teleportHtml.includes('aas-waiting'),
+        false,
+        'Solo play switches seats instead of showing a read-only copy',
       )
     })
 
