@@ -189,8 +189,6 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (!actorId) return null
   const actor = props.game.investigators[actorId]
   if (!actor || actor.playerId === viewedPlayerId()) return null
-  // A resign is eliminated right after; the resign line already said it.
-  if (key === 'log.eliminated' && actor.resigned) return null
   // Being knocked out, or hurt, is news even when a test did it.
   const newsAnyway = key === 'log.eliminated' || damage
   // During a test the skill test screen lists what the other seats do ("During this test"):
