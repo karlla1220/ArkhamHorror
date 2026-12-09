@@ -325,6 +325,9 @@ watch(gameLog, (entries) => {
   if (goneNow.size > 0) {
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seqs.some((q) => goneNow.has(q))) queue.splice(i, 1)
     waiting.value = queue.length
+    // The rows after an undo are numbered again from where it went back to.
+    newestSeen = -Infinity
+    for (const seq of present.keys()) if (seq > newestSeen) newestSeen = seq
   }
   for (const [seq, v] of vanished) if (now - v.at > REAPPEAR_MS) vanished.delete(seq)
   lastEntries = present
