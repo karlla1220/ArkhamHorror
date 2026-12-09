@@ -470,18 +470,17 @@ watch(
 )
 
 const gameCard = ref<GameCard | null>(null)
-// When the revelation on screen was opened, to tell a card being looked at from one left open.
-let revealOpenedAt = 0
-const STALE_REVEAL_MS = 1500
+// The revelation on screen has not seen an update yet: the next one brings its own question.
+let revealTakingIn = false
 // This seat's question as last seen, and as it stood while the card was being taken in.
 let lastQuestionSig = 'null'
 let revealQuestionSig = 'null'
 watch(gameCard, (card, before) => {
   if (card && card !== before) {
-    revealOpenedAt = Date.now()
+    revealTakingIn = true
     revealQuestionSig = lastQuestionSig
   }
-})
+}, { flush: 'sync' }) // before the update that follows the card is handled
 const cthulhuDeckCardCodes = new Set([
   '11705',
   '11706',
@@ -1570,9 +1569,11 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
         const pid = playerId.value ?? ''
         const sig = JSON.stringify(updatedGame.question[pid] ?? null)
         if (locked && gameCard.value) {
-          // The card's own question (its test) comes with it or just after: take it in.
-          if (Date.now() - revealOpenedAt <= STALE_REVEAL_MS) revealQuestionSig = sig
-          else if (sig !== revealQuestionSig && ArkhamGame.choices(updatedGame, pid).length > 0) continueUI()
+          // The card's own question (its test) comes with the first update after it: take it in.
+          if (revealTakingIn) {
+            revealQuestionSig = sig
+            revealTakingIn = false
+          } else if (sig !== revealQuestionSig && ArkhamGame.choices(updatedGame, pid).length > 0) continueUI()
         }
         lastQuestionSig = sig
       }

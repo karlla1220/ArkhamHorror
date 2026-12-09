@@ -24,12 +24,11 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const CAUSE_MS = 900
 const FLY_MS = 450
-const PRESS_FRESH_MS = 5000
 const SLOT_WAIT_MS = 600
 
 const shown = ref<{ cause: SkillTestCause; line: string; chip: string } | null>(null)
 const causeArt = ref<HTMLElement | null>(null)
-let lastPress: { rect: DOMRect; image: string | null; at: number } | null = null
+let lastPress: { rect: DOMRect; image: string | null } | null = null
 let run = 0
 
 function onPress(event: Event) {
@@ -37,7 +36,7 @@ function onPress(event: Event) {
   const el = target?.closest?.('[data-image-id], .wide-tile, .hud-tile, .hand-card, .card')
   if (!el) return
   const img = el.querySelector('img') ?? (el instanceof HTMLImageElement ? el : null)
-  lastPress = { rect: (img ?? el).getBoundingClientRect(), image: img?.currentSrc || img?.src || null, at: Date.now() }
+  lastPress = { rect: (img ?? el).getBoundingClientRect(), image: img?.currentSrc || img?.src || null }
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -109,7 +108,7 @@ async function introduce(mine: number) {
     }
     if (afterReveal) {
       from = fromCentre()
-    } else if (mineToStart && lastPress && Date.now() - lastPress.at < PRESS_FRESH_MS) {
+    } else if (mineToStart && lastPress) {
       from = { rect: lastPress.rect, image: lastPress.image ?? cause.image }
     } else if (mineToStart) {
       // My own test, but other questions came between the click and it (attacks of
@@ -135,6 +134,16 @@ async function introduce(mine: number) {
     }
   }
 }
+
+// A press opened the test only if the update it brought is the one with the test: one
+// that came back without a test (an attack of opportunity, a target to pick) means
+// other questions came between the click and it.
+watch(
+  () => props.game,
+  (game) => {
+    if (!game.skillTest) lastPress = null
+  },
+)
 
 watch(
   () => props.game.skillTest?.id ?? null,
