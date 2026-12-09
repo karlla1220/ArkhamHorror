@@ -167,7 +167,13 @@ const othersAssigning = computed(
     choices.value.length === 0 &&
     hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.windowKind === 'damageAssignment'),
 )
-const asPill = computed(() => watchingOnly.value || othersAssigning.value)
+// This seat was asked something that is not the test's (an act's objective, a card's own
+// prompt, a reaction to an enemy defeated): it is answered where it would be outside a
+// test, with the test folded meanwhile.
+const ownElsewhere = computed(
+  () => choices.value.length > 0 && hub.value.activeFocusSurface !== 'skillTest' && !yieldedToNestedAction.value,
+)
+const asPill = computed(() => watchingOnly.value || othersAssigning.value || ownElsewhere.value)
 // Still free to open it and look.
 const watchExpanded = ref(false)
 watch(() => props.skillTest.id, () => { watchExpanded.value = false })
