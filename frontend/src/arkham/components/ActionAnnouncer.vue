@@ -44,7 +44,16 @@ const SETTLE_MS = 350
 // Engine "mechanic" lines that are still something a player chose to do.
 // (An enemy engaging is the enemy's doing, so log.engages is not one of them. A
 // treachery drawn is otherwise seen only by the investigator who drew it.)
-const ANNOUNCED_MECHANICS = new Set(['log.evades', 'log.gainsResources', 'log.resigns', 'log.drawsTreachery'])
+const ANNOUNCED_MECHANICS = new Set([
+  'log.evades',
+  'log.gainsResources',
+  'log.resigns',
+  'log.drawsTreachery',
+  'log.eliminated',
+])
+// A resign is eliminated right after; the resign line already said it.
+const resignedAt = new Map<string, number>()
+const RESIGN_MS = 5000
 /* A mechanic logged during a test, or just as it ends, is that test's result
  * ("evaded the Ghoul"). The test already showed it, so it is not announced again. */
 const RESULT_MS = 1500
@@ -129,7 +138,10 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (!actorId) return null
   const actor = props.game.investigators[actorId]
   if (!actor || actor.playerId === viewedPlayerId()) return null
-  if (entry.kind !== 'Action' && fromTest(actorId)) return null
+  if (key === 'log.resigns') resignedAt.set(actorId, Date.now())
+  if (key === 'log.eliminated' && Date.now() - (resignedAt.get(actorId) ?? -Infinity) < RESIGN_MS) return null
+  // Being knocked out is news even when a test did it.
+  if (entry.kind !== 'Action' && key !== 'log.eliminated' && fromTest(actorId)) return null
   const art = Object.entries(vars)
     .filter(([name]) => name !== 'investigator')
     .map(([, part]) => refOf(part))
