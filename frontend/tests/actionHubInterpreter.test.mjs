@@ -1095,7 +1095,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     )
     assert.equal(promptKey, 'hud.prompts.triggeredInvestigate')
 
-    // Attack of Opportunity ChooseOneAtATime during the same ApplySkillTestResultsStep stays in SkillTest modal with EnemyAttack prompt
+    // Attack of Opportunity ChooseOneAtATime during the same ApplySkillTestResultsStep: not the test's own
+    // business (questionConcernsSkillTest), so it is answered where it would be outside a test
     const aooDuringTest = makeBaseGame({
       inAction: true,
       skillTest: {
@@ -1118,7 +1119,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const vmAoo = interpretGameChoices(aooDuringTest, PLAYER_1)
-    assert.equal(vmAoo.activeFocusSurface, 'skillTest')
+    assert.equal(vmAoo.activeFocusSurface, 'targetPrompt')
     const aooHeader = resolvePromptHeader(
       vmAoo,
       aooDuringTest,

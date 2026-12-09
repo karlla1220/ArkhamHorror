@@ -175,6 +175,90 @@ function targetMessagesContainPrefix(choice: TargetLabel, prefix: string): boole
   )
 }
 
+/* The engine's timing points that belong to a skill test: committing, the chaos token,
+ * the test's steps, passing or failing it, and the fast window inside it (where its
+ * boosts are). An ability offered at one of these is about the test and stays on the
+ * test screen; one offered at any other point (an enemy defeated, an act's objective)
+ * is resolved where it would be outside a test. Engine window names (Arkham/Window.hs). */
+export const SKILL_TEST_WINDOWS: ReadonlySet<string> = new Set([
+  'SkillTest',
+  'SkillTestStep',
+  'InitiatedSkillTest',
+  'WouldPerformRevelationSkillTest',
+  'CommittedCard',
+  'CommittedCards',
+  'CommittingCardsFromHandToSkillTestStep',
+  'DrawChaosToken',
+  'WouldRevealChaosToken',
+  'WouldRevealChaosTokens',
+  'RevealChaosToken',
+  'RevealChaosTokensDuringSkillTest',
+  'RevealChaosTokenEffect',
+  'RevealChaosTokenEventEffect',
+  'RevealChaosTokenSkillEffect',
+  'RevealChaosTokenTreacheryEffect',
+  'RevealChaosTokenAssetAbilityEffect',
+  'RevealChaosTokenWithNegativeModifier',
+  'ResolvesChaosToken',
+  'IgnoreChaosToken',
+  'CancelChaosToken',
+  'WouldPassSkillTest',
+  'WouldFailSkillTest',
+  'PassSkillTest',
+  'FailSkillTest',
+  'FailSkillTestAtOrLess',
+  'PassInvestigationSkillTest',
+  'FailInvestigationSkillTest',
+  'SuccessfulAttackEnemy',
+  'SuccessfulEvadeEnemy',
+  'SuccessfulInvestigation',
+  'FastPlayerWindow',
+])
+
+/* Whether a question asked while a skill test is open is the test's own: its controls
+ * (draw, apply), a commit, or an ability at one of SKILL_TEST_WINDOWS. Anything else --
+ * an act's choice, a card's labels, a target, a reaction to something else -- is not,
+ * and is shown as it would be outside a test. Read off the question alone. */
+export function questionConcernsSkillTest(game: Game, envelope: QuestionEnvelope | null): boolean {
+  if (!game.skillTest || !envelope) return false
+  // Ordering what a result sets off is the test's own last step.
+  if (envelope.labels.includes('$label.chooseAfterSkillTestEffect')) return true
+  // An ability names the timing point it was offered at; older fixtures spell it `tag`.
+  const windowsOf = (m: { windows?: unknown[] }) =>
+    (m.windows ?? []).map((w) => (w as { windowType?: { tag?: string }; tag?: string })?.windowType?.tag ?? (w as { tag?: string })?.tag)
+  let triggeredElsewhere = false
+  const about = envelope.indexedChoices.some(({ message }) => {
+    const raw = (message as { messages?: { tag?: string }[] }).messages
+    if (raw?.some((m) => m?.tag === 'SkillTestResultOptions')) return true
+    switch (message.tag) {
+      case MessageType.START_SKILL_TEST_BUTTON:
+      case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
+        return true
+      case MessageType.TARGET_LABEL: {
+        // A commit -- every seat's, at the commit step a card named is a card to commit
+        // unless it is being played -- or paying for an ability used in the test.
+        const committing =
+          game.skillTest?.step === 'CommitCardsFromHandToSkillTestStep' &&
+          message.target.tag === 'CardIdTarget' &&
+          !raw?.some((m) => m?.tag?.startsWith('InitiatePlayCard') || m?.tag === 'PlayCard')
+        return committing || isSkillTestCommitChoice(game, message, null, envelope) || !!raw?.some((m) => m?.tag === 'PayCost')
+      }
+      case MessageType.ABILITY_LABEL: {
+        const tags = windowsOf(message)
+        if (tags.some((tag) => tag && SKILL_TEST_WINDOWS.has(tag))) return true
+        if (tags.length > 0) triggeredElsewhere = true
+        return false
+      }
+      default:
+        return false
+    }
+  })
+  if (about) return true
+  // A player window during a test is the test's fast window (a fast card played into it,
+  // skip) -- unless an ability in it answers some other event, as an act's objective does.
+  return envelope.isWindow && !triggeredElsewhere
+}
+
 function isSkillTestCommitChoice(
   game: Game,
   choice: TargetLabel,
@@ -899,7 +983,7 @@ function determineWindowAndFocus(
     return { windowKind: 'damageAssignment', focusMode: 'damageAssignment' }
   }
 
-  if (game.skillTest) {
+  if (game.skillTest && questionConcernsSkillTest(game, envelope)) {
     // Nested triggered action during an outer skill test (e.g. Ursula Downs Elder Sign move -> reaction Investigate).
     // Yield central SkillTestFocusModal focus so ActionCommandDock, HandFan, and TargetPromptBar can resolve the action cleanly.
     const isNestedActionDuringSkillTest =
@@ -1028,7 +1112,7 @@ function summarizeSeatQuestion(
   if (envelope.isDedicatedScreen) windowKind = 'dedicatedScreen'
   else if (envelope.leafTag === QuestionType.READ || envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD) windowKind = 'cardReveal'
   else if (hasDamageAssignmentChoices(game, seatPlayerId, envelope.indexedChoices)) windowKind = 'damageAssignment'
-  else if (game.skillTest) windowKind = 'skillTest'
+  else if (game.skillTest && questionConcernsSkillTest(game, envelope)) windowKind = 'skillTest'
   else if (envelope.isPlayerWindow) windowKind = 'action'
   else if (hasForced) windowKind = 'forced'
   else if (hasReaction) windowKind = 'reaction'
@@ -1258,7 +1342,13 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
   let activeFocusSurface: FocusMode = focusMode
   if (damageAssignment) {
     activeFocusSurface = 'damageAssignment'
-  } else if (focusMode === 'none' && game.skillTest && windowKind !== 'action') {
+  } else if (
+    focusMode === 'none' &&
+    game.skillTest &&
+    windowKind !== 'action' &&
+    // A seat with nothing to answer watches the test; one asked something else is not on it.
+    (!envelope || envelope.indexedChoices.length === 0 || questionConcernsSkillTest(game, envelope))
+  ) {
     activeFocusSurface = 'skillTest'
   }
 
@@ -1342,7 +1432,7 @@ export function isGenericChoiceModalQuestion(
   if (hub.focusChoices.length === 0 && hub.fallbackChoices.length === 0) return false
 
   // Defer to specialized dedicated / legacy modals
-  if (game.skillTest !== null) return false
+  if (game.skillTest !== null && questionConcernsSkillTest(game, hub.envelope)) return false
   if (hub.damageAssignment !== null) return false
   if (hub.envelope.isDedicatedScreen || hub.envelope.isStructuredPicker) return false
   if (
