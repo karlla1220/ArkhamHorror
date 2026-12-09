@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -40,6 +40,13 @@ const highlight = useBoardHighlight()
 
 const isMoveFocusMode = computed(
   () => highlight.activeCategory.value === 'move' && hub.value.actionDock.move.length > 0,
+)
+const isFightFocusMode = computed(
+  () => highlight.activeCategory.value === 'fight' && hub.value.actionDock.fight.length > 0,
+)
+// Board-focus modes (A): no list, the lit targets are the choices, a tab on the board edge says what to do.
+const focusMode = computed<'move' | 'fight' | null>(() =>
+  isMoveFocusMode.value ? 'move' : isFightFocusMode.value ? 'fight' : null,
 )
 
 // Triggered / nested action prompt (e.g. Ursula Downs reaction "Take an investigate action"
@@ -113,7 +120,7 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const visible = computed(() => {
   if (uiLock.value) return false
-  if (isMoveFocusMode.value) return true
+  if (focusMode.value) return true
   if (findAgendaActAdvance(props.game, props.playerId) !== null) return false
   if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) return false
   if (
@@ -230,11 +237,68 @@ function selectItem(item: InterpretedChoice) {
 function cancelMoveMode() {
   highlight.clearFocusedTargets()
 }
+
+// Move mode has no list: the glowing locations are the choices. The tab sits on the board
+// edge, on the first spot (top centre first) that does not cover a glowing destination.
+const focusTab = ref<HTMLElement | null>(null)
+const tabPos = ref<{ left: string; top?: string; bottom?: string }>({ left: '50%' })
+const tabAtBottom = ref(false)
+
+// Room kept between the tab and a lit target, so they never read as touching.
+const TAB_MARGIN = 14
+
+function placeFocusTab() {
+  const tab = focusTab.value
+  const board = tab?.closest('.location-cards-container')
+  if (!tab || !board) return
+  const b = board.getBoundingClientRect()
+  const w = tab.offsetWidth
+  const h = tab.offsetHeight
+  const targets = Array.from(board.querySelectorAll('.card-frame-inner.highlighted, .source-highlight')).map((e) => e.getBoundingClientRect())
+  const xs = [(b.width - w) / 2, 12, b.width - w - 12]
+  const spots = [false, true].flatMap((bottom) => xs.map((x) => ({ x, bottom })))
+  const free = spots.find(({ x, bottom }) => {
+    const top = bottom ? b.bottom - h : b.top
+    const m = TAB_MARGIN
+    return !targets.some((r) => r.left - m < b.left + x + w && r.right + m > b.left + x && r.top - m < top + h && r.bottom + m > top)
+  }) ?? spots[0]
+  tabAtBottom.value = free.bottom
+  tabPos.value = free.bottom ? { left: `${free.x}px`, bottom: '0' } : { left: `${free.x}px`, top: '0' }
+}
+
+function onMoveKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') cancelMoveMode()
+}
+
+watch(focusMode, async (on) => {
+  window.removeEventListener('keydown', onMoveKey)
+  if (!on) return
+  window.addEventListener('keydown', onMoveKey)
+  tabPos.value = { left: '50%' }
+  await nextTick()
+  placeFocusTab()
+}, { immediate: true })
+onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 </script>
 
 <template>
+  <template v-if="visible && focusMode">
+    <div
+      ref="focusTab"
+      class="target-focus-tab"
+      :class="{ 'target-focus-tab--bottom': tabAtBottom }"
+      :style="tabPos"
+      data-game-actionable="true"
+      role="status"
+      @pointerdown.stop
+    >
+      <span class="target-focus-tab__title">{{ focusMode === 'fight' ? t('hud.target.fightHeader') : headerText }}</span>
+      <span class="target-focus-tab__hint">{{ focusMode === 'fight' ? t('hud.target.fightHint') : t('hud.target.moveHint') }}</span>
+      <button type="button" class="target-prompt-bar__cancel" @click="cancelMoveMode">{{ t('cancel') }}</button>
+    </div>
+  </template>
   <div
-    v-if="visible"
+    v-else-if="visible"
     class="target-prompt-bar"
     data-game-actionable="true"
     role="region"
@@ -286,6 +350,43 @@ function cancelMoveMode() {
 </template>
 
 <style scoped>
+.target-focus-tab {
+  position: absolute;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px 8px 16px;
+  white-space: nowrap;
+  border: 2.5px solid var(--gothic-gold-bright);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, #3b2f17, #211a0d);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.target-focus-tab[style*='50%'] {
+  transform: translateX(-50%);
+}
+
+.target-focus-tab--bottom {
+  border-top: 2.5px solid var(--gothic-gold-bright);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+}
+
+.target-focus-tab__title {
+  font-family: var(--gothic-serif);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--gothic-gold-bright);
+}
+
+.target-focus-tab__hint {
+  font-size: 0.78rem;
+  color: #d8ccb0;
+}
+
 .target-prompt-bar {
   position: absolute;
   top: 10px;

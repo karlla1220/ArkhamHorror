@@ -15,7 +15,7 @@ import {
   type EntityRef,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
-import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { useBoardHighlight, type BoardHighlightStore } from '@/arkham/composables/useBoardHighlight'
 import type { Game } from '@/arkham/types/Game'
 
 export interface ActionHubContext {
@@ -40,13 +40,16 @@ export const actionHubKey: InjectionKey<ActionHubContext> = Symbol('actionHub')
 export function createActionHub(
   game: () => Game,
   playerId: () => string,
+  // Pass the store when the caller also provides it: inject() in the providing
+  // component returns the fallback store, which nothing renders from.
+  highlightStore?: BoardHighlightStore,
 ): ActionHubContext {
   const hub = computed<ActionHubViewModel>(() => interpretGameChoices(game(), playerId()))
   const activePickerCategory = ref<ActionCategory | null>(null)
   const activePickerEnemyId = ref<string | null>(null)
   const activePickerEntityId = ref<string | null>(null)
   const lastActionSourceRef = ref<EntityRef | null>(null)
-  const boardHighlight = useBoardHighlight()
+  const boardHighlight = highlightStore ?? useBoardHighlight()
 
   const rememberActionSource = (source: EntityRef | null) => {
     lastActionSourceRef.value = source
@@ -136,8 +139,9 @@ export function createActionHub(
 export function provideActionHub(
   game: () => Game,
   playerId: () => string,
+  highlightStore?: BoardHighlightStore,
 ): ActionHubContext {
-  const ctx = createActionHub(game, playerId)
+  const ctx = createActionHub(game, playerId, highlightStore)
   provide(actionHubKey, ctx)
   return ctx
 }

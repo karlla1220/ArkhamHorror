@@ -576,6 +576,12 @@ const canShowCardsUnderneath = computed(() => {
 })
 const showCardsUnderneath = () => emits('show', cardsUnderneathToShow, 'Cards Underneath', false, debug.active)
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.location.id))
+// The investigator whose move destinations are lit (move focus mode) glows and says it is moving.
+const movingInvestigatorId = computed(() => {
+  if (boardHighlight.activeCategory.value !== 'move') return null
+  return Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)?.id ?? null
+})
+
 const highlighted = computed(
   () =>
     highlighter.highlighted.value === props.location.id ||
@@ -638,7 +644,9 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :data-investigator-mini="investigator.id"
           :style="{ viewTransitionName: investigatorMovementName(investigator, location.id) }"
           class="investigator-mini-mover"
+          :class="{ 'investigator-mini-mover--moving': investigator.id === movingInvestigatorId }"
         >
+          <span v-if="investigator.id === movingInvestigatorId" class="moving-badge">{{ t('hud.target.movingBadge') }}</span>
           <Investigator
             :game="game"
             :choices="choices"
@@ -1527,5 +1535,27 @@ img.card.source-highlight {
     justify-content: center;
     pointer-events: none;
   }
+}
+.investigator-mini-mover--moving {
+  position: relative;
+  z-index: 2;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--gothic-gold-bright, #f3d999), 0 0 18px rgba(243, 217, 153, 0.75);
+}
+
+.moving-badge {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  z-index: 3;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #1d1608;
+  background: var(--gothic-gold-bright, #f3d999);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 </style>

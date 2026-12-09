@@ -1736,6 +1736,20 @@ export const deleteGame = (gameId: string): Promise<void> =>
 export const updateGameRaw = (gameId: string, gameMessage: any): Promise<void> =>
   api.put(`arkham/games/${gameId}/raw`, { gameMessage })
 
+// Dry run of this seat's pending question on a throwaway copy (nothing is stored or sent):
+// each run is a sequence of answers, and the result is the question that would come next.
+export interface PreviewRun {
+  status: 'ok' | 'stale' | 'unknown'
+  reason: string | null
+  question: unknown
+  skillTest: unknown
+}
+
+export const previewAnswers = async (gameId: string, runs: unknown[][]): Promise<PreviewRun[]> => {
+  const { data } = await api.post(`arkham/games/${gameId}/preview`, { runs })
+  return data.results
+}
+
 export const setLocationOffset = (gameId: string, locationId: string, x: number, y: number): Promise<void> =>
   updateGameRaw(gameId, { tag: 'SetLocationOffset', contents: [locationId, x, y] })
 

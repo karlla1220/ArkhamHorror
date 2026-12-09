@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
+import { useEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -32,6 +33,7 @@ const {
   activePickerCategory,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
+const enemyFirst = useEnemyFirstFight()
 
 const collapsed = ref(false)
 
@@ -124,7 +126,38 @@ function onClickCategory(category: ActionCategory) {
     return
   }
 
-  // Fight / Evade / Engage / Parley / Investigate / Explore / Resign / Play Card / Card Abilities:
+  // Fight (A): light every enemy some attack can reach, then the enemy opens its own attack list.
+  // Weapon abilities only learn their enemies from the server preview, so those join when it lands.
+  if (category === 'fight') {
+    if (highlight.activeCategory.value === 'fight') {
+      highlight.clearFocusedTargets()
+      return
+    }
+    const enemyOf = (c: InterpretedChoice) =>
+      c.targetRef?.kind === 'enemy' ? c.targetRef.id : c.sourceRef?.kind === 'enemy' ? c.sourceRef.id : null
+    const direct = items.map(enemyOf).filter((id): id is string => id !== null)
+    const weapons = items.filter((c) => enemyOf(c) === null)
+    if (direct.length === 0 && (!enemyFirst || weapons.length === 0)) {
+      openCategoryPicker(category)
+      return
+    }
+    highlight.setFocusedTargets('fight', direct)
+    if (enemyFirst && weapons.length > 0) {
+      void enemyFirst.ensurePreviews(weapons).then(() => {
+        if (highlight.activeCategory.value !== 'fight') return
+        const reachable = [...enemyFirst.previews.value.values()].flatMap((p) => (p.modes ?? []).flatMap((m) => [...m.enemyIds]))
+        if (reachable.length === 0 && direct.length === 0) {
+          highlight.clearFocusedTargets()
+          openCategoryPicker(category)
+          return
+        }
+        highlight.setFocusedTargets('fight', new Set([...direct, ...reachable]))
+      })
+    }
+    return
+  }
+
+  // Evade / Engage / Parley / Investigate / Explore / Resign / Play Card / Card Abilities:
   // Always open ActionPickerModal (even for 1 option) so the player sees target, method, and cost before committing.
   openCategoryPicker(category)
 }
