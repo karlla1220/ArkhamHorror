@@ -106,9 +106,13 @@ withDefaults(
   border-color: rgba(242, 178, 92, 0.75);
 }
 
+/* No aspect-ratio here: with a tall text column it would widen the art past its
+   grid column and over the text. min-height keeps the one-line tile at 1.9. */
 .wide-tile__art {
   position: relative;
-  aspect-ratio: 1.9;
+  min-width: 0;
+  min-height: 57px;
+  overflow: hidden;
   background: #0e121a;
 }
 

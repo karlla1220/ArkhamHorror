@@ -11,7 +11,7 @@ import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type Hud
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
+import { cardArt, cardImage, sourceCardCode } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
@@ -34,7 +34,7 @@ import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import type { Enemy } from '@/arkham/types/Enemy'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
-import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investigator'
+import { emptySlots, type AdditionalActionInfo, type Investigator, type Slot } from '@/arkham/types/Investigator'
 import type { ArkhamKey } from '@/arkham/types/Key'
 import { MessageType, type Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
@@ -139,10 +139,23 @@ const investigatorName = computed(() =>
     : '',
 )
 
-const portraitUrl = computed(() => {
-  const inv = investigator.value
-  return inv ? investigatorPortrait(props.game, inv.id, inv.endedTurn ? 'b' : '') : null
+// Translated subtitle and class, e.g. "부랑아 · 방랑자".
+const investigatorSubline = computed(() => {
+  const rec = investigator.value ? dbCards.getDbCard(investigator.value.cardCode.replace(/^c/, '')) : null
+  return [rec?.subname, rec?.faction_name].filter(Boolean).join(' · ')
 })
+
+const actionSlots = computed(() => Math.max(3, investigator.value?.remainingActions ?? 0))
+
+// Who granted an extra action and whether it is limited (Daisy Walker: Tome abilities only).
+function extraActionTitle(action: AdditionalActionInfo): string {
+  const key = action.tag === 'AnyAdditionalAction' ? 'extraAction' : 'restrictedExtraAction'
+  return t(`hud.investigatorHud.${key}`, { source: action.label })
+}
+
+function extraActionArt(action: AdditionalActionInfo): string | undefined {
+  return action.source ? (sourceCardCode(action.source, props.game) ?? undefined) : undefined
+}
 
 const fullCardImageUrl = computed(() => {
   const inv = investigator.value
@@ -241,14 +254,6 @@ const horrorTotal = computed(() => {
 const resourcesCount = computed(() => investigator.value?.tokens?.[TokenType.Resource] ?? 0)
 const cluesCount = computed(() => investigator.value?.tokens?.[TokenType.Clue] ?? 0)
 
-const healthPct = computed(() => {
-  const max = investigator.value?.health ?? 1
-  return Math.max(0, Math.min(100, ((max - damageTotal.value) / Math.max(1, max)) * 100))
-})
-const sanityPct = computed(() => {
-  const max = investigator.value?.sanity ?? 1
-  return Math.max(0, Math.min(100, ((max - horrorTotal.value) / Math.max(1, max)) * 100))
-})
 
 // Modifiers & special states
 const modifiers = computed(() => investigator.value?.modifiers ?? [])
@@ -1136,7 +1141,8 @@ onBeforeUnmount(() => {
     ]"
     :aria-label="t('hud.investigatorHud.ariaLabel')"
   >
-    <!-- Investigator Identity Card -->
+    <!-- Investigator card: art crop of the investigator card, name/actions/skills
+         ribbon, and health/sanity/resources/clues along the bottom edge. -->
     <div
       class="hud-identity"
       :class="{
@@ -1150,12 +1156,11 @@ onBeforeUnmount(() => {
       v-bind="cardDrop"
       @click="investigatorActionIndex !== -1 && emit('choose', investigatorActionIndex)"
     >
-      <div class="hud-portrait-wrap">
+      <div class="hud-art">
         <img
-          v-if="portraitUrl"
-          :src="portraitUrl"
+          :src="fullCardImageUrl"
           alt=""
-          class="hud-portrait"
+          class="hud-art__img"
           :class="{
             'hud-portrait--blanked': isBlanked,
             'hud-portrait--ethereal': isEthereal,
@@ -1164,16 +1169,7 @@ onBeforeUnmount(() => {
           }"
           draggable="false"
         />
-        <ModifierPip
-          v-if="modifierDisplayRows.length > 0"
-          :rows="modifierDisplayRows"
-          class="hud-modifier-pip"
-        />
-      </div>
-
-      <div class="hud-identity-main">
-        <div class="hud-name-row">
-          <span class="hud-name">{{ investigatorName }}</span>
+        <div class="hud-art__badges">
           <span v-if="eliminationLabel(investigator)" class="hud-badge hud-badge--elim">
             {{ eliminationLabel(investigator) }}
           </span>
@@ -1186,84 +1182,127 @@ onBeforeUnmount(() => {
           <span v-if="isBlanked" class="hud-badge hud-badge--warn">
             {{ t('hud.investigatorHud.blanked') }}
           </span>
-          <button
-            v-if="debug.active"
-            type="button"
-            class="hud-debug-btn"
-            @click.stop="debugging = true"
+          <span
+            v-if="isTakingImmediateAction"
+            class="hud-badge hud-badge--warn"
+            v-tooltip="t('investigator.freeAbilitiesUnavailable')"
           >
-            DBG
-          </button>
+            {{ t('hud.investigatorHud.noFast') }}
+          </span>
+          <button v-if="debug.active" type="button" class="hud-debug-btn" @click.stop="debugging = true">DBG</button>
         </div>
-
-        <!-- Actions Pips -->
-        <div class="hud-actions-row">
-          <span class="hud-actions-label">{{ t('hud.investigatorHud.act') }}</span>
-          <div class="hud-action-pips">
-            <span
-              v-for="n in Math.max(3, investigator.remainingActions)"
-              :key="n"
-              class="hud-action-pip"
-              :class="{
-                'hud-action-pip--filled': n <= investigator.remainingActions,
-                'hud-action-pip--blocked': n <= blockedActions,
-              }"
-              :title="n <= blockedActions ? t('gameUi.actionBlocked') : undefined"
-            >
-              ▸
-            </span>
-            <template v-for="(action, idx) in investigator.additionalActions ?? []" :key="`add-${idx}`">
-              <button
-                v-if="action.tag === 'EffectAction'"
-                type="button"
-                class="hud-extra-action-btn"
-                :class="{ 'hud-extra-action-btn--ready': effectActionChoiceIndex(action.contents[1]) !== -1 }"
-                v-tooltip="action.contents[0]"
-                @click.stop="
-                  effectActionChoiceIndex(action.contents[1]) !== -1 &&
-                  emit('choose', effectActionChoiceIndex(action.contents[1]))
-                "
-              >
-                +▸
-              </button>
-              <span v-else class="hud-action-pip hud-action-pip--extra">+▸</span>
-            </template>
-            <span
-              v-if="isTakingImmediateAction"
-              class="hud-badge hud-badge--warn"
-              v-tooltip="t('investigator.freeAbilitiesUnavailable')"
-            >
-              {{ t('hud.investigatorHud.noFast') }}
-            </span>
-          </div>
-          <div v-if="debug.active" class="hud-debug-actions">
+        <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-modifier-pip" />
+        <!-- Actions sit top-right; more than four shrink so five or six still fit. -->
+        <div :class="['hud-acts', { 'hud-acts--many': actionSlots + (investigator.additionalActions?.length ?? 0) + (investigator.usedAdditionalActions?.length ?? 0) > 4 }]" :title="t('hud.investigatorHud.actionsLeft', { n: investigator.remainingActions + (investigator.additionalActions?.length ?? 0), max: actionSlots + (investigator.additionalActions?.length ?? 0) + (investigator.usedAdditionalActions?.length ?? 0) })">
+          <i
+            v-for="n in actionSlots"
+            :key="n"
+            class="hud-act"
+            :class="{ 'hud-act--on': n <= investigator.remainingActions, 'hud-act--blocked': n <= blockedActions }"
+            :title="n <= blockedActions ? t('gameUi.actionBlocked') : undefined"
+          />
+          <template v-for="(action, idx) in investigator.additionalActions ?? []" :key="`add-${idx}`">
+            <button
+              v-if="action.tag === 'EffectAction'"
+              type="button"
+              class="hud-act hud-act--extra"
+              :class="{ 'hud-act--on': effectActionChoiceIndex(action.contents[1]) !== -1 }"
+              v-tooltip="action.contents[0]"
+              @click.stop="
+                effectActionChoiceIndex(action.contents[1]) !== -1 &&
+                emit('choose', effectActionChoiceIndex(action.contents[1]))
+              "
+            />
+            <i
+              v-else
+              class="hud-act hud-act--extra hud-act--on"
+              :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
+              :title="extraActionTitle(action)"
+              :data-image-id="extraActionArt(action)"
+              :data-card-overlay-above="extraActionArt(action) ? 'true' : undefined"
+            />
+          </template>
+          <!-- Spent additional actions stay as empty slots, so Leo De Luca reads as four. -->
+          <i
+            v-for="(action, idx) in investigator.usedAdditionalActions ?? []"
+            :key="`used-${idx}`"
+            class="hud-act hud-act--extra"
+            :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
+            :title="extraActionTitle(action)"
+          />
+          <span v-if="debug.active" class="hud-debug-actions">
             <button type="button" @click.stop="debugLoseActions">−</button>
             <button type="button" @click.stop="debugGainActions">+</button>
-          </div>
+          </span>
         </div>
 
-        <!-- 4 Stats -->
-        <div class="hud-stats-row">
-          <div
-            v-for="st in statItems"
-            :key="st.key"
-            class="hud-stat-cell"
-            :class="{
-              'hud-stat-cell--raised': st.drift > 0,
-              'hud-stat-cell--lowered': st.drift < 0,
-            }"
-            :title="
-              st.drift !== 0
-                ? `${st.label}: ${st.value - st.drift} → ${st.value}`
-                : `${st.label}: ${st.value}`
-            "
-          >
-            <!-- Arkham icon font, as Investigator.vue's stats: there are no
-                 icons/<skill>.png images on the asset host. -->
-            <i :class="['hud-stat-icon', `hud-stat-icon--${st.key}`, st.icon]" :aria-label="st.label" role="img" />
-            <span class="hud-stat-val">{{ st.value }}</span>
+        <div class="hud-ribbon">
+          <div class="hud-ribbon__name">
+            <b>{{ investigatorName }}</b>
+            <small v-if="investigatorSubline">{{ investigatorSubline }}</small>
+          </div>
+          <div class="hud-skills">
+            <span
+              v-for="st in statItems"
+              :key="st.key"
+              class="hud-skill"
+              :class="{ 'hud-skill--raised': st.drift > 0, 'hud-skill--lowered': st.drift < 0 }"
+              :title="st.drift !== 0 ? `${st.label}: ${st.value - st.drift} → ${st.value}` : `${st.label}: ${st.value}`"
+            >
+              <!-- Arkham icon font, as Investigator.vue's stats. -->
+              <i :class="['hud-skill__icon', `hud-skill__icon--${st.key}`, st.icon]" :aria-label="st.label" role="img" />
+              <b class="hud-num">{{ st.value }}</b>
+            </span>
           </div>
         </div>
+      </div>
+
+      <div class="hud-foot">
+        <button
+          type="button"
+          class="hud-foot__item"
+          :class="{ 'hud-foot__item--clickable': damageChoiceIndex !== -1 }"
+          :disabled="damageChoiceIndex === -1"
+          :title="`${t('token.Damage')}: ${damageTotal} / ${investigator.health}`"
+          @click.stop="damageChoiceIndex !== -1 && emit('choose', damageChoiceIndex)"
+        >
+          <img :src="imgsrc('health.png')" alt="" />
+          <b class="hud-num">{{ Math.max(0, investigator.health - damageTotal) }}</b><small>/{{ investigator.health }}</small>
+        </button>
+        <button
+          type="button"
+          class="hud-foot__item"
+          :class="{ 'hud-foot__item--clickable': horrorChoiceIndex !== -1 }"
+          :disabled="horrorChoiceIndex === -1"
+          :title="`${t('token.Horror')}: ${horrorTotal} / ${investigator.sanity}`"
+          @click.stop="horrorChoiceIndex !== -1 && emit('choose', horrorChoiceIndex)"
+        >
+          <img :src="imgsrc('horror.png')" alt="" />
+          <b class="hud-num">{{ Math.max(0, investigator.sanity - horrorTotal) }}</b><small>/{{ investigator.sanity }}</small>
+        </button>
+        <button
+          type="button"
+          class="hud-foot__item"
+          :class="{ 'hud-foot__item--clickable': resourceChoiceIndex !== -1 }"
+          :disabled="resourceChoiceIndex === -1"
+          :title="t('hud.investigatorHud.resShort')"
+          @click.stop="resourceChoiceIndex !== -1 && emit('choose', resourceChoiceIndex)"
+        >
+          <img :src="imgsrc('tokens/resource.png')" alt="" />
+          <b class="hud-num">{{ resourcesCount }}</b>
+        </button>
+        <button
+          type="button"
+          class="hud-foot__item"
+          :class="{ 'hud-foot__item--clickable': clueChoiceIndex !== -1 }"
+          :disabled="clueChoiceIndex === -1"
+          :title="t('hud.investigatorHud.clueShort')"
+          @click.stop="clueChoiceIndex !== -1 && emit('choose', clueChoiceIndex)"
+        >
+          <img :src="imgsrc('tokens/clue.png')" alt="" />
+          <b class="hud-num">{{ cluesCount }}</b>
+          <span v-if="cannotDiscoverClues || cannotSpendClues" class="hud-clue-ban" title="Clue restriction">⊘</span>
+        </button>
       </div>
     </div>
 
@@ -1288,60 +1327,6 @@ onBeforeUnmount(() => {
         :playerId="playerId"
         @choose="(idx) => emit('choose', idx)"
       />
-    </div>
-
-    <!-- Health / Sanity Bars + Resource / Clue Pools -->
-    <div class="hud-vitals-grid">
-      <button
-        type="button"
-        class="hud-vital hud-vital--health"
-        :class="{ 'hud-vital--clickable': damageChoiceIndex !== -1 }"
-        :disabled="damageChoiceIndex === -1"
-        :title="`${t('token.Damage')}: ${damageTotal} / ${investigator.health}`"
-        @click="damageChoiceIndex !== -1 && emit('choose', damageChoiceIndex)"
-      >
-        <div class="hud-vital__bar" :style="{ width: `${healthPct}%` }" />
-        <span class="hud-vital__label">♥ {{ t('hud.investigatorHud.hpShort') }}</span>
-        <span class="hud-vital__val">{{ Math.max(0, investigator.health - damageTotal) }}/{{ investigator.health }}</span>
-      </button>
-
-      <button
-        type="button"
-        class="hud-vital hud-vital--sanity"
-        :class="{ 'hud-vital--clickable': horrorChoiceIndex !== -1 }"
-        :disabled="horrorChoiceIndex === -1"
-        :title="`${t('token.Horror')}: ${horrorTotal} / ${investigator.sanity}`"
-        @click="horrorChoiceIndex !== -1 && emit('choose', horrorChoiceIndex)"
-      >
-        <div class="hud-vital__bar" :style="{ width: `${sanityPct}%` }" />
-        <span class="hud-vital__label">🧠 {{ t('hud.investigatorHud.sanityShort') }}</span>
-        <span class="hud-vital__val">{{ Math.max(0, investigator.sanity - horrorTotal) }}/{{ investigator.sanity }}</span>
-      </button>
-
-      <button
-        type="button"
-        class="hud-pool hud-pool--resource"
-        :class="{ 'hud-pool--clickable': resourceChoiceIndex !== -1 }"
-        :disabled="resourceChoiceIndex === -1"
-        @click="resourceChoiceIndex !== -1 && emit('choose', resourceChoiceIndex)"
-      >
-        <span class="hud-pool__label">{{ t('hud.investigatorHud.resShort') }}</span>
-        <span class="hud-pool__val">{{ resourcesCount }}</span>
-      </button>
-
-      <button
-        type="button"
-        class="hud-pool hud-pool--clue"
-        :class="{ 'hud-pool--clickable': clueChoiceIndex !== -1 }"
-        :disabled="clueChoiceIndex === -1"
-        @click="clueChoiceIndex !== -1 && emit('choose', clueChoiceIndex)"
-      >
-        <span class="hud-pool__label">
-          {{ t('hud.investigatorHud.clueShort') }}
-          <span v-if="cannotDiscoverClues || cannotSpendClues" class="hud-clue-ban" title="Clue restriction">⊘</span>
-        </span>
-        <span class="hud-pool__val">{{ cluesCount }}</span>
-      </button>
     </div>
 
     <!-- Unified 2-Column Equipment & Assets Grid (Order: Slotted -> Empty Chips -> Slotless) -->
@@ -1617,43 +1602,265 @@ onBeforeUnmount(() => {
 .hud-class--survivor { --hud-accent: #d4524c; }
 .hud-class--neutral { --hud-accent: #9aa6b4; }
 
-.hud--attack-target {
-  box-shadow: inset 0 0 18px rgba(220, 48, 48, 0.45);
-}
+/* Frame colour per class (darker than --hud-accent so the card art leads). */
+.hud-class--guardian { --hud-frame: #2f5f96; }
+.hud-class--seeker { --hud-frame: #a87a24; }
+.hud-class--rogue { --hud-frame: #2f7a48; }
+.hud-class--mystic { --hud-frame: #6b4699; }
+.hud-class--survivor { --hud-frame: #9b3a35; }
+.hud-class--neutral { --hud-frame: #6b737d; }
 
 .hud-identity {
+  /* Card width : height = 1.9 → as tall as two stacked asset tiles. */
+  aspect-ratio: 1.9;
   display: flex;
-  gap: 8px;
-  padding: 6px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--hud-accent) 55%, rgba(196, 169, 118, 0.35));
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--hud-accent) 18%, rgba(20, 26, 36, 0.94)),
-    rgba(16, 21, 30, 0.96)
-  );
+  flex-direction: column;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 2px solid var(--hud-frame, #6b737d);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  background: #0a0d12;
 }
 
 .hud-identity--actionable {
   cursor: pointer;
   border-color: #ff6be6;
-  box-shadow: 0 0 10px rgba(255, 80, 230, 0.45);
+  box-shadow: 0 0 10px rgba(255, 80, 230, 0.45), 0 6px 16px rgba(0, 0, 0, 0.6);
 }
 
-.hud-portrait-wrap {
+.hud-identity--eliminated {
+  border-color: rgba(212, 72, 66, 0.6);
+}
+
+.hud-art {
   position: relative;
-  flex-shrink: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.hud-portrait {
-  width: 54px;
-  height: 68px;
-  border-radius: 6px;
-  object-fit: cover;
-  border: 1.5px solid var(--hud-accent);
+/* The investigator card is landscape with its art on the left: crop past the
+   printed name plate so the class glyph and colour band stay in view. */
+.hud-art__img {
+  position: absolute;
+  left: -1.3%;
+  top: 0;
+  width: 184%;
+  transform: translateY(-16%);
+  height: auto;
+  max-width: none;
+}
+
+.hud-art__badges {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  max-width: 50%;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hud-modifier-pip {
+  position: absolute;
+  top: 30px;
+  right: 6px;
+  z-index: 2;
+}
+
+.hud-ribbon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 26px 10px 7px;
+  background: linear-gradient(transparent, rgba(8, 10, 12, 0.8) 36%, rgba(8, 10, 12, 0.95));
+}
+
+.hud-ribbon__name {
+  min-width: 0;
+}
+
+.hud-ribbon__name b {
   display: block;
+  font: 800 17px 'Noto Serif KR', 'Times New Roman', serif;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.1), 2px 2px 4px #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.hud-ribbon__name small {
+  display: block;
+  font-size: 10.5px;
+  color: #cfc6b0;
+}
+
+.hud-acts {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(8, 10, 12, 0.55);
+}
+
+.hud-acts--many .hud-act::before {
+  font-size: 15px;
+}
+
+/* Official action glyph from the Arkham icon font. */
+.hud-act {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.22);
+  font-style: normal;
+  line-height: 1;
+}
+
+.hud-act::before {
+  font-family: 'Arkham';
+  content: '\0049';
+  font-size: 21px;
+}
+
+.hud-act--on {
+  color: #f3d999;
+  text-shadow: 0 0 8px rgba(243, 217, 153, 0.55);
+}
+
+.hud-act--blocked {
+  color: rgba(214, 90, 80, 0.75);
+  text-shadow: none;
+}
+
+.hud-act--extra {
+  position: relative;
+}
+
+.hud-act--extra::after {
+  content: '+';
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* Limited extra action (spend only on certain abilities / cards): violet, not gold. */
+.hud-act--restricted.hud-act--on {
+  color: #c9a4ff;
+  text-shadow: 0 0 8px rgba(201, 164, 255, 0.55);
+}
+
+button.hud-act--extra.hud-act--on {
+  cursor: pointer;
+}
+
+.hud-skills {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 1px 10px;
+}
+
+.hud-skills .hud-num {
+  font-size: 17px;
+}
+
+.hud-skill,
+.hud-foot__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-skill__icon {
+  font-style: normal;
+  font-size: 16px;
+}
+
+.hud-skill__icon--willpower { color: #6f9be0; }
+.hud-skill__icon--intellect { color: #a983e0; }
+.hud-skill__icon--combat { color: #e06a5c; }
+.hud-skill__icon--agility { color: #70c068; }
+
+/* Lining, tabular figures: Georgia's old-style digits read as uneven heights. */
+.hud-num {
+  font: 800 20px 'Times New Roman', 'Noto Serif KR', serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #f6ecd4;
+  text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.14), 2px 2px 3px rgba(0, 0, 0, 0.95);
+}
+
+.hud-skill--raised .hud-num {
+  color: #9fe3a8;
+}
+
+.hud-skill--lowered .hud-num {
+  color: #ff9c94;
+}
+
+.hud-foot {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 4px 8px 5px;
+  border-top: 1px solid rgba(214, 184, 122, 0.45);
+  background: linear-gradient(180deg, #0a0d12, #17140d);
+}
+
+.hud-foot__item {
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: default;
+}
+
+/* base.css fades every disabled button; these are read-outs first, buttons second. */
+.hud-foot__item:disabled {
+  opacity: 1;
+}
+
+.hud-foot__item--clickable {
+  cursor: pointer;
+  border-color: #f3d999;
+  box-shadow: 0 0 8px rgba(243, 217, 153, 0.45);
+}
+
+.hud-foot__item img {
+  width: 18px;
+}
+
+.hud-foot__item .hud-num {
+  font-size: 16px;
+  color: #f6e7c1;
+}
+
+.hud-foot__item small {
+  margin-left: -2px;
+  font-size: 11px;
+  color: #bfb291;
+}
+
+.hud--attack-target {
+  box-shadow: inset 0 0 18px rgba(220, 48, 48, 0.45);
+}
 .hud-portrait--blanked {
   filter: grayscale(0.85) contrast(0.8);
 }
@@ -1669,48 +1876,11 @@ onBeforeUnmount(() => {
 .hud-portrait--eliminated {
   filter: grayscale(1) brightness(0.55);
 }
-
-.hud-identity--eliminated {
-  border-color: rgba(212, 72, 66, 0.6);
-}
-
 .hud-badge--elim {
   background: rgba(186, 38, 34, 0.9);
   color: #fff0ed;
   border: 1px solid rgba(255, 140, 128, 0.65);
 }
-
-.hud-modifier-pip {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-}
-
-.hud-identity-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.hud-name-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.hud-name {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: #f8efd8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .hud-badge {
   font-size: 0.62rem;
   font-weight: 700;
@@ -1745,64 +1915,6 @@ onBeforeUnmount(() => {
   color: #ffd6ff;
   cursor: pointer;
 }
-
-.hud-actions-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.hud-actions-label {
-  font-size: 0.64rem;
-  font-weight: 700;
-  color: rgba(214, 200, 168, 0.72);
-  text-transform: uppercase;
-}
-
-.hud-action-pips {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: wrap;
-}
-
-.hud-action-pip {
-  font-size: 0.85rem;
-  line-height: 1;
-  color: rgba(255, 255, 255, 0.2);
-}
-
-.hud-action-pip--filled {
-  color: #f3d999;
-  text-shadow: 0 0 6px rgba(243, 217, 153, 0.65);
-}
-
-.hud-action-pip--blocked {
-  color: #e06b60;
-  text-decoration: line-through;
-}
-
-.hud-action-pip--extra {
-  font-size: 0.72rem;
-  color: #8ee6b5;
-}
-
-.hud-extra-action-btn {
-  padding: 0 4px;
-  border-radius: 3px;
-  border: 1px solid rgba(142, 230, 181, 0.5);
-  background: rgba(28, 66, 48, 0.8);
-  color: #c8f7dc;
-  font-size: 0.68rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.hud-extra-action-btn--ready {
-  border-color: #ff6be6;
-  box-shadow: 0 0 6px rgba(255, 107, 230, 0.55);
-}
-
 .hud-debug-actions {
   display: inline-flex;
   gap: 2px;
@@ -1818,130 +1930,12 @@ onBeforeUnmount(() => {
   font-size: 0.68rem;
   cursor: pointer;
 }
-
-.hud-stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 3px;
-}
-
-.hud-stat-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 2px 3px;
-  border-radius: 4px;
-  background: rgba(10, 14, 20, 0.72);
-  border: 1px solid rgba(196, 169, 118, 0.22);
-}
-
-.hud-stat-cell--raised {
-  border-color: rgba(102, 224, 146, 0.65);
-  color: #93f4b5;
-}
-
-.hud-stat-cell--lowered {
-  border-color: rgba(240, 108, 96, 0.65);
-  color: #ffa59e;
-}
-
-.hud-stat-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 13px;
-  height: 13px;
-  font-size: 13px;
-  font-style: normal;
-  line-height: 1;
-}
-
-.hud-stat-icon--willpower { color: var(--willpower); }
-.hud-stat-icon--intellect { color: var(--intellect); }
-.hud-stat-icon--combat { color: var(--combat); }
-.hud-stat-icon--agility { color: var(--agility); }
-
-.hud-stat-val {
-  font-size: 0.76rem;
-  font-weight: 700;
-}
-
 .hud-special-tokens {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
-
-.hud-vitals-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-}
-
-.hud-vital,
-.hud-pool {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 7px;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.28);
-  background: rgba(20, 26, 36, 0.88);
-  color: #f6efe0;
-  font-size: 0.74rem;
-  font-weight: 700;
-}
-
-.hud-vital:disabled,
-.hud-pool:disabled {
-  cursor: default;
-}
-
-.hud-vital--clickable,
-.hud-pool--clickable {
-  cursor: pointer;
-  border-color: #f3d999;
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.45);
-}
-
-.hud-vital__bar {
-  position: absolute;
-  inset: 0 auto 0 0;
-  opacity: 0.36;
-  pointer-events: none;
-  transition: width 0.2s ease;
-}
-
-.hud-vital--health .hud-vital__bar {
-  background: linear-gradient(90deg, #b82924, #df483e);
-}
-
-.hud-vital--sanity .hud-vital__bar {
-  background: linear-gradient(90deg, #2758a8, #4484e6);
-}
-
-.hud-vital__label,
-.hud-vital__val,
-.hud-pool__label,
-.hud-pool__val {
-  position: relative;
-  z-index: 1;
-}
-
-.hud-pool--resource {
-  background: linear-gradient(180deg, rgba(66, 52, 24, 0.72), rgba(38, 30, 16, 0.85));
-  border-color: rgba(232, 188, 92, 0.42);
-}
-
-.hud-pool--clue {
-  background: linear-gradient(180deg, rgba(24, 58, 52, 0.75), rgba(16, 38, 34, 0.88));
-  border-color: rgba(94, 212, 178, 0.42);
-}
-
 .hud-clue-ban {
   color: #ff9c94;
   margin-left: 2px;

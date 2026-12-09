@@ -147,6 +147,9 @@
     }
   },
   "investigatorHud": {
+    "extraAction": "{source}: additional action",
+    "restrictedExtraAction": "{source}: restricted additional action",
+    "actionsLeft": "Actions left {n}/{max}",
     "ariaLabel": "Investigator Status HUD",
     "lead": "Lead",
     "done": "Done",
@@ -322,7 +325,8 @@
     "resolveAgenda": "Resolve Agenda",
     "resolveAct": "Resolve Act",
     "minimize": "Peek Board",
-    "restore": "Show Advancing Card"
+    "restore": "Show Advancing Card",
+    "waitingFor": "Waiting for {name} to resolve this"
   },
   "bottomDock": {
     "ariaLabel": "Deck, Encounter, and Chaos Bag Dock",

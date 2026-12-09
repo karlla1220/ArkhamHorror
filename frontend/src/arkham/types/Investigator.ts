@@ -14,6 +14,7 @@ import { Placement, placementDecoder } from '@/arkham/types/Placement';
 import { TabooList, tabooListDecoder } from '@/arkham/types/TabooList';
 import type { OptionValue } from '@/arkham/types/CardDef';
 import { searchDecoder } from '@/arkham/types/Search';
+import { Source, sourceDecoder } from '@/arkham/types/Source';
 import {
   Card,
   CardContents,
@@ -57,7 +58,13 @@ type AdditionalActionType
   | { tag: "BountyAction" }
   | { tag: "BobJenkinsAction" }
 
+/* Who grants the extra action and what it may be spent on travel with the kind,
+ * so the HUD can say "Daisy Walker: Tome abilities only" instead of a bare pip. */
+export type AdditionalActionInfo = AdditionalActionType & { label: string; source: Source | null }
+
 type AdditionalAction = {
+  label: string
+  source: Source | null
   kind: AdditionalActionType
 }
 
@@ -76,7 +83,13 @@ export const additionalActionTypeDecoder = JsonDecoder.oneOf<AdditionalActionTyp
   ], "AdditionalActionType")
 
 export const additionalActionDecoder = JsonDecoder.object<AdditionalAction>(
-  { kind: additionalActionTypeDecoder }, 'AdditionalAction')
+  {
+    label: JsonDecoder.failover('', JsonDecoder.string()),
+    source: JsonDecoder.failover(null, sourceDecoder),
+    kind: additionalActionTypeDecoder,
+  }, 'AdditionalAction')
+const additionalActionsDecoder = JsonDecoder.array<AdditionalAction>(additionalActionDecoder, 'AdditionalAction')
+  .map((arr) => arr.map(({ label, source, kind }): AdditionalActionInfo => ({ ...kind, label, source })))
 
 export type InvestigatorDetails = {
   id: string;
@@ -199,7 +212,9 @@ export type Investigator = {
   defeated: boolean;
   resigned: boolean;
   eliminated: boolean;
-  additionalActions: AdditionalActionType[];
+  additionalActions: AdditionalActionInfo[];
+  /** Additional actions (e.g. Leo De Luca's) already taken this turn. */
+  usedAdditionalActions: AdditionalActionInfo[];
   cardsUnderneath: Card[];
   sealedChaosTokens: ChaosToken[];
   foundCards: Record<string, Card[]>;
@@ -359,7 +374,8 @@ export const investigatorDecoder = JsonDecoder.object({
   scarletKeys: JsonDecoder.fallback([], JsonDecoder.array<string>(JsonDecoder.string(), 'ScarletKey[]')),
   defeated: JsonDecoder.boolean(),
   resigned: JsonDecoder.boolean(),
-  additionalActions: JsonDecoder.array<AdditionalAction>(additionalActionDecoder, 'AdditionalAction').map((arr) => arr.map((action) => action.kind)),
+  additionalActions: additionalActionsDecoder,
+  usedAdditionalActions: JsonDecoder.failover([], additionalActionsDecoder),
   cardsUnderneath: JsonDecoder.array<Card>(cardDecoder, 'CardUnderneath'),
   sealedChaosTokens: JsonDecoder.array<ChaosToken>(chaosTokenDecoder, 'ChaosToken[]'),
   search: JsonDecoder.nullable(searchDecoder).map((search) => search?.searchFoundCards || {}),

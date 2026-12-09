@@ -493,8 +493,8 @@
     "geas2": {
       "drawPromise": "나는 내 각 차례 동안 카드를 뽑지 않겠다",
       "playPromise": "나는 내 각 차례 동안 카드를 플레이하지 않겠다",
-      "commitPromise": "나는 내 각 차례 동안 카드를 투입하지 않겠다",
-      "iShallNot": "나는 내 각 차례 동안 카드를 투입하지 않겠다",
+      "commitPromise": "나는 내 각 차례 동안 카드를 소모하지 않겠다",
+      "iShallNot": "나는 내 각 차례 동안 카드를 소모하지 않겠다",
       "iShallNotDrawAnyCardsDuringEachOfMyTurns": "나는 내 각 차례 동안 카드를 뽑지 않겠다",
       "iShallNotPlayAnyCardsDuringEachOfMyTurns": "나는 내 각 차례 동안 카드를 플레이하지 않겠다",
       "broken": "당신은 맹세를 깨뜨렸습니다!"
@@ -572,7 +572,7 @@
       "evade": "회피 ({'{'}agility{'}'})"
     },
     "guidedByTheUnseen3": {
-      "doNotCommitAnyCards": "카드를 투입하지 않음"
+      "doNotCommitAnyCards": "카드를 소모하지 않음"
     },
     "hallowedChalice": {
       "exhaustForBoost": "‘축성된 성배’를 소진하고 그 위에 파멸 1개를 놓아, 그 조사자에게서 피해 2 또는 공포 2를 회복합니다.",
@@ -1049,7 +1049,7 @@
       "doNotAddToHand": "손으로 가져오지 않음"
     },
     "seaChangeHarpoon": {
-      "returnToHand": "‘시 체인지 호의 작살’을 손으로 되돌려, 투입한 기술 카드를 버리는 대신 모두 손으로 되돌리기"
+      "returnToHand": "‘시 체인지 호의 작살’을 손으로 되돌려, 소모한 기술 카드를 버리는 대신 모두 손으로 되돌리기"
     },
     "searchForTheTruthAdvanced": {
       "placeClueAndReturnCard": "그 단서를 당신이 위치한 장소에 올려놓고 버린 카드 더미에서 아무 카드 1장을 손으로 되돌리기",
@@ -1090,13 +1090,13 @@
       "spend1Charge": "충전 1회 소비"
     },
     "silasMarsh": {
-      "doNotCommit": "기술 카드를 투입하지 않음"
+      "doNotCommit": "기술 카드를 소모하지 않음"
     },
     "silassNet": {
-      "returnNetWithSkills": "‘사일러스의 그물’을 손으로 되돌려, 투입한 기술 카드를 버리는 대신 모두 손으로 되돌리기",
+      "returnNetWithSkills": "‘사일러스의 그물’을 손으로 되돌려, 소모한 기술 카드를 버리는 대신 모두 손으로 되돌리기",
       "automaticallyEvadeAnotherEnemy": "다른 적 하나를 자동으로 회피",
       "doNotEvadeAnotherEnemy": "다른 적을 회피하지 않음",
-      "returnNet": "‘사일러스의 그물’을 손으로 되돌려, 투입한 기술 카드를 버리는 대신 모두 손으로 되돌리기"
+      "returnNet": "‘사일러스의 그물’을 손으로 되돌려, 소모한 기술 카드를 버리는 대신 모두 손으로 되돌리기"
     },
     "sinEater3": {
       "addCharge": "충전 추가",

@@ -396,6 +396,16 @@ function explicit(tag: string, type: Record<string, unknown>): Shape | null {
         value: num(Array.isArray(c) ? c[2] : undefined),
         needsLabel: false,
       }
+    // One extra action, often restricted (Daisy Walker: Tome abilities only).
+    case 'GiveAdditionalAction':
+      return {
+        group: 'actions',
+        polarity: 'buff',
+        glyph: { kind: 'arkham', icon: 'action' },
+        op: 'delta',
+        value: 1,
+        needsLabel: false,
+      }
     case 'FewerActions':
       return {
         group: 'actions',
