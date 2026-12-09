@@ -224,28 +224,28 @@ const isTreacheryCard = computed(
   align-items: center;
   justify-content: center;
   padding: 24px;
+  isolation: isolate;
   background: radial-gradient(
-    circle at 50% 45%,
-    rgba(24, 18, 36, 0.72) 0%,
-    rgba(6, 9, 15, 0.84) 100%
+    ellipse 68% 66% at 50% 48%,
+    rgba(26, 20, 42, 0.76) 0%,
+    rgba(6, 9, 15, 0.93) 100%
   );
-  backdrop-filter: blur(3px);
-  animation: crf-fade-in 0.22s ease-out;
+  animation: crf-fade-in 0.2s ease-out;
 }
 
 .crf-backdrop--enemy {
   background: radial-gradient(
-    circle at 50% 45%,
-    rgba(56, 16, 20, 0.72) 0%,
-    rgba(7, 9, 15, 0.86) 100%
+    ellipse 68% 66% at 50% 48%,
+    rgba(70, 18, 22, 0.76) 0%,
+    rgba(7, 9, 15, 0.93) 100%
   );
 }
 
 .crf-backdrop--treachery {
   background: radial-gradient(
-    circle at 50% 45%,
-    rgba(42, 20, 56, 0.72) 0%,
-    rgba(7, 9, 15, 0.86) 100%
+    ellipse 68% 66% at 50% 48%,
+    rgba(54, 24, 72, 0.76) 0%,
+    rgba(7, 9, 15, 0.93) 100%
   );
 }
 
@@ -260,14 +260,46 @@ const isTreacheryCard = computed(
 }
 
 .crf-card-pane {
+  position: relative;
+  isolation: isolate;
   flex: 0 0 280px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+/* Static radial halo/shadow behind the card so 3D flip faces never re-rasterize
+ * large blur box-shadows, and card-flight view-transition snapshots stay clean. */
+.crf-card-pane::before {
+  content: '';
+  position: absolute;
+  inset: -24px -28px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.78) 45%, transparent 100%);
+  pointer-events: none;
+}
+
+.crf-backdrop--enemy .crf-card-pane::before {
+  background: radial-gradient(
+    closest-side,
+    rgba(165, 34, 38, 0.36) 28%,
+    rgba(0, 0, 0, 0.74) 62%,
+    transparent 100%
+  );
+}
+
+.crf-backdrop--treachery .crf-card-pane::before {
+  background: radial-gradient(
+    closest-side,
+    rgba(132, 62, 184, 0.36) 28%,
+    rgba(0, 0, 0, 0.74) 62%,
+    transparent 100%
+  );
+}
+
 .crf-card-flip {
   position: relative;
+  z-index: 1;
   width: 280px;
   aspect-ratio: var(--card-aspect, 0.705);
   perspective: 1000px;
@@ -280,8 +312,9 @@ const isTreacheryCard = computed(
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
+  will-change: transform, opacity;
   animation: crf-flip-back 0.3s linear forwards;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
 }
 
 .crf-card-flip :deep(.card-container) {
@@ -290,6 +323,7 @@ const isTreacheryCard = computed(
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
+  will-change: transform, opacity;
   animation: crf-flip-front 0.3s linear forwards;
 }
 
@@ -299,7 +333,7 @@ const isTreacheryCard = computed(
   border-radius: 14px;
   margin: 0;
   border: 2px solid rgba(214, 184, 122, 0.8);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.82);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
 }
 
 .crf-parchment {
@@ -312,8 +346,9 @@ const isTreacheryCard = computed(
   background: linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%);
   color: #1f1a14;
   box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.82),
+    0 10px 24px rgba(0, 0, 0, 0.58),
     inset 0 0 0 1px rgba(255, 250, 236, 0.45);
+  contain: layout paint;
   overflow: hidden;
 }
 
@@ -451,17 +486,14 @@ const isTreacheryCard = computed(
   letter-spacing: 0.04em;
   cursor: pointer;
   box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.42),
+    0 4px 12px rgba(0, 0, 0, 0.42),
     inset 0 0 0 1px rgba(243, 217, 153, 0.16);
-  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .crf-continue-btn:hover {
   border-color: #f7dfa0;
   background: linear-gradient(180deg, #3e475c 0%, #262c3b 100%);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.55),
-    0 0 12px rgba(243, 217, 153, 0.35);
   transform: translateY(-1px);
 }
 

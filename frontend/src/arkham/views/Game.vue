@@ -1480,7 +1480,8 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
     startViewTransition?: (callback: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> }
   }
 
-  if (previousGame && entitiesMoved(previousGame, nextGame) && transitionDocument.startViewTransition) {
+  // Skip background board view-transitions while a reveal/spotlight overlay holds uiLock.
+  if (!locked && previousGame && entitiesMoved(previousGame, nextGame) && transitionDocument.startViewTransition) {
     const transition = transitionDocument.startViewTransition(apply)
     // A skipped animation must not reject an otherwise successful game update.
     void transition.ready.catch(() => {})
@@ -4539,18 +4540,13 @@ header {
   }
 }
 
-@keyframes glow {
-  0% {
-    filter: drop-shadow(0 0 3vmin Indigo) drop-shadow(0 5vmin 4vmin Orchid)
-      drop-shadow(2vmin -2vmin 15vmin MediumSlateBlue) drop-shadow(0 0 7vmin MediumOrchid);
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.92;
   }
   50% {
-    filter: drop-shadow(0 0 3vmin Indigo) drop-shadow(0 5vmin 4vmin Orchid)
-      drop-shadow(2vmin -2vmin 15vmin MediumSlateBlue) drop-shadow(0 0 7vmin Black);
-  }
-  100% {
-    filter: drop-shadow(0 0 3vmin Indigo) drop-shadow(0 5vmin 4vmin Orchid)
-      drop-shadow(2vmin -2vmin 15vmin MediumSlateBlue) drop-shadow(0 0 7vmin MediumOrchid);
+    opacity: 0.48;
   }
 }
 
@@ -4639,6 +4635,7 @@ header {
   position: absolute;
   transform: all 0.5s;
   z-index: var(--z-index-1000);
+  isolation: isolate;
   color: white;
   text-align: center;
   margin: auto;
@@ -4646,12 +4643,24 @@ header {
   width: fit-content;
   height: fit-content;
   display: grid;
-  /* glow effect */
-  filter: drop-shadow(0 0 3vmin Indigo) drop-shadow(0 5vmin 4vmin Orchid)
-    drop-shadow(2vmin -2vmin 15vmin MediumSlateBlue) drop-shadow(0 0 7vmin MediumOrchid);
-  animation:
-    revelation 0.3s ease-in-out,
-    glow 4s cubic-bezier(0.55, 0.085, 0.68, 0.53) infinite;
+  animation: revelation 0.3s ease-in-out;
+
+  &:not(.cthulhu-revelation)::before {
+    content: '';
+    position: absolute;
+    inset: -72px -96px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at 50% 50%,
+      rgba(186, 85, 211, 0.48) 0%,
+      rgba(123, 104, 238, 0.34) 38%,
+      rgba(75, 0, 130, 0.22) 64%,
+      transparent 84%
+    );
+    will-change: opacity;
+    animation: glow-pulse 4s ease-in-out infinite;
+  }
 
   button {
     width: 100%;
@@ -5650,6 +5659,7 @@ dialog {
  * glow stays, static -- the pulse is an animation, the colour is not. */
 @media (prefers-reduced-motion: reduce) {
   .revelation,
+  .revelation:not(.cthulhu-revelation)::before,
   .revelation :deep(.card),
   .revelation.cthulhu-revelation,
   .revelation.cthulhu-revelation::before,
