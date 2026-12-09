@@ -507,6 +507,7 @@ const playabilityInfo = ref<PlayabilityInfo | null>(null)
    O(n^2) across a scenario setup. */
 const gameLog = shallowRef<readonly LogEntry[]>(Object.freeze([]))
 const playerId = ref<string | null>(null)
+const loadError = ref<'notSeated' | 'failed' | null>(null)
 const ready = ref(false)
 const resultQueue = ref<any>([])
 const showLog = ref(false)
@@ -1386,6 +1387,8 @@ watch(
         if (!props.spectate && userStore.isAdmin && status === 404) {
           return router.replace({ name: 'AdminGame', params: { gameId: props.gameId } })
         }
+        // Without this the page stays blank: everything renders behind `ready`.
+        loadError.value = !props.spectate && status === 404 ? 'notSeated' : 'failed'
         throw err
       })
   },
@@ -3920,9 +3923,31 @@ onUnmounted(() => {
       />
     </Teleport>
   </div>
+  <div v-else-if="loadError" class="game-load-error">
+    <p>{{ $t(`gameUi.loadError.${loadError}`) }}</p>
+    <div v-if="loadError === 'notSeated'" class="game-load-error__actions">
+      <router-link class="button" :to="{ name: 'Spectate', params: { gameId } }">{{ $t('gameUi.loadError.spectate') }}</router-link>
+      <router-link class="button" :to="{ name: 'JoinGame', params: { gameId } }">{{ $t('gameUi.loadError.join') }}</router-link>
+    </div>
+  </div>
 </template>
 
 <style lang="scss" scoped>
+.game-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 80px 16px;
+  color: var(--text, #f0f0f0);
+  text-align: center;
+}
+.game-load-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
 /* Fetching an archive is a download of every step a game ever took, which can
  * take a while, so it gets a standing indicator rather than only a toast. */
 .archive-restoring {
