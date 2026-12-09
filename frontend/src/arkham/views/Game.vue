@@ -470,6 +470,18 @@ watch(
 )
 
 const gameCard = ref<GameCard | null>(null)
+// When the revelation on screen was opened, to tell a card being looked at from one left open.
+let revealOpenedAt = 0
+const STALE_REVEAL_MS = 1500
+// This seat's question as last seen, and as it stood while the card was being taken in.
+let lastQuestionSig = 'null'
+let revealQuestionSig = 'null'
+watch(gameCard, (card, before) => {
+  if (card && card !== before) {
+    revealOpenedAt = Date.now()
+    revealQuestionSig = lastQuestionSig
+  }
+})
 const cthulhuDeckCardCodes = new Set([
   '11705',
   '11706',
@@ -955,11 +967,17 @@ function updateGameLog(nextLog: readonly LogRow[], scenarioSteps: number | null)
      the ends is enough to skip a no-op rebuild without walking the rows. */
   const current = gameLog.value
   const last = nextLog[nextLog.length - 1]
+  /* Same length and same last seq is not enough after an undo, which numbers the
+     next rows again from where it went back to: compare the last row's step and
+     body too, or the first thing done after an undo never reaches the log. */
+  const currentLast = current[current.length - 1]
   if (
     current.length === nextLog.length &&
     last?.tag === 'LogRowStructured' &&
     last.contents.seq > 0 &&
-    current[current.length - 1]?.seq === last.contents.seq
+    currentLast?.seq === last.contents.seq &&
+    currentLast.step === last.contents.step &&
+    JSON.stringify(currentLast.body) === JSON.stringify(last.contents.body)
   ) {
     return
   }
@@ -1517,6 +1535,21 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
       // replayed (locked === false) and restores the real question + side effects.
       applyGameUpdate(updatedGame, locked)
       updateGameLog(updatedGame.log, updatedGame.scenarioSteps)
+      // A revelation left open for a while is a card already looked at. If a new
+      // question for this seat arrives meanwhile (a reaction window from another
+      // investigator's turn), it would sit hidden behind it and the table would
+      // look frozen: put the card away so the question shows. A question arriving
+      // with the card itself (its own test) is not touched.
+      {
+        const pid = playerId.value ?? ''
+        const sig = JSON.stringify(updatedGame.question[pid] ?? null)
+        if (locked && gameCard.value) {
+          // The card's own question (its test) comes with it or just after: take it in.
+          if (Date.now() - revealOpenedAt <= STALE_REVEAL_MS) revealQuestionSig = sig
+          else if (sig !== revealQuestionSig && ArkhamGame.choices(updatedGame, pid).length > 0) continueUI()
+        }
+        lastQuestionSig = sig
+      }
       preloadImages(updatedGame)
       if (!locked) {
         // PlayerTabs owns in-scenario perspective changes so tab routing and
@@ -2945,6 +2978,7 @@ provide('processing', processing)
 provide('chooseOrdered', chooseOrdered)
 provide('storyAnswerPending', storyAnswerPending)
 provide('uiLock', uiLock)
+provide('gameLog', gameLog)
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
 provide('skipAllTriggers', skipAllTriggers)

@@ -59,6 +59,10 @@ import {
   type SkillTest,
 } from '@/arkham/types/SkillTest'
 import { useDbCardStore } from '@/stores/dbCards'
+import { skillTestCause } from '@/arkham/skillTestCause'
+import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { asCardCode } from '@/arkham/types/Card'
 
 const props = defineProps<{
   game: Game
@@ -458,6 +462,20 @@ const sourceCard = computed(() => {
 })
 const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceCard))
 
+// Why this test is happening: the header line the intro flies the cause into.
+const introState = useSkillTestIntro()
+const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards))
+const causeTargetName = computed(() => {
+  if (!targetCard.value) return ''
+  const name = lookupCardName(dbCards, asCardCode(targetCard.value))
+  return name === cause.value.name ? '' : name
+})
+const causeChip = computed(() =>
+  cause.value.kind === 'action' && props.skillTest.action
+    ? `${t('hud.skillTest.cause.action')} · ${t(`hud.skillTest.actionName.${props.skillTest.action}`, props.skillTest.action)}`
+    : t(`hud.skillTest.cause.${cause.value.kind}`),
+)
+
 const skillValue = computed(() => {
   const result = skillTestResults.value
   const cap = (a: number) => Math.max(0, a)
@@ -666,7 +684,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         @expand="minimized = false"
       />
 
-      <div v-else class="skill-test-focus-wrapper">
+      <div v-else class="skill-test-focus-wrapper" :class="{ 'st-intro-pending': introState.pending.value }">
         <div class="skill-test-stage" data-game-actionable="true">
       <!-- Left: Target / Cause Card -->
       <div
@@ -750,6 +768,22 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             </button>
           </div>
         </header>
+
+        <div v-if="cause.image || cause.name" class="st-cause">
+          <img
+            v-if="cause.image"
+            :src="cause.image"
+            alt=""
+            class="st-cause-slot"
+            :class="{ 'st-cause-slot--sideways': cause.sideways }"
+            :data-image-id="cause.art ?? undefined"
+          />
+          <div class="st-cause__text">
+            <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
+            <span class="st-cause__name">{{ cause.name }}</span>
+            <span v-if="causeTargetName" class="st-cause__target">→ {{ causeTargetName }}</span>
+          </div>
+        </div>
 
         <!-- Optional ST.1~ST.8 bar -->
         <div v-if="skipTriggersEnabled" class="st-skip-notice">
@@ -1172,6 +1206,70 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 <style scoped src="./debug/stepper.css"></style>
 <style scoped>
+.st-intro-pending {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skill-test-focus-wrapper {
+  transition: opacity 0.25s ease;
+}
+
+.st-cause {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(46, 36, 24, 0.18);
+}
+
+.st-cause-slot {
+  width: 44px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 5px;
+  flex: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.st-cause-slot--sideways {
+  width: 62px;
+  height: 44px;
+}
+
+.st-cause__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.st-cause__chip {
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #1d1608;
+  background: #e6c97a;
+}
+
+.st-cause__chip--location { background: #a9c8ea; }
+.st-cause__chip--agenda,
+.st-cause__chip--act { background: #eba5a5; }
+.st-cause__chip--threat { background: #d4b8ff; }
+.st-cause__chip--revelation { background: #ffc48c; }
+.st-cause__chip--enemy { background: #ebb4a5; }
+
+.st-cause__name {
+  font-weight: 800;
+}
+
+.st-cause__target {
+  font-weight: 600;
+  opacity: 0.8;
+}
+
 .skill-test-focus-wrapper {
   position: fixed;
   inset: 0;

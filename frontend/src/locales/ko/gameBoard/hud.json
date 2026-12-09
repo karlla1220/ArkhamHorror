@@ -153,7 +153,33 @@
       "exhaust": "소진 효과",
       "returnToHand": "손으로 되돌리기",
       "assignDamage": "피해 · 공포 배정"
-    }
+    },
+    "cause": {
+      "action": "행동",
+      "card": "카드 효과",
+      "location": "장소 효과",
+      "agenda": "주요사건",
+      "act": "주요목적",
+      "threat": "위협 영역",
+      "revelation": "폭로",
+      "enemy": "적 능력",
+      "other": "효과"
+    },
+    "actionName": {
+      "Fight": "전투",
+      "Investigate": "조사",
+      "Evade": "회피",
+      "Engage": "교전",
+      "Parley": "협상",
+      "Explore": "탐험",
+      "Play": "카드 사용",
+      "Move": "이동",
+      "Draw": "드로우",
+      "Resource": "자원",
+      "Resign": "후퇴",
+      "Circle": "원"
+    },
+    "causeLine": "{name} · {skills} 판정"
   },
   "investigatorHud": {
     "extraAction": "{source}: 추가 행동",
@@ -327,6 +353,23 @@
     "chooseAsset": "자산을 선택하세요",
     "defaultTarget": "대상을 선택하세요",
     "defaultChoice": "선택하세요"
+  },
+  "announce": {
+    "verb": {
+      "movesTo": "이동",
+      "isMovedTo": "이동됨",
+      "playsCard": "카드 사용",
+      "activatesAbility": "능력 사용",
+      "evades": "회피",
+      "engages": "교전",
+      "gainsResources": "자원 획득",
+      "resigns": "후퇴",
+      "triggersForcedAbility": "강제 효과",
+      "triggersAbility": "능력 발동",
+      "triggersHauntedAbility": "출몰 효과",
+      "drawsTreachery": "음모 카드"
+    },
+    "waiting": "대기 {count}"
   },
   "advanceSpotlight": {
     "agendaTitle": "주요사건 진행",

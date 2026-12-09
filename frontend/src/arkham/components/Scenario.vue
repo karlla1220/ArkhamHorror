@@ -93,6 +93,9 @@ import AgendaActAdvanceSpotlight from '@/arkham/components/AgendaActAdvanceSpotl
 import GenericChoiceModal from '@/arkham/components/GenericChoiceModal.vue';
 import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
 import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight';
+import { provideSkillTestIntro } from '@/arkham/composables/useSkillTestIntro';
+import SkillTestIntro from '@/arkham/components/SkillTestIntro.vue';
+import ActionAnnouncer from '@/arkham/components/ActionAnnouncer.vue';
 import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
 import ScenarioTopBar from '@/arkham/components/ScenarioTopBar.vue';
 import FocusSurfaceBoundary from '@/arkham/components/FocusSurfaceBoundary.vue';
@@ -162,6 +165,7 @@ const choose = async (idx: number) => {
   emit('choose', idx)
 }
 provideEnemyFirstFight(() => props.game, () => props.playerId, choose)
+provideSkillTestIntro()
 const update = async (game: Game) => emit('update', game)
 
 // Seat shown by InvestigatorHudDock; written only by PlayerTabs' selected tab
@@ -2622,6 +2626,8 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     <FocusSurfaceBoundary name="AgendaActAdvanceSpotlight" :resetKey="game.scenarioSteps">
       <AgendaActAdvanceSpotlight :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
+    <SkillTestIntro :game="game" :playerId="playerId" />
+    <ActionAnnouncer :game="game" :playerId="playerId" />
     <FocusSurfaceBoundary name="SkillTestFocusModal" :resetKey="game.scenarioSteps">
       <SkillTestFocusModal
         v-if="game.skillTest"

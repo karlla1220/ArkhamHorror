@@ -153,7 +153,33 @@
       "exhaust": "Exhaust effect",
       "returnToHand": "Return to hand",
       "assignDamage": "Assign damage / horror"
-    }
+    },
+    "cause": {
+      "action": "Action",
+      "card": "Card effect",
+      "location": "Location effect",
+      "agenda": "Agenda",
+      "act": "Act",
+      "threat": "Threat area",
+      "revelation": "Revelation",
+      "enemy": "Enemy ability",
+      "other": "Effect"
+    },
+    "actionName": {
+      "Fight": "Fight",
+      "Investigate": "Investigate",
+      "Evade": "Evade",
+      "Engage": "Engage",
+      "Parley": "Parley",
+      "Explore": "Explore",
+      "Play": "Play",
+      "Move": "Move",
+      "Draw": "Draw",
+      "Resource": "Resource",
+      "Resign": "Resign",
+      "Circle": "Circle"
+    },
+    "causeLine": "{name} · {skills} test"
   },
   "investigatorHud": {
     "extraAction": "{source}: additional action",
@@ -327,6 +353,23 @@
     "chooseAsset": "Choose an asset",
     "defaultTarget": "Choose a target",
     "defaultChoice": "Choose an option"
+  },
+  "announce": {
+    "verb": {
+      "movesTo": "Move",
+      "isMovedTo": "Moved",
+      "playsCard": "Play card",
+      "activatesAbility": "Use ability",
+      "evades": "Evade",
+      "engages": "Engage",
+      "gainsResources": "Gain resources",
+      "resigns": "Resign",
+      "triggersForcedAbility": "Forced effect",
+      "triggersAbility": "Triggered ability",
+      "triggersHauntedAbility": "Haunted",
+      "drawsTreachery": "Draws treachery"
+    },
+    "waiting": "{count} more"
   },
   "advanceSpotlight": {
     "agendaTitle": "Agenda Advances",
