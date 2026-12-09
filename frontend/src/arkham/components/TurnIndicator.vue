@@ -44,8 +44,9 @@ const turnInvestigator = computed(() =>
 const subject = computed(() => {
   const seat = activeSeat.value
   // A test is the tested investigator's, whoever else may commit to it; a player window
-  // open to every seat is still the turn investigator's turn.
-  if (seat?.windowKind === 'skillTest' && props.game.skillTest) {
+  // open to every seat is still the turn investigator's turn. A trigger within the test
+  // is the triggering seat's to decide, and the line says so.
+  if (seat?.windowKind === 'skillTest' && props.game.skillTest && !(seat.hasReaction || seat.hasForced || seat.hasFast)) {
     return props.game.investigators[props.game.skillTest.investigator] ?? null
   }
   if (seat?.windowKind === 'action' && turnInvestigator.value) return turnInvestigator.value

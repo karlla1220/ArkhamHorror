@@ -355,6 +355,9 @@ const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index))
  * for the same reason (see ActionAnnouncer). */
 const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
 const FEED_KEYS = new Set(['log.commits', 'log.triggersAbility', 'log.triggersForcedAbility'])
+// Something falling during the test is news whoever did it -- the tester included: an enemy
+// a teammate's reaction finished off would otherwise go unseen behind this screen.
+const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
 const headOf = (e: LogEntry) => e.body.find((p): p is Extract<LogPart, { tag: 'LogI18n' }> => p.tag === 'LogI18n')
 const testFeed = computed(() => {
   const entries = gameLog.value
@@ -371,8 +374,32 @@ const testFeed = computed(() => {
     const head = headOf(e)
     if (!head) return []
     const [key, vars] = head.contents
-    if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
     if (e.audience?.tag === 'OnlyPlayer' && e.audience.contents !== props.playerId) return []
+    const text = e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
+    if (DEFEAT_KEYS.has(key)) {
+      const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents : null
+      const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents : null
+      // A basic attack is the enemy's own Fight ability, so the engine names the enemy as
+      // what defeated it: that is the tester's attack, and "by itself" is left unsaid.
+      const selfSourced = !!source?.entityId && source.entityId === target?.entityId
+      const ownerId = selfSourced
+        ? (props.skillTest.action === 'Fight' ? tester : null)
+        : source?.kind === 'RefInvestigator'
+          ? source.entityId
+          : source?.kind === 'RefAsset' && source.entityId
+            ? props.game.assets?.[source.entityId]?.controller ?? null
+            : null
+      const owner = ownerId ? props.game.investigators[ownerId] : null
+      return [{
+        key: e.seq,
+        portrait: owner ? portraitImage(owner.cardCode) : null,
+        image: target?.cardCode ? cardImage(target.cardCode) : null,
+        text: selfSourced
+          ? renderLogPart({ tag: 'LogI18n', contents: ['log.defeated', { target: vars.target }] }, { t, dbCards, playerId: props.playerId })
+          : text,
+      }]
+    }
+    if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
     const actorPart = vars.investigator
     const actorId = actorPart?.tag === 'LogRefPart' ? actorPart.contents.entityId : null
     if (!actorId || actorId === tester) return []
@@ -386,7 +413,7 @@ const testFeed = computed(() => {
       key: e.seq,
       portrait: portraitImage(actor.cardCode),
       image: art ? cardImage(art) : null,
-      text: e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
+      text,
     }]
   })
 })
@@ -1125,7 +1152,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <span class="st-feed__count">{{ testFeed.length }}</span>
           </div>
           <div v-for="item in testFeed" :key="item.key" class="st-feed__row">
-            <img :src="item.portrait" alt="" class="st-feed__portrait" />
+            <img v-if="item.portrait" :src="item.portrait" alt="" class="st-feed__portrait" />
             <img v-if="item.image" :src="item.image" alt="" class="st-feed__thumb" />
             <span class="st-feed__text">{{ item.text }}</span>
           </div>
