@@ -40,8 +40,15 @@ const { hub } = useActionHub(() => props.game, () => props.playerId)
 const ownPrompt = computed(() => hub.value.windowKind !== 'action' && hub.value.allChoices.length > 0)
 // Cut off by this seat's own question: told again once it is answered, not lost -- once.
 let cutByPrompt = false
+// Pacing only: questions often come one after another (a damage split, then the next),
+// and an announcement in every gap would flash. Nothing is decided by it.
+let promptClearedAt = 0
+const PROMPT_SETTLE_MS = 1200
 watch(ownPrompt, (on) => {
-  if (!on) return
+  if (!on) {
+    promptClearedAt = Date.now()
+    return
+  }
   if (visible.value) cutByPrompt = true
   cut.value = true
   visible.value = false
@@ -59,6 +66,7 @@ const FAST_AT = 3
 const DROP_AT = 8
 const KEEP_LAST = 3
 const FADE_MS = 220
+const SETTLE_MS = 350
 
 // Engine "mechanic" lines that are still something a player chose to do.
 // (An enemy engaging is the enemy's doing, so log.engages is not one of them. A
@@ -105,6 +113,7 @@ interface Announcement {
   groupId: string | null
   // The engine step it was written under: one answer's doing.
   step: number | null
+  queuedAt: number
   actor: string
   portrait: string | null
   verb: string
@@ -141,6 +150,21 @@ function follow(entry: LogEntry) {
   const key = keyOf(entry)
   if (key === 'log.round') started = true
   if (key?.startsWith('log.phase.')) phase = key
+}
+/* A long round's headings can lie before the tail a page loads: where the log does not
+ * say, the game does. It starts in the campaign phase, and its phase names the log's. */
+const PHASE_KEYS: Record<string, string> = {
+  MythosPhase: 'log.phase.mythos',
+  InvestigationPhase: 'log.phase.investigation',
+  EnemyPhase: 'log.phase.enemy',
+  UpkeepPhase: 'log.phase.upkeep',
+}
+function followLog(entries: readonly LogEntry[]) {
+  started = false
+  phase = null
+  entries.forEach(follow)
+  if (props.game.phase !== 'CampaignPhase') started = true
+  phase ??= PHASE_KEYS[props.game.phase] ?? null
 }
 
 // Whose damage it is: the investigator hit, or the controller of the asset hit.
@@ -187,6 +211,7 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
     actorId,
     groupId: entry.group?.id ?? null,
     step: entry.step,
+    queuedAt: Date.now(),
     actor: localizedInvestigatorName(actor.name.title),
     portrait: portraitImage(actor.cardCode),
     verb: verb === verbKey ? '' : verb,
@@ -206,9 +231,16 @@ async function pump() {
         uiLock.value ||
         intro.pending.value ||
         advanceShowing.value ||
-        ownPrompt.value
+        ownPrompt.value ||
+        Date.now() - promptClearedAt < PROMPT_SETTLE_MS
       ) {
         await wait(150)
+        continue
+      }
+      // Pacing only: a moment after it came in, so a line does not pop up mid-click.
+      const settle = queue[0].queuedAt + SETTLE_MS - Date.now()
+      if (settle > 0) {
+        await wait(settle)
         continue
       }
       const next = queue.shift()!
@@ -222,11 +254,6 @@ async function pump() {
       ) {
         after.image ??= next.image
         trace('dropped: specific line follows', next)
-        continue
-      }
-      // The skill test this action opened is introduced by SkillTestIntro.
-      if (props.game.skillTest?.investigator === next.actorId) {
-        trace('dropped: skill test', next)
         continue
       }
       // Once a backlog has built up, keep moving fast until it is cleared.
@@ -266,11 +293,11 @@ watch(gameLog, (entries) => {
   for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seqs.some((q) => q > kept)) queue.splice(i, 1)
   waiting.value = queue.length
   lastSigs = sigs
-  if (rewound) entries.forEach(follow)
+  if (rewound) followLog(entries)
   // The log a page opens with is history, not news.
   if (!primed) {
     primed = entries.length > 0
-    fresh.forEach(follow)
+    followLog(entries)
     return
   }
   if (fresh.length === 0) return
@@ -313,7 +340,7 @@ watch(intro.pending, (on) => {
 
 primed = gameLog.value.length > 0
 lastSigs = logNews(new Map(), gameLog.value).sigs
-gameLog.value.forEach(follow)
+followLog(gameLog.value)
 
 onBeforeUnmount(() => {
   alive = false
