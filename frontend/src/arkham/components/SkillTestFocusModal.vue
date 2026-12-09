@@ -348,9 +348,8 @@ const midTestSkipChoice = computed(() => hub.value.reactionStack.skipChoice)
 const skipInPumpRow = computed(
   () => pumps.value.length > 0 && midTestReactions.value.length === 0 && midTestSkipChoice.value !== null,
 )
-const hasMidTestReactionPanel = computed(
-  () => midTestReactions.value.length > 0 || (midTestSkipChoice.value !== null && !skipInPumpRow.value),
-)
+// The skip moves the test on, as drawing the token does: it lives in the pinned footer.
+const hasMidTestReactionPanel = computed(() => midTestReactions.value.length > 0)
 
 const midTestReactionHeader = computed(() => {
   const stack = hub.value.reactionStack
@@ -1045,14 +1044,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               @click="choose(item.index)"
             />
           </div>
-          <button
-            v-if="midTestSkipChoice"
-            type="button"
-            class="st-skip-btn"
-            @click="choose(midTestSkipChoice.index)"
-          >
-            {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
-          </button>
         </div>
 
         <!-- Mid-test Target / Cost Prompts (e.g. Wendy Adams HandDiscardCost 1 #any) -->
@@ -1265,7 +1256,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
         <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
         <!-- Boosts live in the pinned footer: in their window the skip is the way on. -->
-        <div v-if="startSkillTestAction !== -1 || applyResultsAction !== -1 || pumps.length > 0" class="st-footer">
+        <div v-if="startSkillTestAction !== -1 || applyResultsAction !== -1 || pumps.length > 0 || midTestSkipChoice" class="st-footer">
           <div v-if="pumps.length > 0" class="st-pumps">
             <span class="st-pumps__title">{{ t('hud.skillTest.pumpTitle') }}</span>
             <button
@@ -1294,6 +1285,14 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
             </button>
           </div>
+          <button
+            v-if="midTestSkipChoice && !skipInPumpRow"
+            type="button"
+            class="st-skip-btn st-footer__skip"
+            @click="choose(midTestSkipChoice.index)"
+          >
+            {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
+          </button>
           <button
             v-if="startSkillTestAction !== -1"
             type="button"
@@ -1328,6 +1327,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 6px 8px;
 }
 
+.st-footer__skip {
+  align-self: center;
+}
 .st-pumps__skip {
   margin-left: auto;
   align-self: center;
