@@ -117,6 +117,11 @@ function fromTest(actorId: string): boolean {
   return lastTestEnd?.investigator === actorId && Date.now() - lastTestEnd.at < RESULT_MS
 }
 
+/* The engine files every row written while a test is open under that test's block
+ * (a group path with a skillTest: segment). A reaction to the test's result is chosen
+ * on the test screen but can arrive with the result, after skillTest is already gone. */
+const inTestBlock = (entry: LogEntry) => entry.group?.id.split('/').some((k) => k.startsWith('skillTest:')) ?? false
+
 function keyOf(entry: LogEntry): string | null {
   const head = entry.body.find((p) => p.tag === 'LogI18n')
   return head?.tag === 'LogI18n' ? head.contents[0] : null
@@ -210,7 +215,7 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (entry.kind !== 'Action' && !newsAnyway && fromTest(actorId)) return null
   // During a test the skill test screen lists what the other seats do ("During this test"):
   // not announced again once it is over.
-  if (props.game.skillTest && !newsAnyway) return null
+  if ((props.game.skillTest || inTestBlock(entry)) && !newsAnyway) return null
   const art = Object.entries(vars)
     .filter(([name]) => name !== 'investigator')
     .map(([, part]) => refOf(part))
