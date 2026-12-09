@@ -7,6 +7,7 @@ import {
   type EntityRef,
 } from '@/arkham/interpreter'
 import * as ArkhamGame from '@/arkham/types/Game'
+import { MessageType } from '@/arkham/types/Message'
 import type { Game } from '@/arkham/types/Game'
 
 /* A choice the lead investigator makes as the lead -- whatever card asked it, turn
@@ -48,7 +49,13 @@ export function agendaActChoice(game: Game, viewerId: string): AgendaActChoice |
   if (!card) return null
   if (viewerId !== lead && ArkhamGame.choices(game, viewerId).length > 0) return null
   const hub = interpretGameChoices(game, lead)
-  if (!isGenericChoiceModalQuestion(game, lead, hub)) return null
+  // A test can be what advanced the card (defeating the Ghoul Priest in one): the test is
+  // still open when the card's choice is asked. The test's own steps are buttons of their
+  // own kinds (commit, draw, apply, skip), so a question of plain labels is the card's.
+  const plainLabels = ArkhamGame.choices(game, lead).every((c) => LABEL_TAGS.has(c.tag))
+  if (!isGenericChoiceModalQuestion(game, lead, hub) && !(game.skillTest && plainLabels)) return null
   if (hub.allChoices.some((c) => hiddenRef(c.sourceRef) || hiddenRef(c.targetRef))) return null
   return { card, lead }
 }
+
+const LABEL_TAGS = new Set<string>([MessageType.LABEL, MessageType.TOOLTIP_LABEL])

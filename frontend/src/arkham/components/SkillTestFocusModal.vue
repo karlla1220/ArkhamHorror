@@ -67,6 +67,7 @@ import { cardImage } from '@/arkham/cardImages'
 import { renderLogPart } from '@/arkham/logTranscript'
 import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
 import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
+import { agendaActChoice } from '@/arkham/leadChoice'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
 import type { Ability } from '@/arkham/types/Ability'
@@ -281,8 +282,11 @@ const flashAfterAssignment = computed(
   () => assignedAfterResultFor.value === props.skillTest.id && choices.value.length === 0,
 )
 
+// The card a test advanced asks its own choice on its spotlight (see agendaActChoice).
+const onAgendaActSpotlight = computed(() => agendaActChoice(props.game, props.playerId) !== null)
 const modalVisible = computed(
   () =>
+    !onAgendaActSpotlight.value &&
     !flashAfterAssignment.value &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
