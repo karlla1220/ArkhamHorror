@@ -848,9 +848,15 @@ const FIXED_CARD_TITLES: Record<string, string> = {
   'The Brilliance': 'gameUi.cardTitle.theBrilliance',
 }
 
+// The engine still spells one enemy draw out in English (Game/Runner.hs):
+// "Roland Banks drew Enemy". Read the name back out and say it in the locale.
+const DREW_ENEMY = /^(.+) drew Enemy$/
+
 const format = (str: string) => {
   const fixed = FIXED_CARD_TITLES[str]
   if (fixed) return t(fixed)
+  const drew = DREW_ENEMY.exec(str)
+  if (drew) return t('gameUi.cardTitle.drewEnemy', { name: localizedInvestigatorName(drew[1]) })
   return handleEmbeddedI18n(str, t)
 }
 
