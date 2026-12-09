@@ -39,7 +39,6 @@ interface EnemyFirstFight {
 
 const key: InjectionKey<EnemyFirstFight> = Symbol('enemyFirstFight')
 const MAX_OPTIONS = 4
-const SCRIPT_TTL_MS = 60_000
 // Questions the player may answer themselves on the way to the target one (ammo to
 // spend, a mode the preview could not see, a reaction) before we stop waiting.
 const MAX_QUESTIONS_BEFORE_TARGET = 4
@@ -137,12 +136,10 @@ export function provideEnemyFirstFight(
   }
 
   let script: ScriptStep[] = []
-  let scriptExpires = 0
   let passedQuestions = 0
 
   function attack(choiceIndex: number, steps: ScriptStep[]) {
     script = steps
-    scriptExpires = Date.now() + SCRIPT_TTL_MS
     passedQuestions = 0
     choose(choiceIndex)
   }
@@ -151,7 +148,8 @@ export function provideEnemyFirstFight(
     () => game().question?.[playerId()],
     (q) => {
       if (script.length === 0 || !q) return
-      if (Date.now() > scriptExpires) {
+      // A test open means the attack is under way: its target and mode are behind it.
+      if (game().skillTest) {
         script = []
         return
       }
