@@ -15,10 +15,19 @@ import { logRefName as sharedRefName } from '@/arkham/logRefName'
 import type { LogPart, LogRef } from '@/arkham/types/GameLog'
 import { formatKey, logKeyTitle } from '@/arkham/types/Log'
 import { investigatorClass, splitRunes, type CssClassFlags } from '@/arkham/helpers'
+import { useI18n } from 'vue-i18n'
+import { renderLogPart } from '@/arkham/logTranscript'
 
 const props = defineProps<{ part: LogPart }>()
 
 const dbCards = useDbCardStore()
+const { t, locale } = useI18n()
+
+/* What a slot reads as, so a Korean particle after it can pick 을 or 를
+ * (see resolveJosaNodes). Only Korean needs it. */
+function josaText(value: LogPart): string | undefined {
+  return String(locale.value).startsWith('ko') ? renderLogPart(value, { t, dbCards }) : undefined
+}
 
 /* Skill glyphs come from the global classes in styles/icons.css, named
  * "<skill>-icon" as Investigator.vue and HistoryPanel.vue spell them. The
@@ -89,7 +98,7 @@ const plural = computed(() => {
     scope="global"
   >
     <template v-for="(value, name) in i18nVars" #[name] :key="name">
-      <LogPart :part="value" />
+      <LogPart :part="value" :data-josa-text="josaText(value)" />
     </template>
   </i18n-t>
 

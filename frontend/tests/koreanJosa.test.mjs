@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { createTextVNode, createVNode, Fragment } from 'vue'
+
 
 test('Korean particles follow the word before them', async t => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { resolveJosa } = await server.ssrLoadModule('/src/locales/josa.ts')
+  const { resolveJosa, resolveJosaNodes } = await server.ssrLoadModule('/src/locales/josa.ts')
 
   assert.equal(resolveJosa('구울 → 롤랜드 뱅크스와(과) 교전'), '구울 → 롤랜드 뱅크스와 교전')
   assert.equal(resolveJosa('구울 → 웬디 애덤스와(과) 교전'), '구울 → 웬디 애덤스와 교전')
@@ -24,4 +26,13 @@ test('Korean particles follow the word before them', async t => {
   assert.equal(resolveJosa('Bless을(를) 되돌림'), 'Bless을(를) 되돌림', 'Latin stays ambiguous')
   assert.equal(resolveJosa('을(를) 시작'), '을(를) 시작', 'nothing before it')
   assert.equal(resolveJosa('평범한 문장'), '평범한 문장')
+
+  // <i18n-t>: "{enemy} → {investigator}와(과) 교전" arrives as nodes
+  const slot = (name) => [createVNode(Fragment, null, [createVNode('span', { 'data-josa-text': name }, name)])]
+  const nodes = resolveJosaNodes([slot('구울'), createTextVNode(' → '), slot('웬디 애덤스'), createTextVNode('와(과) 교전 해제')])
+  assert.equal(nodes[3].children, '와 교전 해제')
+  const roland = resolveJosaNodes([slot('굶주린 구울'), createTextVNode('을(를) 처치')])
+  assert.equal(roland[1].children, '을 처치')
+  const untagged = resolveJosaNodes([createVNode('span', { class: 'x' }, 'x'), createTextVNode('을(를) 처치')])
+  assert.equal(untagged[1].children, '을(를) 처치', 'unknown slot text keeps both forms')
 })
