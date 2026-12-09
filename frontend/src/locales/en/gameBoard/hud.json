@@ -24,6 +24,11 @@
     "engageFromHost": "Engage {name} (from {host})"
   },
   "picker": {
+    "basicFight": "Basic attack",
+    "discardThis": "Discard this card",
+    "attackChecking": "Checking whether it can hit this enemy",
+    "attackUnknown": "Asks for a choice first, then attacks this enemy",
+    "attackBlocked": "Cannot attack this enemy",
     "title": "Choose Action",
     "subtitle": "Choose an action. Costs are not paid until you select it.",
     "enemyHealth": "Health {current}/{max}",
@@ -62,6 +67,10 @@
   },
   "target": {
     "moveHeader": "Choose a destination location",
+    "fightHeader": "Choose an enemy to fight",
+    "fightHint": "Click a glowing enemy · Esc to cancel",
+    "moveHint": "Click a glowing location · Esc to cancel",
+    "movingBadge": "Moving",
     "availableHeader": "Available Choices",
     "mulliganHeader": "Mulligan — Choose cards from your hand to redraw",
     "mulliganSelectedCount": "{count} selected to redraw",

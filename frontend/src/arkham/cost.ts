@@ -46,9 +46,11 @@ const gameValueTag = (gv: unknown): string | undefined => {
   return (gv as { tag?: string }).tag
 }
 
-const useTypeLabel = (useType: unknown): string => {
+const useTypeLabel = (useType: unknown, t?: Translate): string => {
   if (typeof useType !== 'string') return ''
-  return useType
+  const key = `token.${useType}`
+  const label = t ? t(key) : key
+  return label === key ? useType : label
 }
 
 const staticCalculationCount = (calculation: unknown): number | undefined => {
@@ -473,11 +475,11 @@ export function formatCost(cost: Cost, t: Translate): string {
     case 'UseCost':
     case 'EventUseCost': {
       const contents = get<unknown[]>(cost, 'contents') ?? []
-      return t('label.cost.use', { count: Number(contents[2] ?? 0), useType: useTypeLabel(contents[1]) })
+      return t('label.cost.use', { count: Number(contents[2] ?? 0), useType: useTypeLabel(contents[1], t) })
     }
     case 'AllUsesCost': {
       const contents = get<unknown[]>(cost, 'contents') ?? []
-      return t('label.cost.useAll', { useType: useTypeLabel(contents[1]) })
+      return t('label.cost.useAll', { useType: useTypeLabel(contents[1], t) })
     }
     case 'DynamicUseCost': {
       const contents = get<unknown[]>(cost, 'contents') ?? []

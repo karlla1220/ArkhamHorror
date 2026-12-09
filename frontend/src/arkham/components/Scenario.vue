@@ -92,6 +92,7 @@ import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
 import AgendaActAdvanceSpotlight from '@/arkham/components/AgendaActAdvanceSpotlight.vue';
 import GenericChoiceModal from '@/arkham/components/GenericChoiceModal.vue';
 import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
+import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight';
 import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
 import ScenarioTopBar from '@/arkham/components/ScenarioTopBar.vue';
 import FocusSurfaceBoundary from '@/arkham/components/FocusSurfaceBoundary.vue';
@@ -141,8 +142,14 @@ const { addEntry, removeEntry } = useMenu()
 const upgradeDeck = computed(() => Object.values(props.game.question).some((q) => q.tag === 'ChooseUpgradeDeck'))
 
 // Shared protocol interpreter + bidirectional board highlight for all HUD & board views
-provideBoardHighlight()
-const actionHub = provideActionHub(() => props.game, () => props.playerId)
+const boardHighlight = provideBoardHighlight()
+const actionHub = provideActionHub(() => props.game, () => props.playerId, boardHighlight)
+// Board focus (A): shade everything, lift only the choices above the shade.
+const focusKind = computed<'move' | 'fight' | null>(() => {
+  const category = boardHighlight.activeCategory.value
+  if (category === 'move' || category === 'fight') return category
+  return actionHub.activePickerEnemyId.value ? 'fight' : null
+})
 
 // emit helpers
 const choose = async (idx: number) => {
@@ -154,6 +161,7 @@ const choose = async (idx: number) => {
   }
   emit('choose', idx)
 }
+provideEnemyFirstFight(() => props.game, () => props.playerId, choose)
 const update = async (game: Game) => emit('update', game)
 
 // Seat shown by InvestigatorHudDock; written only by PlayerTabs' selected tab
@@ -2587,7 +2595,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
   <div v-if="upgradeDeck" id="game" class="game">
     <UpgradeDeck :game="game" :key="playerId" :playerId="playerId" @choose="choose" @update="update"/>
   </div>
-  <div v-else-if="!gameOver" id="scenario" class="scenario" :data-scenario="scenario.id">
+  <div v-else-if="!gameOver" id="scenario" class="scenario" :class="focusKind && ['scenario--focus', `scenario--focus-${focusKind}`]" :data-scenario="scenario.id">
     <SmokePuffLayer />
     <aside v-if="!isMobile" class="left-hud-column">
       <div class="left-hud-column__top">
@@ -5185,5 +5193,59 @@ tokens.json), so nothing here may repaint them. */
       filter: brightness(1.08);
     }
   }
+}
+
+
+/* Board focus (A): everything but the choices falls back. On the map that is done
+ * element by element (the map pans and zooms, so nothing may sit over it): every
+ * card that is not a choice is darkened, and the map's own background is shaded
+ * with an inset shadow, which paints over the background but under the cards.
+ * The HUD column and the hand do not move, so a shade over them with the HUD's
+ * target tiles lifted above it does the same there. */
+.scenario--focus .location-cards-container {
+  box-shadow: inset 0 0 0 100vmax rgba(6, 10, 16, 0.6);
+}
+
+.scenario--focus :deep(.location-cards .card-frame-inner:not(.highlighted)),
+.scenario--focus-fight :deep(.location-cards .enemy--outer:not(:has(.source-highlight))),
+.scenario--focus-move :deep(.location-cards .enemy--outer),
+.scenario--focus-move :deep(.location-cards .investigator-mini-mover:not(.investigator-mini-mover--moving)),
+.scenario--focus-fight :deep(.location-cards .engaged-enemy-thumb:not(.engaged-enemy-thumb--highlighted)),
+.scenario--focus-move :deep(.location-cards .engaged-enemy-thumb) {
+  filter: brightness(0.4) saturate(0.6);
+}
+
+.scenario--focus :deep(.connections-svg) {
+  opacity: 0.35;
+}
+
+.scenario--focus .left-hud-column,
+.scenario--focus #player-zone:not(.player-zone--fullscreen) {
+  position: relative;
+}
+
+.scenario--focus .left-hud-column::after,
+.scenario--focus #player-zone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: rgba(6, 10, 16, 0.6);
+}
+
+.scenario--focus :deep(.hud-tile--focus) {
+  position: relative;
+  z-index: 41;
+}
+
+.scenario--focus-move .location-cards-container::before,
+.scenario--focus-fight .location-cards-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 945;
+  pointer-events: none;
+  border: 2.5px solid var(--gothic-gold-bright, #f3d999);
 }
 </style>

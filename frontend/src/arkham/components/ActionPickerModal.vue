@@ -1,8 +1,11 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { useEnemyFirstFight, type AttackMode } from '@/arkham/composables/useEnemyFirstFight'
+import { handleEmbeddedI18n } from '@/arkham/i18n'
+import { formatCost } from '@/arkham/cost'
 import {
   actionCategoryLabel,
   formatChoiceDescriptionHtml,
@@ -57,13 +60,167 @@ const isOpen = computed(
 )
 
 const pickerChoices = computed<InterpretedChoice[]>(() => {
-  if (activePickerEnemyId.value) return choicesForEnemy(activePickerEnemyId.value)
+  if (activePickerEnemyId.value) {
+    const choices = choicesForEnemy(activePickerEnemyId.value)
+    // Picked from the fight focus: only the ways to attack it.
+    return highlight.activeCategory.value === 'fight' ? choices.filter((c) => c.actionCategory === 'fight') : choices
+  }
   if (activePickerEntityId.value) return choicesForEntity(activePickerEntityId.value)
   if (activePickerCategory.value) return choicesForCategory(activePickerCategory.value)
   return []
 })
 
 const hoveredOption = ref<InterpretedChoice | null>(null)
+
+/* Enemy first: the enemy's own choices (basic fight, evade, engage...) plus every weapon
+ * attack, one row per attack (and per mode, e.g. Cookie's Custom .32), checked against
+ * the server preview of which enemies that attack's target question would offer. */
+const enemyFirst = useEnemyFirstFight()
+const isUntargetedFight = (c: InterpretedChoice) =>
+  c.actionCategory === 'fight' && c.targetRef?.kind !== 'enemy' && c.sourceRef?.kind !== 'enemy'
+const weaponChoices = computed(() => hub.value.allChoices.filter(isUntargetedFight))
+
+interface AttackRow {
+  key: string
+  choice: InterpretedChoice
+  mode: AttackMode | null
+  state: 'ok' | 'unknown' | 'blocked' | 'checking'
+}
+
+const attackRows = computed<AttackRow[]>(() => {
+  const enemyId = activePickerEnemyId.value
+  if (!enemyId || !enemyFirst) return []
+  return weaponChoices.value.flatMap<AttackRow>((choice) => {
+    const preview = enemyFirst.previews.value.get(choice.index)
+    if (!preview) return [{ key: `${choice.index}`, choice, mode: null, state: enemyFirst.loading.value ? 'checking' : 'unknown' }]
+    if (!preview.modes) return [{ key: `${choice.index}`, choice, mode: null, state: 'unknown' }]
+    const fits = preview.modes.filter((m) => m.enemyIds.has(enemyId))
+    if (fits.length === 0) return [{ key: `${choice.index}`, choice, mode: null, state: 'blocked' }]
+    return fits.map((mode) => ({ key: `${choice.index}:${mode.optionIndex}`, choice, mode, state: 'ok' }))
+  })
+})
+
+// Opened straight from an enemy (no board focus running): mark that enemy as the lit
+// target so it stays above the shade, and take the mark off again on close.
+let markedEnemy = false
+// Answers to a question the engine is already asking about this enemy (a weapon's
+// "which enemy?", an evade target...). Clicking the enemy IS the answer: no list.
+const TARGET_ANSWERS = new Set(['FightLabel', 'FightLabelWithSkill', 'EvadeLabel', 'EvadeLabelWithSkill', 'EngageLabel', 'TargetLabel'])
+watch(activePickerEnemyId, (enemyId) => {
+  if (enemyId) {
+    const direct = pickerChoices.value
+    if (direct.length === 1 && weaponChoices.value.length === 0 && TARGET_ANSWERS.has(direct[0].message.tag)) {
+      selectOption(direct[0])
+      return
+    }
+  }
+  if (enemyId && enemyFirst && weaponChoices.value.length > 0) void enemyFirst.ensurePreviews(weaponChoices.value)
+  if (enemyId && highlight.activeCategory.value === null) {
+    highlight.setFocusedTargets(null, [enemyId])
+    markedEnemy = true
+  } else if (!enemyId && markedEnemy) {
+    markedEnemy = false
+    if (highlight.activeCategory.value === null) highlight.clearFocusedTargets()
+  }
+})
+
+// "{combat}" and friends are icon tokens in card text; a row title is plain text.
+function withSkillNames(text: string): string {
+  return text.replace(/\{(willpower|intellect|combat|agility|wild)\}/g, (_, skill) => t(`log.icon.${skill}`))
+}
+
+function attackTitle(row: AttackRow): string {
+  const base = itemTitle(row.choice)
+  const label = row.mode?.label
+  return label ? `${base} · ${withSkillNames(label.startsWith('$') ? handleEmbeddedI18n(label, t) : label)}` : base
+}
+
+// What the attack costs (one action / one ammo / discard this...): what tells a
+// weapon's two attacks apart, e.g. Knife's plain stab and its discard-for-+2.
+function attackCost(row: AttackRow): string | null {
+  const message = row.choice.message as { ability?: { type?: { cost?: Parameters<typeof formatCost>[0] } } }
+  const cost = message.ability?.type?.cost
+  const sourceId = row.choice.sourceRef?.id
+  return cost ? formatCost(discardingSelf(cost, sourceId), t) || null : null
+}
+
+// Discarding the weapon itself (Knife's second attack) reads "discard this card",
+// not the generic "discard a target".
+function discardingSelf(cost: Parameters<typeof formatCost>[0], sourceId: string | undefined): Parameters<typeof formatCost>[0] {
+  const node = cost as { tag?: string; contents?: unknown }
+  if (node.tag === 'Costs' && Array.isArray(node.contents)) {
+    return { ...node, contents: node.contents.map((c) => discardingSelf(c as typeof cost, sourceId)) } as typeof cost
+  }
+  if (node.tag === 'DiscardCost' && sourceId && JSON.stringify(node.contents ?? null).includes(`"${sourceId}"`)) {
+    return { tag: 'LabeledCost', contents: ['$hud.picker.discardThis', node] } as unknown as typeof cost
+  }
+  return cost
+}
+
+function attackNote(row: AttackRow): string | null {
+  if (row.state === 'checking') return t('hud.picker.attackChecking')
+  if (row.state === 'unknown') return t('hud.picker.attackUnknown')
+  if (row.state === 'blocked') return t('hud.picker.attackBlocked')
+  return [attackCost(row), ...itemStatHints(row.choice)].filter(Boolean).join(' · ') || null
+}
+
+function selectAttack(row: AttackRow) {
+  const enemyId = activePickerEnemyId.value
+  if (row.state === 'blocked' || row.state === 'checking' || !enemyId) return
+  rememberActionSource(row.choice.sourceRef)
+  highlight.clearHover()
+  highlight.clearFocusedTargets()
+  closePicker()
+  if (!enemyFirst) {
+    emit('choose', row.choice.index)
+    return
+  }
+  // Known mode first (Cookie's .32), then the enemy; anything else the engine asks on
+  // the way (ammo to spend...) is the player's to answer.
+  const before = row.mode && row.mode.optionIndex !== null ? [{ kind: 'option' as const, index: row.mode.optionIndex }] : []
+  enemyFirst.attack(row.choice.index, [...before, { kind: 'fightTarget', enemyId }])
+}
+
+/* Opened from an enemy (A): a compact panel beside that enemy instead of the centred
+ * modal, so the board, the hand and the other targets stay in view. */
+const anchored = computed(() => activePickerEnemyId.value !== null)
+const anchorStyle = ref<Record<string, string>>({})
+const PANEL_WIDTH = 380
+const GAP = 14
+
+function placeAnchoredPanel() {
+  const enemyId = activePickerEnemyId.value
+  if (!enemyId) return
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
+  }
+  // The map copy first (that is where the eye is on the board), the threat-area tile last.
+  const el = [
+    ...document.querySelectorAll(`[data-enemy-id="${enemyId}"], [data-engaged-enemy-id="${enemyId}"]`),
+    ...document.querySelectorAll(`[data-entity-id="${enemyId}"]`),
+  ].find(visible)
+  if (!el) {
+    anchorStyle.value = {}
+    return
+  }
+  // A hovered card's big overlay would sit on top of the panel.
+  document.dispatchEvent(new CustomEvent('arkham:clear-card-overlay'))
+  const r = el.getBoundingClientRect()
+  const left = r.right + GAP + PANEL_WIDTH <= window.innerWidth ? r.right + GAP : Math.max(GAP, r.left - GAP - PANEL_WIDTH)
+  let top = Math.min(Math.max(GAP, r.top - 20), Math.max(GAP, window.innerHeight - 420))
+  // Keep clear of the board focus tab, which says what is being picked.
+  const tab = document.querySelector('.target-focus-tab')?.getBoundingClientRect()
+  if (tab && left < tab.right && left + PANEL_WIDTH > tab.left && top < tab.bottom + GAP) top = tab.bottom + GAP
+  anchorStyle.value = { left: `${left}px`, top: `${top}px` }
+}
+
+watch(anchored, async (on) => {
+  anchorStyle.value = {}
+  if (!on) return
+  await nextTick()
+  placeAnchoredPanel()
+})
 
 watch(isOpen, () => {
   hoveredOption.value = null
@@ -172,6 +329,8 @@ function itemOverlayId(item: InterpretedChoice): string | undefined {
 }
 
 function itemTitle(item: InterpretedChoice): string {
+  // From the fight focus, the enemy is already the header: name the attack, not the enemy again.
+  if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'fight') return t('hud.picker.basicFight')
   return formatChoiceTitle(item, props.game, dbCards, t)
 }
 
@@ -315,6 +474,7 @@ function itemStatHints(item: InterpretedChoice): string[] {
 function selectOption(item: InterpretedChoice) {
   rememberActionSource(item.sourceRef)
   highlight.clearHover()
+  highlight.clearFocusedTargets()
   closePicker()
   emit('choose', item.index)
 }
@@ -340,12 +500,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 <template>
   <Teleport to="body">
     <div
-      v-if="isOpen && pickerChoices.length > 0"
+      v-if="isOpen && (pickerChoices.length > 0 || attackRows.length > 0)"
       class="action-picker-backdrop"
+      :class="{ 'action-picker-backdrop--anchored': anchored && anchorStyle.left }"
       @click.self="closePicker"
     >
-      <div class="action-picker-stage" data-game-actionable="true">
-        <div v-if="spotlightImage" class="stage-card-pane">
+      <div class="action-picker-stage" :style="anchored ? anchorStyle : undefined" data-game-actionable="true">
+        <div v-if="spotlightImage && !(anchored && anchorStyle.left)" class="stage-card-pane">
           <img
             :src="spotlightImage"
             :data-image-id="spotlightOverlayId"
@@ -384,6 +545,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               @mouseleave="hoveredOption = null; highlight.clearHover()"
               @click="selectOption(item)"
             />
+            <WideCardTile
+              v-for="row in attackRows"
+              :key="`attack-${row.key}`"
+              :title="attackTitle(row)"
+              :image="itemThumb(row.choice)"
+              :overlay-id="itemOverlayId(row.choice)"
+              :badge="actionCategoryLabel('fight', t)"
+              :meta="attackNote(row)"
+              :dashed="row.state !== 'ok'"
+              :class="{ 'attack-row--blocked': row.state === 'blocked' }"
+              @mouseenter="highlight.setHoverIds(row.choice.highlightIds)"
+              @mouseleave="highlight.clearHover()"
+              @click="selectAttack(row)"
+            />
           </div>
 
           <div class="parchment-footer">
@@ -398,6 +573,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </template>
 
 <style scoped>
+.action-picker-backdrop.action-picker-backdrop--anchored {
+  background: transparent;
+  backdrop-filter: none;
+  display: block;
+  padding: 0;
+}
+
+.action-picker-backdrop--anchored .action-picker-stage {
+  position: fixed;
+  width: 380px;
+  max-height: min(420px, 80vh);
+}
+
+/* Rows keep their own height (cost and stats line included); the list scrolls. */
+.option-list > * {
+  flex-shrink: 0;
+}
+
+.attack-row--blocked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .action-picker-backdrop {
   position: fixed;
   inset: 0;

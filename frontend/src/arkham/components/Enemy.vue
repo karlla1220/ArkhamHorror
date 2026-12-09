@@ -30,6 +30,7 @@ import Skill from '@/arkham/components/Skill.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
+import { useActionHub } from '@/arkham/composables/useActionHub'
 import ScarletKey from '@/arkham/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
 import { Source } from '@/arkham/types/Source'
@@ -109,6 +110,7 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
+const { openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 const isHighlighted = computed(() => {
   if (props.sourceHighlighted) return true
@@ -388,6 +390,11 @@ const choose = (index: number) => emits('choose', index)
 const showAbilities = ref<boolean>(false)
 
 async function clicked() {
+  // Fight focus (A): picking the enemy opens its attack list instead of acting at once.
+  if (boardHighlight.activeCategory.value === 'fight' && boardHighlight.isFocusedTarget(props.enemy.id)) {
+    openEnemyPicker(props.enemy.id)
+    return
+  }
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
     showAbilities.value = false
@@ -435,7 +442,7 @@ function onDrop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="enemy--outer" :class="{showAbilities, oversized}" v-bind="cardDrop">
+  <div class="enemy--outer" :class="{showAbilities, oversized}" :data-enemy-id="enemy.id" v-bind="cardDrop">
     <div class="enemy">
       <Story v-if="enemyStory && !flipping" :story="enemyStory" :game="game" :playerId="playerId" @choose="choose"/>
       <template v-else>

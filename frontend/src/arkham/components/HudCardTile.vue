@@ -96,7 +96,7 @@ function activate() {
 </script>
 
 <template>
-  <div class="hud-tile" :class="{ 'hud-tile--span2': tile.span2 }">
+  <div class="hud-tile" :class="{ 'hud-tile--span2': tile.span2, 'hud-tile--focus': highlight.isFocusedTarget(tile.id) }" :data-entity-id="tile.id">
     <div
       :role="tile.actionable ? 'button' : undefined"
       :tabindex="tile.actionable ? 0 : undefined"

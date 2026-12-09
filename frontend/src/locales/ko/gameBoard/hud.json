@@ -24,6 +24,11 @@
     "engageFromHost": "{name} 교전 ({host}에게서 데려오기)"
   },
   "picker": {
+    "basicFight": "기본 공격",
+    "discardThis": "이 카드 버리기",
+    "attackChecking": "이 적을 칠 수 있는지 확인하는 중",
+    "attackUnknown": "추가 선택 뒤 이 적을 공격합니다",
+    "attackBlocked": "이 적은 공격할 수 없습니다",
     "title": "행동 선택",
     "subtitle": "실행할 행동을 선택하세요. (선택하기 전까지 비용은 지불되지 않습니다)",
     "enemyHealth": "체력 {current}/{max}",
@@ -62,6 +67,10 @@
   },
   "target": {
     "moveHeader": "이동할 장소를 선택하세요",
+    "fightHeader": "싸울 적을 고르세요",
+    "fightHint": "빛나는 적을 누르세요 · Esc로 취소",
+    "moveHint": "빛나는 장소를 누르세요 · Esc로 취소",
+    "movingBadge": "이동 중",
     "availableHeader": "선택 가능한 항목",
     "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손패에서 선택하세요",
     "mulliganSelectedCount": "다시 뽑을 카드 {count}장",
