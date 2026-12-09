@@ -534,6 +534,12 @@
     "showCards": "Show Cards"
   },
   "gameUi": {
+  "loadError": {
+    "notSeated": "You don\u2019t have a seat in this game.",
+    "failed": "This game could not be loaded. Try refreshing the page.",
+    "spectate": "Spectate",
+    "join": "Join"
+  },
   "clickToViewDeck": "{base} — click to view deck",
   "cardTitle": {
       "revelation": "Revelation",

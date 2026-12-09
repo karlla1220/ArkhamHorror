@@ -523,6 +523,12 @@
     "showCards": "카드 보기"
   },
   "gameUi": {
+  "loadError": {
+    "notSeated": "이 게임에 자리가 없습니다.",
+    "failed": "게임을 불러오지 못했습니다. 새로고침해 보세요.",
+    "spectate": "관전하기",
+    "join": "참가하기"
+  },
   "clickToViewDeck": "{base} — 클릭하여 덱 보기",
   "cardTitle": {
       "revelation": "폭로",
