@@ -1461,7 +1461,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 58px 290px 90px calc(var(--hud-left-width) + 6px);
+  /* Starts below the game bar, which stays above overlays. */
+  padding: 74px 290px 90px calc(var(--hud-left-width) + 6px);
 }
 
 .skill-test-stage {
@@ -1471,7 +1472,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 16px;
   max-width: 820px;
   width: 100%;
-  max-height: calc(100vh - 150px);
+  max-height: calc(100vh - 166px);
 }
 
 .st-card-pane {
@@ -1500,7 +1501,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-parchment-pane {
   flex: 1;
   min-width: 0;
-  max-height: calc(100vh - 150px);
+  max-height: calc(100vh - 166px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
