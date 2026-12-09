@@ -37,8 +37,20 @@ const intro = useSkillTestIntro()
 // damage split): another seat's news would sit on top of it. Held until it is answered.
 const { hub } = useActionHub(() => props.game, () => props.playerId)
 const ownPrompt = computed(() => hub.value.windowKind !== 'action' && hub.value.allChoices.length > 0)
+// Cut off by this seat's own question: told again once it is answered, not lost -- once.
+// Questions often come one after another (a damage split, then the next): the queue waits
+// until none has followed for a moment, or one announcement would flash in every gap.
+let cutByPrompt = false
+let shownAt = 0
+let promptClearedAt = 0
+const PROMPT_SETTLE_MS = 1200
 watch(ownPrompt, (on) => {
-  if (!on) return
+  if (!on) {
+    promptClearedAt = Date.now()
+    return
+  }
+  // Read most of the way already: not worth telling twice.
+  if (visible.value && Date.now() - shownAt < (fast.value ? FAST_MS : NORMAL_MS) * 0.6) cutByPrompt = true
   cut.value = true
   visible.value = false
 })
@@ -74,6 +86,18 @@ const resignedAt = new Map<string, number>()
 const RESIGN_MS = 5000
 // A draw is told to the drawer alone; the others hear only that cards were drawn.
 const DRAW_KEYS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
+/* Damage and horror landing on an investigator or on an asset they control: how an
+ * assignment came out ("Leo De Luca 1 damage · Roland Banks 1 horror"). One line per
+ * target from the engine; one announcement per owner here. A test's failure is news
+ * too, so these are not held back as a test's result. */
+const DAMAGE_KEYS = new Set([
+  'log.takesDamage',
+  'log.takesDamageFrom',
+  'log.takesHorror',
+  'log.takesHorrorFrom',
+  'log.takesDamageAndHorror',
+  'log.takesDamageAndHorrorFrom',
+])
 // "Used the Parlor's ability" says less than the resign right after it.
 const SPECIFIC_FOLLOW_MS = 1000
 /* A mechanic logged during a test, or just as it ends, is that test's result
@@ -101,6 +125,10 @@ function keyOf(entry: LogEntry): string | null {
 interface Announcement {
   key: string
   count: number
+  // The log rows it tells; an undo that takes any of them back takes it off the queue.
+  seqs: number[]
+  // Already cut short once by this seat's own question.
+  recut?: boolean
   actorId: string
   groupId: string | null
   readyAt: number
@@ -132,6 +160,7 @@ const sigOf = (e: LogEntry) => `${e.step}|${JSON.stringify(e.body)}`
 let burst = false
 let lastEntries = new Map<number, LogEntry>()
 let primed = false
+let newestSeen = -Infinity
 // Where the game is, as the log itself tells it (an entry's context is not filled in):
 // nothing before the first round heading is news (setup placing investigators), and
 // the upkeep phase's resource for everyone is not anybody's move.
@@ -152,38 +181,48 @@ function follow(entry: LogEntry) {
   if (key?.startsWith('log.phase.')) phase = key
 }
 
+// Whose damage it is: the investigator hit, or the controller of the asset hit.
+function damageOwner(ref: LogRef | null): string | null {
+  if (!ref?.entityId) return null
+  if (ref.kind === 'RefInvestigator') return ref.entityId
+  if (ref.kind === 'RefAsset') return props.game.assets?.[ref.entityId]?.controller ?? null
+  return null
+}
+
 function toAnnouncement(entry: LogEntry): Announcement | null {
   const head = entry.body.find((p) => p.tag === 'LogI18n')
   if (!head || head.tag !== 'LogI18n') return null
   const [key, vars] = head.contents
   if (!started) return null
   const draw = DRAW_KEYS.has(key)
-  if (entry.kind !== 'Action' && !ANNOUNCED_MECHANICS.has(key) && !draw) return null
+  const damage = DAMAGE_KEYS.has(key)
+  if (entry.kind !== 'Action' && !ANNOUNCED_MECHANICS.has(key) && !draw && !damage) return null
   if (draw && phase === 'log.phase.upkeep') return null
   if (key === 'log.gainsResources' && phase === 'log.phase.upkeep') return null
-  const actorRef = refOf(vars.investigator)
-  const actorId = actorRef?.entityId
+  const actorId = damage ? damageOwner(refOf(vars.target)) : refOf(vars.investigator)?.entityId
   if (!actorId) return null
   const actor = props.game.investigators[actorId]
   if (!actor || actor.playerId === viewedPlayerId()) return null
   if (key === 'log.resigns') resignedAt.set(actorId, Date.now())
   if (key === 'log.eliminated' && Date.now() - (resignedAt.get(actorId) ?? -Infinity) < RESIGN_MS) return null
-  // Being knocked out is news even when a test did it.
-  if (entry.kind !== 'Action' && key !== 'log.eliminated' && fromTest(actorId)) return null
+  // Being knocked out, or hurt, is news even when a test did it.
+  const newsAnyway = key === 'log.eliminated' || damage
+  if (entry.kind !== 'Action' && !newsAnyway && fromTest(actorId)) return null
   // During a test the skill test screen lists what the other seats do ("During this test"):
-  // not announced again once it is over. Being knocked out still is.
-  if (props.game.skillTest && key !== 'log.eliminated') return null
+  // not announced again once it is over.
+  if (props.game.skillTest && !newsAnyway) return null
   const art = Object.entries(vars)
     .filter(([name]) => name !== 'investigator')
     .map(([, part]) => refOf(part))
     .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode
     ?? entry.source?.cardCode
     ?? null
-  const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : key.replace(/^log\./, '')}`
+  const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : damage ? 'damage' : key.replace(/^log\./, '')}`
   const verb = t(verbKey)
   return {
-    key: draw ? 'draw' : key,
+    key: draw ? 'draw' : damage ? 'damage' : key,
     count: 1,
+    seqs: [entry.seq],
     actorId,
     groupId: entry.group?.id ?? null,
     readyAt: Date.now() + SETTLE_MS,
@@ -202,7 +241,13 @@ async function pump() {
   pumping = true
   try {
     while (alive && queue.length > 0) {
-      if (uiLock.value || intro.pending.value || advanceShowing.value || ownPrompt.value) {
+      if (
+        uiLock.value ||
+        intro.pending.value ||
+        advanceShowing.value ||
+        ownPrompt.value ||
+        Date.now() - promptClearedAt < PROMPT_SETTLE_MS
+      ) {
         await wait(150)
         continue
       }
@@ -234,9 +279,15 @@ async function pump() {
       current.value = next
       waiting.value = queue.length
       cut.value = false
+      shownAt = Date.now()
       visible.value = true
       await wait(fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
+      if (cutByPrompt) {
+        cutByPrompt = false
+        if (!next.recut) queue.unshift({ ...next, recut: true })
+        continue
+      }
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
     }
   } finally {
@@ -257,16 +308,24 @@ function trace(what: string, detail: unknown) {
 watch(gameLog, (entries) => {
   const present = new Map(entries.map((e) => [e.seq, e] as const))
   const now = Date.now()
+  const goneNow = new Set<number>()
   for (const seq of seen) {
     if (present.has(seq)) continue
     seen.delete(seq)
+    goneNow.add(seq)
     const gone = lastEntries.get(seq)
     if (gone) vanished.set(seq, { sig: sigOf(gone), at: now })
   }
+  // Undone before it was told: it did not happen.
+  if (goneNow.size > 0) {
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seqs.some((q) => goneNow.has(q))) queue.splice(i, 1)
+    waiting.value = queue.length
+  }
   for (const [seq, v] of vanished) if (now - v.at > REAPPEAR_MS) vanished.delete(seq)
   lastEntries = present
-  // Rows older than anything already seen are a page of history being loaded.
-  const oldestSeen = seen.size > 0 ? Math.min(...seen) : -Infinity
+  // News is a row newer than any yet seen: the server stamps seq in order, so a row at or
+  // below that line is history -- a page of scrollback, a gap in a partly loaded log
+  // filled in, or a row an undo took out and a redo put back.
   const fresh: LogEntry[] = []
   for (const e of entries) {
     if (seen.has(e.seq)) continue
@@ -274,8 +333,9 @@ watch(gameLog, (entries) => {
     const back = vanished.get(e.seq)
     vanished.delete(e.seq)
     if (back && back.sig === sigOf(e)) continue
-    if (e.seq > oldestSeen) fresh.push(e)
+    if (e.seq > newestSeen) fresh.push(e)
   }
+  for (const e of entries) if (e.seq > newestSeen) newestSeen = e.seq
   // The log a page opens with is history, not news.
   if (!primed) {
     primed = entries.length > 0
@@ -289,7 +349,14 @@ watch(gameLog, (entries) => {
     trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
     if (!a) continue
     const last = queue[queue.length - 1]
+    // One assignment's lines (an ally's damage, the investigator's horror) are one announcement.
+    if (a.key === 'damage' && last?.key === 'damage' && last.actorId === a.actorId) {
+      last.sentence += ` · ${a.sentence}`
+      last.seqs.push(...a.seqs)
+      continue
+    }
     if (a.key === 'draw' && last?.key === 'draw' && last.actorId === a.actorId) {
+      last.seqs.push(...a.seqs)
       last.count += 1
       last.sentence = t('hud.announce.drewCards', { count: last.count }, last.count)
       continue
@@ -315,6 +382,7 @@ watch(intro.pending, (on) => {
 })
 
 primed = gameLog.value.length > 0
+for (const e of gameLog.value) if (e.seq > newestSeen) newestSeen = e.seq
 lastEntries = new Map(gameLog.value.map((e) => [e.seq, e] as const))
 gameLog.value.forEach((e) => {
   seen.add(e.seq)

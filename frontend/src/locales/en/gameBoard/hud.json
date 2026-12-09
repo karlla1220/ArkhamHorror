@@ -376,6 +376,7 @@
       "triggersForcedAbility": "Forced effect",
       "triggersAbility": "Triggered ability",
       "triggersHauntedAbility": "Haunted",
+      "damage": "Damage & horror",
       "drawsCard": "Draw",
       "drawsTreachery": "Draws treachery"
     },
