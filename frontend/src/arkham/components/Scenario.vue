@@ -96,7 +96,8 @@ import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight'
 import { provideSkillTestIntro } from '@/arkham/composables/useSkillTestIntro';
 import SkillTestIntro from '@/arkham/components/SkillTestIntro.vue';
 import TurnIndicator from '@/arkham/components/TurnIndicator.vue'
-import ActionAnnouncer from '@/arkham/components/ActionAnnouncer.vue';
+import ActionAnnouncer from '@/arkham/components/ActionAnnouncer.vue'
+import PeerFocusMarks from '@/arkham/components/PeerFocusMarks.vue';
 import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
 import ScenarioTopBar from '@/arkham/components/ScenarioTopBar.vue';
 import FocusSurfaceBoundary from '@/arkham/components/FocusSurfaceBoundary.vue';
@@ -2630,6 +2631,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     </FocusSurfaceBoundary>
     <SkillTestIntro :game="game" :playerId="playerId" />
     <ActionAnnouncer :game="game" :playerId="playerId" />
+    <PeerFocusMarks :game="game" />
     <FocusSurfaceBoundary name="SkillTestFocusModal" :resetKey="game.scenarioSteps">
       <SkillTestFocusModal
         v-if="game.skillTest"
