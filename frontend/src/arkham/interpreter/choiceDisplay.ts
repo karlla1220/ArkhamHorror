@@ -231,6 +231,14 @@ export function formatChoiceTitle(
       return tryT(t, 'hud.actions.takeResource', 'Take Resource')
     }
     const targetName = resolveEntityDisplayName(game, dbCards, choice.targetRef, t)
+    // A damage assignment offers each target once per token kind: say which.
+    const token = 'tokenType' in message.component ? message.component.tokenType : null
+    const kind =
+      token === 'DamageToken' ? tryT(t, 'choice.damage', 'Damage')
+      : token === 'HorrorToken'
+        ? message.tag === MessageType.AUXILIARY_COMPONENT_LABEL ? tryT(t, 'choice.horrorAll', 'All remaining horror') : tryT(t, 'choice.horror', 'Horror')
+        : null
+    if (targetName && kind) return `${targetName} · ${kind}`
     return targetName || (choice.labelHint ?? message.tag)
   }
 
