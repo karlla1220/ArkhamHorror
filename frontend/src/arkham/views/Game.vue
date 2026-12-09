@@ -1475,6 +1475,10 @@ const qPop = () => {
   return resultQueue.value[qHead++]
 }
 let decoding = false
+/* Socket updates applied so far. A REST snapshot that comes back after one of these
+ * landed is older than the board already shows -- applying it would roll the seat back
+ * to a question already answered, with nothing coming to correct it. */
+let liveUpdates = 0
 let pendingUpdate: { payload: string; queued: boolean } | null = null
 
 function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
@@ -1537,8 +1541,14 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
   Arkham.gameDecoder
     .decodePromise(payload)
     .then((updatedGame) => {
+      liveUpdates++
       const locked = uiLock.value
-      if (locked && !queued) qPush({ tag: 'GameUpdate', contents: payload })
+      // Re-queue for the unlock -- unless a GameUpdate already waits there. That one
+      // arrived after this (a replay can be overtaken: a queued reveal takes the lock
+      // back mid-drain), and appending this behind it would replay the older state
+      // last: the seat sits on a question already answered until a reload.
+      const newerQueued = resultQueue.value.slice(qHead).some((r: { tag?: string }) => r?.tag === 'GameUpdate')
+      if (locked && !queued && !newerQueued) qPush({ tag: 'GameUpdate', contents: payload })
       // Behind a revelation: refresh the board but keep the question hidden so the
       // player can't act until they dismiss it. On unlock the queued GameUpdate is
       // replayed (locked === false) and restores the real question + side effects.
@@ -1604,8 +1614,10 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
       // the previous state, which looks exactly like "the server ignored me" and invites
       // the player to submit the same action again (#5256). Re-fetch instead.
       console.error('Failed to decode game update, refetching', err)
+      const seen = liveUpdates
       await fetchGame(props.gameId, props.spectate)
         .then(({ game: refetched }) => {
+          if (liveUpdates !== seen) return
           applyGameUpdate(refetched, uiLock.value)
           updateGameLog(refetched.log, refetched.scenarioSteps)
         })
@@ -1809,9 +1821,13 @@ async function resyncGame() {
   if (resyncing) return
   resyncing = true
   try {
+    const seen = liveUpdates
     const { game: refetched, redoAvailable } = await fetchGame(props.gameId, props.spectate)
-    applyGameUpdate(refetched, uiLock.value)
-    updateGameLog(refetched.log, refetched.scenarioSteps)
+    // An update that arrived over the reconnected socket meanwhile is the newer state.
+    if (liveUpdates === seen) {
+      applyGameUpdate(refetched, uiLock.value)
+      updateGameLog(refetched.log, refetched.scenarioSteps)
+    }
     // Anything published while the socket was down is gone, this included.
     canRedo.value = redoAvailable
     processing.value = false
