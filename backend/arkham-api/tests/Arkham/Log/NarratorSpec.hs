@@ -3,6 +3,7 @@ module Arkham.Log.NarratorSpec (spec) where
 import Arkham.Deck qualified as Deck
 import Arkham.Log
 import Arkham.Log.Narrator (narrationFor)
+import Arkham.Treachery.CardDefs.NightOfTheZealot qualified as Treacheries
 import Data.Map.Strict qualified as Map
 import TestImport.New
 
@@ -55,3 +56,15 @@ spec = describe "card movement narration" do
          ) of
       Nothing -> pure ()
       Just _ -> expectationFailure "A refusal with no cards has nothing to say"
+  it "leaves a drawn weakness treachery to its revelation line, so the drawer reads it once" . gameTest $ \self -> do
+    [ordinary] <- testPlayerCards 1
+    weakness <- genPlayerCard Treacheries.coverUp
+    entry <- narrate $ InvestigatorDrewPlayerCardFrom self.id ordinary Nothing Nothing
+    case logEntryBody entry of
+      [LogI18n key _] -> key `shouldBe` "log.drawsCard"
+      _ -> expectationFailure "Expected a localized draw entry"
+    case ( narrationFor (InvestigatorDrewPlayerCardFrom self.id weakness Nothing Nothing)
+             :: Maybe (TestAppT (Maybe LogEntry))
+         ) of
+      Nothing -> pure ()
+      Just _ -> expectationFailure "DrewTreachery already names the weakness"

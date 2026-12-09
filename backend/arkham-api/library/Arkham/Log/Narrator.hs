@@ -699,8 +699,13 @@ oneShot = \case
   redacted line, which is also what the table sees.
 
   @InvestigatorDrewPlayerCardFrom_@ is the fact; it carries the card, so no
-  lookup can come back empty. -}
-  InvestigatorDrewPlayerCardFrom iid card _ msource -> Just do
+  lookup can come back empty.
+
+  Not a treachery (a weakness like Cover Up): its revelation pushes
+  @DrewTreachery@, narrated above to the whole table, and the drawer would read
+  "drew Cover Up" twice. -}
+  InvestigatorDrewPlayerCardFrom iid card _ msource
+    | cdCardType (toCardDef card) /= PlayerTreacheryType -> Just do
     who <- investigatorRefFor iid
     mPlayer <- fieldMay InvestigatorPlayerId iid
     -- "from Perception", when the draw had a cause worth naming. A plain upkeep
