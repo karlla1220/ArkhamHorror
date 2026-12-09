@@ -380,10 +380,10 @@ const testFeed = computed(() => {
       const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents : null
       const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents : null
       // A basic attack is the enemy's own Fight ability, so the engine names the enemy as
-      // what defeated it: that is the tester's attack, and "by itself" is left unsaid.
+      // what defeated it, and not who used it: "by itself" is left unsaid, and no one is named.
       const selfSourced = !!source?.entityId && source.entityId === target?.entityId
       const ownerId = selfSourced
-        ? (props.skillTest.action === 'Fight' ? tester : null)
+        ? null
         : source?.kind === 'RefInvestigator'
           ? source.entityId
           : source?.kind === 'RefAsset' && source.entityId
