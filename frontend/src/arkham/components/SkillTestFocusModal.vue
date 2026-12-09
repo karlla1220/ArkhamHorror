@@ -300,6 +300,11 @@ interface Pump {
   used: number
   limit: number | null
 }
+// Physical Training and Physical Training (2) would otherwise read the same.
+function withLevel(name: string, cardCode: string | null): string {
+  const xp = cardCode ? dbCards.getDbCard(cardCode.replace(/^c/, ''))?.xp : undefined
+  return xp ? `${name} (${xp})` : name
+}
 const pumps = computed<Pump[]>(() => {
   const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
   return hub.value.reactionStack.fasts.flatMap((item) => {
@@ -310,7 +315,7 @@ const pumps = computed<Pump[]>(() => {
     const limit = ability.limit && ['PerTest', 'PerTestOrAbility'].includes(ability.limit.per) ? ability.limit.count : null
     return [{
       item,
-      name: formatChoiceTitle(item, props.game, dbCards, t),
+      name: withLevel(formatChoiceTitle(item, props.game, dbCards, t), ability.cardCode),
       image: resolveEntityThumbnailUrl(props.game, item.sourceRef),
       art: resolveEntityOverlayImageId(props.game, item.sourceRef),
       cost: cost ? formatCost(cost, t) : '',
@@ -1009,35 +1014,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           </div>
         </div>
 
-        <div v-if="pumps.length > 0" class="st-pumps">
-          <span class="st-pumps__title">{{ t('hud.skillTest.pumpTitle') }}</span>
-          <button
-            v-for="p in pumps"
-            :key="p.item.index"
-            type="button"
-            class="st-pump"
-            :data-image-id="p.art"
-            @mouseenter="highlight.setHoverIds(p.item.highlightIds)"
-            @mouseleave="highlight.clearHover()"
-            @click="choose(p.item.index)"
-          >
-            <img v-if="p.image" :src="p.image" alt="" class="st-pump__img" />
-            <span class="st-pump__text">
-              <span class="st-pump__name">{{ p.name }}</span>
-              <span v-if="p.cost" class="st-pump__cost">{{ p.cost }}</span>
-            </span>
-            <span v-if="p.limit !== null" class="st-pump__count">{{ p.used }}/{{ p.limit }}</span>
-          </button>
-          <button
-            v-if="skipInPumpRow && midTestSkipChoice"
-            type="button"
-            class="st-skip-btn st-pumps__skip"
-            @click="choose(midTestSkipChoice.index)"
-          >
-            {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
-          </button>
-        </div>
-
         <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
         <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
           <div class="st-reaction-box__head">
@@ -1280,7 +1256,36 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
 
         <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
-        <div v-if="startSkillTestAction !== -1 || applyResultsAction !== -1" class="st-footer">
+        <!-- Boosts live in the pinned footer: in their window the skip is the way on. -->
+        <div v-if="startSkillTestAction !== -1 || applyResultsAction !== -1 || pumps.length > 0" class="st-footer">
+          <div v-if="pumps.length > 0" class="st-pumps">
+            <span class="st-pumps__title">{{ t('hud.skillTest.pumpTitle') }}</span>
+            <button
+              v-for="p in pumps"
+              :key="p.item.index"
+              type="button"
+              class="st-pump"
+              :data-image-id="p.art"
+              @mouseenter="highlight.setHoverIds(p.item.highlightIds)"
+              @mouseleave="highlight.clearHover()"
+              @click="choose(p.item.index)"
+            >
+              <img v-if="p.image" :src="p.image" alt="" class="st-pump__img" />
+              <span class="st-pump__text">
+                <span class="st-pump__name">{{ p.name }}</span>
+                <span v-if="p.cost" class="st-pump__cost">{{ p.cost }}</span>
+              </span>
+              <span v-if="p.limit !== null" class="st-pump__count">{{ p.used }}/{{ p.limit }}</span>
+            </button>
+            <button
+              v-if="skipInPumpRow && midTestSkipChoice"
+              type="button"
+              class="st-skip-btn st-pumps__skip"
+              @click="choose(midTestSkipChoice.index)"
+            >
+              {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
+            </button>
+          </div>
           <button
             v-if="startSkillTestAction !== -1"
             type="button"
@@ -1308,11 +1313,11 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 <style scoped src="./debug/stepper.css"></style>
 <style scoped>
 .st-pumps {
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  padding: 8px 16px;
 }
 
 .st-pumps__skip {
@@ -1980,6 +1985,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 .st-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 8px;
