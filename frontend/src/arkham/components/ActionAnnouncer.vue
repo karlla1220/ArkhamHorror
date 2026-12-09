@@ -54,6 +54,10 @@ const ANNOUNCED_MECHANICS = new Set([
 // A resign is eliminated right after; the resign line already said it.
 const resignedAt = new Map<string, number>()
 const RESIGN_MS = 5000
+// A draw is told to the drawer alone; the others hear only that cards were drawn.
+const DRAW_KEYS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
+// "Used the Parlor's ability" says less than the resign right after it.
+const SPECIFIC_FOLLOW_MS = 1000
 /* A mechanic logged during a test, or just as it ends, is that test's result
  * ("evaded the Ghoul"). The test already showed it, so it is not announced again. */
 const RESULT_MS = 1500
@@ -77,6 +81,8 @@ function keyOf(entry: LogEntry): string | null {
 }
 
 interface Announcement {
+  key: string
+  count: number
   actorId: string
   groupId: string | null
   readyAt: number
@@ -89,6 +95,8 @@ interface Announcement {
 
 const current = ref<Announcement | null>(null)
 const visible = ref(false)
+// Cut, not faded, when a skill test's cause card needs the middle of the screen.
+const cut = ref(false)
 const fast = ref(false)
 const waiting = ref(0)
 const queue: Announcement[] = []
@@ -131,7 +139,9 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (!head || head.tag !== 'LogI18n') return null
   const [key, vars] = head.contents
   if (!started) return null
-  if (entry.kind !== 'Action' && !ANNOUNCED_MECHANICS.has(key)) return null
+  const draw = DRAW_KEYS.has(key)
+  if (entry.kind !== 'Action' && !ANNOUNCED_MECHANICS.has(key) && !draw) return null
+  if (draw && phase === 'log.phase.upkeep') return null
   if (key === 'log.gainsResources' && phase === 'log.phase.upkeep') return null
   const actorRef = refOf(vars.investigator)
   const actorId = actorRef?.entityId
@@ -148,17 +158,21 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
     .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode
     ?? entry.source?.cardCode
     ?? null
-  const verbKey = `hud.announce.verb.${key.replace(/^log\./, '')}`
+  const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : key.replace(/^log\./, '')}`
   const verb = t(verbKey)
   return {
+    key: draw ? 'draw' : key,
+    count: 1,
     actorId,
     groupId: entry.group?.id ?? null,
     readyAt: Date.now() + SETTLE_MS,
     actor: localizedInvestigatorName(actor.name.title),
     portrait: portraitImage(actor.cardCode),
     verb: verb === verbKey ? '' : verb,
-    sentence: entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
-    image: art ? cardImage(art) : null,
+    sentence: draw
+      ? t('hud.announce.drewCards', { count: 1 }, 1)
+      : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
+    image: art && !draw ? cardImage(art) : null,
   }
 }
 
@@ -178,6 +192,16 @@ async function pump() {
         continue
       }
       queue.shift()
+      const after = queue[0]
+      if (
+        next.key === 'log.activatesAbility' &&
+        after?.actorId === next.actorId &&
+        after.readyAt - next.readyAt < SPECIFIC_FOLLOW_MS
+      ) {
+        after.image ??= next.image
+        trace('dropped: specific line follows', next)
+        continue
+      }
       // The skill test this action opened is introduced by SkillTestIntro.
       if (props.game.skillTest?.investigator === next.actorId) {
         trace('dropped: skill test', next)
@@ -188,6 +212,7 @@ async function pump() {
       fast.value = burst
       current.value = next
       waiting.value = queue.length
+      cut.value = false
       visible.value = true
       await wait(fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
@@ -242,6 +267,12 @@ watch(gameLog, (entries) => {
     follow(entry)
     trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
     if (!a) continue
+    const last = queue[queue.length - 1]
+    if (a.key === 'draw' && last?.key === 'draw' && last.actorId === a.actorId) {
+      last.count += 1
+      last.sentence = t('hud.announce.drewCards', { count: last.count }, last.count)
+      continue
+    }
     // A card play's own line heads its group but is written after the group's
     // members (a forced effect it set off): put it back in front of them.
     const firstOfGroup = entry.group?.role === 'GroupHeader' ? queue.findIndex((q) => q.groupId !== null && (q.groupId === a.groupId || q.groupId.startsWith(`${a.groupId}/`))) : -1
@@ -257,7 +288,9 @@ watch(gameLog, (entries) => {
 
 // A skill test's cause card takes the middle of the screen: get out of its way.
 watch(intro.pending, (on) => {
-  if (on) visible.value = false
+  if (!on) return
+  cut.value = true
+  visible.value = false
 })
 
 primed = gameLog.value.length > 0
@@ -274,7 +307,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <transition name="announce">
+    <transition name="announce" :css="!cut">
       <div
         v-if="current && visible"
         class="action-announcer"

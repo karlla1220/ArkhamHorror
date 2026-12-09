@@ -373,8 +373,10 @@
       "triggersForcedAbility": "Forced effect",
       "triggersAbility": "Triggered ability",
       "triggersHauntedAbility": "Haunted",
+      "drawsCard": "Draw",
       "drawsTreachery": "Draws treachery"
     },
+    "drewCards": "Drew {count} card | Drew {count} cards",
     "waiting": "{count} more"
   },
   "advanceSpotlight": {
