@@ -15,5 +15,9 @@ test('the Ritual Circle ability-matching additional action decodes', async t => 
       { tag: 'AbilityIsAction', contents: 'Investigate' },
     ] } },
   }
-  assert.deepEqual(await additionalActionDecoder.decodeToPromise(action), { kind: { tag: 'AbilityMatchingAdditionalAction' } })
+  // label and source are kept so the HUD can name the card that granted the action.
+  const decoded = await additionalActionDecoder.decodeToPromise(action)
+  assert.deepEqual(decoded.kind, { tag: 'AbilityMatchingAdditionalAction' })
+  assert.equal(decoded.label, action.label)
+  assert.equal(decoded.source.tag, 'AbilitySource')
 })
