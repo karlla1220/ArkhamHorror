@@ -1,3 +1,4 @@
+import { LEAD_ONLY_HEADERS } from './leadOnlyQuestions'
 import { cardId, toCardContents } from '@/arkham/types/Card'
 import type { Cost } from '@/arkham/types/Cost'
 import type { FlavorText } from '@/arkham/types/FlavorText'
@@ -73,6 +74,7 @@ export function extractLeafChoices(leaf: Question): IndexedChoice[] {
  * Unwraps nested wrapper questions (`QuestionLabel`, `PayCostQuestion`, `QuestionWithSource`)
  * in any order, preserving every piece of wrapper metadata alongside the leaf question.
  */
+
 export function unwrapQuestion(question: Question): QuestionEnvelope {
   const labels: string[] = []
   const costs: Cost[] = []
@@ -80,6 +82,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
   const tooltips: string[] = []
   const promptCards: string[] = []
   let flavorText: FlavorText | null = null
+  let isLeadChoice = false
 
   let current: Question = question
   let guard = 0
@@ -87,6 +90,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
     guard++
     if (current.tag === QuestionType.QUESTION_LABEL) {
       if (current.label) labels.push(current.label)
+      if (LEAD_ONLY_HEADERS.has(current.label)) isLeadChoice = true
       if (Array.isArray(current.cards)) promptCards.push(...current.cards)
       current = current.question
       continue
@@ -133,6 +137,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
     leafQuestion: current,
     leafTag: current.tag,
     labels,
+    isLeadChoice,
     costs,
     sources,
     tooltips,

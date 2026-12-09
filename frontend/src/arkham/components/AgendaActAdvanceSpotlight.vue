@@ -2,7 +2,9 @@
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { findAgendaActAdvance } from '@/arkham/interpreter'
+import { findAgendaActAdvance, interpretGameChoices } from '@/arkham/interpreter'
+import { formatChoiceTitle } from '@/arkham/interpreter/choiceDisplay'
+import { agendaActChoice } from '@/arkham/leadChoice'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -34,12 +36,30 @@ const resolvingPlayerId = computed(() => {
     (pid) => pid !== props.playerId && findAgendaActAdvance(props.game, pid) !== null,
   ) ?? null
 })
+// The choice the card's back side puts to the lead, read off the state at hand (see
+// agendaActChoice): same card, its options below.
+const backChoice = computed(() => agendaActChoice(props.game, props.playerId))
+const backChoices = computed(() => {
+  const c = backChoice.value
+  if (!c) return []
+  return interpretGameChoices(props.game, c.lead).allChoices.map((choice) => ({
+    index: choice.index,
+    title: formatChoiceTitle(choice, props.game, dbCards, t),
+  }))
+})
 const advance = computed(
-  () => ownAdvance.value ?? (resolvingPlayerId.value ? findAgendaActAdvance(props.game, resolvingPlayerId.value) : null),
+  () =>
+    ownAdvance.value ??
+    (resolvingPlayerId.value ? findAgendaActAdvance(props.game, resolvingPlayerId.value) : null) ??
+    backChoice.value?.card ??
+    null,
 )
-const readOnly = computed(() => ownAdvance.value === null)
+const readOnly = computed(() =>
+  backChoice.value ? backChoice.value.lead !== props.playerId : ownAdvance.value === null,
+)
 const resolverName = computed(() => {
-  const inv = Object.values(props.game.investigators).find((i) => i.playerId === resolvingPlayerId.value)
+  const resolver = backChoice.value?.lead ?? resolvingPlayerId.value
+  const inv = Object.values(props.game.investigators).find((i) => i.playerId === resolver)
   return inv?.name?.title ? localizedInvestigatorName(inv.name.title) : ''
 })
 const visible = computed(() => !uiLock.value && advance.value !== null)
@@ -185,7 +205,22 @@ function confirmAdvance() {
             </div>
           </div>
 
-          <div class="aas-actions">
+          <div v-if="backChoices.length > 0" class="aas-actions aas-actions--choices">
+            <button
+              v-for="c in backChoices"
+              :key="c.index"
+              type="button"
+              class="aas-resolve-btn aas-choice-btn"
+              :class="`aas-resolve-btn--${advance.kind}`"
+              :disabled="readOnly"
+              @click="emit('choose', c.index)"
+              v-html="c.title"
+            />
+            <span v-if="readOnly" class="aas-waiting">
+              {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
+            </span>
+          </div>
+          <div v-else class="aas-actions">
             <span v-if="readOnly" class="aas-waiting">
               {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
             </span>
@@ -207,6 +242,23 @@ function confirmAdvance() {
 </template>
 
 <style scoped>
+.aas-actions--choices {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* Someone else's choice: shown as what is on the table, not as something to press. */
+.aas-choice-btn:disabled {
+  cursor: default;
+  background: rgba(20, 24, 32, 0.55);
+  border: 1px dashed rgba(243, 217, 153, 0.45);
+  color: #e9dcc0;
+  box-shadow: none;
+  filter: none;
+}
+.aas-actions--choices .aas-waiting {
+  flex-basis: 100%;
+  text-align: center;
+}
 .aas-waiting {
   padding: 8px 16px;
   border-radius: 6px;
