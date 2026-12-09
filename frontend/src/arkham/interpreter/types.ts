@@ -48,6 +48,8 @@ export interface QuestionEnvelope {
   leafQuestion: Question
   leafTag: QuestionType
   labels: string[]
+  /** Asked of the lead investigator as the lead, by its header (leadOnlyQuestions). */
+  isLeadChoice: boolean
   costs: Cost[]
   sources: Source[]
   tooltips: string[]

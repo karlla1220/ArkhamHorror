@@ -11,7 +11,7 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { connectionImage, costSkill, formatCost, labelSkill } from '@/arkham/cost'
 import { formatContent, imgsrc, isTypingTarget } from '@/arkham/helpers'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
-import { sharedLeadChoice } from '@/arkham/leadChoice'
+import { agendaActChoice, sharedLeadChoice } from '@/arkham/leadChoice'
 import {
   interpretGameChoices,
   isGenericChoiceModalQuestion,
@@ -57,8 +57,12 @@ const leadName = computed(() => {
 })
 
 
+// An agenda's or act's own choice is shown on its spotlight instead.
+const onAgendaActSpotlight = computed(() => agendaActChoice(props.game, props.playerId) !== null)
 const visible = computed(() =>
-  !uiLock.value && (readOnly.value || isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)),
+  !uiLock.value &&
+  !onAgendaActSpotlight.value &&
+  (readOnly.value || isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)),
 )
 
 // Reset minimize state whenever the active question changes

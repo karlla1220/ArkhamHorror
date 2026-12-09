@@ -12,7 +12,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { findAgendaActAdvance, interpretGameChoices, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { formatChoiceTitle, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
 import { portraitImage } from '@/arkham/cardImages'
-import { sharedLeadChoice } from '@/arkham/leadChoice'
+import { agendaActChoice, sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -82,7 +82,11 @@ const mirror = computed(() => {
   const seat = waitingOn.value
   if (!seat || seat.windowKind === 'action' || seat.windowKind === 'skillTest') return []
   // Shown in full by the agenda/act spotlight or the lead's shared choice modal.
-  if (findAgendaActAdvance(props.game, seat.playerId) || sharedLeadChoice(props.game, props.playerId) === seat.playerId) return []
+  if (
+    findAgendaActAdvance(props.game, seat.playerId) ||
+    sharedLeadChoice(props.game, props.playerId) === seat.playerId ||
+    agendaActChoice(props.game, props.playerId)?.lead === seat.playerId
+  ) return []
   const choices = interpretGameChoices(props.game, seat.playerId).allChoices
   // A hand (a mulligan), a deck being searched: theirs to see, not the table's.
   const hidden = (r: (typeof choices)[number]['targetRef']) => r !== null && (r.inHand || (r.kind === 'card' && !r.inPlay))

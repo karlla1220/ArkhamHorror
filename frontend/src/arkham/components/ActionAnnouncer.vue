@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { findAgendaActAdvance } from '@/arkham/interpreter'
+import { agendaActChoice } from '@/arkham/leadChoice'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -32,8 +33,10 @@ const selectedSeat = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const viewedPlayerId = () => selectedSeat?.value || props.playerId
 const intro = useSkillTestIntro()
 // An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
-const advanceShowing = computed(() =>
-  Object.keys(props.game.question ?? {}).some((pid) => findAgendaActAdvance(props.game, pid) !== null),
+const advanceShowing = computed(
+  () =>
+    Object.keys(props.game.question ?? {}).some((pid) => findAgendaActAdvance(props.game, pid) !== null) ||
+    agendaActChoice(props.game, props.playerId) !== null,
 )
 
 const NORMAL_MS = 1500
