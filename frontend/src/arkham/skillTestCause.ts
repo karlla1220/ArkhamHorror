@@ -30,6 +30,8 @@ export interface SkillTestCause {
   /** Agendas and acts are landscape. */
   sideways: boolean
   investigatorId: string
+  /** The entity it came from (an asset, an enemy, a location...), to find it on screen. */
+  entityId: string | null
 }
 
 type RawSource = { tag?: string; contents?: unknown }
@@ -118,5 +120,6 @@ export function skillTestCause(game: Game, test: SkillTest, dbCards: CardLookup 
     name: art ? lookupCardName(dbCards, art) : '',
     sideways: kind === 'agenda' || kind === 'act',
     investigatorId: test.investigator,
+    entityId: typeof source.contents === 'string' ? source.contents : null,
   }
 }
