@@ -7,8 +7,10 @@ withDefaults(
     expandLabel?: string
     tone?: 'default' | 'danger' | 'muted' | 'agenda' | 'act'
     zIndex?: number | string
+    // 'corner' keeps a pill that stays up for a whole test off the agenda strip.
+    placement?: 'top' | 'corner'
   }>(),
-  { badge: undefined, expandLabel: undefined, tone: 'default', zIndex: 945 },
+  { badge: undefined, expandLabel: undefined, tone: 'default', zIndex: 945, placement: 'top' },
 )
 const emit = defineEmits<{ expand: [] }>()
 </script>
@@ -16,7 +18,7 @@ const emit = defineEmits<{ expand: [] }>()
 <template>
   <div
     class="minimized-pill"
-    :class="`minimized-pill--${tone}`"
+    :class="[`minimized-pill--${tone}`, { 'minimized-pill--corner': placement === 'corner' }]"
     :style="{ zIndex }"
     role="status"
     data-game-actionable="true"
@@ -45,6 +47,13 @@ const emit = defineEmits<{ expand: [] }>()
   background: linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
   color: #f6ebd2;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+}
+
+.minimized-pill--corner {
+  left: auto;
+  right: 16px;
+  max-width: min(420px, calc(100vw - 32px));
+  transform: none;
 }
 
 .minimized-pill--danger {
