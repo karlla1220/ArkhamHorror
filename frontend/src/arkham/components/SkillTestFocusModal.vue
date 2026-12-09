@@ -160,6 +160,7 @@ const watchExpanded = ref(false)
 watch(() => props.skillTest.id, () => { watchExpanded.value = false })
 
 const testTitle = computed(() => {
+  if (watchingOnly.value) return t('hud.skillTest.watchTitle')
   if (isSupportingOther.value) {
     return t('hud.skillTest.supportTitle')
   }
@@ -329,8 +330,13 @@ const midTestReactions = computed<InterpretedChoice[]>(() => [
   ...hub.value.reactionStack.other,
 ])
 const midTestSkipChoice = computed(() => hub.value.reactionStack.skipChoice)
+// After a boost the window offers only "another boost or skip": the skip then
+// belongs at the end of the boost row, not alone in an empty trigger box.
+const skipInPumpRow = computed(
+  () => pumps.value.length > 0 && midTestReactions.value.length === 0 && midTestSkipChoice.value !== null,
+)
 const hasMidTestReactionPanel = computed(
-  () => midTestReactions.value.length > 0 || midTestSkipChoice.value !== null,
+  () => midTestReactions.value.length > 0 || (midTestSkipChoice.value !== null && !skipInPumpRow.value),
 )
 
 const midTestReactionHeader = computed(() => {
@@ -746,6 +752,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         "
         :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
         :tone="yieldedToNestedAction ? 'muted' : 'default'"
+        :placement="watchingOnly && !minimized && !yieldedToNestedAction ? 'corner' : 'top'"
         @expand="minimized = false; watchExpanded = true"
       />
 
@@ -1020,6 +1027,14 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               <span v-if="p.cost" class="st-pump__cost">{{ p.cost }}</span>
             </span>
             <span v-if="p.limit !== null" class="st-pump__count">{{ p.used }}/{{ p.limit }}</span>
+          </button>
+          <button
+            v-if="skipInPumpRow && midTestSkipChoice"
+            type="button"
+            class="st-skip-btn st-pumps__skip"
+            @click="choose(midTestSkipChoice.index)"
+          >
+            {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
           </button>
         </div>
 
@@ -1300,6 +1315,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   padding: 8px 16px;
 }
 
+.st-pumps__skip {
+  margin-left: auto;
+  align-self: center;
+}
 .st-pumps__title {
   font-size: 0.78rem;
   font-weight: 800;
@@ -1966,6 +1985,11 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 8px;
   padding: 8px 14px 12px;
   border-top: 1px solid rgba(46, 36, 24, 0.22);
+  /* The pane scrolls once boosts and commits pile up; the draw button stays in view. */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: #d3c6a9; /* the parchment gradient's lower end */
 }
 
 .st-primary-btn {

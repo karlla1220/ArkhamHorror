@@ -102,6 +102,7 @@
     "fallbackBadge": "Other option"
   },
   "skillTest": {
+    "watchTitle": "Watching the test",
     "supportTitle": "Support the Test",
     "testTitle": "{skills} Test",
     "switchSeat": "Switch to {name}",

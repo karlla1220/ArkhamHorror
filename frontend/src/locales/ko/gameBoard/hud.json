@@ -102,6 +102,7 @@
     "fallbackBadge": "기타 선택지"
   },
   "skillTest": {
+    "watchTitle": "판정 보기",
     "supportTitle": "동료 테스트 지원",
     "testTitle": "{skills} 테스트",
     "switchSeat": "{name} 시점으로 전환하여 지원",
