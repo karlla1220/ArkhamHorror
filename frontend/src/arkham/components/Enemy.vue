@@ -391,7 +391,8 @@ const showAbilities = ref<boolean>(false)
 
 async function clicked() {
   // Fight focus (A): picking the enemy opens its attack list instead of acting at once.
-  if (boardHighlight.activeCategory.value === 'fight' && boardHighlight.isFocusedTarget(props.enemy.id)) {
+  const enemyFocus = boardHighlight.activeCategory.value === 'fight' || boardHighlight.activeCategory.value === 'evade'
+  if (enemyFocus && boardHighlight.isFocusedTarget(props.enemy.id)) {
     openEnemyPicker(props.enemy.id)
     return
   }

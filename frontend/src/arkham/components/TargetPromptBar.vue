@@ -44,9 +44,12 @@ const isMoveFocusMode = computed(
 const isFightFocusMode = computed(
   () => highlight.activeCategory.value === 'fight' && hub.value.actionDock.fight.length > 0,
 )
+const isEvadeFocusMode = computed(
+  () => highlight.activeCategory.value === 'evade' && hub.value.actionDock.evade.length > 0,
+)
 // Board-focus modes (A): no list, the lit targets are the choices, a tab on the board edge says what to do.
-const focusMode = computed<'move' | 'fight' | null>(() =>
-  isMoveFocusMode.value ? 'move' : isFightFocusMode.value ? 'fight' : null,
+const focusMode = computed<'move' | 'fight' | 'evade' | null>(() =>
+  isMoveFocusMode.value ? 'move' : isFightFocusMode.value ? 'fight' : isEvadeFocusMode.value ? 'evade' : null,
 )
 
 // Triggered / nested action prompt (e.g. Ursula Downs reaction "Take an investigate action"
@@ -292,8 +295,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       role="status"
       @pointerdown.stop
     >
-      <span class="target-focus-tab__title">{{ focusMode === 'fight' ? t('hud.target.fightHeader') : headerText }}</span>
-      <span class="target-focus-tab__hint">{{ focusMode === 'fight' ? t('hud.target.fightHint') : t('hud.target.moveHint') }}</span>
+      <span class="target-focus-tab__title">{{ focusMode === 'move' ? headerText : t(`hud.target.${focusMode}Header`) }}</span>
+      <span class="target-focus-tab__hint">{{ focusMode === 'move' ? t('hud.target.moveHint') : t(`hud.target.${focusMode}Hint`) }}</span>
       <button type="button" class="target-prompt-bar__cancel" @click="cancelMoveMode">{{ t('cancel') }}</button>
     </div>
   </template>

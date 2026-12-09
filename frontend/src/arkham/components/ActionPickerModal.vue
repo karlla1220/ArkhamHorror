@@ -63,7 +63,9 @@ const pickerChoices = computed<InterpretedChoice[]>(() => {
   if (activePickerEnemyId.value) {
     const choices = choicesForEnemy(activePickerEnemyId.value)
     // Picked from the fight focus: only the ways to attack it.
-    return highlight.activeCategory.value === 'fight' ? choices.filter((c) => c.actionCategory === 'fight') : choices
+    // Picked from the fight or evade focus: only the ways to do that to it.
+    const focus = highlight.activeCategory.value
+    return focus === 'fight' || focus === 'evade' ? choices.filter((c) => c.actionCategory === focus) : choices
   }
   if (activePickerEntityId.value) return choicesForEntity(activePickerEntityId.value)
   if (activePickerCategory.value) return choicesForCategory(activePickerCategory.value)
@@ -76,8 +78,10 @@ const hoveredOption = ref<InterpretedChoice | null>(null)
  * attack, one row per attack (and per mode, e.g. Cookie's Custom .32), checked against
  * the server preview of which enemies that attack's target question would offer. */
 const enemyFirst = useEnemyFirstFight()
+// What the enemy-first list is about: evading when the evade focus is on, else fighting.
+const enemyAction = computed<'fight' | 'evade'>(() => (highlight.activeCategory.value === 'evade' ? 'evade' : 'fight'))
 const isUntargetedFight = (c: InterpretedChoice) =>
-  c.actionCategory === 'fight' && c.targetRef?.kind !== 'enemy' && c.sourceRef?.kind !== 'enemy'
+  c.actionCategory === enemyAction.value && c.targetRef?.kind !== 'enemy' && c.sourceRef?.kind !== 'enemy'
 const weaponChoices = computed(() => hub.value.allChoices.filter(isUntargetedFight))
 
 interface AttackRow {
@@ -331,6 +335,7 @@ function itemOverlayId(item: InterpretedChoice): string | undefined {
 function itemTitle(item: InterpretedChoice): string {
   // From the fight focus, the enemy is already the header: name the attack, not the enemy again.
   if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'fight') return t('hud.picker.basicFight')
+  if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'evade') return t('hud.picker.basicEvade')
   return formatChoiceTitle(item, props.game, dbCards, t)
 }
 
@@ -551,7 +556,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               :title="attackTitle(row)"
               :image="itemThumb(row.choice)"
               :overlay-id="itemOverlayId(row.choice)"
-              :badge="actionCategoryLabel('fight', t)"
+              :badge="actionCategoryLabel(enemyAction, t)"
               :meta="attackNote(row)"
               :dashed="row.state !== 'ok'"
               :class="{ 'attack-row--blocked': row.state === 'blocked' }"
