@@ -5,6 +5,9 @@
 
 module Api.Handler.Arkham.Games (
   getApiV1ArkhamGameR,
+  postApiV1ArkhamGamePreviewR,
+  PreviewRun (..),
+  previewRun,
   getApiV1ArkhamGameSpectateR,
   getApiV1ArkhamGameLogBeforeR,
   getApiV1ArkhamGameStepR,
@@ -49,7 +52,10 @@ import Arkham.GameEnv (getCard)
 import Arkham.Helpers.Playable (getPlayabilityChecks)
 import Arkham.Id
 import Arkham.Log.Entry (LogRow)
-import Arkham.Message (Message (ChatMessage, HandleOption))
+import Arkham.Game.Diff (diff)
+import Arkham.Message (Message (ChatMessage, ClearUI, HandleOption, SetActivePlayer))
+import Arkham.Question (Question)
+import Arkham.SkillTest.Base (SkillTest)
 import Arkham.Queue
 import Arkham.Source
 import Arkham.UltimatumsAndBoons.Types (UltimatumOrBoon)
@@ -59,7 +65,13 @@ import Conduit
 import Control.Monad.Random (mkStdGen)
 import Control.Monad.Random.Class (getRandom)
 import Data.Aeson (withObject, (.!=), (.:?))
+import Data.Aeson.Key qualified as AesonKey
+import Data.Aeson.Patch qualified as Patch
+import Data.Aeson.Pointer qualified as Pointer
+import UnliftIO.Exception (handleAny)
+import UnliftIO.Timeout (timeout)
 import Data.Coerce
+import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Time.Clock
 import Database.Esqueleto.Experimental hiding (update, (=.))
@@ -450,6 +462,146 @@ deleteApiV1ArkhamGameR gameId = do
       where_ $ players.arkhamGameId ==. games.id
       where_ $ players.userId ==. val userId
   deleteRoom gameId
+
+{- | Dry run of the caller's own pending question, for "pick the enemy, then the
+attack": the engine asks for the attack first and the enemy only after paying
+for it, so the client asks here which enemies each attack would offer.
+
+Each run answers its answers in turn on a throwaway copy of the game and
+returns the caller's next question. Nothing is persisted or sent: no logger,
+no observers, no narrator, no Epic delta (shared counters are synced in
+read-only, as a real action does). A run that touches a hidden zone (a deck,
+the chaos bag, set-aside or found cards) answers "hidden" instead of a
+question, so a preview can never look past a shuffle, a draw or a reveal.
+-}
+data PreviewRequest = PreviewRequest
+  { step :: Maybe Int
+  -- ^ The step the client is looking at, if it knows it; a different one answers
+  -- "stale". The first answer's questionVersion catches the same thing anyway.
+  , runs :: [[Answer]]
+  }
+  deriving stock (Show, Generic)
+  deriving anyclass FromJSON
+
+data PreviewRun = PreviewRun
+  { status :: Text
+  -- ^ "ok", "stale", or "unknown" (with a reason)
+  , reason :: Maybe Text
+  , question :: Maybe (Question Message)
+  , skillTest :: Maybe SkillTest
+  }
+  deriving stock (Show, Generic)
+  deriving anyclass ToJSON
+
+data PreviewResponse = PreviewResponse
+  { step :: Int
+  , results :: [PreviewRun]
+  }
+  deriving stock (Show, Generic)
+  deriving anyclass ToJSON
+
+previewUnknown :: Text -> PreviewRun
+previewUnknown why = PreviewRun "unknown" (Just why) Nothing Nothing
+
+previewMaxRuns, previewMaxAnswers, previewTimeoutMicros :: Int
+previewMaxRuns = 16
+previewMaxAnswers = 4
+previewTimeoutMicros = 3 * 1000000
+
+-- JSON keys whose contents a player must not learn ahead of time.
+previewHiddenKeys :: [Text]
+previewHiddenKeys =
+  ["deck", "encounterDeck", "decks", "chaosTokens", "revealedChaosTokens", "setAsideCards", "foundCards"]
+
+patchTouchesHidden :: Patch.Patch -> Bool
+patchTouchesHidden (Patch.Patch ops) = any (any hiddenStep . Pointer.pointerPath) (concatMap pointers ops)
+ where
+  pointers = \case
+    Patch.Mov to from -> [to, from]
+    Patch.Cpy to from -> [to, from]
+    op -> [Patch.changePointer op]
+  hiddenStep = \case
+    Pointer.OKey k -> AesonKey.toText k `elem` previewHiddenKeys
+    Pointer.AKey _ -> False
+
+-- Only plain choices: a Raw message or a deck/campaign answer is not a preview.
+previewableAnswer :: Answer -> Bool
+previewableAnswer = \case
+  Answer {} -> True
+  AmountsAnswer {} -> True
+  PaymentAmountsAnswer {} -> True
+  _ -> False
+
+previewRun :: Text -> PlayerId -> [Message] -> Game -> [Message] -> [Answer] -> IO PreviewRun
+previewRun gameLabel me syncMsgs game0 queue0 answers0 =
+  handleAny (\e -> pure $ previewUnknown ("error: " <> tshow e)) $ go game0 queue0 answers0
+ where
+  go g _ [] = pure case Map.lookup me (gameQuestion g) of
+    Nothing -> previewUnknown "the next question is not yours"
+    Just q -> PreviewRun "ok" Nothing (Just q) (gameSkillTest g)
+  go g queue (answer : rest)
+    | not (previewableAnswer answer) = pure $ previewUnknown "not a previewable answer"
+    | maybe False (/= me) (answerPlayer answer) = pure $ previewUnknown "not your seat"
+    | not (Map.member me (gameQuestion g)) = pure $ previewUnknown "no question for you"
+    | otherwise =
+        handleAnswerPure g me answer >>= \case
+          Unhandled "Stale question" -> pure $ PreviewRun "stale" (Just "Stale question") Nothing Nothing
+          Unhandled why -> pure $ previewUnknown ("answer rejected: " <> why)
+          Handled answerMessages -> do
+            let
+              active = gameActivePlayerId g
+              messages =
+                [SetActivePlayer me | active /= me]
+                  <> answerMessages
+                  <> [SetActivePlayer active | active /= me]
+            gameRef <- newIORef g
+            queueRef <- newQueue ((ClearUI : syncMsgs <> messages) <> queue)
+            genRef <- newIORef $ mkStdGen (gameSeed g)
+            finished <- timeout previewTimeoutMicros do
+              runGameApp (GameApp gameRef queueRef genRef (\_ -> pure ()) Nothing) do
+                runMessages gameLabel (RunObservers Nothing Nothing)
+            case finished of
+              Nothing -> pure $ previewUnknown "timeout"
+              Just () -> do
+                g' <- readIORef gameRef
+                if patchTouchesHidden (diff g g')
+                  then pure $ previewUnknown "hidden"
+                  else do
+                    queue' <- readIORef (queueToRef queueRef)
+                    go g' queue' rest
+
+postApiV1ArkhamGamePreviewR :: ArkhamGameId -> Handler PreviewResponse
+postApiV1ArkhamGamePreviewR gameId = do
+  userId <- getRequestUserId
+  -- Every seat this user holds: a multihanded solo game gives one user two, and the
+  -- run belongs to whichever of them its first answer names.
+  seats <- runDB $ select do
+    players <- from $ table @ArkhamPlayer
+    where_ $ players.userId ==. val userId
+    where_ $ players.arkhamGameId ==. val gameId
+    pure players.id
+  when (null seats) notFound
+  PreviewRequest {step = seenStep, runs = requested} <- requireCheckJsonBody
+  g <- runDB $ get404 gameId
+  let currentStep = g.step
+  if maybe False (/= currentStep) seenStep
+    then pure $ PreviewResponse currentStep (map (const $ PreviewRun "stale" Nothing Nothing Nothing) requested)
+    else do
+      mLastStep <- runDB $ getBy $ UniqueStep gameId currentStep
+      mEpicCtx <- runDB $ lookupGameEvent gameId
+      let
+        queue = maybe [] (choiceMessages . arkhamStepChoice . entityVal) mLastStep
+        syncMsgs = maybe [] (\(Entity _ event, grp) -> epicSyncMessages grp (arkhamEpicEventSharedState event)) mEpicCtx
+        mine = map (coerce . unValue) seats :: [PlayerId]
+        asking = gameQuestion g.currentData
+        seatFor = \case
+          answer : _ | Just pid <- answerPlayer answer -> if pid `elem` mine then Just pid else Nothing
+          _ -> find (`Map.member` asking) mine <|> headMay mine
+      results <-
+        liftIO $ forM (take previewMaxRuns requested) \answers -> case seatFor answers of
+          Nothing -> pure $ previewUnknown "not your seat"
+          Just me -> previewRun (gameIdToText gameId) me syncMsgs g.currentData queue (take previewMaxAnswers answers)
+      pure PreviewResponse {step = currentStep, results = results}
 
 data PlayabilityRequest = PlayabilityRequest
   { investigatorId :: InvestigatorId

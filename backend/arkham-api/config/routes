@@ -122,6 +122,7 @@
           /scenario-export ApiV1ArkhamGameScenarioExportR GET
           /reload ApiV1ArkhamGameReloadR GET
           /playability ApiV1ArkhamGamePlayabilityR POST
+          /preview ApiV1ArkhamGamePreviewR POST
           /open-seats ApiV1ArkhamGameOpenSeatsR GET
           /claim-seat ApiV1ArkhamGameClaimSeatR POST
           /achievements ApiV1ArkhamGameAchievementsR GET
