@@ -179,7 +179,8 @@
       "Resign": "후퇴",
       "Circle": "원"
     },
-    "causeLine": "{name} · {skills} 판정"
+    "causeLine": "{name} · {skills} 판정",
+    "pumpTitle": "판정에 힘 더하기"
   },
   "investigatorHud": {
     "extraAction": "{source}: 추가 행동",

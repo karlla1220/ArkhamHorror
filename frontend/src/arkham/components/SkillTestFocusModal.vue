@@ -63,6 +63,9 @@ import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode } from '@/arkham/types/Card'
+import { abilityUseKey } from '@/arkham/types/Investigator'
+import { formatCost } from '@/arkham/cost'
+import type { Ability } from '@/arkham/types/Ability'
 
 const props = defineProps<{
   game: Game
@@ -282,12 +285,47 @@ const yieldedToNestedAction = computed(
   () => hub.value.activeFocusSurface === 'none' && hub.value.windowKind === 'action',
 )
 
+/* "Spend 1 resource: +2 combat for this test (limit 3)" and the like: fast
+ * abilities of this seat's own cards offered during the test. They raise the
+ * numbers above, so they sit with them as buttons, each with its cost and how many
+ * uses are left, rather than in the reaction list. */
+const PUMP_SOURCES = new Set(['asset', 'event', 'skill', 'investigator'])
+interface Pump {
+  item: InterpretedChoice
+  name: string
+  image: string | null
+  art: string | undefined
+  cost: string
+  used: number
+  limit: number | null
+}
+const pumps = computed<Pump[]>(() => {
+  const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
+  return hub.value.reactionStack.fasts.flatMap((item) => {
+    if (!item.sourceRef || !PUMP_SOURCES.has(item.sourceRef.kind)) return []
+    const ability = (item.message as { ability?: Ability }).ability
+    if (!ability) return []
+    const cost = (ability.type as { cost?: Parameters<typeof formatCost>[0] }).cost
+    const limit = ability.limit && ['PerTest', 'PerTestOrAbility'].includes(ability.limit.per) ? ability.limit.count : null
+    return [{
+      item,
+      name: formatChoiceTitle(item, props.game, dbCards, t),
+      image: resolveEntityThumbnailUrl(props.game, item.sourceRef),
+      art: resolveEntityOverlayImageId(props.game, item.sourceRef),
+      cost: cost ? formatCost(cost, t) : '',
+      used: mine?.usedAbilityTimes?.[abilityUseKey(ability.source, ability.index)] ?? 0,
+      limit,
+    }]
+  })
+})
+const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index)))
+
 // Reactions / Forced / Fast / Skip triggers occurring during the Skill Test (e.g. Wendy Adams ST.3 cancel & redraw).
 const midTestReactions = computed<InterpretedChoice[]>(() => [
   ...hub.value.reactionStack.forced,
   ...hub.value.reactionStack.reactions,
   ...hub.value.reactionStack.objectives,
-  ...hub.value.reactionStack.fasts,
+  ...hub.value.reactionStack.fasts.filter((item) => !pumpIndexes.value.has(item.index)),
   ...hub.value.reactionStack.other,
 ])
 const midTestSkipChoice = computed(() => hub.value.reactionStack.skipChoice)
@@ -964,6 +1002,27 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           </div>
         </div>
 
+        <div v-if="pumps.length > 0" class="st-pumps">
+          <span class="st-pumps__title">{{ t('hud.skillTest.pumpTitle') }}</span>
+          <button
+            v-for="p in pumps"
+            :key="p.item.index"
+            type="button"
+            class="st-pump"
+            :data-image-id="p.art"
+            @mouseenter="highlight.setHoverIds(p.item.highlightIds)"
+            @mouseleave="highlight.clearHover()"
+            @click="choose(p.item.index)"
+          >
+            <img v-if="p.image" :src="p.image" alt="" class="st-pump__img" />
+            <span class="st-pump__text">
+              <span class="st-pump__name">{{ p.name }}</span>
+              <span v-if="p.cost" class="st-pump__cost">{{ p.cost }}</span>
+            </span>
+            <span v-if="p.limit !== null" class="st-pump__count">{{ p.used }}/{{ p.limit }}</span>
+          </button>
+        </div>
+
         <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
         <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
           <div class="st-reaction-box__head">
@@ -1233,6 +1292,71 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 <style scoped src="./debug/stepper.css"></style>
 <style scoped>
+.st-pumps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 16px;
+}
+
+.st-pumps__title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  opacity: 0.75;
+}
+
+.st-pump {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 8px;
+  border: 1.5px solid #b89a5c;
+  background: linear-gradient(180deg, #2a3446, #1b222e);
+  color: #f7efde;
+  cursor: pointer;
+}
+
+.st-pump:hover {
+  border-color: #ffe29e;
+  box-shadow: 0 0 10px rgba(255, 226, 158, 0.35);
+}
+
+.st-pump__img {
+  width: 30px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.st-pump__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.st-pump__name {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.st-pump__cost {
+  font-size: 0.72rem;
+  color: #e9c27a;
+}
+
+.st-pump__count {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #1d1608;
+  background: #e6c97a;
+}
+
 .st-intro-pending {
   opacity: 0;
   pointer-events: none;

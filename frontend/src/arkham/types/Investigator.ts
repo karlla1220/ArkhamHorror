@@ -15,6 +15,11 @@ import { TabooList, tabooListDecoder } from '@/arkham/types/TabooList';
 import type { OptionValue } from '@/arkham/types/CardDef';
 import { searchDecoder } from '@/arkham/types/Search';
 import { Source, sourceDecoder } from '@/arkham/types/Source';
+
+// One ability of one card: its source and its index on that card.
+export function abilityUseKey(source: Source, index: number): string {
+  return `${JSON.stringify(source)}#${index}`
+}
 import {
   Card,
   CardContents,
@@ -202,6 +207,8 @@ export type Investigator = {
   /* Card codes of abilities this investigator has already used. Only the
    * identity is decoded; the engine's full bookkeeping stays server-side. */
   usedAbilityCardCodes: string[];
+  /** Times each ability was used in its current limit window, keyed by abilityUseKey. */
+  usedAbilityTimes: Record<string, number>;
   discard: CardContents[];
   hand: Card[];
   bondedCards: Card[];
@@ -353,11 +360,22 @@ export const investigatorDecoder = JsonDecoder.object({
   assets: JsonDecoder.array<string>(JsonDecoder.string(), 'AssetId[]'),
   events: JsonDecoder.array<string>(JsonDecoder.string(), 'EventId[]'),
   skills: JsonDecoder.array<string>(JsonDecoder.string(), 'SkillId[]'),
-  usedAbilities: withDefault<string[]>([], JsonDecoder.array(
+  usedAbilities: withDefault<{ cardCode: string; key: string | null; times: number }[]>([], JsonDecoder.array(
     JsonDecoder.object(
-      { usedAbility: JsonDecoder.object({ cardCode: JsonDecoder.string() }, 'Ability') },
+      {
+        usedAbility: JsonDecoder.object({
+          cardCode: JsonDecoder.string(),
+          source: JsonDecoder.failover(null, sourceDecoder),
+          index: JsonDecoder.failover(null, JsonDecoder.number()),
+        }, 'Ability'),
+        usedTimes: JsonDecoder.failover(1, JsonDecoder.number()),
+      },
       'UsedAbility',
-    ).map(u => u.usedAbility.cardCode),
+    ).map(u => ({
+      cardCode: u.usedAbility.cardCode,
+      key: u.usedAbility.source && u.usedAbility.index !== null ? abilityUseKey(u.usedAbility.source, u.usedAbility.index) : null,
+      times: u.usedTimes,
+    })),
     'UsedAbility[]',
   )),
   // deck: Deck PlayerCard,
@@ -406,7 +424,8 @@ export const investigatorDecoder = JsonDecoder.object({
   dreamingCardLimit: v2Optional(JsonDecoder.number()),
 }, 'Investigator').map(({search, placement, usedAbilities, ...rest}) => ({
   foundCards: search,
-  usedAbilityCardCodes: usedAbilities,
+  usedAbilityCardCodes: usedAbilities.map((u) => u.cardCode),
+  usedAbilityTimes: Object.fromEntries(usedAbilities.flatMap((u) => (u.key ? [[u.key, u.times]] : []))),
   location: placement.tag === "AtLocation" ? placement.contents : "00000000-0000-0000-0000-000000000000",
   eliminated: rest.defeated || rest.resigned,
   placement,
