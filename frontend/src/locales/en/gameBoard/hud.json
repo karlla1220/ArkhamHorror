@@ -179,7 +179,8 @@
       "Resign": "Resign",
       "Circle": "Circle"
     },
-    "causeLine": "{name} · {skills} test"
+    "causeLine": "{name} · {skills} test",
+    "pumpTitle": "Boost this test"
   },
   "investigatorHud": {
     "extraAction": "{source}: additional action",

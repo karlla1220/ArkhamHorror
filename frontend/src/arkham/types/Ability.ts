@@ -213,7 +213,22 @@ export type AbilitySkills =
   | { tag: "AndAbilitySkills", contents: AbilitySkills[] }
   | { tag: "OrAbilitySkills", contents: AbilitySkills[] }
 
+/* How often an ability may be used ("Limit 3 per test"). `per` is the engine's
+ * AbilityLimitType tag (PerTest, PerRound, PerTurn...). */
+export type AbilityLimit = { scope: string; per: string; count: number }
+
+const abilityLimitDecoder: JsonDecoder.Decoder<AbilityLimit | null> = JsonDecoder.succeed().map((raw) => {
+  const v = raw as { tag?: string; contents?: unknown } | null
+  if (!v || v.tag === 'NoLimit' || !Array.isArray(v.contents)) return null
+  const parts = v.contents as unknown[]
+  const count = parts[parts.length - 1]
+  const per = parts[parts.length - 2] as { tag?: string } | string | undefined
+  const perTag = typeof per === 'string' ? per : per?.tag
+  return typeof count === 'number' && perTag ? { scope: v.tag ?? '', per: perTag, count } : null
+})
+
 export type Ability = {
+  limit: AbilityLimit | null
   type: AbilityType
   source: Source
   cardCode: string | null
@@ -238,7 +253,8 @@ export const abilityDecoder = JsonDecoder.object<Ability>(
     displayAs: JsonDecoder.nullable(displayAsDecoder),
     index: JsonDecoder.number(),
     target: JsonDecoder.nullable(targetDecoder),
-    basic: JsonDecoder.optional(JsonDecoder.boolean()).map((v) => v ?? false)
+    basic: JsonDecoder.optional(JsonDecoder.boolean()).map((v) => v ?? false),
+    limit: JsonDecoder.failover(null, abilityLimitDecoder),
   }, 'Ability')
 
 export type AbilityRef = {
