@@ -171,22 +171,45 @@ onMounted(() => {
   z-index: var(--z-index-1000);
   display: grid;
   place-content: center;
+  isolation: isolate;
   color: white;
   text-align: center;
-  filter: drop-shadow(0 0 3vmin var(--spotlight-glow-core))
-    drop-shadow(0 5vmin 4vmin var(--spotlight-glow-mid))
-    drop-shadow(2vmin -2vmin 15vmin var(--spotlight-glow-ambient))
-    drop-shadow(0 0 7vmin var(--spotlight-glow-halo));
-  animation:
-    spotlight-in 0.3s ease-in-out,
-    spotlight-glow 4s cubic-bezier(0.55, 0.085, 0.68, 0.53) infinite;
+  /* Vignette + warm ambient radial tint instead of 4-pass animated filter: drop-shadow
+   * (15vmin blur on a fullscreen layer re-rasterizes the whole subtree every frame). */
+  background: radial-gradient(
+    ellipse 64% 62% at 50% 48%,
+    color-mix(in oklch, var(--spotlight-glow-ambient) 22%, rgba(8, 10, 14, 0.72)) 0%,
+    rgba(6, 9, 15, 0.9) 100%
+  );
+  animation: spotlight-backdrop-in 0.2s ease-out;
 }
 
 .spotlight__inner {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  animation: spotlight-in 0.24s ease-out;
+}
+
+/* Compositor-only pulsing radial halo behind the cards (animates opacity only). */
+.spotlight__inner::before {
+  content: '';
+  position: absolute;
+  inset: -72px -96px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 52%,
+    color-mix(in oklch, var(--spotlight-glow-halo) 42%, transparent) 0%,
+    color-mix(in oklch, var(--spotlight-glow-mid) 24%, transparent) 38%,
+    color-mix(in oklch, var(--spotlight-glow-core) 14%, transparent) 62%,
+    transparent 82%
+  );
+  will-change: opacity;
+  animation: spotlight-glow-pulse 4s ease-in-out infinite;
 }
 
 .spotlight__title {
@@ -199,6 +222,8 @@ onMounted(() => {
 }
 
 .spotlight__cards {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: row;
   justify-content: center;
@@ -210,6 +235,7 @@ onMounted(() => {
  * reaches 4, and a draw can be any size. */
 .spotlight__card {
   position: relative;
+  z-index: 1;
   width: var(--spotlight-card-width);
   aspect-ratio: var(--card-aspect);
   perspective: 1000px;
@@ -224,6 +250,7 @@ onMounted(() => {
   top: 0;
   left: 0;
   backface-visibility: hidden;
+  will-change: transform, opacity;
   animation: spotlight-flip-back 0.3s linear;
   animation-fill-mode: forwards;
   animation-delay: inherit;
@@ -244,6 +271,7 @@ onMounted(() => {
   top: 0;
   left: 0;
   backface-visibility: hidden;
+  will-change: transform, opacity;
   animation: spotlight-flip-front 0.3s linear;
   animation-fill-mode: forwards;
   animation-delay: inherit;
@@ -327,28 +355,31 @@ onMounted(() => {
   font-weight: 800;
   color: var(--gothic-gold-bright);
   box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.5),
+    0 4px 12px rgba(0, 0, 0, 0.5),
     inset 0 0 0 1px rgba(243, 217, 153, 0.16);
   cursor: pointer;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
 }
 
 .spotlight__ok:hover {
   background: var(--story-button-hover-color, linear-gradient(180deg, #4f4129 0%, #312717 100%));
   border-color: var(--gothic-gold);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.6),
-    0 0 12px rgba(243, 217, 153, 0.34);
   transform: translateY(-1px);
+}
+
+@keyframes spotlight-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes spotlight-in {
   0% {
     opacity: 0;
-    transform: scale(0.2);
-  }
-  65% {
-    transform: scale(1.15);
+    transform: scale(0.94);
   }
   100% {
     opacity: 1;
@@ -356,19 +387,13 @@ onMounted(() => {
   }
 }
 
-@keyframes spotlight-glow {
+@keyframes spotlight-glow-pulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 3vmin var(--spotlight-glow-core))
-      drop-shadow(0 5vmin 4vmin var(--spotlight-glow-mid))
-      drop-shadow(2vmin -2vmin 15vmin var(--spotlight-glow-ambient))
-      drop-shadow(0 0 7vmin var(--spotlight-glow-halo));
+    opacity: 0.95;
   }
   50% {
-    filter: drop-shadow(0 0 3vmin var(--spotlight-glow-core))
-      drop-shadow(0 5vmin 4vmin var(--spotlight-glow-mid))
-      drop-shadow(2vmin -2vmin 15vmin var(--spotlight-glow-ambient))
-      drop-shadow(0 0 7vmin var(--spotlight-glow-halo-dim));
+    opacity: 0.52;
   }
 }
 
@@ -416,7 +441,9 @@ onMounted(() => {
  * rotation, just too fast to follow. So the card is placed in its finished
  * state by hand and the back face is dropped outright. */
 @media (prefers-reduced-motion: reduce) {
-  .spotlight {
+  .spotlight,
+  .spotlight__inner,
+  .spotlight__inner::before {
     animation: none;
   }
 
