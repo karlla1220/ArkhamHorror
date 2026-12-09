@@ -326,16 +326,21 @@ gameStreamAs role gameId pongVar = catchingConnectionException $ withKeepAlive d
 
   handleData userId room broadcast dataPacket = lift do
     case eitherDecodeStrict dataPacket of
-      Left err -> $(logWarn) $ tshow err
-      Right answer -> do
-        {- Read per answer, not once per connection. 'registerCustomCards' is
-        left-biased, so a snapshot taken when the socket opened puts itself back
-        over the live library on every action -- a card-builder save was invisible
-        in an open tab until it reconnected, which is the opposite of what the
-        overlay in 'updateGame' is for. -}
-        customCards <- readLibraryTimed userId
-        updateGame customCards answer gameId (Just room) `catch` \(e :: SomeException) -> do
-          liftIO $ broadcast $ encode $ GameError $ tshow e
+      -- What a seat is looking at, passed on to the room as it came: not a move,
+      -- nothing is stored.
+      Right (focus :: Aeson.Value) | isFocus focus -> publishToRoom gameId focus
+      _ -> case eitherDecodeStrict dataPacket of
+        Left err -> $(logWarn) $ tshow err
+        Right answer -> do
+          {- Read per answer, not once per connection. 'registerCustomCards' is
+          left-biased, so a snapshot taken when the socket opened puts itself back
+          over the live library on every action -- a card-builder save was invisible
+          in an open tab until it reconnected, which is the opposite of what the
+          overlay in 'updateGame' is for. -}
+          customCards <- readLibraryTimed userId
+          updateGame customCards answer gameId (Just room) `catch` \(e :: SomeException) -> do
+            liftIO $ broadcast $ encode $ GameError $ tshow e
+  isFocus = (== Aeson.Success ("Focus" :: Text)) . parse (Aeson.withObject "Focus" (Aeson..: "tag"))
 
 {- | 'userCustomCards', saying so when it was slow.
 
