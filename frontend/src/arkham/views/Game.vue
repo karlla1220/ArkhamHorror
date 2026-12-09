@@ -5090,6 +5090,9 @@ header {
   margin: 0;
   padding: 0;
   background: var(--background-mid);
+  /* Above the full-screen overlays (an agenda resolving, a reveal at 1000): undo stays in reach. */
+  position: relative;
+  z-index: 1010;
   div {
     &.right {
       margin-left: auto;
