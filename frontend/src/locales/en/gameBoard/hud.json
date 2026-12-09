@@ -14,7 +14,6 @@
     "drawCard": "Draw Card",
     "takeResource": "Take Resource",
     "basicFight": "Basic Fight",
-    "basicEvade": "Basic evade",
     "basicFightTarget": "Basic Fight — {name}",
     "basicEvade": "Basic Evade",
     "basicEvadeTarget": "Basic Evade — {name}",
@@ -26,6 +25,7 @@
   },
   "picker": {
     "basicFight": "Basic attack",
+    "basicEvade": "Basic evade",
     "discardThis": "Discard this card",
     "attackChecking": "Checking whether it can hit this enemy",
     "attackUnknown": "Asks for a choice first, then attacks this enemy",
