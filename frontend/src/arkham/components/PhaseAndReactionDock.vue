@@ -129,7 +129,10 @@ const windowHeader = computed(() => {
   return t('hud.dock.timingHeader')
 })
 
+// Whom the table waits on is TurnIndicator's; these stay only as the seat switch of a
+// one-player, many-seat game.
 const otherSeatAlerts = computed(() => {
+  if (!canSwitchSeat()) return []
   return hub.value.seatQuestions.filter(
     (seat) =>
       !seat.isCurrentPlayer &&

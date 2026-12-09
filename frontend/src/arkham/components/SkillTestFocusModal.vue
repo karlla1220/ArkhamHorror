@@ -155,6 +155,14 @@ const watchingOnly = computed(() => {
   const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
   return Boolean(mine && mine.id !== props.skillTest.investigator && (mine.defeated || mine.resigned) && choices.value.length === 0)
 })
+// The test is decided and another seat is assigning its damage or horror: step aside so
+// the board (and the turn indicator's copy of that assignment) can be seen.
+const othersAssigning = computed(
+  () =>
+    choices.value.length === 0 &&
+    hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.windowKind === 'damageAssignment'),
+)
+const asPill = computed(() => watchingOnly.value || othersAssigning.value)
 // Still free to open it and look.
 const watchExpanded = ref(false)
 watch(() => props.skillTest.id, () => { watchExpanded.value = false })
@@ -747,7 +755,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     <template v-if="modalVisible">
       <!-- Minimized floating pill so user can peek at the board, or paused status pill during a nested triggered action -->
       <MinimizedPill
-        v-if="minimized || yieldedToNestedAction || (watchingOnly && !watchExpanded)"
+        v-if="minimized || yieldedToNestedAction || (asPill && !watchExpanded)"
         :title="
           yieldedToNestedAction
             ? t('hud.skillTest.pausedForAction', { title: testTitle })
@@ -757,7 +765,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         "
         :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
         :tone="yieldedToNestedAction ? 'muted' : 'default'"
-        :placement="watchingOnly && !minimized && !yieldedToNestedAction ? 'corner' : 'top'"
+        :placement="asPill && !minimized && !yieldedToNestedAction ? 'corner' : 'top'"
         @expand="minimized = false; watchExpanded = true"
       />
 

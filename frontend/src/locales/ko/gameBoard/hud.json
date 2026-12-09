@@ -401,5 +401,22 @@
     "restore": "카드 다시 보기",
     "shroud": "장막 {value}",
     "clues": "단서 {value}"
+  },
+  "turn": {
+    "mine": "내 차례",
+    "actionsLeft": "행동 {count} 남음",
+    "expand": "펼치기",
+    "collapse": "접기",
+    "more": "외 {count}개",
+    "mirrorNote": "{name} 님이 고르는 중입니다",
+    "doing": {
+      "forced": "강제 효과 해결 중",
+      "reaction": "반응 격발을 고르는 중",
+      "damage": "피해·공포 할당 중",
+      "skillTest": "판정 중",
+      "action": "행동 중",
+      "fast": "신속 격발을 고르는 중",
+      "choosing": "고르는 중"
+    }
   }
 }

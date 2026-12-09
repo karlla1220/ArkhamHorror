@@ -401,5 +401,22 @@
     "restore": "Show Card",
     "shroud": "Shroud {value}",
     "clues": "Clues {value}"
+  },
+  "turn": {
+    "mine": "Your turn",
+    "actionsLeft": "{count} actions left",
+    "expand": "Show",
+    "collapse": "Hide",
+    "more": "{count} more",
+    "mirrorNote": "{name} is choosing",
+    "doing": {
+      "forced": "resolving a forced effect",
+      "reaction": "choosing a reaction",
+      "damage": "assigning damage and horror",
+      "skillTest": "in a skill test",
+      "action": "taking actions",
+      "fast": "choosing a fast ability",
+      "choosing": "choosing"
+    }
   }
 }
