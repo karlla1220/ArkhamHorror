@@ -185,25 +185,69 @@ function selectAttack(row: AttackRow) {
   enemyFirst.attack(row.choice.index, [...before, { kind: 'fightTarget', enemyId }])
 }
 
-/* Opened from an enemy (A): a compact panel beside that enemy instead of the centred
- * modal, so the board, the hand and the other targets stay in view. */
-const anchored = computed(() => activePickerEnemyId.value !== null)
+/* A compact panel beside what the action is about, instead of the centred modal, so
+ * the board, the hand and the other targets stay in view (A): the enemy it was
+ * opened from, the location an investigate / resign / explore happens at, the one
+ * enemy an engage or parley is for. Card plays and abilities have no single target
+ * on the board, so their list sits above the dock button that opened it (B). */
+type Anchor = { kind: 'enemy' | 'location' | 'entity'; id: string } | { kind: 'dock'; category: string }
+const LOCATION_CATEGORIES = new Set(['investigate', 'resign', 'explore'])
+const ENEMY_CATEGORIES = new Set(['engage', 'parley'])
+const DOCK_CATEGORIES = new Set(['playCard', 'cardAbility'])
+const anchor = computed<Anchor | null>(() => {
+  if (activePickerEnemyId.value) return { kind: 'enemy', id: activePickerEnemyId.value }
+  // A card's own action list (an agenda's resign, a location's abilities): beside that card.
+  if (activePickerEntityId.value) return { kind: 'entity', id: activePickerEntityId.value }
+  const category = activePickerCategory.value
+  if (!category) return null
+  const refs = pickerChoices.value.flatMap((c) => [c.targetRef, c.sourceRef])
+  const only = (kind: string) => {
+    const ids = new Set(refs.filter((r) => r?.kind === kind).map((r) => r!.id))
+    return ids.size === 1 ? [...ids][0] : null
+  }
+  if (LOCATION_CATEGORIES.has(category)) {
+    const id = only('location') ?? activeInvestigator.value?.location ?? null
+    return id ? { kind: 'location', id } : null
+  }
+  if (ENEMY_CATEGORIES.has(category)) {
+    const id = only('enemy')
+    return id ? { kind: 'enemy', id } : null
+  }
+  if (DOCK_CATEGORIES.has(category)) return { kind: 'dock', category }
+  return null
+})
+const anchored = computed(() => anchor.value !== null)
 const anchorStyle = ref<Record<string, string>>({})
 const PANEL_WIDTH = 380
 const GAP = 14
 
-function placeAnchoredPanel() {
-  const enemyId = activePickerEnemyId.value
-  if (!enemyId) return
+function anchorElement(a: Anchor): Element | null {
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect()
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
   }
+  const all = (selector: string) => [...document.querySelectorAll(selector)]
+  if (a.kind === 'dock') return all(`[data-dock-category="${a.category}"]`).find(visible) ?? null
+  if (a.kind === 'location') return all(`img.card--locations[data-id="${a.id}"]`).find(visible) ?? null
+  if (a.kind === 'entity') {
+    return [
+      ...all(`[data-anchor-id="${a.id}"]`),
+      ...all(`img.card--locations[data-id="${a.id}"]`),
+      ...all(`[data-entity-id="${a.id}"]`),
+      ...all(`[data-id="${a.id}"]`),
+    ].find(visible) ?? null
+  }
   // The map copy first (that is where the eye is on the board), the threat-area tile last.
-  const el = [
-    ...document.querySelectorAll(`[data-enemy-id="${enemyId}"], [data-engaged-enemy-id="${enemyId}"]`),
-    ...document.querySelectorAll(`[data-entity-id="${enemyId}"]`),
-  ].find(visible)
+  return [
+    ...all(`[data-enemy-id="${a.id}"], [data-engaged-enemy-id="${a.id}"]`),
+    ...all(`[data-entity-id="${a.id}"]`),
+  ].find(visible) ?? null
+}
+
+function placeAnchoredPanel() {
+  const a = anchor.value
+  if (!a) return
+  const el = anchorElement(a)
   if (!el) {
     anchorStyle.value = {}
     return
@@ -211,6 +255,12 @@ function placeAnchoredPanel() {
   // A hovered card's big overlay would sit on top of the panel.
   document.dispatchEvent(new CustomEvent('arkham:clear-card-overlay'))
   const r = el.getBoundingClientRect()
+  if (a.kind === 'dock') {
+    // Grows upward from just above the button.
+    const left = Math.min(Math.max(GAP, r.left), window.innerWidth - GAP - PANEL_WIDTH)
+    anchorStyle.value = { left: `${left}px`, bottom: `${window.innerHeight - r.top + GAP}px` }
+    return
+  }
   const left = r.right + GAP + PANEL_WIDTH <= window.innerWidth ? r.right + GAP : Math.max(GAP, r.left - GAP - PANEL_WIDTH)
   let top = Math.min(Math.max(GAP, r.top - 20), Math.max(GAP, window.innerHeight - 420))
   // Keep clear of the board focus tab, which says what is being picked.
@@ -219,7 +269,8 @@ function placeAnchoredPanel() {
   anchorStyle.value = { left: `${left}px`, top: `${top}px` }
 }
 
-watch(anchored, async (on) => {
+watch(anchor, async (on, before) => {
+  if (JSON.stringify(on) === JSON.stringify(before)) return
   anchorStyle.value = {}
   if (!on) return
   await nextTick()

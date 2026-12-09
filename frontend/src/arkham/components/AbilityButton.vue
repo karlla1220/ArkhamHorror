@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
+import { actionHubKey } from '@/arkham/composables/useActionHub';
 import type { Game } from '@/arkham/types/Game';
 import type { Cost } from '@/arkham/types/Cost';
 import type { AbilityLabel, FightLabel, FightLabelWithSkill, EvadeLabel, EvadeLabelWithSkill, EngageLabel } from '@/arkham/types/Message';
@@ -28,6 +29,21 @@ const props = withDefaults(defineProps<{
 }>(), { tooltipIsButtonText: false, showMove: true, hostHasSwarm: false, iconOnly: false })
 
 const ability = computed<Ability | null>(() => "ability" in props.ability ? props.ability.ability : null)
+
+/* An action ability clicked on a card (an agenda's resign, a location's investigate)
+ * opens that card's action list first, where each row says what it does. */
+const actionHub = inject(actionHubKey, null)
+function confirmAction(event: MouseEvent) {
+  const ab = ability.value
+  if (!ab || !actionHub) return
+  const key = sourceKey(ab.source)
+  const choice = actionHub.hub.value.allChoices.find(
+    (c) => c.ability && c.ability.index === ab.index && sourceKey(c.ability.source) === key,
+  )
+  if (!choice || !actionHub.confirmAction(choice.index)) return
+  event.stopImmediatePropagation()
+  event.preventDefault()
+}
 
 const attributes = computed(() => {
   if (ability.value && ability.value.target) {
@@ -489,6 +505,7 @@ const classObject = computed(() => {
     class="button"
     data-game-actionable="true"
     :class="classObject"
+    @click.capture="confirmAction"
     @click="$emit('choose', ability)"
     v-bind="attributes"
     v-tooltip="!isButtonText && tooltip"

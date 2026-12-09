@@ -17,6 +17,7 @@ import {
 } from '@/arkham/interpreter'
 import { useBoardHighlight, type BoardHighlightStore } from '@/arkham/composables/useBoardHighlight'
 import type { Game } from '@/arkham/types/Game'
+import { actionsToList } from '@/arkham/types/Action'
 
 export interface ActionHubContext {
   hub: ComputedRef<ActionHubViewModel>
@@ -30,6 +31,9 @@ export interface ActionHubContext {
   choicesForCategory: (category: ActionCategory) => InterpretedChoice[]
   choicesForEnemy: (enemyId: string) => InterpretedChoice[]
   choicesForEntity: (entityId: string) => InterpretedChoice[]
+  /** An action is read before it is spent: an action ability picked straight off a
+   *  card, a tile or the top bar opens that card's list instead. True when it did. */
+  confirmAction: (index: number) => boolean
   /** Remembers the asset/ability sourceRef that initiated an inAction sub-target prompt (e.g. .38 Special Fight). */
   lastActionSourceRef: Ref<EntityRef | null>
   rememberActionSource: (source: EntityRef | null) => void
@@ -119,6 +123,20 @@ export function createActionHub(
     )
   }
 
+  const confirmAction = (index: number): boolean => {
+    // Only on the board: a question modal's own buttons are already the choice.
+    if (hub.value.activeFocusSurface !== 'none') return false
+    const choice = hub.value.allChoices.find((c) => c.index === index)
+    const type = choice?.ability?.type
+    if (!choice || type?.tag !== 'ActionAbility') return false
+    // Moving has its own board flow (the destination is the confirmation).
+    if (actionsToList(type.actions).includes('Move')) return false
+    const entityId = choice.sourceRef?.id ?? choice.targetRef?.id
+    if (!entityId) return false
+    openEntityPicker(entityId)
+    return true
+  }
+
   return {
     hub,
     activePickerCategory,
@@ -131,6 +149,7 @@ export function createActionHub(
     choicesForCategory,
     choicesForEnemy,
     choicesForEntity,
+    confirmAction,
     lastActionSourceRef,
     rememberActionSource,
   }

@@ -240,6 +240,7 @@ function choiceTitle(item: InterpretedChoice): string {
               activePickerCategory === cat || highlight.activeCategory.value === cat,
           }"
           :disabled="itemsFor(cat).length === 0"
+          :data-dock-category="cat"
           @mouseenter="onHoverCategory(cat)"
           @mouseleave="onLeaveCategory"
           @click="onClickCategory(cat)"
@@ -257,6 +258,7 @@ function choiceTitle(item: InterpretedChoice): string {
           type="button"
           class="cmd-btn cmd-btn--wide"
           :class="`cmd-btn--${b.mod}`"
+          :data-dock-category="b.cat"
           @mouseenter="onHoverCategory(b.cat)"
           @mouseleave="onLeaveCategory"
           @click="b.cat === 'playCard' ? openCategoryPicker(b.cat) : onClickCategory(b.cat)"
@@ -271,6 +273,7 @@ function choiceTitle(item: InterpretedChoice): string {
         <button
           type="button"
           class="cmd-btn cmd-btn--wide cmd-btn--card-ability"
+          data-dock-category="cardAbility"
           @mouseenter="onHoverCategory('cardAbility')"
           @mouseleave="onLeaveCategory"
           @click="openCategoryPicker('cardAbility')"
