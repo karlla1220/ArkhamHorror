@@ -95,6 +95,7 @@ import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
 import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight';
 import { provideSkillTestIntro } from '@/arkham/composables/useSkillTestIntro';
 import SkillTestIntro from '@/arkham/components/SkillTestIntro.vue';
+import TurnIndicator from '@/arkham/components/TurnIndicator.vue'
 import ActionAnnouncer from '@/arkham/components/ActionAnnouncer.vue';
 import InvestigatorHudDock from '@/arkham/components/InvestigatorHudDock.vue';
 import ScenarioTopBar from '@/arkham/components/ScenarioTopBar.vue';
@@ -3364,6 +3365,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
         <FocusSurfaceBoundary name="TargetPromptBar" :resetKey="game.scenarioSteps">
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
+        <TurnIndicator :game="game" :playerId="playerId" />
         <div
           v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
           class="map-scenario-tray"

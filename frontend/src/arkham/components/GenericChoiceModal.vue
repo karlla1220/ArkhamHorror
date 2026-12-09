@@ -11,7 +11,9 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { connectionImage, costSkill, formatCost, labelSkill } from '@/arkham/cost'
 import { formatContent, imgsrc, isTypingTarget } from '@/arkham/helpers'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
+import { sharedLeadChoice } from '@/arkham/leadChoice'
 import {
+  interpretGameChoices,
   isGenericChoiceModalQuestion,
   resolvePromptHeader,
   type InterpretedChoice,
@@ -42,15 +44,21 @@ const emit = defineEmits<{
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const highlight = useBoardHighlight()
-const {
-  hub,
-} = useActionHub(() => props.game, () => props.playerId)
-
 const minimized = ref(false)
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
+const { hub: ownHub } = useActionHub(() => props.game, () => props.playerId)
+// The lead's choice, shown read-only to the rest of the party (see sharedLeadChoice).
+const sharedLead = computed(() => (uiLock.value ? null : sharedLeadChoice(props.game, props.playerId)))
+const readOnly = computed(() => sharedLead.value !== null)
+const hub = computed(() => (sharedLead.value ? interpretGameChoices(props.game, sharedLead.value) : ownHub.value))
+const leadName = computed(() => {
+  const inv = props.game.investigators[props.game.leadInvestigatorId]
+  return inv ? localizedInvestigatorName(inv.name.title) : ''
+})
+
 
 const visible = computed(() =>
-  !uiLock.value && isGenericChoiceModalQuestion(props.game, props.playerId, hub.value),
+  !uiLock.value && (readOnly.value || isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)),
 )
 
 // Reset minimize state whenever the active question changes
@@ -259,6 +267,7 @@ function entityOverlayId(item: InterpretedChoice): string | undefined {
 }
 
 function selectIndex(index: number) {
+  if (readOnly.value) return
   highlight.clearHover()
   emit('choose', index)
 }
@@ -289,6 +298,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     <div
       v-else-if="visible"
       class="gc-backdrop"
+      :class="{ 'gc-backdrop--readonly': readOnly }"
       role="dialog"
       aria-modal="true"
       :aria-label="t('hud.genericChoice.ariaLabel')"
@@ -324,6 +334,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </header>
 
           <p v-if="modalBodyHtml" class="gc-prompt-body" v-html="modalBodyHtml" />
+          <p v-if="readOnly" class="gc-waiting">{{ t('hud.advanceSpotlight.waitingFor', { name: leadName }) }}</p>
 
           <!-- Non-interactive Info blocks -->
           <div v-if="infoChoices.length > 0" class="gc-info-list">
@@ -571,6 +582,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </template>
 
 <style scoped>
+.gc-waiting {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px dashed rgba(243, 217, 153, 0.55);
+  font-size: 0.85rem;
+  text-align: center;
+}
+/* The lead's to choose: everyone else sees the same options, not as buttons to press. */
+.gc-backdrop--readonly .gc-option-list,
+.gc-backdrop--readonly .gc-card-grid,
+.gc-backdrop--readonly .gc-portrait-grid,
+.gc-backdrop--readonly .gc-token-grid,
+.gc-backdrop--readonly .gc-connection-row {
+  pointer-events: none;
+}
+.gc-backdrop--readonly .gc-option-list :deep(button),
+.gc-backdrop--readonly .gc-option-list > *,
+.gc-backdrop--readonly .gc-card-grid > *,
+.gc-backdrop--readonly .gc-portrait-grid > *,
+.gc-backdrop--readonly .gc-token-grid > *,
+.gc-backdrop--readonly .gc-connection-row > * {
+  filter: grayscale(0.7) brightness(0.8);
+  border-style: dashed !important;
+  box-shadow: none !important;
+}
 .gc-backdrop {
   position: fixed;
   inset: 0;

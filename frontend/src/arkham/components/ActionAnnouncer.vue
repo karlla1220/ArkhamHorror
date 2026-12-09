@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { findAgendaActAdvance } from '@/arkham/interpreter'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -30,6 +31,10 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const selectedSeat = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const viewedPlayerId = () => selectedSeat?.value || props.playerId
 const intro = useSkillTestIntro()
+// An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
+const advanceShowing = computed(() =>
+  Object.keys(props.game.question ?? {}).some((pid) => findAgendaActAdvance(props.game, pid) !== null),
+)
 
 const NORMAL_MS = 1500
 const FAST_MS = 500
@@ -181,7 +186,7 @@ async function pump() {
   pumping = true
   try {
     while (alive && queue.length > 0) {
-      if (uiLock.value || intro.pending.value) {
+      if (uiLock.value || intro.pending.value || advanceShowing.value) {
         await wait(150)
         continue
       }
