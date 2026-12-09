@@ -45,3 +45,29 @@ export function resolveJosa(text: string): string {
     return fin ? withFinal : without
   })
 }
+
+/* <i18n-t> hands the hook its parts instead of a string: text nodes with the
+ * slot contents between them. A particle opening a text node follows the slot
+ * before it, which says what it reads as through `data-josa-text`. */
+type Node = { children?: unknown; props?: Record<string, unknown> | null } | unknown[] | string | null | undefined
+
+function nodeText(node: Node): string | null {
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.length > 0 ? nodeText(node[node.length - 1] as Node) : null
+  if (!node || typeof node !== 'object') return null
+  const tagged = node.props?.['data-josa-text']
+  if (typeof tagged === 'string') return tagged
+  if (Array.isArray(node.children)) return nodeText(node.children as Node) // a Fragment
+  return !node.props && typeof node.children === 'string' ? node.children : null
+}
+
+export function resolveJosaNodes<T extends unknown[]>(nodes: T): T {
+  nodes.forEach((node, i) => {
+    const n = node as Node
+    if (!n || typeof n !== 'object' || Array.isArray(n) || n.props || typeof n.children !== 'string') return
+    const text = n.children
+    const before = i > 0 ? nodeText(nodes[i - 1] as Node) : null
+    n.children = before ? resolveJosa(before + text).slice(before.length) : resolveJosa(text)
+  })
+  return nodes
+}

@@ -16,7 +16,7 @@ import { loadLocaleMessages, normalizeLocale } from '@/locales/messages'
 import { setI18n } from '@/locales/i18n'
 import { loadMissingScope } from '@/locales/campaigns'
 import { preferredLanguage } from '@/locales/language'
-import { resolveJosa } from '@/locales/josa'
+import { resolveJosa, resolveJosaNodes } from '@/locales/josa'
 import mitt from 'mitt';
 import { installChunkRecovery, reloadIfStaleChunk } from '@/chunkRecovery'
 import { hideAppLoading } from '@/appLoading'
@@ -54,7 +54,8 @@ async function bootstrap() {
       loadMissingScope(key)
     },
     // Korean "{name}을(를)" -> 을 or 를 once the name is filled in.
-    postTranslation: (str) => (typeof str === 'string' ? resolveJosa(str) : str),
+    postTranslation: (str) =>
+      typeof str === 'string' ? resolveJosa(str) : Array.isArray(str) ? resolveJosaNodes(str) : str,
     messages: loadedMessages
   })
 
