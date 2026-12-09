@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { actionHubKey } from '@/arkham/composables/useActionHub'
 import { useI18n } from 'vue-i18n'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
@@ -48,6 +49,14 @@ const emit = defineEmits<{
   openVictory: []
   openChaosBag: []
 }>()
+
+// An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
+const actionHub = inject(actionHubKey, null)
+function pick(index: number) {
+  if (index === -1) return
+  if (actionHub?.confirmAction(index)) return
+  emit('choose', index)
+}
 
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
@@ -364,13 +373,14 @@ const activeSymbolTokens = computed(() =>
         :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
         :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--agenda"
+        :data-anchor-id="item.agenda.id"
         :class="{ 'stb-card-pill--actionable': item.actions.length > 0 }"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         :data-stats="item.wireStats"
-        @click="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
-        @keydown.enter.prevent="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
+        @click="pick(item.primaryChoiceIndex)"
+        @keydown.enter.prevent="pick(item.primaryChoiceIndex)"
       >
         <div class="stb-card-pill__thumb-wrap">
           <div class="stb-card-pill__thumb-frame">
@@ -427,7 +437,7 @@ const activeSymbolTokens = computed(() =>
             class="stb-action-btn"
             :class="`stb-action-btn--${act.kind}`"
             v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
-            @click.stop="emit('choose', act.index)"
+            @click.stop="pick(act.index)"
           >
             <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
             <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
@@ -443,6 +453,7 @@ const activeSymbolTokens = computed(() =>
         :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
         :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--act"
+        :data-anchor-id="item.act.id"
         :class="{
           'stb-card-pill--actionable': item.actions.length > 0,
           'stb-card-pill--advance': item.hasAdvanceAction,
@@ -450,8 +461,8 @@ const activeSymbolTokens = computed(() =>
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
-        @click="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
-        @keydown.enter.prevent="item.primaryChoiceIndex !== -1 && emit('choose', item.primaryChoiceIndex)"
+        @click="pick(item.primaryChoiceIndex)"
+        @keydown.enter.prevent="pick(item.primaryChoiceIndex)"
       >
         <div class="stb-card-pill__thumb-wrap">
           <div class="stb-card-pill__thumb-frame">
@@ -504,7 +515,7 @@ const activeSymbolTokens = computed(() =>
             class="stb-action-btn"
             :class="`stb-action-btn--${act.kind}`"
             v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
-            @click.stop="emit('choose', act.index)"
+            @click.stop="pick(act.index)"
           >
             <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
             <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>

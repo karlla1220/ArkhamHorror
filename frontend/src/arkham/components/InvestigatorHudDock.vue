@@ -64,7 +64,7 @@ const { showBonded } = storeToRefs(settingsStore)
 const { toggleShowBonded } = settingsStore
 const emitter = useEmitter()
 
-const { choicesForEntity, openEnemyPicker, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
+const { choicesForEntity, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
@@ -948,7 +948,9 @@ function activate(entityId: string) {
   if (list.length === 0) return
   highlight.clearHover()
   if (engagedEnemies.value.some((e) => e.id === entityId)) openEnemyPicker(entityId)
-  else if (list.length === 1) emit('choose', list[0].index)
+  else if (list.length === 1) {
+    if (!confirmAction(list[0].index)) emit('choose', list[0].index)
+  }
   else openEntityPicker(entityId)
 }
 
