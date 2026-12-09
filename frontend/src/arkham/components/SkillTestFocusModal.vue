@@ -63,6 +63,10 @@ import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode } from '@/arkham/types/Card'
+import { cardImage } from '@/arkham/cardImages'
+import { renderLogPart } from '@/arkham/logTranscript'
+import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
+import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
 import type { Ability } from '@/arkham/types/Ability'
@@ -333,6 +337,74 @@ const pumps = computed<Pump[]>(() => {
   })
 })
 const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index)))
+
+/* What the other seats did since this test opened (A), read off the log at hand: the
+ * engine opens a group for each test (log.testOpens*) and puts commits in it, and
+ * uncommitting or an undo simply leaves the line out of the next log. The tester's own
+ * doings show in the numbers, so they are left out. The announcer holds these back
+ * for the same reason (see ActionAnnouncer). */
+const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
+const FEED_KEYS = new Set(['log.commits', 'log.triggersAbility', 'log.triggersForcedAbility'])
+const headOf = (e: LogEntry) => e.body.find((p): p is Extract<LogPart, { tag: 'LogI18n' }> => p.tag === 'LogI18n')
+const testFeed = computed(() => {
+  const entries = gameLog.value
+  let start = -1
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (headOf(entries[i])?.contents[0].startsWith('log.testOpens')) {
+      start = i
+      break
+    }
+  }
+  if (start < 0) return []
+  const tester = props.skillTest.investigator
+  return entries.slice(start + 1).flatMap((e) => {
+    const head = headOf(e)
+    if (!head) return []
+    const [key, vars] = head.contents
+    if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
+    if (e.audience?.tag === 'OnlyPlayer' && e.audience.contents !== props.playerId) return []
+    const actorPart = vars.investigator
+    const actorId = actorPart?.tag === 'LogRefPart' ? actorPart.contents.entityId : null
+    if (!actorId || actorId === tester) return []
+    const actor = props.game.investigators[actorId]
+    if (!actor) return []
+    const art = Object.entries(vars)
+      .filter(([name]) => name !== 'investigator')
+      .map(([, part]) => (part.tag === 'LogRefPart' ? part.contents : null))
+      .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode
+    return [{
+      key: e.seq,
+      portrait: portraitImage(actor.cardCode),
+      image: art ? cardImage(art) : null,
+      text: e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
+    }]
+  })
+})
+
+/* Whom this test waits on (B): another seat -- the tester included -- deciding a
+ * reaction, a forced or a fast trigger within it, or anything other than the commit
+ * window every seat has during a test. Who, what, and the options in front of them,
+ * read-only; nothing that points at a hand or a deck. */
+const waitingSeats = computed(() =>
+  hub.value.seatQuestions
+    .filter(
+      (s) =>
+        !s.isCurrentPlayer &&
+        s.choiceCount > 0 &&
+        (s.hasReaction || s.hasForced || s.hasFast || s.windowKind !== 'skillTest'),
+    )
+    .flatMap((s) => {
+      const inv = s.investigatorId ? props.game.investigators[s.investigatorId] : null
+      if (!inv) return []
+      return [{
+        playerId: s.playerId,
+        name: localizedInvestigatorName(inv.name.title),
+        portrait: portraitImage(inv.cardCode),
+        doing: seatDoing(s, t),
+        rows: seatMirrorRows(props.game, s.playerId, t, dbCards).slice(0, 5),
+      }]
+    }),
+)
 
 // Reactions / Forced / Fast / Skip triggers occurring during the Skill Test (e.g. Wendy Adams ST.3 cancel & redraw).
 const midTestReactions = computed<InterpretedChoice[]>(() => [
@@ -1021,6 +1093,34 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           </div>
         </div>
 
+        <!-- B: another seat deciding something within this test -->
+        <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
+          <div class="st-waitbox__head">
+            <span class="st-waitbox__ring"><img :src="w.portrait" alt="" /></span>
+            <b>{{ w.name }}</b>
+            <span class="st-waitbox__doing">{{ w.doing }}</span>
+          </div>
+          <div v-if="w.rows.length > 0" class="st-waitbox__rows">
+            <div v-for="row in w.rows" :key="row.key" class="st-waitbox__row">
+              <img v-if="row.image" :src="row.image" alt="" />
+              <span v-html="row.title" />
+            </div>
+          </div>
+        </div>
+
+        <!-- A: what the other seats did since this test opened -->
+        <div v-if="testFeed.length > 0" class="st-feed">
+          <div class="st-feed__head">
+            <span>{{ t('hud.skillTest.feedTitle') }}</span>
+            <span class="st-feed__count">{{ testFeed.length }}</span>
+          </div>
+          <div v-for="item in testFeed" :key="item.key" class="st-feed__row">
+            <img :src="item.portrait" alt="" class="st-feed__portrait" />
+            <img v-if="item.image" :src="item.image" alt="" class="st-feed__thumb" />
+            <span class="st-feed__text">{{ item.text }}</span>
+          </div>
+        </div>
+
         <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
         <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
           <div class="st-reaction-box__head">
@@ -1327,6 +1427,132 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 6px 8px;
 }
 
+.st-waitbox {
+  margin: 0 16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #7fb4ff;
+  background: #16233a;
+  color: #dbe7ff;
+}
+.st-waitbox__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.st-waitbox__head b {
+  color: #a9cbff;
+}
+.st-waitbox__ring {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.st-waitbox__ring::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-top-color: #7fb4ff;
+  border-right-color: #7fb4ff;
+  animation: st-wait-spin 1.1s linear infinite;
+}
+.st-waitbox__ring img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+@keyframes st-wait-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-waitbox__ring::before { animation: none; }
+}
+.st-waitbox__doing {
+  font-size: 0.74rem;
+  color: #b9c8e2;
+}
+.st-waitbox__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.st-waitbox__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px dashed rgba(127, 180, 255, 0.45);
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 0.74rem;
+}
+.st-waitbox__row img {
+  width: 22px;
+  height: 30px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.st-feed {
+  margin: 0 16px;
+  padding: 7px 10px 8px;
+  border-radius: 8px;
+  background: #1f2633;
+  color: #e9dcc0;
+}
+.st-feed__head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #f3d999;
+}
+.st-feed__count {
+  opacity: 0.7;
+}
+.st-feed__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.74rem;
+  animation: st-feed-new 1.2s ease-out;
+}
+.st-feed__row:first-of-type {
+  border-top: none;
+}
+@keyframes st-feed-new {
+  from { background: rgba(243, 217, 153, 0.25); }
+  to { background: transparent; }
+}
+.st-feed__portrait {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 1.5px solid #b89a5c;
+  flex: none;
+}
+.st-feed__thumb {
+  width: 22px;
+  height: 30px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex: none;
+}
+.st-feed__text {
+  flex: 1;
+  line-height: 1.35;
+}
 .st-footer__skip {
   align-self: center;
 }

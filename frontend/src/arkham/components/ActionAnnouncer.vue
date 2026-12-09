@@ -170,6 +170,9 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (key === 'log.eliminated' && Date.now() - (resignedAt.get(actorId) ?? -Infinity) < RESIGN_MS) return null
   // Being knocked out is news even when a test did it.
   if (entry.kind !== 'Action' && key !== 'log.eliminated' && fromTest(actorId)) return null
+  // During a test the skill test screen lists what the other seats do ("During this test"):
+  // not announced again once it is over. Being knocked out still is.
+  if (props.game.skillTest && key !== 'log.eliminated') return null
   const art = Object.entries(vars)
     .filter(([name]) => name !== 'investigator')
     .map(([, part]) => refOf(part))

@@ -186,6 +186,7 @@
       "Circle": "원"
     },
     "causeLine": "{name} · {skills} 판정",
+    "feedTitle": "이번 판정에서",
     "pumpTitle": "판정에 힘 더하기"
   },
   "investigatorHud": {
