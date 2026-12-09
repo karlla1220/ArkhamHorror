@@ -413,6 +413,7 @@
     "collapse": "접기",
     "more": "외 {count}개",
     "mirrorNote": "{name} 님이 고르는 중입니다",
+    "peerLooking": "{name} 님이 보는 카드",
     "doing": {
       "forced": "강제 효과 해결 중",
       "reaction": "반응 격발을 고르는 중",

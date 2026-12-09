@@ -18,6 +18,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { useNarrative } from '@/arkham/composables/useNarrative'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
+import { provideSharedFocus, type FocusMessage } from '@/arkham/composables/useSharedFocus'
 import { MenuItem } from '@headlessui/vue'
 import {
   AdjustmentsHorizontalIcon,
@@ -190,6 +191,8 @@ type ServerResult =
    * connect and disconnect -- including our own, so the first one arrives with
    * the socket rather than being asked for. */
   | { tag: 'GameWatcherCount'; contents: number }
+  // Another seat's focus, handed on by the server as it was sent (useSharedFocus).
+  | FocusMessage
   /* The room is gone -- the game was deleted, or an admin dropped it. The server
    * closes the socket right behind this, and `autoReconnect` would otherwise
    * recreate the very room that was just removed, so this leaves rather than
@@ -1696,6 +1699,10 @@ const { send, close, status: socketStatus } = useWebSocket(websocketUrl, {
   onConnected,
   onMessage,
 })
+// A spectator watches; it has no seat to show the table what it looks at.
+const sharedFocus = provideSharedFocus((data) => {
+  if (!props.spectate && !hudFixtureMode) send(data)
+}, () => playerId.value ?? null)
 
 // Give normal loading transitions time to settle. Log a serialised snapshot,
 // rather than a reactive object that DevTools may display with later values.
@@ -1865,6 +1872,10 @@ const handleResult = (result: ServerResult) => {
    * is still in flight. */
   if (result.tag === 'GameWatcherCount') {
     watcherCount.value = result.contents
+    return
+  }
+  if (result.tag === 'Focus') {
+    sharedFocus.receive(result)
     return
   }
   processing.value = false
