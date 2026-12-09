@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { findAgendaActAdvance } from '@/arkham/interpreter'
+import { useActionHub } from '@/arkham/composables/useActionHub'
 import { agendaActChoice } from '@/arkham/leadChoice'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
@@ -32,6 +33,15 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const selectedSeat = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const viewedPlayerId = () => selectedSeat?.value || props.playerId
 const intro = useSkillTestIntro()
+// This seat has something to answer that is not its own action turn (an encounter draw, a
+// damage split): another seat's news would sit on top of it. Held until it is answered.
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const ownPrompt = computed(() => hub.value.windowKind !== 'action' && hub.value.allChoices.length > 0)
+watch(ownPrompt, (on) => {
+  if (!on) return
+  cut.value = true
+  visible.value = false
+})
 // An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
 const advanceShowing = computed(
   () =>
@@ -189,7 +199,7 @@ async function pump() {
   pumping = true
   try {
     while (alive && queue.length > 0) {
-      if (uiLock.value || intro.pending.value || advanceShowing.value) {
+      if (uiLock.value || intro.pending.value || advanceShowing.value || ownPrompt.value) {
         await wait(150)
         continue
       }
