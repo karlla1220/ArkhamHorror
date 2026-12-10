@@ -1488,7 +1488,16 @@ let decoding = false
  * landed is older than the board already shows -- applying it would roll the seat back
  * to a question already answered, with nothing coming to correct it. */
 let liveUpdates = 0
-let pendingUpdate: { payload: string; queued: boolean } | null = null
+/* GameUpdates are numbered as they arrive; a replay keeps its number. The board only
+ * moves forward through them: an update older than `boardUpdate` (a replay overtaken by
+ * a newer arrival, or one from a timeline an undo went back on) never goes on it. */
+let arrivedUpdates = 0
+let boardUpdate = 0
+let arrivedStep: Arkham.UpdateStep | null = null
+let pendingUpdate: { payload: string; queued: boolean; seq: number } | null = null
+/* This seat's own question while a reveal holds it back. The turn indicator still
+ * says the table waits on this seat, rather than falling back to whose turn it is. */
+const heldQuestion = ref<Record<string, Question> | null>(null)
 
 function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
   const placementChanged = (
@@ -1514,6 +1523,7 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
   const draws = pendingDraws(updatedGame, playerId.value ?? '')
   const apply = async () => {
     game.value = nextGame
+    heldQuestion.value = locked ? updatedGame.question : null
     heldPendingDraws.value = draws
     storyAnswerPending.value = false
     await nextTick()
@@ -1543,9 +1553,9 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
  * it. That is a board that cannot be clicked, with no error, until a refetch. So
  * when the lock is found to have been taken meanwhile, the update is queued here
  * instead. */
-function scheduleApplyUpdate(payload: string, queued: boolean) {
+function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
   if (decoding) {
-    pendingUpdate = { payload, queued }
+    if (!pendingUpdate || seq > pendingUpdate.seq) pendingUpdate = { payload, queued, seq }
     return
   }
   decoding = true
@@ -1553,16 +1563,14 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
     .decodePromise(payload)
     .then((updatedGame) => {
       liveUpdates++
+      // A newer state is already on the board (and waits on the queue if a reveal held
+      // its question back). A replay is overtaken this way when a reveal takes the lock
+      // back mid-drain; putting it on the board would show the table an older state.
+      if (seq < boardUpdate) return
+      boardUpdate = seq
       const locked = uiLock.value
-      // Re-queue for the unlock -- unless a GameUpdate already waits there. That one
-      // arrived after this (a replay can be overtaken: a queued reveal takes the lock
-      // back mid-drain), and appending this behind it would replay the older state
-      // last: the seat sits on a question already answered until a reload.
-      const newerQueued = resultQueue.value.slice(qHead).some((r: { tag?: string }) => r?.tag === 'GameUpdate')
-      if (locked && !queued && !newerQueued) qPush({ tag: 'GameUpdate', contents: payload })
-      // Overtaken the same way: the newer one was put on the board when it arrived,
-      // and this older state would rewind the board behind the reveal.
-      if (locked && !queued && newerQueued) return
+      // The lock was taken after this arrived: queue it, so the unlock restores the question.
+      if (locked && !queued) qPush({ tag: 'GameUpdate', contents: payload, seq })
       // Behind a revelation: refresh the board but keep the question hidden so the
       // player can't act until they dismiss it. On unlock the queued GameUpdate is
       // replayed (locked === false) and restores the real question + side effects.
@@ -1629,7 +1637,7 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
       if (pendingUpdate) {
         const p = pendingUpdate
         pendingUpdate = null
-        scheduleApplyUpdate(p.payload, p.queued)
+        scheduleApplyUpdate(p.payload, p.queued, p.seq)
       }
     })
 }
@@ -2076,13 +2084,29 @@ const handleResult = (result: ServerResult) => {
       showPhaseNotification(result.contents as Phase)
       return
     case 'GameUpdate': {
+      // A replay off the queue keeps the number it arrived with.
+      const replayed = (result as { seq?: number }).seq
+      const seq = replayed ?? ++arrivedUpdates
+      if (replayed === undefined) {
+        /* The backend went back to an earlier step (an undo, from any seat). Every
+         * reveal and update this seat still holds arrived before it, from the steps
+         * that were undone: drop them, so the seat shows what the backend now holds. */
+        const step = Arkham.updateStep(result.contents)
+        // Before the first update, the board the page loaded with.
+        const before = arrivedStep ?? (game.value ? { scenario: game.value.scenario?.id ?? null, steps: game.value.scenarioSteps } : null)
+        if (Arkham.wentBack(before, step)) {
+          dropUndoneTimeline()
+          boardUpdate = seq
+        }
+        arrivedStep = step ?? arrivedStep
+      }
       // Flush the latest state onto the board even while a revelation/modal holds
       // the UI lock, so the table behind it reflects the current situation instead
       // of freezing on the pre-revelation state (issue #4817). Keep it queued so
       // the pending question is only restored once every revelation is dismissed.
       const queued = uiLock.value
-      if (queued) qPush(result)
-      scheduleApplyUpdate(result.contents, queued)
+      if (queued) qPush({ ...result, seq })
+      scheduleApplyUpdate(result.contents, queued, seq)
       return
     }
   }
@@ -2564,6 +2588,17 @@ async function requestUnarchive() {
   }
 }
 
+/* An undo takes back the reveals and the queued results of the steps it undid. */
+function dropUndoneTimeline() {
+  resultQueue.value = []
+  qHead = 0
+  gameCard.value = null
+  tarotCards.value = []
+  heldQuestion.value = null
+  clearDrawSpotlight()
+  uiLock.value = false
+}
+
 /*
  * Every undo goes through here so the lock is taken BEFORE any UI state is
  * touched and released in `finally`.
@@ -2582,9 +2617,7 @@ async function runUndo(call: (gameId: string) => Promise<void>) {
   processing.value = true
   const oldQuestion = game.value?.question
   if (game.value) setGameQuestion({})
-  resultQueue.value = []
-  gameCard.value = null
-  tarotCards.value = []
+  dropUndoneTimeline()
   /* The scrollback describes history this undo is about to delete, and its rows
      still carry undo targets that will mean something else afterwards. Drop it
      rather than leave it in front of the new tail (#6079). `updateGameLog` does
@@ -2592,8 +2625,6 @@ async function runUndo(call: (gameId: string) => Promise<void>) {
      panel never shows a frame of the stale version. */
   loadedOlder.value = Object.freeze([])
   confirmingUndoStep.value = null
-  clearDrawSpotlight()
-  uiLock.value = false
   try {
     await call(props.gameId)
   } catch (e) {
@@ -2990,6 +3021,7 @@ provide('processing', processing)
 provide('chooseOrdered', chooseOrdered)
 provide('storyAnswerPending', storyAnswerPending)
 provide('uiLock', uiLock)
+provide('heldQuestion', heldQuestion)
 provide('gameLog', gameLog)
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)

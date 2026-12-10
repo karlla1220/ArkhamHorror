@@ -6,22 +6,30 @@
  * board that merely stopped. The question map holds every seat's question, so the
  * copy needs nothing from the server. Agenda and act resolutions are not copied:
  * AgendaActAdvanceSpotlight already shows those to the whole table. */
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import type { SeatQuestionSummary } from '@/arkham/interpreter'
+import { interpretGameChoices, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { portraitImage } from '@/arkham/cardImages'
 import { sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
+import type { Question } from '@/arkham/types/Question'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 
 const props = defineProps<{ game: Game; playerId: string }>()
 const { t } = useI18n()
 const dbCards = useDbCardStore()
-const { hub } = useActionHub(() => props.game, () => props.playerId)
+// Behind a reveal this seat's own question is off the board, but the table still waits on it.
+const heldQuestion = inject<Ref<Record<string, Question> | null>>('heldQuestion', ref(null))
+const solo = inject<Ref<boolean>>('solo', ref(false))
+const { hub: boardHub } = useActionHub(() => props.game, () => props.playerId)
+const hub = computed(() => {
+  const held = heldQuestion.value
+  return held ? interpretGameChoices({ ...props.game, question: held }, props.playerId, { solo: solo.value }) : boardHub.value
+})
 
 const MIRROR_ROWS = 5
 

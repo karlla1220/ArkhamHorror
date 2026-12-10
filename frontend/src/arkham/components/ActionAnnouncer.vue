@@ -21,7 +21,8 @@ import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
  * action that opened a skill test: SkillTestIntro already says that one. Never
  * blocks: a queue that shows each for 1.5 s, speeds up once three are waiting,
  * and keeps only the last three once eight are, and waits while a revelation or
- * another blocking result holds the screen. */
+ * another blocking result holds the screen. One that has waited past its
+ * lifetime by then is dropped, not shown late: the log still has it. */
 const props = defineProps<{ game: Game; playerId: string }>()
 
 const { t } = useI18n()
@@ -61,6 +62,8 @@ const DROP_AT = 8
 const KEEP_LAST = 3
 const FADE_MS = 220
 const SETTLE_MS = 350
+// News that waited this long behind a reveal or a prompt is old news; the log keeps it.
+const LIFETIME_MS = 8000
 
 // Engine "mechanic" lines that are still something a player chose to do.
 // (An enemy engaging is the enemy's doing, so log.engages is not one of them. A
@@ -206,6 +209,11 @@ async function pump() {
         Date.now() - promptClearedAt < PROMPT_SETTLE_MS
       ) {
         await wait(150)
+        continue
+      }
+      if (Date.now() - queue[0].queuedAt > LIFETIME_MS) {
+        trace('dropped: expired', queue.shift())
+        waiting.value = queue.length
         continue
       }
       // Pacing only: a moment after it came in, so a line does not pop up mid-click.
