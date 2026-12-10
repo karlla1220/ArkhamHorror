@@ -131,8 +131,9 @@ function dismiss() {
 .fs--act { --fs-accent: var(--outcome-won); }
 .fs--threat {
   --fs-accent: var(--threat);
-  --fs-on-accent: var(--gothic-gold-bright);
-  --fs-accent-depth: 62%;
+  /* #b3302f is already deep: the old agenda button's #9c302a -> #681b18 */
+  --fs-btn-top: 88%;
+  --fs-btn-bottom: 60%;
 }
 
 /* ---- scene: the scenario speaks (a reveal, an agenda or act turning); the board steps back ---- */
@@ -288,15 +289,20 @@ function dismiss() {
 .fs :slotted(.fs-btn:hover) {
   border-color: var(--fs-accent);
 }
-/* Raised like a struck seal: lit top edge, the tone deepening downward, a drop shadow and the tone's glow. */
+/* Raised like the old resolve button: cream text on the tone deepened toward black,
+ * a gold rim, a lit top edge, a drop shadow and the tone's glow. */
 .fs :slotted(.fs-primary) {
   padding: 11px 32px;
   font-size: 0.96rem;
-  border-color: color-mix(in oklch, var(--fs-accent) 55%, white);
-  background: linear-gradient(180deg, var(--fs-accent), color-mix(in oklch, var(--fs-accent) var(--fs-accent-depth, 78%), black));
-  color: var(--fs-on-accent, var(--gothic-parchment-ink));
+  border-color: color-mix(in oklch, var(--usable) 80%, white);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--fs-accent) var(--fs-btn-top, 55%), black),
+    color-mix(in oklch, var(--fs-accent) var(--fs-btn-bottom, 38%), black)
+  );
+  color: var(--gothic-gold-bright);
   box-shadow:
-    inset 0 1px 0 color-mix(in oklch, white 35%, transparent),
+    inset 0 1px 0 color-mix(in oklch, white 25%, transparent),
     0 8px 24px rgba(0, 0, 0, 0.55),
     0 0 18px color-mix(in oklch, var(--fs-accent) 45%, transparent);
   transition: transform 0.14s ease, filter 0.14s ease;
