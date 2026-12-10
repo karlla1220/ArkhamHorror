@@ -1517,6 +1517,8 @@ const locationStyles = computed(() => {
     gridAutoRows: 'max-content',
     transform: `scale(${locationsZoom.value})`,
     transformOrigin: '0 0',
+    // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
+    '--counter-zoom': 1 / (locationsZoom.value || 1),
     paddingLeft: `${pad.left + mobileEdgePadding}px`,
     paddingRight: `${pad.right + mobileEdgePadding}px`,
     paddingTop: `${pad.top}px`,

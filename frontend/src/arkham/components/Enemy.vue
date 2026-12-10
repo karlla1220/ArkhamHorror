@@ -11,7 +11,7 @@ import { keyToId } from '@/arkham/types/Key'
 import { TokenType } from '@/arkham/types/Token'
 import { imgsrc } from '@/arkham/helpers'
 import { cardArt, cardImage, sourceCardCode } from '@/arkham/cardImages'
-import { useGameChoices, useStickyChoicesSource, useGameChoicesTooltip } from '@/arkham/composables/useGameChoices'
+import { useGameChoices, useGameChoicesSource, useStickyChoicesSource, useGameChoicesTooltip } from '@/arkham/composables/useGameChoices'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
@@ -120,7 +120,11 @@ const isSourceHighlighted = computed(() => {
   return source !== null && 'contents' in source && source.contents === props.enemy.id
 })
 const isHighlighted = computed(() => isHovered.value || isSourceHighlighted.value)
-const isAttacking = computed(() => props.game.enemyAttackTargets.some((e) => e.enemy === props.enemy.id))
+// Named in enemyAttackTargets while its attack resolves, then the source of the damage assignment.
+const questionSource = useGameChoicesSource(() => props.game, () => props.playerId)
+const isAttacking = computed(() =>
+  props.game.enemyAttackTargets.some((e) => e.enemy === props.enemy.id) ||
+  (questionSource.value?.tag === 'EnemyAttackSource' && questionSource.value.contents === props.enemy.id))
 const { t } = useI18n()
 const choicesTooltip = useGameChoicesTooltip(() => props.game, () => props.playerId)
 const sourceTooltip = computed<string | false>(() => {
@@ -689,7 +693,7 @@ function onDrop(event: DragEvent) {
 }
 
 .enemy--can-interact {
-  border: 2px solid var(--select);
+  border: var(--ring) solid var(--select);
   box-shadow: var(--select-glow);
   border-radius: 5px;
   cursor: pointer;
