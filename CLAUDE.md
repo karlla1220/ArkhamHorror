@@ -5,6 +5,7 @@ The frontend is an interpreter of backend messages. The Haskell backend implemen
 
 ## Every behaviour is reproducible from backend state
 - What a seat sees must follow from what the backend holds: game state, each seat's question, the log. The same backend state gives the same screen for that seat after a reload, a reconnect, a replay or an undo.
+- Two known exceptions, both workarounds for things the same-screen rule can't express: another seat's hover (shared focus over the Focus channel) and the announcements/news of new log lines. They are transient and not reproduced on reload. Build nothing else on them: no behaviour may depend on a hover having been seen or an announcement having been shown.
 - Never drive a seat's UI from another client's ephemeral UI state (e.g. "the drawer pressed 계속" sent over the Focus channel). The Focus channel is only for showing what a seat is looking at right now.
 - No time-window guesses about what the engine did (`Date.now()` within N ms, "the message that arrived first"). Timers that only pace presentation (an announcement or another seat's reveal shown for a fixed time) are fine; deciding meaning by timing is not.
 - Don't fill in what a message lacks. If the backend doesn't say it, leave it unsaid.
