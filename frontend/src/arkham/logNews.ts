@@ -1,4 +1,26 @@
-import type { LogEntry } from '@/arkham/types/GameLog'
+import type { Game } from '@/arkham/types/Game'
+import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
+
+/** A row's i18n head: its key and its named parts. */
+export const logHead = (e: LogEntry) =>
+  e.body.find((p): p is Extract<LogPart, { tag: 'LogI18n' }> => p.tag === 'LogI18n') ?? null
+
+export const logRef = (part: LogPart | undefined): LogRef | null => (part?.tag === 'LogRefPart' ? part.contents : null)
+
+/** Whose it is: the investigator named, or the controller of the asset named. */
+export function logOwner(game: Game, ref: LogRef | null): string | null {
+  if (!ref?.entityId) return null
+  if (ref.kind === 'RefInvestigator') return ref.entityId
+  if (ref.kind === 'RefAsset') return game.assets?.[ref.entityId]?.controller ?? null
+  return null
+}
+
+/** The card a row shows: the first face-up card it names, other than its investigator. */
+export const logArt = (vars: Record<string, LogPart>): string | null =>
+  Object.entries(vars)
+    .filter(([name]) => name !== 'investigator')
+    .map(([, part]) => logRef(part))
+    .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode ?? null
 
 export const logRowSig = (e: LogEntry) => `${e.step}|${JSON.stringify(e.body)}`
 

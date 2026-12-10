@@ -63,7 +63,8 @@ import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode } from '@/arkham/types/Card'
 import { cardImage } from '@/arkham/cardImages'
 import { renderLogPart } from '@/arkham/logTranscript'
-import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
+import { logArt, logHead, logOwner, logRef } from '@/arkham/logNews'
+import type { LogEntry } from '@/arkham/types/GameLog'
 import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
@@ -321,12 +322,11 @@ const FEED_KEYS = new Set(['log.commits', 'log.triggersAbility', 'log.triggersFo
 // Something falling during the test is news whoever did it -- the tester included: an enemy
 // a teammate's reaction finished off would otherwise go unseen behind this screen.
 const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
-const headOf = (e: LogEntry) => e.body.find((p): p is Extract<LogPart, { tag: 'LogI18n' }> => p.tag === 'LogI18n')
 const testFeed = computed(() => {
   const entries = gameLog.value
   let start = -1
   for (let i = entries.length - 1; i >= 0; i--) {
-    if (headOf(entries[i])?.contents[0].startsWith('log.testOpens')) {
+    if (logHead(entries[i])?.contents[0].startsWith('log.testOpens')) {
       start = i
       break
     }
@@ -334,21 +334,15 @@ const testFeed = computed(() => {
   if (start < 0) return []
   const tester = props.skillTest.investigator
   return entries.slice(start + 1).flatMap((e) => {
-    const head = headOf(e)
+    const head = logHead(e)
     if (!head) return []
     const [key, vars] = head.contents
     if (e.audience?.tag === 'OnlyPlayer' && e.audience.contents !== props.playerId) return []
     const text = e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
     if (DEFEAT_KEYS.has(key)) {
-      const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents : null
-      const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents : null
+      const target = logRef(vars.target)
       // No source (a basic attack's, which names only the enemy; see GameLog): no one is named.
-      const ownerId =
-        source?.kind === 'RefInvestigator'
-          ? source.entityId
-          : source?.kind === 'RefAsset' && source.entityId
-            ? props.game.assets?.[source.entityId]?.controller ?? null
-            : null
+      const ownerId = logOwner(props.game, logRef(vars.source))
       const owner = ownerId ? props.game.investigators[ownerId] : null
       return [{
         key: e.seq,
@@ -358,15 +352,11 @@ const testFeed = computed(() => {
       }]
     }
     if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
-    const actorPart = vars.investigator
-    const actorId = actorPart?.tag === 'LogRefPart' ? actorPart.contents.entityId : null
+    const actorId = logRef(vars.investigator)?.entityId ?? null
     if (!actorId || actorId === tester) return []
     const actor = props.game.investigators[actorId]
     if (!actor) return []
-    const art = Object.entries(vars)
-      .filter(([name]) => name !== 'investigator')
-      .map(([, part]) => (part.tag === 'LogRefPart' ? part.contents : null))
-      .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode
+    const art = logArt(vars)
     return [{
       key: e.seq,
       portrait: portraitImage(actor.cardCode),
