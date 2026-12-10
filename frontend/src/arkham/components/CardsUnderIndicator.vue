@@ -314,7 +314,7 @@ onBeforeUnmount(() => finishDrag())
 }
 
 /* Pending drop target — the receiver of the drag, so cyan, matching
-   `ability-target` rather than the magenta reserved for awaited choices. */
+   `ability-target` rather than the select gold reserved for awaited choices. */
 .cards-under-indicator.cards-under-indicator--dragged-over {
   border-color: var(--highlight);
   background: color-mix(in srgb, var(--highlight) 40%, black);

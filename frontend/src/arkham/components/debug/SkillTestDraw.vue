@@ -9,7 +9,7 @@
  *    two-token reveal takes two entries.
  *
  * Collapsed by default: this is a tool, not part of the test, so it stays out of
- * the way until asked for. Chrome is deliberately neutral -- magenta is reserved
+ * the way until asked for. Chrome is deliberately neutral -- the select gold is reserved
  * for choices the game is waiting on.
  */
 import { computed, ref, watch } from 'vue'
