@@ -16,7 +16,8 @@ const props = defineProps<{ game: Game; playerId: string }>()
 const focus = useSharedFocus()
 const dbCards = useDbCardStore()
 
-type Box = { left: number; top: number; width: number; height: number }
+// scale: how much the element is drawn larger than it is laid out (the board's zoom).
+type Box = { left: number; top: number; width: number; height: number; scale: number }
 interface Mark {
   playerId: string
   color: string
@@ -31,7 +32,9 @@ const marks = ref<Mark[]>([])
 
 const box = (el: Element): Box => {
   const r = el.getBoundingClientRect()
-  return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }
+  const laidOut = el instanceof HTMLElement ? el.offsetWidth : 0
+  const scale = laidOut > 0 ? Math.round((r.width / laidOut) * 100) / 100 : 1
+  return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), scale }
 }
 
 // The same places a test's cause is looked for: its HUD tile, a hand, then the board.
@@ -96,7 +99,7 @@ onBeforeUnmount(() => {
         v-for="m in marks.filter((m) => m.ring)"
         :key="`ring-${m.playerId}`"
         class="peer-focus__ring"
-        :style="{ left: `${m.ring!.left - 3}px`, top: `${m.ring!.top - 3}px`, width: `${m.ring!.width + 6}px`, height: `${m.ring!.height + 6}px`, '--peer': m.color }"
+        :style="{ left: `${m.ring!.left - 3 * m.ring!.scale}px`, top: `${m.ring!.top - 3 * m.ring!.scale}px`, width: `${m.ring!.width + 6 * m.ring!.scale}px`, height: `${m.ring!.height + 6 * m.ring!.scale}px`, '--peer': m.color, '--s': m.ring!.scale }"
       >
         <img :src="m.portrait" alt="" class="peer-focus__badge" />
       </div>
@@ -120,9 +123,16 @@ onBeforeUnmount(() => {
 .peer-focus__ring {
   position: fixed;
   z-index: 30;
-  border: 2.5px solid var(--peer);
-  border-radius: 7px;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--peer) 55%, transparent);
+  /* Drawn at the board's zoom, like the card it surrounds. */
+  border: calc(2.5px * var(--s, 1)) solid var(--peer);
+  border-radius: calc(7px * var(--s, 1));
+  box-shadow: 0 0 calc(12px * var(--s, 1)) color-mix(in srgb, var(--peer) 55%, transparent);
+}
+.peer-focus__ring .peer-focus__badge {
+  left: calc(-10px * var(--s, 1));
+  top: calc(-10px * var(--s, 1));
+  width: calc(22px * var(--s, 1));
+  height: calc(22px * var(--s, 1));
 }
 .peer-focus__card {
   position: fixed;
@@ -139,9 +149,8 @@ onBeforeUnmount(() => {
 }
 .peer-focus__portrait {
   position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: -10px;
+  top: -10px;
   width: 24px;
   height: 24px;
   border-radius: 50%;
