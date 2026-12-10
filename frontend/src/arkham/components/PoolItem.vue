@@ -104,7 +104,7 @@ const image = computed(() => {
 .resource--can-take, .resource--can-spend {
   pointer-events: auto;
   cursor: pointer;
-  /* Outline the resource coin's silhouette (available action = magenta) rather
+  /* Outline the resource coin's silhouette (available action = usable gold) rather
      than filling the hexagon; matches the health/sanity treatment. */
   clip-path: none;
   background-color: transparent;
@@ -124,7 +124,7 @@ const image = computed(() => {
     padding: 0px;
     cursor: pointer;
   }
-  /* Outline the token's PNG silhouette (available action = magenta) instead of
+  /* Outline the token's PNG silhouette (available action = usable gold) instead of
      drawing a circular ring around the count. */
   img {
     filter:

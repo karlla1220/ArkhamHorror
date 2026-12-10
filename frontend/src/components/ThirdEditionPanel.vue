@@ -49,7 +49,7 @@ const url = computed(() => (currentUser.value && thirdEditionUrl.value) || null)
 <style scoped>
 /* Neutral chrome, the home page's own `.secondary-cta` treatment, rather than a
    brand colour as the Discord invite wears or a highlight from the board's
-   palette: magenta means the game is waiting on a choice from you, and an
+   palette: the usable gold means the game is waiting on a choice from you, and an
    optional link off to another game must not compete with that. */
 .visit {
   align-items: center;
