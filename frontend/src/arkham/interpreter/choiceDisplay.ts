@@ -79,7 +79,7 @@ export function resolveEntityDisplayName(
   return ref.id
 }
 
-function resolveEntityArtId(
+export function resolveEntityArtId(
   game: Game,
   ref: EntityRef | null | undefined,
 ): string | null {
@@ -90,7 +90,7 @@ function resolveEntityArtId(
   }
   if (ref.kind === 'agenda') {
     const agenda = game.agendas?.[ref.id]
-    if (agenda) return agendaCode(agenda, agenda.flipped || agenda.sequence?.side?.toLowerCase() === 'b')
+    if (agenda) return agendaCode(agenda)
     return cardArt(ref.cardCode)
   }
   if (ref.kind === 'act') {
