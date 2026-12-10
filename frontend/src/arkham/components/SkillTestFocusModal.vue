@@ -22,7 +22,6 @@ import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
 import {
   buildScenarioSymbolTokenReference,
-  findAgendaActAdvance,
   findSkillTestResultOrder,
   resolvePromptHeader,
   type InterpretedChoice,
@@ -67,7 +66,6 @@ import { cardImage } from '@/arkham/cardImages'
 import { renderLogPart } from '@/arkham/logTranscript'
 import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
 import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
-import { agendaActChoice } from '@/arkham/leadChoice'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
 import type { Ability } from '@/arkham/types/Ability'
@@ -268,11 +266,7 @@ const availableCommitChoices = computed(() =>
 // Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
 // StorySpotlight, DamageSoakModal, card reveal, or a dedicated screen owns focus.
 const hasStorySpotlight = computed(() =>
-  Boolean(
-    findStoryCardRead(props.game, props.playerId) ||
-      findStoryCardChoiceRead(props.game, props.playerId) ||
-      findAgendaActAdvance(props.game, props.playerId),
-  ),
+  Boolean(findStoryCardRead(props.game, props.playerId) || findStoryCardChoiceRead(props.game, props.playerId)),
 )
 // Once a resolved test has handed over to damage/horror assignment, coming back
 // to it for the moment before it ends is only a flash. Stay away unless this seat
@@ -288,17 +282,14 @@ const flashAfterAssignment = computed(
   () => assignedAfterResultFor.value === props.skillTest.id && choices.value.length === 0,
 )
 
-// The card a test advanced asks its own choice on its spotlight (see agendaActChoice).
-const onAgendaActSpotlight = computed(() => agendaActChoice(props.game, props.playerId) !== null)
+// Folded away (not even a pill) while a surface that is not the test's owns the screen.
+const SURFACES_OVER_TEST = new Set(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
 const modalVisible = computed(
   () =>
-    !onAgendaActSpotlight.value &&
     !flashAfterAssignment.value &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
-    hub.value.activeFocusSurface !== 'damageAssignment' &&
-    hub.value.activeFocusSurface !== 'dedicatedScreen' &&
-    hub.value.activeFocusSurface !== 'cardReveal',
+    !SURFACES_OVER_TEST.has(hub.value.activeFocusSurface),
 )
 
 // When a mid-test reaction triggers a nested action (e.g. Ursula Downs free Investigate),

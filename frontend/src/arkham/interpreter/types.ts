@@ -1,3 +1,4 @@
+import type { AgendaActAdvanceInfo } from './agendaActAdvance'
 import type { Ability, AbilityType } from '@/arkham/types/Ability'
 import type { Action } from '@/arkham/types/Action'
 import type { Cost } from '@/arkham/types/Cost'
@@ -113,6 +114,8 @@ export type FocusMode =
   | 'targetPrompt'
   | 'genericChoice'
   | 'dedicatedScreen'
+  /** An agenda or act being resolved, on its spotlight (see `AgendaActSpotlight`). */
+  | 'agendaAct'
 
 export interface InterpretedChoice {
   index: number
@@ -194,6 +197,16 @@ export interface ChoiceConservationReport {
   conserved: boolean
 }
 
+export interface AgendaActSpotlight {
+  card: AgendaActAdvanceInfo
+  /** The seat that presses it: the one asked to advance, or the lead for a back side's choice. */
+  resolver: string
+  /** Not this seat's to press: shown so the table reads it together. */
+  readOnly: boolean
+  /** The back side's choice put to the lead; [] for the advance itself (`card.choiceIndex`). */
+  choices: InterpretedChoice[]
+}
+
 export interface ActionHubViewModel {
   playerId: string
   investigatorId: string | null
@@ -219,6 +232,8 @@ export interface ActionHubViewModel {
   damageAssignment: DamageAssignmentSummary | null
   /** Skill test primary controls (StartSkillTestButton / SkillTestApplyResultsButton). */
   skillTestControls: InterpretedChoice[]
+  /** The agenda or act on the spotlight for this seat; set exactly when `activeFocusSurface` is 'agendaAct'. */
+  agendaAct: AgendaActSpotlight | null
   /** All seats currently holding a question in game.question (for multi-hand / co-op awareness). */
   seatQuestions: SeatQuestionSummary[]
   /** Guarantees the Choice Conservation Law: every backend index 0..N-1 is accounted for. */

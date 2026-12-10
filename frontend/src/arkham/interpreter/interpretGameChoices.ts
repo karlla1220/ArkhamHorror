@@ -10,6 +10,7 @@ import { damageAssignmentTokens, type Game } from '@/arkham/types/Game'
 import { MessageType, type AbilityLabel, type Component, type TargetLabel } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
 import { proxyOriginId } from '@/arkham/types/Source'
+import { findAgendaActAdvance, findResolvingAgendaAct } from './agendaActAdvance'
 import {
   collectMessageTags,
   extractWindowTags,
@@ -20,6 +21,7 @@ import {
   unwrapQuestion,
 } from './protocolEnvelope'
 import type {
+  AgendaActSpotlight,
   ActionCategory,
   ActionDockBuckets,
   ActionHubViewModel,
@@ -261,14 +263,6 @@ function isSkillTestCommitChoice(
     return true
   }
   return false
-}
-
-/** Shared predicate so DamageSoakModal and ChoiceModal always agree 100%. */
-export function isDamageAssignmentQuestion(game: Game, playerId: string): boolean {
-  const rawQuestion = game.question?.[playerId]
-  if (!rawQuestion) return false
-  const envelope = unwrapQuestion(rawQuestion)
-  return hasDamageAssignmentChoices(game, playerId, envelope.indexedChoices) !== null
 }
 
 function classifyAbilityLabel(
@@ -1130,7 +1124,7 @@ function buildConservationReport(
   }
 }
 
-type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions'>
+export type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions' | 'agendaAct'>
 
 /**
  * Total, exhaustive backend-protocol interpreter.
@@ -1138,12 +1132,59 @@ type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions'>
  * guaranteeing the Choice Conservation Law (0..N-1 choices are never silently dropped).
  * Every seat's summary is that seat's own interpretation, so the two never disagree.
  */
-export function interpretGameChoices(game: Game, playerId: string): ActionHubViewModel {
+export function interpretGameChoices(
+  game: Game,
+  playerId: string,
+  /** Solo: every seat is this player's own, so another seat's advance is not shown read-only (they switch to it). */
+  { solo = false }: { solo?: boolean } = {},
+): ActionHubViewModel {
   const own = interpretSeat(game, playerId)
-  const seatQuestions = Object.keys(game.question ?? {})
-    .filter((pid) => game.question[pid])
-    .map((pid) => summarizeSeat(pid === playerId ? own : interpretSeat(game, pid), playerId))
-  return { ...own, seatQuestions }
+  const seats = new Map<string, SeatInterpretation>()
+  for (const pid of Object.keys(game.question ?? {})) {
+    if (game.question[pid]) seats.set(pid, pid === playerId ? own : interpretSeat(game, pid))
+  }
+  const agendaAct = agendaActSpotlight(game, playerId, seats, solo)
+  return {
+    ...own,
+    activeFocusSurface: agendaAct ? 'agendaAct' : own.activeFocusSurface,
+    agendaAct,
+    seatQuestions: [...seats.values()].map((seat) => summarizeSeat(seat, playerId)),
+  }
+}
+
+/** A choice about a hand (a mulligan) or a deck being searched: its seat's to see, not the table's. */
+export const hiddenRef = (r: EntityRef | null) => r !== null && (r.inHand || (r.kind === 'card' && !r.inPlay))
+export const pointsAtHidden = (choices: InterpretedChoice[]) =>
+  choices.some((c) => hiddenRef(c.sourceRef) || hiddenRef(c.targetRef))
+
+/* The agenda or act on the spotlight for `viewerId`, read off every seat's own question.
+ * A seat asked to advance one (Agenda/Runner.hs AdvanceAgendaBy, Act/Runner.hs AdvanceAct)
+ * presses it; every seat with nothing of its own to answer reads it. A card on its back
+ * side is one mid-resolution (findResolvingAgendaAct), and the lead's plain choice prompt
+ * meanwhile is its choice (What Have You Done?: the lead takes 2 horror, or each
+ * investigator discards): the lead presses, the rest read. A skill test's own questions
+ * stay on the test's screen (questionConcernsSkillTest), so never land here. */
+function agendaActSpotlight(
+  game: Game,
+  viewerId: string,
+  seats: Map<string, SeatInterpretation>,
+  solo: boolean,
+): AgendaActSpotlight | null {
+  const own = findAgendaActAdvance(game, viewerId)
+  if (own) return { card: own, resolver: viewerId, readOnly: false, choices: [] }
+  const viewerAsked = (seats.get(viewerId)?.allChoices.length ?? 0) > 0
+  for (const pid of seats.keys()) {
+    const card = findAgendaActAdvance(game, pid)
+    if (card) return viewerAsked || solo ? null : { card, resolver: pid, readOnly: true, choices: [] }
+  }
+  const lead = game.investigators[game.leadInvestigatorId]?.playerId
+  const leadSeat = lead ? seats.get(lead) : undefined
+  if (!lead || !leadSeat) return null
+  if (viewerId !== lead && viewerAsked) return null
+  if (!isGenericChoiceModalQuestion(game, lead, leadSeat)) return null
+  if (pointsAtHidden(leadSeat.allChoices)) return null
+  const card = findResolvingAgendaAct(game)
+  return card ? { card, resolver: lead, readOnly: viewerId !== lead, choices: leadSeat.allChoices } : null
 }
 
 function interpretSeat(game: Game, playerId: string): SeatInterpretation {
@@ -1355,7 +1396,7 @@ function hasCollectionWrapper(rawQuestion: unknown): boolean {
 export function isGenericChoiceModalQuestion(
   game: Game,
   playerId: string,
-  existingHub?: ActionHubViewModel,
+  existingHub?: SeatInterpretation,
 ): boolean {
   const rawQuestion = game.question?.[playerId]
   if (!rawQuestion) return false
@@ -1402,28 +1443,35 @@ export function isGenericChoiceModalQuestion(
   return true
 }
 
+/** A triggered action that is not the turn's player window (Ursula Downs' "take an investigate
+ *  action", in or out of a test): its choices are offered as one-click chips on the target bar. */
+export function isTriggeredActionPrompt(hub: SeatInterpretation): boolean {
+  return (
+    hub.activeFocusSurface === 'none' &&
+    hub.windowKind === 'action' &&
+    hub.envelope !== null &&
+    !hub.envelope.isPlayerWindow
+  )
+}
+
 /**
- * Returns true when TargetPromptBar already owns an investigator-only target prompt
- * without any focused/searched cards or chaos tokens, so ChoiceModal does not open a
- * redundant portrait modal on top of TargetPromptBar.
+ * Whether TargetPromptBar owns this seat's question: a target prompt, or a triggered action
+ * (see isTriggeredActionPrompt). ChoiceModal steps aside exactly when this holds, so the two
+ * never show the same question. Focused/searched cards and chaos-token picks stay ChoiceModal's.
  */
 export function isTargetPromptHandledByHud(
   game: Game,
   playerId: string,
-  existingHub?: ActionHubViewModel,
+  existingHub?: SeatInterpretation,
 ): boolean {
-  const rawQuestion = game.question?.[playerId]
-  if (!rawQuestion) return false
+  if (!game.question?.[playerId]) return false
   const hub = existingHub ?? interpretGameChoices(game, playerId)
-  if (hub.activeFocusSurface !== 'targetPrompt') return false
-  const hasTargetsOrDone =
-    hub.targetChoices.length > 0 || hub.focusChoices.some((c) => c.isSkipOrDone)
-  if (!hasTargetsOrDone) return false
-  if (game.skillTest !== null) return false
-  if (hub.damageAssignment !== null) return false
-  if (hub.envelope?.isDedicatedScreen || hub.envelope?.isStructuredPicker) return false
   if (hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId)) return false
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
-  return true
+  const hasDone = hub.focusChoices.some((c) => c.isSkipOrDone)
+  if (isTriggeredActionPrompt(hub)) {
+    return hasDone || hub.targetChoices.length > 0 || hub.fallbackChoices.length > 0 || actionDockChoices(hub.actionDock).length > 0
+  }
+  return hub.activeFocusSurface === 'targetPrompt' && (hub.targetChoices.length > 0 || hasDone)
 }

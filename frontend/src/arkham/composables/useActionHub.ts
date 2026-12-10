@@ -48,7 +48,8 @@ export function createActionHub(
   // component returns the fallback store, which nothing renders from.
   highlightStore?: BoardHighlightStore,
 ): ActionHubContext {
-  const hub = computed<ActionHubViewModel>(() => interpretGameChoices(game(), playerId()))
+  const solo = inject<Ref<boolean>>('solo', ref(false))
+  const hub = computed<ActionHubViewModel>(() => interpretGameChoices(game(), playerId(), { solo: solo.value }))
   const activePickerCategory = ref<ActionCategory | null>(null)
   const activePickerEnemyId = ref<string | null>(null)
   const activePickerEntityId = ref<string | null>(null)
