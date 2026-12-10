@@ -133,6 +133,7 @@ function dismiss() {
 .fs--threat {
   --fs-accent: var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost)));
   --fs-on-accent: var(--gothic-gold-bright);
+  --fs-accent-depth: 62%;
 }
 
 /* ---- scene: the scenario speaks (a reveal, an agenda or act turning); the board steps back ---- */
@@ -288,16 +289,22 @@ function dismiss() {
 .fs :slotted(.fs-btn:hover) {
   border-color: var(--fs-accent);
 }
+/* Raised like a struck seal: lit top edge, the tone deepening downward, a drop shadow and the tone's glow. */
 .fs :slotted(.fs-primary) {
-  padding: 10px 30px;
-  font-size: 0.95rem;
-  border-color: transparent;
-  background: var(--fs-accent);
+  padding: 11px 32px;
+  font-size: 0.96rem;
+  border-color: color-mix(in oklch, var(--fs-accent) 55%, white);
+  background: linear-gradient(180deg, var(--fs-accent), color-mix(in oklch, var(--fs-accent) var(--fs-accent-depth, 78%), black));
   color: var(--fs-on-accent, var(--gothic-parchment-ink));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--fs-accent) 45%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, white 35%, transparent),
+    0 8px 24px rgba(0, 0, 0, 0.55),
+    0 0 18px color-mix(in oklch, var(--fs-accent) 45%, transparent);
+  transition: transform 0.14s ease, filter 0.14s ease;
 }
 .fs :slotted(.fs-primary:hover) {
-  filter: brightness(1.08);
+  transform: translateY(-1px);
+  filter: brightness(1.1);
 }
 .fs--modal :slotted(.fs-btn),
 .fs--anchored :slotted(.fs-btn) {
