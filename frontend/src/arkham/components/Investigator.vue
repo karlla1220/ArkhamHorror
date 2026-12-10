@@ -1178,10 +1178,10 @@ img.card {
   transition: box-shadow 120ms ease;
 }
 
-/* Hub-highlighted: what a hovered choice points at. Glow only on the board. */
+/* Hovered: what a hovered choice points at. Glow only on the board. */
 img.card.ability-target {
-  border-color: var(--hub-highlight);
-  box-shadow: var(--hub-highlight-glow), var(--card-shadow);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow), var(--card-shadow);
 }
 
 

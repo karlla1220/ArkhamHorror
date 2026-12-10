@@ -187,8 +187,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 
 /* On the board: glow, no lift. Hovering the thumb itself sets the hover ids too. */
 .engaged-enemy-thumb--highlighted {
-  border-color: var(--hub-highlight);
-  box-shadow: var(--hub-highlight-glow);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow);
   z-index: 6;
 }
 

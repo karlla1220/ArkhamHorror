@@ -378,8 +378,8 @@ function oilPaintEffect(canvas, radius, intensity) {
 }
 
 .card--hub-highlighted {
-  border-color: var(--hub-highlight);
-  box-shadow: var(--hub-highlight-glow);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow);
   transform: translateY(-4px);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }

@@ -709,8 +709,8 @@ img.card.enemy--attacking {
 
 img.card.enemy--highlighted,
 .enemy--outer.focus-target img.card:hover {
-  border-color: var(--hub-highlight);
-  box-shadow: var(--hub-highlight-glow), var(--card-shadow);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow), var(--card-shadow);
 }
 
 .enemy {
