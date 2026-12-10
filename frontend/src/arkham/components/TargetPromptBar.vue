@@ -36,6 +36,9 @@ const dbCards = useDbCardStore()
 const {
   hub,
   lastActionSourceRef,
+  activePickerCategory,
+  activePickerEnemyId,
+  activePickerEntityId,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
@@ -48,9 +51,13 @@ const isFightFocusMode = computed(
 const isEvadeFocusMode = computed(
   () => highlight.activeCategory.value === 'evade' && hub.value.actionDock.evade.length > 0,
 )
+const pickerOpen = computed(
+  () => activePickerCategory.value !== null || activePickerEnemyId.value !== null || activePickerEntityId.value !== null,
+)
 // Board-focus modes (A): no list, the lit targets are the choices, a tab on the board edge says what to do.
+// A picked target's picker replaces the tab: one surface at a time.
 const focusMode = computed<'move' | 'fight' | 'evade' | null>(() =>
-  isMoveFocusMode.value ? 'move' : isFightFocusMode.value ? 'fight' : isEvadeFocusMode.value ? 'evade' : null,
+  pickerOpen.value ? null : isMoveFocusMode.value ? 'move' : isFightFocusMode.value ? 'fight' : isEvadeFocusMode.value ? 'evade' : null,
 )
 
 // Triggered / nested action prompt (e.g. Ursula Downs reaction "Take an investigate action"
