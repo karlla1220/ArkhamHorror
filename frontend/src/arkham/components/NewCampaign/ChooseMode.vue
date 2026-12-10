@@ -633,7 +633,7 @@ input[type='radio']:checked + label {
 /* placeholder tile is actionable: gold --select per the color-role convention */
 .campaign-box-placeholder:hover,
 .campaign-box-placeholder.selected-campaign {
-  border-color: var(--select, magenta);
+  border-color: var(--usable);
   color: var(--title, #fff);
 }
 

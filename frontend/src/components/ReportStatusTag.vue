@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /* A report's board column, as a pill.
  *
- * Deliberately not magenta, cyan or gold at any size: those three say something
+ * Deliberately not the usable gold or cyan at any size: those three say something
  * about a game waiting on you (see tokens.css), and a tracker is chrome.
  */
 import { computed } from 'vue'

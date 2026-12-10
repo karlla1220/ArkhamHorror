@@ -1879,7 +1879,7 @@ const engagedEnemiesWithAttachments = computed(() =>
 
 /* Overlaid on each card in the Hidden popover. Muted grey while the card still
    speaks, teal once it is silenced — the same "you changed a default" teal the
-   card-options gear uses, never the magenta that means the game wants you. */
+   card-options gear uses, never the usable gold that means the game wants you. */
 .silence-toggle {
   position: absolute;
   right: 2px;

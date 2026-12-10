@@ -575,7 +575,7 @@ watch(choices, async (newChoices) => {
 }
 
 /* A pending drop target is the receiver of the drag, so cyan --highlight rather
-   than the magenta reserved for choices the game is awaiting -- same reasoning as
+   than the usable gold reserved for choices the game is awaiting -- same reasoning as
    `cards-under-indicator--dragged-over`. */
 .top-of-deck--drop-target .deck,
 .discard--drop-target {

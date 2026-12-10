@@ -617,7 +617,7 @@ function moveUp() {
   /* Debug panels get their own chrome: the default desaturated green reads as an
      ordinary game prompt, and a debug window should be obviously not that. Cool
      blue-slate picked to match the minimize button already in this header, with a
-     teal edge -- deliberately not magenta, which means "the game wants a choice". */
+     teal edge -- deliberately not the usable gold, which means "the game wants a choice". */
   &:has(.debug-modal) {
     background: rgba(60, 79, 90, 0.62);
     border-color: rgba(102, 200, 214, 0.28);

@@ -94,7 +94,7 @@ function startDrag(event: DragEvent) {
 }
 
 .key--can-interact {
-  border: 2px solid var(--select);
+  border: var(--ring) solid var(--select);
   cursor: pointer;
 }
 </style>

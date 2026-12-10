@@ -1609,8 +1609,8 @@ onBeforeUnmount(() => {
 
 .hud-identity--actionable {
   cursor: pointer;
-  border-color: #ff6be6;
-  box-shadow: 0 0 10px rgba(255, 80, 230, 0.45), 0 6px 16px rgba(0, 0, 0, 0.6);
+  border-color: var(--usable);
+  box-shadow: var(--usable-glow), 0 6px 16px rgba(0, 0, 0, 0.6);
 }
 
 .hud-identity--eliminated {

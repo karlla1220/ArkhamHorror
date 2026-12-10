@@ -85,7 +85,7 @@ const { t } = useI18n()
   pointer-events: auto;
 }
 
-/* Chrome, so neutral by role: the board's magenta/yellow/cyan vocabulary stays
+/* Chrome, so neutral by role: the board's gold/yellow/cyan vocabulary stays
    reserved for the game state itself. */
 .toast--success {
   --toast-accent: var(--outcome-won);
