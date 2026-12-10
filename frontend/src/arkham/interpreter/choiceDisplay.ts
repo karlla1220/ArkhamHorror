@@ -282,6 +282,8 @@ export function formatChoiceDescriptionHtml(
   if (choice.isFallback && choice.fallbackReason) {
     return choice.fallbackReason
   }
+  // An investigator's own buttons (end turn, skip triggers...) are not their card's ability.
+  if (choice.sourceRef?.kind === 'investigator' && !choice.ability) return null
   // No engine tooltip: show the source card's translated text instead of nothing.
   const code = normalizeCardCode(choice.sourceRef?.cardCode)
   const text = code ? dbCards?.getDbCard?.(code)?.text : null
