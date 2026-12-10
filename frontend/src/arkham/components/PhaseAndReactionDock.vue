@@ -14,10 +14,6 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice, SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import {
-  storyCardChoiceRead as findStoryCardChoiceRead,
-  storyCardRead as findStoryCardRead,
-} from '@/arkham/storyCardRead'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -45,23 +41,9 @@ const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
 const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
-const hasStorySpotlight = computed(() =>
-  Boolean(
-    findStoryCardRead(props.game, props.playerId) ||
-      findStoryCardChoiceRead(props.game, props.playerId),
-  ),
-)
-
-// While SkillTestFocusModal is openly mounted and owns the reaction/timing UI,
-// suppress the right-rail duplicate panel so triggers appear in one clear place.
-const skillTestOwnsReactions = computed(() =>
-  Boolean(
-    props.game.skillTest &&
-      !uiLock.value &&
-      !hasStorySpotlight.value &&
-      hub.value.activeFocusSurface === 'skillTest',
-  ),
-)
+// While the skill test owns the screen it shows the reaction/timing UI itself,
+// so the right-rail duplicate panel stays out (one place for triggers).
+const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.activeFocusSurface === 'skillTest')
 
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)

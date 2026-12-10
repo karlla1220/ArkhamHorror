@@ -19,8 +19,6 @@ import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
 import { investigatorPortraitChoices } from '@/arkham/investigatorChoices';
 import { storyCardRead as findStoryCardRead, storyCardChoiceRead as findStoryCardChoiceRead } from '@/arkham/storyCardRead';
 import {
-  findAgendaActAdvance,
-  isDamageAssignmentQuestion,
   isGenericChoiceModalQuestion,
   isTargetPromptHandledByHud,
 } from '@/arkham/interpreter';
@@ -218,8 +216,6 @@ const choicesRequireModal = computed(() =>
 
 const tokenChoices = computed(() => props.game.scenario?.chaosBag.choice)
 
-const damageAssignmentTokens = computed(() => ArkhamGame.damageAssignmentTokens(props.game, props.playerId))
-
 const requiresModal = computed(() => {
   // Nothing inside the modal renders without a question, and undo/step transitions
   // clear the question while focused cards, tokens and search results still hold
@@ -227,12 +223,8 @@ const requiresModal = computed(() => {
   if (!question.value) {
     return false
   }
-  // Agenda/Act flip-and-advance single-target prompt is owned by AgendaActAdvanceSpotlight.
-  if (findAgendaActAdvance(props.game, props.playerId) !== null) {
-    return false
-  }
-  // Damage/horror assignment is handled by DamageSoakModal; keep ChoiceModal closed using the exact same predicate.
-  if (damageAssignmentTokens.value || isDamageAssignmentQuestion(props.game, props.playerId)) {
+  // Agenda/Act spotlight and damage/horror assignment (DamageSoakModal) own their questions.
+  if (hub.value.activeFocusSurface === 'agendaAct' || hub.value.damageAssignment !== null) {
     return false
   }
   // Standard generic choices (Label / SkillLabel / CardLabel<=10 / PortraitLabel / Done / etc.)

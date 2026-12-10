@@ -1,8 +1,6 @@
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { findAgendaActAdvance } from '@/arkham/interpreter'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import { agendaActChoice } from '@/arkham/leadChoice'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -54,11 +52,7 @@ watch(ownPrompt, (on) => {
   visible.value = false
 })
 // An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
-const advanceShowing = computed(
-  () =>
-    Object.keys(props.game.question ?? {}).some((pid) => findAgendaActAdvance(props.game, pid) !== null) ||
-    agendaActChoice(props.game, props.playerId) !== null,
-)
+const advanceShowing = computed(() => hub.value.activeFocusSurface === 'agendaAct')
 
 const NORMAL_MS = 1500
 const FAST_MS = 500

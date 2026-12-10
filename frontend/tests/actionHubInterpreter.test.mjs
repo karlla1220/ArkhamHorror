@@ -89,7 +89,7 @@ function makeBaseGame(overrides = {}) {
     skills: {},
     treacheries: {},
     acts: {
-      'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108' },
+      'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108', sequence: { number: 1, side: 'A' } },
     },
     agendas: {},
     stories: {},
