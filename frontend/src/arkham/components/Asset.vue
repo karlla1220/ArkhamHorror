@@ -696,7 +696,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 }
 
 /* Assigned lethal damage/horror, not yet applied. Survivor red rather than the
-   selection magenta: the card's own counter may still be a live choice. */
+   usable gold: the card's own counter may still be a live choice. */
 .asset--doomed {
   img.card {
     box-shadow: 0 0 0 2px var(--survivor-dark), 0 0 10px rgba(238, 74, 83, 0.35);
@@ -751,7 +751,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 }
 
 /* Says what clicking does. Red and an X are already spoken for by damage, so
-   this is the selection magenta rather than a warning. */
+   this is the usable gold rather than a warning. */
 .discard-mark {
   position: absolute;
   top: 3px;
