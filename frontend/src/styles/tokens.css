@@ -136,10 +136,27 @@
 
   --card-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
 
-  /* Usable, in the HUD's gold (was magenta): one colour for "you can act on this". */
-  --select: #f3d999;
-  /* The glow a usable thing wears with its --select border: hand, HUD and board alike. */
-  --select-glow: 0 0 12px rgba(243, 217, 153, 0.52);
+  /* Three looks, the same on hand cards, HUD tiles and board cards:
+     usable        -- the engine offers this as a choice right now (border + glow);
+     hub-highlight -- what a hovered choice points at (brighter cream, 2px ring,
+                      stronger glow; hand and HUD also lift 4px, the board does not);
+     threat        -- the scenario acting on you: an encounter draw, an enemy attacking.
+     Each *-glow is a box-shadow list; tint alphas with
+     color-mix(in oklch, var(--usable) N%, transparent). */
+  --usable: #f3d999;
+  --usable-glow: 0 0 12px color-mix(in oklch, var(--usable) 52%, transparent);
+  --hub-highlight: #fff1c9;
+  --hub-highlight-glow:
+    0 0 0 2px var(--hub-highlight),
+    0 0 20px color-mix(in oklch, var(--hub-highlight) 78%, transparent);
+  --threat: #9e2a2b;
+  --threat-glow:
+    0 0 0 2px var(--threat),
+    0 0 18px 4px color-mix(in oklch, #5c0d12 85%, transparent);
+
+  /* Upstream components say --select; it is the usable look. */
+  --select: var(--usable);
+  --select-glow: var(--usable-glow);
   --select-dark: #d9bc78;
   --select-dark-20: #cfb06a;
   --select-dark-30: #b8984f;
