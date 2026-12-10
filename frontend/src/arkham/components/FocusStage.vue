@@ -120,8 +120,7 @@ function dismiss() {
 
 <style scoped>
 .fs {
-  /* The state tokens land with ux/usable-highlight-tokens; until then the old names stand in. */
-  --fs-accent: var(--usable, var(--select));
+  --fs-accent: var(--usable);
   position: fixed;
   inset: 0;
   display: flex;
@@ -131,7 +130,7 @@ function dismiss() {
 }
 .fs--act { --fs-accent: var(--outcome-won); }
 .fs--threat {
-  --fs-accent: var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost)));
+  --fs-accent: var(--threat);
   --fs-on-accent: var(--gothic-gold-bright);
   --fs-accent-depth: 62%;
 }
