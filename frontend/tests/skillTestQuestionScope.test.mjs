@@ -25,11 +25,11 @@ test('a question asked during a skill test is the test\'s only when it is about 
   assert.equal(concerns({ tag: 'ChooseOne', isWindow: true, choices: [ability('RevealChaosToken'), { tag: 'SkipTriggersButton', investigatorId: 'inv-1' }] }), true)
   // The test's own fast window, a fast card played into it: the test's.
   assert.equal(concerns({ tag: 'ChooseOne', isWindow: true, choices: [{ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'c' }, messages: [{ tag: 'InitiatePlayCardWithWindows' }] }] }), true)
-  // Another seat's commit window at the commit step: the test's.
+  // Another seat's commit window at the commit step (Investigator/Runner.hs: targetLabel card [SkillTestCommitCard iid card, …]): the test's.
   const commitGame = { skillTest: { id: 'st', investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' } }
   assert.equal(
     questionConcernsSkillTest(commitGame, unwrapQuestion({ tag: 'ChooseOne', choices: [
-      { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'deduction' }, messages: [] },
+      { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'deduction' }, messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: ['inv-2', {}] } }] },
       { tag: 'Label', label: 'Done', messages: [] },
     ] })),
     true,
