@@ -10,7 +10,7 @@ import { enemyTarget } from '@/arkham/debugCardDrop'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import type { Enemy } from '@/arkham/types/Enemy'
-import { isEnemyAttacking, type Game } from '@/arkham/types/Game'
+import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -21,7 +21,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
-const { choicesForEnemy, openEnemyPicker, activePickerCategory, activePickerEnemyId } = useActionHub(
+const { hub, choicesForEnemy, openEnemyPicker, activePickerCategory, activePickerEnemyId } = useActionHub(
   () => props.game,
   () => props.playerId,
 )
@@ -104,7 +104,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
         'engaged-enemy-thumb--engageable': canEngage(enemy),
         'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id),
-        'engaged-enemy-thumb--attacking': isEnemyAttacking(game, enemy.id),
+        'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
         'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"

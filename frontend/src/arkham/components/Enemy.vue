@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useDebug } from '@/arkham/debug'
-import { Game, isEnemyAttacking } from '@/arkham/types/Game'
+import { Game } from '@/arkham/types/Game'
 import { keyToId } from '@/arkham/types/Key'
 import { TokenType } from '@/arkham/types/Token'
 import { imgsrc } from '@/arkham/helpers'
@@ -110,7 +110,7 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const { openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 const isHovered = computed(() => boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId))
 // The source of the pending question; a hovered choice wears the hub look instead.
@@ -120,7 +120,7 @@ const isSourceHighlighted = computed(() => {
   return source !== null && 'contents' in source && source.contents === props.enemy.id
 })
 const isHighlighted = computed(() => isHovered.value || isSourceHighlighted.value)
-const isAttacking = computed(() => isEnemyAttacking(props.game, props.enemy.id))
+const isAttacking = computed(() => hub.value.attackingEnemyIds.includes(props.enemy.id))
 const { t } = useI18n()
 const choicesTooltip = useGameChoicesTooltip(() => props.game, () => props.playerId)
 const sourceTooltip = computed<string | false>(() => {

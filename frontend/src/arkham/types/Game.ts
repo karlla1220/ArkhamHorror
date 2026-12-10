@@ -336,17 +336,6 @@ export function choicesSource(game: Game, playerId: string): Source | null {
   });
 }
 
-// Whether the enemy is attacking, the same in every seat's window: named in
-// enemyAttackTargets while the attack resolves, then as the EnemyAttackSource of
-// whichever seat's damage assignment it asks (the backend empties the targets first).
-export function isEnemyAttacking(game: Game, enemyId: string): boolean {
-  return (game.enemyAttackTargets ?? []).some((e) => e.enemy === enemyId) ||
-    Object.keys(game.question).some((pid) => {
-      const source = choicesSource(game, pid);
-      return source?.tag === 'EnemyAttackSource' && source.contents === enemyId;
-    });
-}
-
 // The question map while a reveal holds this client's questions back. Only the
 // seats this client answers for wait (solo answers for all); the others stay, so
 // the turn indicator and tab light still say whom the table waits on.
