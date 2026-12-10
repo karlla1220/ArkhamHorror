@@ -9,7 +9,7 @@ import { toCardContents } from '@/arkham/types/Card'
 import { damageAssignmentTokens, type Game } from '@/arkham/types/Game'
 import { MessageType, type AbilityLabel, type Component, type TargetLabel } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
-import { proxyOriginId } from '@/arkham/types/Source'
+import { proxyOriginId, type Source } from '@/arkham/types/Source'
 import { findAgendaActAdvance, findResolvingAgendaAct } from './agendaActAdvance'
 import {
   collectMessageTags,
@@ -1073,7 +1073,13 @@ function buildConservationReport(
   }
 }
 
-export type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions' | 'agendaAct'>
+export type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions' | 'agendaAct' | 'attackingEnemyIds'>
+
+/** The enemy an attack source names, among a question's sources. */
+function attackerOf(sources: readonly Source[]): string | null {
+  const attack = sources.find((source) => source.tag === 'EnemyAttackSource')
+  return attack && 'contents' in attack && typeof attack.contents === 'string' ? attack.contents : null
+}
 
 /**
  * Total, exhaustive backend-protocol interpreter.
@@ -1098,6 +1104,12 @@ export function interpretGameChoices(
     activeFocusSurface: agendaAct ? 'agendaAct' : own.activeFocusSurface,
     agendaAct,
     seatQuestions: [...seats.values()].map((seat) => summarizeSeat(seat, playerId)),
+    attackingEnemyIds: [
+      ...new Set([
+        ...(game.enemyAttackTargets ?? []).map((target) => target.enemy),
+        ...[...seats.values()].flatMap((seat) => seat.damageAssignment?.attackerId ?? []),
+      ]),
+    ],
   }
 }
 
@@ -1160,6 +1172,7 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
     ? {
         damage: damageTokens.damage,
         horror: damageTokens.horror,
+        attackerId: attackerOf(envelope?.sources ?? []),
         choices: [],
         doneChoice: null,
       }
