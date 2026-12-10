@@ -747,6 +747,7 @@ i.action {
 
 .investigator--can-interact {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   border-radius: 2px;
   cursor: pointer;
 }
@@ -755,6 +756,7 @@ i.action {
 .investigator--can-interact--portrait {
   cursor: pointer;
   border: 3px solid var(--select);
+  box-shadow: var(--select-glow);
 }
 
 .card {

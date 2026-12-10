@@ -250,6 +250,7 @@ const wireModifiers = computed(() =>
 
 .treachery--can-interact {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   cursor:pointer;
 }
 

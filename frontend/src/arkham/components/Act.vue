@@ -770,6 +770,7 @@ const wireModifiers = computed(() =>
 
 .act--can-progress {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -802,6 +803,7 @@ const wireModifiers = computed(() =>
 .card-container:not(.act--objective) {
   .act--can-interact {
     border: 2px solid var(--select);
+    box-shadow: var(--select-glow);
     cursor: pointer;
   }
 }

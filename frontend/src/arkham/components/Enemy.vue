@@ -688,6 +688,7 @@ function onDrop(event: DragEvent) {
 
 .enemy--can-interact {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   border-radius: 5px;
   cursor: pointer;
 }

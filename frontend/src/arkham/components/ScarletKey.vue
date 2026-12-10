@@ -107,6 +107,7 @@ const abilities = computed(() => {
 <style scoped>
 .scarletKey--can-interact {
   border: 3px solid var(--select);
+  box-shadow: var(--select-glow);
   border-radius: 15px;
   cursor: pointer;
 }
