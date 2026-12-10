@@ -139,6 +139,8 @@ export interface InterpretedChoice {
   labelHint: string | null
   isBasic: boolean
   isSkipOrDone: boolean
+  /** Ends this seat's mulligan: the choice runs FinishedWithMulligan. */
+  finishesMulligan: boolean
   isFallback: boolean
   fallbackReason: string | null
 }

@@ -778,7 +778,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
         [PLAYER_1]: {
           tag: 'ChooseOne',
           choices: [
-            { tag: 'Label', label: 'doneWithMulligan' },
+            { tag: 'Label', label: 'doneWithMulligan', messages: [{ tag: 'FinishedWithMulligan', contents: 'inv-1' }] },
             { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-1' }, messages: [{ tag: 'DiscardCard' }] },
           ],
         },
@@ -788,6 +788,16 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(mulliganVm.activeFocusSurface, 'targetPrompt')
     assert.equal(isGenericChoiceModalQuestion(mulliganGame, PLAYER_1, mulliganVm), false)
     assert.equal(isTargetPromptHandledByHud(mulliganGame, PLAYER_1, mulliganVm), true)
+
+    // The label's wording decides nothing: a card's own option that mentions a mulligan is a choice,
+    // not the mulligan's done button.
+    const wordingGame = makeBaseGame({
+      question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [
+        { tag: 'Label', label: '$pennyWhite.mulliganAgain', messages: [{ tag: 'DrawCards', contents: [] }] },
+        { tag: 'Label', label: 'r2', messages: [] },
+      ] } },
+    })
+    assert.deepEqual(interpretGameChoices(wordingGame, PLAYER_1).allChoices.map((c) => c.isSkipOrDone), [false, false])
   })
 
   await t.test('buildScenarioSymbolTokenReference resolves counts and Easy/Standard vs Hard/Expert effects', () => {

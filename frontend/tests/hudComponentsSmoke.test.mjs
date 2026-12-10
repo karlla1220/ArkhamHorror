@@ -1178,7 +1178,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           [PLAYER_1]: {
             tag: 'ChooseOne',
             choices: [
-              { tag: 'Label', label: 'doneWithMulligan' },
+              { tag: 'Label', label: 'doneWithMulligan', messages: [{ tag: 'FinishedWithMulligan', contents: 'inv-1' }] },
               { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'card-guts' }, messages: [{ tag: 'DiscardCard' }] },
             ],
           },
