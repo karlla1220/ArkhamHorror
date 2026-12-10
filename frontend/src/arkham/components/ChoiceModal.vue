@@ -388,7 +388,6 @@ const title = computed(() => {
       '--spotlight-glow-mid': 'oklch(44% 0.008 250)',
       '--spotlight-glow-ambient': 'oklch(36% 0.006 250)',
       '--spotlight-glow-halo': 'oklch(42% 0.008 250)',
-      '--spotlight-glow-halo-dim': 'oklch(14% 0.003 250)',
       '--story-button-color': '#4C5037',
       '--story-button-hover-color': '#393C29',
     }"
