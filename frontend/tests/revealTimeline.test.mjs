@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { createSSRApp, defineComponent, h, provide, ref } from 'vue'
+import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -37,11 +37,11 @@ test('an update that went back to an earlier step of the scenario is an undo', a
   assert.equal(updateStep({}), null)
 })
 
-test('behind a reveal the turn indicator still says the table waits on this seat', async t => {
+test('behind a reveal or an answer in flight the table-status hub still has this seat choosing', async t => {
   const server = await viteServer(t)
   const { default: TurnIndicator } = await server.ssrLoadModule('/src/arkham/components/TurnIndicator.vue')
   const { useDbCardStore } = await server.ssrLoadModule('/src/stores/dbCards.ts')
-  const { provideActionHub } = await server.ssrLoadModule('/src/arkham/composables/useActionHub.ts')
+  const { provideActionHub, provideTableStatus } = await server.ssrLoadModule('/src/arkham/composables/useActionHub.ts')
 
   const investigator = (id, playerId, title) => ({
     id, playerId, cardCode: id, name: { title }, remainingActions: 3, modifiers: [], tokens: {}, hand: [], assets: [], events: [], skills: [], treacheries: [], engagedEnemies: [],
@@ -60,12 +60,14 @@ test('behind a reveal the turn indicator still says the table waits on this seat
     question: {},
   }
 
-  const render = async (held) => {
+  let status = null
+  const render = async (backend) => {
     const app = createSSRApp(defineComponent({
       setup() {
-        provide('heldQuestion', ref(held))
-        // As Scenario.vue does: the board's hub, built from the game with the question off it.
-        provideActionHub(() => game, () => roland)
+        // As Scenario.vue does: the board's hub, built from the game with the question off it,
+        // and the table-status hub, read off the question map the backend last sent.
+        const board = provideActionHub(() => game, () => roland)
+        status = provideTableStatus(() => game, () => roland, () => backend, board.hub)
         return () => h(TurnIndicator, { game, playerId: roland })
       },
     }))
@@ -78,8 +80,12 @@ test('behind a reveal the turn indicator still says the table waits on this seat
   }
 
   const shown = await render({ [roland]: choosePlayer })
+  // The table-status hub still has Roland choosing; the board's question stays empty.
+  const rolandSeat = status.value.seatQuestions.find((s) => s.playerId === roland)
+  assert.ok(rolandSeat && rolandSeat.choiceCount > 0 && rolandSeat.isCurrentPlayer)
   assert.match(shown, /turn-indicator--mine/)
   assert.doesNotMatch(shown, /Wendy/)
-  // Nothing held: whose turn it is, as before.
-  assert.match(await render(null), /Wendy/)
+  // The backend's question is the board's (nothing held back): whose turn it is, as before.
+  assert.match(await render(game.question), /Wendy/)
+  assert.equal(status.value.seatQuestions.length, 0)
 })

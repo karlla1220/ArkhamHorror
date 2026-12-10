@@ -1159,6 +1159,7 @@ const chooseDecksPoll = useStepPoller({
   onChange: async () => {
     const latest = await fetchGame(props.gameId, props.spectate)
     game.value = latest.game
+    backendQuestion.value = latest.game.question
     if (latest.playerId && !latest.game.question[playerId.value ?? '']) {
       playerId.value = latest.playerId
     }
@@ -1379,6 +1380,7 @@ watch(
           preloadImages(newGame)
           ;(window as Window & { g?: Arkham.Game }).g = newGame
           game.value = newGame
+          backendQuestion.value = newGame.question
           solo.value = multiplayerMode === 'Solo'
           canRedo.value = redoAvailable
           // Engage the Epic event this game belongs to even when the URL lacks
@@ -1495,9 +1497,9 @@ let arrivedUpdates = 0
 let boardUpdate = 0
 let arrivedStep: Arkham.UpdateStep | null = null
 let pendingUpdate: { payload: string; queued: boolean; seq: number } | null = null
-/* This seat's own question while a reveal holds it back. The turn indicator still
- * says the table waits on this seat, rather than falling back to whose turn it is. */
-const heldQuestion = ref<Record<string, Question> | null>(null)
+/* The question map the backend last sent. The board shows another one behind a reveal
+ * and while an answer or undo is in flight; whom the table waits on is read off this. */
+const backendQuestion = shallowRef<Record<string, Question> | null>(null)
 
 function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
   const placementChanged = (
@@ -1523,7 +1525,7 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
   const draws = pendingDraws(updatedGame, playerId.value ?? '')
   const apply = async () => {
     game.value = nextGame
-    heldQuestion.value = locked ? updatedGame.question : null
+    backendQuestion.value = updatedGame.question
     heldPendingDraws.value = draws
     storyAnswerPending.value = false
     await nextTick()
@@ -2594,7 +2596,6 @@ function dropUndoneTimeline() {
   qHead = 0
   gameCard.value = null
   tarotCards.value = []
-  heldQuestion.value = null
   clearDrawSpotlight()
   uiLock.value = false
 }
@@ -2972,6 +2973,7 @@ async function chooseAmounts(amounts: Record<string, number>): Promise<void> {
 
 async function update(state: Arkham.Game) {
   game.value = state
+  backendQuestion.value = state.question
   followPendingUpgradeQuestion(state)
 }
 
@@ -3021,7 +3023,7 @@ provide('processing', processing)
 provide('chooseOrdered', chooseOrdered)
 provide('storyAnswerPending', storyAnswerPending)
 provide('uiLock', uiLock)
-provide('heldQuestion', heldQuestion)
+provide('backendQuestion', backendQuestion)
 provide('gameLog', gameLog)
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
@@ -3202,8 +3204,8 @@ onUnmounted(() => {
       v-if="HudFixtureGallery"
       :game="game"
       :playerId="playerId"
-      @apply="setGameQuestion"
-      @replace="(g: Arkham.Game, pid: string) => { game = g; playerId = pid }"
+      @apply="(q: Record<string, Question>) => { setGameQuestion(q); backendQuestion = q }"
+      @replace="(g: Arkham.Game, pid: string) => { game = g; backendQuestion = g.question; playerId = pid }"
     />
     <dialog v-if="roomAbandoned" class="error-dialog">
       <h2>{{ $t('gameAbandonedTitle') }}</h2>

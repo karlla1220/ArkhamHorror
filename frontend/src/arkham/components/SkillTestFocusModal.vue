@@ -14,7 +14,7 @@ import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
 import { cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
-import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useToast } from '@/toasts'
 import { useMenu } from '@/composable/menu'
@@ -370,8 +370,9 @@ const testFeed = computed(() => {
  * reaction, a forced or a fast trigger within it, or anything other than the commit
  * window every seat has during a test. Who, what, and the options in front of them,
  * read-only; nothing that points at a hand or a deck. */
+const tableStatus = useTableStatus(() => props.game, () => props.playerId)
 const waitingSeats = computed(() =>
-  hub.value.seatQuestions
+  tableStatus.value.seatQuestions
     .filter(
       (s) =>
         !s.isCurrentPlayer &&
