@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useStorage } from '@vueuse/core'
+import TabBusyLight from '@/arkham/components/TabBusyLight.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { useI18n } from 'vue-i18n'
@@ -529,7 +530,7 @@ watch(
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
         <span v-else>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect v-for="n in 10" :key="n" :style="{ '--len': n < 10 ? 44 - 4 * n : 4 }" pathLength="100" /></svg>
+        <TabBusyLight v-if="hasPendingQuestion(investigator)" />
         <button
           v-if="solo"
           v-tooltip="instructions(investigator)"
@@ -545,7 +546,7 @@ watch(
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect v-for="n in 10" :key="n" :style="{ '--len': n < 10 ? 44 - 4 * n : 4 }" pathLength="100" /></svg>
+        <TabBusyLight v-if="hasPendingQuestion(investigator)" />
         <span class="tab-eliminated-badge">
           {{
             investigator.resigned
@@ -654,47 +655,6 @@ ul.tabs__header > li {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-}
-
-/* A seat with something to decide: a light running round its tab, at one speed all the
-   way round (dashes along the outline, not a turning gradient). Nine faint dashes share
-   the head's front end, each 4 longer than the last, so where they overlap the light
-   builds toward the head and trails off behind it like a comet.
-   The top-left turn indicator says who and what; this only says which tab. */
-.tab-busy {
-  position: absolute;
-  inset: -1px;
-  width: calc(100% + 2px);
-  height: calc(100% + 2px);
-  overflow: visible;
-  pointer-events: none;
-  filter: drop-shadow(0 0 3px rgba(255, 220, 150, 0.85));
-}
-.tab-busy rect {
-  x: 1px;
-  y: 1px;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  rx: 3px;
-  fill: none;
-  stroke: rgb(255, 236, 190);
-  stroke-opacity: 0.1;
-  stroke-width: 2;
-  stroke-dasharray: var(--len) calc(100 - var(--len));
-  animation: tab-busy-run 2.4s linear infinite;
-  /* Each starts as far into the run as it is shorter than the longest, which lines the
-     front ends up. (An offset worked out in the keyframes is dropped: a unitless calc
-     is not a valid dash offset, and the light stood still.) */
-  animation-delay: calc((var(--len) - 40) * 0.024s);
-}
-.tab-busy rect:last-child { stroke-opacity: 1; stroke-linecap: round; }
-@keyframes tab-busy-run {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -100; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tab-busy rect { animation: none; stroke-dasharray: none; display: none; }
-  .tab-busy rect:last-child { display: inline; stroke-opacity: 0.6; }
 }
 
 ul.tabs__header > li.tab--selected {
