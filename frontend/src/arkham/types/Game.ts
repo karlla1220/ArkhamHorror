@@ -19,7 +19,7 @@ import { Agenda, agendaDecoder } from '@/arkham/types/Agenda';
 import { Phase, phaseDecoder, PhaseStep, phaseStepDecoder } from '@/arkham/types/Phase';
 import { Asset, assetDecoder } from '@/arkham/types/Asset';
 import { Event, eventDecoder } from '@/arkham/types/Event';
-import { Question, questionDecoder } from '@/arkham/types/Question';
+import { Question, QuestionType, questionDecoder } from '@/arkham/types/Question';
 import { Skill, skillDecoder } from '@/arkham/types/Skill';
 import { Treachery, treacheryDecoder } from '@/arkham/types/Treachery';
 import { SkillTest, skillTestDecoder, SkillTestResults, skillTestResultsDecoder } from '@/arkham/types/SkillTest';
@@ -236,35 +236,50 @@ function cachedByPlayer<T>(cache: WeakMap<Game, Map<string, T>>, game: Game, pla
 
 export function questionChoices(question: Question): Message[] {
   switch (question.tag) {
-    case 'ChooseOne':
+    case QuestionType.CHOOSE_ONE:
       return question.choices;
-    case 'ChooseFromCollection':
+    case QuestionType.CHOOSE_FROM_COLLECTION:
       return question.cardCodes.map(cardCode => ({ tag: MessageType.CARD_LABEL, cardCode, flippable: false }));
-    case 'ChooseN':
+    case QuestionType.CHOOSE_N:
       return question.choices;
-    case 'ChooseUpToN':
+    case QuestionType.CHOOSE_UP_TO_N:
       return question.choices;
-    case 'ChooseSome':
+    case QuestionType.CHOOSE_SOME:
       return question.choices;
-    case 'ChooseSome1':
+    case QuestionType.CHOOSE_SOME_1:
       return question.choices;
-    case 'ChooseOneAtATime':
+    case QuestionType.CHOOSE_ONE_AT_A_TIME:
       return question.choices;
-    case 'ChooseOneAtATimeWithAuto':
+    case QuestionType.CHOOSE_ONE_AT_A_TIME_WITH_AUTO:
       return [{ tag: MessageType.LABEL, label: question.label }, ...question.choices];
-    case 'QuestionLabel':
+    case QuestionType.QUESTION_LABEL:
       return questionChoices(question.question);
-    case 'QuestionWithSource':
+    case QuestionType.QUESTION_WITH_SOURCE:
       return questionChoices(question.question);
-    case 'Read':
+    case QuestionType.READ:
       return question.readChoices.contents;
-    case 'ChooseOneWizard':
+    case QuestionType.CHOOSE_ONE_WIZARD:
       return question.wizardChoices.map(({ label }) => ({ tag: MessageType.LABEL, label }));
-    case 'PickSupplies':
+    case QuestionType.PICK_SUPPLIES:
       return question.choices;
-    case 'PickDestiny':
-      return [];
-    default:
+    case QuestionType.PAY_COST_QUESTION:
+      return questionChoices(question.question);
+    case QuestionType.CHOOSE_ONE_FROM_EACH:
+      return question.choices;
+    // Answered on their own screens, not by picking a choice index.
+    case QuestionType.PICK_DESTINY:
+    case QuestionType.CHOOSE_DECK:
+    case QuestionType.CHOOSE_JOIN_DECK:
+    case QuestionType.CHOOSE_UPGRADE_DECK:
+    case QuestionType.CHOOSE_PAYMENT_AMOUNTS:
+    case QuestionType.CHOOSE_AMOUNTS:
+    case QuestionType.CHOOSE_EXCHANGE_AMOUNTS:
+    case QuestionType.DROP_DOWN:
+    case QuestionType.PICK_SCENARIO_SETTINGS:
+    case QuestionType.PICK_CAMPAIGN_SETTINGS:
+    case QuestionType.PICK_CAMPAIGN_SPECIFIC:
+    case QuestionType.PICK_SCENARIO_SPECIFIC:
+    case QuestionType.CONTINUE_CAMPAIGN:
       return [];
   }
 }
