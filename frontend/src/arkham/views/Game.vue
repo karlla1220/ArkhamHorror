@@ -3041,7 +3041,7 @@ function updateFocusLight() {
   if (!realityAcidLightActive.value) return
 
   const highlighted = [...document.querySelectorAll<HTMLElement>(
-    '.source-highlight, .ability-target, .card-frame-inner.highlighted, .cards-under-indicator--highlighted',
+    '.source-highlight, .enemy--highlighted, .ability-target, .card-frame-inner.highlighted, .cards-under-indicator--highlighted',
   )].find((el) => {
     if (el.closest('.scenario-cards')) return false
     const rect = el.getBoundingClientRect()

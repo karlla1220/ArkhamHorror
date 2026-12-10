@@ -270,7 +270,7 @@ function placeFocusTab() {
   const b = board.getBoundingClientRect()
   const w = tab.offsetWidth
   const h = tab.offsetHeight
-  const targets = Array.from(board.querySelectorAll('.card-frame-inner.highlighted, .source-highlight')).map((e) => e.getBoundingClientRect())
+  const targets = Array.from(board.querySelectorAll('.card-frame-inner.focus-target, .enemy--outer.focus-target img.card')).map((e) => e.getBoundingClientRect())
   const xs = [(b.width - w) / 2, 12, b.width - w - 12]
   const spots = [false, true].flatMap((bottom) => xs.map((x) => ({ x, bottom })))
   const free = spots.find(({ x, bottom }) => {

@@ -110,6 +110,7 @@ function activate() {
           'hud-slot-cell--pending': tile.pending,
           'hud-slot-cell--exhausted': tile.exhausted,
           'hud-slot-cell--usable': tile.actionable,
+          'hud-slot-cell--hub-highlighted': highlight.isHighlighted(tile.id),
           'hud-threat-card--resolving': tile.resolving,
         },
       ]"
@@ -238,11 +239,11 @@ function activate() {
   color: #f5ebd4;
   overflow: hidden;
   cursor: default;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
 .hud-slot-cell:hover {
-  border-color: rgba(243, 217, 153, 0.8);
+  border-color: color-mix(in oklch, var(--usable) 80%, transparent);
 }
 
 /* A double-width tile keeps a single tile's art box; the second column holds the text. */
@@ -263,8 +264,14 @@ function activate() {
 
 .hud-slot-cell--usable {
   cursor: pointer;
-  border-color: #f3d999;
-  box-shadow: 0 0 0 1px rgba(243, 217, 153, 0.45), 0 0 12px rgba(243, 217, 153, 0.32);
+  border-color: var(--usable);
+  box-shadow: var(--usable-glow);
+}
+
+.hud-slot-cell--hub-highlighted {
+  border-color: var(--hub-highlight);
+  box-shadow: var(--hub-highlight-glow);
+  transform: translateY(-4px);
 }
 
 .hud-threat-card--enemy {
@@ -276,8 +283,8 @@ function activate() {
 }
 
 .hud-threat-card--resolving {
-  border-color: rgba(245, 198, 92, 0.85);
-  box-shadow: 0 0 10px rgba(245, 198, 92, 0.35);
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow);
 }
 
 .hud-slot-cell__art {
