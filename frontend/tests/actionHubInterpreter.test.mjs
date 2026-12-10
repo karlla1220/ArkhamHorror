@@ -395,7 +395,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
             {
               tag: 'TargetLabel',
               target: { tag: 'CardIdTarget', contents: 'hand-card-1' },
-              messages: [{ tag: 'SkillTestCommitCard' }],
+              messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: [] } }],
             },
             {
               tag: 'AbilityLabel',
@@ -890,7 +890,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
           tag: 'ChooseUpToN',
           amount: 3,
           choices: [
-            { tag: 'TargetLabel', target: { tag: 'AssetTarget', contents: 'asset-bat' }, messages: [{ tag: 'Exhaust' }] },
+            { tag: 'TargetLabel', target: { tag: 'AssetTarget', contents: 'asset-bat' }, messages: [{ tag: 'ExhaustMessage', contents: { tag: 'Exhaust_', contents: {} } }] },
           ],
         },
       },
@@ -1003,7 +1003,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
               label: 'Damage Ravenous Ghoul',
               messages: [
                 { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
-                { tag: 'SkillTestResultOptions', contents: [] },
+                { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
               ],
             },
             {
@@ -1011,7 +1011,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
               label: '$name __name=s:"01091" name=s:"Overpower"',
               messages: [
                 { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
-                { tag: 'SkillTestResultOptions', contents: [] },
+                { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
               ],
             },
           ],
@@ -1019,6 +1019,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const stOrderHub = interpretGameChoices(stOrderGame, PLAYER_1)
+    // Runner.hs asks this header-less; the wrapped SkillTestResultOptions_ alone puts it on the test screen.
+    assert.equal(stOrderHub.focusMode, 'skillTest')
     const stOrder = findSkillTestResultOrder(stOrderGame, PLAYER_1, stOrderHub, stOrderDb, stOrderT)
     assert.ok(stOrder, 'findSkillTestResultOrder should detect ST.7 simultaneous result options')
     assert.equal(stOrder.totalCount, 2)

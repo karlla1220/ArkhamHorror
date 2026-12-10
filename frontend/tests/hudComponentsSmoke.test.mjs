@@ -776,7 +776,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
-                messages: [{ tag: 'SkillTestCommitCard' }],
+                messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: [] } }],
               },
             ],
           },
@@ -811,12 +811,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
-                messages: [{ tag: 'SkillTestUncommitCard' }],
+                messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestUncommitCard_', contents: [] } }],
               },
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-mind-over-matter' },
-                messages: [{ tag: 'SkillTestCommitCard' }],
+                messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: [] } }],
               },
             ],
           },
@@ -1540,7 +1540,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 label: 'Damage Ravenous Ghoul',
                 messages: [
                   { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
-                  { tag: 'SkillTestResultOptions', contents: [] },
+                  { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
                 ],
               },
               {
@@ -1548,7 +1548,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 label: '$name __name=s:"01091" name=s:"Overpower"',
                 messages: [
                   { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
-                  { tag: 'SkillTestResultOptions', contents: [] },
+                  { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
                 ],
               },
             ],
