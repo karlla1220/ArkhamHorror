@@ -1295,8 +1295,10 @@ img.card.source-highlight {
       background: none;
       border: 0;
       box-shadow: var(--hovered-glow), var(--card-shadow);
+      /* the frame wears the hovered glow; the card's own usable gold glow goes */
       & :deep(.location--can-interact) {
         border-color: var(--hovered);
+        box-shadow: none;
       }
     }
 
