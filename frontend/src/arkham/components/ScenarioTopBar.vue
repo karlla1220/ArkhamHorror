@@ -7,7 +7,7 @@ import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
-import { buildScenarioSymbolTokenReference, type TriggerKind } from '@/arkham/interpreter'
+import { actIsBack, agendaIsBack, buildScenarioSymbolTokenReference, stepLabel, type TriggerKind } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
   agendaThresholdReading,
@@ -16,8 +16,6 @@ import {
   wireModifierRows,
 } from '@/arkham/modifierDisplay'
 import { localizedScenarioName } from '@/arkham/scenarioNames'
-import type { Act } from '@/arkham/types/Act'
-import type { Agenda } from '@/arkham/types/Agenda'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import { MessageType, type Message } from '@/arkham/types/Message'
@@ -91,11 +89,6 @@ const bloodCount = computed(
   () => bagTokens.value.filter((tk) => tk.face === 'BloodToken').length,
 )
 
-// Agendas
-function agendaArtId(agenda: Agenda): string {
-  return agendaCode(agenda, agenda.flipped || agenda.sequence.side.toLowerCase() === 'b')
-}
-
 function formatAbilityTooltip(raw: string | null | undefined): string | null {
   if (!raw) return null
   const localized = raw.startsWith('$') ? handleI18n(raw, t) : localizeEngineText(raw)
@@ -155,20 +148,19 @@ const agendaEntries = computed(() =>
     const extraTokens = Object.entries(agenda.tokens ?? {})
       .filter(([k, v]) => k !== TokenType.Doom && typeof v === 'number' && v > 0)
       .map(([k, v]) => ({ key: k, count: v as number }))
-    const isFlipped = agenda.flipped || agenda.sequence.side.toLowerCase() === 'b'
     const actions = extractCardActions(agenda.id, false)
     const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
     const name = lookupCardName(dbCards, agenda.id, agenda.id)
-    const stepLabel = `${agenda.sequence.step}${agenda.sequence.side.toLowerCase()}`
+    const step = stepLabel(agenda)
 
     return {
       agenda,
       name,
-      stepLabel,
-      ariaLabel: `${t('gameUi.agenda')} ${stepLabel} — ${name}`,
-      artId: agendaArtId(agenda),
-      imageUrl: cardImage(agendaArtId(agenda)),
-      artCrop: isFlipped ? 'full' : 'left',
+      stepLabel: step,
+      ariaLabel: `${t('gameUi.agenda')} ${step} — ${name}`,
+      artId: agendaCode(agenda),
+      imageUrl: cardImage(agendaCode(agenda)),
+      artCrop: agendaIsBack(agenda) ? 'full' : 'left',
       currentDoom,
       effectiveDoom,
       threshold,
@@ -204,19 +196,17 @@ const actEntries = computed(() =>
       (props.scenario.cardsUnderActDeck?.length ?? 0) +
       (act.cardsUnderneath?.length ?? 0) +
       (props.scenario.cardsNextToActDeck?.length ?? 0)
-    const sideLower = act.sequence.side.toLowerCase()
-    const isFrontSide = sideLower === 'a' || sideLower === 'c' || sideLower === 'e' || sideLower === 'g'
     const name = lookupCardName(dbCards, act.id, act.id)
-    const stepLabel = `${act.sequence.number}${sideLower}`
+    const step = stepLabel(act)
 
     return {
       act,
       name,
-      stepLabel,
-      ariaLabel: `${t('gameUi.act')} ${stepLabel} — ${name}`,
+      stepLabel: step,
+      ariaLabel: `${t('gameUi.act')} ${step} — ${name}`,
       artId: cardArt(code),
       imageUrl: cardImage(code),
-      artCrop: isFrontSide ? 'right' : 'full',
+      artCrop: actIsBack(act) ? 'full' : 'right',
       clues,
       resources,
       breaches: act.breaches ?? 0,

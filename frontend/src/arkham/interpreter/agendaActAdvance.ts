@@ -58,18 +58,22 @@ export function findAgendaActAdvance(
 type AgendaLike = NonNullable<Game['agendas']>[string]
 type ActLike = NonNullable<Game['acts']>[string]
 
-const agendaIsBack = (agenda: AgendaLike) =>
+// The one rule for which face an agenda or act shows; every view reads it from here.
+export const agendaIsBack = (agenda: Pick<AgendaLike, 'flipped' | 'sequence'>) =>
   agenda.flipped || ['b', 'd'].includes(agenda.sequence.side.toLowerCase())
-const actIsBack = (act: ActLike) => ['b', 'd', 'f', 'h'].includes(act.sequence.side.toLowerCase())
+export const actIsBack = (act: Pick<ActLike, 'sequence'>) =>
+  ['b', 'd', 'f', 'h'].includes(act.sequence.side.toLowerCase())
+export const stepLabel = ({ sequence }: Pick<AgendaLike, 'sequence'> | Pick<ActLike, 'sequence'>) =>
+  `${'step' in sequence ? sequence.step : sequence.number}${sequence.side.toLowerCase()}`
 
 function agendaInfo(agenda: AgendaLike, choiceIndex: number): AgendaActAdvanceInfo {
   const isBack = agendaIsBack(agenda)
-  const backCode = agendaCode(agenda, isBack)
+  const backCode = agendaCode(agenda)
   return {
     kind: 'agenda',
     entityId: agenda.id,
     cardCode: agenda.id,
-    stepLabel: `${agenda.sequence.step}${agenda.sequence.side.toLowerCase()}`,
+    stepLabel: stepLabel(agenda),
     artId: cardArt(backCode),
     frontImageUrl: cardImage(agenda.id),
     backImageUrl: cardImage(backCode),
@@ -80,12 +84,11 @@ function agendaInfo(agenda: AgendaLike, choiceIndex: number): AgendaActAdvanceIn
 
 function actInfo(act: ActLike, choiceIndex: number): AgendaActAdvanceInfo {
   const code = actCode(act)
-  const sideLower = act.sequence.side.toLowerCase()
   return {
     kind: 'act',
     entityId: act.id,
     cardCode: act.id,
-    stepLabel: `${act.sequence.number}${sideLower}`,
+    stepLabel: stepLabel(act),
     artId: cardArt(code),
     frontImageUrl: cardImage(act.id),
     backImageUrl: cardImage(code),
