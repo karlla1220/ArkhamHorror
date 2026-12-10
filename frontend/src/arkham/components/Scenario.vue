@@ -3779,6 +3779,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 }
 
 .scenario-body {
+  container: scenario-body / inline-size;
   background: var(--background);
   z-index: var(--z-index-1);
   width: 100%;
@@ -3862,8 +3863,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
   grid-column: -2;
   top: 10px;
   right: 12px;
-  /* Clear of the turn chip at the board's top-left. */
-  width: min(400px, calc(100% - 24px));
+  width: min(340px, calc(100% - 24px));
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -3873,6 +3873,13 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 }
 .split-view > .focus-pill-stack {
   grid-row: 1;
+}
+/* No room beside the turn chip at the board's top-left (up to ~340px with its mirror
+   open): the pills go under the chip's head, over the mirror, which folds away. */
+@container scenario-body (max-width: 720px) {
+  .focus-pill-stack {
+    top: 68px;
+  }
 }
 
 .location-cards-scroller {
