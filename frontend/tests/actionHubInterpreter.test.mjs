@@ -375,6 +375,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(vm.conservation.conserved, true)
     assert.equal(vm.promptSourceRef?.kind, 'enemy')
     assert.equal(vm.promptSourceRef?.id, 'enemy-unengaged')
+    // Without a named source, the enemy whose attack is being resolved is the prompt's source.
+    const unsourced = { ...game, question: { [PLAYER_1]: game.question[PLAYER_1].question }, enemyAttackTargets: [{ enemy: 'enemy-unengaged', target: { tag: 'InvestigatorTarget', contents: 'inv-1' } }] }
+    assert.equal(interpretGameChoices(unsourced, PLAYER_1).promptSourceRef?.id, 'enemy-unengaged')
     assert.equal(vm.damageAssignment?.damage, 2)
     assert.equal(vm.damageAssignment?.horror, 1)
     assert.deepEqual(vm.damageAssignment?.choices.map((c) => c.index), [0, 1, 2])

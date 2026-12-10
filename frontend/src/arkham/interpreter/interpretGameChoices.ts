@@ -1335,9 +1335,12 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
     activeFocusSurface = 'skillTest'
   }
 
-  const promptSourceRef = envelope?.sources[0]
-    ? resolveSourceEntity(game, envelope.sources[0])
-    : null
+  // The source the question names; failing that, the enemy whose attack is being resolved.
+  const namedSource = envelope?.sources[0] ? resolveSourceEntity(game, envelope.sources[0]) : null
+  const attacker = game.enemyAttackTargets?.[0]?.enemy
+  const promptSourceRef =
+    (namedSource?.kind !== 'unknown' ? namedSource : null) ??
+    (attacker && game.enemies?.[attacker] ? resolveEntityByTagAndId(game, 'EnemyTarget', attacker) : namedSource)
 
   return {
     playerId,
