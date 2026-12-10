@@ -336,9 +336,10 @@ export function choicesSource(game: Game, playerId: string): Source | null {
   });
 }
 
-// The question map while a reveal holds this client's questions back. Only the
-// seats this client answers for wait (solo answers for all); the others stay, so
-// the turn indicator and tab light still say whom the table waits on.
+// The board's question map while a reveal holds this client's questions back. Only
+// the seats this client answers for wait (solo answers for all); the others stay for
+// their read-only copies. Whom the table waits on is read off the backend's own map
+// (the table-status hub), not this one.
 export function questionsBehindReveal(question: Record<string, Question>, playerId: string, solo: boolean): Record<string, Question> {
   if (solo) return {};
   return Object.fromEntries(Object.entries(question).filter(([pid]) => pid !== playerId));
