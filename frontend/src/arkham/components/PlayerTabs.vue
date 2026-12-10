@@ -16,6 +16,7 @@ import { imgsrc, isTypingTarget } from '@/arkham/helpers';
 import { gameLocalStorageKey } from '@/arkham/localStorage';
 import { IsMobile } from '@/arkham/isMobile';
 import { useDbCardStore } from '@/stores/dbCards'
+import { useActionHub } from '@/arkham/composables/useActionHub'
 
 export interface Props {
   game: Game
@@ -38,9 +39,9 @@ const processing = inject<Ref<boolean>>('processing', ref(false))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const switchInvestigator = inject<((i: string) => void)>('switchInvestigator')
 const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
-const hasChoices = (iid: string) => ArkhamGame.choices(props.game, iid).length > 0
-const hasPendingQuestion = (investigator: Investigator) =>
-  investigator.playerId in (props.game.question ?? {}) && hasChoices(investigator.playerId)
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const hasChoices = (pid: string) => (hub.value.seatQuestions.find((s) => s.playerId === pid)?.choiceCount ?? 0) > 0
+const hasPendingQuestion = (investigator: Investigator) => hasChoices(investigator.playerId)
 const investigators = computed(() => 
   props.playerOrder.filter(iid => !props.game.investigators[iid]?.eliminated).map(iid => props.players[iid])
 )
