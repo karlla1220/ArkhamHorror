@@ -440,7 +440,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true } = options
+      const { openPickerCategory = null, boardFocus = null, openEnemyId = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
@@ -456,7 +456,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             openEncounterDiscard: () => {},
             openVictory: () => {},
           })
-          provideBoardHighlight()
+          const highlightStore = provideBoardHighlight()
+          if (boardFocus) highlightStore.setFocusedTargets(boardFocus.category, boardFocus.ids)
           const hubCtx = provideActionHub(() => game, () => playerId)
           const inv =
             Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId) ??
@@ -467,6 +468,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           if (openPickerCategory) {
             hubCtx.openCategoryPicker(openPickerCategory)
           }
+          if (openEnemyId) hubCtx.openEnemyPicker(openEnemyId)
           return () =>
             h('div', { class: 'smoke-root' }, [
               extra ? extra() : null,
@@ -725,6 +727,28 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(teleportHtml.includes('[combat]'), false, 'Card text [combat] token must be formatted')
       // P1 #1 regression: weapon fight must indicate card bonus rather than plain unarmed damage
       assert.ok(teleportHtml.includes('(+카드 효과)'), 'Weapon Fight row should indicate card bonus')
+    })
+
+    await t.test('Fight focus: the enemy picker replaces the "choose an enemy" tab', async () => {
+      const basicFight = {
+        tag: 'AbilityLabel',
+        investigatorId: 'inv-1',
+        windows: [],
+        ability: {
+          type: { tag: 'ActionAbility', actions: { tag: 'SingleAction', contents: 'Fight' }, skillTypes: null, cost: { tag: 'ActionCost', contents: 1 } },
+          source: { sourceTag: 'OtherSource', tag: 'EnemySource', contents: 'enemy-ghoul' },
+          cardCode: 'c01159', tooltip: null, displayAs: null, index: 100, target: null, basic: true,
+        },
+      }
+      const game = makeRichGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [basicFight, { tag: 'EndTurnButton', investigatorId: 'inv-1' }] } } })
+      const boardFocus = { category: 'fight', ids: ['enemy-ghoul'] }
+      // Round 41: the dock's Fight lights the enemies and shows the tab...
+      const focusOnly = await mountAndRender(game, PLAYER_1, { boardFocus })
+      assert.ok(focusOnly.combined.includes('target-focus-tab'), 'fight focus shows its tab')
+      // ...and clicking the enemy opened its attack list on top of the still-open tab.
+      const picked = await mountAndRender(game, PLAYER_1, { boardFocus, openEnemyId: 'enemy-ghoul' })
+      assert.ok(picked.teleportHtml.includes('action-picker-backdrop'), 'the enemy picker opens')
+      assert.equal(picked.combined.includes('target-focus-tab'), false, 'the tab steps aside for the picker')
     })
 
     await t.test('SkillTestFastWindow1 (exact P0 TDZ regression test: Fast play + SkipTriggers)', async () => {
