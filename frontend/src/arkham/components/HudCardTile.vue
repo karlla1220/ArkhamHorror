@@ -285,8 +285,10 @@ function activate() {
   aspect-ratio: 1.9;
   overflow: hidden;
 }
+/* A fixed height, whatever width it is given, so a narrow place still reads. */
 .hud-tile--compact .hud-slot-cell__art {
-  aspect-ratio: 3.6;
+  aspect-ratio: auto;
+  height: 50px;
 }
 
 /* Overscan left so the card's printed commit icons don't read as UI badges. */
