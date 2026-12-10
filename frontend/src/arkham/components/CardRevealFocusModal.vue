@@ -228,7 +228,7 @@ const isTreacheryCard = computed(
   inset: -44px -48px;
   background: radial-gradient(
     closest-side,
-    color-mix(in oklch, var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost))) 55%, transparent) 30%,
+    color-mix(in oklch, var(--threat) 55%, transparent) 30%,
     rgba(0, 0, 0, 0.74) 64%,
     transparent 100%
   );
@@ -236,7 +236,7 @@ const isTreacheryCard = computed(
 
 .crf-backdrop--threat .crf-card-flip :deep(.card),
 .crf-backdrop--threat .crf-card-flip .card.back {
-  border: 2px solid var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost)));
+  border: 2px solid var(--threat);
 }
 
 .crf-card-flip {

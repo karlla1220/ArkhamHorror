@@ -554,7 +554,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   margin: 0;
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px dashed rgba(243, 217, 153, 0.55);
+  border: 1px dashed color-mix(in oklch, var(--usable) 55%, transparent);
   font-size: 0.85rem;
   text-align: center;
 }
@@ -631,8 +631,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 .gc-card-tile:hover {
   transform: translateY(-2px);
-  border-color: #f3d999;
-  box-shadow: 0 4px 14px rgba(243, 217, 153, 0.25);
+  border-color: var(--usable);
+  box-shadow: 0 4px 14px color-mix(in oklch, var(--usable) 25%, transparent);
 }
 
 .gc-card-tile__img {
@@ -666,7 +666,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 }
 
 .gc-portrait-tile:hover {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: rgba(48, 42, 28, 0.92);
 }
 
@@ -751,7 +751,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 }
 
 .gc-option-btn:hover:not(:disabled) {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: linear-gradient(180deg, rgba(64, 54, 34, 0.95), rgba(44, 37, 24, 0.96));
   color: #fff6d6;
 }

@@ -1532,7 +1532,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   margin-bottom: 4px;
   font-size: 0.74rem;
   font-weight: 700;
-  color: #f3d999;
+  color: var(--usable);
 }
 .st-feed__count {
   opacity: 0.7;
@@ -1550,7 +1550,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-top: none;
 }
 @keyframes st-feed-new {
-  from { background: rgba(243, 217, 153, 0.25); }
+  from { background: color-mix(in oklch, var(--usable) 25%, transparent); }
   to { background: transparent; }
 }
 .st-feed__portrait {
@@ -1955,8 +1955,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 .st-token-effect-row--revealed {
   background: rgba(84, 62, 24, 0.58);
-  border-color: rgba(243, 217, 153, 0.85);
-  box-shadow: 0 0 10px rgba(243, 217, 153, 0.28);
+  border-color: color-mix(in oklch, var(--usable) 85%, transparent);
+  box-shadow: 0 0 10px color-mix(in oklch, var(--usable) 28%, transparent);
 }
 
 .st-token-effect-row__head {
@@ -2215,7 +2215,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   padding: 10px 12px;
   border-radius: 7px;
   background: rgba(18, 22, 30, 0.92);
-  border: 1px solid rgba(243, 217, 153, 0.65);
+  border: 1px solid color-mix(in oklch, var(--usable) 65%, transparent);
   color: #f4ebd6;
   display: flex;
   flex-direction: column;
@@ -2237,8 +2237,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-reaction-box__count {
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(243, 217, 153, 0.2);
-  border: 1px solid rgba(243, 217, 153, 0.55);
+  background: color-mix(in oklch, var(--usable) 20%, transparent);
+  border: 1px solid color-mix(in oklch, var(--usable) 55%, transparent);
   color: #fff3c4;
   font-size: 0.7rem;
 }
@@ -2269,7 +2269,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-skip-btn:hover {
-  border-color: rgba(243, 217, 153, 0.82);
+  border-color: color-mix(in oklch, var(--usable) 82%, transparent);
   background: rgba(54, 62, 78, 0.95);
   color: #fff6dc;
 }
@@ -2440,8 +2440,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex-shrink: 0;
   padding: 4px 9px;
   border-radius: 5px;
-  background: rgba(243, 217, 153, 0.16);
-  border: 1px solid rgba(243, 217, 153, 0.48);
+  background: color-mix(in oklch, var(--usable) 16%, transparent);
+  border: 1px solid color-mix(in oklch, var(--usable) 48%, transparent);
   color: #fbe6b2;
   font-size: 0.72rem;
   font-weight: 800;
