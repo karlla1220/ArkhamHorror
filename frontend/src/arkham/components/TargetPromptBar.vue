@@ -445,8 +445,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  background: rgba(243, 217, 153, 0.22);
-  border: 1px solid rgba(243, 217, 153, 0.55);
+  background: color-mix(in oklch, var(--usable) 22%, transparent);
+  border: 1px solid color-mix(in oklch, var(--usable) 55%, transparent);
   color: #fff2b8;
   flex-shrink: 0;
 }

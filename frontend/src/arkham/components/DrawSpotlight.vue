@@ -146,15 +146,16 @@ onMounted(() => {
 /* Warm lamplight, deliberately not the mythos purple.
  *
  * The encounter reveal owns Indigo/Orchid, so borrowing it made a card you drew
- * for yourself read as something arriving to hurt you. Amber is the opposite
- * signal and stays clear of the meanings already spoken for: magenta is
- * `--select` ("the game is waiting on you"), teal is `--highlight` ("this
- * setting is off its default"). It sits a little warmer than the yellow-gold of
- * `--important` so a glow and a badge are not mistaken for each other.
+ * for yourself read as something arriving to hurt you (that is `--threat`'s
+ * dark red). Amber stays clear of the meanings already spoken for: pale gold is
+ * `--usable` ("you can act on this"), cream is `--hub-highlight` ("the choice
+ * you are pointing at"), teal is `--highlight` ("this setting is off its
+ * default"). It sits a little warmer than the yellow-gold of `--important` so a
+ * glow and a badge are not mistaken for each other.
  *
  * Authored in OKLCH so the four layers are one lightness ramp -- deep core,
- * bright mid, pale ambient, pulsing halo -- rather than four unrelated hex
- * guesses that drift in brightness as the hue moves. */
+ * bright mid, pale ambient, and the halo LampLight flickers with -- rather than
+ * four unrelated hex guesses that drift in brightness as the hue moves. */
 .spotlight {
   --spotlight-card-width: 300px;
   --spotlight-stagger: 0.3s;
@@ -375,7 +376,7 @@ onMounted(() => {
   color: var(--gothic-gold-bright);
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(243, 217, 153, 0.16);
+    inset 0 0 0 1px color-mix(in oklch, var(--usable) 16%, transparent);
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
 }

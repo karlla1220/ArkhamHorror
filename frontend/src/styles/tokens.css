@@ -185,14 +185,14 @@
   --gothic-brass: rgba(196, 169, 118, 0.72);
   --gothic-brass-strong: rgba(214, 184, 122, 0.86);
   --gothic-brass-subtle: rgba(196, 169, 118, 0.32);
-  --gothic-gold: #f3d999;
+  --gothic-gold: var(--usable);
   --gothic-gold-bright: #fff2cc;
   --gothic-parchment-bg: linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%);
   --gothic-parchment-header: linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24));
   --gothic-parchment-ink: #1e1811;
   --gothic-parchment-muted: #4c3e2b;
   --gothic-parchment-rule: rgba(46, 36, 24, 0.4);
-  --gothic-frame-shadow: 0 20px 50px rgba(0, 0, 0, 0.82), inset 0 0 0 1px rgba(243, 217, 153, 0.14);
+  --gothic-frame-shadow: 0 20px 50px rgba(0, 0, 0, 0.82), inset 0 0 0 1px color-mix(in oklch, var(--usable) 14%, transparent);
   --gothic-parchment-shadow: 0 20px 50px rgba(0, 0, 0, 0.82), inset 0 0 0 1px rgba(255, 250, 236, 0.45);
   --gothic-btn-bg: linear-gradient(180deg, #32394a 0%, #1d222e 100%);
   --gothic-btn-hover: linear-gradient(180deg, #3e475c 0%, #262c3b 100%);
