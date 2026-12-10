@@ -811,21 +811,20 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 <template>
   <template v-if="modalVisible">
     <!-- Not a minimise: the test is paused for a nested action, or it is someone else's to watch. -->
-    <Teleport v-if="yieldedToNestedAction || (asPill && !watchExpanded)" to="body">
-      <MinimizedPill
-        :title="
-          yieldedToNestedAction
-            ? t('hud.skillTest.pausedForAction', { title: testTitle })
-            : watchingOnly
-              ? `${testedInvestigatorName} · ${causeChip} ${cause.name} (${skillValue} vs ${skillTest.modifiedDifficulty})`
-              : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
-        "
-        :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
-        :tone="yieldedToNestedAction ? 'muted' : 'default'"
-        :placement="yieldedToNestedAction ? 'top' : 'corner'"
-        @expand="watchExpanded = true"
-      />
-    </Teleport>
+    <MinimizedPill
+      v-if="yieldedToNestedAction || (asPill && !watchExpanded)"
+      :title="
+        yieldedToNestedAction
+          ? t('hud.skillTest.pausedForAction', { title: testTitle })
+          : watchingOnly
+            ? `${testedInvestigatorName} · ${causeChip} ${cause.name} (${skillValue} vs ${skillTest.modifiedDifficulty})`
+            : `${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`
+      "
+      :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
+      :tone="yieldedToNestedAction ? 'muted' : 'default'"
+      :order="940"
+      @expand="watchExpanded = true"
+    />
 
     <!-- Its own treatment on the shared stage: the board and hand stay live around it. -->
     <FocusStage
