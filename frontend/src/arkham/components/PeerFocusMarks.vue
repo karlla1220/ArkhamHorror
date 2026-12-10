@@ -1,15 +1,20 @@
 <script lang="ts" setup>
-/* What the other seats are looking at (shared focus), in their investigator's class
- * colour. Each seat's card stands right above its own tab, so several can be shown at
- * once and each always in the same place; when the thing is on this screen too, a ring
- * around it says where. Both fade in and out. My own hover dims the cards meanwhile. */
+/* What the other seats are looking at (shared focus). Each seat's card stands right above
+ * its own tab as a low HUD tile (the HUD's own component, called compact), so several can
+ * be shown at once and each always in the same place; the tab's colour and a small
+ * portrait say whose. When the thing is on this screen too, a ring in their class colour
+ * says where. Both fade in and out. My own hover dims the tiles meanwhile. */
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 import { portraitImage } from '@/arkham/cardImages'
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import HudCardTile from '@/arkham/components/HudCardTile.vue'
+import { useDbCardStore } from '@/stores/dbCards'
 import type { Game } from '@/arkham/types/Game'
 
-const props = defineProps<{ game: Game }>()
+const props = defineProps<{ game: Game; playerId: string }>()
 const focus = useSharedFocus()
+const dbCards = useDbCardStore()
 
 type Box = { left: number; top: number; width: number; height: number }
 interface Mark {
@@ -17,6 +22,7 @@ interface Mark {
   color: string
   portrait: string
   image: string
+  name: string
   ring: Box | null
   tab: Box | null
 }
@@ -60,6 +66,7 @@ function measure() {
       color: `var(--${inv.class.toLowerCase()})`,
       portrait: portraitImage(inv.cardCode),
       image: target.image,
+      name: target.code ? lookupCardName(dbCards, target.code) : '',
       ring: onScreen(target.entityId),
       tab: tab ? box(tab) : null,
     }]
@@ -97,10 +104,10 @@ onBeforeUnmount(() => {
         v-for="m in marks.filter((m) => m.tab)"
         :key="`card-${m.playerId}`"
         class="peer-focus__card"
-        :style="{ left: `${m.tab!.left}px`, top: `${m.tab!.top - 8}px`, '--peer': m.color }"
+        :style="{ left: `${m.tab!.left}px`, top: `${m.tab!.top - 6}px`, width: `${m.tab!.width}px` }"
       >
-        <img :src="m.image" alt="" class="peer-focus__art" />
-        <img :src="m.portrait" alt="" class="peer-focus__badge" />
+        <HudCardTile :tile="{ key: m.playerId, image: m.image, name: m.name, tag: '' }" :game="game" :playerId="playerId" compact />
+        <img :src="m.portrait" alt="" class="peer-focus__portrait" />
       </div>
     </TransitionGroup>
   </div>
@@ -127,12 +134,20 @@ onBeforeUnmount(() => {
 .peer-focus--under .peer-focus__card {
   opacity: 0.35;
 }
-.peer-focus__art {
-  display: block;
-  width: 96px;
-  border-radius: 7px;
-  border: 2px solid var(--peer);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7);
+.peer-focus__card :deep(.hud-tile) {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+.peer-focus__portrait {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6);
 }
 .peer-focus__badge {
   position: absolute;
