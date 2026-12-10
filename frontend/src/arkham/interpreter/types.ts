@@ -226,6 +226,8 @@ export interface ActionHubViewModel {
   handChoices: InterpretedChoice[]
   /** Strictly skill-test card commit/uncommit choices (never mixed with Fast plays). */
   skillTestCommitChoices: InterpretedChoice[]
+  /** Taking back a card already committed (SkillTestUncommitCard). */
+  skillTestUncommitChoices: InterpretedChoice[]
   targetChoices: InterpretedChoice[]
   focusChoices: InterpretedChoice[]
   fallbackChoices: InterpretedChoice[]

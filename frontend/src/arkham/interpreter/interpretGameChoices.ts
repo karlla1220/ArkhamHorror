@@ -934,6 +934,7 @@ function determineWindowAndFocus(
   fallbackChoices: InterpretedChoice[],
   skillTestControls: InterpretedChoice[],
   skillTestCommitChoices: InterpretedChoice[],
+  skillTestUncommitChoices: InterpretedChoice[],
 ): { windowKind: WindowKind; focusMode: FocusMode } {
   if (!envelope) {
     return { windowKind: 'idle', focusMode: 'none' }
@@ -963,6 +964,7 @@ function determineWindowAndFocus(
       hasActionDockChoices(actionDock) &&
       skillTestControls.length === 0 &&
       skillTestCommitChoices.length === 0 &&
+      skillTestUncommitChoices.length === 0 &&
       reactionStack.forced.length === 0 &&
       reactionStack.reactions.length === 0 &&
       focusChoices.every((c) => c.isSkipOrDone)
@@ -1196,6 +1198,7 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   const reactionStack = emptyReactionStack()
   const handChoices: InterpretedChoice[] = []
   const skillTestCommitChoices: InterpretedChoice[] = []
+  const skillTestUncommitChoices: InterpretedChoice[] = []
   const targetChoices: InterpretedChoice[] = []
   const focusChoices: InterpretedChoice[] = []
   const fallbackChoices: InterpretedChoice[] = []
@@ -1224,7 +1227,8 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
         item.message.tag === MessageType.TARGET_LABEL &&
         isSkillTestCommitChoice(game, item.message, item.targetRef, envelope)
       ) {
-        skillTestCommitChoices.push(item)
+        if (resolvedTags(item.message).includes('SkillTestUncommitCard')) skillTestUncommitChoices.push(item)
+        else skillTestCommitChoices.push(item)
       }
 
       // Route to primary slot
@@ -1313,6 +1317,7 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
     fallbackChoices,
     skillTestControls,
     skillTestCommitChoices,
+    skillTestUncommitChoices,
   )
 
   // Mutually exclusive central focus modal owner (prevents stacked modals like DamageSoak over SkillTest).
@@ -1351,6 +1356,7 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
     reactionStack,
     handChoices,
     skillTestCommitChoices,
+    skillTestUncommitChoices,
     targetChoices,
     focusChoices,
     fallbackChoices,

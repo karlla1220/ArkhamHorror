@@ -125,6 +125,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
     parseScenarioReferenceLines,
+    questionConcernsSkillTest,
     resolvePromptHeader,
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
@@ -425,6 +426,33 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.deepEqual(vm.skillTestCommitChoices.map((c) => c.index), [1])
     assert.deepEqual(vm.handChoices.map((c) => c.index), [1])
     assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [2])
+  })
+
+  await t.test('splits commits from uncommits by the message each runs, and a card named at the commit step is not a commit by itself', () => {
+    const wrapped = (inner) => ({ tag: 'SkillTestMessage', contents: { tag: inner, contents: [] } })
+    const game = makeBaseGame({
+      skillTest: { id: 'st-u', investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-1' }, messages: [wrapped('SkillTestCommitCard_')] },
+            { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'committed-1' }, messages: [wrapped('SkillTestUncommitCard_')] },
+            { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+          ],
+        },
+      },
+    })
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.deepEqual(vm.skillTestCommitChoices.map((c) => c.index), [0])
+    assert.deepEqual(vm.skillTestUncommitChoices.map((c) => c.index), [1])
+
+    // A card's own prompt naming a card at that step (no SkillTestCommitCard) is not the test's.
+    const other = makeBaseGame({
+      skillTest: { id: 'st-u', investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' },
+      question: { [PLAYER_2]: { tag: 'ChooseOne', choices: [{ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'in-play-card' }, messages: [] }] } },
+    })
+    assert.equal(questionConcernsSkillTest(other, unwrapQuestion(other.question[PLAYER_2])), false)
   })
 
   await t.test('never misclassifies FastPlayerWindow InitiatePlayCardWithWindows as a skill test commit', () => {
