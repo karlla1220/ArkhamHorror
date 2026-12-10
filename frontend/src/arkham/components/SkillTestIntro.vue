@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
   font-size: 0.75rem;
   font-weight: 800;
   color: #1d1608;
-  background: var(--gothic-gold-bright, #f3d999);
+  background: var(--gothic-gold-bright);
 }
 
 .st-cause-card__chip--location { background: #8fb8e0; }
@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
   margin: 8px 0 2px;
   font-family: var(--gothic-serif);
   font-size: 1.5rem;
-  color: var(--gothic-gold-bright, #f3d999);
+  color: var(--gothic-gold-bright);
 }
 
 .st-cause-card__line {

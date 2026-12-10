@@ -61,8 +61,8 @@ const textHtml = computed(() => (rec.value?.text ? replaceArkhamDbText(rec.value
 .hybrid-card:hover,
 .hybrid-card:focus-visible {
   transform: translateY(-2px);
-  border-color: #f3d999;
-  box-shadow: 0 4px 14px rgba(243, 217, 153, 0.25);
+  border-color: var(--usable);
+  box-shadow: 0 4px 14px color-mix(in oklch, var(--usable) 25%, transparent);
 }
 
 .hybrid-card--selected {

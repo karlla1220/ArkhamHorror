@@ -625,7 +625,7 @@ const activeSymbolTokens = computed(() =>
 }
 
 .stb-card-pill:hover {
-  border-color: rgba(243, 217, 153, 0.72);
+  border-color: color-mix(in oklch, var(--usable) 72%, transparent);
 }
 
 .stb-card-pill--agenda {
@@ -640,8 +640,8 @@ const activeSymbolTokens = computed(() =>
 
 .stb-card-pill--actionable {
   cursor: pointer;
-  border-color: #f3d999;
-  box-shadow: 0 0 12px rgba(243, 217, 153, 0.42);
+  border-color: var(--usable);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--usable) 42%, transparent);
 }
 
 .stb-card-pill--advance {
@@ -848,7 +848,7 @@ const activeSymbolTokens = computed(() =>
 
 .stb-action-btn--fast,
 .stb-action-btn--reaction {
-  border-color: rgba(243, 217, 153, 0.85);
+  border-color: color-mix(in oklch, var(--usable) 85%, transparent);
   background: linear-gradient(180deg, rgba(64, 86, 128, 0.94), rgba(38, 52, 82, 0.96));
   color: #eef4ff;
 }
@@ -900,11 +900,11 @@ const activeSymbolTokens = computed(() =>
 }
 
 .stb-util-btn--toggle:hover:not(:disabled) {
-  border-color: rgba(243, 217, 153, 0.72);
+  border-color: color-mix(in oklch, var(--usable) 72%, transparent);
 }
 
 .stb-util-btn--open {
-  border-color: rgba(243, 217, 153, 0.65);
+  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
   background: rgba(46, 42, 30, 0.9);
 }
 
@@ -933,7 +933,7 @@ const activeSymbolTokens = computed(() =>
 }
 
 .stb-symbol-chip:hover {
-  border-color: rgba(243, 217, 153, 0.65);
+  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
   background: rgba(68, 56, 30, 0.55);
 }
 

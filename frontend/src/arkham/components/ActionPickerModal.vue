@@ -17,6 +17,7 @@ import {
 import type { EntityRef, InterpretedChoice } from '@/arkham/interpreter'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { isTypingTarget } from '@/arkham/helpers'
+import FocusStage from '@/arkham/components/FocusStage.vue'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -554,94 +555,71 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="isOpen && (pickerChoices.length > 0 || attackRows.length > 0)"
-      class="action-picker-backdrop"
-      :class="{ 'action-picker-backdrop--anchored': anchored && anchorStyle.left }"
-      @click.self="closePicker"
-    >
-      <div class="action-picker-stage" :style="anchored ? anchorStyle : undefined" data-game-actionable="true">
-        <div v-if="spotlightImage && !(anchored && anchorStyle.left)" class="stage-card-pane">
-          <img
-            :src="spotlightImage"
-            :data-image-id="spotlightOverlayId"
-            data-card-overlay-above="true"
-            alt=""
-            class="stage-card-pane__img"
-            draggable="false"
-          />
-        </div>
+  <FocusStage
+    v-if="isOpen && (pickerChoices.length > 0 || attackRows.length > 0)"
+    class="action-picker-backdrop"
+    :class="{ 'action-picker-backdrop--anchored': anchored && anchorStyle.left }"
+    variant="modal"
+    closable
+    :z="1200"
+    :anchor="anchored ? anchorStyle : null"
+    :label="modalTitle"
+    :title="modalTitle"
+    :eyebrow="modalSubtitle"
+    @close="closePicker"
+  >
+    <template v-if="spotlightImage" #card>
+      <img
+        :src="spotlightImage"
+        :data-image-id="spotlightOverlayId"
+        data-card-overlay-above="true"
+        alt=""
+        class="stage-card-pane__img"
+        draggable="false"
+      />
+    </template>
 
-        <div class="stage-parchment-pane">
-          <header class="parchment-header">
-            <h2 class="parchment-title">{{ modalTitle }}</h2>
-            <p class="parchment-subtitle">{{ modalSubtitle }}</p>
-            <button
-              type="button"
-              class="parchment-close"
-              :aria-label="t('close')"
-              @click="closePicker"
-            >
-              ✕
-            </button>
-          </header>
-
-          <div class="option-list">
-            <WideCardTile
-              v-for="item in pickerChoices"
-              :key="item.index"
-              :title="itemTitle(item)"
-              :image="itemThumb(item)"
-              :overlay-id="itemOverlayId(item)"
-              :badge="item.actionCategory ? actionCategoryLabel(item.actionCategory, t) : null"
-              :meta="itemStatHints(item).join(' · ') || null"
-              :desc-html="itemDescHtml(item)"
-              @mouseenter="hoveredOption = item; highlight.setHoverIds(item.highlightIds)"
-              @mouseleave="hoveredOption = null; highlight.clearHover()"
-              @click="selectOption(item)"
-            />
-            <WideCardTile
-              v-for="row in attackRows"
-              :key="`attack-${row.key}`"
-              :title="attackTitle(row)"
-              :image="itemThumb(row.choice)"
-              :overlay-id="itemOverlayId(row.choice)"
-              :badge="actionCategoryLabel(enemyAction, t)"
-              :meta="attackNote(row)"
-              :dashed="row.state !== 'ok'"
-              :class="{ 'attack-row--blocked': row.state === 'blocked' }"
-              @mouseenter="highlight.setHoverIds(row.choice.highlightIds)"
-              @mouseleave="highlight.clearHover()"
-              @click="selectAttack(row)"
-            />
-          </div>
-
-          <div class="parchment-footer">
-            <button type="button" class="cancel-btn" @click="closePicker">
-              {{ t('cancel') }}
-            </button>
-          </div>
-        </div>
-      </div>
+    <div class="option-list">
+      <WideCardTile
+        v-for="item in pickerChoices"
+        :key="item.index"
+        :title="itemTitle(item)"
+        :image="itemThumb(item)"
+        :overlay-id="itemOverlayId(item)"
+        :badge="item.actionCategory ? actionCategoryLabel(item.actionCategory, t) : null"
+        :meta="itemStatHints(item).join(' · ') || null"
+        :desc-html="itemDescHtml(item)"
+        @mouseenter="hoveredOption = item; highlight.setHoverIds(item.highlightIds)"
+        @mouseleave="hoveredOption = null; highlight.clearHover()"
+        @click="selectOption(item)"
+      />
+      <WideCardTile
+        v-for="row in attackRows"
+        :key="`attack-${row.key}`"
+        :title="attackTitle(row)"
+        :image="itemThumb(row.choice)"
+        :overlay-id="itemOverlayId(row.choice)"
+        :badge="actionCategoryLabel(enemyAction, t)"
+        :meta="attackNote(row)"
+        :dashed="row.state !== 'ok'"
+        :class="{ 'attack-row--blocked': row.state === 'blocked' }"
+        @mouseenter="highlight.setHoverIds(row.choice.highlightIds)"
+        @mouseleave="highlight.clearHover()"
+        @click="selectAttack(row)"
+      />
     </div>
-  </Teleport>
+
+    <template #actions>
+      <div class="parchment-footer">
+        <button type="button" class="fs-btn cancel-btn" @click="closePicker">
+          {{ t('cancel') }}
+        </button>
+      </div>
+    </template>
+  </FocusStage>
 </template>
 
 <style scoped>
-.action-picker-backdrop.action-picker-backdrop--anchored {
-  background: transparent;
-  backdrop-filter: none;
-  display: block;
-  padding: 0;
-}
-
-.action-picker-backdrop--anchored .action-picker-stage {
-  position: fixed;
-  width: 380px;
-  max-height: min(420px, 80vh);
-}
-
 /* Rows keep their own height (cost and stats line included); the list scrolls. */
 .option-list > * {
   flex-shrink: 0;
@@ -652,136 +630,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   cursor: not-allowed;
 }
 
-.action-picker-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  background: rgba(6, 10, 16, 0.72);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.action-picker-stage {
-  display: flex;
-  align-items: stretch;
-  gap: 18px;
-  max-width: 820px;
-  width: 100%;
-  max-height: 82vh;
-}
-
-.stage-card-pane {
-  flex: 0 0 240px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .stage-card-pane__img {
+  display: block;
   width: 240px;
   height: auto;
   border-radius: 10px;
-  border: 2px solid rgba(214, 184, 122, 0.75);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
-}
-
-.stage-parchment-pane {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 10px;
-  border: 2px solid var(--gothic-brass-strong);
-  background: var(--gothic-parchment-bg);
-  color: var(--gothic-parchment-ink);
-  box-shadow: var(--gothic-parchment-shadow);
-  overflow: hidden;
-}
-
-.parchment-header {
-  position: relative;
-  padding: 14px 42px 12px 20px;
-  border-bottom: 2px solid var(--gothic-parchment-rule);
-  background: var(--gothic-parchment-header);
-  box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
-  text-align: center;
-}
-
-.parchment-title {
-  margin: 0;
-  font-family: var(--gothic-serif);
-  font-size: 1.24rem;
-  font-weight: 800;
-  color: #19130c;
-}
-
-.parchment-subtitle {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
-  color: var(--gothic-parchment-muted);
-}
-
-.parchment-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(46, 36, 24, 0.35);
-  background: rgba(255, 250, 238, 0.65);
-  color: #2c2419;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .option-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: min(380px, 88vw);
 }
 
-.parchment-footer {
-  padding: 10px 16px 12px;
-  border-top: 1px solid rgba(46, 36, 24, 0.2);
-  display: flex;
-  justify-content: flex-end;
-}
-
-.cancel-btn {
-  padding: 7px 18px;
-  border-radius: 6px;
-  border: 1.5px solid var(--gothic-brass);
-  background: var(--gothic-btn-bg);
-  color: #f7ebd0;
-  font-family: var(--gothic-serif);
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
-}
-
-.cancel-btn:hover {
-  border-color: var(--gothic-gold);
-  background: var(--gothic-btn-hover);
-  box-shadow: 0 0 10px rgba(243, 217, 153, 0.28);
+.action-picker-backdrop--anchored .option-list {
+  min-width: 0;
 }
 
 @media (max-width: 720px) {
-  .action-picker-stage {
-    flex-direction: column;
-    align-items: center;
-  }
-  .stage-card-pane {
-    flex: none;
-  }
   .stage-card-pane__img {
     width: 150px;
   }

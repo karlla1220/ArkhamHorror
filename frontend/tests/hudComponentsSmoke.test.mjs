@@ -1241,7 +1241,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
       const leadRes = await mountAndRender(leadGame, PLAYER_1)
       assert.ok(
-        leadRes.teleportHtml.includes('gc-title') &&
+        leadRes.teleportHtml.includes('fs-title') &&
           leadRes.teleportHtml.includes('>대표 조사자를 선택하세요</h2>'),
         'GenericChoiceModal should promote prompt label directly into the modal heading',
       )
@@ -1820,15 +1820,16 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           flipped: false,
         },
       }
-      const { html } = await mountAndRender(revGame, PLAYER_1, {
+      // FocusStage teleports the reveal to body like every other focus stage.
+      const { teleportHtml: html } = await mountAndRender(revGame, PLAYER_1, {
         revealCard: { title: '폭로', card: enemyCard },
       })
-      assert.ok(html.includes('crf-parchment'), 'CardRevealFocusModal should render parchment rules pane')
+      assert.ok(html.includes('fs-column'), 'CardRevealFocusModal should render the rules column beside the card')
       assert.ok(html.includes('crf-card-flip'), 'CardRevealFocusModal should render flipping card pane')
       assert.ok(html.includes('폭로'), 'CardRevealFocusModal should display eyebrow context title')
       assert.ok(html.includes('crf-continue-btn') && html.includes('계속'), 'CardRevealFocusModal should render localized continue button')
       assert.equal(html.includes('<footer'), false, 'CardRevealFocusModal must never emit <footer> (conflicts with base.css global fixed footer)')
-      assert.ok(html.includes('crf-min-btn'), 'CardRevealFocusModal should offer board-peek minimize button')
+      assert.ok(html.includes('fs-dismiss'), 'CardRevealFocusModal should offer board-peek minimize button')
     })
 
     await t.test('Mid-test triggered Investigate action collapses SkillTestFocusModal to paused pill and surfaces ActionCommandDock + TargetPromptBar', async () => {
