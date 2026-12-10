@@ -89,7 +89,7 @@ function makeBaseGame(overrides = {}) {
     skills: {},
     treacheries: {},
     acts: {
-      'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108' },
+      'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108', sequence: { number: 1, side: 'A' } },
     },
     agendas: {},
     stories: {},
@@ -125,6 +125,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
     parseScenarioReferenceLines,
+    questionConcernsSkillTest,
     resolvePromptHeader,
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
@@ -374,6 +375,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(vm.conservation.conserved, true)
     assert.equal(vm.promptSourceRef?.kind, 'enemy')
     assert.equal(vm.promptSourceRef?.id, 'enemy-unengaged')
+    // Without a named source, the enemy whose attack is being resolved is the prompt's source.
+    const unsourced = { ...game, question: { [PLAYER_1]: game.question[PLAYER_1].question }, enemyAttackTargets: [{ enemy: 'enemy-unengaged', target: { tag: 'InvestigatorTarget', contents: 'inv-1' } }] }
+    assert.equal(interpretGameChoices(unsourced, PLAYER_1).promptSourceRef?.id, 'enemy-unengaged')
     assert.equal(vm.damageAssignment?.damage, 2)
     assert.equal(vm.damageAssignment?.horror, 1)
     assert.deepEqual(vm.damageAssignment?.choices.map((c) => c.index), [0, 1, 2])
@@ -395,7 +399,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
             {
               tag: 'TargetLabel',
               target: { tag: 'CardIdTarget', contents: 'hand-card-1' },
-              messages: [{ tag: 'SkillTestCommitCard' }],
+              messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: [] } }],
             },
             {
               tag: 'AbilityLabel',
@@ -425,6 +429,33 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.deepEqual(vm.skillTestCommitChoices.map((c) => c.index), [1])
     assert.deepEqual(vm.handChoices.map((c) => c.index), [1])
     assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [2])
+  })
+
+  await t.test('splits commits from uncommits by the message each runs, and a card named at the commit step is not a commit by itself', () => {
+    const wrapped = (inner) => ({ tag: 'SkillTestMessage', contents: { tag: inner, contents: [] } })
+    const game = makeBaseGame({
+      skillTest: { id: 'st-u', investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' },
+      question: {
+        [PLAYER_1]: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-1' }, messages: [wrapped('SkillTestCommitCard_')] },
+            { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'committed-1' }, messages: [wrapped('SkillTestUncommitCard_')] },
+            { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+          ],
+        },
+      },
+    })
+    const vm = interpretGameChoices(game, PLAYER_1)
+    assert.deepEqual(vm.skillTestCommitChoices.map((c) => c.index), [0])
+    assert.deepEqual(vm.skillTestUncommitChoices.map((c) => c.index), [1])
+
+    // A card's own prompt naming a card at that step (no SkillTestCommitCard) is not the test's.
+    const other = makeBaseGame({
+      skillTest: { id: 'st-u', investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' },
+      question: { [PLAYER_2]: { tag: 'ChooseOne', choices: [{ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'in-play-card' }, messages: [] }] } },
+    })
+    assert.equal(questionConcernsSkillTest(other, unwrapQuestion(other.question[PLAYER_2])), false)
   })
 
   await t.test('never misclassifies FastPlayerWindow InitiatePlayCardWithWindows as a skill test commit', () => {
@@ -750,7 +781,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
         [PLAYER_1]: {
           tag: 'ChooseOne',
           choices: [
-            { tag: 'Label', label: 'doneWithMulligan' },
+            { tag: 'Label', label: 'doneWithMulligan', messages: [{ tag: 'FinishedWithMulligan', contents: 'inv-1' }] },
             { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-1' }, messages: [{ tag: 'DiscardCard' }] },
           ],
         },
@@ -760,6 +791,16 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(mulliganVm.activeFocusSurface, 'targetPrompt')
     assert.equal(isGenericChoiceModalQuestion(mulliganGame, PLAYER_1, mulliganVm), false)
     assert.equal(isTargetPromptHandledByHud(mulliganGame, PLAYER_1, mulliganVm), true)
+
+    // The label's wording decides nothing: a card's own option that mentions a mulligan is a choice,
+    // not the mulligan's done button.
+    const wordingGame = makeBaseGame({
+      question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [
+        { tag: 'Label', label: '$pennyWhite.mulliganAgain', messages: [{ tag: 'DrawCards', contents: [] }] },
+        { tag: 'Label', label: 'r2', messages: [] },
+      ] } },
+    })
+    assert.deepEqual(interpretGameChoices(wordingGame, PLAYER_1).allChoices.map((c) => c.isSkipOrDone), [false, false])
   })
 
   await t.test('buildScenarioSymbolTokenReference resolves counts and Easy/Standard vs Hard/Expert effects', () => {
@@ -890,7 +931,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
           tag: 'ChooseUpToN',
           amount: 3,
           choices: [
-            { tag: 'TargetLabel', target: { tag: 'AssetTarget', contents: 'asset-bat' }, messages: [{ tag: 'Exhaust' }] },
+            { tag: 'TargetLabel', target: { tag: 'AssetTarget', contents: 'asset-bat' }, messages: [{ tag: 'ExhaustMessage', contents: { tag: 'Exhaust_', contents: {} } }] },
           ],
         },
       },
@@ -1003,7 +1044,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
               label: 'Damage Ravenous Ghoul',
               messages: [
                 { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
-                { tag: 'SkillTestResultOptions', contents: [] },
+                { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
               ],
             },
             {
@@ -1011,7 +1052,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
               label: '$name __name=s:"01091" name=s:"Overpower"',
               messages: [
                 { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
-                { tag: 'SkillTestResultOptions', contents: [] },
+                { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
               ],
             },
           ],
@@ -1019,6 +1060,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const stOrderHub = interpretGameChoices(stOrderGame, PLAYER_1)
+    // Runner.hs asks this header-less; the wrapped SkillTestResultOptions_ alone puts it on the test screen.
+    assert.equal(stOrderHub.focusMode, 'skillTest')
     const stOrder = findSkillTestResultOrder(stOrderGame, PLAYER_1, stOrderHub, stOrderDb, stOrderT)
     assert.ok(stOrder, 'findSkillTestResultOrder should detect ST.7 simultaneous result options')
     assert.equal(stOrder.totalCount, 2)

@@ -598,7 +598,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         }),
       )
       app.directive('tooltip', {})
-      app.provide('solo', ref(true))
+      app.provide('solo', ref(solo))
       app.provide('switchInvestigator', () => {})
       app.provide('skipAllTriggers', () => {})
       app.provide('skipAllAvailable', ref(true))
@@ -776,7 +776,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
-                messages: [{ tag: 'SkillTestCommitCard' }],
+                messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: [] } }],
               },
             ],
           },
@@ -792,6 +792,24 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         false,
         'Teammates without pending questions must not appear as switch buttons',
       )
+    })
+
+    await t.test('An unresolved target inside a skill test is shown by the test alone, not also by TargetPromptBar', async () => {
+      const game = makeRichGame({
+        skillTest: makeSkillTest({ investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+              { tag: 'TargetLabel', target: { tag: 'SomeFutureTarget', contents: 'x' }, messages: [] },
+            ],
+          },
+        },
+      })
+      const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
+      assert.ok(teleportHtml.includes('st-footer'), 'SkillTestFocusModal owns the question')
+      assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must not repeat the test\'s fallback choice')
     })
 
     await t.test('P2-2: Already-committed card moves to uncommit row instead of duplicating in hand commit list', async () => {
@@ -811,12 +829,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
-                messages: [{ tag: 'SkillTestUncommitCard' }],
+                messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestUncommitCard_', contents: [] } }],
               },
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-mind-over-matter' },
-                messages: [{ tag: 'SkillTestCommitCard' }],
+                messages: [{ tag: 'SkillTestMessage', contents: { tag: 'SkillTestCommitCard_', contents: [] } }],
               },
             ],
           },
@@ -1160,7 +1178,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           [PLAYER_1]: {
             tag: 'ChooseOne',
             choices: [
-              { tag: 'Label', label: 'doneWithMulligan' },
+              { tag: 'Label', label: 'doneWithMulligan', messages: [{ tag: 'FinishedWithMulligan', contents: 'inv-1' }] },
               { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'card-guts' }, messages: [{ tag: 'DiscardCard' }] },
             ],
           },
@@ -1540,7 +1558,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 label: 'Damage Ravenous Ghoul',
                 messages: [
                   { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
-                  { tag: 'SkillTestResultOptions', contents: [] },
+                  { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
                 ],
               },
               {
@@ -1548,7 +1566,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 label: '$name __name=s:"01091" name=s:"Overpower"',
                 messages: [
                   { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
-                  { tag: 'SkillTestResultOptions', contents: [] },
+                  { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
                 ],
               },
             ],

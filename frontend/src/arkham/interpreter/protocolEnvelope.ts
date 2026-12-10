@@ -1,13 +1,12 @@
 import { LEAD_ONLY_HEADERS } from './leadOnlyQuestions'
 import { cardId, toCardContents } from '@/arkham/types/Card'
 import type { Cost } from '@/arkham/types/Cost'
-import type { FlavorText } from '@/arkham/types/FlavorText'
 import { questionChoices, type Game } from '@/arkham/types/Game'
-import type { AbilityLabelWindow, Message } from '@/arkham/types/Message'
+import type { AbilityLabelWindow } from '@/arkham/types/Message'
 import { QuestionType, type Question } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 import type { Target } from '@/arkham/types/Target'
-import type { EntityKind, EntityRef, IndexedChoice, QuestionEnvelope } from './types'
+import type { EntityKind, EntityRef, QuestionEnvelope } from './types'
 
 const DEDICATED_SCREEN_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_DECK,
@@ -30,11 +29,16 @@ const STRUCTURED_PICKER_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_FROM_COLLECTION,
 ])
 
-/** Every `tag` nested in a message list (through `contents` / `message` / `messages`). */
+/**
+ * Every `tag` nested in a message list (through `contents` / `message` / `messages`),
+ * named as the backend source names it: a Haskell pattern synonym such as
+ * `SkillTestResultOptions` is on the wire as `{tag:"SkillTestMessage", contents:{tag:"SkillTestResultOptions_"}}`,
+ * and is listed here as `SkillTestResultOptions` (the wrapper itself is not listed).
+ */
 export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5): string[] {
   if (!Array.isArray(messages) || messages.length === 0) return []
   const tags: string[] = []
-  const walk = (node: unknown, depth: number) => {
+  const walk = (node: unknown, depth: number, wrapped = false) => {
     if (depth > maxDepth || node === null || node === undefined) return
     if (Array.isArray(node)) {
       for (const item of node) walk(item, depth + 1)
@@ -42,7 +46,19 @@ export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5
     }
     if (typeof node === 'object') {
       const obj = node as Record<string, unknown>
-      if (typeof obj.tag === 'string') tags.push(obj.tag)
+      const inner = obj.contents as { tag?: unknown } | null | undefined
+      const isWrapper =
+        typeof obj.tag === 'string' &&
+        obj.tag.endsWith('Message') &&
+        typeof inner === 'object' &&
+        inner !== null &&
+        !Array.isArray(inner) &&
+        typeof inner.tag === 'string'
+      if (isWrapper) {
+        walk(inner, depth, true)
+        return
+      }
+      if (typeof obj.tag === 'string') tags.push(wrapped ? obj.tag.replace(/_$/, '') : obj.tag)
       if ('contents' in obj) walk(obj.contents, depth + 1)
       if ('message' in obj) walk(obj.message, depth + 1)
       if ('messages' in obj) walk(obj.messages, depth + 1)
@@ -50,24 +66,6 @@ export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5
   }
   walk(messages, 0)
   return tags
-}
-
-/**
- * Raw indexed choices of a leaf Question: `Game.ts`'s `questionChoices`, plus
- * `ChooseOneFromEach` / `PayCostQuestion` and any future question carrying `choices`.
- */
-export function extractLeafChoices(leaf: Question): IndexedChoice[] {
-  if (
-    leaf.tag === QuestionType.PAY_COST_QUESTION ||
-    leaf.tag === QuestionType.QUESTION_LABEL ||
-    leaf.tag === QuestionType.QUESTION_WITH_SOURCE
-  ) {
-    return extractLeafChoices(leaf.question)
-  }
-  let messages = leaf.tag === QuestionType.CHOOSE_ONE_FROM_EACH ? leaf.choices : questionChoices(leaf)
-  const fallback = (leaf as { choices?: unknown }).choices
-  if (messages.length === 0 && Array.isArray(fallback)) messages = fallback as Message[]
-  return messages.map((message, index) => ({ index, message }))
 }
 
 /**
@@ -81,7 +79,6 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
   const sources: Source[] = []
   const tooltips: string[] = []
   const promptCards: string[] = []
-  let flavorText: FlavorText | null = null
   let isLeadChoice = false
 
   let current: Question = question
@@ -110,10 +107,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
   }
 
   if (current.tag === QuestionType.READ) {
-    flavorText = current.flavorText
     if (Array.isArray(current.readCards)) promptCards.push(...current.readCards)
-  } else if (current.tag === QuestionType.CHOOSE_ONE_WIZARD) {
-    flavorText = current.flavorText
   } else if (current.tag === QuestionType.CHOOSE_FROM_COLLECTION) {
     sources.push(current.source)
   } else if (current.tag === QuestionType.CHOOSE_EXCHANGE_AMOUNTS) {
@@ -134,7 +128,6 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
 
   return {
     rawQuestion: question,
-    leafQuestion: current,
     leafTag: current.tag,
     labels,
     isLeadChoice,
@@ -142,10 +135,9 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
     sources,
     tooltips,
     promptCards: Array.from(new Set(promptCards)),
-    flavorText,
     isPlayerWindow,
     isWindow,
-    indexedChoices: extractLeafChoices(current),
+    indexedChoices: questionChoices(current).map((message, index) => ({ index, message })),
     selectionAmount,
     isDedicatedScreen: DEDICATED_SCREEN_TAGS.has(current.tag),
     isStructuredPicker: STRUCTURED_PICKER_TAGS.has(current.tag),

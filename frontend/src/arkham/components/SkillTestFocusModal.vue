@@ -22,7 +22,6 @@ import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
 import {
   buildScenarioSymbolTokenReference,
-  findAgendaActAdvance,
   findSkillTestResultOrder,
   resolvePromptHeader,
   type InterpretedChoice,
@@ -51,7 +50,6 @@ import {
   type AbilityLabel,
   type AbilityMessage,
   type Message,
-  type StartSkillTestButton,
 } from '@/arkham/types/Message'
 import { cannotCommitCardsToWords, type Modifier } from '@/arkham/types/Modifier'
 import {
@@ -65,9 +63,9 @@ import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode } from '@/arkham/types/Card'
 import { cardImage } from '@/arkham/cardImages'
 import { renderLogPart } from '@/arkham/logTranscript'
-import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
+import { logArt, logHead, logOwner, logRef } from '@/arkham/logNews'
+import type { LogEntry } from '@/arkham/types/GameLog'
 import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
-import { agendaActChoice } from '@/arkham/leadChoice'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
 import type { Ability } from '@/arkham/types/Ability'
@@ -190,11 +188,12 @@ const testTitle = computed(() => {
   return t('skillTestTitle')
 })
 
+const startSkillTestChoice = computed(() =>
+  hub.value.skillTestControls.find((c) => c.message.tag === MessageType.START_SKILL_TEST_BUTTON) ?? null,
+)
 const investigatorPortrait = computed(() => {
-  const choice = choices.value.find(
-    (c): c is StartSkillTestButton => c.tag === MessageType.START_SKILL_TEST_BUTTON,
-  )
-  const invId = choice ? choice.investigatorId : props.skillTest.investigator
+  const start = startSkillTestChoice.value?.message
+  const invId = start?.tag === MessageType.START_SKILL_TEST_BUTTON ? start.investigatorId : props.skillTest.investigator
   const player = props.game.investigators[invId]
   if (!player) return null
   const code =
@@ -227,52 +226,20 @@ const supportSwitchSeats = computed(() => {
     }))
 })
 
-const applyResultsAction = computed(() =>
-  choices.value.findIndex((c) => c.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON),
+const applyResultsAction = computed(
+  () => hub.value.skillTestControls.find((c) => c.message.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON)?.index ?? -1,
 )
-const startSkillTestAction = computed(() =>
-  choices.value.findIndex((c) => c.tag === MessageType.START_SKILL_TEST_BUTTON),
-)
+const startSkillTestAction = computed(() => startSkillTestChoice.value?.index ?? -1)
 
-// Only true skill-test commit choices (Fast card plays are handled in PhaseAndReactionDock).
-const committableHandChoices = computed(() => hub.value.skillTestCommitChoices)
+// Commit and uncommit choices as the interpreter reads them (Fast card plays are PhaseAndReactionDock's).
+const availableCommitChoices = computed(() => hub.value.skillTestCommitChoices)
+const uncommitChoices = computed(() => hub.value.skillTestUncommitChoices)
 const committedCards = computed(() => props.skillTest.committedCards)
-
-const committedCardIdSet = computed(() => {
-  const ids = new Set<string>()
-  for (const c of committedCards.value) {
-    ids.add(Cards.toCardContents(c).id)
-  }
-  return ids
-})
-
-function isUncommitChoice(item: (typeof committableHandChoices.value)[number]): boolean {
-  if (
-    item.message.tag === 'TargetLabel' &&
-    Array.isArray(item.message.messages) &&
-    item.message.messages.some(
-      (m) => typeof m === 'object' && m !== null && (m as { tag?: unknown }).tag === 'SkillTestUncommitCard',
-    )
-  ) {
-    return true
-  }
-  const refId = item.targetRef?.cardId ?? item.targetRef?.id ?? null
-  return Boolean(refId && committedCardIdSet.value.has(refId))
-}
-
-const uncommitChoices = computed(() => committableHandChoices.value.filter(isUncommitChoice))
-const availableCommitChoices = computed(() =>
-  committableHandChoices.value.filter((item) => !isUncommitChoice(item)),
-)
 
 // Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
 // StorySpotlight, DamageSoakModal, card reveal, or a dedicated screen owns focus.
 const hasStorySpotlight = computed(() =>
-  Boolean(
-    findStoryCardRead(props.game, props.playerId) ||
-      findStoryCardChoiceRead(props.game, props.playerId) ||
-      findAgendaActAdvance(props.game, props.playerId),
-  ),
+  Boolean(findStoryCardRead(props.game, props.playerId) || findStoryCardChoiceRead(props.game, props.playerId)),
 )
 // Once a resolved test has handed over to damage/horror assignment, coming back
 // to it for the moment before it ends is only a flash. Stay away unless this seat
@@ -288,17 +255,14 @@ const flashAfterAssignment = computed(
   () => assignedAfterResultFor.value === props.skillTest.id && choices.value.length === 0,
 )
 
-// The card a test advanced asks its own choice on its spotlight (see agendaActChoice).
-const onAgendaActSpotlight = computed(() => agendaActChoice(props.game, props.playerId) !== null)
+// Folded away (not even a pill) while a surface that is not the test's owns the screen.
+const SURFACES_OVER_TEST = new Set(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
 const modalVisible = computed(
   () =>
-    !onAgendaActSpotlight.value &&
     !flashAfterAssignment.value &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
-    hub.value.activeFocusSurface !== 'damageAssignment' &&
-    hub.value.activeFocusSurface !== 'dedicatedScreen' &&
-    hub.value.activeFocusSurface !== 'cardReveal',
+    !SURFACES_OVER_TEST.has(hub.value.activeFocusSurface),
 )
 
 // When a mid-test reaction triggers a nested action (e.g. Ursula Downs free Investigate),
@@ -358,12 +322,11 @@ const FEED_KEYS = new Set(['log.commits', 'log.triggersAbility', 'log.triggersFo
 // Something falling during the test is news whoever did it -- the tester included: an enemy
 // a teammate's reaction finished off would otherwise go unseen behind this screen.
 const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
-const headOf = (e: LogEntry) => e.body.find((p): p is Extract<LogPart, { tag: 'LogI18n' }> => p.tag === 'LogI18n')
 const testFeed = computed(() => {
   const entries = gameLog.value
   let start = -1
   for (let i = entries.length - 1; i >= 0; i--) {
-    if (headOf(entries[i])?.contents[0].startsWith('log.testOpens')) {
+    if (logHead(entries[i])?.contents[0].startsWith('log.testOpens')) {
       start = i
       break
     }
@@ -371,21 +334,15 @@ const testFeed = computed(() => {
   if (start < 0) return []
   const tester = props.skillTest.investigator
   return entries.slice(start + 1).flatMap((e) => {
-    const head = headOf(e)
+    const head = logHead(e)
     if (!head) return []
     const [key, vars] = head.contents
     if (e.audience?.tag === 'OnlyPlayer' && e.audience.contents !== props.playerId) return []
     const text = e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
     if (DEFEAT_KEYS.has(key)) {
-      const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents : null
-      const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents : null
+      const target = logRef(vars.target)
       // No source (a basic attack's, which names only the enemy; see GameLog): no one is named.
-      const ownerId =
-        source?.kind === 'RefInvestigator'
-          ? source.entityId
-          : source?.kind === 'RefAsset' && source.entityId
-            ? props.game.assets?.[source.entityId]?.controller ?? null
-            : null
+      const ownerId = logOwner(props.game, logRef(vars.source))
       const owner = ownerId ? props.game.investigators[ownerId] : null
       return [{
         key: e.seq,
@@ -395,15 +352,11 @@ const testFeed = computed(() => {
       }]
     }
     if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
-    const actorPart = vars.investigator
-    const actorId = actorPart?.tag === 'LogRefPart' ? actorPart.contents.entityId : null
+    const actorId = logRef(vars.investigator)?.entityId ?? null
     if (!actorId || actorId === tester) return []
     const actor = props.game.investigators[actorId]
     if (!actor) return []
-    const art = Object.entries(vars)
-      .filter(([name]) => name !== 'investigator')
-      .map(([, part]) => (part.tag === 'LogRefPart' ? part.contents : null))
-      .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode
+    const art = logArt(vars)
     return [{
       key: e.seq,
       portrait: portraitImage(actor.cardCode),
@@ -480,7 +433,9 @@ function reactionBadgeLabel(item: InterpretedChoice): string {
 }
 
 // Mid-test target/cost prompts (e.g. Wendy Adams's HandDiscardCost 1 #any after triggering her reaction).
-const commitIndexSet = computed(() => new Set(committableHandChoices.value.map((c) => c.index)))
+const commitIndexSet = computed(
+  () => new Set([...availableCommitChoices.value, ...uncommitChoices.value].map((c) => c.index)),
+)
 const midTestTargetChoices = computed<InterpretedChoice[]>(() => {
   const byIdx = new Map<number, InterpretedChoice>()
   for (const item of [...hub.value.targetChoices, ...hub.value.fallbackChoices]) {

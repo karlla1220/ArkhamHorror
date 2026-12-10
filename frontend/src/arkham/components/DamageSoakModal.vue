@@ -139,27 +139,7 @@ const recipients = computed<SoakRecipient[]>(() => {
   )
 })
 
-const effectiveSourceRef = computed(() => {
-  if (hub.value.promptSourceRef && hub.value.promptSourceRef.kind !== 'unknown') {
-    return hub.value.promptSourceRef
-  }
-  const attackingEnemyId = props.game.enemyAttackTargets?.[0]?.enemy
-  if (attackingEnemyId && props.game.enemies?.[attackingEnemyId]) {
-    const enemy = props.game.enemies[attackingEnemyId]
-    return {
-      kind: 'enemy' as const,
-      id: enemy.id,
-      cardCode: enemy.cardCode,
-      cardId: enemy.cardId,
-      locationId: null,
-      engagedInvestigatorIds: enemy.engagedInvestigators ?? [],
-      inPlay: true,
-      inHand: false,
-      isGhost: false,
-    }
-  }
-  return hub.value.promptSourceRef
-})
+const effectiveSourceRef = computed(() => hub.value.promptSourceRef)
 
 const sourceName = computed(() =>
   resolveEntityDisplayName(props.game, dbCards, effectiveSourceRef.value, t),

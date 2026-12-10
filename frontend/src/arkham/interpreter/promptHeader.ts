@@ -40,12 +40,11 @@ function inferPromptKeyFromTargetMessages(
   const anyHas = (...candidates: string[]) =>
     allTagSets.some((tags) => candidates.some((cand) => tags.includes(cand)))
   const allInHand = targetLabels.every((c) => c.targetRef?.inHand)
-  const allAssets = targetLabels.every((c) => c.targetRef?.kind === 'asset')
 
   if (everyHas('AdvanceAgendaBy', 'AdvanceAgenda')) return 'hud.prompts.advanceAgenda'
   if (everyHas('AdvanceAct')) return 'hud.prompts.advanceAct'
   if (everyHas('RefillSlots')) return 'hud.prompts.refillSlots'
-  if (everyHas('EnemyAttack', 'EnemyAttackMessage', 'EnemyAttack_')) return 'hud.prompts.enemyAttackOrder'
+  if (everyHas('EnemyAttack')) return 'hud.prompts.enemyAttackOrder'
   if (everyHas('SkillTestCommitCard', 'SkillTestUncommitCard')) return 'hud.prompts.commitCard'
   if (everyHas('InitiatePlayCardWithWindows', 'InitiatePlayCard', 'PlayCard')) return 'hud.prompts.playCard'
   if (everyHas('DiscardCard', 'HandDiscardCost')) return 'hud.prompts.discardCard'
@@ -61,11 +60,7 @@ function inferPromptKeyFromTargetMessages(
     if (anyHas('ReturnToHandCost', 'ReturnToHand')) return 'hud.prompts.returnToHand'
     return 'hud.prompts.payCostGeneric'
   }
-  if (everyHas('Discard', 'ToDiscard')) {
-    if (allInHand) return 'hud.prompts.discardCard'
-    if (allAssets) return 'hud.prompts.discardTarget'
-    return 'hud.prompts.discardTarget'
-  }
+  if (everyHas('Discard', 'ToDiscard')) return allInHand ? 'hud.prompts.discardCard' : 'hud.prompts.discardTarget'
   if (everyHas('Exhaust')) return 'hud.prompts.exhaustTarget'
   if (everyHas('DealDamage', 'EnemyDamage', 'NonAttackDamageEffect', 'InvestigatorAssignDamage')) {
     return 'hud.prompts.dealDamage'
@@ -121,14 +116,7 @@ function inferPromptKeyFromChoices(
   if (tags.size === 1) {
     const onlyTag = nonSkip[0].message.tag
     switch (onlyTag) {
-      case MessageType.FIGHT_LABEL:
-      case MessageType.FIGHT_LABEL_WITH_SKILL:
-        return 'hud.prompts.fightTarget'
-      case MessageType.EVADE_LABEL:
-      case MessageType.EVADE_LABEL_WITH_SKILL:
-        return 'hud.prompts.evadeTarget'
-      case MessageType.ENGAGE_LABEL:
-        return 'hud.prompts.engageTarget'
+      // Fight / Evade / Engage labels carry an actionCategory and are named above.
       case MessageType.SKILL_LABEL:
       case MessageType.SKILL_LABEL_WITH_LABEL:
         return 'hud.prompts.chooseSkill'

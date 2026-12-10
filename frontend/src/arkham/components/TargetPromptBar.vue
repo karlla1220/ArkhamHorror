@@ -13,8 +13,8 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import {
   actionDockChoices,
-  findAgendaActAdvance,
-  isGenericChoiceModalQuestion,
+  isTargetPromptHandledByHud,
+  isTriggeredActionPrompt,
   resolvePromptHeader,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
@@ -57,14 +57,7 @@ const focusMode = computed<'move' | 'fight' | 'evade' | null>(() =>
 // Triggered / nested action prompt (e.g. Ursula Downs reaction "Take an investigate action"
 // during or outside a skill test): not a regular turn PlayerWindow, so surface direct 1-click
 // action chips with map hover highlights right above the hand fan.
-const isTriggeredActionMode = computed(
-  () =>
-    !isMoveFocusMode.value &&
-    hub.value.activeFocusSurface === 'none' &&
-    hub.value.windowKind === 'action' &&
-    hub.value.envelope !== null &&
-    !hub.value.envelope.isPlayerWindow,
-)
+const isTriggeredActionMode = computed(() => !isMoveFocusMode.value && isTriggeredActionPrompt(hub.value))
 
 const triggeredActionChoices = computed<InterpretedChoice[]>(() => {
   const byIdx = new Map<number, InterpretedChoice>()
@@ -91,9 +84,7 @@ const doneChoice = computed(() => {
   return hub.value.focusChoices.find((c) => c.isSkipOrDone) ?? null
 })
 
-const isMulliganPrompt = computed(() =>
-  Boolean(doneChoice.value && (doneChoice.value.labelHint ?? '').toLowerCase().includes('mulligan')),
-)
+const isMulliganPrompt = computed(() => doneChoice.value?.finishesMulligan ?? false)
 
 // Track initial mulligan target count per player so pre-existing setup discards
 // (e.g. Daisy's discard pile before mulligan) are never miscounted as redraws.
@@ -123,26 +114,11 @@ const mulliganRedrawCount = computed(() => {
 
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
-const visible = computed(() => {
-  if (uiLock.value) return false
-  if (focusMode.value) return true
-  if (findAgendaActAdvance(props.game, props.playerId) !== null) return false
-  if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) return false
-  if (
-    isTriggeredActionMode.value &&
-    (triggeredActionChoices.value.length > 0 || doneChoice.value !== null)
-  ) {
-    return true
-  }
-  if (hub.value.fallbackChoices.length > 0) return true
-  if (
-    hub.value.activeFocusSurface === 'targetPrompt' &&
-    (hub.value.targetChoices.length > 0 || doneChoice.value !== null)
-  ) {
-    return true
-  }
-  return false
-})
+// Board-focus modes are this bar's own pickers; any question it shows is the one the
+// interpreter gives it (ChoiceModal steps aside on the same predicate).
+const visible = computed(
+  () => !uiLock.value && (focusMode.value !== null || isTargetPromptHandledByHud(props.game, props.playerId, hub.value)),
+)
 
 // "Draw from the encounter deck": the deck has no card of its own to show, so it read
 // as an empty tile under "Choose a target". Say it plainly, with the encounter back.

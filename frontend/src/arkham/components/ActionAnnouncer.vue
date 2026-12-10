@@ -1,15 +1,13 @@
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { findAgendaActAdvance } from '@/arkham/interpreter'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import { agendaActChoice } from '@/arkham/leadChoice'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
-import { logNews } from '@/arkham/logNews'
+import { logArt, logHead, logNews, logOwner, logRef } from '@/arkham/logNews'
 import type { Game } from '@/arkham/types/Game'
-import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
+import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 
@@ -54,11 +52,7 @@ watch(ownPrompt, (on) => {
   visible.value = false
 })
 // An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
-const advanceShowing = computed(
-  () =>
-    Object.keys(props.game.question ?? {}).some((pid) => findAgendaActAdvance(props.game, pid) !== null) ||
-    agendaActChoice(props.game, props.playerId) !== null,
-)
+const advanceShowing = computed(() => hub.value.activeFocusSurface === 'agendaAct')
 
 const NORMAL_MS = 1500
 const FAST_MS = 500
@@ -97,10 +91,6 @@ const DAMAGE_KEYS = new Set([
  * reaction to it chosen on the test screen, which can arrive after skillTest is gone. */
 const inTestBlock = (entry: LogEntry) => entry.group?.id.split('/').some((k) => k.startsWith('skillTest:')) ?? false
 
-function keyOf(entry: LogEntry): string | null {
-  const head = entry.body.find((p) => p.tag === 'LogI18n')
-  return head?.tag === 'LogI18n' ? head.contents[0] : null
-}
 
 interface Announcement {
   key: string
@@ -142,12 +132,8 @@ let alive = true
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function refOf(part: LogPart | undefined): LogRef | null {
-  return part?.tag === 'LogRefPart' ? part.contents : null
-}
-
 function follow(entry: LogEntry) {
-  const key = keyOf(entry)
+  const key = logHead(entry)?.contents[0] ?? null
   if (key === 'log.round') started = true
   if (key?.startsWith('log.phase.')) phase = key
 }
@@ -167,17 +153,9 @@ function followLog(entries: readonly LogEntry[]) {
   phase ??= PHASE_KEYS[props.game.phase] ?? null
 }
 
-// Whose damage it is: the investigator hit, or the controller of the asset hit.
-function damageOwner(ref: LogRef | null): string | null {
-  if (!ref?.entityId) return null
-  if (ref.kind === 'RefInvestigator') return ref.entityId
-  if (ref.kind === 'RefAsset') return props.game.assets?.[ref.entityId]?.controller ?? null
-  return null
-}
-
 function toAnnouncement(entry: LogEntry): Announcement | null {
-  const head = entry.body.find((p) => p.tag === 'LogI18n')
-  if (!head || head.tag !== 'LogI18n') return null
+  const head = logHead(entry)
+  if (!head) return null
   const [key, vars] = head.contents
   if (!started) return null
   const draw = DRAW_KEYS.has(key)
@@ -185,7 +163,8 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   if (entry.kind !== 'Action' && !ANNOUNCED_MECHANICS.has(key) && !draw && !damage) return null
   if (draw && phase === 'log.phase.upkeep') return null
   if (key === 'log.gainsResources' && phase === 'log.phase.upkeep') return null
-  const actorId = damage ? damageOwner(refOf(vars.target)) : refOf(vars.investigator)?.entityId
+  // Whose damage it is: the investigator hit, or the controller of the asset hit.
+  const actorId = damage ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
   if (!actorId) return null
   const actor = props.game.investigators[actorId]
   if (!actor || actor.playerId === viewedPlayerId()) return null
@@ -194,12 +173,7 @@ function toAnnouncement(entry: LogEntry): Announcement | null {
   // During a test the skill test screen lists what the other seats do ("During this test"):
   // not announced again once it is over.
   if ((props.game.skillTest || inTestBlock(entry)) && !newsAnyway) return null
-  const art = Object.entries(vars)
-    .filter(([name]) => name !== 'investigator')
-    .map(([, part]) => refOf(part))
-    .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode
-    ?? entry.source?.cardCode
-    ?? null
+  const art = logArt(vars) ?? entry.source?.cardCode ?? null
   const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : damage ? 'damage' : key.replace(/^log\./, '')}`
   const verb = t(verbKey)
   return {
