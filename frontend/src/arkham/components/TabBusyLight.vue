@@ -1,78 +1,54 @@
 <script lang="ts" setup>
-/* A light running round a tab whose seat has something to decide. It travels the
- * outline at one speed all the way round -- dashes along the tab's own shape, not a
- * turning conic gradient, which sweeps a wide tab's long sides faster than its ends.
- * A faint border underneath, a bright head with a tail behind it (nine faint dashes
- * sharing the head's front end, each 4 longer than the last), and a blurred copy that
- * blooms out past the edge. Nothing is clipped, so a corner icon still stands out. */
-// Longest first; the last is the head.
-const LENGTHS = [...Array.from({ length: 9 }, (_, i) => 40 - 4 * i), 4]
+/* A light running round a tab whose seat has something to decide. A conic gradient,
+ * twice the tab's width and square, turns inside a clip the shape of the tab's 2px
+ * edge: only the rotation changes, so the gradient is drawn once and the turning
+ * stays on the compositor. A faint border is the gradient's resting colour; a soft
+ * steady glow stands in for a bloom the clip would cut off. Nothing outside the clip
+ * is clipped, so a corner icon still stands out. */
 </script>
 
 <template>
   <!-- A div, not a span: the tab styles its name span (fit-content, padding), and a
        child's root takes the parent's scoped styles -- a span here shrank to 20px. -->
-  <div class="tab-busy" aria-hidden="true">
-    <svg v-for="layer in ['bloom', 'line']" :key="layer" :class="`tab-busy__${layer}`">
-      <rect v-if="layer === 'line'" class="tab-busy__base" pathLength="100" />
-      <rect v-for="len in LENGTHS" :key="len" class="tab-busy__run" :style="{ '--len': len }" pathLength="100" />
-    </svg>
-  </div>
+  <div class="tab-busy" aria-hidden="true"><div class="tab-busy__edge" /></div>
 </template>
 
 <style scoped>
 .tab-busy {
   position: absolute;
-  inset: -1px;
+  inset: -2px;
+  border-radius: 4px 4px 0 0;
   pointer-events: none;
   z-index: 1;
+  box-shadow: 0 0 10px rgba(245, 222, 155, 0.35);
 }
-.tab-busy svg {
+/* The tab's 2px edge and nothing inside it: the middle is masked out, so the turning
+   gradient shows only as a band. */
+.tab-busy__edge {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  border-radius: inherit;
+  overflow: hidden;
+  padding: 2px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
-.tab-busy__bloom {
-  filter: blur(6px);
-  opacity: 0.75;
+.tab-busy__edge::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  background: conic-gradient(rgba(245, 222, 155, 0.25) 0 70%, rgba(245, 222, 155, 0.6) 88%, #fff4c2 100%);
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: tab-busy-turn 3s linear infinite;
 }
-.tab-busy rect {
-  x: 1px;
-  y: 1px;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  rx: 3px;
-  fill: none;
-  stroke-width: 2;
-}
-.tab-busy__base {
-  stroke: rgba(245, 222, 155, 0.25);
-}
-.tab-busy__run {
-  stroke: #fff4c2;
-  stroke-opacity: 0.1;
-  stroke-dasharray: var(--len) calc(100 - var(--len));
-  animation: tab-busy-run 3.6s linear infinite;
-  /* Each starts as far into the run as it is shorter than the longest, which lines
-     the front ends up. (An offset worked out in the keyframes would be a unitless
-     calc, not a valid dash offset: the light would stand still.) */
-  animation-delay: calc((var(--len) - 40) * 0.036s);
-}
-.tab-busy__run:last-child {
-  stroke-opacity: 1;
-  stroke-linecap: round;
-}
-.tab-busy__bloom .tab-busy__run {
-  stroke-width: 3;
-}
-@keyframes tab-busy-run {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -100; }
+@keyframes tab-busy-turn {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tab-busy__run { animation: none; display: none; }
-  .tab-busy__base { stroke: rgba(245, 222, 155, 0.6); }
+  .tab-busy__edge::before { animation: none; background: rgba(245, 222, 155, 0.6); }
 }
 </style>
