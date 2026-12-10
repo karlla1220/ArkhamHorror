@@ -1273,6 +1273,8 @@ img.card.source-highlight {
     transform: rotate(var(--ui-rotation));
     line-height: 0;
     box-sizing: border-box;
+    /* the 5px every board card has, so a ring drawn round the frame is rounded too */
+    border-radius: 5px;
     box-shadow: var(--card-shadow);
     &:deep(.card) {
       width: calc(var(--card-width) + 4px);
@@ -1284,9 +1286,10 @@ img.card.source-highlight {
        While targeting, the target under the pointer is the hovered choice too. */
     &.highlighted,
     &.focus-target:hover {
-      /* not the global .highlighted's turning conic border */
+      /* not the global .highlighted's turning conic border, nor its 2px that shifts the card */
       animation: none;
       background: none;
+      border: 0;
       box-shadow: var(--hub-highlight-glow), var(--card-shadow);
       & :deep(.location--can-interact) {
         border-color: var(--hub-highlight);
