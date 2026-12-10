@@ -854,9 +854,9 @@ const revealDrawer = computed(() => {
 const revealDrawerId = computed(() => revealDrawer.value?.id ?? null)
 
 /* Another seat's draw is shown here too, but only the drawer presses 계속: this
- * copy closes itself after PEER_REVEAL_MS (display pacing, like the announcer's).
- * This seat's question waits behind it. */
-const PEER_REVEAL_MS = 4500
+ * copy closes itself after PEER_REVEAL_MS. This seat's question waits behind it. */
+// The player can't dismiss it, so it stays just long enough to read (the announcer's pace).
+const PEER_REVEAL_MS = 1500
 const peerReveal = computed(
   () => !solo.value && revealDrawer.value !== null && revealDrawer.value.playerId !== playerId.value,
 )
