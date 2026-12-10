@@ -1043,69 +1043,18 @@ function determineWindowAndFocus(
   return { windowKind: 'prompt', focusMode: 'none' }
 }
 
-function summarizeSeatQuestion(
-  game: Game,
-  seatPlayerId: string,
-  activePlayerId: string,
-): SeatQuestionSummary | null {
-  const question = game.question?.[seatPlayerId]
-  if (!question) return null
-  const envelope = unwrapQuestion(question)
-  const investigatorId = findInvestigatorIdForPlayer(game, seatPlayerId)
-
-  let hasForced = false
-  let hasReaction = false
-  let hasFast = false
-  let isSkippable = false
-
-  for (const { message } of envelope.indexedChoices) {
-    if (message.tag === MessageType.SKIP_TRIGGERS_BUTTON) {
-      isSkippable = true
-      continue
-    }
-    if (message.tag === MessageType.ABILITY_LABEL) {
-      const { leafType } = unwrapAbilityType(message.ability.type)
-      if (
-        leafType.tag === 'ForcedAbility' ||
-        leafType.tag === 'ForcedAbilityWithCost' ||
-        leafType.tag === 'SilentForcedAbility' ||
-        leafType.tag === 'Haunted' ||
-        leafType.tag === 'Cosmos' ||
-        leafType.tag === 'CustomKeywordAbility'
-      ) {
-        hasForced = true
-      } else if (
-        leafType.tag === 'ReactionAbility' ||
-        leafType.tag === 'CustomizationReaction' ||
-        leafType.tag === 'ConstantReaction'
-      ) {
-        hasReaction = true
-      } else if (leafType.tag === 'FastAbility') {
-        hasFast = true
-      }
-    }
-  }
-
-  let windowKind: WindowKind = 'prompt'
-  if (envelope.isDedicatedScreen) windowKind = 'dedicatedScreen'
-  else if (envelope.leafTag === QuestionType.READ || envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD) windowKind = 'cardReveal'
-  else if (hasDamageAssignmentChoices(game, seatPlayerId, envelope.indexedChoices)) windowKind = 'damageAssignment'
-  else if (game.skillTest && questionConcernsSkillTest(game, envelope)) windowKind = 'skillTest'
-  else if (envelope.isPlayerWindow) windowKind = 'action'
-  else if (hasForced) windowKind = 'forced'
-  else if (hasReaction) windowKind = 'reaction'
-  else if (hasFast || envelope.isWindow) windowKind = 'fast'
-
+/** A seat's line in `seatQuestions`, read off that seat's own interpretation. */
+function summarizeSeat(seat: SeatInterpretation, activePlayerId: string): SeatQuestionSummary {
   return {
-    playerId: seatPlayerId,
-    investigatorId,
-    windowKind,
-    choiceCount: envelope.indexedChoices.length,
-    hasForced,
-    hasReaction,
-    hasFast,
-    isSkippable,
-    isCurrentPlayer: seatPlayerId === activePlayerId,
+    playerId: seat.playerId,
+    investigatorId: seat.investigatorId,
+    windowKind: seat.windowKind,
+    choiceCount: seat.allChoices.length,
+    hasForced: seat.reactionStack.forced.length > 0,
+    hasReaction: seat.reactionStack.reactions.length > 0,
+    hasFast: seat.reactionStack.fasts.length > 0,
+    isSkippable: seat.allChoices.some((c) => c.message.tag === MessageType.SKIP_TRIGGERS_BUTTON),
+    isCurrentPlayer: seat.playerId === activePlayerId,
   }
 }
 
@@ -1181,12 +1130,23 @@ function buildConservationReport(
   }
 }
 
+type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions'>
+
 /**
  * Total, exhaustive backend-protocol interpreter.
  * Transforms `(game, playerId)` into a complete `ActionHubViewModel`
  * guaranteeing the Choice Conservation Law (0..N-1 choices are never silently dropped).
+ * Every seat's summary is that seat's own interpretation, so the two never disagree.
  */
 export function interpretGameChoices(game: Game, playerId: string): ActionHubViewModel {
+  const own = interpretSeat(game, playerId)
+  const seatQuestions = Object.keys(game.question ?? {})
+    .filter((pid) => game.question[pid])
+    .map((pid) => summarizeSeat(pid === playerId ? own : interpretSeat(game, pid), playerId))
+  return { ...own, seatQuestions }
+}
+
+function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   const investigatorId = findInvestigatorIdForPlayer(game, playerId)
   const rawQuestion = game.question?.[playerId] ?? null
   const envelope = rawQuestion ? unwrapQuestion(rawQuestion) : null
@@ -1334,10 +1294,6 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
     ? resolveSourceEntity(game, envelope.sources[0])
     : null
 
-  const seatQuestions = Object.keys(game.question ?? {})
-    .map((pid) => summarizeSeatQuestion(game, pid, playerId))
-    .filter((s): s is SeatQuestionSummary => s !== null)
-
   return {
     playerId,
     investigatorId,
@@ -1359,7 +1315,6 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
     fallbackChoices,
     damageAssignment,
     skillTestControls,
-    seatQuestions,
     conservation,
   }
 }
