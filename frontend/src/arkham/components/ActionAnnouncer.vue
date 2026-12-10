@@ -64,12 +64,11 @@ const SETTLE_MS = 350
 
 // Engine "mechanic" lines that are still something a player chose to do.
 // (An enemy engaging is the enemy's doing, so log.engages is not one of them. A
-// treachery drawn is otherwise seen only by the investigator who drew it.)
+// treachery drawn is not either: every seat sees its reveal, which says it.)
 const ANNOUNCED_MECHANICS = new Set([
   'log.evades',
   'log.gainsResources',
   'log.resigns',
-  'log.drawsTreachery',
   'log.eliminated',
 ])
 // A draw is told to the drawer alone; the others hear only that cards were drawn.
