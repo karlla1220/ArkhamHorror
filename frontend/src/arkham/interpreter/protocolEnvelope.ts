@@ -1,13 +1,12 @@
 import { LEAD_ONLY_HEADERS } from './leadOnlyQuestions'
 import { cardId, toCardContents } from '@/arkham/types/Card'
 import type { Cost } from '@/arkham/types/Cost'
-import type { FlavorText } from '@/arkham/types/FlavorText'
 import { questionChoices, type Game } from '@/arkham/types/Game'
-import type { AbilityLabelWindow, Message } from '@/arkham/types/Message'
+import type { AbilityLabelWindow } from '@/arkham/types/Message'
 import { QuestionType, type Question } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 import type { Target } from '@/arkham/types/Target'
-import type { EntityKind, EntityRef, IndexedChoice, QuestionEnvelope } from './types'
+import type { EntityKind, EntityRef, QuestionEnvelope } from './types'
 
 const DEDICATED_SCREEN_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_DECK,
@@ -80,7 +79,6 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
   const sources: Source[] = []
   const tooltips: string[] = []
   const promptCards: string[] = []
-  let flavorText: FlavorText | null = null
   let isLeadChoice = false
 
   let current: Question = question
@@ -109,10 +107,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
   }
 
   if (current.tag === QuestionType.READ) {
-    flavorText = current.flavorText
     if (Array.isArray(current.readCards)) promptCards.push(...current.readCards)
-  } else if (current.tag === QuestionType.CHOOSE_ONE_WIZARD) {
-    flavorText = current.flavorText
   } else if (current.tag === QuestionType.CHOOSE_FROM_COLLECTION) {
     sources.push(current.source)
   } else if (current.tag === QuestionType.CHOOSE_EXCHANGE_AMOUNTS) {
@@ -133,7 +128,6 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
 
   return {
     rawQuestion: question,
-    leafQuestion: current,
     leafTag: current.tag,
     labels,
     isLeadChoice,
@@ -141,7 +135,6 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
     sources,
     tooltips,
     promptCards: Array.from(new Set(promptCards)),
-    flavorText,
     isPlayerWindow,
     isWindow,
     indexedChoices: questionChoices(current).map((message, index) => ({ index, message })),

@@ -68,30 +68,24 @@ function emptyReactionStack(): ReactionStackBuckets {
   }
 }
 
-function unwrapAbilityType(type: AbilityType): {
-  leafType: AbilityType
-  isObjective: boolean
-  isDelayed: boolean
-} {
-  let current: AbilityType = type
-  let isObjective = false
-  let isDelayed = false
-  let guard = 0
-  while (guard < 6) {
-    guard++
-    if (current.tag === 'Objective') {
-      isObjective = true
-      current = current.abilityType
-      continue
-    }
-    if (current.tag === 'DelayedAbility') {
-      isDelayed = true
-      current = current.abilityType
-      continue
-    }
-    break
-  }
-  return { leafType: current, isObjective, isDelayed }
+type LeafAbilityType = Exclude<AbilityType, { tag: 'Objective' } | { tag: 'DelayedAbility' }>
+
+/** Looks through Objective / DelayedAbility wrappers to the ability type they carry. */
+function unwrapAbilityType(type: AbilityType): { leafType: LeafAbilityType; isObjective: boolean } {
+  if (type.tag === 'Objective') return { ...unwrapAbilityType(type.abilityType), isObjective: true }
+  if (type.tag === 'DelayedAbility') return unwrapAbilityType(type.abilityType)
+  return { leafType: type, isObjective: false }
+}
+
+const ENEMY_LABEL_ACTION: Record<
+  MessageType.FIGHT_LABEL | MessageType.FIGHT_LABEL_WITH_SKILL | MessageType.EVADE_LABEL | MessageType.EVADE_LABEL_WITH_SKILL | MessageType.ENGAGE_LABEL,
+  { action: Action; category: ActionCategory }
+> = {
+  [MessageType.FIGHT_LABEL]: { action: 'Fight', category: 'fight' },
+  [MessageType.FIGHT_LABEL_WITH_SKILL]: { action: 'Fight', category: 'fight' },
+  [MessageType.EVADE_LABEL]: { action: 'Evade', category: 'evade' },
+  [MessageType.EVADE_LABEL_WITH_SKILL]: { action: 'Evade', category: 'evade' },
+  [MessageType.ENGAGE_LABEL]: { action: 'Engage', category: 'engage' },
 }
 
 const ACTION_PRIORITY: Array<{ action: string; category: ActionCategory }> = [
@@ -288,12 +282,10 @@ function classifyAbilityLabel(
     secondarySlots: [] as PresentationSlot[],
     actions: [] as Action[],
     ability,
-    abilityType: ability.type,
     sourceRef,
     targetRef,
     highlightIds,
     windowTags,
-    windows: message.windows ?? [],
     labelHint,
     isBasic: Boolean(ability.basic),
     isSkipOrDone: false,
@@ -393,14 +385,12 @@ function classifyAbilityLabel(
       }
     }
 
-    case 'Objective':
-    case 'DelayedAbility':
     case 'ConstantAbility': {
       return {
         ...base,
         primarySlot: 'reactionStack',
         actionCategory: null,
-        triggerKind: isObjective ? 'objective' : 'other',
+        triggerKind: 'other',
       }
     }
 
@@ -436,12 +426,10 @@ function classifySingleChoice(
     triggerKind: null,
     actions: [],
     ability: null,
-    abilityType: null,
     sourceRef: null,
     targetRef: null,
     highlightIds: [],
     windowTags: [],
-    windows: [],
     labelHint: null,
     isBasic: false,
     isSkipOrDone: false,
@@ -482,53 +470,13 @@ function classifySingleChoice(
       })
 
     case MessageType.FIGHT_LABEL:
-    case MessageType.FIGHT_LABEL_WITH_SKILL: {
-      const targetRef = resolveEntityByTagAndId(game, 'EnemyTarget', message.enemyId)
-      const isActionSubTarget =
-        !envelope.isPlayerWindow &&
-        (game.inAction ||
-          !envelope.indexedChoices.some((c) => c.message.tag === MessageType.END_TURN_BUTTON))
-      const sourceRef =
-        isActionSubTarget && envelope.sources[0]
-          ? resolveSourceEntity(game, envelope.sources[0], null)
-          : null
-      return makeBase({
-        primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
-        actionCategory: 'fight',
-        actions: ['Fight'],
-        sourceRef,
-        targetRef,
-        highlightIds: collectHighlightIds(targetRef),
-        isBasic: !isActionSubTarget,
-        labelHint: 'Fight',
-      })
-    }
-
+    case MessageType.FIGHT_LABEL_WITH_SKILL:
     case MessageType.EVADE_LABEL:
-    case MessageType.EVADE_LABEL_WITH_SKILL: {
-      const targetRef = resolveEntityByTagAndId(game, 'EnemyTarget', message.enemyId)
-      const isActionSubTarget =
-        !envelope.isPlayerWindow &&
-        (game.inAction ||
-          !envelope.indexedChoices.some((c) => c.message.tag === MessageType.END_TURN_BUTTON))
-      const sourceRef =
-        isActionSubTarget && envelope.sources[0]
-          ? resolveSourceEntity(game, envelope.sources[0], null)
-          : null
-      return makeBase({
-        primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
-        actionCategory: 'evade',
-        actions: ['Evade'],
-        sourceRef,
-        targetRef,
-        highlightIds: collectHighlightIds(targetRef),
-        isBasic: !isActionSubTarget,
-        labelHint: 'Evade',
-      })
-    }
-
+    case MessageType.EVADE_LABEL_WITH_SKILL:
     case MessageType.ENGAGE_LABEL: {
+      const action = ENEMY_LABEL_ACTION[message.tag]
       const targetRef = resolveEntityByTagAndId(game, 'EnemyTarget', message.enemyId)
+      // Not the turn's basic action but a target asked for one already under way (.38 Special's fight).
       const isActionSubTarget =
         !envelope.isPlayerWindow &&
         (game.inAction ||
@@ -539,13 +487,13 @@ function classifySingleChoice(
           : null
       return makeBase({
         primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
-        actionCategory: 'engage',
-        actions: ['Engage'],
+        actionCategory: action.category,
+        actions: [action.action],
         sourceRef,
         targetRef,
         highlightIds: collectHighlightIds(targetRef),
         isBasic: !isActionSubTarget,
-        labelHint: 'Engage',
+        labelHint: action.action,
       })
     }
 
@@ -1345,8 +1293,6 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   return {
     playerId,
     investigatorId,
-    phase: game.phase,
-    phaseStep: game.phaseStep ?? null,
     envelope,
     windowKind,
     focusMode,
@@ -1413,16 +1359,8 @@ export function isGenericChoiceModalQuestion(
   if (!hub.envelope) return false
   if (hub.focusChoices.length === 0 && hub.fallbackChoices.length === 0) return false
 
-  // Defer to specialized dedicated / legacy modals
-  if (game.skillTest !== null && questionConcernsSkillTest(game, hub.envelope)) return false
-  if (hub.damageAssignment !== null) return false
-  if (hub.envelope.isDedicatedScreen || hub.envelope.isStructuredPicker) return false
-  if (
-    hub.envelope.leafTag === QuestionType.READ ||
-    hub.envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD
-  ) {
-    return false
-  }
+  // Skill test, damage, dedicated screens, pickers and reads have their own surfaces;
+  // what is left here defers to the specialized legacy modals.
   if (isCollectionSearch(game, playerId)) return false
   if (hasCollectionWrapper(rawQuestion)) return false
   if (findStoryCardRead(game, playerId) || findStoryCardChoiceRead(game, playerId)) return false

@@ -1,10 +1,8 @@
 import type { AgendaActAdvanceInfo } from './agendaActAdvance'
-import type { Ability, AbilityType } from '@/arkham/types/Ability'
+import type { Ability } from '@/arkham/types/Ability'
 import type { Action } from '@/arkham/types/Action'
 import type { Cost } from '@/arkham/types/Cost'
-import type { FlavorText } from '@/arkham/types/FlavorText'
-import type { AbilityLabelWindow, Message } from '@/arkham/types/Message'
-import type { Phase, PhaseStep } from '@/arkham/types/Phase'
+import type { Message } from '@/arkham/types/Message'
 import type { Question, QuestionType } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 
@@ -46,7 +44,6 @@ export interface IndexedChoice {
 
 export interface QuestionEnvelope {
   rawQuestion: Question
-  leafQuestion: Question
   leafTag: QuestionType
   labels: string[]
   /** Asked of the lead investigator as the lead, by its header (leadOnlyQuestions). */
@@ -55,7 +52,6 @@ export interface QuestionEnvelope {
   sources: Source[]
   tooltips: string[]
   promptCards: string[]
-  flavorText: FlavorText | null
   isPlayerWindow: boolean
   isWindow: boolean
   indexedChoices: IndexedChoice[]
@@ -127,14 +123,12 @@ export interface InterpretedChoice {
   triggerKind: TriggerKind | null
   actions: Action[]
   ability: Ability | null
-  abilityType: AbilityType | null
   sourceRef: EntityRef | null
   targetRef: EntityRef | null
   /** Highlight key(s) on the board (entity ids or card ids) linked to this choice. */
   highlightIds: string[]
   /** Window trigger reason(s) from AbilityLabel.windows, if present. */
   windowTags: string[]
-  windows: AbilityLabelWindow[]
   /** Raw or structured hint label for fallback/display before localization. */
   labelHint: string | null
   isBasic: boolean
@@ -212,8 +206,6 @@ export interface AgendaActSpotlight {
 export interface ActionHubViewModel {
   playerId: string
   investigatorId: string | null
-  phase: Phase
-  phaseStep: PhaseStep | null
   envelope: QuestionEnvelope | null
   windowKind: WindowKind
   focusMode: FocusMode
