@@ -23,6 +23,8 @@ interface Mark {
   color: string
   portrait: string
   image: string
+  /** For the card overlay when the tile is hovered. */
+  art: string | null
   name: string
   ring: Box | null
   tab: Box | null
@@ -69,6 +71,7 @@ function measure() {
       color: `var(--${inv.class.toLowerCase()})`,
       portrait: portraitImage(inv.cardCode),
       image: target.image,
+      art: target.art ?? target.code,
       name: target.code ? lookupCardName(dbCards, target.code) : '',
       ring: onScreen(target.entityId),
       tab: tab ? box(tab) : null,
@@ -109,7 +112,7 @@ onBeforeUnmount(() => {
         class="peer-focus__card"
         :style="{ left: `${m.tab!.left}px`, top: `${m.tab!.top - 6}px`, width: `${m.tab!.width}px` }"
       >
-        <HudCardTile :tile="{ key: m.playerId, image: m.image, name: m.name, tag: '' }" :game="game" :playerId="playerId" compact />
+        <HudCardTile :tile="{ key: m.playerId, image: m.image, name: m.name, tag: '', artId: m.art ?? undefined }" :game="game" :playerId="playerId" compact />
         <img :src="m.portrait" alt="" class="peer-focus__portrait" />
       </div>
     </TransitionGroup>
@@ -141,7 +144,11 @@ onBeforeUnmount(() => {
   transform: translateY(-100%);
   transition: opacity 0.25s;
 }
-.peer-focus--under .peer-focus__card {
+.peer-focus__card {
+  /* Hovered like any HUD tile, to read the card in the overlay. */
+  pointer-events: auto;
+}
+.peer-focus--under .peer-focus__card:not(:hover) {
   opacity: 0.35;
 }
 .peer-focus__card :deep(.hud-tile) {
