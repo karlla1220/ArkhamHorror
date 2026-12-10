@@ -437,7 +437,7 @@ function triggerChoice(index: number) {
     transition: all 0.14s ease;
 
     &:hover {
-      background: rgba(243, 217, 153, 0.14);
+      background: color-mix(in oklch, var(--usable) 14%, transparent);
       color: #f5ebd4;
       border-color: rgba(196, 169, 118, 0.35);
     }
@@ -449,7 +449,7 @@ function triggerChoice(index: number) {
       right: calc(100% + 8px);
       z-index: var(--z-index-100000);
       background: rgba(14, 18, 26, 0.96);
-      border: 1px solid rgba(243, 217, 153, 0.65);
+      border: 1px solid color-mix(in oklch, var(--usable) 65%, transparent);
       border-radius: 5px;
       color: #fff3d1;
       padding: 3px 9px;
@@ -467,9 +467,9 @@ function triggerChoice(index: number) {
 
   .phase-numeral {
     color: #16120c;
-    background: linear-gradient(135deg, #f3d999, #c49b4e);
+    background: linear-gradient(135deg, var(--usable), #c49b4e);
     border-color: #fff2cc;
-    box-shadow: 0 0 11px rgba(243, 217, 153, 0.65);
+    box-shadow: 0 0 11px color-mix(in oklch, var(--usable) 65%, transparent);
     transform: scale(1.06);
   }
 
@@ -485,7 +485,7 @@ function triggerChoice(index: number) {
 
     .current {
       background: linear-gradient(90deg, color-mix(in srgb, var(--phase-tint) 82%, #1a1510), var(--phase-tint)) !important;
-      border-color: rgba(243, 217, 153, 0.85);
+      border-color: color-mix(in oklch, var(--usable) 85%, transparent);
       color: #fff9ea;
       font-weight: 800;
       box-shadow: 0 0 10px color-mix(in srgb, var(--phase-tint) 65%, transparent);
@@ -553,7 +553,7 @@ function triggerChoice(index: number) {
 }
 
 .skip-all-btn:hover {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: linear-gradient(180deg, #414e60, #2a3342);
 }
 
@@ -620,9 +620,9 @@ function triggerChoice(index: number) {
 }
 
 .skip-trigger-btn:hover {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: linear-gradient(180deg, #414e60, #2a3342);
-  box-shadow: 0 0 10px rgba(243, 217, 153, 0.28);
+  box-shadow: 0 0 10px color-mix(in oklch, var(--usable) 28%, transparent);
 }
 
 .other-seat-alerts {
@@ -640,7 +640,7 @@ function triggerChoice(index: number) {
   width: 100%;
   padding: 6px 8px;
   border-radius: 5px;
-  border: 1px solid rgba(243, 217, 153, 0.5);
+  border: 1px solid color-mix(in oklch, var(--usable) 50%, transparent);
   background: rgba(66, 52, 26, 0.88);
   color: #fff2cf;
   font-size: 0.76rem;
@@ -656,7 +656,7 @@ function triggerChoice(index: number) {
 .seat-alert-btn__badge {
   padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(243, 217, 153, 0.24);
+  background: color-mix(in oklch, var(--usable) 24%, transparent);
   font-size: 0.66rem;
   font-weight: 700;
 }

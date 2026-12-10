@@ -1565,7 +1565,7 @@ img.card.source-highlight {
   font-size: 0.62rem;
   font-weight: 800;
   color: #1d1608;
-  background: var(--gothic-gold-bright, #f3d999);
+  background: var(--gothic-gold-bright);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }

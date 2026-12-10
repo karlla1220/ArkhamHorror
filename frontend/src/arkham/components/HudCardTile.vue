@@ -611,7 +611,7 @@ function activate() {
 
 .hud-attach-chip--clickable {
   cursor: pointer;
-  border-color: rgba(243, 217, 153, 0.78);
+  border-color: color-mix(in oklch, var(--usable) 78%, transparent);
   color: #fff2cc;
 }
 

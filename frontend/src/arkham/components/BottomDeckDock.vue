@@ -235,12 +235,12 @@ function onOpenVictory() {
 }
 
 .bdd-victory-pill:hover {
-  border-color: rgba(243, 217, 153, 0.85);
+  border-color: color-mix(in oklch, var(--usable) 85%, transparent);
   background: rgba(28, 34, 48, 0.95);
 }
 
 .bdd-victory-pill strong {
-  color: #f3d999;
+  color: var(--usable);
 }
 
 .bdd-symbol-strip {
@@ -270,8 +270,8 @@ function onOpenVictory() {
 }
 
 .bdd-symbol-chip:hover {
-  border-color: rgba(243, 217, 153, 0.65);
-  background: rgba(243, 217, 153, 0.14);
+  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
+  background: color-mix(in oklch, var(--usable) 14%, transparent);
   transform: translateY(-1px);
 }
 
@@ -282,7 +282,7 @@ function onOpenVictory() {
 }
 
 .bdd-symbol-chip__count {
-  color: #f3d999;
+  color: var(--usable);
   font-variant-numeric: tabular-nums;
 }
 
@@ -356,7 +356,7 @@ function onOpenVictory() {
   );
   box-shadow:
     0 4px 16px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(243, 217, 153, 0.08);
+    inset 0 0 0 1px color-mix(in oklch, var(--usable) 8%, transparent);
 }
 
 .bdd-player-piles {
@@ -445,7 +445,7 @@ function onOpenVictory() {
 }
 
 .bdd-slot--encounter-discard:not(:disabled):hover {
-  border-color: rgba(243, 217, 153, 0.75);
+  border-color: color-mix(in oklch, var(--usable) 75%, transparent);
 }
 
 .bdd-slot--empty {

@@ -378,7 +378,7 @@ function choiceTitle(item: InterpretedChoice): string {
   height: 30px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid rgba(243, 217, 153, 0.6);
+  border: 1px solid color-mix(in oklch, var(--usable) 60%, transparent);
   flex-shrink: 0;
 }
 
@@ -418,7 +418,7 @@ function choiceTitle(item: InterpretedChoice): string {
 }
 
 .action-pip--filled {
-  background: linear-gradient(135deg, #f3d999, #c49b4e);
+  background: linear-gradient(135deg, var(--usable), #c49b4e);
   border-color: #fff2cc;
   color: #16120c;
   font-weight: 900;
