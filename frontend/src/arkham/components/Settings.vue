@@ -723,14 +723,14 @@ onBeforeUnmount(() => {
 
 .toggle-row--highlighted {
   border-color: var(--select);
-  box-shadow: 0 0 0 1px var(--select), 0 0 12px rgba(243, 217, 153, 0.6);
+  box-shadow: 0 0 0 1px var(--select), 0 0 12px color-mix(in oklch, var(--usable) 60%, transparent);
   animation: settingsFocusPulse 1.2s ease-out 2;
 }
 
 @keyframes settingsFocusPulse {
-  0% { box-shadow: 0 0 0 1px var(--select), 0 0 4px rgba(243, 217, 153, 0.3); }
-  50% { box-shadow: 0 0 0 1px var(--select), 0 0 18px rgba(243, 217, 153, 0.85); }
-  100% { box-shadow: 0 0 0 1px var(--select), 0 0 4px rgba(243, 217, 153, 0.3); }
+  0% { box-shadow: 0 0 0 1px var(--select), 0 0 4px color-mix(in oklch, var(--usable) 30%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--select), 0 0 18px color-mix(in oklch, var(--usable) 85%, transparent); }
+  100% { box-shadow: 0 0 0 1px var(--select), 0 0 4px color-mix(in oklch, var(--usable) 30%, transparent); }
 }
 
 .toggle-text {

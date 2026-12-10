@@ -89,7 +89,7 @@ const emit = defineEmits<{ expand: [] }>()
 .minimized-pill :slotted(button) {
   padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(243, 217, 153, 0.7);
+  border: 1px solid color-mix(in oklch, var(--usable) 70%, transparent);
   background: linear-gradient(180deg, #4b3d24, #2d2415);
   color: var(--gothic-gold-bright);
   font-size: 0.76rem;

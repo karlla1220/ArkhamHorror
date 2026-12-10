@@ -270,7 +270,7 @@ function placeFocusTab() {
   const b = board.getBoundingClientRect()
   const w = tab.offsetWidth
   const h = tab.offsetHeight
-  const targets = Array.from(board.querySelectorAll('.card-frame-inner.highlighted, .source-highlight')).map((e) => e.getBoundingClientRect())
+  const targets = Array.from(board.querySelectorAll('.card-frame-inner.focus-target, .enemy--outer.focus-target img.card')).map((e) => e.getBoundingClientRect())
   const xs = [(b.width - w) / 2, 12, b.width - w - 12]
   const spots = [false, true].flatMap((bottom) => xs.map((x) => ({ x, bottom })))
   const free = spots.find(({ x, bottom }) => {
@@ -445,8 +445,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  background: rgba(243, 217, 153, 0.22);
-  border: 1px solid rgba(243, 217, 153, 0.55);
+  background: color-mix(in oklch, var(--usable) 22%, transparent);
+  border: 1px solid color-mix(in oklch, var(--usable) 55%, transparent);
   color: #fff2b8;
   flex-shrink: 0;
 }

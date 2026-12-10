@@ -212,7 +212,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
 .turn-indicator__name {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #f3d999;
+  color: var(--usable);
 }
 .turn-indicator--mine .turn-indicator__name { color: #9be3a3; }
 .turn-indicator--waiting .turn-indicator__name { color: #a9cbff; }

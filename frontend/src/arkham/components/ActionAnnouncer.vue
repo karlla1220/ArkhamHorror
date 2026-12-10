@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
   font-family: var(--gothic-serif);
   font-size: 1.8rem;
   font-weight: 800;
-  color: var(--gothic-gold-bright, #f3d999);
+  color: var(--gothic-gold-bright);
 }
 
 .action-announcer__sentence {
@@ -438,7 +438,7 @@ onBeforeUnmount(() => {
   font-size: 0.72rem;
   font-weight: 800;
   color: #1d1608;
-  background: var(--gothic-gold-bright, #f3d999);
+  background: var(--gothic-gold-bright);
 }
 
 .action-announcer--fast .action-announcer__queue {

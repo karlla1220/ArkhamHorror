@@ -77,8 +77,8 @@ withDefaults(
 
 .wide-tile:hover,
 .wide-tile:focus-visible {
-  border-color: #f3d999;
-  box-shadow: 0 0 12px rgba(243, 217, 153, 0.3);
+  border-color: var(--usable);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--usable) 30%, transparent);
 }
 
 .wide-tile--enemy {

@@ -712,7 +712,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           <div
             ref="innerFrame"
             class="card-frame-inner"
-            :class="{ highlighted, blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory }"
+            :class="{ highlighted, 'focus-target': boardHighlight.isFocusedTarget(location.id), blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory }"
             :style="[{ '--ui-rotation': `${uiRotation}deg` }, cardFlightStyle]"
             :data-rotation="uiRotation || undefined"
             :[CARD_FLIGHT_ATTR]="location.cardId"
@@ -1273,6 +1273,8 @@ img.card.source-highlight {
     transform: rotate(var(--ui-rotation));
     line-height: 0;
     box-sizing: border-box;
+    /* the 5px every board card has, so a ring drawn round the frame is rounded too */
+    border-radius: 5px;
     box-shadow: var(--card-shadow);
     &:deep(.card) {
       width: calc(var(--card-width) + 4px);
@@ -1280,8 +1282,18 @@ img.card.source-highlight {
       border-radius: 3px;
       border-width: 1px;
     }
-    &.highlighted {
-      transform: rotate(var(--ui-rotation)) scale(1.1);
+    /* Hovered: glow only, no lift -- a scaled location slips off its connections.
+       While targeting, the target under the pointer is the hovered choice too. */
+    &.highlighted,
+    &.focus-target:hover {
+      /* not the global .highlighted's turning conic border, nor its 2px that shifts the card */
+      animation: none;
+      background: none;
+      border: 0;
+      box-shadow: var(--hovered-glow), var(--card-shadow);
+      & :deep(.location--can-interact) {
+        border-color: var(--hovered);
+      }
     }
 
     &.exhausted {
@@ -1542,7 +1554,7 @@ img.card.source-highlight {
   position: relative;
   z-index: 2;
   border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--gothic-gold-bright, #f3d999), 0 0 18px rgba(243, 217, 153, 0.75);
+  box-shadow: 0 0 0 2px var(--gothic-gold-bright), 0 0 18px color-mix(in oklch, var(--usable) 75%, transparent);
 }
 
 .moving-badge {
@@ -1556,7 +1568,7 @@ img.card.source-highlight {
   font-size: 0.62rem;
   font-weight: 800;
   color: #1d1608;
-  background: var(--gothic-gold-bright, #f3d999);
+  background: var(--gothic-gold-bright);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }

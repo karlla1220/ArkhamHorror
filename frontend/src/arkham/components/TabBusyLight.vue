@@ -20,7 +20,7 @@
   border-radius: 4px 4px 0 0;
   pointer-events: none;
   z-index: 1;
-  box-shadow: 0 0 10px rgba(245, 222, 155, 0.35);
+  box-shadow: 0 0 10px color-mix(in oklch, var(--usable) 35%, transparent);
 }
 /* The tab's 2px edge and nothing inside it: the middle is masked out, so the turning
    gradient shows only as a band. */
@@ -41,7 +41,7 @@
   top: 50%;
   width: 200%;
   aspect-ratio: 1;
-  background: conic-gradient(rgba(245, 222, 155, 0.25) 0 70%, rgba(245, 222, 155, 0.6) 88%, #fff4c2 100%);
+  background: conic-gradient(color-mix(in oklch, var(--usable) 25%, transparent) 0 70%, color-mix(in oklch, var(--usable) 60%, transparent) 88%, var(--hovered) 100%);
   transform: translate(-50%, -50%) rotate(0deg);
   animation: tab-busy-turn 3s linear infinite;
 }
@@ -49,6 +49,6 @@
   to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tab-busy__edge::before { animation: none; background: rgba(245, 222, 155, 0.6); }
+  .tab-busy__edge::before { animation: none; background: color-mix(in oklch, var(--usable) 60%, transparent); }
 }
 </style>
