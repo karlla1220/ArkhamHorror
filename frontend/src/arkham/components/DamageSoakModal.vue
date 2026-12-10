@@ -186,7 +186,7 @@ function pick(index: number) {
     v-if="visible && damageSummary"
     class="damage-soak-backdrop"
     variant="modal"
-    tone="danger"
+    tone="threat"
     :z="960"
     :label="modalHeading"
     :title="modalHeading"
@@ -326,7 +326,6 @@ function pick(index: number) {
 .soak-hint {
   margin: 0;
   text-align: center;
-  padding: 0 16px;
   font-size: 0.82rem;
   color: var(--gothic-parchment-muted);
 }
@@ -336,7 +335,6 @@ function pick(index: number) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  padding: 0 16px;
 }
 
 .recipient-card {

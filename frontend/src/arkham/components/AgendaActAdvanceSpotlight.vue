@@ -136,7 +136,7 @@ function confirmAdvance() {
     class="aas-backdrop"
     :class="`aas-backdrop--${advance.kind}`"
     :style="{ '--fs-column-max': 'min(1040px, 94vw)' }"
-    :tone="advance.kind === 'agenda' ? 'danger' : 'act'"
+    :tone="advance.kind === 'agenda' ? 'threat' : 'act'"
     :z="970"
     :label="`${headerLabel} — ${cardDisplayTitle}`"
     :eyebrow="`${headerLabel} · ${advance.stepLabel}`"

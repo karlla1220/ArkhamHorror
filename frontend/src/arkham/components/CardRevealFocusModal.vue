@@ -147,11 +147,11 @@ const isTreacheryCard = computed(
   <!-- Each reveal is its own question: a new card opens a minimised stage again. -->
   <FocusStage
     class="crf-backdrop"
-    :class="{ 'crf-backdrop--enemy': isEnemyCard, 'crf-backdrop--treachery': isTreacheryCard }"
+    :class="{ 'crf-backdrop--threat': isEnemyCard || isTreacheryCard }"
     :label="`${title} — ${cardTitle}`"
     :eyebrow="eyebrow"
     :title="cardTitle"
-    :tone="isEnemyCard ? 'danger' : isTreacheryCard ? 'treachery' : 'default'"
+    :tone="isEnemyCard || isTreacheryCard ? 'threat' : 'default'"
     :z="1000"
     :question="currentCardId"
   >
@@ -223,22 +223,20 @@ const isTreacheryCard = computed(
   pointer-events: none;
 }
 
-.crf-backdrop--enemy .crf-card-pane::before {
+/* The scenario acting on you: a dark-red ring on the card and a wider red halo. */
+.crf-backdrop--threat .crf-card-pane::before {
+  inset: -44px -48px;
   background: radial-gradient(
     closest-side,
-    rgba(165, 34, 38, 0.36) 28%,
-    rgba(0, 0, 0, 0.74) 62%,
+    color-mix(in oklch, var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost))) 55%, transparent) 30%,
+    rgba(0, 0, 0, 0.74) 64%,
     transparent 100%
   );
 }
 
-.crf-backdrop--treachery .crf-card-pane::before {
-  background: radial-gradient(
-    closest-side,
-    rgba(132, 62, 184, 0.36) 28%,
-    rgba(0, 0, 0, 0.74) 62%,
-    transparent 100%
-  );
+.crf-backdrop--threat .crf-card-flip :deep(.card),
+.crf-backdrop--threat .crf-card-flip .card.back {
+  border: 2px solid var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost)));
 }
 
 .crf-card-flip {

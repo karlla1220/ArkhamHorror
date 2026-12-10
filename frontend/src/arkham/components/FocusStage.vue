@@ -2,9 +2,10 @@
 /* The shell every focus screen stands on: the backdrop, the heading's type, the
  * buttons, one minimise button, one pill, and one rule for when a minimised stage
  * opens again. What sits in it is each screen's own.
- *  - 'scene' covers the board (dimmed, blurred) and floats the card, heading and
- *    content on it.
- *  - 'modal' leaves the board live around a parchment panel, clear of the HUD columns.
+ *  - 'scene' is for the scenario's own moments (a card revealed, an agenda or act
+ *    turning): it covers the board and floats the card, heading and text on it.
+ *  - 'modal' is for the player's choices: the board stays live around a parchment
+ *    panel, clear of the HUD columns, since it is what the choice is about.
  * A minimised stage opens again when `question` changes (the backend question it
  * answers) or when it is hidden, since then its state goes with it. */
 import { computed, watch, type CSSProperties } from 'vue'
@@ -21,7 +22,7 @@ const props = withDefaults(
     // What the pill says when minimised; the title by default.
     pillTitle?: string
     variant?: 'scene' | 'modal'
-    tone?: 'default' | 'danger' | 'act' | 'treachery'
+    tone?: 'default' | 'threat' | 'act'
     z?: number
     question?: unknown
     // A picker the player opened: ✕ and a click outside close it rather than minimise it.
@@ -65,7 +66,7 @@ function dismiss() {
       :title="pillTitle ?? title ?? label"
       :badge="eyebrow"
       :expand-label="t('hud.genericChoice.expand')"
-      :tone="tone === 'treachery' ? 'default' : tone"
+      :tone="tone === 'threat' ? 'danger' : tone"
       :z-index="z + 5"
       @expand="minimized = false"
     >
@@ -119,7 +120,8 @@ function dismiss() {
 
 <style scoped>
 .fs {
-  --fs-accent: var(--select);
+  /* The state tokens land with ux/usable-highlight-tokens; until then the old names stand in. */
+  --fs-accent: var(--usable, var(--select));
   position: fixed;
   inset: 0;
   display: flex;
@@ -127,13 +129,16 @@ function dismiss() {
   justify-content: center;
   transition: opacity 0.25s ease;
 }
-.fs--danger { --fs-accent: var(--outcome-lost); }
 .fs--act { --fs-accent: var(--outcome-won); }
-.fs--treachery { --fs-accent: color-mix(in srgb, var(--button-2), white 45%); }
+.fs--threat {
+  --fs-accent: var(--threat, color-mix(in oklch, var(--outcome-lost-dark), var(--outcome-lost)));
+  --fs-on-accent: var(--gothic-gold-bright);
+}
 
-/* ---- scene: the board steps back ---- */
+/* ---- scene: the scenario speaks (a reveal, an agenda or act turning); the board steps back ---- */
 .fs--scene {
-  padding: 28px 24px;
+  /* Clear of the game bar, which stays above overlays. */
+  padding: 74px 24px 28px;
   background: radial-gradient(
     ellipse 75% 70% at 50% 50%,
     color-mix(in srgb, var(--fs-accent) 12%, rgba(10, 10, 16, 0.8)) 0%,
@@ -167,7 +172,7 @@ function dismiss() {
   position: relative;
   min-width: min(320px, 90vw);
   max-width: var(--fs-column-max, min(620px, 92vw));
-  max-height: calc(100vh - 56px);
+  max-height: calc(100vh - 102px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -213,7 +218,8 @@ function dismiss() {
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--fs-accent);
+  /* Lifted toward white so a dark tone still reads as text on the dark scene. */
+  color: color-mix(in oklch, var(--fs-accent) 75%, white);
 }
 
 .fs-title {
@@ -283,9 +289,11 @@ function dismiss() {
   border-color: var(--fs-accent);
 }
 .fs :slotted(.fs-primary) {
+  padding: 10px 30px;
+  font-size: 0.95rem;
   border-color: transparent;
   background: var(--fs-accent);
-  color: var(--gothic-parchment-ink);
+  color: var(--fs-on-accent, var(--gothic-parchment-ink));
   box-shadow: 0 0 18px color-mix(in srgb, var(--fs-accent) 45%, transparent);
 }
 .fs :slotted(.fs-primary:hover) {
@@ -296,7 +304,7 @@ function dismiss() {
   background: var(--gothic-btn-bg);
 }
 
-/* ---- modal: the board stays live; a parchment panel holds the column ---- */
+/* ---- modal: the player chooses; the board stays live as the context of the choice ---- */
 .fs--modal {
   pointer-events: none;
 }
@@ -310,13 +318,14 @@ function dismiss() {
   align-items: flex-start;
   gap: 16px;
   max-width: 820px;
-  width: 100%;
+  /* Sized by what it holds; a screen that wants the full width sets it. */
+  width: var(--fs-modal-width, auto);
   max-height: calc(100vh - 166px);
 }
 .fs--modal .fs-column,
 .fs--anchored .fs-column {
   flex: 1;
-  min-width: 0;
+  min-width: min(420px, 90vw);
   max-width: none;
   max-height: calc(100vh - 166px);
   gap: 0;
@@ -359,7 +368,8 @@ function dismiss() {
 .fs--modal .fs-body,
 .fs--anchored .fs-body {
   gap: 10px;
-  padding: 10px 0;
+  /* A screen whose sections run edge to edge sets the gutter to 0. */
+  padding: 12px var(--fs-gutter, 16px);
 }
 .fs--modal .fs-actions,
 .fs--anchored .fs-actions {
@@ -372,6 +382,9 @@ function dismiss() {
   position: fixed;
   width: 380px;
   max-height: min(420px, 80vh);
+}
+.fs--anchored .fs-column {
+  min-width: 0;
 }
 
 @keyframes fs-fade-in {

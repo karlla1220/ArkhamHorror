@@ -559,6 +559,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     v-if="isOpen && (pickerChoices.length > 0 || attackRows.length > 0)"
     class="action-picker-backdrop"
     :class="{ 'action-picker-backdrop--anchored': anchored && anchorStyle.left }"
+    variant="modal"
     closable
     :z="1200"
     :anchor="anchored ? anchorStyle : null"
@@ -645,7 +646,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 .action-picker-backdrop--anchored .option-list {
   min-width: 0;
-  padding: 0 12px;
 }
 
 @media (max-width: 720px) {
