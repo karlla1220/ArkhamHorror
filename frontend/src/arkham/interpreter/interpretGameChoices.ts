@@ -297,6 +297,7 @@ function classifyAbilityLabel(
     labelHint,
     isBasic: Boolean(ability.basic),
     isSkipOrDone: false,
+    finishesMulligan: false,
     isFallback: false,
     fallbackReason: null,
   }
@@ -444,6 +445,7 @@ function classifySingleChoice(
     labelHint: null,
     isBasic: false,
     isSkipOrDone: false,
+    finishesMulligan: false,
     isFallback: false,
     fallbackReason: null,
     ...overrides,
@@ -744,13 +746,11 @@ function classifySingleChoice(
       })
 
     case MessageType.LABEL: {
-      const isDoneMulligan =
-        message.label === 'doneWithMulligan' ||
-        message.label === '$doneWithMulligan' ||
-        message.label.toLowerCase().includes('mulligan')
+      const finishesMulligan = resolvedTags(message).includes('FinishedWithMulligan')
       return makeBase({
         primarySlot: 'focusStage',
-        isSkipOrDone: isDoneMulligan,
+        isSkipOrDone: finishesMulligan,
+        finishesMulligan,
         labelHint: message.label,
       })
     }
@@ -1026,8 +1026,7 @@ function determineWindowAndFocus(
     targetChoices.length === 0 &&
     fallbackChoices.length === 0 &&
     focusChoices.length === 1 &&
-    focusChoices[0].isSkipOrDone &&
-    (focusChoices[0].labelHint ?? '').toLowerCase().includes('mulligan')
+    focusChoices[0].finishesMulligan
   ) {
     return { windowKind: 'targeting', focusMode: 'targetPrompt' }
   }

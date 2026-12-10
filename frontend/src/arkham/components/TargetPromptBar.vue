@@ -84,9 +84,7 @@ const doneChoice = computed(() => {
   return hub.value.focusChoices.find((c) => c.isSkipOrDone) ?? null
 })
 
-const isMulliganPrompt = computed(() =>
-  Boolean(doneChoice.value && (doneChoice.value.labelHint ?? '').toLowerCase().includes('mulligan')),
-)
+const isMulliganPrompt = computed(() => doneChoice.value?.finishesMulligan ?? false)
 
 // Track initial mulligan target count per player so pre-existing setup discards
 // (e.g. Daisy's discard pile before mulligan) are never miscounted as redraws.
