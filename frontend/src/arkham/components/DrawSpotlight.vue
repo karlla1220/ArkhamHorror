@@ -6,6 +6,7 @@ import type { Game } from '@/arkham/types/Game'
 import { imgsrc } from '@/arkham/helpers'
 import { CARD_FLIGHT_TRANSITION_CLASS, cardFlightTransitionName } from '@/arkham/cardFlight'
 import CardView from '@/arkham/components/Card.vue'
+import LampLight from '@/arkham/components/LampLight.vue'
 
 /* The enlarged look at cards you just drew: the encounter reveal's treatment,
  * applied to your own deck. It holds `uiLock` and waits for you, then hands the
@@ -99,6 +100,7 @@ onMounted(() => {
     aria-modal="true"
     @click="hasChoices || !settled || emit('dismiss')"
   >
+    <LampLight />
     <div class="spotlight__inner">
       <h2 v-if="title" class="spotlight__title">{{ title }}</h2>
 
@@ -163,9 +165,11 @@ onMounted(() => {
      replaced, so this sits well below the mid layer rather than above it. */
   --spotlight-glow-ambient: oklch(64% 0.11 70);
   --spotlight-glow-halo: oklch(74% 0.16 62);
-  /* The halo dims rather than going black, so the pulse reads as a lamp
-     guttering instead of a hole opening in the glow. */
-  --spotlight-glow-halo-dim: oklch(24% 0.05 52);
+  /* LampLight behind the cards takes its colour from the same ramp, so a caller
+     that recolours the spotlight (a story read) recolours the lamp too. */
+  --lamp-core: color-mix(in oklch, var(--spotlight-glow-halo) 16%, transparent);
+  --lamp-edge: color-mix(in oklch, var(--spotlight-glow-core) 5%, transparent);
+  --lamp-mote: var(--spotlight-glow-mid);
   position: fixed;
   inset: 0;
   z-index: var(--z-index-1000);
@@ -192,24 +196,6 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   animation: spotlight-in 0.24s ease-out;
-}
-
-/* Compositor-only pulsing radial halo behind the cards (animates opacity only). */
-.spotlight__inner::before {
-  content: '';
-  position: absolute;
-  inset: -72px -96px;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at 50% 52%,
-    color-mix(in oklch, var(--spotlight-glow-halo) 42%, transparent) 0%,
-    color-mix(in oklch, var(--spotlight-glow-mid) 24%, transparent) 38%,
-    color-mix(in oklch, var(--spotlight-glow-core) 14%, transparent) 62%,
-    transparent 82%
-  );
-  will-change: opacity;
-  animation: spotlight-glow-pulse 4s ease-in-out infinite;
 }
 
 .spotlight__title {
@@ -239,7 +225,40 @@ onMounted(() => {
   width: var(--spotlight-card-width);
   aspect-ratio: var(--card-aspect);
   perspective: 1000px;
+  border-radius: 15px;
+  overflow: hidden;
+  /* The glow hugs the card and lights once the face is up. Only that one fade
+     animates the shadow (a repaint); the ongoing flicker is LampLight's opacity.
+     Name/duration only: the delay above is inherited by the flip faces. */
+  --spotlight-card-glow:
+    0 0 0 1px color-mix(in oklch, var(--spotlight-glow-mid) 55%, transparent),
+    0 0 18px 2px color-mix(in oklch, var(--spotlight-glow-halo) 55%, transparent),
+    0 0 64px 14px color-mix(in oklch, var(--spotlight-glow-core) 40%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--spotlight-card-glow);
+  animation-name: spotlight-card-glow;
+  animation-duration: 0.7s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
   animation-delay: calc(var(--i) * var(--spotlight-stagger));
+}
+
+/* One pass of lamplight across the face once it has turned up. */
+.spotlight__card::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 42%,
+    rgba(255, 240, 200, 0.5) 50%,
+    transparent 58%
+  );
+  transform: translateX(-120%);
+  animation: spotlight-sheen 0.9s ease-out forwards;
+  animation-delay: calc(var(--i) * var(--spotlight-stagger) + 0.35s);
 }
 
 .spotlight__card .card.back {
@@ -387,13 +406,24 @@ onMounted(() => {
   }
 }
 
-@keyframes spotlight-glow-pulse {
+/* Dark until the flip's midpoint (0.15s of 0.3s), when the face turns up. */
+@keyframes spotlight-card-glow {
   0%,
-  100% {
-    opacity: 0.95;
+  22% {
+    box-shadow:
+      0 0 0 1px transparent,
+      0 0 0 0 transparent,
+      0 0 0 0 transparent,
+      0 12px 28px rgba(0, 0, 0, 0.6);
   }
-  50% {
-    opacity: 0.52;
+  100% {
+    box-shadow: var(--spotlight-card-glow);
+  }
+}
+
+@keyframes spotlight-sheen {
+  to {
+    transform: translateX(120%);
   }
 }
 
@@ -442,9 +472,12 @@ onMounted(() => {
  * state by hand and the back face is dropped outright. */
 @media (prefers-reduced-motion: reduce) {
   .spotlight,
-  .spotlight__inner,
-  .spotlight__inner::before {
+  .spotlight__inner {
     animation: none;
+  }
+
+  .spotlight__card::after {
+    display: none;
   }
 
   .spotlight__card {
