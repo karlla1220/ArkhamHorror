@@ -40,7 +40,7 @@ const baseGame = (question) => ({
     'asset-1': { id: 'asset-1', cardId: 'card-asset-1', cardCode: 'c01006', controller: 'inv-1', owner: 'inv-1', placement: { tag: 'InPlayArea', contents: 'inv-1' } },
   },
   events: {}, skills: {}, treacheries: {},
-  acts: { 'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108' } },
+  acts: { 'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108', sequence: { number: 1, side: 'A' } } },
   agendas: {}, stories: {}, scarletKeys: {}, concealed: {}, cards: {},
   focusedCards: [], foundCards: {}, focusedChaosTokens: [],
   skillTest: null, skillTestResults: null, activeCard: null,
