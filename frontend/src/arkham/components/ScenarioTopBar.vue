@@ -1,13 +1,13 @@
 <script lang="ts" setup>
-import { computed, inject } from 'vue'
-import { actionHubKey } from '@/arkham/composables/useActionHub'
+import { computed } from 'vue'
+import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useI18n } from 'vue-i18n'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
-import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
+import { actIsBack, agendaIsBack, buildScenarioSymbolTokenReference, stepLabel, type TriggerKind } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
   agendaThresholdReading,
@@ -16,19 +16,14 @@ import {
   wireModifierRows,
 } from '@/arkham/modifierDisplay'
 import { localizedScenarioName } from '@/arkham/scenarioNames'
-import type { Act } from '@/arkham/types/Act'
-import { actionsToList } from '@/arkham/types/Action'
-import type { Agenda } from '@/arkham/types/Agenda'
-import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
-import { MessageType, type Message } from '@/arkham/types/Message'
 import { usesHardExpertReference, type Scenario } from '@/arkham/types/Scenario'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
 
 interface CardActionBadge {
   index: number
-  kind: 'action' | 'advance' | 'fast' | 'reaction' | 'target'
+  kind: 'action' | 'advance' | 'forced' | 'fast' | 'reaction' | 'target'
   iconClass: string | null
   label: string
   tooltipHtml: string | null
@@ -51,19 +46,15 @@ const emit = defineEmits<{
 }>()
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
-const actionHub = inject(actionHubKey, null)
+const actionHub = useActionHub(() => props.game, () => props.playerId)
 function pick(index: number) {
   if (index === -1) return
-  if (actionHub?.confirmAction(index)) return
+  if (actionHub.confirmAction(index)) return
   emit('choose', index)
 }
 
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
-
-const choices = computed<readonly Message[]>(() =>
-  ArkhamGame.choices(props.game, props.playerId),
-)
 
 const scenarioTitle = computed(() =>
   localizedScenarioName(props.scenario.id, props.scenario.name.title, t, te),
@@ -92,105 +83,39 @@ const bloodCount = computed(
   () => bagTokens.value.filter((tk) => tk.face === 'BloodToken').length,
 )
 
-// Agendas
-function agendaArtId(agenda: Agenda): string {
-  return agendaCode(agenda, agenda.flipped || agenda.sequence.side.toLowerCase() === 'b')
-}
-
 function formatAbilityTooltip(raw: string | null | undefined): string | null {
   if (!raw) return null
   const localized = raw.startsWith('$') ? handleI18n(raw, t) : localizeEngineText(raw)
   return replaceIcons(localized).replace(/_([^_]*)_/g, '<b>$1</b>')
 }
 
-function extractCardActions(
-  entityId: string,
-  sourceTag: 'AgendaSource' | 'ActSource',
-  hasAdvanceCost: boolean,
-): CardActionBadge[] {
-  const result: CardActionBadge[] = []
-  choices.value.forEach((c, index) => {
-    if (c.tag === MessageType.TARGET_LABEL && c.target.contents === entityId) {
-      result.push({
-        index,
-        kind: hasAdvanceCost ? 'advance' : 'target',
-        iconClass: null,
-        label: hasAdvanceCost ? t('hud.scenarioBar.advanceReady') : t('gameUi.choose'),
-        tooltipHtml: null,
-      })
-      return
-    }
-    if (c.tag !== MessageType.ABILITY_LABEL) return
-    const src = c.ability.source
-    const matches =
-      (src.sourceTag === 'OtherSource' && src.tag === sourceTag && src.contents === entityId) ||
-      (src.sourceTag === 'ProxySource' && 'contents' in src.source && src.source.contents === entityId)
-    if (!matches) return
+const TRIGGER_BADGES: Partial<Record<TriggerKind, Omit<CardActionBadge, 'index' | 'tooltipHtml'>>> = {
+  forced: { kind: 'forced', iconClass: null, label: 'hud.dock.forcedBadge' },
+  fast: { kind: 'fast', iconClass: 'free-icon', label: 'hud.dock.fastBadge' },
+  reaction: { kind: 'reaction', iconClass: 'reaction-icon', label: 'hud.dock.reactionBadge' },
+}
 
-    const rawType = c.ability.type
-    const ty = rawType.tag === 'DelayedAbility' ? rawType.abilityType : rawType
+function extractCardActions(entityId: string, hasAdvanceCost: boolean): CardActionBadge[] {
+  return actionHub.choicesForEntity(entityId).map((c): CardActionBadge => {
+    const { index } = c
+    if (!c.ability) {
+      return hasAdvanceCost
+        ? { index, kind: 'advance', iconClass: null, label: t('hud.scenarioBar.advanceReady'), tooltipHtml: null }
+        : { index, kind: 'target', iconClass: null, label: t('gameUi.choose'), tooltipHtml: null }
+    }
     const tooltipHtml = formatAbilityTooltip(c.ability.tooltip)
-
-    if (ty.tag === 'Objective') {
-      result.push({
-        index,
-        kind: 'advance',
-        iconClass: null,
-        label: t('hud.scenarioBar.advanceReady'),
-        tooltipHtml,
-      })
-      return
+    if (c.triggerKind === 'objective') {
+      return { index, kind: 'advance', iconClass: null, label: t('hud.scenarioBar.advanceReady'), tooltipHtml }
     }
-
-    if (ty.tag === 'ActionAbility') {
-      const actions = actionsToList(ty.actions)
-      const primary = actions.find((a) => a !== 'Activate') ?? actions[0] ?? null
-      const label = primary && te(primary) ? t(primary) : t('hud.investigatorHud.act')
-      result.push({
-        index,
-        kind: 'action',
-        iconClass: 'action-icon',
-        label,
-        tooltipHtml,
-      })
-      return
+    const trigger = c.triggerKind ? TRIGGER_BADGES[c.triggerKind] : undefined
+    if (trigger) return { ...trigger, index, label: t(trigger.label), tooltipHtml }
+    if (c.actionCategory && c.actions.length > 0) {
+      const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
+      const label = te(primary) ? t(primary) : t('hud.investigatorHud.act')
+      return { index, kind: 'action', iconClass: 'action-icon', label, tooltipHtml }
     }
-
-    if (ty.tag === 'FastAbility') {
-      result.push({
-        index,
-        kind: 'fast',
-        iconClass: 'free-icon',
-        label: t('hud.dock.fastBadge'),
-        tooltipHtml,
-      })
-      return
-    }
-
-    if (
-      ty.tag === 'ReactionAbility' ||
-      ty.tag === 'ConstantReaction' ||
-      ty.tag === 'CustomizationReaction'
-    ) {
-      result.push({
-        index,
-        kind: 'reaction',
-        iconClass: 'reaction-icon',
-        label: t('hud.dock.reactionBadge'),
-        tooltipHtml,
-      })
-      return
-    }
-
-    result.push({
-      index,
-      kind: 'action',
-      iconClass: null,
-      label: t('gameUi.choose'),
-      tooltipHtml,
-    })
+    return { index, kind: 'action', iconClass: null, label: t('gameUi.choose'), tooltipHtml }
   })
-  return result
 }
 
 const agendaEntries = computed(() =>
@@ -217,20 +142,19 @@ const agendaEntries = computed(() =>
     const extraTokens = Object.entries(agenda.tokens ?? {})
       .filter(([k, v]) => k !== TokenType.Doom && typeof v === 'number' && v > 0)
       .map(([k, v]) => ({ key: k, count: v as number }))
-    const isFlipped = agenda.flipped || agenda.sequence.side.toLowerCase() === 'b'
-    const actions = extractCardActions(agenda.id, 'AgendaSource', false)
+    const actions = extractCardActions(agenda.id, false)
     const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
     const name = lookupCardName(dbCards, agenda.id, agenda.id)
-    const stepLabel = `${agenda.sequence.step}${agenda.sequence.side.toLowerCase()}`
+    const step = stepLabel(agenda)
 
     return {
       agenda,
       name,
-      stepLabel,
-      ariaLabel: `${t('gameUi.agenda')} ${stepLabel} — ${name}`,
-      artId: agendaArtId(agenda),
-      imageUrl: cardImage(agendaArtId(agenda)),
-      artCrop: isFlipped ? 'full' : 'left',
+      stepLabel: step,
+      ariaLabel: `${t('gameUi.agenda')} ${step} — ${name}`,
+      artId: agendaCode(agenda),
+      imageUrl: cardImage(agendaCode(agenda)),
+      artCrop: agendaIsBack(agenda) ? 'full' : 'left',
       currentDoom,
       effectiveDoom,
       threshold,
@@ -256,7 +180,7 @@ const actEntries = computed(() =>
     const wire = toWireModifiers(presentableModifiers(act.modifiers), props.game)
     const code = actCode(act)
     const hasAdvanceCost = act.advanceCost !== undefined && act.advanceCost !== null
-    const actions = extractCardActions(act.id, 'ActSource', hasAdvanceCost)
+    const actions = extractCardActions(act.id, hasAdvanceCost)
     const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
     const clues = act.tokens?.[TokenType.Clue] ?? 0
     const resources = act.tokens?.[TokenType.Resource] ?? 0
@@ -266,19 +190,17 @@ const actEntries = computed(() =>
       (props.scenario.cardsUnderActDeck?.length ?? 0) +
       (act.cardsUnderneath?.length ?? 0) +
       (props.scenario.cardsNextToActDeck?.length ?? 0)
-    const sideLower = act.sequence.side.toLowerCase()
-    const isFrontSide = sideLower === 'a' || sideLower === 'c' || sideLower === 'e' || sideLower === 'g'
     const name = lookupCardName(dbCards, act.id, act.id)
-    const stepLabel = `${act.sequence.number}${sideLower}`
+    const step = stepLabel(act)
 
     return {
       act,
       name,
-      stepLabel,
-      ariaLabel: `${t('gameUi.act')} ${stepLabel} — ${name}`,
+      stepLabel: step,
+      ariaLabel: `${t('gameUi.act')} ${step} — ${name}`,
       artId: cardArt(code),
       imageUrl: cardImage(code),
-      artCrop: isFrontSide ? 'right' : 'full',
+      artCrop: actIsBack(act) ? 'full' : 'right',
       clues,
       resources,
       breaches: act.breaches ?? 0,
@@ -302,10 +224,8 @@ const encounterDeckCount = computed(() => props.scenario.encounterDeck?.length ?
 const encounterDiscardCount = computed(() => props.scenario.discard?.length ?? 0)
 const victoryCount = computed(() => props.scenario.victoryDisplay?.length ?? 0)
 
-const encounterDeckChoiceIndex = computed(() =>
-  choices.value.findIndex(
-    (c) => c.tag === MessageType.TARGET_LABEL && c.target.tag === 'EncounterDeckTarget',
-  ),
+const encounterDeckChoiceIndex = computed(
+  () => actionHub.choicesForEntity('EncounterDeck')[0]?.index ?? -1,
 )
 
 // Always-accessible strategic symbol token reference (hover any symbol for full effect, click for Chaos Bag)

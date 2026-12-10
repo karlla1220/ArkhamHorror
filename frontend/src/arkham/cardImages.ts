@@ -12,6 +12,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { Act } from '@/arkham/types/Act'
 import type { Agenda } from '@/arkham/types/Agenda'
 import type { Source } from '@/arkham/types/Source'
+import { agendaIsBack } from '@/arkham/interpreter/agendaActAdvance'
 
 export function cardArt(cardCode: string, suffix: string = ''): string {
   return `${cardCode.replace(/^c/, '')}${suffix}`
@@ -118,7 +119,7 @@ export function investigatorPortrait(
 
 // Art code of an agenda. c03276a and c03279a flip to their own `b` side; other
 // agendas drop the trailing `a` before appending `b`.
-export function agendaCode(agenda: Pick<Agenda, 'id' | 'flipped'>, back: boolean = agenda.flipped): string {
+export function agendaCode(agenda: Pick<Agenda, 'id' | 'flipped' | 'sequence'>, back: boolean = agendaIsBack(agenda)): string {
   if (!back) return cardArt(agenda.id)
   if (['c03276a', 'c03279a'].includes(agenda.id)) return cardArt(agenda.id, 'b')
   return cardArt(agenda.id.replace(/a$/, ''), 'b')

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useActionHub } from '@/arkham/composables/useActionHub'
+import { enemyOfChoice, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useEnemyFirstFight, type AttackMode } from '@/arkham/composables/useEnemyFirstFight'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
@@ -81,7 +81,7 @@ const enemyFirst = useEnemyFirstFight()
 // What the enemy-first list is about: evading when the evade focus is on, else fighting.
 const enemyAction = computed<'fight' | 'evade'>(() => (highlight.activeCategory.value === 'evade' ? 'evade' : 'fight'))
 const isUntargetedFight = (c: InterpretedChoice) =>
-  c.actionCategory === enemyAction.value && c.targetRef?.kind !== 'enemy' && c.sourceRef?.kind !== 'enemy'
+  c.actionCategory === enemyAction.value && enemyOfChoice(c) === null
 const weaponChoices = computed(() => hub.value.allChoices.filter(isUntargetedFight))
 
 interface AttackRow {
