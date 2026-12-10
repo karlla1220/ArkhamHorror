@@ -473,20 +473,6 @@ watch(
 )
 
 const gameCard = ref<GameCard | null>(null)
-// This seat's question as last seen, and as it stood when the card was opened.
-let lastQuestionSig = 'null'
-let revealQuestionSig = 'null'
-watch(gameCard, (card, before) => {
-  if (card && card !== before) revealQuestionSig = lastQuestionSig
-}, { flush: 'sync' }) // before the update that follows the card is handled
-// Whether a question, or the test it belongs to, names this card anywhere (an entity takes
-// its card's id): the card's own test, its spawn, a fast card cancelling its revelation.
-function mentionsId(value: unknown, id: string): boolean {
-  if (value === id) return true
-  if (Array.isArray(value)) return value.some((v) => mentionsId(v, id))
-  if (value && typeof value === 'object') return Object.values(value).some((v) => mentionsId(v, id))
-  return false
-}
 const cthulhuDeckCardCodes = new Set([
   '11705',
   '11706',
@@ -1566,20 +1552,6 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
       // replayed (locked === false) and restores the real question + side effects.
       applyGameUpdate(updatedGame, locked)
       updateGameLog(updatedGame.log, updatedGame.scenarioSteps)
-      // A new question for this seat that is not about the revealed card (another seat's
-      // trigger, another card's window) would sit hidden behind it and the table would
-      // look frozen: put the card away so the question shows. One that names the card
-      // (its own test, its spawn, a card cancelling it) is the card's: left with it.
-      {
-        const pid = playerId.value ?? ''
-        const sig = JSON.stringify(updatedGame.question[pid] ?? null)
-        if (locked && gameCard.value && sig !== revealQuestionSig && ArkhamGame.choices(updatedGame, pid).length > 0) {
-          const cardId = toCardContents(gameCard.value.card).id
-          const own = mentionsId(updatedGame.question[pid], cardId) || mentionsId(updatedGame.skillTest, cardId)
-          if (!own) continueUI()
-        }
-        lastQuestionSig = sig
-      }
       preloadImages(updatedGame)
       if (!locked) {
         // PlayerTabs owns in-scenario perspective changes so tab routing and
