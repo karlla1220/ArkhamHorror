@@ -73,7 +73,8 @@ export interface HudTile {
   attachments?: HudAttachments
 }
 
-const props = defineProps<{ tile: HudTile; game: Game; playerId: string }>()
+// compact: a low strip of the same tile, for somewhere it only names the card.
+const props = defineProps<{ tile: HudTile; game: Game; playerId: string; compact?: boolean }>()
 
 const emit = defineEmits<{
   activate: [entityId: string]
@@ -96,7 +97,7 @@ function activate() {
 </script>
 
 <template>
-  <div class="hud-tile" :class="{ 'hud-tile--span2': tile.span2, 'hud-tile--focus': highlight.isFocusedTarget(tile.id) }" :data-entity-id="tile.id">
+  <div class="hud-tile" :class="{ 'hud-tile--span2': tile.span2, 'hud-tile--focus': highlight.isFocusedTarget(tile.id), 'hud-tile--compact': compact }" :data-entity-id="tile.id">
     <div
       :role="tile.actionable ? 'button' : undefined"
       :tabindex="tile.actionable ? 0 : undefined"
@@ -283,6 +284,9 @@ function activate() {
   position: relative;
   aspect-ratio: 1.9;
   overflow: hidden;
+}
+.hud-tile--compact .hud-slot-cell__art {
+  aspect-ratio: 3.6;
 }
 
 /* Overscan left so the card's printed commit icons don't read as UI badges. */

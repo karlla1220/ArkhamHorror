@@ -558,7 +558,7 @@ watch(card, (image) => {
     const url = new URL(image, location.href)
     if (url.protocol === 'blob:' || url.protocol === 'data:') return null
     const portable = url.origin === location.origin ? `${url.pathname}${url.search}` : url.href
-    return { image: portable, entityId: focusEntityId(el), art: el.dataset.imageId ?? el.dataset.cardCode ?? null }
+    return { image: portable, entityId: focusEntityId(el), art: el.dataset.imageId ?? el.dataset.cardCode ?? null, code: overlayCardCode.value }
   })())
 })
 

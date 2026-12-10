@@ -2631,7 +2631,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     </FocusSurfaceBoundary>
     <SkillTestIntro :game="game" :playerId="playerId" />
     <ActionAnnouncer :game="game" :playerId="playerId" />
-    <PeerFocusMarks :game="game" />
+    <PeerFocusMarks :game="game" :playerId="playerId" />
     <FocusSurfaceBoundary name="SkillTestFocusModal" :resetKey="game.scenarioSteps">
       <SkillTestFocusModal
         v-if="game.skillTest"
