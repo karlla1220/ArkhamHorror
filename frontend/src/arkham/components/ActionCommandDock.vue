@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight'
 import { useI18n } from 'vue-i18n'
-import { useActionHub } from '@/arkham/composables/useActionHub'
+import { enemyOfChoice, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import {
   actionCategoryLabel,
@@ -31,6 +31,7 @@ const {
   hub,
   openCategoryPicker,
   activePickerCategory,
+  choicesForCategory,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 const enemyFirst = useEnemyFirstFight()
@@ -85,13 +86,8 @@ const contextualButtons = computed(() =>
   CONTEXTUAL_BUTTONS.map((b) => ({ ...b, count: dock.value[b.cat].length })).filter((b) => b.count > 0),
 )
 
-function itemsFor(category: ActionCategory): InterpretedChoice[] {
-  if (category === 'endTurn') return dock.value.endTurn ? [dock.value.endTurn] : []
-  return dock.value[category]
-}
-
 function onHoverCategory(category: ActionCategory) {
-  const items = itemsFor(category)
+  const items = choicesForCategory(category)
   const ids = items.flatMap((c) => c.highlightIds)
   if (ids.length > 0) highlight.setHoverIds(ids)
 }
@@ -103,7 +99,7 @@ function onLeaveCategory() {
 const DIRECT_EXEC_CATEGORIES = new Set<ActionCategory>(['draw', 'resource', 'endTurn'])
 
 function onClickCategory(category: ActionCategory) {
-  const items = itemsFor(category)
+  const items = choicesForCategory(category)
   if (items.length === 0) return
 
   // Pure utility actions (Draw / Resource / End Turn) with a single choice execute immediately.
@@ -133,10 +129,8 @@ function onClickCategory(category: ActionCategory) {
       highlight.clearFocusedTargets()
       return
     }
-    const enemyOf = (c: InterpretedChoice) =>
-      c.targetRef?.kind === 'enemy' ? c.targetRef.id : c.sourceRef?.kind === 'enemy' ? c.sourceRef.id : null
-    const direct = items.map(enemyOf).filter((id): id is string => id !== null)
-    const weapons = items.filter((c) => enemyOf(c) === null)
+    const direct = items.map(enemyOfChoice).filter((id): id is string => id !== null)
+    const weapons = items.filter((c) => enemyOfChoice(c) === null)
     if (direct.length === 0 && (!enemyFirst || weapons.length === 0)) {
       openCategoryPicker(category)
       return
@@ -235,18 +229,18 @@ function choiceTitle(item: InterpretedChoice): string {
           type="button"
           class="cmd-btn"
           :class="{
-            'cmd-btn--active': itemsFor(cat).length > 0,
+            'cmd-btn--active': choicesForCategory(cat).length > 0,
             'cmd-btn--selected':
               activePickerCategory === cat || highlight.activeCategory.value === cat,
           }"
-          :disabled="itemsFor(cat).length === 0"
+          :disabled="choicesForCategory(cat).length === 0"
           :data-dock-category="cat"
           @mouseenter="onHoverCategory(cat)"
           @mouseleave="onLeaveCategory"
           @click="onClickCategory(cat)"
         >
           <span class="cmd-btn__label">{{ actionCategoryLabel(cat, t) }}</span>
-          <span v-if="itemsFor(cat).length > 1" class="cmd-btn__count">{{ itemsFor(cat).length }}</span>
+          <span v-if="choicesForCategory(cat).length > 1" class="cmd-btn__count">{{ choicesForCategory(cat).length }}</span>
         </button>
       </div>
 

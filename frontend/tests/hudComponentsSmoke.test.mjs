@@ -975,6 +975,33 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
+    await t.test('ScenarioTopBar badges an agenda forced ability from the hub trigger kind', async () => {
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: { tag: 'ForcedAbility', window: null },
+                  source: { sourceTag: 'OtherSource', tag: 'AgendaSource', contents: 'c01105' },
+                  cardCode: 'c01105',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                },
+              },
+            ],
+          },
+        },
+      })
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.match(html, /stb-action-btn--forced[\s\S]*강제 격발/)
+    })
+
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
       const game = makeRichGame({
         question: {
@@ -1653,6 +1680,42 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'Dock should render the shared EncounterDeck, highlighted when EncounterDeckTarget is active',
       )
       assert.ok(html.includes('bdd-slot--empty'), 'Empty encounter discard slot should render dashed placeholder')
+    })
+
+    await t.test('InvestigatorHudDock portrait reads the hub, so an ability granted through a proxy still lights it', async () => {
+      // Raw `source.contents === inv.id` misses a ProxySource; the hub's sourceRef unwraps it.
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: { tag: 'FastAbility', cost: { tag: 'Free' } },
+                  source: {
+                    sourceTag: 'ProxySource',
+                    tag: 'ProxySource',
+                    source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+                    originalSource: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-pistol' },
+                  },
+                  cardCode: 'c01001',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                  target: null,
+                  basic: false,
+                },
+              },
+              { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+            ],
+          },
+        },
+      })
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.match(html, /class="hud-identity hud-identity--actionable"/)
     })
 
     await t.test('InvestigatorHudDock surfaces migrated attachments, resolving limbo cards, and special in-play items', async () => {
