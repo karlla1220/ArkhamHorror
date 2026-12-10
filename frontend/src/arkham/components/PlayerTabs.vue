@@ -526,6 +526,7 @@ watch(
         :key='investigator.name.title'
         @click='selectTab(investigator.playerId)'
         :class='tabClass(investigator)'
+        :data-player-id="investigator.playerId"
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>

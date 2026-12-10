@@ -81,9 +81,8 @@ const mirror = computed(() => {
   return seatMirrorRows(props.game, seat.playerId, t, dbCards)
 })
 
-/* The card the chooser is looking at (shared focus), in one fixed place beside the copy
- * so it does not jump as they move between options; the row it belongs to is marked.
- * My own hover opens the ordinary overlay, and this one steps back meanwhile. */
+/* The row whose card the chooser is looking at (shared focus) is marked; the card itself
+ * stands above their tab (PeerFocusMarks). */
 const sharedFocus = useSharedFocus()
 const peer = computed(() => {
   const seat = waitingOn.value
@@ -95,9 +94,6 @@ const watchedRow = (row: { ids: string[]; art: string | undefined }) => {
 }
 
 const collapsed = ref(false)
-watch(() => (peer.value && !collapsed.value ? waitingOn.value?.playerId ?? null : null), (id) => {
-  if (sharedFocus) sharedFocus.mirrored.value = id
-}, { immediate: true })
 // A new wait opens the copy again.
 watch(() => waitingOn.value?.playerId ?? null, () => {
   collapsed.value = false
@@ -137,10 +133,6 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
         <div v-if="mirror.length > MIRROR_ROWS" class="turn-indicator__more">{{ t('hud.turn.more', { count: mirror.length - MIRROR_ROWS }) }}</div>
         <div class="turn-indicator__note">{{ t('hud.turn.mirrorNote', { name }) }}</div>
       </div>
-    </div>
-    <div v-if="peer && !collapsed" class="turn-indicator__peer" :class="{ 'turn-indicator__peer--under': sharedFocus?.local.value }">
-      <span class="turn-indicator__caption">{{ t('hud.turn.peerLooking', { name }) }}</span>
-      <img :src="peer.image" alt="" />
     </div>
   </div>
 </template>
@@ -295,31 +287,6 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   position: absolute;
   right: 7px;
   font-size: 0.8rem;
-}
-.turn-indicator__peer {
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  transition: opacity 0.15s;
-}
-.turn-indicator__peer--under { opacity: 0.35; }
-.turn-indicator__caption {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #cfe2ff;
-  background: rgba(18, 24, 34, 0.92);
-  border: 1px solid #7fb4ff;
-  border-radius: 999px;
-  padding: 2px 10px;
-  white-space: nowrap;
-}
-.turn-indicator__peer img {
-  width: 168px;
-  border-radius: 10px;
-  border: 2px solid #7fb4ff;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8);
 }
 .turn-indicator__more,
 .turn-indicator__note {

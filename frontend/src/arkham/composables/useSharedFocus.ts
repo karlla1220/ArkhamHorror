@@ -25,8 +25,6 @@ interface SharedFocus {
   peers: Ref<Record<string, FocusTarget>>
   /** This seat's own, as it is right now (not paced): its overlay is up. */
   local: Ref<FocusTarget | null>
-  /** The seat whose card the waiting mirror already stands beside (TurnIndicator). */
-  mirrored: Ref<string | null>
   report: (target: FocusTarget | null) => void
   receive: (message: FocusMessage) => void
 }
@@ -38,7 +36,6 @@ const DWELL_MS = 200
 export function provideSharedFocus(send: (data: string) => void, playerId: () => string | null): SharedFocus {
   const peers = ref<Record<string, FocusTarget>>({})
   const local = ref<FocusTarget | null>(null)
-  const mirrored = ref<string | null>(null)
   let sent = 'null'
   let timer: number | null = null
 
@@ -63,7 +60,7 @@ export function provideSharedFocus(send: (data: string) => void, playerId: () =>
     peers.value = next
   }
 
-  const store = { peers, local, mirrored, report, receive }
+  const store = { peers, local, report, receive }
   provide(key, store)
   return store
 }
