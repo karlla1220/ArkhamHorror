@@ -169,6 +169,8 @@ export interface ReactionStackBuckets {
 export interface DamageAssignmentSummary {
   damage: number
   horror: number
+  /** The enemy whose attack this assignment resolves (the question's EnemyAttackSource), if any. */
+  attackerId: string | null
   choices: InterpretedChoice[]
   doneChoice: InterpretedChoice | null
 }
@@ -232,6 +234,9 @@ export interface ActionHubViewModel {
   agendaAct: AgendaActSpotlight | null
   /** All seats currently holding a question in game.question (for multi-hand / co-op awareness). */
   seatQuestions: SeatQuestionSummary[]
+  /** Enemies attacking right now, the same for every seat: enemyAttackTargets while the attack
+   *  resolves, then the attacker of any seat's damage assignment (the backend empties the targets first). */
+  attackingEnemyIds: string[]
   /** Guarantees the Choice Conservation Law: every backend index 0..N-1 is accounted for. */
   conservation: ChoiceConservationReport
 }

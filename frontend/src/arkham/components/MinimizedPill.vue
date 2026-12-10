@@ -97,9 +97,13 @@ const onBoard =
   color: #ffe28a;
 }
 
+.minimized-pill__badge {
+  flex-shrink: 4;
+}
+
 .minimized-pill__title {
-  /* A long eyebrow gives way before the title does. */
-  flex-shrink: 0;
+  /* A long eyebrow gives way before the title does, then the title ellipsizes. */
+  flex-shrink: 1;
   max-width: 70%;
   font-size: 0.84rem;
   font-weight: 700;

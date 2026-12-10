@@ -19,6 +19,7 @@ import { useNarrative } from '@/arkham/composables/useNarrative'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
 import { provideSharedFocus, type FocusMessage } from '@/arkham/composables/useSharedFocus'
+import { withDefault } from '@/arkham/parser'
 import { MenuItem } from '@headlessui/vue'
 import {
   AdjustmentsHorizontalIcon,
@@ -143,12 +144,8 @@ import Prompt from '@/components/Prompt.vue'
 interface GameCard {
   title: string
   card: Card
-}
-
-interface GameCardOnly {
-  player: string
-  title: string
-  card: Card
+  // The drawer's seat, when the engine names it (a revelation).
+  player: string | null
 }
 
 interface GameDrewCards {
@@ -771,15 +768,15 @@ function flyThenDismiss(cards: Card[], hide: () => void) {
   }
 }
 
-/* Whatever an overlay is currently showing. Derived rather than set at each call
- * site so every entry point is covered -- the encounter revelation, the draw
- * spotlight, and the dev demo alike -- and so it clears itself the moment the
- * overlay does, which is exactly when the flight needs the board copy back. */
+/* The cards a draw spotlight is showing. Derived rather than set at each call
+ * site so the real draw and the dev demo are both covered, and so it clears
+ * itself the moment the overlay does, which is exactly when the flight needs the
+ * board copy back. A revealed encounter card is left out: its screen minimises so
+ * the player can look at the board, and the enemy it became has to be there. */
 watch(
-  [drawSpotlight, gameCard],
+  drawSpotlight,
   () => {
-    const cards = drawSpotlight.value?.cards ?? (gameCard.value ? [gameCard.value.card] : [])
-    previewedCardIds.value = new Set(cards.map((c) => toCardContents(c).id))
+    previewedCardIds.value = new Set((drawSpotlight.value?.cards ?? []).map((c) => toCardContents(c).id))
   },
   { immediate: true },
 )
@@ -844,11 +841,33 @@ const FIXED_CARD_TITLES: Record<string, string> = {
 // "Roland Banks drew Enemy". Read the name back out and say it in the locale.
 const DREW_ENEMY = /^(.+) drew Enemy$/
 
-// The investigator an enemy draw names in its title ("Roland Banks drew Enemy").
-const revealDrawerId = computed(() => {
-  const drew = gameCard.value ? DREW_ENEMY.exec(gameCard.value.title) : null
-  if (!drew || !game.value) return null
-  return Object.values(game.value.investigators).find((i) => i.name.title === drew[1])?.id ?? null
+// Who drew the revealed card: the seat a revelation names, or the investigator an
+// enemy draw names in its title ("Roland Banks drew Enemy").
+const revealDrawer = computed(() => {
+  const shown = gameCard.value
+  if (!shown || !game.value) return null
+  const investigators = Object.values(game.value.investigators)
+  if (shown.player) return investigators.find((i) => i.playerId === shown.player) ?? null
+  const drew = DREW_ENEMY.exec(shown.title)
+  return drew ? investigators.find((i) => i.name.title === drew[1]) ?? null : null
+})
+const revealDrawerId = computed(() => revealDrawer.value?.id ?? null)
+
+/* Another seat's draw is shown here too, but only the drawer presses 계속: this
+ * copy closes itself after PEER_REVEAL_MS. This seat's question waits behind it. */
+// The player can't dismiss it, so it stays just long enough to read (the announcer's pace).
+const PEER_REVEAL_MS = 1500
+const peerReveal = computed(
+  () => !solo.value && revealDrawer.value !== null && revealDrawer.value.playerId !== playerId.value,
+)
+let peerRevealTimer: number | undefined
+watch([gameCard, peerReveal], () => {
+  window.clearTimeout(peerRevealTimer)
+  const shown = gameCard.value
+  if (!shown || !peerReveal.value) return
+  peerRevealTimer = window.setTimeout(() => {
+    if (gameCard.value === shown) continueUI()
+  }, PEER_REVEAL_MS)
 })
 
 const format = (str: string) => {
@@ -1398,15 +1417,7 @@ const gameCardDecoder = JsonDecoder.object<GameCard>(
   {
     title: JsonDecoder.string(),
     card: cardDecoder,
-  },
-  'GameCard',
-)
-
-const gameCardOnlyDecoder = JsonDecoder.object<GameCardOnly>(
-  {
-    player: JsonDecoder.string(),
-    title: JsonDecoder.string(),
-    card: cardDecoder,
+    player: withDefault<string | null>(null, JsonDecoder.nullable(JsonDecoder.string())),
   },
   'GameCard',
 )
@@ -1493,7 +1504,9 @@ function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
 }
 
 function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
-  const nextGame = locked ? { ...updatedGame, question: {} } : updatedGame
+  const nextGame = locked
+    ? { ...updatedGame, question: ArkhamGame.questionsBehindReveal(updatedGame.question, playerId.value ?? '', solo.value) }
+    : updatedGame
   const previousGame = game.value
   /* Read before the blanking: a draw lives in the question, and the board needs
    * it precisely while an overlay has the question hidden -- that is when the
@@ -1547,6 +1560,9 @@ function scheduleApplyUpdate(payload: string, queued: boolean) {
       // last: the seat sits on a question already answered until a reload.
       const newerQueued = resultQueue.value.slice(qHead).some((r: { tag?: string }) => r?.tag === 'GameUpdate')
       if (locked && !queued && !newerQueued) qPush({ tag: 'GameUpdate', contents: payload })
+      // Overtaken the same way: the newer one was put on the board when it arrived,
+      // and this older state would rewind the board behind the reveal.
+      if (locked && !queued && newerQueued) return
       // Behind a revelation: refresh the board but keep the question hidden so the
       // player can't act until they dismiss it. On unlock the queued GameUpdate is
       // replayed (locked === false) and restores the real question + side effects.
@@ -1984,7 +2000,10 @@ const handleResult = (result: ServerResult) => {
       return
     }
 
+    // A revelation names its drawer (GameCardOnly) but goes to every seat: the
+    // table sees the card, and each seat's own question waits behind it.
     case 'GameCard':
+    case 'GameCardOnly':
       if (props.spectate) return
       if (uiLock.value) {
         qPush(result)
@@ -1995,30 +2014,6 @@ const handleResult = (result: ServerResult) => {
       gameCardDecoder
         .decodePromise(result as any)
         .then((r) => {
-          gameCard.value = r
-        })
-        .catch((e) => {
-          console.error(e)
-          uiLock.value = false
-        })
-      return
-
-    case 'GameCardOnly':
-      if (props.spectate) return
-      if (uiLock.value) {
-        qPush(result)
-        return
-      }
-
-      uiLock.value = true
-      gameCardOnlyDecoder
-        .decodePromise(result as any)
-        .then((r) => {
-          // if it isn't for us, immediately unlock and continue draining
-          if (!(solo.value === true || r.player === playerId.value)) {
-            uiLock.value = false
-            return
-          }
           gameCard.value = r
         })
         .catch((e) => {
@@ -2037,7 +2032,7 @@ const handleResult = (result: ServerResult) => {
         return
       }
       /* Everything past here takes the lock FIRST and releases it on the paths
-       * that turn out not to open the spotlight, exactly as GameCardOnly does.
+       * that turn out not to open the spotlight.
        * Deferring the lock to the decode callback left a window in which this
        * client looked unlocked while a spotlight was already on its way: another
        * result popped off the replay queue could take the lock for its own overlay,
@@ -2421,8 +2416,9 @@ const handleKeyPress = (event: KeyboardEvent) => {
       return
     }
 
+    // Another seat's reveal closes on its own; only the drawer dismisses theirs.
     if (gameCard.value || tarotCards.value.length > 0) {
-      continueUI()
+      if (!peerReveal.value) continueUI()
       return
     }
 
@@ -3686,6 +3682,7 @@ onUnmounted(() => {
           :card="gameCard.card"
           :cardStyle="revelationCardStyle"
           :drawerId="revealDrawerId"
+          :peer="peerReveal"
           @continue="continueUI"
         />
         <div

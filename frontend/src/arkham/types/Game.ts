@@ -336,6 +336,14 @@ export function choicesSource(game: Game, playerId: string): Source | null {
   });
 }
 
+// The question map while a reveal holds this client's questions back. Only the
+// seats this client answers for wait (solo answers for all); the others stay, so
+// the turn indicator and tab light still say whom the table waits on.
+export function questionsBehindReveal(question: Record<string, Question>, playerId: string, solo: boolean): Record<string, Question> {
+  if (solo) return {};
+  return Object.fromEntries(Object.entries(question).filter(([pid]) => pid !== playerId));
+}
+
 // Returns the optional tooltip carried by the active `QuestionWithSource`, shown
 // on the highlighted source entity.
 export function choicesTooltip(game: Game, playerId: string): string | null {
