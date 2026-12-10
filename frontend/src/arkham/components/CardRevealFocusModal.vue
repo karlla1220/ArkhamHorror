@@ -20,6 +20,8 @@ const props = defineProps<{
   cardStyle?: CSSProperties
   /** Who drew it, when the caller can tell (an enemy draw names them in its title). */
   drawerId?: string | null
+  /** Another seat's draw: only the drawer dismisses it, and this copy closes itself. */
+  peer?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -191,13 +193,13 @@ const isTreacheryCard = computed(
 
     <blockquote v-if="cardFlavor" class="crf-flavor">{{ cardFlavor }}</blockquote>
 
-    <template #actions>
+    <template v-if="!peer" #actions>
       <button type="button" class="fs-primary crf-continue-btn" @click="emit('continue')">
         {{ t('hud.revealModal.continue') }} →
       </button>
     </template>
 
-    <template #pill>
+    <template v-if="!peer" #pill>
       <button type="button" @click="emit('continue')">{{ t('hud.revealModal.continue') }}</button>
     </template>
   </FocusStage>

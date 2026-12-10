@@ -384,6 +384,35 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(vm.damageAssignment?.doneChoice?.index, 3)
   })
 
+  await t.test('an attacking enemy is the same for every seat: enemyAttackTargets, then any seat\'s damage assignment', () => {
+    const assign = {
+      tag: 'QuestionWithSource',
+      source: { sourceTag: 'OtherSource', tag: 'EnemyAttackSource', contents: 'enemy-unengaged' },
+      tooltip: null,
+      question: {
+        tag: 'QuestionLabel',
+        label: 'Assign 1 damage and 1 horror',
+        cards: [],
+        question: {
+          tag: 'ChooseOne',
+          choices: [
+            { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'DamageToken' } },
+            { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
+          ],
+        },
+      },
+    }
+    // Player 1 assigns the attack's damage; player 2 sees the same attacker.
+    const game = makeBaseGame({ enemyAttackTargets: [], question: { [PLAYER_1]: assign } })
+    assert.equal(interpretGameChoices(game, PLAYER_1).damageAssignment?.attackerId, 'enemy-unengaged')
+    assert.deepEqual(interpretGameChoices(game, PLAYER_1).attackingEnemyIds, ['enemy-unengaged'])
+    assert.deepEqual(interpretGameChoices(game, PLAYER_2).attackingEnemyIds, ['enemy-unengaged'])
+    // Before the assignment, while the attack resolves.
+    const resolving = makeBaseGame({ question: {}, enemyAttackTargets: [{ enemy: 'enemy-unengaged', target: { tag: 'InvestigatorTarget', contents: 'inv-1' } }] })
+    assert.deepEqual(interpretGameChoices(resolving, PLAYER_2).attackingEnemyIds, ['enemy-unengaged'])
+    assert.deepEqual(interpretGameChoices(makeBaseGame({ question: {}, enemyAttackTargets: [] }), PLAYER_2).attackingEnemyIds, [])
+  })
+
   await t.test('interprets skill test commits, controls, and fast window triggers together', () => {
     const game = makeBaseGame({
       skillTest: {

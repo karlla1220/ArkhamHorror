@@ -11,7 +11,7 @@ import { keyToId } from '@/arkham/types/Key'
 import { TokenType } from '@/arkham/types/Token'
 import { imgsrc } from '@/arkham/helpers'
 import { cardArt, cardImage, sourceCardCode } from '@/arkham/cardImages'
-import { useGameChoices, useGameChoicesSource, useStickyChoicesSource, useGameChoicesTooltip } from '@/arkham/composables/useGameChoices'
+import { useGameChoices, useStickyChoicesSource, useGameChoicesTooltip } from '@/arkham/composables/useGameChoices'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
@@ -110,7 +110,7 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const { openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 const isHovered = computed(() => boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId))
 // The source of the pending question; a hovered choice wears the hub look instead.
@@ -120,11 +120,7 @@ const isSourceHighlighted = computed(() => {
   return source !== null && 'contents' in source && source.contents === props.enemy.id
 })
 const isHighlighted = computed(() => isHovered.value || isSourceHighlighted.value)
-// Named in enemyAttackTargets while its attack resolves, then the source of the damage assignment.
-const questionSource = useGameChoicesSource(() => props.game, () => props.playerId)
-const isAttacking = computed(() =>
-  props.game.enemyAttackTargets.some((e) => e.enemy === props.enemy.id) ||
-  (questionSource.value?.tag === 'EnemyAttackSource' && questionSource.value.contents === props.enemy.id))
+const isAttacking = computed(() => hub.value.attackingEnemyIds.includes(props.enemy.id))
 const { t } = useI18n()
 const choicesTooltip = useGameChoicesTooltip(() => props.game, () => props.playerId)
 const sourceTooltip = computed<string | false>(() => {

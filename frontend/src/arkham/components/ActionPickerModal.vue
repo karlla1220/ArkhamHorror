@@ -347,7 +347,8 @@ const modalTitle = computed(() => {
   return t('hud.picker.title')
 })
 
-const modalSubtitle = computed(() => {
+// The enemy's numbers, short enough for the pill too.
+const enemyStats = computed<string | null>(() => {
   if (spotlightEnemy.value) {
     const parts: string[] = []
     if (spotlightEnemy.value.modifiedFight !== null) {
@@ -367,8 +368,10 @@ const modalSubtitle = computed(() => {
     }
     if (parts.length > 0) return parts.join(' · ')
   }
-  return t('hud.picker.subtitle')
+  return null
 })
+// The instruction stays in the open panel; the pill says only what it is.
+const modalSubtitle = computed(() => enemyStats.value ?? t('hud.picker.subtitle'))
 
 function itemThumb(item: InterpretedChoice): string | null {
   return (
@@ -565,6 +568,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     :label="modalTitle"
     :title="modalTitle"
     :eyebrow="modalSubtitle"
+    :pill-badge="enemyStats ?? ''"
   >
     <template v-if="spotlightImage" #card>
       <img
