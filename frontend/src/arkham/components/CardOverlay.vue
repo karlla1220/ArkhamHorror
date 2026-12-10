@@ -551,7 +551,15 @@ watch(card, (image) => {
   if (!image || !el) return sharedFocus.report(null)
   const code = overlayCardCode.value
   const hiddenInHand = !!el.closest('.card-container') && !!code && /\bHidden\./.test(store.getDbCard(code)?.real_text ?? '')
-  sharedFocus.report(hiddenInHand ? null : { image, entityId: focusEntityId(el), art: el.dataset.imageId ?? el.dataset.cardCode ?? null })
+  sharedFocus.report(hiddenInHand ? null : (() => {
+    // An <img> hands back its src made absolute against this page's own address, which
+    // another seat that opened the game elsewhere cannot reach: sent as a path, resolved
+    // by each against its own. A blob or data image lives in this browser alone.
+    const url = new URL(image, location.href)
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return null
+    const portable = url.origin === location.origin ? `${url.pathname}${url.search}` : url.href
+    return { image: portable, entityId: focusEntityId(el), art: el.dataset.imageId ?? el.dataset.cardCode ?? null }
+  })())
 })
 
 const overlayCardCode = computed<string | null>(() => {
