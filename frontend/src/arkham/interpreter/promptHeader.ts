@@ -45,7 +45,7 @@ function inferPromptKeyFromTargetMessages(
   if (everyHas('AdvanceAgendaBy', 'AdvanceAgenda')) return 'hud.prompts.advanceAgenda'
   if (everyHas('AdvanceAct')) return 'hud.prompts.advanceAct'
   if (everyHas('RefillSlots')) return 'hud.prompts.refillSlots'
-  if (everyHas('EnemyAttack', 'EnemyAttackMessage', 'EnemyAttack_')) return 'hud.prompts.enemyAttackOrder'
+  if (everyHas('EnemyAttack')) return 'hud.prompts.enemyAttackOrder'
   if (everyHas('SkillTestCommitCard', 'SkillTestUncommitCard')) return 'hud.prompts.commitCard'
   if (everyHas('InitiatePlayCardWithWindows', 'InitiatePlayCard', 'PlayCard')) return 'hud.prompts.playCard'
   if (everyHas('DiscardCard', 'HandDiscardCost')) return 'hud.prompts.discardCard'

@@ -11,6 +11,7 @@ import { MessageType, type AbilityLabel, type Component, type TargetLabel } from
 import { QuestionType } from '@/arkham/types/Question'
 import { proxyOriginId } from '@/arkham/types/Source'
 import {
+  collectMessageTags,
   extractWindowTags,
   findInvestigatorIdForPlayer,
   resolveEntityByTagAndId,
@@ -157,22 +158,13 @@ function hasDamageAssignmentChoices(
   return { damage: 0, horror: 0 }
 }
 
-function targetMessagesContainTag(choice: TargetLabel, tag: string): boolean {
-  if (!Array.isArray(choice.messages)) return false
-  return choice.messages.some(
-    (m) => typeof m === 'object' && m !== null && (m as { tag?: unknown }).tag === tag,
-  )
+/** Tags of the messages a choice resolves (top level only), as `collectMessageTags` names them. */
+function resolvedTags(message: { messages?: unknown[] }): string[] {
+  return collectMessageTags(message.messages, 1)
 }
 
-function targetMessagesContainPrefix(choice: TargetLabel, prefix: string): boolean {
-  if (!Array.isArray(choice.messages)) return false
-  return choice.messages.some(
-    (m) =>
-      typeof m === 'object' &&
-      m !== null &&
-      typeof (m as { tag?: unknown }).tag === 'string' &&
-      ((m as { tag: string }).tag).startsWith(prefix),
-  )
+function playsCard(tags: string[]): boolean {
+  return tags.some((tag) => tag.startsWith('InitiatePlayCard') || tag === 'PlayCard')
 }
 
 /* The engine's timing points that belong to a skill test: committing, the chaos token,
@@ -228,25 +220,19 @@ export function questionConcernsSkillTest(game: Game, envelope: QuestionEnvelope
     (m.windows ?? []).map((w) => (w as { windowType?: { tag?: string }; tag?: string })?.windowType?.tag ?? (w as { tag?: string })?.tag)
   let triggeredElsewhere = false
   const about = envelope.indexedChoices.some(({ message }) => {
-    const raw = (message as { messages?: { tag?: string }[] }).messages
-    if (raw?.some((m) => m?.tag === 'SkillTestResultOptions')) return true
+    const tags = resolvedTags(message as { messages?: unknown[] })
+    if (tags.includes('SkillTestResultOptions')) return true
     switch (message.tag) {
       case MessageType.START_SKILL_TEST_BUTTON:
       case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
         return true
-      case MessageType.TARGET_LABEL: {
-        // A commit -- every seat's, at the commit step a card named is a card to commit
-        // unless it is being played -- or paying for an ability used in the test.
-        const committing =
-          game.skillTest?.step === 'CommitCardsFromHandToSkillTestStep' &&
-          message.target.tag === 'CardIdTarget' &&
-          !raw?.some((m) => m?.tag?.startsWith('InitiatePlayCard') || m?.tag === 'PlayCard')
-        return committing || isSkillTestCommitChoice(game, message, null, envelope) || !!raw?.some((m) => m?.tag === 'PayCost')
-      }
+      case MessageType.TARGET_LABEL:
+        // A commit, or paying for an ability used in the test.
+        return isSkillTestCommitChoice(game, message, resolveTargetEntity(game, message.target), envelope) || tags.includes('PayCost')
       case MessageType.ABILITY_LABEL: {
-        const tags = windowsOf(message)
-        if (tags.some((tag) => tag && SKILL_TEST_WINDOWS.has(tag))) return true
-        if (tags.length > 0) triggeredElsewhere = true
+        const windows = windowsOf(message)
+        if (windows.some((tag) => tag && SKILL_TEST_WINDOWS.has(tag))) return true
+        if (windows.length > 0) triggeredElsewhere = true
         return false
       }
       default:
@@ -266,16 +252,10 @@ function isSkillTestCommitChoice(
   envelope: QuestionEnvelope,
 ): boolean {
   if (!game.skillTest) return false
-  if (
-    targetMessagesContainTag(choice, 'SkillTestCommitCard') ||
-    targetMessagesContainTag(choice, 'SkillTestUncommitCard')
-  ) {
-    return true
-  }
+  const tags = resolvedTags(choice)
+  if (tags.includes('SkillTestCommitCard') || tags.includes('SkillTestUncommitCard')) return true
   // Never misclassify Fast card plays (e.g. InitiatePlayCardWithWindows in FastPlayerWindow) as skill test commits.
-  if (targetMessagesContainPrefix(choice, 'InitiatePlayCard') || targetMessagesContainTag(choice, 'PlayCard')) {
-    return false
-  }
+  if (playsCard(tags)) return false
   if (envelope.isWindow) return false
   if (game.skillTest.step === 'CommitCardsFromHandToSkillTestStep' && targetRef?.inHand) {
     return true
@@ -651,9 +631,7 @@ function classifySingleChoice(
       // 2. Card play in hand (Fast window play -> ReactionStack, non-window action/triggered play -> HandFan + ActionDock)
       if (
         targetRef?.inHand &&
-        (envelope.isWindow ||
-          targetMessagesContainPrefix(message, 'InitiatePlayCard') ||
-          targetMessagesContainTag(message, 'PlayCard'))
+        (envelope.isWindow || playsCard(resolvedTags(message)))
       ) {
         if (!envelope.isWindow) {
           return makeBase({

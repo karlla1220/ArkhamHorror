@@ -30,11 +30,16 @@ const STRUCTURED_PICKER_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_FROM_COLLECTION,
 ])
 
-/** Every `tag` nested in a message list (through `contents` / `message` / `messages`). */
+/**
+ * Every `tag` nested in a message list (through `contents` / `message` / `messages`),
+ * named as the backend source names it: a Haskell pattern synonym such as
+ * `SkillTestResultOptions` is on the wire as `{tag:"SkillTestMessage", contents:{tag:"SkillTestResultOptions_"}}`,
+ * and is listed here as `SkillTestResultOptions` (the wrapper itself is not listed).
+ */
 export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5): string[] {
   if (!Array.isArray(messages) || messages.length === 0) return []
   const tags: string[] = []
-  const walk = (node: unknown, depth: number) => {
+  const walk = (node: unknown, depth: number, wrapped = false) => {
     if (depth > maxDepth || node === null || node === undefined) return
     if (Array.isArray(node)) {
       for (const item of node) walk(item, depth + 1)
@@ -42,7 +47,19 @@ export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5
     }
     if (typeof node === 'object') {
       const obj = node as Record<string, unknown>
-      if (typeof obj.tag === 'string') tags.push(obj.tag)
+      const inner = obj.contents as { tag?: unknown } | null | undefined
+      const isWrapper =
+        typeof obj.tag === 'string' &&
+        obj.tag.endsWith('Message') &&
+        typeof inner === 'object' &&
+        inner !== null &&
+        !Array.isArray(inner) &&
+        typeof inner.tag === 'string'
+      if (isWrapper) {
+        walk(inner, depth, true)
+        return
+      }
+      if (typeof obj.tag === 'string') tags.push(wrapped ? obj.tag.replace(/_$/, '') : obj.tag)
       if ('contents' in obj) walk(obj.contents, depth + 1)
       if ('message' in obj) walk(obj.message, depth + 1)
       if ('messages' in obj) walk(obj.messages, depth + 1)
