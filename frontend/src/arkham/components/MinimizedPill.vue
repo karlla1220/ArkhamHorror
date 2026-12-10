@@ -1,25 +1,34 @@
 <script lang="ts" setup>
-/* The floating pill a focus modal shrinks to so the player can look at the board. */
+/* The pill a focus modal shrinks to so the player can look at the board. Every pill
+ * goes into Scenario's one stack at the board's top-right, so pills never overlap. */
+import { inject } from 'vue'
+
 withDefaults(
   defineProps<{
     title: string
     badge?: string
     expandLabel?: string
     tone?: 'default' | 'danger' | 'muted' | 'agenda' | 'act'
-    zIndex?: number | string
-    // 'corner' keeps a pill that stays up for a whole test off the agenda strip.
-    placement?: 'top' | 'corner'
+    // Place in the stack, top first; screens pass their stage z so the order is fixed.
+    order?: number
   }>(),
-  { badge: undefined, expandLabel: undefined, tone: 'default', zIndex: 945, placement: 'top' },
+  { badge: undefined, expandLabel: undefined, tone: 'default', order: 0 },
 )
 const emit = defineEmits<{ expand: [] }>()
+
+// Inside Scenario the stack exists (its element may not be in the DOM yet on the first
+// render, hence `defer`); a reveal outside a scenario has no board, so it floats alone.
+const onBoard =
+  inject('focusPillStack', false) ||
+  (typeof document !== 'undefined' && document.getElementById('focus-pill-stack') !== null)
 </script>
 
 <template>
+  <Teleport defer :to="onBoard ? '#focus-pill-stack' : 'body'">
   <div
     class="minimized-pill"
-    :class="[`minimized-pill--${tone}`, { 'minimized-pill--corner': placement === 'corner' }]"
-    :style="{ zIndex }"
+    :class="[`minimized-pill--${tone}`, { 'minimized-pill--loose': !onBoard }]"
+    :style="{ order }"
     role="status"
     data-game-actionable="true"
   >
@@ -30,15 +39,14 @@ const emit = defineEmits<{ expand: [] }>()
     </button>
     <slot />
   </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .minimized-pill {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
   display: inline-flex;
+  max-width: 100%;
+  pointer-events: auto;
   align-items: center;
   gap: 10px;
   padding: 7px 14px;
@@ -49,11 +57,12 @@ const emit = defineEmits<{ expand: [] }>()
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
 }
 
-.minimized-pill--corner {
-  left: auto;
+.minimized-pill--loose {
+  position: fixed;
+  top: 72px;
   right: 16px;
   max-width: min(420px, calc(100vw - 32px));
-  transform: none;
+  z-index: 945;
 }
 
 .minimized-pill--danger {
@@ -74,6 +83,14 @@ const emit = defineEmits<{ expand: [] }>()
   border-color: rgba(96, 214, 166, 0.85);
 }
 
+.minimized-pill__badge,
+.minimized-pill__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .minimized-pill__badge {
   font-size: 0.72rem;
   font-weight: 800;
@@ -81,12 +98,16 @@ const emit = defineEmits<{ expand: [] }>()
 }
 
 .minimized-pill__title {
+  /* A long eyebrow gives way before the title does. */
+  flex-shrink: 0;
+  max-width: 70%;
   font-size: 0.84rem;
   font-weight: 700;
 }
 
 .minimized-pill__btn,
 .minimized-pill :slotted(button) {
+  flex-shrink: 0;
   padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid color-mix(in oklch, var(--usable) 70%, transparent);

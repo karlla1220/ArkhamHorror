@@ -2392,6 +2392,7 @@ const victoryDisplay = computed(() => props.scenario.victoryDisplay)
 
 const isMinimized_SkillTest = ref(false)
 provide('isMinimized_SkillTest', isMinimized_SkillTest)
+provide('focusPillStack', true)
 function minimize_SkillTest(isMinimized:boolean){
   if (isMobile) {
     isMinimized_SkillTest.value = isMinimized
@@ -2626,6 +2627,8 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
       />
     </FocusSurfaceBoundary>
     <div class="scenario-body" :class="{'split-view': splitView, 'scenario-body--notifier-overlays': showScenarioNotifierBar }">
+      <!-- Minimised focus screens (MinimizedPill) stack here, at the board's top-right. -->
+      <div id="focus-pill-stack" class="focus-pill-stack"></div>
       <Draggable v-if="showOutOfPlay || forcedShowOutOfPlay">
         <template #handle><header><h2>{{ $t('gameBar.outOfPlay') }}</h2></header></template>
         <div class="card-row-cards">
@@ -3849,6 +3852,27 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
       grid-row: 1 / 3;
     }
   }
+}
+
+/* An absolute grid child takes its grid area as its box: the board below the top
+   strip (the locations column in split view), whatever height the strip has. */
+.focus-pill-stack {
+  position: absolute;
+  grid-row: 2;
+  grid-column: -2;
+  top: 10px;
+  right: 12px;
+  /* Clear of the turn chip at the board's top-left. */
+  width: min(400px, calc(100% - 24px));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.split-view > .focus-pill-stack {
+  grid-row: 1;
 }
 
 .location-cards-scroller {

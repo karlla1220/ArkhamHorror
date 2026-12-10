@@ -25,8 +25,6 @@ const props = withDefaults(
     tone?: 'default' | 'threat' | 'act'
     z?: number
     question?: unknown
-    // A picker the player opened: ✕ and a click outside close it rather than minimise it.
-    closable?: boolean
     // Stand beside a board element as a small panel instead.
     anchor?: CSSProperties | null
   }>(),
@@ -38,11 +36,9 @@ const props = withDefaults(
     tone: 'default',
     z: 930,
     question: undefined,
-    closable: false,
     anchor: null,
   },
 )
-const emit = defineEmits<{ close: [] }>()
 const minimized = defineModel<boolean>('minimized', { default: false })
 const { t } = useI18n()
 
@@ -52,29 +48,23 @@ watch(questionKey, () => {
 })
 
 const anchored = computed(() => Boolean(props.anchor?.left))
-
-function dismiss() {
-  if (props.closable) emit('close')
-  else minimized.value = true
-}
 </script>
 
 <template>
-  <Teleport to="body">
-    <MinimizedPill
-      v-if="minimized"
-      :title="pillTitle ?? title ?? label"
-      :badge="eyebrow"
-      :expand-label="t('hud.genericChoice.expand')"
-      :tone="tone === 'threat' ? 'danger' : tone"
-      :z-index="z + 5"
-      @expand="minimized = false"
-    >
-      <slot name="pill" />
-    </MinimizedPill>
+  <MinimizedPill
+    v-if="minimized"
+    :title="pillTitle ?? title ?? label"
+    :badge="eyebrow"
+    :expand-label="t('hud.genericChoice.expand')"
+    :tone="tone === 'threat' ? 'danger' : tone"
+    :order="z"
+    @expand="minimized = false"
+  >
+    <slot name="pill" />
+  </MinimizedPill>
 
+  <Teleport v-else to="body">
     <div
-      v-else
       v-bind="$attrs"
       class="fs"
       :class="[`fs--${anchored ? 'anchored' : variant}`, `fs--${tone}`]"
@@ -82,7 +72,6 @@ function dismiss() {
       role="dialog"
       :aria-modal="variant === 'scene'"
       :aria-label="label"
-      @click.self="closable && emit('close')"
     >
       <div class="fs-stage" :style="anchored ? anchor! : undefined" data-game-actionable="true">
         <div v-if="$slots.card && !anchored" class="fs-card"><slot name="card" /></div>
@@ -100,11 +89,11 @@ function dismiss() {
               <button
                 type="button"
                 class="fs-dismiss"
-                :title="closable ? t('close') : t('hud.genericChoice.minimize')"
-                :aria-label="closable ? t('close') : t('hud.genericChoice.minimize')"
-                @click="dismiss"
+                :title="t('hud.genericChoice.minimize')"
+                :aria-label="t('hud.genericChoice.minimize')"
+                @click="minimized = true"
               >
-                {{ closable ? '✕' : '—' }}
+                —
               </button>
             </div>
           </header>

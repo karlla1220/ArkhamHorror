@@ -560,13 +560,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     class="action-picker-backdrop"
     :class="{ 'action-picker-backdrop--anchored': anchored && anchorStyle.left }"
     variant="modal"
-    closable
     :z="1200"
     :anchor="anchored ? anchorStyle : null"
     :label="modalTitle"
     :title="modalTitle"
     :eyebrow="modalSubtitle"
-    @close="closePicker"
   >
     <template v-if="spotlightImage" #card>
       <img
