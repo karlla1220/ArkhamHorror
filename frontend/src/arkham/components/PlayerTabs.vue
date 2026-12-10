@@ -16,7 +16,7 @@ import { imgsrc, isTypingTarget } from '@/arkham/helpers';
 import { gameLocalStorageKey } from '@/arkham/localStorage';
 import { IsMobile } from '@/arkham/isMobile';
 import { useDbCardStore } from '@/stores/dbCards'
-import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useTableStatus } from '@/arkham/composables/useActionHub'
 
 export interface Props {
   game: Game
@@ -39,7 +39,8 @@ const processing = inject<Ref<boolean>>('processing', ref(false))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const switchInvestigator = inject<((i: string) => void)>('switchInvestigator')
 const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
-const { hub } = useActionHub(() => props.game, () => props.playerId)
+// The running light is whom the table waits on, held through a reveal or an answer in flight.
+const hub = useTableStatus(() => props.game, () => props.playerId)
 const hasChoices = (pid: string) => (hub.value.seatQuestions.find((s) => s.playerId === pid)?.choiceCount ?? 0) > 0
 const hasPendingQuestion = (investigator: Investigator) => hasChoices(investigator.playerId)
 const investigators = computed(() => 
