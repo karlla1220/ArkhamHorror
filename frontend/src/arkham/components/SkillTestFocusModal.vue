@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import FocusStage from '@/arkham/components/FocusStage.vue'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
@@ -96,7 +97,6 @@ const solo = inject<Ref<boolean>>('solo')
 const switchInvestigator = inject<((playerId: string) => void)>('switchInvestigator')
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
-const minimized = ref(false)
 const showSteps = ref(false)
 
 const normalizeSkill = (skill: string) => {
@@ -854,11 +854,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <template v-if="modalVisible">
-      <!-- Minimized floating pill so user can peek at the board, or paused status pill during a nested triggered action -->
+  <template v-if="modalVisible">
+    <!-- Not a minimise: the test is paused for a nested action, or it is someone else's to watch. -->
+    <Teleport v-if="yieldedToNestedAction || (asPill && !watchExpanded)" to="body">
       <MinimizedPill
-        v-if="minimized || yieldedToNestedAction || (asPill && !watchExpanded)"
         :title="
           yieldedToNestedAction
             ? t('hud.skillTest.pausedForAction', { title: testTitle })
@@ -868,225 +867,166 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         "
         :expand-label="yieldedToNestedAction ? undefined : t('hud.skillTest.expand')"
         :tone="yieldedToNestedAction ? 'muted' : 'default'"
-        :placement="asPill && !minimized && !yieldedToNestedAction ? 'corner' : 'top'"
-        @expand="minimized = false; watchExpanded = true"
+        :placement="yieldedToNestedAction ? 'top' : 'corner'"
+        @expand="watchExpanded = true"
       />
+    </Teleport>
 
-      <div v-else class="skill-test-focus-wrapper" :class="{ 'st-intro-pending': introState.pending.value }">
-        <div class="skill-test-stage" data-game-actionable="true">
-      <!-- Left: Target / Cause Card -->
-      <div
-        v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard"
-        class="st-card-pane"
-      >
-        <div v-if="swarmEnemy || deckCardEnemy" class="st-target-card st-target-card--swarm">
-          <img :src="imgsrc('backs/back_player.jpg')" class="card" />
+    <!-- Its own treatment on the shared stage: the board and hand stay live around it. -->
+    <FocusStage
+      v-else
+      class="skill-test-focus-wrapper"
+      :class="{ 'st-intro-pending': introState.pending.value }"
+      variant="modal"
+      :z="940"
+      :label="testTitle"
+      :title="testTitle"
+      :eyebrow="testedInvestigatorName"
+      :pill-title="`${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`"
+      :question="game.question?.[playerId]"
+    >
+      <template v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard" #card>
+        <div class="st-card-pane">
+          <div v-if="swarmEnemy || deckCardEnemy" class="st-target-card st-target-card--swarm">
+            <img :src="imgsrc('backs/back_player.jpg')" class="card" />
+            <Card
+              v-if="swarmHost ?? deckCardEnemyCard"
+              :game="game"
+              :card="(swarmHost ?? deckCardEnemyCard)!"
+              :revealed="true"
+              playerId=""
+            />
+          </div>
           <Card
-            v-if="swarmHost ?? deckCardEnemyCard"
+            v-else-if="targetCard"
             :game="game"
-            :card="(swarmHost ?? deckCardEnemyCard)!"
-            :revealed="true"
+            :card="targetCard"
+            :revealed="targetCardRevealed"
             playerId=""
+            class="st-target-card"
           />
+          <img
+            v-else-if="isConcealed"
+            :src="imgsrc('mini-cards/concealed-card.jpg')"
+            :data-image="imgsrc('mini-cards/concealed-card.jpg')"
+            class="st-target-card st-target-card--concealed"
+          />
+          <div v-if="sourceCard" class="st-source-subcard">
+            <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
+          </div>
         </div>
-        <Card
-          v-else-if="targetCard"
-          :game="game"
-          :card="targetCard"
-          :revealed="targetCardRevealed"
-          playerId=""
-          class="st-target-card"
-        />
+      </template>
+
+      <template v-if="investigatorPortrait" #lead>
+        <img :src="investigatorPortrait" alt="" class="st-investigator-portrait" />
+      </template>
+
+      <template #tools>
+        <button
+          v-for="seat in supportSwitchSeats"
+          :key="seat.playerId"
+          type="button"
+          class="st-switch-btn"
+          :class="{ 'st-switch-btn--active': seat.hasQuestion }"
+          :title="t('hud.skillTest.switchSeat', { name: seat.name })"
+          @click="switchToSeat(seat.playerId)"
+        >
+          <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
+          <span>{{ seat.name }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="st-icon-btn"
+          :title="t('hud.skillTest.showSteps')"
+          @click="showSteps = !showSteps"
+        >
+          ST
+        </button>
+      </template>
+
+      <div v-if="cause.image || cause.name" class="st-cause">
         <img
-          v-else-if="isConcealed"
-          :src="imgsrc('mini-cards/concealed-card.jpg')"
-          :data-image="imgsrc('mini-cards/concealed-card.jpg')"
-          class="st-target-card st-target-card--concealed"
+          v-if="cause.image"
+          :src="cause.image"
+          alt=""
+          class="st-cause-slot"
+          :class="{ 'st-cause-slot--sideways': cause.sideways }"
+          :data-image-id="cause.art ?? undefined"
         />
-        <div v-if="sourceCard" class="st-source-subcard">
-          <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
+        <div class="st-cause__text">
+          <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
+          <span class="st-cause__name">{{ cause.name }}</span>
+          <span v-if="causeTargetName" class="st-cause__target">→ {{ causeTargetName }}</span>
         </div>
       </div>
 
-      <!-- Right: Parchment Panel -->
-      <div class="st-parchment-pane">
-        <header class="st-header">
-          <div class="st-header-left">
-            <img
-              v-if="investigatorPortrait"
-              :src="investigatorPortrait"
-              alt=""
-              class="st-investigator-portrait"
-            />
-            <div class="st-header-titles">
-              <h2 class="st-title">{{ testTitle }}</h2>
-              <span class="st-subtitle">{{ testedInvestigatorName }}</span>
-            </div>
+      <!-- Optional ST.1~ST.8 bar -->
+      <div v-if="skipTriggersEnabled" class="st-skip-notice">
+        <span>{{ t('skillTest.skipTriggersActiveNotice') }}</span>
+        <button type="button" class="st-skip-notice__btn" @click="openSkipTriggersSetting">
+          {{ t('skillTest.skipTriggersAdjust') }}
+        </button>
+      </div>
+
+      <div v-if="showSteps || debug.active" class="st-steps-bar">
+        <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
+        <span :class="{ active: skillTest.step === 'SkillTestFastWindow1' }">⚡</span>
+        <span :class="{ active: skillTest.step === 'CommitCardsFromHandToSkillTestStep' }">ST.2</span>
+        <span :class="{ active: skillTest.step === 'SkillTestFastWindow2' }">⚡</span>
+        <span :class="{ active: skillTest.step === 'RevealChaosTokenStep' }">ST.3</span>
+        <span :class="{ active: skillTest.step === 'ResolveChaosSymbolEffectsStep' }">ST.4</span>
+        <span :class="{ active: skillTest.step === 'DetermineInvestigatorsModifiedSkillValueStep' }">ST.5</span>
+        <span :class="{ active: skillTest.step === 'DetermineSuccessOrFailureOfSkillTestStep' }">ST.6</span>
+        <span :class="{ active: skillTest.step === 'ApplySkillTestResultsStep' }">ST.7</span>
+        <span :class="{ active: skillTest.step === 'SkillTestEndsStep' }">ST.8</span>
+      </div>
+
+      <!-- Core Comparison: YOUR SKILL vs CHAOS BAG vs DIFFICULTY -->
+      <div class="st-comparison" :class="{ 'st-comparison--focused': focusedInMedallion }">
+        <div class="st-stat-block st-stat-block--skill">
+          <span class="st-stat-label">
+            {{
+              skillTestResults
+                ? t('hud.skillTest.finalSkill')
+                : isSupportingOther
+                  ? t('hud.skillTest.theirSkill')
+                  : t('hud.skillTest.yourSkill')
+            }}
+          </span>
+          <div class="st-stat-value-row">
+            <button
+              v-if="debug.active"
+              type="button"
+              class="debug-stepper-button"
+              @click="adjustDebugSkillValue($event, -1)"
+            >−</button>
+            <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
+            <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
+              <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
+            </span>
+            <span class="st-stat-times">×</span>
+            <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
+            <button
+              v-if="debug.active"
+              type="button"
+              class="debug-stepper-button"
+              @click="adjustDebugSkillValue($event, 1)"
+            >+</button>
           </div>
+        </div>
 
-          <div class="st-header-actions">
-            <button
-              v-for="seat in supportSwitchSeats"
-              :key="seat.playerId"
-              type="button"
-              class="st-switch-btn"
-              :class="{ 'st-switch-btn--active': seat.hasQuestion }"
-              :title="t('hud.skillTest.switchSeat', { name: seat.name })"
-              @click="switchToSeat(seat.playerId)"
-            >
-              <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
-              <span>{{ seat.name }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="st-icon-btn"
-              :title="t('hud.skillTest.showSteps')"
-              @click="showSteps = !showSteps"
-            >
-              ST
-            </button>
-            <button
-              type="button"
-              class="st-icon-btn"
-              :title="t('hud.skillTest.minimize')"
-              @click="minimized = true"
-            >
-              —
-            </button>
-          </div>
-        </header>
-
-        <div v-if="cause.image || cause.name" class="st-cause">
-          <img
-            v-if="cause.image"
-            :src="cause.image"
-            alt=""
-            class="st-cause-slot"
-            :class="{ 'st-cause-slot--sideways': cause.sideways }"
-            :data-image-id="cause.art ?? undefined"
+        <div class="st-chaos-center">
+          <ChaosBagView
+            :game="game"
+            :chaosBag="chaosBag"
+            :skillTest="skillTest"
+            :playerId="playerId"
+            @choose="choose"
           />
-          <div class="st-cause__text">
-            <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
-            <span class="st-cause__name">{{ cause.name }}</span>
-            <span v-if="causeTargetName" class="st-cause__target">→ {{ causeTargetName }}</span>
-          </div>
         </div>
 
-        <!-- Optional ST.1~ST.8 bar -->
-        <div v-if="skipTriggersEnabled" class="st-skip-notice">
-          <span>{{ t('skillTest.skipTriggersActiveNotice') }}</span>
-          <button type="button" class="st-skip-notice__btn" @click="openSkipTriggersSetting">
-            {{ t('skillTest.skipTriggersAdjust') }}
-          </button>
-        </div>
-
-        <div v-if="showSteps || debug.active" class="st-steps-bar">
-          <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
-          <span :class="{ active: skillTest.step === 'SkillTestFastWindow1' }">⚡</span>
-          <span :class="{ active: skillTest.step === 'CommitCardsFromHandToSkillTestStep' }">ST.2</span>
-          <span :class="{ active: skillTest.step === 'SkillTestFastWindow2' }">⚡</span>
-          <span :class="{ active: skillTest.step === 'RevealChaosTokenStep' }">ST.3</span>
-          <span :class="{ active: skillTest.step === 'ResolveChaosSymbolEffectsStep' }">ST.4</span>
-          <span :class="{ active: skillTest.step === 'DetermineInvestigatorsModifiedSkillValueStep' }">ST.5</span>
-          <span :class="{ active: skillTest.step === 'DetermineSuccessOrFailureOfSkillTestStep' }">ST.6</span>
-          <span :class="{ active: skillTest.step === 'ApplySkillTestResultsStep' }">ST.7</span>
-          <span :class="{ active: skillTest.step === 'SkillTestEndsStep' }">ST.8</span>
-        </div>
-
-        <!-- Core Comparison: YOUR SKILL vs CHAOS BAG vs DIFFICULTY -->
-        <div class="st-comparison" :class="{ 'st-comparison--focused': focusedInMedallion }">
-          <div class="st-stat-block st-stat-block--skill">
-            <span class="st-stat-label">
-              {{
-                skillTestResults
-                  ? t('hud.skillTest.finalSkill')
-                  : isSupportingOther
-                    ? t('hud.skillTest.theirSkill')
-                    : t('hud.skillTest.yourSkill')
-              }}
-            </span>
-            <div class="st-stat-value-row">
-              <button
-                v-if="debug.active"
-                type="button"
-                class="debug-stepper-button"
-                @click="adjustDebugSkillValue($event, -1)"
-              >−</button>
-              <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
-              <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
-                <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
-              </span>
-              <span class="st-stat-times">×</span>
-              <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
-              <button
-                v-if="debug.active"
-                type="button"
-                class="debug-stepper-button"
-                @click="adjustDebugSkillValue($event, 1)"
-              >+</button>
-            </div>
-          </div>
-
-          <div class="st-chaos-center">
-            <ChaosBagView
-              :game="game"
-              :chaosBag="chaosBag"
-              :skillTest="skillTest"
-              :playerId="playerId"
-              @choose="choose"
-            />
-          </div>
-
-          <div v-if="focusedInMedallion" class="st-medallion-tokens">
-            <Token
-              v-for="focusedToken in focusedChaosTokens"
-              :key="focusedToken.id"
-              :token="focusedToken"
-              :playerId="playerId"
-              :game="game"
-              @choose="choose"
-            />
-          </div>
-
-          <div class="st-stat-block st-stat-block--diff">
-            <span class="st-stat-label st-stat-label--diff">{{ t('hud.skillTest.difficulty') }}</span>
-            <div class="st-stat-value-row">
-              <button
-                v-if="debug.active"
-                type="button"
-                class="debug-stepper-button"
-                @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
-              >−</button>
-              <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph st-skill-glyph--diff`" />
-              <span v-if="skills.length > 0" class="st-stat-times">×</span>
-              <span class="st-stat-number st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</span>
-              <button
-                v-if="debug.active"
-                type="button"
-                class="debug-stepper-button"
-                @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
-              >+</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Canceled chaos tokens history (e.g. Wendy Adams cancel & redraw) -->
-        <div v-if="canceledTokensInTest.length > 0" class="st-canceled-tokens">
-          <span class="st-canceled-tokens__label">{{ t('hud.skillTest.canceledTokens') }}</span>
-          <div class="st-canceled-tokens__list">
-            <span
-              v-for="tk in canceledTokensInTest"
-              :key="tk.id"
-              class="st-canceled-token-chip"
-            >
-              <img :src="chaosTokenImage(tk.face)" :alt="tk.face" class="st-canceled-token-chip__img" draggable="false" />
-            </span>
-          </div>
-        </div>
-
-        <!-- Focused extra chaos tokens -->
-        <div v-if="focusedChaosTokens.length > 0 && !focusedInMedallion" class="st-focused-tokens">
+        <div v-if="focusedInMedallion" class="st-medallion-tokens">
           <Token
             v-for="focusedToken in focusedChaosTokens"
             :key="focusedToken.id"
@@ -1097,298 +1037,347 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           />
         </div>
 
-        <!-- Always-available scenario symbol token reference (highlights revealed faces) -->
-        <div v-if="tokenEffects.length > 0" class="st-token-effects">
-          <div
-            v-for="effect in tokenEffects"
-            :key="effect.face"
-            class="st-token-effect-row"
-            :class="{ 'st-token-effect-row--revealed': effect.revealed }"
+        <div class="st-stat-block st-stat-block--diff">
+          <span class="st-stat-label st-stat-label--diff">{{ t('hud.skillTest.difficulty') }}</span>
+          <div class="st-stat-value-row">
+            <button
+              v-if="debug.active"
+              type="button"
+              class="debug-stepper-button"
+              @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
+            >−</button>
+            <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph st-skill-glyph--diff`" />
+            <span v-if="skills.length > 0" class="st-stat-times">×</span>
+            <span class="st-stat-number st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</span>
+            <button
+              v-if="debug.active"
+              type="button"
+              class="debug-stepper-button"
+              @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
+            >+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canceled chaos tokens history (e.g. Wendy Adams cancel & redraw) -->
+      <div v-if="canceledTokensInTest.length > 0" class="st-canceled-tokens">
+        <span class="st-canceled-tokens__label">{{ t('hud.skillTest.canceledTokens') }}</span>
+        <div class="st-canceled-tokens__list">
+          <span
+            v-for="tk in canceledTokensInTest"
+            :key="tk.id"
+            class="st-canceled-token-chip"
           >
-            <div class="st-token-effect-row__head">
-              <img :src="effect.image" alt="" class="st-token-effect-row__img" />
-              <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
-            </div>
-            <div class="st-token-effect-row__body">
-              <div v-if="effect.html" v-html="effect.html" />
-              <div
-                v-for="(c, i) in effect.cards"
-                :key="i"
-                class="st-token-addon"
-                :class="{ 'st-token-addon--pending': !c.applied }"
-              >
-                <strong v-if="c.name">{{ c.name }}:</strong>
-                <span v-if="c.text" v-html="c.text" />
-                <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
-              </div>
-            </div>
-          </div>
+            <img :src="chaosTokenImage(tk.face)" :alt="tk.face" class="st-canceled-token-chip__img" draggable="false" />
+          </span>
         </div>
+      </div>
 
-        <!-- B: another seat deciding something within this test -->
-        <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
-          <div class="st-waitbox__head">
-            <span class="st-waitbox__ring"><img :src="w.portrait" alt="" /></span>
-            <b>{{ w.name }}</b>
-            <span class="st-waitbox__doing">{{ w.doing }}</span>
-          </div>
-          <div v-if="w.rows.length > 0" class="st-waitbox__rows">
-            <div v-for="row in w.rows" :key="row.key" class="st-waitbox__row">
-              <img v-if="row.image" :src="row.image" alt="" />
-              <span v-html="row.title" />
-            </div>
-          </div>
-        </div>
+      <!-- Focused extra chaos tokens -->
+      <div v-if="focusedChaosTokens.length > 0 && !focusedInMedallion" class="st-focused-tokens">
+        <Token
+          v-for="focusedToken in focusedChaosTokens"
+          :key="focusedToken.id"
+          :token="focusedToken"
+          :playerId="playerId"
+          :game="game"
+          @choose="choose"
+        />
+      </div>
 
-        <!-- A: what the other seats did since this test opened -->
-        <div v-if="testFeed.length > 0" class="st-feed">
-          <div class="st-feed__head">
-            <span>{{ t('hud.skillTest.feedTitle') }}</span>
-            <span class="st-feed__count">{{ testFeed.length }}</span>
-          </div>
-          <div v-for="item in testFeed" :key="item.key" class="st-feed__row">
-            <img v-if="item.portrait" :src="item.portrait" alt="" class="st-feed__portrait" />
-            <img v-if="item.image" :src="item.image" alt="" class="st-feed__thumb" />
-            <span class="st-feed__text">{{ item.text }}</span>
-          </div>
-        </div>
-
-        <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
-        <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
-          <div class="st-reaction-box__head">
-            <span class="st-reaction-box__title">{{ midTestReactionHeader }}</span>
-            <span v-if="midTestReactions.length > 0" class="st-reaction-box__count">
-              {{ midTestReactions.length }}
-            </span>
-          </div>
-          <div class="st-reaction-list">
-            <WideCardTile
-              v-for="item in midTestReactions"
-              :key="item.index"
-              :title="formatChoiceTitle(item, game, dbCards, t)"
-              :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)"
-              :overlay-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
-              :badge="reactionBadgeLabel(item)"
-              :tone="item.triggerKind"
-              :desc-html="formatChoiceDescriptionHtml(item, t, dbCards)"
-              @mouseenter="highlight.setHoverIds(item.highlightIds)"
-              @mouseleave="highlight.clearHover()"
-              @click="choose(item.index)"
-            />
-          </div>
-        </div>
-
-        <!-- Mid-test Target / Cost Prompts (e.g. Wendy Adams HandDiscardCost 1 #any) -->
-        <div v-if="midTestTargetChoices.length > 0" class="st-target-box">
-          <div class="st-target-box__head">{{ midTestTargetHeader }}</div>
-          <div class="st-target-list">
-            <WideCardTile
-              v-for="item in midTestTargetChoices"
-              :key="item.index"
-              :title="formatChoiceTitle(item, game, dbCards, t)"
-              :image="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)"
-              :kind="(item.targetRef ?? item.sourceRef)?.kind"
-              :overlay-id="resolveEntityOverlayImageId(game, item.targetRef ?? item.sourceRef)"
-              @mouseenter="highlight.setHoverIds(item.highlightIds)"
-              @mouseleave="highlight.clearHover()"
-              @click="choose(item.index)"
-            />
-          </div>
-        </div>
-
-        <!-- Waiting for teammate seat switcher banner when current seat has 0 choices -->
+      <!-- Always-available scenario symbol token reference (highlights revealed faces) -->
+      <div v-if="tokenEffects.length > 0" class="st-token-effects">
         <div
-          v-if="choices.length === 0 && supportSwitchSeats.length > 0"
-          class="st-teammate-wait-box"
+          v-for="effect in tokenEffects"
+          :key="effect.face"
+          class="st-token-effect-row"
+          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
         >
-          <span class="st-teammate-wait-box__label">{{ t('hud.skillTest.waitingForTeammate') }}</span>
-          <div class="st-teammate-wait-box__seats">
-            <button
-              v-for="seat in supportSwitchSeats"
-              :key="`wait-${seat.playerId}`"
-              type="button"
-              class="st-switch-btn st-switch-btn--active"
-              @click="switchToSeat(seat.playerId)"
+          <div class="st-token-effect-row__head">
+            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
+          </div>
+          <div class="st-token-effect-row__body">
+            <div v-if="effect.html" v-html="effect.html" />
+            <div
+              v-for="(c, i) in effect.cards"
+              :key="i"
+              class="st-token-addon"
+              :class="{ 'st-token-addon--pending': !c.applied }"
             >
-              <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
-              <span>{{ seat.name }}</span>
-            </button>
+              <strong v-if="c.name">{{ c.name }}:</strong>
+              <span v-if="c.text" v-html="c.text" />
+              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
+            </div>
           </div>
         </div>
+      </div>
 
-        <!-- Result stamp (SUCCESS / FAILURE) -->
-        <div
-          v-if="skillTestResults"
-          class="st-result-stamp"
-          :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
-        >
-          <span class="st-result-stamp__word">
-            {{
-              skillTestResults.skillTestResultsSuccess
-                ? t('hud.skillTest.success')
-                : t('hud.skillTest.failure')
-            }}
-          </span>
-          <span class="st-result-stamp__margin">
-            {{
-              skillTestResults.skillTestResultsSuccess
-                ? t('hud.skillTest.succeededBy', { margin: resultMargin })
-                : t('hud.skillTest.failedBy', { margin: resultMargin })
-            }}
+      <!-- B: another seat deciding something within this test -->
+      <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
+        <div class="st-waitbox__head">
+          <span class="st-waitbox__ring"><img :src="w.portrait" alt="" /></span>
+          <b>{{ w.name }}</b>
+          <span class="st-waitbox__doing">{{ w.doing }}</span>
+        </div>
+        <div v-if="w.rows.length > 0" class="st-waitbox__rows">
+          <div v-for="row in w.rows" :key="row.key" class="st-waitbox__row">
+            <img v-if="row.image" :src="row.image" alt="" />
+            <span v-html="row.title" />
+          </div>
+        </div>
+      </div>
+
+      <!-- A: what the other seats did since this test opened -->
+      <div v-if="testFeed.length > 0" class="st-feed">
+        <div class="st-feed__head">
+          <span>{{ t('hud.skillTest.feedTitle') }}</span>
+          <span class="st-feed__count">{{ testFeed.length }}</span>
+        </div>
+        <div v-for="item in testFeed" :key="item.key" class="st-feed__row">
+          <img v-if="item.portrait" :src="item.portrait" alt="" class="st-feed__portrait" />
+          <img v-if="item.image" :src="item.image" alt="" class="st-feed__thumb" />
+          <span class="st-feed__text">{{ item.text }}</span>
+        </div>
+      </div>
+
+      <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
+      <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
+        <div class="st-reaction-box__head">
+          <span class="st-reaction-box__title">{{ midTestReactionHeader }}</span>
+          <span v-if="midTestReactions.length > 0" class="st-reaction-box__count">
+            {{ midTestReactions.length }}
           </span>
         </div>
-
-        <!-- Committed Cards -->
-        <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" class="st-committed-box">
-          <div class="st-section-caption">
-            {{
-              skillTest.step === 'CommitCardsFromHandToSkillTestStep'
-                ? t('toBeCommitted')
-                : t('committedCards')
-            }}
-          </div>
-          <CommittedSkills
-            v-if="committedCards.length > 0"
-            :game="game"
-            :cards="committedCards"
-            :playerId="playerId"
-            @choose="choose"
+        <div class="st-reaction-list">
+          <WideCardTile
+            v-for="item in midTestReactions"
+            :key="item.index"
+            :title="formatChoiceTitle(item, game, dbCards, t)"
+            :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)"
+            :overlay-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
+            :badge="reactionBadgeLabel(item)"
+            :tone="item.triggerKind"
+            :desc-html="formatChoiceDescriptionHtml(item, t, dbCards)"
+            @mouseenter="highlight.setHoverIds(item.highlightIds)"
+            @mouseleave="highlight.clearHover()"
+            @click="choose(item.index)"
           />
-          <div v-if="uncommitChoices.length > 0" class="st-uncommit-row">
-            <button
-              v-for="item in uncommitChoices"
-              :key="item.index"
-              type="button"
-              class="st-uncommit-btn"
-              :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
-              data-card-overlay-above="true"
-              @click="choose(item.index)"
-            >
-              <span class="st-uncommit-btn__x">✕</span>
-              <span>{{ t('hud.skillTest.uncommit') }}: {{ formatChoiceTitle(item, game, dbCards, t) }}</span>
-            </button>
-          </div>
         </div>
+      </div>
 
-        <!-- Quick Committable Hand Cards right inside the modal (excluding already-committed cards) -->
-        <div v-if="availableCommitChoices.length > 0" class="st-commit-hand-box">
-          <div class="st-section-caption">
-            {{ t('hud.skillTest.commitFromHand') }}
-          </div>
-          <div class="st-commit-hand-list">
-            <HybridCard
-              v-for="item in availableCommitChoices"
-              :key="item.index"
-              :code="item.targetRef?.cardCode ?? ''"
-              :name="formatChoiceTitle(item, game, dbCards, t)"
-              :image="resolveEntityThumbnailUrl(game, item.targetRef) ?? undefined"
-              @click="choose(item.index)"
-            />
-          </div>
+      <!-- Mid-test Target / Cost Prompts (e.g. Wendy Adams HandDiscardCost 1 #any) -->
+      <div v-if="midTestTargetChoices.length > 0" class="st-target-box">
+        <div class="st-target-box__head">{{ midTestTargetHeader }}</div>
+        <div class="st-target-list">
+          <WideCardTile
+            v-for="item in midTestTargetChoices"
+            :key="item.index"
+            :title="formatChoiceTitle(item, game, dbCards, t)"
+            :image="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)"
+            :kind="(item.targetRef ?? item.sourceRef)?.kind"
+            :overlay-id="resolveEntityOverlayImageId(game, item.targetRef ?? item.sourceRef)"
+            @mouseenter="highlight.setHoverIds(item.highlightIds)"
+            @mouseleave="highlight.clearHover()"
+            @click="choose(item.index)"
+          />
         </div>
+      </div>
 
-        <!-- Active Modifiers -->
-        <div v-if="modifiers.length > 0" class="st-modifiers-row">
-          <div
-            v-for="(modifier, idx) in modifiers"
-            :key="idx"
-            class="st-modifier-pill"
-            :data-image-id="modifierSource(modifier)"
+      <!-- Waiting for teammate seat switcher banner when current seat has 0 choices -->
+      <div
+        v-if="choices.length === 0 && supportSwitchSeats.length > 0"
+        class="st-teammate-wait-box"
+      >
+        <span class="st-teammate-wait-box__label">{{ t('hud.skillTest.waitingForTeammate') }}</span>
+        <div class="st-teammate-wait-box__seats">
+          <button
+            v-for="seat in supportSwitchSeats"
+            :key="`wait-${seat.playerId}`"
+            type="button"
+            class="st-switch-btn st-switch-btn--active"
+            @click="switchToSeat(seat.playerId)"
+          >
+            <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
+            <span>{{ seat.name }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Result stamp (SUCCESS / FAILURE) -->
+      <div
+        v-if="skillTestResults"
+        class="st-result-stamp"
+        :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
+      >
+        <span class="st-result-stamp__word">
+          {{
+            skillTestResults.skillTestResultsSuccess
+              ? t('hud.skillTest.success')
+              : t('hud.skillTest.failure')
+          }}
+        </span>
+        <span class="st-result-stamp__margin">
+          {{
+            skillTestResults.skillTestResultsSuccess
+              ? t('hud.skillTest.succeededBy', { margin: resultMargin })
+              : t('hud.skillTest.failedBy', { margin: resultMargin })
+          }}
+        </span>
+      </div>
+
+      <!-- Committed Cards -->
+      <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" class="st-committed-box">
+        <div class="st-section-caption">
+          {{
+            skillTest.step === 'CommitCardsFromHandToSkillTestStep'
+              ? t('toBeCommitted')
+              : t('committedCards')
+          }}
+        </div>
+        <CommittedSkills
+          v-if="committedCards.length > 0"
+          :game="game"
+          :cards="committedCards"
+          :playerId="playerId"
+          @choose="choose"
+        />
+        <div v-if="uncommitChoices.length > 0" class="st-uncommit-row">
+          <button
+            v-for="item in uncommitChoices"
+            :key="item.index"
+            type="button"
+            class="st-uncommit-btn"
+            :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
             data-card-overlay-above="true"
+            @click="choose(item.index)"
           >
-            <span v-if="modifier.type.tag === 'CannotCommitCards'">
-              {{ cannotCommitCardsToWords(modifier.type) }}
-            </span>
-            <ModifierChip v-else :display="describeModifier(modifier)" variant="rail" />
-          </div>
+            <span class="st-uncommit-btn__x">✕</span>
+            <span>{{ t('hud.skillTest.uncommit') }}: {{ formatChoiceTitle(item, game, dbCards, t) }}</span>
+          </button>
         </div>
+      </div>
 
-        <!-- Simultaneous ST.7 Result Resolution Ordering Panel -->
-        <div v-if="resultOrderPrompt" class="st-result-order-box">
-          <div class="st-result-order-box__head">
-            <span class="st-result-order-box__title">{{ resultOrderPrompt.title }}</span>
-            <span class="st-result-order-box__count">
-              {{ t('hud.skillTest.resultOrderCountBadge', { count: resultOrderPrompt.totalCount }) }}
-            </span>
-          </div>
-          <p class="st-result-order-box__hint">{{ resultOrderPrompt.hint }}</p>
-          <div class="st-result-order-list">
-            <button
-              v-for="item in resultOrderPrompt.items"
-              :key="item.index"
-              type="button"
-              class="st-result-order-btn"
-              :class="`st-result-order-btn--${item.kind}`"
-              :data-image-id="item.overlayImageId ?? undefined"
-              data-card-overlay-above="true"
-              @mouseenter="item.highlightIds.length && highlight.setHoverIds(item.highlightIds)"
-              @mouseleave="highlight.clearHover()"
-              @click="chooseResultOrderItem(item)"
-            >
-              <img
-                v-if="item.thumbnailUrl"
-                :src="item.thumbnailUrl"
-                alt=""
-                class="st-result-order-btn__thumb"
-                :class="{ 'st-result-order-btn__thumb--token': item.kind === 'token' }"
-                draggable="false"
-              />
-              <div class="st-result-order-btn__body">
-                <div class="st-result-order-btn__meta">
-                  <span class="st-result-order-btn__kind">{{ item.kindLabel }}</span>
-                </div>
-                <span class="st-result-order-btn__title">{{ item.title }}</span>
-                <span v-if="item.subtitle" class="st-result-order-btn__sub">{{ item.subtitle }}</span>
-              </div>
-              <span class="st-result-order-btn__cta">
-                {{ t('hud.skillTest.resultOrderApplyFirst') }} ▸
-              </span>
-            </button>
-          </div>
+      <!-- Quick Committable Hand Cards right inside the modal (excluding already-committed cards) -->
+      <div v-if="availableCommitChoices.length > 0" class="st-commit-hand-box">
+        <div class="st-section-caption">
+          {{ t('hud.skillTest.commitFromHand') }}
         </div>
-
-        <!-- Skill test special abilities & embedded Question choices -->
-        <div v-if="abilities.length > 0" class="st-abilities-row">
-          <AbilityButton
-            v-for="ability in abilities"
-            :key="ability.index"
-            :ability="ability.contents"
-            :tooltipIsButtonText="true"
-            :game="game"
-            @click="choose(ability.index)"
+        <div class="st-commit-hand-list">
+          <HybridCard
+            v-for="item in availableCommitChoices"
+            :key="item.index"
+            :code="item.targetRef?.cardCode ?? ''"
+            :name="formatChoiceTitle(item, game, dbCards, t)"
+            :image="resolveEntityThumbnailUrl(game, item.targetRef) ?? undefined"
+            @click="choose(item.index)"
           />
         </div>
+      </div>
 
-        <div v-if="!resultOrderPrompt" class="st-embedded-question">
-          <Question
-            v-if="!collectionSearch"
-            :game="game"
-            :playerId="playerId"
-            :isSkillTest="true"
-            @choose="choose"
-          />
-        </div>
-
-        <!-- Debug Pass/Fail shortcuts -->
+      <!-- Active Modifiers -->
+      <div v-if="modifiers.length > 0" class="st-modifiers-row">
         <div
-          v-if="debug.active && skillTest.result?.tag === 'Unrun'"
-          class="st-debug-bar"
+          v-for="(modifier, idx) in modifiers"
+          :key="idx"
+          class="st-modifier-pill"
+          :data-image-id="modifierSource(modifier)"
+          data-card-overlay-above="true"
         >
-          <button
-            type="button"
-            class="st-debug-btn"
-            @click="debug.send(game.id, { tag: 'SkillTestMessage', contents: { tag: 'PassSkillTest_' } })"
-          >{{ $t('skillTestActions.passSkillTest') }}</button>
-          <button
-            type="button"
-            class="st-debug-btn"
-            @click="debug.send(game.id, { tag: 'SkillTestMessage', contents: { tag: 'FailSkillTest_' } })"
-          >{{ $t('skillTestActions.failSkillTest') }}</button>
+          <span v-if="modifier.type.tag === 'CannotCommitCards'">
+            {{ cannotCommitCardsToWords(modifier.type) }}
+          </span>
+          <ModifierChip v-else :display="describeModifier(modifier)" variant="rail" />
         </div>
+      </div>
 
+      <!-- Simultaneous ST.7 Result Resolution Ordering Panel -->
+      <div v-if="resultOrderPrompt" class="st-result-order-box">
+        <div class="st-result-order-box__head">
+          <span class="st-result-order-box__title">{{ resultOrderPrompt.title }}</span>
+          <span class="st-result-order-box__count">
+            {{ t('hud.skillTest.resultOrderCountBadge', { count: resultOrderPrompt.totalCount }) }}
+          </span>
+        </div>
+        <p class="st-result-order-box__hint">{{ resultOrderPrompt.hint }}</p>
+        <div class="st-result-order-list">
+          <button
+            v-for="item in resultOrderPrompt.items"
+            :key="item.index"
+            type="button"
+            class="st-result-order-btn"
+            :class="`st-result-order-btn--${item.kind}`"
+            :data-image-id="item.overlayImageId ?? undefined"
+            data-card-overlay-above="true"
+            @mouseenter="item.highlightIds.length && highlight.setHoverIds(item.highlightIds)"
+            @mouseleave="highlight.clearHover()"
+            @click="chooseResultOrderItem(item)"
+          >
+            <img
+              v-if="item.thumbnailUrl"
+              :src="item.thumbnailUrl"
+              alt=""
+              class="st-result-order-btn__thumb"
+              :class="{ 'st-result-order-btn__thumb--token': item.kind === 'token' }"
+              draggable="false"
+            />
+            <div class="st-result-order-btn__body">
+              <div class="st-result-order-btn__meta">
+                <span class="st-result-order-btn__kind">{{ item.kindLabel }}</span>
+              </div>
+              <span class="st-result-order-btn__title">{{ item.title }}</span>
+              <span v-if="item.subtitle" class="st-result-order-btn__sub">{{ item.subtitle }}</span>
+            </div>
+            <span class="st-result-order-btn__cta">
+              {{ t('hud.skillTest.resultOrderApplyFirst') }} ▸
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Skill test special abilities & embedded Question choices -->
+      <div v-if="abilities.length > 0" class="st-abilities-row">
+        <AbilityButton
+          v-for="ability in abilities"
+          :key="ability.index"
+          :ability="ability.contents"
+          :tooltipIsButtonText="true"
+          :game="game"
+          @click="choose(ability.index)"
+        />
+      </div>
+
+      <div v-if="!resultOrderPrompt" class="st-embedded-question">
+        <Question
+          v-if="!collectionSearch"
+          :game="game"
+          :playerId="playerId"
+          :isSkillTest="true"
+          @choose="choose"
+        />
+      </div>
+
+      <!-- Debug Pass/Fail shortcuts -->
+      <div
+        v-if="debug.active && skillTest.result?.tag === 'Unrun'"
+        class="st-debug-bar"
+      >
+        <button
+          type="button"
+          class="st-debug-btn"
+          @click="debug.send(game.id, { tag: 'SkillTestMessage', contents: { tag: 'PassSkillTest_' } })"
+        >{{ $t('skillTestActions.passSkillTest') }}</button>
+        <button
+          type="button"
+          class="st-debug-btn"
+          @click="debug.send(game.id, { tag: 'SkillTestMessage', contents: { tag: 'FailSkillTest_' } })"
+        >{{ $t('skillTestActions.failSkillTest') }}</button>
+      </div>
+
+      <template v-if="startSkillTestAction !== -1 || applyResultsAction !== -1 || pumps.length > 0 || midTestSkipChoice" #actions>
         <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
         <!-- Boosts live in the pinned footer: in their window the skip is the way on. -->
-        <div v-if="startSkillTestAction !== -1 || applyResultsAction !== -1 || pumps.length > 0 || midTestSkipChoice" class="st-footer">
+        <div class="st-footer">
           <div v-if="pumps.length > 0" class="st-pumps">
             <span class="st-pumps__title">{{ t('hud.skillTest.pumpTitle') }}</span>
             <button
@@ -1428,7 +1417,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <button
             v-if="startSkillTestAction !== -1"
             type="button"
-            class="st-primary-btn"
+            class="fs-primary st-primary-btn"
             @click="choose(startSkillTestAction)"
           >
             {{ t('hud.skillTest.drawToken') }}
@@ -1436,17 +1425,15 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <button
             v-else-if="applyResultsAction !== -1"
             type="button"
-            class="st-primary-btn"
+            class="fs-primary st-primary-btn"
             @click="choose(applyResultsAction)"
           >
             {{ t('hud.skillTest.continue') }}
           </button>
         </div>
-      </div>
-    </div>
-  </div>
-    </template>
-  </Teleport>
+      </template>
+    </FocusStage>
+  </template>
 </template>
 
 <style scoped src="./debug/stepper.css"></style>
@@ -1649,13 +1636,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   background: #e6c97a;
 }
 
-.st-intro-pending {
+/* On the shell's root, which carries no scope id of this file. */
+:global(.st-intro-pending) {
   opacity: 0;
   pointer-events: none;
-}
-
-.skill-test-focus-wrapper {
-  transition: opacity 0.25s ease;
 }
 
 .st-cause {
@@ -1713,28 +1697,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   opacity: 0.8;
 }
 
-.skill-test-focus-wrapper {
-  position: fixed;
-  inset: 0;
-  z-index: 940;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Starts below the game bar, which stays above overlays. */
-  padding: 74px 290px 90px calc(var(--hud-left-width) + 6px);
-}
-
-.skill-test-stage {
-  pointer-events: auto;
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  max-width: 820px;
-  width: 100%;
-  max-height: calc(100vh - 166px);
-}
-
 .st-card-pane {
   flex: 0 0 210px;
   display: flex;
@@ -1758,71 +1720,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border: 1px solid rgba(214, 184, 122, 0.65);
 }
 
-.st-parchment-pane {
-  flex: 1;
-  min-width: 0;
-  max-height: calc(100vh - 166px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  border-radius: 10px;
-  border: 2px solid var(--gothic-brass-strong);
-  background: var(--gothic-parchment-bg);
-  color: var(--gothic-parchment-ink);
-  box-shadow: var(--gothic-parchment-shadow);
-}
-
-.st-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 16px;
-  border-bottom: 2px solid var(--gothic-parchment-rule);
-  background: var(--gothic-parchment-header);
-  box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
-}
-
-.st-header-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
 .st-investigator-portrait {
   width: 38px;
   height: 38px;
   border-radius: 6px;
   object-fit: cover;
   border: 1px solid rgba(64, 48, 28, 0.55);
-}
-
-.st-header-titles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.st-title {
-  margin: 0;
-  font-family: Georgia, serif;
-  font-size: 1.08rem;
-  font-weight: 800;
-  color: #19140d;
-}
-
-.st-subtitle {
-  font-size: 0.78rem;
-  font-style: italic;
-  color: #4c4030;
-}
-
-.st-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .st-switch-btn {
@@ -2258,32 +2161,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   justify-content: center;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px 12px;
-  border-top: 1px solid rgba(46, 36, 24, 0.22);
-  /* The pane scrolls once boosts and commits pile up; the draw button stays in view. */
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: #d3c6a9; /* the parchment gradient's lower end */
-}
-
-.st-primary-btn {
-  padding: 9px 26px;
-  border-radius: 6px;
-  border: 1px solid rgba(243, 217, 153, 0.8);
-  background: linear-gradient(180deg, #2d3848, #1b222e);
-  color: #f8edd4;
-  font-size: 0.88rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
-  transition: all 0.14s ease;
-}
-
-.st-primary-btn:hover {
-  border-color: #fff0c2;
-  background: linear-gradient(180deg, #3c4b60, #252f40);
-  transform: translateY(-1px);
 }
 
 .st-canceled-tokens {
@@ -2571,9 +2448,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 @media (max-width: 1100px) {
-  .skill-test-focus-wrapper {
-    padding: 54px 16px 80px;
-  }
   .st-card-pane {
     flex: 0 0 150px;
   }

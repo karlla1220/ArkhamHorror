@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { portraitImage } from '@/arkham/cardImages'
-import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
-import { computed, ref, watch, type CSSProperties } from 'vue'
+import FocusStage from '@/arkham/components/FocusStage.vue'
+import { computed, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
 import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
@@ -28,7 +28,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
-const minimized = ref(false)
 
 const currentCardId = computed(() => cardId(props.card))
 
@@ -45,9 +44,6 @@ const drawerName = computed(() => (drawer.value ? localizedInvestigatorName(draw
 const eyebrow = computed(() =>
   drawerName.value && !props.title.includes(drawerName.value) ? `${drawerName.value} — ${props.title}` : props.title,
 )
-watch(currentCardId, () => {
-  minimized.value = false
-})
 
 const rawCode = computed(() => asCardCode(props.card))
 const cleanCode = computed(() => rawCode.value.replace(/^c/, ''))
@@ -148,31 +144,19 @@ const isTreacheryCard = computed(
 </script>
 
 <template>
-  <!-- Minimized floating pill so the player can inspect the board before continuing -->
-  <MinimizedPill
-    v-if="minimized"
-    :title="`${eyebrow} — ${cardTitle}`"
-    :expand-label="t('hud.revealModal.restore')"
-    z-index="var(--z-index-1000)"
-    @expand="minimized = false"
-  >
-    <button type="button" @click="emit('continue')">{{ t('hud.revealModal.continue') }}</button>
-  </MinimizedPill>
-
-  <!-- Full 2-Column Card Reveal Stage -->
-  <div
-    v-else
+  <!-- Each reveal is its own question: a new card opens a minimised stage again. -->
+  <FocusStage
     class="crf-backdrop"
-    :class="{
-      'crf-backdrop--enemy': isEnemyCard,
-      'crf-backdrop--treachery': isTreacheryCard,
-    }"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="`${title} — ${cardTitle}`"
+    :class="{ 'crf-backdrop--enemy': isEnemyCard, 'crf-backdrop--treachery': isTreacheryCard }"
+    :label="`${title} — ${cardTitle}`"
+    :eyebrow="eyebrow"
+    :title="cardTitle"
+    :tone="isEnemyCard ? 'danger' : isTreacheryCard ? 'treachery' : 'default'"
+    :z="1000"
+    :question="currentCardId"
   >
-    <div class="crf-stage">
-      <!-- Left: Full-Size Flipping Card (preserves CardView & card-flight view-transition) -->
+    <template #card>
+      <!-- Preserves CardView & the card-flight view-transition -->
       <div class="crf-card-pane">
         <div class="crf-card-flip" :style="cardStyle">
           <CardView
@@ -186,104 +170,43 @@ const isTreacheryCard = computed(
           <img class="card back no-overlay" :src="cardBackSrc" alt="" />
         </div>
       </div>
+    </template>
 
-      <!-- Right: Gothic Parchment Rules Panel -->
-      <div class="crf-parchment">
-        <header class="crf-header">
-          <div class="crf-header__eyebrow">
-            <img v-if="drawer" :src="portraitImage(drawer.cardCode)" alt="" class="crf-header__portrait" />
-            <span>{{ eyebrow }}</span>
-          </div>
-          <h2 class="crf-header__title">{{ cardTitle }}</h2>
-          <div v-if="cardSubname" class="crf-header__subname">{{ cardSubname }}</div>
-          <button
-            type="button"
-            class="crf-min-btn"
-            :title="t('hud.revealModal.minimize')"
-            :aria-label="t('hud.revealModal.minimize')"
-            @click="minimized = true"
-          >
-            —
-          </button>
-        </header>
+    <template v-if="drawer" #lead>
+      <img :src="portraitImage(drawer.cardCode)" alt="" class="crf-portrait" />
+    </template>
+    <template v-if="cardSubname" #heading>
+      <div class="crf-subname">{{ cardSubname }}</div>
+    </template>
 
-        <div class="crf-body">
-          <div v-if="cardTypeLabel || cardTraits" class="crf-meta">
-            <span v-if="cardTypeLabel" class="crf-meta__type">{{ cardTypeLabel }}</span>
-            <span v-if="cardTypeLabel && cardTraits" class="crf-meta__dot" aria-hidden="true">·</span>
-            <span v-if="cardTraits" class="crf-meta__traits">{{ cardTraits }}</span>
-          </div>
-
-          <div v-if="liveStatsLine" class="crf-stats-pill">
-            {{ liveStatsLine }}
-          </div>
-
-          <div v-if="cardTextHtml" class="crf-rules" v-html="cardTextHtml" />
-
-          <blockquote v-if="cardFlavor" class="crf-flavor">
-            {{ cardFlavor }}
-          </blockquote>
-        </div>
-
-        <!-- Use div (not footer element) to avoid base.css global fixed footer rule! -->
-        <div class="crf-footer">
-          <button type="button" class="crf-continue-btn" @click="emit('continue')">
-            {{ t('hud.revealModal.continue') }}
-          </button>
-        </div>
-      </div>
+    <div v-if="cardTypeLabel || cardTraits" class="crf-meta">
+      <span v-if="cardTypeLabel" class="crf-meta__type">{{ cardTypeLabel }}</span>
+      <span v-if="cardTypeLabel && cardTraits" aria-hidden="true">·</span>
+      <span v-if="cardTraits" class="crf-meta__traits">{{ cardTraits }}</span>
     </div>
-  </div>
+
+    <div v-if="liveStatsLine" class="crf-stats-pill">{{ liveStatsLine }}</div>
+
+    <div v-if="cardTextHtml" class="crf-rules" v-html="cardTextHtml" />
+
+    <blockquote v-if="cardFlavor" class="crf-flavor">{{ cardFlavor }}</blockquote>
+
+    <template #actions>
+      <button type="button" class="fs-primary crf-continue-btn" @click="emit('continue')">
+        {{ t('hud.revealModal.continue') }} →
+      </button>
+    </template>
+
+    <template #pill>
+      <button type="button" @click="emit('continue')">{{ t('hud.revealModal.continue') }}</button>
+    </template>
+  </FocusStage>
 </template>
 
 <style scoped>
-.crf-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-index-1000);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  isolation: isolate;
-  background: radial-gradient(
-    ellipse 68% 66% at 50% 48%,
-    rgba(26, 20, 42, 0.76) 0%,
-    rgba(6, 9, 15, 0.93) 100%
-  );
-  animation: crf-fade-in 0.2s ease-out;
-}
-
-.crf-backdrop--enemy {
-  background: radial-gradient(
-    ellipse 68% 66% at 50% 48%,
-    rgba(70, 18, 22, 0.76) 0%,
-    rgba(7, 9, 15, 0.93) 100%
-  );
-}
-
-.crf-backdrop--treachery {
-  background: radial-gradient(
-    ellipse 68% 66% at 50% 48%,
-    rgba(54, 24, 72, 0.76) 0%,
-    rgba(7, 9, 15, 0.93) 100%
-  );
-}
-
-.crf-stage {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  gap: 20px;
-  max-width: min(860px, 94vw);
-  width: 100%;
-  max-height: 84vh;
-}
-
 .crf-card-pane {
   position: relative;
   isolation: isolate;
-  flex: 0 0 280px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -353,114 +276,35 @@ const isTreacheryCard = computed(
   min-width: 0 !important;
   border-radius: 14px;
   margin: 0;
-  border: 2px solid rgba(214, 184, 122, 0.8);
+  border: 2px solid var(--gothic-brass-strong);
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
 }
 
-.crf-parchment {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 10px;
-  border: 2px solid rgba(196, 169, 118, 0.85);
-  background: linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%);
-  color: #1f1a14;
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.58),
-    inset 0 0 0 1px rgba(255, 250, 236, 0.45);
-  contain: layout paint;
-  overflow: hidden;
-}
-
-.crf-header {
-  position: relative;
-  padding: 14px 44px 12px 20px;
-  text-align: center;
-  border-bottom: 2px solid rgba(46, 36, 24, 0.42);
-  background: linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24));
-  box-shadow: inset 0 -1px 0 rgba(255, 252, 242, 0.55);
-}
-
-.crf-header__eyebrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #6b4e24;
-  margin-bottom: 2px;
-}
-
-.crf-header__portrait {
-  width: 30px;
-  height: 30px;
+.crf-portrait {
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   object-fit: cover;
   object-position: 50% 20%;
-  border: 1.5px solid #6b4e24;
+  border: 1.5px solid var(--gothic-brass-strong);
 }
 
-.crf-header__title {
-  margin: 0;
-  font-family: Teutonic, Georgia, serif;
-  font-size: 1.42rem;
-  font-weight: 800;
-  line-height: 1.2;
-  color: #19130c;
-}
-
-.crf-header__subname {
-  margin-top: 3px;
-  font-size: 0.82rem;
+.crf-subname {
+  font-size: 0.86rem;
   font-style: italic;
-  color: #4f412e;
-}
-
-.crf-min-btn {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(46, 36, 24, 0.4);
-  background: rgba(255, 250, 238, 0.72);
-  color: #2b2116;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.crf-min-btn:hover {
-  background: #fffdf5;
-  border-color: #7c5820;
-}
-
-.crf-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  opacity: 0.8;
 }
 
 .crf-meta {
   display: flex;
-  align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
   font-size: 0.84rem;
-  color: #4c3d28;
+  color: var(--gothic-gold);
 }
 
 .crf-meta__type {
   font-weight: 800;
-  color: #362816;
 }
 
 .crf-meta__traits {
@@ -469,71 +313,34 @@ const isTreacheryCard = computed(
 }
 
 .crf-stats-pill {
-  align-self: center;
+  align-self: flex-start;
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(92, 66, 28, 0.35);
-  background: rgba(255, 251, 240, 0.72);
-  color: #2c2013;
+  border: 1px solid var(--gothic-brass);
+  background: rgba(10, 12, 18, 0.72);
   font-size: 0.82rem;
   font-weight: 800;
+  text-shadow: none;
 }
 
 .crf-rules {
-  font-size: 0.92rem;
-  line-height: 1.58;
-  color: #1c1610;
-  text-align: left;
+  font-size: 0.98rem;
+  line-height: 1.62;
   word-break: keep-all;
 }
 
 .crf-flavor {
-  margin: 4px 0 0;
-  padding: 6px 12px;
-  border-left: 2px solid rgba(112, 84, 42, 0.45);
-  font-family: Georgia, serif;
+  margin: 0;
+  padding: 2px 12px;
+  border-left: 2px solid var(--gothic-brass);
   font-style: italic;
-  font-size: 0.84rem;
-  line-height: 1.48;
-  color: #4f4130;
-  text-align: left;
-}
-
-.crf-footer {
-  padding: 12px 20px 14px;
-  border-top: 1px solid rgba(46, 36, 24, 0.24);
-  background: rgba(206, 190, 158, 0.34);
-  display: flex;
-  justify-content: center;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  opacity: 0.78;
 }
 
 .crf-continue-btn {
   min-width: 170px;
-  padding: 9px 28px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(214, 184, 122, 0.85);
-  background: linear-gradient(180deg, #32394a 0%, #1d222e 100%);
-  color: #f7ebd0;
-  font-family: Georgia, serif;
-  font-size: 0.96rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.42),
-    inset 0 0 0 1px rgba(243, 217, 153, 0.16);
-  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
-}
-
-.crf-continue-btn:hover {
-  border-color: #f7dfa0;
-  background: linear-gradient(180deg, #3e475c 0%, #262c3b 100%);
-  transform: translateY(-1px);
-}
-
-@keyframes crf-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 @keyframes crf-flip-back {
@@ -551,7 +358,6 @@ const isTreacheryCard = computed(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .crf-backdrop,
   .crf-card-flip .card.back,
   .crf-card-flip :deep(.card-container) {
     animation: none;
@@ -566,21 +372,10 @@ const isTreacheryCard = computed(
 }
 
 @media (max-width: 760px) {
-  .crf-stage {
-    flex-direction: column;
-    align-items: center;
-    max-height: 90vh;
-  }
-  .crf-card-pane {
-    flex: 0 0 auto;
-  }
   .crf-card-flip,
   .crf-card-flip .card.back,
   .crf-card-flip :deep(.card) {
     width: 200px !important;
-  }
-  .crf-parchment {
-    width: 100%;
   }
 }
 </style>

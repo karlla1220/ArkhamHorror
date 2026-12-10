@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import FocusStage from '@/arkham/components/FocusStage.vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { findAgendaActAdvance, interpretGameChoices } from '@/arkham/interpreter'
 import { formatChoiceTitle } from '@/arkham/interpreter/choiceDisplay'
@@ -24,7 +24,6 @@ const { t } = useI18n()
 const dbCards = useDbCardStore()
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
-const minimized = ref(false)
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
 const ownAdvance = computed(() => findAgendaActAdvance(props.game, props.playerId))
@@ -64,12 +63,6 @@ const resolverName = computed(() => {
 })
 const visible = computed(() => !uiLock.value && advance.value !== null)
 
-watch(
-  () => [advance.value?.entityId, advance.value?.stepLabel],
-  () => {
-    minimized.value = false
-  },
-)
 
 function formatCardHtml(raw: string | null | undefined): string | null {
   if (!raw) return null
@@ -137,111 +130,71 @@ function confirmAdvance() {
 </script>
 
 <template>
-  <Teleport to="body">
-    <template v-if="visible && advance">
-      <!-- Minimized pill for peeking at the board -->
-      <MinimizedPill
-        v-if="minimized"
-        :badge="`${headerLabel} ${advance.stepLabel}`"
-        :title="cardDisplayTitle"
-        :expand-label="t('hud.advanceSpotlight.restore')"
-        :tone="advance.kind"
-        :z-index="975"
-        @expand="minimized = false"
-      />
+  <!-- Its own layout on the shared stage: the card is the header, text only when translated. -->
+  <FocusStage
+    v-if="visible && advance"
+    class="aas-backdrop"
+    :class="`aas-backdrop--${advance.kind}`"
+    :style="{ '--fs-column-max': 'min(1040px, 94vw)' }"
+    :tone="advance.kind === 'agenda' ? 'danger' : 'act'"
+    :z="970"
+    :label="`${headerLabel} — ${cardDisplayTitle}`"
+    :eyebrow="`${headerLabel} · ${advance.stepLabel}`"
+    :title="cardDisplayTitle"
+    :question="game.question?.[backChoice?.lead ?? resolvingPlayerId ?? playerId]"
+  >
+    <div class="aas-spread" :class="{ 'aas-spread--with-text': showTextPanel }">
+      <div class="aas-card-frame">
+        <img
+          :src="advance.backImageUrl"
+          :alt="cardDisplayTitle"
+          class="aas-card-img no-overlay"
+          draggable="false"
+        />
+      </div>
 
-      <!-- Full dramatic landscape spotlight -->
-      <div
-        v-else
-        class="aas-backdrop"
-        :class="`aas-backdrop--${advance.kind}`"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="`${headerLabel} — ${cardDisplayTitle}`"
-        data-game-actionable="true"
-      >
-        <div class="aas-stage">
-          <div class="aas-top-bar">
-            <div class="aas-heading">
-              <span class="aas-kind-badge" :class="`aas-kind-badge--${advance.kind}`">
-                {{ headerLabel }} · {{ advance.stepLabel }}
-              </span>
-              <h2 class="aas-title">{{ cardDisplayTitle }}</h2>
-            </div>
-            <button
-              type="button"
-              class="aas-minimize-btn"
-              @click="minimized = true"
-            >
-              {{ t('hud.advanceSpotlight.minimize') }}
-            </button>
-          </div>
+      <div v-if="showTextPanel" class="aas-text-panel">
+        <div v-if="backFlavorHtml" class="aas-text-panel__flavor" v-html="backFlavorHtml" />
+        <div v-if="backTextHtml" class="aas-text-panel__rules" v-html="backTextHtml" />
+      </div>
+    </div>
 
-          <div class="aas-spread" :class="{ 'aas-spread--with-text': showTextPanel }">
-            <div class="aas-card-frame" :class="`aas-card-frame--${advance.kind}`">
-              <img
-                :src="advance.backImageUrl"
-                :alt="cardDisplayTitle"
-                class="aas-card-img no-overlay"
-                draggable="false"
-              />
-            </div>
-
-            <div v-if="showTextPanel" class="aas-text-panel">
-              <div class="aas-text-panel__header">
-                <span class="aas-text-panel__title">{{ cardDisplayTitle }}</span>
-                <span class="aas-text-panel__step">{{ advance.stepLabel }}</span>
-              </div>
-              <div
-                v-if="backFlavorHtml"
-                class="aas-text-panel__flavor"
-                v-html="backFlavorHtml"
-              />
-              <div
-                v-if="backTextHtml"
-                class="aas-text-panel__rules"
-                v-html="backTextHtml"
-              />
-            </div>
-          </div>
-
-          <div v-if="backChoices.length > 0" class="aas-actions aas-actions--choices">
-            <button
-              v-for="c in backChoices"
-              :key="c.index"
-              type="button"
-              class="aas-resolve-btn aas-choice-btn"
-              :class="`aas-resolve-btn--${advance.kind}`"
-              :disabled="readOnly"
-              @click="emit('choose', c.index)"
-              v-html="c.title"
-            />
-            <span v-if="readOnly" class="aas-waiting">
-              {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
-            </span>
-          </div>
-          <div v-else class="aas-actions">
-            <span v-if="readOnly" class="aas-waiting">
-              {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
-            </span>
-            <button
-              v-else
-              type="button"
-              class="aas-resolve-btn"
-              :class="`aas-resolve-btn--${advance.kind}`"
-              @click="confirmAdvance"
-            >
-              <span aria-hidden="true">✦</span>
-              <span>{{ resolveLabel }}</span>
-            </button>
-          </div>
-        </div>
+    <template #actions>
+      <div v-if="backChoices.length > 0" class="aas-actions aas-actions--choices">
+        <button
+          v-for="c in backChoices"
+          :key="c.index"
+          type="button"
+          class="fs-btn aas-choice-btn"
+          :disabled="readOnly"
+          @click="emit('choose', c.index)"
+          v-html="c.title"
+        />
+        <span v-if="readOnly" class="aas-waiting">
+          {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
+        </span>
+      </div>
+      <div v-else class="aas-actions">
+        <span v-if="readOnly" class="aas-waiting">
+          {{ t('hud.advanceSpotlight.waitingFor', { name: resolverName }) }}
+        </span>
+        <button v-else type="button" class="fs-primary aas-resolve-btn" @click="confirmAdvance">
+          <span aria-hidden="true">✦</span>
+          {{ resolveLabel }}
+        </button>
       </div>
     </template>
-  </Teleport>
+  </FocusStage>
 </template>
 
 <style scoped>
+.aas-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
 .aas-actions--choices {
   flex-wrap: wrap;
   gap: 10px;
@@ -249,11 +202,8 @@ function confirmAdvance() {
 /* Someone else's choice: shown as what is on the table, not as something to press. */
 .aas-choice-btn:disabled {
   cursor: default;
-  background: rgba(20, 24, 32, 0.55);
-  border: 1px dashed rgba(243, 217, 153, 0.45);
-  color: #e9dcc0;
-  box-shadow: none;
-  filter: none;
+  border-style: dashed;
+  opacity: 0.8;
 }
 .aas-actions--choices .aas-waiting {
   flex-basis: 100%;
@@ -262,111 +212,26 @@ function confirmAdvance() {
 .aas-waiting {
   padding: 8px 16px;
   border-radius: 6px;
-  border: 1px dashed rgba(243, 217, 153, 0.55);
-  color: #f3e6c4;
+  border: 1px dashed var(--gothic-brass);
   font-size: 0.85rem;
   font-weight: 600;
-}
-
-.aas-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 970;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 28px 24px;
-  background: radial-gradient(circle at center, rgba(16, 18, 26, 0.72), rgba(6, 8, 12, 0.88));
-  backdrop-filter: blur(4px);
-}
-
-.aas-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  max-width: min(1040px, 94vw);
-  max-height: calc(100vh - 56px);
-  width: fit-content;
-}
-
-.aas-top-bar {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.aas-heading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.aas-kind-badge {
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  flex-shrink: 0;
-}
-
-.aas-kind-badge--agenda {
-  background: linear-gradient(180deg, rgba(168, 46, 40, 0.92), rgba(112, 26, 24, 0.96));
-  border: 1px solid rgba(255, 168, 156, 0.65);
-  color: #fff0ec;
-}
-
-.aas-kind-badge--act {
-  background: linear-gradient(180deg, rgba(32, 122, 88, 0.92), rgba(20, 82, 58, 0.96));
-  border: 1px solid rgba(144, 242, 202, 0.65);
-  color: #ebfff6;
-}
-
-.aas-title {
-  margin: 0;
-  font-size: 1.24rem;
-  font-weight: 800;
-  color: #fbf2dd;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
-}
-
-.aas-minimize-btn {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(212, 192, 148, 0.48);
-  background: rgba(20, 25, 36, 0.88);
-  color: #eadec6;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.aas-minimize-btn:hover {
-  border-color: rgba(243, 217, 153, 0.85);
-  color: #fff7e0;
 }
 
 .aas-spread {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  gap: 18px;
-  max-height: calc(100vh - 190px);
+  gap: 22px;
 }
 
 .aas-card-frame {
   flex: 0 0 auto;
   width: min(560px, 82vw);
-  max-height: calc(100vh - 200px);
   border-radius: 12px;
   overflow: hidden;
-  border: 2px solid rgba(226, 194, 128, 0.82);
+  border: 2px solid var(--gothic-brass-strong);
   background: #12100d;
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.82);
   animation: aasCardReveal 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -374,108 +239,36 @@ function confirmAdvance() {
   width: min(520px, 52vw);
 }
 
-.aas-card-frame--agenda {
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.82), 0 0 38px rgba(196, 62, 54, 0.42);
-}
-
-.aas-card-frame--act {
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.82), 0 0 38px rgba(58, 178, 132, 0.42);
-}
-
 .aas-card-img {
   display: block;
   width: 100%;
   height: auto;
-  max-height: calc(100vh - 204px);
+  max-height: calc(100vh - 260px);
   object-fit: contain;
 }
 
+/* The translated back floats beside the card, like the rest of the scene. */
 .aas-text-panel {
-  width: min(380px, 38vw);
-  max-height: calc(100vh - 204px);
+  width: min(380px, 34vw);
+  max-height: calc(100vh - 260px);
   overflow-y: auto;
-  padding: 18px 20px;
-  border-radius: 12px;
-  border: 1px solid rgba(212, 182, 122, 0.72);
-  background: linear-gradient(170deg, #f3ecdc 0%, #e5dac2 100%);
-  color: #1f1912;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.aas-text-panel__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(56, 42, 24, 0.25);
-}
-
-.aas-text-panel__title {
-  font-size: 1.06rem;
-  font-weight: 800;
-  color: #1a130c;
-}
-
-.aas-text-panel__step {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: rgba(46, 36, 24, 0.7);
-}
-
 .aas-text-panel__flavor {
-  font-size: 0.86rem;
-  line-height: 1.58;
+  font-size: 0.9rem;
+  line-height: 1.6;
   font-style: italic;
-  color: #3a2e20;
+  opacity: 0.8;
   padding-left: 10px;
-  border-left: 3px solid rgba(138, 104, 52, 0.55);
+  border-left: 2px solid var(--gothic-brass);
 }
 
 .aas-text-panel__rules {
-  font-size: 0.9rem;
-  line-height: 1.62;
-  color: #1c1610;
-}
-
-.aas-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.aas-resolve-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 32px;
-  border-radius: 8px;
-  border: 1px solid #ffe49b;
   font-size: 0.96rem;
-  font-weight: 800;
-  color: #fff9e6;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
-}
-
-.aas-resolve-btn--agenda {
-  background: linear-gradient(180deg, #9c302a, #681b18);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(214, 78, 68, 0.45);
-}
-
-.aas-resolve-btn--act {
-  background: linear-gradient(180deg, #278a62, #175c40);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(72, 198, 146, 0.45);
-}
-
-.aas-resolve-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.1);
+  line-height: 1.64;
 }
 
 @keyframes aasCardReveal {
