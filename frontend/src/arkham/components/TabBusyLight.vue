@@ -41,7 +41,7 @@
   top: 50%;
   width: 200%;
   aspect-ratio: 1;
-  background: conic-gradient(color-mix(in oklch, var(--usable) 25%, transparent) 0 70%, color-mix(in oklch, var(--usable) 60%, transparent) 88%, var(--hub-highlight) 100%);
+  background: conic-gradient(color-mix(in oklch, var(--usable) 25%, transparent) 0 70%, color-mix(in oklch, var(--usable) 60%, transparent) 88%, var(--hovered) 100%);
   transform: translate(-50%, -50%) rotate(0deg);
   animation: tab-busy-turn 3s linear infinite;
 }

@@ -148,7 +148,7 @@ onMounted(() => {
  * The encounter reveal owns Indigo/Orchid, so borrowing it made a card you drew
  * for yourself read as something arriving to hurt you (that is `--threat`'s
  * dark red). Amber stays clear of the meanings already spoken for: pale gold is
- * `--usable` ("you can act on this"), cream is `--hub-highlight` ("the choice
+ * `--usable` ("you can act on this"), cream is `--hovered` ("the choice
  * you are pointing at"), teal is `--highlight` ("this setting is off its
  * default"). It sits a little warmer than the yellow-gold of `--important` so a
  * glow and a badge are not mistaken for each other.
@@ -383,7 +383,7 @@ onMounted(() => {
 
 .spotlight__ok:hover {
   background: var(--story-button-hover-color, linear-gradient(180deg, #4f4129 0%, #312717 100%));
-  border-color: var(--gothic-gold);
+  border-color: var(--usable);
   transform: translateY(-1px);
 }
 

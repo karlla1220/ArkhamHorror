@@ -136,25 +136,26 @@
 
   --card-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
 
-  /* Three looks, the same on hand cards, HUD tiles and board cards:
-     usable        -- the engine offers this as a choice right now (border + glow);
-     hub-highlight -- what a hovered choice points at (brighter cream, 2px ring,
-                      stronger glow; hand and HUD also lift 4px, the board does not);
-     threat        -- the scenario acting on you: an encounter draw, an enemy attacking.
+  /* Three states, two tokens each (colour + glow), the same on hand cards, HUD
+     tiles and board cards:
+     usable  -- the engine offers this as a choice right now;
+     hovered -- what a hovered choice points at (hand and HUD also lift 4px,
+                the board does not);
+     threat  -- the scenario acting on you: an encounter draw, an enemy attacking.
      Each *-glow is a box-shadow list; tint alphas with
      color-mix(in oklch, var(--usable) N%, transparent). */
   --usable: #f3d999;
   --usable-glow: 0 0 12px color-mix(in oklch, var(--usable) 52%, transparent);
-  --hub-highlight: #fff2cc;
-  --hub-highlight-glow:
-    0 0 0 2px var(--hub-highlight),
-    0 0 20px color-mix(in oklch, var(--hub-highlight) 78%, transparent);
-  --threat: #9e2a2b;
+  --hovered: #fff2cc;
+  --hovered-glow:
+    0 0 0 2px var(--hovered),
+    0 0 20px color-mix(in oklch, var(--hovered) 78%, transparent);
+  --threat: #b3302f;
   --threat-glow:
     0 0 0 2px var(--threat),
-    0 0 18px 4px color-mix(in oklch, #5c0d12 85%, transparent);
+    0 0 18px 5px color-mix(in oklch, #7a1016 85%, transparent);
 
-  /* Upstream components say --select; it is the usable look. */
+  /* Upstream only: their components say --select. New code uses --usable. */
   --select: var(--usable);
   --select-glow: var(--usable-glow);
   --select-dark: #d9bc78;
@@ -185,8 +186,9 @@
   --gothic-brass: rgba(196, 169, 118, 0.72);
   --gothic-brass-strong: rgba(214, 184, 122, 0.86);
   --gothic-brass-subtle: rgba(196, 169, 118, 0.32);
+  /* Old names for the same two colours, until the focus modals move to --usable / --hovered. */
   --gothic-gold: var(--usable);
-  --gothic-gold-bright: #fff2cc;
+  --gothic-gold-bright: var(--hovered);
   --gothic-parchment-bg: linear-gradient(160deg, #efe7d6 0%, #dfd4bc 55%, #cfc1a3 100%);
   --gothic-parchment-header: linear-gradient(180deg, rgba(255, 252, 244, 0.62), rgba(198, 182, 150, 0.24));
   --gothic-parchment-ink: #1e1811;

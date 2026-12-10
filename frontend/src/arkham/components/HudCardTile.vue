@@ -269,8 +269,8 @@ function activate() {
 }
 
 .hud-slot-cell--hub-highlighted {
-  border-color: var(--hub-highlight);
-  box-shadow: var(--hub-highlight-glow);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow);
   transform: translateY(-4px);
 }
 

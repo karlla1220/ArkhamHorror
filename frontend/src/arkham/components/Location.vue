@@ -1282,7 +1282,7 @@ img.card.source-highlight {
       border-radius: 3px;
       border-width: 1px;
     }
-    /* Hub-highlighted: glow only, no lift -- a scaled location slips off its connections.
+    /* Hovered: glow only, no lift -- a scaled location slips off its connections.
        While targeting, the target under the pointer is the hovered choice too. */
     &.highlighted,
     &.focus-target:hover {
@@ -1290,9 +1290,9 @@ img.card.source-highlight {
       animation: none;
       background: none;
       border: 0;
-      box-shadow: var(--hub-highlight-glow), var(--card-shadow);
+      box-shadow: var(--hovered-glow), var(--card-shadow);
       & :deep(.location--can-interact) {
-        border-color: var(--hub-highlight);
+        border-color: var(--hovered);
       }
     }
 
