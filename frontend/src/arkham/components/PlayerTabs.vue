@@ -6,7 +6,6 @@ import { useI18n } from 'vue-i18n'
 import type { Game } from '@/arkham/types/Game';
 import Tab from '@/arkham/components/Tab.vue';
 import Player from '@/arkham/components/Player.vue';
-import { ArrowPathIcon } from '@heroicons/vue/20/solid';
 import * as ArkhamGame from '@/arkham/types/Game';
 import type { Investigator } from '@/arkham/types/Investigator';
 import type { Question } from '@/arkham/types/Question';
@@ -41,7 +40,6 @@ const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', 
 const hasChoices = (iid: string) => ArkhamGame.choices(props.game, iid).length > 0
 const hasPendingQuestion = (investigator: Investigator) =>
   investigator.playerId in (props.game.question ?? {}) && hasChoices(investigator.playerId)
-const isWaiting = (investigator: Investigator) => props.playerOrder.length > 1 && investigator.playerId in props.game.question
 const investigators = computed(() => 
   props.playerOrder.filter(iid => !props.game.investigators[iid]?.eliminated).map(iid => props.players[iid])
 )
@@ -531,18 +529,13 @@ watch(
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
         <span v-else>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <i v-if="hasPendingQuestion(investigator)" class="tab-turn-dot" aria-hidden="true"></i>
+        <i v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"></i>
         <button
           v-if="solo"
           v-tooltip="instructions(investigator)"
           :disabled="investigator.playerId === props.playerId"
           class="switch-investigators"
           @click.stop="selectTabExtended(investigator.playerId)"><font-awesome-icon icon="eye" :class="{ 'fa-icon': hasSwitch(investigator) }" /></button>
-        <span
-          v-else-if="isWaiting(investigator)"
-          class="waiting-indicator"
-          v-tooltip="$t('waitingOn.label')"
-        ><ArrowPathIcon class="waiting-spinner" aria-hidden="true" /></span>
       </li>
       <li v-for='investigator in inactiveInvestigators'
         :key='investigator.name.title'
@@ -552,7 +545,7 @@ watch(
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <i v-if="hasPendingQuestion(investigator)" class="tab-turn-dot" aria-hidden="true"></i>
+        <i v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"></i>
         <span class="tab-eliminated-badge">
           {{
             investigator.resigned
@@ -568,11 +561,6 @@ watch(
           :disabled="investigator.playerId === props.playerId"
           class="switch-investigators"
           @click.stop="selectTabExtended(investigator.playerId)"><font-awesome-icon icon="eye" :class="{ 'fa-icon': hasSwitch(investigator) }" /></button>
-        <span
-          v-else-if="isWaiting(investigator)"
-          class="waiting-indicator"
-          v-tooltip="$t('waitingOn.label')"
-        ><ArrowPathIcon class="waiting-spinner" aria-hidden="true" /></span>
       </li>
     </ul>
     <slot />
@@ -647,6 +635,9 @@ ul.tabs__header > li {
   margin-right: 4px;
   min-width: 0;
   max-width: 100%;
+  /* One width for every seat, whatever the name: the tile above a tab takes its width. */
+  width: 11.5em;
+  justify-content: center;
   cursor: pointer;
   color: white;
   opacity: 0.5;
@@ -657,20 +648,39 @@ ul.tabs__header > li {
   span {
     display: block;
     width: fit-content;
+    min-width: 0;
     padding: 5px 10px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
-.tab-turn-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: #67e89d;
-  box-shadow: 0 0 6px #67e89d;
-  flex-shrink: 0;
+/* A seat with something to decide: a light running round its tab. The top-left turn
+   indicator says who and what; this only says which tab. */
+@property --tab-busy-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.tab-busy {
+  position: absolute;
+  inset: -2px;
+  border-radius: 4px 4px 0 0;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(from var(--tab-busy-angle), transparent 0 62%, rgba(255, 236, 190, 0.95) 82%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 150, 0.8));
+  animation: tab-busy-spin 2.2s linear infinite;
+}
+@keyframes tab-busy-spin {
+  to { --tab-busy-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-busy { animation: none; background: rgba(255, 236, 190, 0.7); }
 }
 
 ul.tabs__header > li.tab--selected {
@@ -774,30 +784,6 @@ ul.tabs__header > li.tab--has-actions {
   color: var(--select);
   text-shadow: 0 0 10px var(--select);
   animation: glow 1.5s infinite alternate;
-}
-
-.waiting-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 4px 8px;
-  border-left: 1px solid rgba(0, 0, 0, 0.5);
-  background-color: rgba(0, 0, 0, 0.5);
-  border-radius: 0 2px 0 0;
-  color: var(--select);
-}
-
-.waiting-spinner {
-  width: 0.85em;
-  height: 0.85em;
-  flex-shrink: 0;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--select) 60%, transparent));
-  animation: waiting-on-spin 5s linear infinite;
-}
-
-@keyframes waiting-on-spin {
-  to { transform: rotate(360deg); }
 }
 
 @keyframes tab-action-pulse {
