@@ -2468,30 +2468,11 @@ const victoryDisplayHasAction = computed(() => {
     return false
   })
 })
-const hasMultiChoiceAgendaOrAct = computed(() => {
-  const counts = new Map<string, number>()
-  const agendaIds = new Set(Object.keys(props.game.agendas ?? {}))
-  const actIds = new Set(Object.keys(props.game.acts ?? {}))
-  for (const c of choices.value) {
-    let targetId: string | null = null
-    if (c.tag === MessageType.TARGET_LABEL && typeof c.target.contents === 'string') {
-      targetId = c.target.contents
-    } else if (c.tag === MessageType.ABILITY_LABEL) {
-      const src = c.ability.source
-      if (src.sourceTag === 'OtherSource' && typeof src.contents === 'string') {
-        targetId = src.contents
-      } else if (src.sourceTag === 'ProxySource' && 'contents' in src.source && typeof src.source.contents === 'string') {
-        targetId = src.source.contents
-      }
-    }
-    if (targetId && (agendaIds.has(targetId) || actIds.has(targetId))) {
-      const next = (counts.get(targetId) ?? 0) + 1
-      if (next > 1) return true
-      counts.set(targetId, next)
-    }
-  }
-  return false
-})
+const hasMultiChoiceAgendaOrAct = computed(() =>
+  [...Object.keys(props.game.agendas ?? {}), ...Object.keys(props.game.acts ?? {})].some(
+    (id) => actionHub.choicesForEntity(id).length > 1,
+  ),
+)
 const openEncounterDiscard = () => doShowCards(discards, t('hud.scenarioBar.encounterDiscardPile'), true)
 const openVictoryDisplay = () => doShowCards(victoryDisplay, t('scenario.victoryDisplay'), false)
 

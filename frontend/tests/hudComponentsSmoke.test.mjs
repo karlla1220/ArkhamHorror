@@ -957,6 +957,33 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
+    await t.test('ScenarioTopBar badges an agenda forced ability from the hub trigger kind', async () => {
+      const game = makeRichGame({
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              {
+                tag: 'AbilityLabel',
+                investigatorId: 'inv-1',
+                windows: [],
+                ability: {
+                  type: { tag: 'ForcedAbility', window: null },
+                  source: { sourceTag: 'OtherSource', tag: 'AgendaSource', contents: 'c01105' },
+                  cardCode: 'c01105',
+                  tooltip: null,
+                  displayAs: null,
+                  index: 1,
+                },
+              },
+            ],
+          },
+        },
+      })
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.match(html, /stb-action-btn--forced[\s\S]*강제 격발/)
+    })
+
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
       const game = makeRichGame({
         question: {
