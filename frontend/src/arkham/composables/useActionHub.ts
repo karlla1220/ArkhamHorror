@@ -17,6 +17,7 @@ import {
 } from '@/arkham/interpreter'
 import { useBoardHighlight, type BoardHighlightStore } from '@/arkham/composables/useBoardHighlight'
 import type { Game } from '@/arkham/types/Game'
+import type { Question } from '@/arkham/types/Question'
 import { actionsToList } from '@/arkham/types/Action'
 
 export interface ActionHubContext {
@@ -176,4 +177,32 @@ export function useActionHub(
     throw new Error('useActionHub() requires provideActionHub() ancestor or explicit (game, playerId) getters')
   }
   return createActionHub(game, playerId)
+}
+
+export const tableStatusKey: InjectionKey<ComputedRef<ActionHubViewModel>> = Symbol('tableStatus')
+
+/** Whom the table waits on, read off the question map the backend last sent. The board
+ *  shows another one behind a reveal (this seat's question held back) and while an answer
+ *  or undo is in flight (blanked); the table still waits on what the backend said. */
+export function provideTableStatus(
+  game: () => Game,
+  playerId: () => string,
+  backendQuestion: () => Record<string, Question> | null,
+  board: ComputedRef<ActionHubViewModel>,
+): ComputedRef<ActionHubViewModel> {
+  const solo = inject<Ref<boolean>>('solo', ref(false))
+  const status = computed(() => {
+    const question = backendQuestion()
+    const g = game()
+    return !question || question === g.question
+      ? board.value
+      : interpretGameChoices({ ...g, question }, playerId(), { solo: solo.value })
+  })
+  provide(tableStatusKey, status)
+  return status
+}
+
+/** The table-status hub; outside a scenario board (nothing provides it) the board's own. */
+export function useTableStatus(game: () => Game, playerId: () => string): ComputedRef<ActionHubViewModel> {
+  return inject(tableStatusKey, null) ?? useActionHub(game, playerId).hub
 }

@@ -17,7 +17,9 @@ import {
   ref,
   ComputedRef,
   reactive,
-  provide
+  provide,
+  inject,
+  type Ref
 } from 'vue';
 import { type Game } from '@/arkham/types/Game';
 import { type Scenario, type GroupLayout, usesHardExpertReference } from '@/arkham/types/Scenario';
@@ -84,7 +86,8 @@ import Location from '@/arkham/components/Location.vue';
 import TreacheryView from '@/arkham/components/Treachery.vue';
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue';
 import { useGameChoices } from '@/arkham/composables/useGameChoices';
-import { provideActionHub } from '@/arkham/composables/useActionHub';
+import { provideActionHub, provideTableStatus } from '@/arkham/composables/useActionHub';
+import type { Question } from '@/arkham/types/Question';
 import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
 import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
 import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
@@ -149,6 +152,9 @@ const upgradeDeck = computed(() => Object.values(props.game.question).some((q) =
 // Shared protocol interpreter + bidirectional board highlight for all HUD & board views
 const boardHighlight = provideBoardHighlight()
 const actionHub = provideActionHub(() => props.game, () => props.playerId, boardHighlight)
+// Whom the table waits on (turn indicator, tab lights): the backend's question, not the board's.
+const backendQuestion = inject<Ref<Record<string, Question> | null>>('backendQuestion', ref(null))
+provideTableStatus(() => props.game, () => props.playerId, () => backendQuestion.value, actionHub.hub)
 // Board focus (A): shade everything, lift only the choices above the shade.
 const focusKind = computed<'move' | 'fight' | null>(() => {
   const category = boardHighlight.activeCategory.value
