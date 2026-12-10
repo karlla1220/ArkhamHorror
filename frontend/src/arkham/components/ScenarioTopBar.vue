@@ -16,9 +16,7 @@ import {
   wireModifierRows,
 } from '@/arkham/modifierDisplay'
 import { localizedScenarioName } from '@/arkham/scenarioNames'
-import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
-import { MessageType, type Message } from '@/arkham/types/Message'
 import { usesHardExpertReference, type Scenario } from '@/arkham/types/Scenario'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -57,10 +55,6 @@ function pick(index: number) {
 
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
-
-const choices = computed<readonly Message[]>(() =>
-  ArkhamGame.choices(props.game, props.playerId),
-)
 
 const scenarioTitle = computed(() =>
   localizedScenarioName(props.scenario.id, props.scenario.name.title, t, te),
@@ -230,10 +224,8 @@ const encounterDeckCount = computed(() => props.scenario.encounterDeck?.length ?
 const encounterDiscardCount = computed(() => props.scenario.discard?.length ?? 0)
 const victoryCount = computed(() => props.scenario.victoryDisplay?.length ?? 0)
 
-const encounterDeckChoiceIndex = computed(() =>
-  choices.value.findIndex(
-    (c) => c.tag === MessageType.TARGET_LABEL && c.target.tag === 'EncounterDeckTarget',
-  ),
+const encounterDeckChoiceIndex = computed(
+  () => actionHub.choicesForEntity('EncounterDeck')[0]?.index ?? -1,
 )
 
 // Always-accessible strategic symbol token reference (hover any symbol for full effect, click for Chaos Bag)
