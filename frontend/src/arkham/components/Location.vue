@@ -712,7 +712,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           <div
             ref="innerFrame"
             class="card-frame-inner"
-            :class="{ highlighted, blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory }"
+            :class="{ highlighted, 'focus-target': boardHighlight.isFocusedTarget(location.id), blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory }"
             :style="[{ '--ui-rotation': `${uiRotation}deg` }, cardFlightStyle]"
             :data-rotation="uiRotation || undefined"
             :[CARD_FLIGHT_ATTR]="location.cardId"
@@ -1280,8 +1280,17 @@ img.card.source-highlight {
       border-radius: 3px;
       border-width: 1px;
     }
-    &.highlighted {
-      transform: rotate(var(--ui-rotation)) scale(1.1);
+    /* Hub-highlighted: glow only, no lift -- a scaled location slips off its connections.
+       While targeting, the target under the pointer is the hovered choice too. */
+    &.highlighted,
+    &.focus-target:hover {
+      /* not the global .highlighted's turning conic border */
+      animation: none;
+      background: none;
+      box-shadow: var(--hub-highlight-glow), var(--card-shadow);
+      & :deep(.location--can-interact) {
+        border-color: var(--hub-highlight);
+      }
     }
 
     &.exhausted {
@@ -1542,7 +1551,7 @@ img.card.source-highlight {
   position: relative;
   z-index: 2;
   border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--gothic-gold-bright, #f3d999), 0 0 18px rgba(243, 217, 153, 0.75);
+  box-shadow: 0 0 0 2px var(--gothic-gold-bright), 0 0 18px color-mix(in oklch, var(--usable) 75%, transparent);
 }
 
 .moving-badge {
