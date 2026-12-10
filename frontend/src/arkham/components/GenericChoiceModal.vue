@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
+import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue'
@@ -56,19 +56,10 @@ const leadName = computed(() => {
   return inv ? localizedInvestigatorName(inv.name.title) : ''
 })
 
-
 // An agenda's or act's own choice is on its spotlight: the hub's surface is then 'agendaAct'.
 const visible = computed(() =>
   !uiLock.value &&
   (readOnly.value || isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)),
-)
-
-// Reset minimize state whenever the active question changes
-watch(
-  () => [props.game.scenarioSteps, hub.value.envelope?.rawQuestion],
-  () => {
-    minimized.value = false
-  },
 )
 
 // Deduplicated union of focusChoices + any mixed targetChoices/fallbackChoices
@@ -288,299 +279,272 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </script>
 
 <template>
-  <Teleport to="body">
-    <MinimizedPill
-      v-if="visible && minimized"
-      :title="modalTitle"
-      :expand-label="t('hud.genericChoice.expand')"
-      :z-index="935"
-      @expand="minimized = false"
-    />
+  <FocusStage
+    v-if="visible"
+    v-model:minimized="minimized"
+    class="gc-backdrop"
+    :class="{ 'gc-backdrop--readonly': readOnly }"
+    variant="modal"
+    :label="t('hud.genericChoice.ariaLabel')"
+    :title="modalTitle"
+    :eyebrow="selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined"
+    :question="hub.envelope?.rawQuestion"
+  >
+    <template v-if="spotlightImage" #card>
+      <img
+        :src="spotlightImage"
+        :data-image-id="spotlightOverlayId"
+        data-card-overlay-above="true"
+        alt=""
+        class="gc-card-pane__img"
+        draggable="false"
+      />
+    </template>
 
-    <div
-      v-else-if="visible"
-      class="gc-backdrop"
-      :class="{ 'gc-backdrop--readonly': readOnly }"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('hud.genericChoice.ariaLabel')"
-    >
-      <div class="gc-stage" data-game-actionable="true">
-        <div v-if="spotlightImage" class="gc-card-pane">
-          <img
-            :src="spotlightImage"
-            :data-image-id="spotlightOverlayId"
-            data-card-overlay-above="true"
-            alt=""
-            class="gc-card-pane__img"
-            draggable="false"
+    <p v-if="modalBodyHtml" class="gc-prompt-body" v-html="modalBodyHtml" />
+    <p v-if="readOnly" class="gc-waiting">{{ t('hud.advanceSpotlight.waitingFor', { name: leadName }) }}</p>
+
+    <!-- Non-interactive Info blocks -->
+    <div v-if="infoChoices.length > 0" class="gc-info-list">
+      <div
+        v-for="item in infoChoices"
+        :key="item.index"
+        class="gc-info-block"
+      >
+        <template v-if="item.message.tag === MessageType.INFO">
+          <FormattedEntry
+            v-for="(entry, entryIdx) in item.message.flavor.body"
+            :key="entryIdx"
+            :entry="entry"
+          />
+        </template>
+      </div>
+    </div>
+
+    <!-- Compact CardLabel grid (<= 10 non-flippable cards) -->
+    <div v-if="cardChoices.length > 0" class="gc-card-grid">
+      <HybridCard
+        v-for="item in cardChoices"
+        :key="item.index"
+        :code="item.message.cardCode"
+        :name="cardChoiceName(item.message.cardCode)"
+        @click="selectIndex(item.index)"
+      />
+    </div>
+
+    <!-- Investigator PortraitLabel grid -->
+    <div v-if="portraitChoices.length > 0" class="gc-portrait-grid">
+      <button
+        v-for="item in portraitChoices"
+        :key="item.index"
+        type="button"
+        class="gc-portrait-tile"
+        @mouseenter="highlight.setHoverIds(item.highlightIds)"
+        @mouseleave="highlight.clearHover()"
+        @click="selectIndex(item.index)"
+      >
+        <img
+          :src="portraitSrc(item.message.investigatorId)"
+          alt=""
+          class="gc-portrait-tile__img"
+          draggable="false"
+        />
+        <span class="gc-portrait-tile__name">{{ portraitName(item.message.investigatorId) }}</span>
+      </button>
+    </div>
+
+    <!-- ChaosTokenLabel grid -->
+    <div v-if="chaosTokenChoices.length > 0" class="gc-token-grid">
+      <button
+        v-for="item in chaosTokenChoices"
+        :key="item.index"
+        type="button"
+        class="gc-token-btn"
+        @click="selectIndex(item.index)"
+      >
+        <img
+          :src="chaosTokenImage(item.message.face)"
+          :alt="item.message.face"
+          class="gc-token-btn__img"
+          draggable="false"
+        />
+      </button>
+    </div>
+
+    <!-- TarotLabel grid -->
+    <div v-if="tarotChoices.length > 0" class="gc-card-grid">
+      <button
+        v-for="item in tarotChoices"
+        :key="item.index"
+        type="button"
+        class="gc-card-tile"
+        @click="selectIndex(item.index)"
+      >
+        <img
+          :src="imgsrc(`tarot/${tarotCardImage(item.message.tarotCard)}`)"
+          alt=""
+          class="gc-card-tile__img"
+          :class="item.message.tarotCard.facing"
+          draggable="false"
+        />
+        <span class="gc-card-tile__name">{{ item.message.tarotCard.arcana }}</span>
+      </button>
+    </div>
+
+    <!-- ConnectionLabel row -->
+    <div v-if="connectionChoices.length > 0" class="gc-connection-row">
+      <button
+        v-for="item in connectionChoices"
+        :key="item.index"
+        type="button"
+        class="gc-connection-btn"
+        :aria-label="item.message.connection"
+        @click="selectIndex(item.index)"
+      >
+        <img :src="connectionImage(item.message.connection)" alt="" />
+      </button>
+    </div>
+
+    <!-- Button / Label / Skill / Cost / Ability / Mixed Target / Fallback choices -->
+    <div v-if="buttonChoices.length > 0" class="gc-option-list">
+      <template v-for="item in buttonChoices" :key="item.index">
+        <!-- LABEL -->
+        <button
+          v-if="item.message.tag === MessageType.LABEL"
+          type="button"
+          class="gc-option-btn"
+          :class="skillLabelClass(item.message.label)"
+          @click="selectIndex(item.index)"
+        >
+          <span v-if="item.message.label === 'Choose {skull}'">
+            {{ t('gameUi.choose') }} <i class="iconSkull" />
+          </span>
+          <span v-else-if="item.message.label === 'Choose {cultist}'">
+            {{ t('gameUi.choose') }} <i class="iconCultist" />
+          </span>
+          <span v-else-if="item.message.label === 'Choose {tablet}'">
+            {{ t('gameUi.choose') }} <i class="iconTablet" />
+          </span>
+          <span v-else-if="item.message.label === 'Choose {elderThing}'">
+            {{ t('gameUi.choose') }} <i class="iconElderThing" />
+          </span>
+          <span v-else v-html="formatRichLabel(item.message.label)" />
+        </button>
+
+        <!-- TOOLTIP_LABEL -->
+        <button
+          v-else-if="item.message.tag === MessageType.TOOLTIP_LABEL"
+          type="button"
+          class="gc-option-btn"
+          :class="skillLabelClass(item.message.label)"
+          v-tooltip="item.message.tooltip"
+          @click="selectIndex(item.index)"
+        >
+          <span v-html="formatRichLabel(item.message.label)" />
+        </button>
+
+        <!-- COST_LABEL -->
+        <button
+          v-else-if="item.message.tag === MessageType.COST_LABEL"
+          type="button"
+          class="gc-option-btn"
+          :class="skillCostClass(item.message.cost)"
+          @click="selectIndex(item.index)"
+        >
+          <span v-html="formatRichLabel(formatCost(item.message.cost, t))" />
+        </button>
+
+        <!-- INVALID_LABEL -->
+        <button
+          v-else-if="item.message.tag === MessageType.INVALID_LABEL"
+          type="button"
+          class="gc-option-btn gc-option-btn--invalid"
+          :class="skillLabelClass(item.message.label)"
+          disabled
+        >
+          <span v-html="formatRichLabel(item.message.label)" />
+        </button>
+
+        <!-- SKILL_LABEL -->
+        <button
+          v-else-if="item.message.tag === MessageType.SKILL_LABEL"
+          type="button"
+          class="gc-option-btn gc-option-btn--skill"
+          @click="selectIndex(item.index)"
+        >
+          <i :class="`icon${item.message.skillType}`" />
+          <span>{{ t('gameUi.use') }} {{ t(`log.icon.${item.message.skillType.replace(/^Skill/, '').toLowerCase()}`) }}</span>
+        </button>
+
+        <!-- SKILL_LABEL_WITH_LABEL -->
+        <button
+          v-else-if="item.message.tag === MessageType.SKILL_LABEL_WITH_LABEL"
+          type="button"
+          class="gc-option-btn gc-option-btn--skill"
+          @click="selectIndex(item.index)"
+        >
+          <i :class="`icon${item.message.skillType}`" />
+          <span v-html="formatRichLabel(item.message.label)" />
+        </button>
+
+        <!-- ABILITY_LABEL -->
+        <div
+          v-else-if="item.message.tag === MessageType.ABILITY_LABEL"
+          class="gc-ability-row"
+          @mouseenter="highlight.setHoverIds(item.highlightIds)"
+          @mouseleave="highlight.clearHover()"
+        >
+          <AbilityButton
+            :ability="item.message"
+            :game="game"
+            @click="selectIndex(item.index)"
           />
         </div>
 
-        <div class="gc-parchment">
-          <header class="gc-header">
-            <div class="gc-header__left">
-              <h2 class="gc-title">{{ modalTitle }}</h2>
-              <span v-if="selectionAmount" class="gc-count-badge">
-                {{ t('hud.genericChoice.selectCount', { count: selectionAmount }) }}
-              </span>
-            </div>
-            <button
-              type="button"
-              class="gc-min-btn"
-              :title="t('hud.genericChoice.minimize')"
-              @click="minimized = true"
-            >
-              —
-            </button>
-          </header>
-
-          <p v-if="modalBodyHtml" class="gc-prompt-body" v-html="modalBodyHtml" />
-          <p v-if="readOnly" class="gc-waiting">{{ t('hud.advanceSpotlight.waitingFor', { name: leadName }) }}</p>
-
-          <!-- Non-interactive Info blocks -->
-          <div v-if="infoChoices.length > 0" class="gc-info-list">
-            <div
-              v-for="item in infoChoices"
-              :key="item.index"
-              class="gc-info-block"
-            >
-              <template v-if="item.message.tag === MessageType.INFO">
-                <FormattedEntry
-                  v-for="(entry, entryIdx) in item.message.flavor.body"
-                  :key="entryIdx"
-                  :entry="entry"
-                />
-              </template>
-            </div>
-          </div>
-
-          <!-- Compact CardLabel grid (<= 10 non-flippable cards) -->
-          <div v-if="cardChoices.length > 0" class="gc-card-grid">
-            <HybridCard
-              v-for="item in cardChoices"
-              :key="item.index"
-              :code="item.message.cardCode"
-              :name="cardChoiceName(item.message.cardCode)"
-              @click="selectIndex(item.index)"
-            />
-          </div>
-
-          <!-- Investigator PortraitLabel grid -->
-          <div v-if="portraitChoices.length > 0" class="gc-portrait-grid">
-            <button
-              v-for="item in portraitChoices"
-              :key="item.index"
-              type="button"
-              class="gc-portrait-tile"
-              @mouseenter="highlight.setHoverIds(item.highlightIds)"
-              @mouseleave="highlight.clearHover()"
-              @click="selectIndex(item.index)"
-            >
-              <img
-                :src="portraitSrc(item.message.investigatorId)"
-                alt=""
-                class="gc-portrait-tile__img"
-                draggable="false"
-              />
-              <span class="gc-portrait-tile__name">{{ portraitName(item.message.investigatorId) }}</span>
-            </button>
-          </div>
-
-          <!-- ChaosTokenLabel grid -->
-          <div v-if="chaosTokenChoices.length > 0" class="gc-token-grid">
-            <button
-              v-for="item in chaosTokenChoices"
-              :key="item.index"
-              type="button"
-              class="gc-token-btn"
-              @click="selectIndex(item.index)"
-            >
-              <img
-                :src="chaosTokenImage(item.message.face)"
-                :alt="item.message.face"
-                class="gc-token-btn__img"
-                draggable="false"
-              />
-            </button>
-          </div>
-
-          <!-- TarotLabel grid -->
-          <div v-if="tarotChoices.length > 0" class="gc-card-grid">
-            <button
-              v-for="item in tarotChoices"
-              :key="item.index"
-              type="button"
-              class="gc-card-tile"
-              @click="selectIndex(item.index)"
-            >
-              <img
-                :src="imgsrc(`tarot/${tarotCardImage(item.message.tarotCard)}`)"
-                alt=""
-                class="gc-card-tile__img"
-                :class="item.message.tarotCard.facing"
-                draggable="false"
-              />
-              <span class="gc-card-tile__name">{{ item.message.tarotCard.arcana }}</span>
-            </button>
-          </div>
-
-          <!-- ConnectionLabel row -->
-          <div v-if="connectionChoices.length > 0" class="gc-connection-row">
-            <button
-              v-for="item in connectionChoices"
-              :key="item.index"
-              type="button"
-              class="gc-connection-btn"
-              :aria-label="item.message.connection"
-              @click="selectIndex(item.index)"
-            >
-              <img :src="connectionImage(item.message.connection)" alt="" />
-            </button>
-          </div>
-
-          <!-- Button / Label / Skill / Cost / Ability / Mixed Target / Fallback choices -->
-          <div v-if="buttonChoices.length > 0" class="gc-option-list">
-            <template v-for="item in buttonChoices" :key="item.index">
-              <!-- LABEL -->
-              <button
-                v-if="item.message.tag === MessageType.LABEL"
-                type="button"
-                class="gc-option-btn"
-                :class="skillLabelClass(item.message.label)"
-                @click="selectIndex(item.index)"
-              >
-                <span v-if="item.message.label === 'Choose {skull}'">
-                  {{ t('gameUi.choose') }} <i class="iconSkull" />
-                </span>
-                <span v-else-if="item.message.label === 'Choose {cultist}'">
-                  {{ t('gameUi.choose') }} <i class="iconCultist" />
-                </span>
-                <span v-else-if="item.message.label === 'Choose {tablet}'">
-                  {{ t('gameUi.choose') }} <i class="iconTablet" />
-                </span>
-                <span v-else-if="item.message.label === 'Choose {elderThing}'">
-                  {{ t('gameUi.choose') }} <i class="iconElderThing" />
-                </span>
-                <span v-else v-html="formatRichLabel(item.message.label)" />
-              </button>
-
-              <!-- TOOLTIP_LABEL -->
-              <button
-                v-else-if="item.message.tag === MessageType.TOOLTIP_LABEL"
-                type="button"
-                class="gc-option-btn"
-                :class="skillLabelClass(item.message.label)"
-                v-tooltip="item.message.tooltip"
-                @click="selectIndex(item.index)"
-              >
-                <span v-html="formatRichLabel(item.message.label)" />
-              </button>
-
-              <!-- COST_LABEL -->
-              <button
-                v-else-if="item.message.tag === MessageType.COST_LABEL"
-                type="button"
-                class="gc-option-btn"
-                :class="skillCostClass(item.message.cost)"
-                @click="selectIndex(item.index)"
-              >
-                <span v-html="formatRichLabel(formatCost(item.message.cost, t))" />
-              </button>
-
-              <!-- INVALID_LABEL -->
-              <button
-                v-else-if="item.message.tag === MessageType.INVALID_LABEL"
-                type="button"
-                class="gc-option-btn gc-option-btn--invalid"
-                :class="skillLabelClass(item.message.label)"
-                disabled
-              >
-                <span v-html="formatRichLabel(item.message.label)" />
-              </button>
-
-              <!-- SKILL_LABEL -->
-              <button
-                v-else-if="item.message.tag === MessageType.SKILL_LABEL"
-                type="button"
-                class="gc-option-btn gc-option-btn--skill"
-                @click="selectIndex(item.index)"
-              >
-                <i :class="`icon${item.message.skillType}`" />
-                <span>{{ t('gameUi.use') }} {{ t(`log.icon.${item.message.skillType.replace(/^Skill/, '').toLowerCase()}`) }}</span>
-              </button>
-
-              <!-- SKILL_LABEL_WITH_LABEL -->
-              <button
-                v-else-if="item.message.tag === MessageType.SKILL_LABEL_WITH_LABEL"
-                type="button"
-                class="gc-option-btn gc-option-btn--skill"
-                @click="selectIndex(item.index)"
-              >
-                <i :class="`icon${item.message.skillType}`" />
-                <span v-html="formatRichLabel(item.message.label)" />
-              </button>
-
-              <!-- ABILITY_LABEL -->
-              <div
-                v-else-if="item.message.tag === MessageType.ABILITY_LABEL"
-                class="gc-ability-row"
-                @mouseenter="highlight.setHoverIds(item.highlightIds)"
-                @mouseleave="highlight.clearHover()"
-              >
-                <AbilityButton
-                  :ability="item.message"
-                  :game="game"
-                  @click="selectIndex(item.index)"
-                />
-              </div>
-
-              <!-- Mixed TargetLabel / Fallback choice -->
-              <button
-                v-else
-                type="button"
-                class="gc-option-btn gc-option-btn--entity"
-                :class="{ 'gc-option-btn--fallback': item.isFallback }"
-                :data-image-id="entityOverlayId(item)"
-                data-card-overlay-above="true"
-                @mouseenter="highlight.setHoverIds(item.highlightIds)"
-                @mouseleave="highlight.clearHover()"
-                @click="selectIndex(item.index)"
-              >
-                <img
-                  v-if="entityThumb(item)"
-                  :src="entityThumb(item)!"
-                  alt=""
-                  class="gc-option-thumb"
-                  draggable="false"
-                />
-                <span class="gc-option-text">{{ formatChoiceTitle(item, game, dbCards, t) }}</span>
-                <span v-if="item.isFallback" class="gc-fallback-tag">
-                  {{ t('hud.genericChoice.fallbackBadge') }}
-                </span>
-              </button>
-            </template>
-          </div>
-
-          <!-- Footer: Done buttons (div instead of global fixed footer element) -->
-          <div v-if="doneChoices.length > 0" class="gc-footer">
-            <button
-              v-for="item in doneChoices"
-              :key="item.index"
-              type="button"
-              class="gc-done-btn"
-              @click="selectIndex(item.index)"
-            >
-              <span
-                v-if="item.message.tag === MessageType.DONE"
-                v-html="formatRichLabel(item.message.label)"
-              />
-            </button>
-          </div>
-        </div>
-      </div>
+        <!-- Mixed TargetLabel / Fallback choice -->
+        <button
+          v-else
+          type="button"
+          class="gc-option-btn gc-option-btn--entity"
+          :class="{ 'gc-option-btn--fallback': item.isFallback }"
+          :data-image-id="entityOverlayId(item)"
+          data-card-overlay-above="true"
+          @mouseenter="highlight.setHoverIds(item.highlightIds)"
+          @mouseleave="highlight.clearHover()"
+          @click="selectIndex(item.index)"
+        >
+          <img
+            v-if="entityThumb(item)"
+            :src="entityThumb(item)!"
+            alt=""
+            class="gc-option-thumb"
+            draggable="false"
+          />
+          <span class="gc-option-text">{{ formatChoiceTitle(item, game, dbCards, t) }}</span>
+          <span v-if="item.isFallback" class="gc-fallback-tag">
+            {{ t('hud.genericChoice.fallbackBadge') }}
+          </span>
+        </button>
+      </template>
     </div>
-  </Teleport>
+
+    <template v-if="doneChoices.length > 0" #actions>
+      <div class="gc-footer">
+        <button
+          v-for="item in doneChoices"
+          :key="item.index"
+          type="button"
+          class="fs-primary"
+          @click="selectIndex(item.index)"
+        >
+          <span
+            v-if="item.message.tag === MessageType.DONE"
+            v-html="formatRichLabel(item.message.label)"
+          />
+        </button>
+      </div>
+    </template>
+  </FocusStage>
 </template>
 
 <style scoped>
@@ -588,7 +552,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   margin: 0;
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px dashed rgba(243, 217, 153, 0.55);
+  border: 1px dashed color-mix(in oklch, var(--usable) 55%, transparent);
   font-size: 0.85rem;
   text-align: center;
 }
@@ -610,119 +574,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   border-style: dashed !important;
   box-shadow: none !important;
 }
-.gc-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 930;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(6, 9, 14, 0.62);
-  backdrop-filter: blur(2px);
-}
-
-.gc-stage {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  max-width: min(920px, 94vw);
-  max-height: 86vh;
-}
-
-.gc-card-pane {
-  flex-shrink: 0;
-  width: 224px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 2px solid var(--gothic-brass-strong);
-  box-shadow: var(--gothic-frame-shadow);
-  background: var(--gothic-obsidian-bottom);
-}
 
 .gc-card-pane__img {
-  width: 100%;
-  height: auto;
   display: block;
-}
-
-.gc-parchment {
-  min-width: min(460px, 88vw);
-  max-width: 640px;
-  max-height: 86vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px 22px;
+  width: 224px;
+  height: auto;
   border-radius: 10px;
-  background: linear-gradient(
-    180deg,
-    var(--gothic-obsidian-top),
-    var(--gothic-obsidian-bottom)
-  );
-  border: 2px solid var(--gothic-brass-strong);
-  box-shadow: var(--gothic-frame-shadow);
-  color: #f4ebd6;
 }
 
-.gc-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1.5px solid var(--gothic-brass-subtle);
-}
-
-.gc-header__left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.gc-title {
-  margin: 0;
-  font-family: var(--gothic-serif);
-  font-size: 1.16rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--gothic-gold-bright);
-}
-
-.gc-count-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  background: rgba(243, 217, 153, 0.2);
-  border: 1px solid rgba(243, 217, 153, 0.55);
-  color: #ffefb8;
-  flex-shrink: 0;
-}
-
-.gc-min-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid rgba(196, 169, 118, 0.4);
-  background: rgba(255, 255, 255, 0.06);
-  color: #e8dec8;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.gc-min-btn:hover {
-  background: rgba(243, 217, 153, 0.16);
+@media (max-width: 760px) {
+  .gc-card-pane__img { width: 140px; }
 }
 
 .gc-prompt-body {
   margin: 0;
   font-size: 0.92rem;
   line-height: 1.5;
-  color: #e9dfc8;
 }
 
 .gc-info-list {
@@ -762,8 +629,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 .gc-card-tile:hover {
   transform: translateY(-2px);
-  border-color: #f3d999;
-  box-shadow: 0 4px 14px rgba(243, 217, 153, 0.25);
+  border-color: var(--usable);
+  box-shadow: 0 4px 14px color-mix(in oklch, var(--usable) 25%, transparent);
 }
 
 .gc-card-tile__img {
@@ -797,7 +664,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 }
 
 .gc-portrait-tile:hover {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: rgba(48, 42, 28, 0.92);
 }
 
@@ -882,7 +749,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 }
 
 .gc-option-btn:hover:not(:disabled) {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: linear-gradient(180deg, rgba(64, 54, 34, 0.95), rgba(44, 37, 24, 0.96));
   color: #fff6d6;
 }
@@ -939,36 +806,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 .gc-footer {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(196, 169, 118, 0.24);
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.gc-done-btn {
-  padding: 9px 18px;
-  border-radius: 7px;
-  border: 1px solid rgba(243, 217, 153, 0.72);
-  background: linear-gradient(180deg, rgba(94, 72, 32, 0.96), rgba(66, 50, 22, 0.96));
-  color: #fff5cf;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.gc-done-btn:hover {
-  border-color: #ffe699;
-  filter: brightness(1.08);
-}
-
-@media (max-width: 760px) {
-  .gc-stage {
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .gc-card-pane {
-    width: 140px;
-  }
-}
 </style>

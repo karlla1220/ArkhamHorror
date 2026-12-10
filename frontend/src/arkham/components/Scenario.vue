@@ -5198,11 +5198,11 @@ tokens.json), so nothing here may repaint them. */
   box-shadow: inset 0 0 0 100vmax rgba(6, 10, 16, 0.6);
 }
 
-.scenario--focus :deep(.location-cards .card-frame-inner:not(.highlighted)),
-.scenario--focus-fight :deep(.location-cards .enemy--outer:not(:has(.source-highlight))),
+.scenario--focus :deep(.location-cards .card-frame-inner:not(.focus-target)),
+.scenario--focus-fight :deep(.location-cards .enemy--outer:not(.focus-target)),
 .scenario--focus-move :deep(.location-cards .enemy--outer),
 .scenario--focus-move :deep(.location-cards .investigator-mini-mover:not(.investigator-mini-mover--moving)),
-.scenario--focus-fight :deep(.location-cards .engaged-enemy-thumb:not(.engaged-enemy-thumb--highlighted)),
+.scenario--focus-fight :deep(.location-cards .engaged-enemy-thumb:not(.focus-target)),
 .scenario--focus-move :deep(.location-cards .engaged-enemy-thumb) {
   filter: brightness(0.4) saturate(0.6);
 }
@@ -5238,6 +5238,6 @@ tokens.json), so nothing here may repaint them. */
   inset: 0;
   z-index: 945;
   pointer-events: none;
-  border: 2.5px solid var(--gothic-gold-bright, #f3d999);
+  border: 2.5px solid var(--gothic-gold-bright);
 }
 </style>

@@ -104,6 +104,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
         'engaged-enemy-thumb--engageable': canEngage(enemy),
         'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id),
+        'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"
       :data-image-id="pickerOpen ? undefined : cardArt(enemy.cardCode)"
@@ -180,15 +181,14 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 
 .engaged-enemy-thumb--actionable {
   cursor: pointer;
-  border-color: #f3c868;
-  box-shadow: 0 0 9px rgba(243, 200, 104, 0.78);
+  border-color: var(--usable);
+  box-shadow: var(--usable-glow);
 }
 
-.engaged-enemy-thumb--actionable:hover,
+/* On the board: glow, no lift. Hovering the thumb itself sets the hover ids too. */
 .engaged-enemy-thumb--highlighted {
-  transform: scale(1.16);
-  border-color: #fff0b8;
-  box-shadow: 0 0 14px rgba(255, 224, 130, 0.95);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow);
   z-index: 6;
 }
 

@@ -1723,8 +1723,8 @@ onBeforeUnmount(() => {
 }
 
 .hud-act--on {
-  color: #f3d999;
-  text-shadow: 0 0 8px rgba(243, 217, 153, 0.55);
+  color: var(--usable);
+  text-shadow: 0 0 8px color-mix(in oklch, var(--usable) 55%, transparent);
 }
 
 .hud-act--blocked {
@@ -1824,8 +1824,8 @@ button.hud-act--extra.hud-act--on {
 
 .hud-foot__item--clickable {
   cursor: pointer;
-  border-color: #f3d999;
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.45);
+  border-color: var(--usable);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 45%, transparent);
 }
 
 .hud-foot__item img {
@@ -1874,9 +1874,9 @@ button.hud-act--extra.hud-act--on {
 }
 
 .hud-badge--lead {
-  background: rgba(243, 217, 153, 0.22);
+  background: color-mix(in oklch, var(--usable) 22%, transparent);
   color: #f6dc9c;
-  border: 1px solid rgba(243, 217, 153, 0.45);
+  border: 1px solid color-mix(in oklch, var(--usable) 45%, transparent);
 }
 
 .hud-badge--done {
@@ -1990,7 +1990,7 @@ button.hud-act--extra.hud-act--on {
 }
 
 .hud-empty-chip__count {
-  color: rgba(243, 217, 153, 0.85);
+  color: color-mix(in oklch, var(--usable) 85%, transparent);
   font-weight: 700;
 }
 
@@ -2021,7 +2021,7 @@ button.hud-act--extra.hud-act--on {
 }
 
 .hud-pile-btn:hover:not(:disabled) {
-  border-color: rgba(243, 217, 153, 0.65);
+  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
   background: rgba(34, 42, 58, 0.9);
 }
 
@@ -2031,7 +2031,7 @@ button.hud-act--extra.hud-act--on {
 }
 
 .hud-pile-btn--open {
-  border-color: #f3d999;
+  border-color: var(--usable);
   background: rgba(62, 52, 26, 0.88);
   color: #fff3d1;
 }
@@ -2099,8 +2099,8 @@ button.hud-act--extra.hud-act--on {
 
 .hud-tarot-btn--actionable {
   cursor: pointer;
-  border-color: #f3d999;
-  box-shadow: 0 0 8px rgba(243, 217, 153, 0.4);
+  border-color: var(--usable);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 40%, transparent);
 }
 
 .hud-tarot-btn--reversed .hud-tarot-btn__img {
@@ -2117,7 +2117,7 @@ button.hud-act--extra.hud-act--on {
   border-radius: 4px;
   border: 1px solid rgba(196, 169, 118, 0.42);
   background: rgba(24, 30, 42, 0.85);
-  color: #f3d999;
+  color: var(--usable);
   font-size: 0.6rem;
   font-weight: 700;
   cursor: pointer;
@@ -2143,6 +2143,6 @@ button.hud-act--extra.hud-act--on {
 }
 
 .hud-debug-slot-btn:hover {
-  border-color: #f3d999;
+  border-color: var(--usable);
 }
 </style>
