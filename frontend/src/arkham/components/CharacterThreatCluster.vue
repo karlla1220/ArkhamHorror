@@ -6,12 +6,11 @@ import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useGameChoicesSource } from '@/arkham/composables/useGameChoices'
 import { enemyTarget } from '@/arkham/debugCardDrop'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import type { Enemy } from '@/arkham/types/Enemy'
-import type { Game } from '@/arkham/types/Game'
+import { isEnemyAttacking, type Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -41,15 +40,6 @@ const engagedEnemies = computed<Enemy[]>(() => {
       !isCthulhuBoardEnemy(enemy.cardCode),
   )
 })
-
-// Attacking: named in enemyAttackTargets while the attack resolves, then the
-// source of the damage-assignment question that follows it.
-const questionSource = useGameChoicesSource(() => props.game, () => props.playerId)
-function isAttacking(enemy: Enemy): boolean {
-  const source = questionSource.value
-  return (props.game.enemyAttackTargets ?? []).some((e) => e.enemy === enemy.id) ||
-    (source?.tag === 'EnemyAttackSource' && source.contents === enemy.id)
-}
 
 function enemyActions(enemy: Enemy) {
   return choicesForEnemy(enemy.id)
@@ -114,7 +104,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
         'engaged-enemy-thumb--engageable': canEngage(enemy),
         'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id),
-        'engaged-enemy-thumb--attacking': isAttacking(enemy),
+        'engaged-enemy-thumb--attacking': isEnemyAttacking(game, enemy.id),
         'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"
