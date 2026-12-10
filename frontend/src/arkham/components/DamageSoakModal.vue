@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import FocusStage from '@/arkham/components/FocusStage.vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -35,17 +35,12 @@ const { hub } = useActionHub(
 )
 const highlight = useBoardHighlight()
 
-const minimized = ref(false)
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const damageSummary = computed(() => hub.value.damageAssignment)
 const visible = computed(
   () => !uiLock.value && hub.value.activeFocusSurface === 'damageAssignment' && damageSummary.value !== null,
 )
-
-watch(visible, (next) => {
-  if (!next) minimized.value = false
-})
 
 interface SoakRecipient {
   key: string
@@ -187,196 +182,116 @@ function pick(index: number) {
 </script>
 
 <template>
-  <Teleport to="body">
-    <MinimizedPill
-      v-if="visible && minimized"
-      :title="modalHeading"
-      :expand-label="t('hud.damage.expand')"
-      tone="danger"
-      :z-index="965"
-      @expand="minimized = false"
-    />
+  <FocusStage
+    v-if="visible && damageSummary"
+    class="damage-soak-backdrop"
+    variant="modal"
+    tone="danger"
+    :z="960"
+    :label="modalHeading"
+    :title="modalHeading"
+    :question="game.question?.[playerId]"
+  >
+    <template v-if="sourceThumb" #card>
+      <img
+        :src="sourceThumb"
+        :data-image-id="sourceOverlay"
+        data-card-overlay-above="true"
+        alt=""
+        class="soak-source-card"
+      />
+    </template>
+    <template #heading>
+      <div class="soak-totals">
+        <span v-if="damageSummary.damage > 0" class="soak-pill soak-pill--damage">
+          <img :src="imgsrc('damage.png')" alt="" class="soak-pill__icon" />
+          {{ t('hud.damage.remainingDamage', { count: damageSummary.damage }) }}
+        </span>
+        <span v-if="damageSummary.horror > 0" class="soak-pill soak-pill--horror">
+          <img :src="imgsrc('horror.png')" alt="" class="soak-pill__icon" />
+          {{ t('hud.damage.remainingHorror', { count: damageSummary.horror }) }}
+        </span>
+      </div>
+    </template>
 
-    <div v-else-if="visible && damageSummary" class="damage-soak-backdrop">
-    <div class="damage-soak-modal" data-game-actionable="true">
-      <header class="soak-header">
-        <div class="soak-header-main">
-          <img
-            v-if="sourceThumb"
-            :src="sourceThumb"
-            :data-image-id="sourceOverlay"
-            data-card-overlay-above="true"
-            alt=""
-            class="soak-source-thumb"
-          />
-          <div class="soak-header-text">
-            <h2 class="soak-title">{{ modalHeading }}</h2>
-            <div class="soak-totals">
-              <span v-if="damageSummary.damage > 0" class="soak-pill soak-pill--damage">
-                <img :src="imgsrc('damage.png')" alt="" class="soak-pill__icon" />
-                {{ t('hud.damage.remainingDamage', { count: damageSummary.damage }) }}
-              </span>
-              <span v-if="damageSummary.horror > 0" class="soak-pill soak-pill--horror">
-                <img :src="imgsrc('horror.png')" alt="" class="soak-pill__icon" />
-                {{ t('hud.damage.remainingHorror', { count: damageSummary.horror }) }}
-              </span>
-            </div>
-          </div>
+    <p class="soak-hint">
+      {{ t('hud.damage.hint') }}
+    </p>
+
+    <div class="soak-recipients">
+      <div
+        v-for="rec in recipients"
+        :key="rec.key"
+        class="recipient-card"
+        :class="`recipient-card--${rec.kind}`"
+        @mouseenter="highlight.setHoverIds([rec.entityId])"
+        @mouseleave="highlight.clearHover()"
+      >
+        <div class="recipient-card__role">
+          {{ rec.kind === 'investigator' ? t('hud.damage.kindInvestigator') : t('hud.damage.kindAsset') }}
         </div>
-        <button
-          type="button"
-          class="soak-minimize-btn"
-          :title="t('hud.damage.minimize')"
-          @click="minimized = true"
-        >
-          —
-        </button>
-      </header>
+        <img
+          v-if="rec.image"
+          :src="rec.image"
+          :data-image-id="rec.overlayId"
+          data-card-overlay-above="true"
+          alt=""
+          class="recipient-card__img"
+          draggable="false"
+        />
+        <div class="recipient-card__name">{{ rec.name }}</div>
 
-      <p class="soak-hint">
-        {{ t('hud.damage.hint') }}
-      </p>
+        <div class="recipient-card__meters">
+          <span v-if="rec.maxHealth !== null" class="meter meter--health">
+            <img :src="imgsrc('damage.png')" alt="" />
+            {{ rec.currentDamage }} / {{ rec.maxHealth }}
+          </span>
+          <span v-if="rec.maxSanity !== null" class="meter meter--sanity">
+            <img :src="imgsrc('horror.png')" alt="" />
+            {{ rec.currentHorror }} / {{ rec.maxSanity }}
+          </span>
+        </div>
 
-      <div class="soak-recipients">
-        <div
-          v-for="rec in recipients"
-          :key="rec.key"
-          class="recipient-card"
-          :class="`recipient-card--${rec.kind}`"
-          @mouseenter="highlight.setHoverIds([rec.entityId])"
-          @mouseleave="highlight.clearHover()"
-        >
-          <div class="recipient-card__role">
-            {{ rec.kind === 'investigator' ? t('hud.damage.kindInvestigator') : t('hud.damage.kindAsset') }}
-          </div>
-          <img
-            v-if="rec.image"
-            :src="rec.image"
-            :data-image-id="rec.overlayId"
-            data-card-overlay-above="true"
-            alt=""
-            class="recipient-card__img"
-            draggable="false"
-          />
-          <div class="recipient-card__name">{{ rec.name }}</div>
-
-          <div class="recipient-card__meters">
-            <span v-if="rec.maxHealth !== null" class="meter meter--health">
-              <img :src="imgsrc('damage.png')" alt="" />
-              {{ rec.currentDamage }} / {{ rec.maxHealth }}
-            </span>
-            <span v-if="rec.maxSanity !== null" class="meter meter--sanity">
-              <img :src="imgsrc('horror.png')" alt="" />
-              {{ rec.currentHorror }} / {{ rec.maxSanity }}
-            </span>
-          </div>
-
-          <div class="recipient-card__actions">
-            <button
-              v-if="rec.damageChoiceIndex !== null"
-              type="button"
-              class="assign-btn assign-btn--damage"
-              @click="pick(rec.damageChoiceIndex)"
-            >
-              + {{ t('hud.damage.addDamage') }}
-            </button>
-            <button
-              v-if="rec.horrorChoiceIndex !== null"
-              type="button"
-              class="assign-btn assign-btn--horror"
-              @click="pick(rec.horrorChoiceIndex)"
-            >
-              + {{ t('hud.damage.addHorror') }}
-            </button>
-            <button
-              v-if="rec.horrorAllChoiceIndex !== null"
-              type="button"
-              class="assign-btn assign-btn--horror"
-              @click="pick(rec.horrorAllChoiceIndex)"
-            >
-              {{ t('resourcesAria.assignAllHorror') }}
-            </button>
-          </div>
+        <div class="recipient-card__actions">
+          <button
+            v-if="rec.damageChoiceIndex !== null"
+            type="button"
+            class="assign-btn assign-btn--damage"
+            @click="pick(rec.damageChoiceIndex)"
+          >
+            + {{ t('hud.damage.addDamage') }}
+          </button>
+          <button
+            v-if="rec.horrorChoiceIndex !== null"
+            type="button"
+            class="assign-btn assign-btn--horror"
+            @click="pick(rec.horrorChoiceIndex)"
+          >
+            + {{ t('hud.damage.addHorror') }}
+          </button>
+          <button
+            v-if="rec.horrorAllChoiceIndex !== null"
+            type="button"
+            class="assign-btn assign-btn--horror"
+            @click="pick(rec.horrorAllChoiceIndex)"
+          >
+            {{ t('resourcesAria.assignAllHorror') }}
+          </button>
         </div>
       </div>
+    </div>
 
-      <div v-if="doneChoice" class="soak-footer">
-        <button type="button" class="confirm-btn" @click="pick(doneChoice.index)">
+    <template v-if="doneChoice" #actions>
+      <div class="soak-footer">
+        <button type="button" class="fs-primary" @click="pick(doneChoice.index)">
           {{ formatChoiceTitle(doneChoice, game, dbCards, t) }}
         </button>
       </div>
-    </div>
-  </div>
-  </Teleport>
+    </template>
+  </FocusStage>
 </template>
 
 <style scoped>
-.damage-soak-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 960;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 58px 24px 80px;
-}
-
-.damage-soak-modal {
-  pointer-events: auto;
-  max-width: 760px;
-  width: 100%;
-  max-height: 80vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px 22px;
-  border-radius: 10px;
-  border: 2px solid var(--gothic-brass-strong);
-  background: radial-gradient(circle at 50% 18%, rgba(86, 20, 24, 0.96), rgba(16, 10, 15, 0.98));
-  color: #f8eedc;
-  box-shadow: var(--gothic-frame-shadow);
-}
-
-.soak-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(214, 178, 112, 0.35);
-}
-
-.soak-header-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.soak-source-thumb {
-  width: 44px;
-  height: 58px;
-  object-fit: cover;
-  border-radius: 5px;
-  border: 1px solid rgba(235, 110, 96, 0.7);
-}
-
-.soak-header-text {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.soak-title {
-  margin: 0;
-  font-family: var(--gothic-serif);
-  font-size: 1.18rem;
-  font-weight: 800;
-  color: var(--gothic-gold-bright);
-}
-
 .soak-totals {
   display: flex;
   gap: 8px;
@@ -399,33 +314,21 @@ function pick(index: number) {
 }
 
 .soak-pill--damage {
-  background: rgba(188, 42, 42, 0.45);
-  border: 1px solid rgba(242, 112, 112, 0.75);
-  color: #ffe3e0;
+  background: linear-gradient(180deg, #b52f2f, #7d1b1b);
+  color: #fff6f4;
 }
 
 .soak-pill--horror {
-  background: rgba(46, 84, 158, 0.45);
-  border: 1px solid rgba(126, 172, 245, 0.75);
-  color: #e3efff;
-}
-
-.soak-minimize-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(214, 178, 112, 0.5);
-  background: rgba(24, 18, 20, 0.75);
-  color: #f3e6c8;
-  font-weight: 800;
-  cursor: pointer;
+  background: linear-gradient(180deg, #2d5aa8, #1c3a70);
+  color: #f2f7ff;
 }
 
 .soak-hint {
   margin: 0;
   text-align: center;
+  padding: 0 16px;
   font-size: 0.82rem;
-  color: rgba(246, 234, 212, 0.85);
+  color: var(--gothic-parchment-muted);
 }
 
 .soak-recipients {
@@ -433,6 +336,7 @@ function pick(index: number) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+  padding: 0 16px;
 }
 
 .recipient-card {
@@ -440,8 +344,7 @@ function pick(index: number) {
   padding: 10px;
   border-radius: 8px;
   border: 1px solid rgba(214, 178, 112, 0.65);
-  background: linear-gradient(160deg, #efe7d4 0%, #ddd1b6 100%);
-  color: #1e1811;
+  background: rgba(255, 251, 240, 0.72);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -534,26 +437,11 @@ function pick(index: number) {
   color: #f2f7ff;
 }
 
-.soak-footer {
-  display: flex;
-  justify-content: center;
-  padding-top: 6px;
-  border-top: 1px solid rgba(214, 178, 112, 0.25);
+.soak-source-card {
+  width: 170px;
+  height: auto;
+  border-radius: 10px;
+  border: 2px solid var(--gothic-brass-strong);
 }
 
-.confirm-btn {
-  padding: 9px 28px;
-  border-radius: 6px;
-  border: 1px solid rgba(243, 217, 153, 0.85);
-  background: linear-gradient(180deg, #3a4658, #222a36);
-  color: #fff3d6;
-  font-size: 0.88rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.confirm-btn:hover {
-  border-color: #fff2cc;
-  background: linear-gradient(180deg, #4b5a70, #2c3747);
-}
 </style>
