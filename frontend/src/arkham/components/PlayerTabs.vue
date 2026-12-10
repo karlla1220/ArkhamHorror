@@ -682,12 +682,15 @@ ul.tabs__header > li {
   stroke-width: 2;
   stroke-dasharray: var(--len) calc(100 - var(--len));
   animation: tab-busy-run 2.4s linear infinite;
+  /* Each starts as far into the run as it is shorter than the longest, which lines the
+     front ends up. (An offset worked out in the keyframes is dropped: a unitless calc
+     is not a valid dash offset, and the light stood still.) */
+  animation-delay: calc((var(--len) - 40) * 0.024s);
 }
 .tab-busy rect:last-child { stroke-opacity: 1; stroke-linecap: round; }
-/* Starting each at its own length lines the front ends up. */
 @keyframes tab-busy-run {
-  from { stroke-dashoffset: var(--len); }
-  to { stroke-dashoffset: calc(var(--len) - 100); }
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tab-busy rect { animation: none; stroke-dasharray: none; display: none; }
