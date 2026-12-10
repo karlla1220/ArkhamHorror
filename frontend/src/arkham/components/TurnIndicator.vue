@@ -9,10 +9,10 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import { findAgendaActAdvance, type SeatQuestionSummary } from '@/arkham/interpreter'
+import type { SeatQuestionSummary } from '@/arkham/interpreter'
 import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { portraitImage } from '@/arkham/cardImages'
-import { agendaActChoice, sharedLeadChoice } from '@/arkham/leadChoice'
+import { sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -73,11 +73,7 @@ const mirror = computed(() => {
   const seat = waitingOn.value
   if (!seat || seat.windowKind === 'action' || seat.windowKind === 'skillTest') return []
   // Shown in full by the agenda/act spotlight or the lead's shared choice modal.
-  if (
-    findAgendaActAdvance(props.game, seat.playerId) ||
-    sharedLeadChoice(props.game, props.playerId) === seat.playerId ||
-    agendaActChoice(props.game, props.playerId)?.lead === seat.playerId
-  ) return []
+  if (hub.value.agendaAct?.resolver === seat.playerId || sharedLeadChoice(props.game, props.playerId) === seat.playerId) return []
   return seatMirrorRows(props.game, seat.playerId, t, dbCards)
 })
 

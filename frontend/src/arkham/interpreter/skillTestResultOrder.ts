@@ -278,16 +278,7 @@ function inferSubtitleFromMessages(
 function isSkillTestResultOrderMessage(msg: Message): boolean {
   if (msg.tag !== MessageType.LABEL && msg.tag !== MessageType.TOOLTIP_LABEL) return false
   const tags = collectMessageTags(msg.messages)
-  return tags.includes('SkillTestResultOptions') || tags.includes('SkillTestResultOptions_')
-}
-
-function looksLikeResultOptionLabel(label: string): boolean {
-  const trimmed = label.trim()
-  if (/^(Damage|Evade)\s+.+/.test(trimmed)) return true
-  if (trimmed.includes('discoverClueAt')) return true
-  if (/^\$name\b/.test(trimmed) && trimmed.includes('__name=')) return true
-  if (trimmed in TOKEN_NAME_TO_FACE) return true
-  return false
+  return tags.includes('SkillTestResultOptions')
 }
 
 function buildResultOrderItem(
@@ -421,17 +412,7 @@ export function findSkillTestResultOrder(
     (hub.envelope?.leafTag === QuestionType.CHOOSE_ONE_AT_A_TIME ||
       hub.envelope?.leafTag === QuestionType.CHOOSE_ONE_AT_A_TIME_WITH_AUTO) &&
     (st.step === 'ApplySkillTestResultsStep' || game.skillTestResults !== null)
-  const isImplicitResultOrderFallback =
-    st.step === 'ApplySkillTestResultsStep' &&
-    game.skillTestResults !== null &&
-    !hub.promptTitle &&
-    allChoices.some(
-      (c) =>
-        (c.message.tag === MessageType.LABEL || c.message.tag === MessageType.TOOLTIP_LABEL) &&
-        looksLikeResultOptionLabel(c.message.label),
-    )
-
-  if (!hasResultOptionsWireTag && !isChooseOneAtATimeInResults && !isImplicitResultOrderFallback) {
+  if (!hasResultOptionsWireTag && !isChooseOneAtATimeInResults) {
     return null
   }
 

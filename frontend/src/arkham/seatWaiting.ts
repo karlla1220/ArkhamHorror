@@ -1,4 +1,4 @@
-import { interpretGameChoices, type EntityRef, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { interpretGameChoices, pointsAtHidden, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { formatChoiceTitle, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
 import type { CardLookup } from '@/arkham/interpreter/choiceDisplay'
 import type { Game } from '@/arkham/types/Game'
@@ -31,14 +31,11 @@ export interface MirrorRow {
   ids: string[]
 }
 
-// A hand (a mulligan), a deck being searched: theirs to see, not the table's.
-const hiddenRef = (r: EntityRef | null) => r !== null && (r.inHand || (r.kind === 'card' && !r.inPlay))
-
 /** The seat's options, or [] when any of them points at something hidden. A skip or a
  *  done says nothing about what is being decided, so it is left out. */
 export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: CardLookup | null): MirrorRow[] {
   const choices = interpretGameChoices(game, playerId).allChoices
-  if (choices.some((c) => hiddenRef(c.sourceRef) || hiddenRef(c.targetRef))) return []
+  if (pointsAtHidden(choices)) return []
   return choices.filter((c) => !c.isSkipOrDone).map((c) => ({
     key: c.index,
     title: formatChoiceTitle(c, game, dbCards, t),

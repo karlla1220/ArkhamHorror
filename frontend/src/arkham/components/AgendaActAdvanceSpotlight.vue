@@ -2,9 +2,8 @@
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { findAgendaActAdvance, interpretGameChoices } from '@/arkham/interpreter'
+import { useActionHub } from '@/arkham/composables/useActionHub'
 import { formatChoiceTitle } from '@/arkham/interpreter/choiceDisplay'
-import { agendaActChoice } from '@/arkham/leadChoice'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -26,39 +25,19 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const minimized = ref(false)
 
-const solo = inject<Ref<boolean>>('solo', ref(false))
-const ownAdvance = computed(() => findAgendaActAdvance(props.game, props.playerId))
-// Only the lead is asked to resolve the flip; every other seat gets the same card
-// read-only (the question map holds all seats' questions), so the table reads it together.
-const resolvingPlayerId = computed(() => {
-  if (ownAdvance.value || solo.value) return null
-  return Object.keys(props.game.question ?? {}).find(
-    (pid) => pid !== props.playerId && findAgendaActAdvance(props.game, pid) !== null,
-  ) ?? null
-})
-// The choice the card's back side puts to the lead, read off the state at hand (see
-// agendaActChoice): same card, its options below.
-const backChoice = computed(() => agendaActChoice(props.game, props.playerId))
-const backChoices = computed(() => {
-  const c = backChoice.value
-  if (!c) return []
-  return interpretGameChoices(props.game, c.lead).allChoices.map((choice) => ({
+// Which card, whose to press, and its back side's choice: decided by the interpreter (hub.agendaAct).
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const spotlight = computed(() => hub.value.agendaAct)
+const advance = computed(() => spotlight.value?.card ?? null)
+const readOnly = computed(() => spotlight.value?.readOnly ?? true)
+const backChoices = computed(() =>
+  (spotlight.value?.choices ?? []).map((choice) => ({
     index: choice.index,
     title: formatChoiceTitle(choice, props.game, dbCards, t),
-  }))
-})
-const advance = computed(
-  () =>
-    ownAdvance.value ??
-    (resolvingPlayerId.value ? findAgendaActAdvance(props.game, resolvingPlayerId.value) : null) ??
-    backChoice.value?.card ??
-    null,
-)
-const readOnly = computed(() =>
-  backChoice.value ? backChoice.value.lead !== props.playerId : ownAdvance.value === null,
+  })),
 )
 const resolverName = computed(() => {
-  const resolver = backChoice.value?.lead ?? resolvingPlayerId.value
+  const resolver = spotlight.value?.resolver
   const inv = Object.values(props.game.investigators).find((i) => i.playerId === resolver)
   return inv?.name?.title ? localizedInvestigatorName(inv.name.title) : ''
 })

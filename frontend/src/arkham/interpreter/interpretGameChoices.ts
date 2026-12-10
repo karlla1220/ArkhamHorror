@@ -10,7 +10,9 @@ import { damageAssignmentTokens, type Game } from '@/arkham/types/Game'
 import { MessageType, type AbilityLabel, type Component, type TargetLabel } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
 import { proxyOriginId } from '@/arkham/types/Source'
+import { findAgendaActAdvance, findResolvingAgendaAct } from './agendaActAdvance'
 import {
+  collectMessageTags,
   extractWindowTags,
   findInvestigatorIdForPlayer,
   resolveEntityByTagAndId,
@@ -19,6 +21,7 @@ import {
   unwrapQuestion,
 } from './protocolEnvelope'
 import type {
+  AgendaActSpotlight,
   ActionCategory,
   ActionDockBuckets,
   ActionHubViewModel,
@@ -65,30 +68,24 @@ function emptyReactionStack(): ReactionStackBuckets {
   }
 }
 
-function unwrapAbilityType(type: AbilityType): {
-  leafType: AbilityType
-  isObjective: boolean
-  isDelayed: boolean
-} {
-  let current: AbilityType = type
-  let isObjective = false
-  let isDelayed = false
-  let guard = 0
-  while (guard < 6) {
-    guard++
-    if (current.tag === 'Objective') {
-      isObjective = true
-      current = current.abilityType
-      continue
-    }
-    if (current.tag === 'DelayedAbility') {
-      isDelayed = true
-      current = current.abilityType
-      continue
-    }
-    break
-  }
-  return { leafType: current, isObjective, isDelayed }
+type LeafAbilityType = Exclude<AbilityType, { tag: 'Objective' } | { tag: 'DelayedAbility' }>
+
+/** Looks through Objective / DelayedAbility wrappers to the ability type they carry. */
+function unwrapAbilityType(type: AbilityType): { leafType: LeafAbilityType; isObjective: boolean } {
+  if (type.tag === 'Objective') return { ...unwrapAbilityType(type.abilityType), isObjective: true }
+  if (type.tag === 'DelayedAbility') return unwrapAbilityType(type.abilityType)
+  return { leafType: type, isObjective: false }
+}
+
+const ENEMY_LABEL_ACTION: Record<
+  MessageType.FIGHT_LABEL | MessageType.FIGHT_LABEL_WITH_SKILL | MessageType.EVADE_LABEL | MessageType.EVADE_LABEL_WITH_SKILL | MessageType.ENGAGE_LABEL,
+  { action: Action; category: ActionCategory }
+> = {
+  [MessageType.FIGHT_LABEL]: { action: 'Fight', category: 'fight' },
+  [MessageType.FIGHT_LABEL_WITH_SKILL]: { action: 'Fight', category: 'fight' },
+  [MessageType.EVADE_LABEL]: { action: 'Evade', category: 'evade' },
+  [MessageType.EVADE_LABEL_WITH_SKILL]: { action: 'Evade', category: 'evade' },
+  [MessageType.ENGAGE_LABEL]: { action: 'Engage', category: 'engage' },
 }
 
 const ACTION_PRIORITY: Array<{ action: string; category: ActionCategory }> = [
@@ -157,22 +154,13 @@ function hasDamageAssignmentChoices(
   return { damage: 0, horror: 0 }
 }
 
-function targetMessagesContainTag(choice: TargetLabel, tag: string): boolean {
-  if (!Array.isArray(choice.messages)) return false
-  return choice.messages.some(
-    (m) => typeof m === 'object' && m !== null && (m as { tag?: unknown }).tag === tag,
-  )
+/** Tags of the messages a choice resolves (top level only), as `collectMessageTags` names them. */
+function resolvedTags(message: { messages?: unknown[] }): string[] {
+  return collectMessageTags(message.messages, 1)
 }
 
-function targetMessagesContainPrefix(choice: TargetLabel, prefix: string): boolean {
-  if (!Array.isArray(choice.messages)) return false
-  return choice.messages.some(
-    (m) =>
-      typeof m === 'object' &&
-      m !== null &&
-      typeof (m as { tag?: unknown }).tag === 'string' &&
-      ((m as { tag: string }).tag).startsWith(prefix),
-  )
+function playsCard(tags: string[]): boolean {
+  return tags.some((tag) => tag.startsWith('InitiatePlayCard') || tag === 'PlayCard')
 }
 
 /* The engine's timing points that belong to a skill test: committing, the chaos token,
@@ -228,25 +216,19 @@ export function questionConcernsSkillTest(game: Game, envelope: QuestionEnvelope
     (m.windows ?? []).map((w) => (w as { windowType?: { tag?: string }; tag?: string })?.windowType?.tag ?? (w as { tag?: string })?.tag)
   let triggeredElsewhere = false
   const about = envelope.indexedChoices.some(({ message }) => {
-    const raw = (message as { messages?: { tag?: string }[] }).messages
-    if (raw?.some((m) => m?.tag === 'SkillTestResultOptions')) return true
+    const tags = resolvedTags(message as { messages?: unknown[] })
+    if (tags.includes('SkillTestResultOptions')) return true
     switch (message.tag) {
       case MessageType.START_SKILL_TEST_BUTTON:
       case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
         return true
-      case MessageType.TARGET_LABEL: {
-        // A commit -- every seat's, at the commit step a card named is a card to commit
-        // unless it is being played -- or paying for an ability used in the test.
-        const committing =
-          game.skillTest?.step === 'CommitCardsFromHandToSkillTestStep' &&
-          message.target.tag === 'CardIdTarget' &&
-          !raw?.some((m) => m?.tag?.startsWith('InitiatePlayCard') || m?.tag === 'PlayCard')
-        return committing || isSkillTestCommitChoice(game, message, null, envelope) || !!raw?.some((m) => m?.tag === 'PayCost')
-      }
+      case MessageType.TARGET_LABEL:
+        // A commit, or paying for an ability used in the test.
+        return isSkillTestCommitChoice(game, message, resolveTargetEntity(game, message.target), envelope) || tags.includes('PayCost')
       case MessageType.ABILITY_LABEL: {
-        const tags = windowsOf(message)
-        if (tags.some((tag) => tag && SKILL_TEST_WINDOWS.has(tag))) return true
-        if (tags.length > 0) triggeredElsewhere = true
+        const windows = windowsOf(message)
+        if (windows.some((tag) => tag && SKILL_TEST_WINDOWS.has(tag))) return true
+        if (windows.length > 0) triggeredElsewhere = true
         return false
       }
       default:
@@ -266,29 +248,15 @@ function isSkillTestCommitChoice(
   envelope: QuestionEnvelope,
 ): boolean {
   if (!game.skillTest) return false
-  if (
-    targetMessagesContainTag(choice, 'SkillTestCommitCard') ||
-    targetMessagesContainTag(choice, 'SkillTestUncommitCard')
-  ) {
-    return true
-  }
+  const tags = resolvedTags(choice)
+  if (tags.includes('SkillTestCommitCard') || tags.includes('SkillTestUncommitCard')) return true
   // Never misclassify Fast card plays (e.g. InitiatePlayCardWithWindows in FastPlayerWindow) as skill test commits.
-  if (targetMessagesContainPrefix(choice, 'InitiatePlayCard') || targetMessagesContainTag(choice, 'PlayCard')) {
-    return false
-  }
+  if (playsCard(tags)) return false
   if (envelope.isWindow) return false
   if (game.skillTest.step === 'CommitCardsFromHandToSkillTestStep' && targetRef?.inHand) {
     return true
   }
   return false
-}
-
-/** Shared predicate so DamageSoakModal and ChoiceModal always agree 100%. */
-export function isDamageAssignmentQuestion(game: Game, playerId: string): boolean {
-  const rawQuestion = game.question?.[playerId]
-  if (!rawQuestion) return false
-  const envelope = unwrapQuestion(rawQuestion)
-  return hasDamageAssignmentChoices(game, playerId, envelope.indexedChoices) !== null
 }
 
 function classifyAbilityLabel(
@@ -314,15 +282,14 @@ function classifyAbilityLabel(
     secondarySlots: [] as PresentationSlot[],
     actions: [] as Action[],
     ability,
-    abilityType: ability.type,
     sourceRef,
     targetRef,
     highlightIds,
     windowTags,
-    windows: message.windows ?? [],
     labelHint,
     isBasic: Boolean(ability.basic),
     isSkipOrDone: false,
+    finishesMulligan: false,
     isFallback: false,
     fallbackReason: null,
   }
@@ -418,14 +385,12 @@ function classifyAbilityLabel(
       }
     }
 
-    case 'Objective':
-    case 'DelayedAbility':
     case 'ConstantAbility': {
       return {
         ...base,
         primarySlot: 'reactionStack',
         actionCategory: null,
-        triggerKind: isObjective ? 'objective' : 'other',
+        triggerKind: 'other',
       }
     }
 
@@ -461,15 +426,14 @@ function classifySingleChoice(
     triggerKind: null,
     actions: [],
     ability: null,
-    abilityType: null,
     sourceRef: null,
     targetRef: null,
     highlightIds: [],
     windowTags: [],
-    windows: [],
     labelHint: null,
     isBasic: false,
     isSkipOrDone: false,
+    finishesMulligan: false,
     isFallback: false,
     fallbackReason: null,
     ...overrides,
@@ -506,53 +470,13 @@ function classifySingleChoice(
       })
 
     case MessageType.FIGHT_LABEL:
-    case MessageType.FIGHT_LABEL_WITH_SKILL: {
-      const targetRef = resolveEntityByTagAndId(game, 'EnemyTarget', message.enemyId)
-      const isActionSubTarget =
-        !envelope.isPlayerWindow &&
-        (game.inAction ||
-          !envelope.indexedChoices.some((c) => c.message.tag === MessageType.END_TURN_BUTTON))
-      const sourceRef =
-        isActionSubTarget && envelope.sources[0]
-          ? resolveSourceEntity(game, envelope.sources[0], null)
-          : null
-      return makeBase({
-        primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
-        actionCategory: 'fight',
-        actions: ['Fight'],
-        sourceRef,
-        targetRef,
-        highlightIds: collectHighlightIds(targetRef),
-        isBasic: !isActionSubTarget,
-        labelHint: 'Fight',
-      })
-    }
-
+    case MessageType.FIGHT_LABEL_WITH_SKILL:
     case MessageType.EVADE_LABEL:
-    case MessageType.EVADE_LABEL_WITH_SKILL: {
-      const targetRef = resolveEntityByTagAndId(game, 'EnemyTarget', message.enemyId)
-      const isActionSubTarget =
-        !envelope.isPlayerWindow &&
-        (game.inAction ||
-          !envelope.indexedChoices.some((c) => c.message.tag === MessageType.END_TURN_BUTTON))
-      const sourceRef =
-        isActionSubTarget && envelope.sources[0]
-          ? resolveSourceEntity(game, envelope.sources[0], null)
-          : null
-      return makeBase({
-        primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
-        actionCategory: 'evade',
-        actions: ['Evade'],
-        sourceRef,
-        targetRef,
-        highlightIds: collectHighlightIds(targetRef),
-        isBasic: !isActionSubTarget,
-        labelHint: 'Evade',
-      })
-    }
-
+    case MessageType.EVADE_LABEL_WITH_SKILL:
     case MessageType.ENGAGE_LABEL: {
+      const action = ENEMY_LABEL_ACTION[message.tag]
       const targetRef = resolveEntityByTagAndId(game, 'EnemyTarget', message.enemyId)
+      // Not the turn's basic action but a target asked for one already under way (.38 Special's fight).
       const isActionSubTarget =
         !envelope.isPlayerWindow &&
         (game.inAction ||
@@ -563,13 +487,13 @@ function classifySingleChoice(
           : null
       return makeBase({
         primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
-        actionCategory: 'engage',
-        actions: ['Engage'],
+        actionCategory: action.category,
+        actions: [action.action],
         sourceRef,
         targetRef,
         highlightIds: collectHighlightIds(targetRef),
         isBasic: !isActionSubTarget,
-        labelHint: 'Engage',
+        labelHint: action.action,
       })
     }
 
@@ -651,9 +575,7 @@ function classifySingleChoice(
       // 2. Card play in hand (Fast window play -> ReactionStack, non-window action/triggered play -> HandFan + ActionDock)
       if (
         targetRef?.inHand &&
-        (envelope.isWindow ||
-          targetMessagesContainPrefix(message, 'InitiatePlayCard') ||
-          targetMessagesContainTag(message, 'PlayCard'))
+        (envelope.isWindow || playsCard(resolvedTags(message)))
       ) {
         if (!envelope.isWindow) {
           return makeBase({
@@ -772,13 +694,11 @@ function classifySingleChoice(
       })
 
     case MessageType.LABEL: {
-      const isDoneMulligan =
-        message.label === 'doneWithMulligan' ||
-        message.label === '$doneWithMulligan' ||
-        message.label.toLowerCase().includes('mulligan')
+      const finishesMulligan = resolvedTags(message).includes('FinishedWithMulligan')
       return makeBase({
         primarySlot: 'focusStage',
-        isSkipOrDone: isDoneMulligan,
+        isSkipOrDone: finishesMulligan,
+        finishesMulligan,
         labelHint: message.label,
       })
     }
@@ -962,6 +882,7 @@ function determineWindowAndFocus(
   fallbackChoices: InterpretedChoice[],
   skillTestControls: InterpretedChoice[],
   skillTestCommitChoices: InterpretedChoice[],
+  skillTestUncommitChoices: InterpretedChoice[],
 ): { windowKind: WindowKind; focusMode: FocusMode } {
   if (!envelope) {
     return { windowKind: 'idle', focusMode: 'none' }
@@ -991,6 +912,7 @@ function determineWindowAndFocus(
       hasActionDockChoices(actionDock) &&
       skillTestControls.length === 0 &&
       skillTestCommitChoices.length === 0 &&
+      skillTestUncommitChoices.length === 0 &&
       reactionStack.forced.length === 0 &&
       reactionStack.reactions.length === 0 &&
       focusChoices.every((c) => c.isSkipOrDone)
@@ -1052,8 +974,7 @@ function determineWindowAndFocus(
     targetChoices.length === 0 &&
     fallbackChoices.length === 0 &&
     focusChoices.length === 1 &&
-    focusChoices[0].isSkipOrDone &&
-    (focusChoices[0].labelHint ?? '').toLowerCase().includes('mulligan')
+    focusChoices[0].finishesMulligan
   ) {
     return { windowKind: 'targeting', focusMode: 'targetPrompt' }
   }
@@ -1065,69 +986,18 @@ function determineWindowAndFocus(
   return { windowKind: 'prompt', focusMode: 'none' }
 }
 
-function summarizeSeatQuestion(
-  game: Game,
-  seatPlayerId: string,
-  activePlayerId: string,
-): SeatQuestionSummary | null {
-  const question = game.question?.[seatPlayerId]
-  if (!question) return null
-  const envelope = unwrapQuestion(question)
-  const investigatorId = findInvestigatorIdForPlayer(game, seatPlayerId)
-
-  let hasForced = false
-  let hasReaction = false
-  let hasFast = false
-  let isSkippable = false
-
-  for (const { message } of envelope.indexedChoices) {
-    if (message.tag === MessageType.SKIP_TRIGGERS_BUTTON) {
-      isSkippable = true
-      continue
-    }
-    if (message.tag === MessageType.ABILITY_LABEL) {
-      const { leafType } = unwrapAbilityType(message.ability.type)
-      if (
-        leafType.tag === 'ForcedAbility' ||
-        leafType.tag === 'ForcedAbilityWithCost' ||
-        leafType.tag === 'SilentForcedAbility' ||
-        leafType.tag === 'Haunted' ||
-        leafType.tag === 'Cosmos' ||
-        leafType.tag === 'CustomKeywordAbility'
-      ) {
-        hasForced = true
-      } else if (
-        leafType.tag === 'ReactionAbility' ||
-        leafType.tag === 'CustomizationReaction' ||
-        leafType.tag === 'ConstantReaction'
-      ) {
-        hasReaction = true
-      } else if (leafType.tag === 'FastAbility') {
-        hasFast = true
-      }
-    }
-  }
-
-  let windowKind: WindowKind = 'prompt'
-  if (envelope.isDedicatedScreen) windowKind = 'dedicatedScreen'
-  else if (envelope.leafTag === QuestionType.READ || envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD) windowKind = 'cardReveal'
-  else if (hasDamageAssignmentChoices(game, seatPlayerId, envelope.indexedChoices)) windowKind = 'damageAssignment'
-  else if (game.skillTest && questionConcernsSkillTest(game, envelope)) windowKind = 'skillTest'
-  else if (envelope.isPlayerWindow) windowKind = 'action'
-  else if (hasForced) windowKind = 'forced'
-  else if (hasReaction) windowKind = 'reaction'
-  else if (hasFast || envelope.isWindow) windowKind = 'fast'
-
+/** A seat's line in `seatQuestions`, read off that seat's own interpretation. */
+function summarizeSeat(seat: SeatInterpretation, activePlayerId: string): SeatQuestionSummary {
   return {
-    playerId: seatPlayerId,
-    investigatorId,
-    windowKind,
-    choiceCount: envelope.indexedChoices.length,
-    hasForced,
-    hasReaction,
-    hasFast,
-    isSkippable,
-    isCurrentPlayer: seatPlayerId === activePlayerId,
+    playerId: seat.playerId,
+    investigatorId: seat.investigatorId,
+    windowKind: seat.windowKind,
+    choiceCount: seat.allChoices.length,
+    hasForced: seat.reactionStack.forced.length > 0,
+    hasReaction: seat.reactionStack.reactions.length > 0,
+    hasFast: seat.reactionStack.fasts.length > 0,
+    isSkippable: seat.allChoices.some((c) => c.message.tag === MessageType.SKIP_TRIGGERS_BUTTON),
+    isCurrentPlayer: seat.playerId === activePlayerId,
   }
 }
 
@@ -1203,12 +1073,70 @@ function buildConservationReport(
   }
 }
 
+export type SeatInterpretation = Omit<ActionHubViewModel, 'seatQuestions' | 'agendaAct'>
+
 /**
  * Total, exhaustive backend-protocol interpreter.
  * Transforms `(game, playerId)` into a complete `ActionHubViewModel`
  * guaranteeing the Choice Conservation Law (0..N-1 choices are never silently dropped).
+ * Every seat's summary is that seat's own interpretation, so the two never disagree.
  */
-export function interpretGameChoices(game: Game, playerId: string): ActionHubViewModel {
+export function interpretGameChoices(
+  game: Game,
+  playerId: string,
+  /** Solo: every seat is this player's own, so another seat's advance is not shown read-only (they switch to it). */
+  { solo = false }: { solo?: boolean } = {},
+): ActionHubViewModel {
+  const own = interpretSeat(game, playerId)
+  const seats = new Map<string, SeatInterpretation>()
+  for (const pid of Object.keys(game.question ?? {})) {
+    if (game.question[pid]) seats.set(pid, pid === playerId ? own : interpretSeat(game, pid))
+  }
+  const agendaAct = agendaActSpotlight(game, playerId, seats, solo)
+  return {
+    ...own,
+    activeFocusSurface: agendaAct ? 'agendaAct' : own.activeFocusSurface,
+    agendaAct,
+    seatQuestions: [...seats.values()].map((seat) => summarizeSeat(seat, playerId)),
+  }
+}
+
+/** A choice about a hand (a mulligan) or a deck being searched: its seat's to see, not the table's. */
+export const hiddenRef = (r: EntityRef | null) => r !== null && (r.inHand || (r.kind === 'card' && !r.inPlay))
+export const pointsAtHidden = (choices: InterpretedChoice[]) =>
+  choices.some((c) => hiddenRef(c.sourceRef) || hiddenRef(c.targetRef))
+
+/* The agenda or act on the spotlight for `viewerId`, read off every seat's own question.
+ * A seat asked to advance one (Agenda/Runner.hs AdvanceAgendaBy, Act/Runner.hs AdvanceAct)
+ * presses it; every seat with nothing of its own to answer reads it. A card on its back
+ * side is one mid-resolution (findResolvingAgendaAct), and the lead's plain choice prompt
+ * meanwhile is its choice (What Have You Done?: the lead takes 2 horror, or each
+ * investigator discards): the lead presses, the rest read. A skill test's own questions
+ * stay on the test's screen (questionConcernsSkillTest), so never land here. */
+function agendaActSpotlight(
+  game: Game,
+  viewerId: string,
+  seats: Map<string, SeatInterpretation>,
+  solo: boolean,
+): AgendaActSpotlight | null {
+  const own = findAgendaActAdvance(game, viewerId)
+  if (own) return { card: own, resolver: viewerId, readOnly: false, choices: [] }
+  const viewerAsked = (seats.get(viewerId)?.allChoices.length ?? 0) > 0
+  for (const pid of seats.keys()) {
+    const card = findAgendaActAdvance(game, pid)
+    if (card) return viewerAsked || solo ? null : { card, resolver: pid, readOnly: true, choices: [] }
+  }
+  const lead = game.investigators[game.leadInvestigatorId]?.playerId
+  const leadSeat = lead ? seats.get(lead) : undefined
+  if (!lead || !leadSeat) return null
+  if (viewerId !== lead && viewerAsked) return null
+  if (!isGenericChoiceModalQuestion(game, lead, leadSeat)) return null
+  if (pointsAtHidden(leadSeat.allChoices)) return null
+  const card = findResolvingAgendaAct(game)
+  return card ? { card, resolver: lead, readOnly: viewerId !== lead, choices: leadSeat.allChoices } : null
+}
+
+function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   const investigatorId = findInvestigatorIdForPlayer(game, playerId)
   const rawQuestion = game.question?.[playerId] ?? null
   const envelope = rawQuestion ? unwrapQuestion(rawQuestion) : null
@@ -1217,6 +1145,7 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
   const reactionStack = emptyReactionStack()
   const handChoices: InterpretedChoice[] = []
   const skillTestCommitChoices: InterpretedChoice[] = []
+  const skillTestUncommitChoices: InterpretedChoice[] = []
   const targetChoices: InterpretedChoice[] = []
   const focusChoices: InterpretedChoice[] = []
   const fallbackChoices: InterpretedChoice[] = []
@@ -1245,7 +1174,8 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
         item.message.tag === MessageType.TARGET_LABEL &&
         isSkillTestCommitChoice(game, item.message, item.targetRef, envelope)
       ) {
-        skillTestCommitChoices.push(item)
+        if (resolvedTags(item.message).includes('SkillTestUncommitCard')) skillTestUncommitChoices.push(item)
+        else skillTestCommitChoices.push(item)
       }
 
       // Route to primary slot
@@ -1334,6 +1264,7 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
     fallbackChoices,
     skillTestControls,
     skillTestCommitChoices,
+    skillTestUncommitChoices,
   )
 
   // Mutually exclusive central focus modal owner (prevents stacked modals like DamageSoak over SkillTest).
@@ -1352,19 +1283,16 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
     activeFocusSurface = 'skillTest'
   }
 
-  const promptSourceRef = envelope?.sources[0]
-    ? resolveSourceEntity(game, envelope.sources[0])
-    : null
-
-  const seatQuestions = Object.keys(game.question ?? {})
-    .map((pid) => summarizeSeatQuestion(game, pid, playerId))
-    .filter((s): s is SeatQuestionSummary => s !== null)
+  // The source the question names; failing that, the enemy whose attack is being resolved.
+  const namedSource = envelope?.sources[0] ? resolveSourceEntity(game, envelope.sources[0]) : null
+  const attacker = game.enemyAttackTargets?.[0]?.enemy
+  const promptSourceRef =
+    (namedSource?.kind !== 'unknown' ? namedSource : null) ??
+    (attacker && game.enemies?.[attacker] ? resolveEntityByTagAndId(game, 'EnemyTarget', attacker) : namedSource)
 
   return {
     playerId,
     investigatorId,
-    phase: game.phase,
-    phaseStep: game.phaseStep ?? null,
     envelope,
     windowKind,
     focusMode,
@@ -1376,12 +1304,12 @@ export function interpretGameChoices(game: Game, playerId: string): ActionHubVie
     reactionStack,
     handChoices,
     skillTestCommitChoices,
+    skillTestUncommitChoices,
     targetChoices,
     focusChoices,
     fallbackChoices,
     damageAssignment,
     skillTestControls,
-    seatQuestions,
     conservation,
   }
 }
@@ -1422,7 +1350,7 @@ function hasCollectionWrapper(rawQuestion: unknown): boolean {
 export function isGenericChoiceModalQuestion(
   game: Game,
   playerId: string,
-  existingHub?: ActionHubViewModel,
+  existingHub?: SeatInterpretation,
 ): boolean {
   const rawQuestion = game.question?.[playerId]
   if (!rawQuestion) return false
@@ -1431,16 +1359,8 @@ export function isGenericChoiceModalQuestion(
   if (!hub.envelope) return false
   if (hub.focusChoices.length === 0 && hub.fallbackChoices.length === 0) return false
 
-  // Defer to specialized dedicated / legacy modals
-  if (game.skillTest !== null && questionConcernsSkillTest(game, hub.envelope)) return false
-  if (hub.damageAssignment !== null) return false
-  if (hub.envelope.isDedicatedScreen || hub.envelope.isStructuredPicker) return false
-  if (
-    hub.envelope.leafTag === QuestionType.READ ||
-    hub.envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD
-  ) {
-    return false
-  }
+  // Skill test, damage, dedicated screens, pickers and reads have their own surfaces;
+  // what is left here defers to the specialized legacy modals.
   if (isCollectionSearch(game, playerId)) return false
   if (hasCollectionWrapper(rawQuestion)) return false
   if (findStoryCardRead(game, playerId) || findStoryCardChoiceRead(game, playerId)) return false
@@ -1469,28 +1389,35 @@ export function isGenericChoiceModalQuestion(
   return true
 }
 
+/** A triggered action that is not the turn's player window (Ursula Downs' "take an investigate
+ *  action", in or out of a test): its choices are offered as one-click chips on the target bar. */
+export function isTriggeredActionPrompt(hub: SeatInterpretation): boolean {
+  return (
+    hub.activeFocusSurface === 'none' &&
+    hub.windowKind === 'action' &&
+    hub.envelope !== null &&
+    !hub.envelope.isPlayerWindow
+  )
+}
+
 /**
- * Returns true when TargetPromptBar already owns an investigator-only target prompt
- * without any focused/searched cards or chaos tokens, so ChoiceModal does not open a
- * redundant portrait modal on top of TargetPromptBar.
+ * Whether TargetPromptBar owns this seat's question: a target prompt, or a triggered action
+ * (see isTriggeredActionPrompt). ChoiceModal steps aside exactly when this holds, so the two
+ * never show the same question. Focused/searched cards and chaos-token picks stay ChoiceModal's.
  */
 export function isTargetPromptHandledByHud(
   game: Game,
   playerId: string,
-  existingHub?: ActionHubViewModel,
+  existingHub?: SeatInterpretation,
 ): boolean {
-  const rawQuestion = game.question?.[playerId]
-  if (!rawQuestion) return false
+  if (!game.question?.[playerId]) return false
   const hub = existingHub ?? interpretGameChoices(game, playerId)
-  if (hub.activeFocusSurface !== 'targetPrompt') return false
-  const hasTargetsOrDone =
-    hub.targetChoices.length > 0 || hub.focusChoices.some((c) => c.isSkipOrDone)
-  if (!hasTargetsOrDone) return false
-  if (game.skillTest !== null) return false
-  if (hub.damageAssignment !== null) return false
-  if (hub.envelope?.isDedicatedScreen || hub.envelope?.isStructuredPicker) return false
   if (hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId)) return false
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
-  return true
+  const hasDone = hub.focusChoices.some((c) => c.isSkipOrDone)
+  if (isTriggeredActionPrompt(hub)) {
+    return hasDone || hub.targetChoices.length > 0 || hub.fallbackChoices.length > 0 || actionDockChoices(hub.actionDock).length > 0
+  }
+  return hub.activeFocusSurface === 'targetPrompt' && (hub.targetChoices.length > 0 || hasDone)
 }

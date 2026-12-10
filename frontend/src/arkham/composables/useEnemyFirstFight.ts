@@ -2,6 +2,8 @@ import { inject, provide, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { previewAnswers, type PreviewRun } from '@/arkham/api'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import { questionChoices as decodedQuestionChoices, type Game } from '@/arkham/types/Game'
+import type { Message } from '@/arkham/types/Message'
+import { questionDecoder } from '@/arkham/types/Question'
 
 /* "Pick the enemy, then the attack."
  *
@@ -49,11 +51,11 @@ function isObject(v: Json): v is Record<string, Json> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
-// The top-level choices of a question, looking through a QuestionLabel wrapper.
-export function questionChoices(q: Json): Json[] | null {
-  if (!isObject(q)) return null
-  if (isObject(q.question)) return questionChoices(q.question)
-  return Array.isArray(q.choices) ? q.choices : null
+// The choices of a previewed question (raw JSON from the preview endpoint), or null
+// when it is not a question.
+export function questionChoices(q: Json): Message[] | null {
+  const decoded = questionDecoder.decode(q)
+  return decoded.isOk() ? decodedQuestionChoices(decoded.value) : null
 }
 
 export function fightTargetOf(choice: Json): string | null {
