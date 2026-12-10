@@ -286,6 +286,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     v-model:minimized="minimized"
     class="gc-backdrop"
     :class="{ 'gc-backdrop--readonly': readOnly }"
+    variant="modal"
     :label="t('hud.genericChoice.ariaLabel')"
     :title="modalTitle"
     :eyebrow="selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined"

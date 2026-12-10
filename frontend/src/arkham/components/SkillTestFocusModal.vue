@@ -877,6 +877,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       v-else
       class="skill-test-focus-wrapper"
       :class="{ 'st-intro-pending': introState.pending.value }"
+      :style="{ '--fs-gutter': '0px', '--fs-modal-width': '100%' }"
       variant="modal"
       :z="940"
       :label="testTitle"
