@@ -1825,7 +1825,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
-    await t.test('Investigator switcher is unified in PlayerTabs (no HUD seat chips, viewingTeammate banner preserved, green turn dot & lead token in tabs)', async () => {
+    await t.test('Investigator switcher is unified in PlayerTabs (no HUD seat chips, viewingTeammate banner preserved, running light on the deciding seat & lead token in tabs)', async () => {
       const multiGame = makeRichGame({
         question: {
           [PLAYER_1]: {
@@ -1862,7 +1862,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             tarotCards: [],
           }),
       })
-      assert.ok(tabsHtml.includes('tab-turn-dot'), 'PlayerTabs must render green turn/question dot')
+      assert.ok(tabsHtml.includes('tab-busy'), 'PlayerTabs must mark the seat with a question (running light)')
       assert.ok(tabsHtml.includes('tab--lead-player'), 'PlayerTabs must keep lead-investigator token')
     })
 

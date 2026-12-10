@@ -529,7 +529,7 @@ watch(
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
         <span v-else>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <i v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"></i>
+        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect pathLength="100" /></svg>
         <button
           v-if="solo"
           v-tooltip="instructions(investigator)"
@@ -545,7 +545,7 @@ watch(
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <i v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"></i>
+        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect pathLength="100" /></svg>
         <span class="tab-eliminated-badge">
           {{
             investigator.resigned
@@ -656,31 +656,36 @@ ul.tabs__header > li {
   }
 }
 
-/* A seat with something to decide: a light running round its tab. The top-left turn
+/* A seat with something to decide: a light running round its tab, at one speed all the
+   way round (a dash along the outline, not a turning gradient). The top-left turn
    indicator says who and what; this only says which tab. */
-@property --tab-busy-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
 .tab-busy {
   position: absolute;
-  inset: -2px;
-  border-radius: 4px 4px 0 0;
-  padding: 2px;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  overflow: visible;
   pointer-events: none;
-  background: conic-gradient(from var(--tab-busy-angle), transparent 0 62%, rgba(255, 236, 190, 0.95) 82%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  filter: drop-shadow(0 0 4px rgba(255, 220, 150, 0.8));
-  animation: tab-busy-spin 2.2s linear infinite;
 }
-@keyframes tab-busy-spin {
-  to { --tab-busy-angle: 360deg; }
+.tab-busy rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 3px;
+  fill: none;
+  stroke: rgba(255, 236, 190, 0.95);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 16 84;
+  filter: drop-shadow(0 0 3px rgba(255, 220, 150, 0.9));
+  animation: tab-busy-run 2.4s linear infinite;
+}
+@keyframes tab-busy-run {
+  to { stroke-dashoffset: -100; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tab-busy { animation: none; background: rgba(255, 236, 190, 0.7); }
+  .tab-busy rect { animation: none; stroke-dasharray: none; stroke: rgba(255, 236, 190, 0.6); }
 }
 
 ul.tabs__header > li.tab--selected {
