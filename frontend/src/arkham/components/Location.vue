@@ -947,7 +947,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 
 <style scoped>
 .location--can-interact {
-  border: 2px solid var(--select);
+  border: var(--ring) solid var(--select);
   box-shadow: var(--select-glow);
   cursor: pointer;
 }
@@ -1282,6 +1282,10 @@ img.card.source-highlight {
       border-radius: 3px;
       border-width: 1px;
     }
+    /* a usable location's ring is as heavy as every other board card's */
+    & :deep(.location--can-interact) {
+      border-width: var(--ring);
+    }
     /* Hovered: glow only, no lift -- a scaled location slips off its connections.
        While targeting, the target under the pointer is the hovered choice too. */
     &.highlighted,
@@ -1313,7 +1317,7 @@ img.card.source-highlight {
       position: absolute;
       inset: 0;
       box-sizing: border-box;
-      border: 2px solid var(--select);
+      border: var(--ring) solid var(--select);
       box-shadow: var(--select-glow);
       border-radius: 3px;
       pointer-events: none;

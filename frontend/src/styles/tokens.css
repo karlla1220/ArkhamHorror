@@ -142,22 +142,14 @@
      hovered -- what a hovered choice points at (hand and HUD also lift 4px,
                 the board does not);
      threat  -- the scenario acting on you: an encounter draw, an enemy attacking.
-     Each *-glow is a box-shadow list; tint alphas with
-     color-mix(in oklch, var(--usable) N%, transparent). */
+     Each *-glow is a box-shadow list (declared below, with --ring); tint alphas
+     with color-mix(in oklch, var(--usable) N%, transparent). */
   --usable: #f3d999;
-  --usable-glow: 0 0 12px color-mix(in oklch, var(--usable) 52%, transparent);
   --hovered: #fff2cc;
-  --hovered-glow:
-    0 0 0 2px var(--hovered),
-    0 0 20px color-mix(in oklch, var(--hovered) 78%, transparent);
   --threat: #b3302f;
-  --threat-glow:
-    0 0 0 2px var(--threat),
-    0 0 18px 5px color-mix(in oklch, #7a1016 85%, transparent);
 
   /* Upstream only: their components say --select. New code uses --usable. */
   --select: var(--usable);
-  --select-glow: var(--usable-glow);
   --select-dark: #d9bc78;
   --select-dark-20: #cfb06a;
   --select-dark-30: #b8984f;
@@ -216,4 +208,21 @@
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
+}
+
+/* The state rings: --ring is the border width of a usable card, the glows go
+   with it. The map (.location-cards) is drawn at the board's zoom and sets
+   --counter-zoom to 1/zoom there; declaring these again on it keeps a ring on
+   the board the same on-screen weight as on a hand card or HUD tile. */
+:root,
+.location-cards {
+  --ring: calc(2px * var(--counter-zoom, 1));
+  --usable-glow: 0 0 calc(12px * var(--counter-zoom, 1)) color-mix(in oklch, var(--usable) 52%, transparent);
+  --hovered-glow:
+    0 0 0 var(--ring) var(--hovered),
+    0 0 calc(20px * var(--counter-zoom, 1)) color-mix(in oklch, var(--hovered) 78%, transparent);
+  --threat-glow:
+    0 0 0 var(--ring) var(--threat),
+    0 0 calc(18px * var(--counter-zoom, 1)) calc(5px * var(--counter-zoom, 1)) color-mix(in oklch, #7a1016 85%, transparent);
+  --select-glow: var(--usable-glow);
 }
