@@ -948,6 +948,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 <style scoped>
 .location--can-interact {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   cursor: pointer;
 }
 
@@ -1301,6 +1302,7 @@ img.card.source-highlight {
       inset: 0;
       box-sizing: border-box;
       border: 2px solid var(--select);
+      box-shadow: var(--select-glow);
       border-radius: 3px;
       pointer-events: none;
       z-index: var(--z-index-1);

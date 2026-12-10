@@ -323,6 +323,7 @@ function startDrag(event: DragEvent) {
 
 .card--can-interact {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   cursor: pointer;
 }
 

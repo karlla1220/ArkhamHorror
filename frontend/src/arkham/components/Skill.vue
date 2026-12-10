@@ -168,6 +168,7 @@ const choose = (index: number) => emits('choose', index)
 
 .skill--can-interact {
   border: 2px solid var(--select);
+  box-shadow: var(--select-glow);
   cursor:pointer;
 }
 

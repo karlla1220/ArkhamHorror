@@ -674,6 +674,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 .asset--can-interact {
   img {
     border: 2px solid var(--select);
+    box-shadow: var(--select-glow);
     cursor:pointer;
   }
 }

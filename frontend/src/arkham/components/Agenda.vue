@@ -538,6 +538,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 
 .agenda--can-progress {
   border: 3px solid var(--select);
+  box-shadow: var(--select-glow);
   border-radius: 8px;
   cursor: pointer;
 }
