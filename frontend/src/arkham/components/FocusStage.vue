@@ -21,6 +21,8 @@ const props = withDefaults(
     title?: string
     // What the pill says when minimised; the title by default.
     pillTitle?: string
+    // The pill's badge; the eyebrow by default, '' for none.
+    pillBadge?: string
     variant?: 'scene' | 'modal'
     tone?: 'default' | 'threat' | 'act'
     z?: number
@@ -32,6 +34,7 @@ const props = withDefaults(
     eyebrow: undefined,
     title: undefined,
     pillTitle: undefined,
+    pillBadge: undefined,
     variant: 'scene',
     tone: 'default',
     z: 930,
@@ -54,7 +57,7 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   <MinimizedPill
     v-if="minimized"
     :title="pillTitle ?? title ?? label"
-    :badge="eyebrow"
+    :badge="pillBadge ?? eyebrow"
     :expand-label="t('hud.genericChoice.expand')"
     :tone="tone === 'threat' ? 'danger' : tone"
     :order="z"
