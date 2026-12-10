@@ -370,16 +370,16 @@ function oilPaintEffect(canvas, radius, intensity) {
 /* Usable, in the HUD's own gold (HudCardTile's usable tile) rather than a second, pink
    frame around the same glow. */
 .card--can-interact {
-  border: 2px solid var(--select);
+  border: 2px solid var(--usable);
   box-shadow:
-    var(--select-glow),
+    var(--usable-glow),
     0 4px 10px rgba(0, 0, 0, 0.55);
   cursor: pointer;
 }
 
 .card--hub-highlighted {
-  outline: 2px solid #ffe08a;
-  box-shadow: 0 0 14px rgba(255, 224, 138, 0.72);
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow);
   transform: translateY(-4px);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }

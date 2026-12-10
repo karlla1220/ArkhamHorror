@@ -45,8 +45,9 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const isFocusedTarget = (id: string | null | undefined) =>
     Boolean(id && focusedTargetIds.value.has(id))
 
-  const isHighlighted = (id: string | null | undefined) =>
-    isHovered(id) || isFocusedTarget(id)
+  // Hover only: an action's targets keep the usable look and only the one
+  // pointed at is hub-highlighted. What stays lit under the dim asks isFocusedTarget.
+  const isHighlighted = isHovered
 
   return {
     hoveredIds: readonly(hoveredIds) as Readonly<Ref<ReadonlySet<string>>>,

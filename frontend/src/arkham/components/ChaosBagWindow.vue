@@ -99,19 +99,19 @@ watch(() => props.game.id, () => { selected.value = 'chaos' })
 <style scoped>
 .bag-window { max-height: 70dvh; overflow-y: auto; scrollbar-gutter: stable; background: rgba(11, 15, 23, 0.96); }
 .bag-debug { padding: 12px; background: rgba(15, 19, 29, 0.94); border-top: 1px solid rgba(196, 169, 118, 0.28); }
-.bag-debug h3 { margin: 0 0 14px; color: #f3d999; font-size: .8rem; font-weight: 700; }
+.bag-debug h3 { margin: 0 0 14px; color: var(--usable); font-size: .8rem; font-weight: 700; }
 .bag-switcher { padding: 10px; background: rgba(10, 13, 21, 0.96); border-bottom: 1px solid rgba(196, 169, 118, 0.28); }
 .custom-bag { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; padding: 12px; min-height: 70px; background: rgba(8, 11, 18, 0.78); }
-.bag-token { width: 50px; height: 50px; margin-bottom: 6px; border: 1px solid rgba(243, 217, 153, 0.45); border-radius: 50%; box-shadow: 0 4px 8px rgba(0, 0, 0, .55); transition: transform .18s; }
+.bag-token { width: 50px; height: 50px; margin-bottom: 6px; border: 1px solid color-mix(in oklch, var(--usable) 45%, transparent); border-radius: 50%; box-shadow: 0 4px 8px rgba(0, 0, 0, .55); transition: transform .18s; }
 .bag-token:hover { transform: scale(1.16); }
 .bag-symbol-reference { padding: 10px 14px; background: linear-gradient(180deg, rgba(16, 20, 30, 0.96), rgba(11, 14, 22, 0.98)); border-top: 1px solid rgba(196, 169, 118, 0.36); display: flex; flex-direction: column; gap: 7px; }
-.bag-symbol-reference h3 { margin: 0 0 2px; font-size: 0.78rem; font-weight: 700; color: #f3d999; letter-spacing: 0.03em; }
+.bag-symbol-reference h3 { margin: 0 0 2px; font-size: 0.78rem; font-weight: 700; color: var(--usable); letter-spacing: 0.03em; }
 .bag-symbol-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(196, 169, 118, 0.16); background: rgba(20, 26, 38, 0.72); font-size: 0.78rem; line-height: 1.42; color: #ece2cc; }
 .bag-symbol-row__head { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 46px; }
 .bag-symbol-row__img { width: 22px; height: 22px; display: block; }
-.bag-symbol-row__count { font-size: 0.72rem; font-weight: 700; color: #f3d999; font-variant-numeric: tabular-nums; }
+.bag-symbol-row__count { font-size: 0.72rem; font-weight: 700; color: var(--usable); font-variant-numeric: tabular-nums; }
 .bag-symbol-row__text { flex: 1; min-width: 0; }
 .close-button { display: block; width: 100%; min-height: 42px; padding: 10px 20px; margin: 0; border: 0; border-top: 1px solid rgba(196, 169, 118, 0.35); border-radius: 0; background: linear-gradient(180deg, #2a2417, #1c1810); color: #f6e7c1; font: inherit; font-size: .84rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; transition: background .15s, color .15s; }
 .close-button:hover { background: linear-gradient(180deg, #3c321e, #282114); color: #fff5d9; }
-.close-button:focus-visible { outline: 2px solid #f3d999; outline-offset: -3px; }
+.close-button:focus-visible { outline: 2px solid var(--usable); outline-offset: -3px; }
 </style>
