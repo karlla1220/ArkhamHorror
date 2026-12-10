@@ -344,6 +344,21 @@ export function questionsBehindReveal(question: Record<string, Question>, player
   return Object.fromEntries(Object.entries(question).filter(([pid]) => pid !== playerId));
 }
 
+// Where a game update stands, read off the wire before it is decoded: the step
+// counter and the scenario it counts in (StartScenario sets it back to 0).
+export type UpdateStep = { scenario: string | null; steps: number }
+export function updateStep(payload: unknown): UpdateStep | null {
+  const p = payload as { scenarioSteps?: unknown; mode?: { That?: { id?: unknown } | null } | null } | null
+  if (typeof p?.scenarioSteps !== 'number') return null
+  const id = p.mode?.That?.id
+  return { scenario: typeof id === 'string' ? id : null, steps: p.scenarioSteps }
+}
+
+// An undo: the backend went back to an earlier step of the same scenario.
+export function wentBack(before: UpdateStep | null, after: UpdateStep | null): boolean {
+  return !!before && !!after && after.scenario === before.scenario && after.steps < before.steps
+}
+
 // Returns the optional tooltip carried by the active `QuestionWithSource`, shown
 // on the highlighted source entity.
 export function choicesTooltip(game: Game, playerId: string): string | null {
