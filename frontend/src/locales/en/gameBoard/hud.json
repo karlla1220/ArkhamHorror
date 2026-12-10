@@ -413,7 +413,6 @@
     "collapse": "Hide",
     "more": "{count} more",
     "mirrorNote": "{name} is choosing",
-    "peerLooking": "{name} is looking at",
     "doing": {
       "forced": "resolving a forced effect",
       "reaction": "choosing a reaction",

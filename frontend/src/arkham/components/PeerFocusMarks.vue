@@ -1,35 +1,35 @@
 <script lang="ts" setup>
 /* What the other seats are looking at (shared focus), in their investigator's class
- * colour: a ring around the thing on this board, or -- when it is not on this screen
- * (a card in their hand) -- a small copy of the card. The seat the waiting mirror is
- * standing beside already has its card shown there. */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+ * colour. Each seat's card stands right above its own tab, so several can be shown at
+ * once and each always in the same place; when the thing is on this screen too, a ring
+ * around it says where. Both fade in and out. My own hover dims the cards meanwhile. */
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 import { portraitImage } from '@/arkham/cardImages'
-import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 
 const props = defineProps<{ game: Game }>()
-const { t } = useI18n()
 const focus = useSharedFocus()
 
+type Box = { left: number; top: number; width: number; height: number }
 interface Mark {
   playerId: string
   color: string
   portrait: string
-  name: string
   image: string
-  rect: { left: number; top: number; width: number; height: number } | null
+  ring: Box | null
+  tab: Box | null
 }
 
 const marks = ref<Mark[]>([])
-// The board's top-right corner, where cards not on this screen are shown: inside the board,
-// never over the log beside it.
-const corner = ref<{ top: number; right: number } | null>(null)
+
+const box = (el: Element): Box => {
+  const r = el.getBoundingClientRect()
+  return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }
+}
 
 // The same places a test's cause is looked for: its HUD tile, a hand, then the board.
-function onScreen(entityId: string | null) {
+function onScreen(entityId: string | null): Box | null {
   if (!entityId) return null
   const id = CSS.escape(entityId)
   const el = [
@@ -40,15 +40,13 @@ function onScreen(entityId: string | null) {
     ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
   ].find((e) => {
     // Seen, not merely laid out: a location zoomed out under the HUD or past the board's
-    // edge is not on this screen, and its card is shown instead.
+    // edge is not on this screen.
     const r = e.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) return false
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
     return !!hit && (hit === e || e.contains(hit))
   })
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  return { left: r.left, top: r.top, width: r.width, height: r.height }
+  return el ? box(el) : null
 }
 
 function measure() {
@@ -56,20 +54,18 @@ function measure() {
   const next: Mark[] = Object.entries(peers).flatMap(([playerId, target]) => {
     const inv = Object.values(props.game.investigators).find((i) => i.playerId === playerId)
     if (!inv) return []
+    const tab = document.querySelector(`.tabs__header li[data-player-id="${CSS.escape(playerId)}"]`)
     return [{
       playerId,
       color: `var(--${inv.class.toLowerCase()})`,
       portrait: portraitImage(inv.cardCode),
-      name: localizedInvestigatorName(inv.name.title),
       image: target.image,
-      rect: onScreen(target.entityId),
+      ring: onScreen(target.entityId),
+      tab: tab ? box(tab) : null,
     }]
   })
   // Only a change re-renders; most frames nothing moved.
   if (JSON.stringify(next) !== JSON.stringify(marks.value)) marks.value = next
-  const board = document.querySelector('.location-cards-container')?.getBoundingClientRect()
-  const at = board ? { top: Math.round(board.top + 12), right: Math.round(window.innerWidth - board.right + 12) } : null
-  if (JSON.stringify(at) !== JSON.stringify(corner.value)) corner.value = at
 }
 
 // Followed every frame while anyone is looking at something: the board pans and scrolls.
@@ -84,30 +80,29 @@ watch(() => focus?.peers.value, () => {
 onBeforeUnmount(() => {
   if (frame !== null) cancelAnimationFrame(frame)
 })
-
-const rings = computed(() => marks.value.filter((m) => m.rect))
-const cards = computed(() => marks.value.filter((m) => !m.rect && m.playerId !== focus?.mirrored.value))
 </script>
 
 <template>
-  <div class="peer-focus" aria-hidden="true">
-    <div
-      v-for="m in rings"
-      :key="`ring-${m.playerId}`"
-      class="peer-focus__ring"
-      :style="{ left: `${m.rect!.left - 3}px`, top: `${m.rect!.top - 3}px`, width: `${m.rect!.width + 6}px`, height: `${m.rect!.height + 6}px`, '--peer': m.color }"
-    >
-      <img :src="m.portrait" alt="" class="peer-focus__badge" />
-    </div>
-    <div class="peer-focus__cards" :style="corner ? { top: `${corner.top}px`, right: `${corner.right}px` } : undefined">
-      <div v-for="m in cards" :key="`card-${m.playerId}`" class="peer-focus__card" :style="{ '--peer': m.color }">
-        <img :src="m.image" alt="" class="peer-focus__art" />
-        <span class="peer-focus__who">
-          <img :src="m.portrait" alt="" />
-          {{ t('hud.turn.peerLooking', { name: m.name }) }}
-        </span>
+  <div class="peer-focus" :class="{ 'peer-focus--under': focus?.local.value }" aria-hidden="true">
+    <TransitionGroup name="peer-fade">
+      <div
+        v-for="m in marks.filter((m) => m.ring)"
+        :key="`ring-${m.playerId}`"
+        class="peer-focus__ring"
+        :style="{ left: `${m.ring!.left - 3}px`, top: `${m.ring!.top - 3}px`, width: `${m.ring!.width + 6}px`, height: `${m.ring!.height + 6}px`, '--peer': m.color }"
+      >
+        <img :src="m.portrait" alt="" class="peer-focus__badge" />
       </div>
-    </div>
+      <div
+        v-for="m in marks.filter((m) => m.tab)"
+        :key="`card-${m.playerId}`"
+        class="peer-focus__card"
+        :style="{ left: `${m.tab!.left}px`, top: `${m.tab!.top - 8}px`, '--peer': m.color }"
+      >
+        <img :src="m.image" alt="" class="peer-focus__art" />
+        <img :src="m.portrait" alt="" class="peer-focus__badge" />
+      </div>
+    </TransitionGroup>
   </div>
 </template>
 
@@ -122,6 +117,23 @@ const cards = computed(() => marks.value.filter((m) => !m.rect && m.playerId !==
   border-radius: 7px;
   box-shadow: 0 0 12px color-mix(in srgb, var(--peer) 55%, transparent);
 }
+.peer-focus__card {
+  position: fixed;
+  z-index: 30;
+  /* Grows upward from just above the tab. */
+  transform: translateY(-100%);
+  transition: opacity 0.25s;
+}
+.peer-focus--under .peer-focus__card {
+  opacity: 0.35;
+}
+.peer-focus__art {
+  display: block;
+  width: 96px;
+  border-radius: 7px;
+  border: 2px solid var(--peer);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7);
+}
 .peer-focus__badge {
   position: absolute;
   left: -10px;
@@ -133,45 +145,16 @@ const cards = computed(() => marks.value.filter((m) => !m.rect && m.playerId !==
   object-position: 50% 20%;
   border: 2px solid var(--peer);
 }
-.peer-focus__cards {
-  position: fixed;
-  z-index: 30;
-  right: 12px;
-  top: 40%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.peer-fade-enter-active,
+.peer-fade-leave-active {
+  transition: opacity 0.25s ease;
 }
-.peer-focus__card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+.peer-fade-enter-from,
+.peer-fade-leave-to {
+  opacity: 0;
 }
-.peer-focus__art {
-  width: 110px;
-  border-radius: 7px;
-  border: 2px solid var(--peer);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7);
-}
-.peer-focus__who {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #ece0c6;
-  background: rgba(18, 24, 34, 0.92);
-  border: 1px solid var(--peer);
-  border-radius: 999px;
-  padding: 1px 8px 1px 2px;
-  white-space: nowrap;
-}
-.peer-focus__who img {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: 50% 20%;
+@media (prefers-reduced-motion: reduce) {
+  .peer-fade-enter-active,
+  .peer-fade-leave-active { transition: none; }
 }
 </style>
