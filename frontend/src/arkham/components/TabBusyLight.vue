@@ -10,12 +10,14 @@ const LENGTHS = [...Array.from({ length: 9 }, (_, i) => 40 - 4 * i), 4]
 </script>
 
 <template>
-  <span class="tab-busy" aria-hidden="true">
+  <!-- A div, not a span: the tab styles its name span (fit-content, padding), and a
+       child's root takes the parent's scoped styles -- a span here shrank to 20px. -->
+  <div class="tab-busy" aria-hidden="true">
     <svg v-for="layer in ['bloom', 'line']" :key="layer" :class="`tab-busy__${layer}`">
       <rect v-if="layer === 'line'" class="tab-busy__base" pathLength="100" />
       <rect v-for="len in LENGTHS" :key="len" class="tab-busy__run" :style="{ '--len': len }" pathLength="100" />
     </svg>
-  </span>
+  </div>
 </template>
 
 <style scoped>
