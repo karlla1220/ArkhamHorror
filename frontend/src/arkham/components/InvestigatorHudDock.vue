@@ -64,7 +64,7 @@ const { showBonded } = storeToRefs(settingsStore)
 const { toggleShowBonded } = settingsStore
 const emitter = useEmitter()
 
-const { choicesForEntity, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
+const { hub, choicesForEntity, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
@@ -319,35 +319,17 @@ const isAttackTarget = computed(() =>
   ),
 )
 
-// Direct interactive choices on this investigator
-const investigatorActionIndex = computed(() => {
-  const inv = investigator.value
-  if (!inv) return -1
-  const targetIdx = choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.TARGET_LABEL &&
-      c.target.tag === 'InvestigatorTarget' &&
-      c.target.contents === inv.id,
-  )
-  if (targetIdx !== -1) return targetIdx
-  return choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.ABILITY_LABEL &&
-      'contents' in c.ability.source &&
-      c.ability.source.contents === inv.id,
-  )
-})
-
 function findComponentChoice(tokenType: string): number {
   const inv = investigator.value
   if (!inv) return -1
-  return choices.value.findIndex(
-    (c) =>
+  const found = hub.value.allChoices.find(
+    ({ message: c, targetRef }) =>
+      targetRef?.id === inv.id &&
       c.tag === MessageType.COMPONENT_LABEL &&
       c.component.tag === 'InvestigatorComponent' &&
-      c.component.investigatorId === inv.id &&
       c.component.tokenType === tokenType,
   )
+  return found?.index ?? -1
 }
 
 const damageChoiceIndex = computed(() => findComponentChoice('DamageToken'))
@@ -935,12 +917,10 @@ const hasSpecialInPlaySection = computed(() => {
 function tarotCardAbility(card: TarotCard): number {
   const inv = investigator.value
   if (!inv || props.playerId !== inv.playerId) return -1
-  return choices.value.findIndex(
-    (c) =>
-      c.tag === MessageType.ABILITY_LABEL &&
-      c.ability.source.sourceTag === 'TarotSource' &&
-      c.ability.source.contents.arcana === card.arcana,
+  const found = hub.value.allChoices.find(
+    (c) => c.ability && c.sourceRef?.kind === 'tarot' && c.sourceRef.id === card.arcana,
   )
+  return found?.index ?? -1
 }
 
 function activate(entityId: string) {
@@ -1058,11 +1038,11 @@ watch(
     const inv = investigator.value
     if (!inv || inv.playerId !== props.playerId) return
     const under = inv.cardsUnderneath ?? []
-    const needsUnder = choices.value.some(
+    const needsUnder = hub.value.allChoices.some(
       (c) =>
-        c.tag === MessageType.TARGET_LABEL &&
-        c.target.tag === 'CardIdTarget' &&
-        under.some((card) => cardId(card) === c.target.contents),
+        c.message.tag === MessageType.TARGET_LABEL &&
+        c.targetRef?.kind === 'card' &&
+        under.some((card) => cardId(card) === c.targetRef?.id),
     )
     if (needsUnder) {
       viewingKind.value = 'under'
@@ -1151,7 +1131,7 @@ onBeforeUnmount(() => {
     <div
       class="hud-identity"
       :class="{
-        'hud-identity--actionable': investigatorActionIndex !== -1,
+        'hud-identity--actionable': hasChoices(investigator.id),
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
       }"
       :data-id="investigator.id"
@@ -1159,7 +1139,7 @@ onBeforeUnmount(() => {
       :data-modifiers="wireModifiers"
       :data-stats="wireStats"
       v-bind="cardDrop"
-      @click="investigatorActionIndex !== -1 && emit('choose', investigatorActionIndex)"
+      @click="activate(investigator.id)"
     >
       <div class="hud-art">
         <img
