@@ -41,6 +41,10 @@ export interface ActionHubContext {
 
 export const actionHubKey: InjectionKey<ActionHubContext> = Symbol('actionHub')
 
+/** The enemy a choice is about: its target if that is an enemy, else its source. */
+export const enemyOfChoice = (c: InterpretedChoice): string | null =>
+  c.targetRef?.kind === 'enemy' ? c.targetRef.id : c.sourceRef?.kind === 'enemy' ? c.sourceRef.id : null
+
 export function createActionHub(
   game: () => Game,
   playerId: () => string,
@@ -110,11 +114,7 @@ export function createActionHub(
   }
 
   const choicesForEnemy = (enemyId: string): InterpretedChoice[] => {
-    return hub.value.allChoices.filter(
-      (choice) =>
-        (choice.targetRef?.kind === 'enemy' && choice.targetRef.id === enemyId) ||
-        (choice.sourceRef?.kind === 'enemy' && choice.sourceRef.id === enemyId),
-    )
+    return hub.value.allChoices.filter((choice) => enemyOfChoice(choice) === enemyId)
   }
 
   const choicesForEntity = (entityId: string): InterpretedChoice[] => {

@@ -19,7 +19,6 @@ import {
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
-import { MessageType } from '@/arkham/types/Message'
 import { imgsrc } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -147,7 +146,7 @@ const visible = computed(() => {
 // "Draw from the encounter deck": the deck has no card of its own to show, so it read
 // as an empty tile under "Choose a target". Say it plainly, with the encounter back.
 const isEncounterDeckTarget = (item: InterpretedChoice) =>
-  item.message.tag === MessageType.TARGET_LABEL && item.message.target.tag === 'EncounterDeckTarget'
+  item.targetRef?.kind === 'scenario' && item.targetRef.id === 'EncounterDeck'
 const encounterDraw = computed(
   () => displayChoices.value.length > 0 && displayChoices.value.every(isEncounterDeckTarget),
 )
