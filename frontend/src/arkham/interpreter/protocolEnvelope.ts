@@ -70,24 +70,6 @@ export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5
 }
 
 /**
- * Raw indexed choices of a leaf Question: `Game.ts`'s `questionChoices`, plus
- * `ChooseOneFromEach` / `PayCostQuestion` and any future question carrying `choices`.
- */
-export function extractLeafChoices(leaf: Question): IndexedChoice[] {
-  if (
-    leaf.tag === QuestionType.PAY_COST_QUESTION ||
-    leaf.tag === QuestionType.QUESTION_LABEL ||
-    leaf.tag === QuestionType.QUESTION_WITH_SOURCE
-  ) {
-    return extractLeafChoices(leaf.question)
-  }
-  let messages = leaf.tag === QuestionType.CHOOSE_ONE_FROM_EACH ? leaf.choices : questionChoices(leaf)
-  const fallback = (leaf as { choices?: unknown }).choices
-  if (messages.length === 0 && Array.isArray(fallback)) messages = fallback as Message[]
-  return messages.map((message, index) => ({ index, message }))
-}
-
-/**
  * Unwraps nested wrapper questions (`QuestionLabel`, `PayCostQuestion`, `QuestionWithSource`)
  * in any order, preserving every piece of wrapper metadata alongside the leaf question.
  */
@@ -162,7 +144,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
     flavorText,
     isPlayerWindow,
     isWindow,
-    indexedChoices: extractLeafChoices(current),
+    indexedChoices: questionChoices(current).map((message, index) => ({ index, message })),
     selectionAmount,
     isDedicatedScreen: DEDICATED_SCREEN_TAGS.has(current.tag),
     isStructuredPicker: STRUCTURED_PICKER_TAGS.has(current.tag),
