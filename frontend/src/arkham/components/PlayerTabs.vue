@@ -529,7 +529,7 @@ watch(
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
         <span v-else>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect pathLength="100" /></svg>
+        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect v-for="n in 10" :key="n" :style="{ '--len': n < 10 ? 44 - 4 * n : 4 }" pathLength="100" /></svg>
         <button
           v-if="solo"
           v-tooltip="instructions(investigator)"
@@ -545,7 +545,7 @@ watch(
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
-        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect pathLength="100" /></svg>
+        <svg v-if="hasPendingQuestion(investigator)" class="tab-busy" aria-hidden="true"><rect v-for="n in 10" :key="n" :style="{ '--len': n < 10 ? 44 - 4 * n : 4 }" pathLength="100" /></svg>
         <span class="tab-eliminated-badge">
           {{
             investigator.resigned
@@ -657,8 +657,10 @@ ul.tabs__header > li {
 }
 
 /* A seat with something to decide: a light running round its tab, at one speed all the
-   way round (a dash along the outline, not a turning gradient). The top-left turn
-   indicator says who and what; this only says which tab. */
+   way round (dashes along the outline, not a turning gradient). Nine faint dashes share
+   the head's front end, each 4 longer than the last, so where they overlap the light
+   builds toward the head and trails off behind it like a comet.
+   The top-left turn indicator says who and what; this only says which tab. */
 .tab-busy {
   position: absolute;
   inset: -1px;
@@ -666,6 +668,7 @@ ul.tabs__header > li {
   height: calc(100% + 2px);
   overflow: visible;
   pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(255, 220, 150, 0.85));
 }
 .tab-busy rect {
   x: 1px;
@@ -674,18 +677,21 @@ ul.tabs__header > li {
   height: calc(100% - 2px);
   rx: 3px;
   fill: none;
-  stroke: rgba(255, 236, 190, 0.95);
+  stroke: rgb(255, 236, 190);
+  stroke-opacity: 0.1;
   stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 16 84;
-  filter: drop-shadow(0 0 3px rgba(255, 220, 150, 0.9));
+  stroke-dasharray: var(--len) calc(100 - var(--len));
   animation: tab-busy-run 2.4s linear infinite;
 }
+.tab-busy rect:last-child { stroke-opacity: 1; stroke-linecap: round; }
+/* Starting each at its own length lines the front ends up. */
 @keyframes tab-busy-run {
-  to { stroke-dashoffset: -100; }
+  from { stroke-dashoffset: var(--len); }
+  to { stroke-dashoffset: calc(var(--len) - 100); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tab-busy rect { animation: none; stroke-dasharray: none; stroke: rgba(255, 236, 190, 0.6); }
+  .tab-busy rect { animation: none; stroke-dasharray: none; display: none; }
+  .tab-busy rect:last-child { display: inline; stroke-opacity: 0.6; }
 }
 
 ul.tabs__header > li.tab--selected {
