@@ -1495,6 +1495,9 @@ let arrivedUpdates = 0
 let boardUpdate = 0
 let arrivedStep: Arkham.UpdateStep | null = null
 let pendingUpdate: { payload: string; queued: boolean; seq: number } | null = null
+/* This seat's own question while a reveal holds it back. The turn indicator still
+ * says the table waits on this seat, rather than falling back to whose turn it is. */
+const heldQuestion = ref<Record<string, Question> | null>(null)
 
 function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
   const placementChanged = (
@@ -1520,6 +1523,7 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
   const draws = pendingDraws(updatedGame, playerId.value ?? '')
   const apply = async () => {
     game.value = nextGame
+    heldQuestion.value = locked ? updatedGame.question : null
     heldPendingDraws.value = draws
     storyAnswerPending.value = false
     await nextTick()
@@ -2590,6 +2594,7 @@ function dropUndoneTimeline() {
   qHead = 0
   gameCard.value = null
   tarotCards.value = []
+  heldQuestion.value = null
   clearDrawSpotlight()
   uiLock.value = false
 }
@@ -3016,6 +3021,7 @@ provide('processing', processing)
 provide('chooseOrdered', chooseOrdered)
 provide('storyAnswerPending', storyAnswerPending)
 provide('uiLock', uiLock)
+provide('heldQuestion', heldQuestion)
 provide('gameLog', gameLog)
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
