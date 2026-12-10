@@ -136,10 +136,11 @@
 
   --card-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
 
-  --select: #ff00ff;
-  --select-dark: #d400d4;
-  --select-dark-20: #cc00cc;
-  --select-dark-30: #b200b2;
+  /* Usable, in the HUD's gold (was magenta): one colour for "you can act on this". */
+  --select: #f3d999;
+  --select-dark: #d9bc78;
+  --select-dark-20: #cfb06a;
+  --select-dark-30: #b8984f;
 
   --highlight: #2dd4bf;
 

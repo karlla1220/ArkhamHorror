@@ -111,7 +111,7 @@ watchEffect(() => {
   height: 9px;
 }
 
-/* Neutral, not --select: magenta means the game is waiting on a choice, and
+/* Neutral, not --select: the select gold means the game is waiting on a choice, and
    turning a resolved card over is optional chrome. */
 .slot__flip:hover {
   background: rgba(255, 255, 255, 0.14);

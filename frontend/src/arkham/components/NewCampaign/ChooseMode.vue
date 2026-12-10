@@ -630,7 +630,7 @@ input[type='radio']:checked + label {
   transition: border-color 160ms ease, color 160ms ease;
 }
 
-/* placeholder tile is actionable: magenta --select per the color-role convention */
+/* placeholder tile is actionable: gold --select per the color-role convention */
 .campaign-box-placeholder:hover,
 .campaign-box-placeholder.selected-campaign {
   border-color: var(--select, magenta);

@@ -378,7 +378,7 @@ async function debugAddCardToDeck(card: CardDef) {
 
 <style scoped>
 /* Pending drop target — the receiver of the drag, so cyan, matching
-   `cards-under-indicator--dragged-over` rather than the magenta reserved for
+   `cards-under-indicator--dragged-over` rather than the select gold reserved for
    choices the game is awaiting. Refused drops get a plain red: an error state,
    not a role in the highlight language. */
 .deck--drop-target {
