@@ -2,7 +2,9 @@ import { inject, provide, ref, type InjectionKey, type Ref } from 'vue'
 
 /* What each seat is looking at: the card its overlay is showing, passed around the
  * room over the game socket (a Focus message the server hands on as it came, nothing
- * stored). Not the pointer, only the card, so it means the same on every screen. */
+ * stored). Not the pointer, only the card, so it means the same on every screen.
+ * Nothing but this display may ride on it: it is gone on reload, so another seat's UI
+ * (closing a reveal, holding a question) must never wait on a Focus message. */
 
 export interface FocusTarget {
   /** The card image the seat's overlay shows. */
