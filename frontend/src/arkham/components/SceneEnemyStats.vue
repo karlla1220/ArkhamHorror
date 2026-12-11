@@ -1,13 +1,14 @@
 <script lang="ts" setup>
-/* Fight/health/evade on an enemy's scene frame, drawn as text in its three diamonds (centres
- * 186/408/631 by 172/196/172 of the 765x657 frame; health larger, the side two smaller and inside
- * their diamonds, clear of the fist and boot: the user's picks). The values
+/* The diamonds of an enemy's scene card with fight/health/evade drawn in them (seen centres 186/408/631
+ * by 172/196/172 of a 765x821 box whose bottom 655 is the body; health larger, the side two smaller
+ * and inside their diamonds, clear of the fist and boot: the user's picks). The values
  * are the engine's (Enemy.modifiedFight/Health/Evade); one it cannot give (X, none) shows "—". A
  * fight or evade the game has changed from the card's glows: up like the scenario acting on you
  * (--threat), down like a choice you have (--usable). Health is not marked (the user's call: per-
- * investigator and other health changes are not worth a mark). Lays itself over the box it is put
- * in (absolute, inset 0, no pointer); sizes are in frame widths (cqw). */
+ * investigator and other health changes are not worth a mark). Put it in the body's box: it lays
+ * itself over it and rises 166 units past its top (no pointer); sizes are in frame widths (cqw). */
 import { computed } from 'vue'
+import { markSceneEnemyFrameMissing, sceneEnemyGems } from '@/arkham/sceneEnemy'
 
 const props = defineProps<{
   /** null: the engine has no number for it ("—"); absent: no enemy in play to ask, nothing drawn */
@@ -27,6 +28,7 @@ const evadeDrift = computed(() => drift(props.evade, props.printedEvade))
 
 <template>
   <span class="scene-stats">
+    <img class="scene-stats__gems" :src="sceneEnemyGems" alt="" draggable="false" data-fallback-chain="" @error="markSceneEnemyFrameMissing()" />
     <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" :class="fightDrift && `scene-stats__n--${fightDrift}`">{{ show(fight) }}</span>
     <span v-if="health !== undefined" class="scene-stats__n scene-stats__n--health">{{ show(health) }}</span>
     <span v-if="evade !== undefined" class="scene-stats__n scene-stats__n--evade" :class="evadeDrift && `scene-stats__n--${evadeDrift}`">{{ show(evade) }}</span>
@@ -36,10 +38,22 @@ const evadeDrift = computed(() => drift(props.evade, props.printedEvade))
 <style scoped>
 .scene-stats {
   position: absolute;
-  inset: 0;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 765 / 821;
   container-type: inline-size;
   pointer-events: none;
   line-height: normal;
+}
+
+/* the diamonds image sits at x 58 of the box (690 of 765 wide), its top at the box's */
+.scene-stats__gems {
+  position: absolute;
+  left: 7.58cqw;
+  top: 0;
+  width: 90.2cqw;
+  max-width: none;
 }
 
 /* white with an ink outline in Unquiet Spirits, like the attack discs */

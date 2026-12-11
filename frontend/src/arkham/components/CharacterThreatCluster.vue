@@ -210,10 +210,10 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 .engaged-enemy-thumb--scene {
   width: var(--scene-enemy-width);
   height: auto;
-  /* the whole card shows (nothing to crop), and its discs hang off its corners */
+  /* the whole card shows (nothing to crop), its discs hang off its corners and its diamonds rise
+     166/765 of its width past its top: room for them above */
   overflow: visible;
-  /* the frame is open beside its diamonds: the cluster shows through, not a dark box */
-  background: transparent;
+  margin-top: calc(var(--scene-enemy-width) * 0.217);
 }
 
 .engaged-enemy-thumb__art {

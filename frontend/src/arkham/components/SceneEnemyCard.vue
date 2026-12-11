@@ -44,12 +44,11 @@ watch(frame, (ok) => { if (!ok) emit('missing') }, { immediate: true })
          so the global localized-image fallback must not swap in an English path that does not exist. -->
     <img class="scene-enemy__frame" :src="frame" alt="" data-fallback-chain="" @error="markSceneEnemyFrameMissing()" />
     <SceneEnemyStats
-      v-if="enemy"
-      :fight="enemy.modifiedFight"
-      :health="enemy.modifiedHealth"
-      :evade="enemy.modifiedEvade"
-      :printedFight="enemy.printedFight"
-      :printedEvade="enemy.printedEvade"
+      :fight="enemy?.modifiedFight"
+      :health="enemy?.modifiedHealth"
+      :evade="enemy?.modifiedEvade"
+      :printedFight="enemy?.printedFight"
+      :printedEvade="enemy?.printedEvade"
     />
     <SceneEnemyDiscs :damage="enemy?.healthDamage" :horror="enemy?.sanityDamage" :threat="threat" />
   </div>
@@ -64,7 +63,7 @@ watch(frame, (ok) => { if (!ok) emit('missing') }, { immediate: true })
   border-radius: 10px;
 }
 
-/* in flow, so it gives the card its height; above the art (later, both positioned) */
+/* the body: in flow, so it gives the card its height; above the art (later, both positioned) */
 .scene-enemy__frame {
   position: relative;
   display: block;
