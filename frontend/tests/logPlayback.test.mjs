@@ -78,19 +78,40 @@ test('log playback: a test is decided on its screen, its result and what follows
   assert.deepEqual(nested.map((e) => logPlayback(e, nested)), [null, 'shown', 'shown'])
 })
 
-test('log playback: threat rows are the scenario acting on an investigator', async (t) => {
-  const { logThreat, LOG_THREAT_KEYS, LOG_PLAY_KINDS } = await load(t)
-  for (const key of LOG_THREAT_KEYS) assert.notEqual(LOG_PLAY_KINDS[key] ?? 'hidden', 'hidden', `${key} is a threat but never plays`)
+test('log playback: every played key has its board effect, and only played keys do', async (t) => {
+  const { LOG_BOARD_EFFECTS, LOG_PLAY_KINDS } = await load(t)
+  const played = Object.keys(LOG_PLAY_KINDS).filter((k) => !['hidden', 'testScreen'].includes(LOG_PLAY_KINDS[k]))
+  assert.deepEqual(played.filter((k) => !(k in LOG_BOARD_EFFECTS)), [], 'played keys missing from LOG_BOARD_EFFECTS')
+  assert.deepEqual(Object.keys(LOG_BOARD_EFFECTS).filter((k) => !played.includes(k)), [], 'LOG_BOARD_EFFECTS keys that never play')
+})
+
+test('log playback: threat rows are the scenario acting on an investigator or the clock running down', async (t) => {
+  const { logBoardEffect } = await load(t)
   const ref = (kind, entityId) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode: null, cardId: null, faceDown: false } })
   const row = (key, vars = {}) => ({ seq: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
-  assert.equal(logThreat(row('log.enemyAttacks', { enemy: ref('RefEnemy', 'e1') })), true)
-  assert.equal(logThreat(row('log.drawsTreachery')), true)
-  assert.equal(logThreat(row('log.takesHorrorFrom')), true)
-  assert.equal(logThreat(row('log.movesTo')), false)
-  assert.equal(logThreat(row('log.discoveredCluesAt')), false)
-  // A defeat is a threat when an investigator went down, not when an enemy did.
-  assert.equal(logThreat(row('log.defeated', { target: ref('RefInvestigator', 'i1') })), true)
-  assert.equal(logThreat(row('log.defeatedBy', { target: ref('RefEnemy', 'e1') })), false)
+  assert.equal(logBoardEffect(row('log.enemyAttacks', { enemy: ref('RefEnemy', 'e1') })), 'threat')
+  assert.equal(logBoardEffect(row('log.drawsTreachery')), 'threat')
+  assert.equal(logBoardEffect(row('log.takesHorrorFrom')), 'threat')
+  assert.equal(logBoardEffect(row('log.agendaAdvances')), 'threat')
+  assert.equal(logBoardEffect(row('log.placesDoom')), 'threat')
+  assert.equal(logBoardEffect(row('log.removesDoom')), 'ring')
+  assert.equal(logBoardEffect(row('log.movesTo')), 'ring')
+  assert.equal(logBoardEffect(row('log.discoveredCluesAt')), 'ring')
+  // A defeat is a threat when one of ours went down, not when an enemy did.
+  assert.equal(logBoardEffect(row('log.defeated', { target: ref('RefInvestigator', 'i1') })), 'threat')
+  assert.equal(logBoardEffect(row('log.defeated', { target: ref('RefAsset', 'a1') })), 'threat')
+  assert.equal(logBoardEffect(row('log.defeatedBy', { target: ref('RefEnemy', 'e1') })), 'ring')
+})
+
+test('log playback: a card ref with no entity id is known by its card id', async (t) => {
+  const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { logRefId } = await server.ssrLoadModule('/src/arkham/logNews.ts')
+  const ref = (entityId, cardId) => ({ tag: 'LogRefPart', contents: { kind: 'RefTreachery', entityId, cardCode: '01163', cardId, faceDown: false } })
+  assert.equal(logRefId(ref(null, 'card-1')), 'card-1')
+  assert.equal(logRefId(ref('entity-1', 'card-1')), 'entity-1')
+  assert.equal(logRefId(ref(null, null)), null)
+  assert.equal(logRefId({ tag: 'LogText', contents: 'x' }), null)
 })
 
 test('board highlight: a playing row lights its places alongside hover, apart from it', async (t) => {
@@ -99,13 +120,13 @@ test('board highlight: a playing row lights its places alongside hover, apart fr
   const { createBoardHighlightStore } = await server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts')
   const s = createBoardHighlightStore()
   s.setHoverIds(['hovered'])
-  s.setPlaying(['moved-to'], false)
+  s.setPlaying(['moved-to'], 'ring')
   assert.equal(s.isHighlighted('hovered'), true)
   assert.equal(s.isHighlighted('moved-to'), true)
   assert.equal(s.isHovered('moved-to'), false)
   assert.equal(s.isPlayingThreat('moved-to'), false)
   // The next row is a threat: its places are threat ones, the last row's are gone.
-  s.setPlaying(['attacker'], true)
+  s.setPlaying(['attacker'], 'threat')
   assert.equal(s.isHighlighted('moved-to'), false)
   assert.equal(s.isPlayingThreat('attacker'), true)
   assert.equal(s.isHighlighted('attacker'), true)

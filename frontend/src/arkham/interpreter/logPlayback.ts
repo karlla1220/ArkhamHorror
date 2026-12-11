@@ -1,4 +1,4 @@
-import type { LogEntry } from '@/arkham/types/GameLog'
+import type { LogEntry, LogRefKind } from '@/arkham/types/GameLog'
 
 /* Which engine log rows are played back as they arrive (see AGENTS.md: playback
  * explains why the next question was asked).
@@ -165,33 +165,118 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.noCardInHandWithDreaming': 'hidden',
 }
 
-/* Shown rows that are the scenario acting on an investigator: their places get the
- * threat ring (--threat, stronger than an attacking enemy's steady one) instead of the
- * hovered one. A defeat is one by key only when it is an investigator's: see logThreat. */
-export const LOG_THREAT_KEYS: ReadonlySet<string> = new Set([
-  'log.enemyAttacks',
-  'log.enemySpawned',
-  'log.enemySpawnedAt',
-  'log.drawsEncounter',
-  'log.drawsTreachery',
-  'log.drawsPeril',
-  'log.takesDamage',
-  'log.takesDamageFrom',
-  'log.takesHorror',
-  'log.takesHorrorFrom',
-  'log.takesDamageAndHorror',
-  'log.takesDamageAndHorrorFrom',
-])
+/* What each played row does on the board while it plays (재생): the one table to edit
+ * when a row kind gets an effect of its own (doom placed, a clue moved, damage...), with
+ * its one case in useBoardHighlight's setPlaying.
+ *
+ * - ring: the places the row names get the hovered ring.
+ * - threat: the scenario acting on an investigator, or the clock running down (doom, the
+ *   agenda advancing): the threat ring, louder than an attacking enemy's steady one. A
+ *   scene with it takes the threat tone too.
+ *
+ * Where the effect depends on what the row is about, the entry is keyed by the row's
+ * target kind (`other` for the rest): the engine writes every defeat with one key, and an
+ * enemy going down is the point while one of ours going down is a loss (the scene's stamp
+ * follows the same split). Every played key has an entry; tests/logPlayback.test.mjs fails
+ * when one is missing. Removing doom is good news, so it stays a ring. */
+export type LogBoardEffect = 'ring' | 'threat'
+type ByTarget = { readonly [kind in LogRefKind]?: LogBoardEffect } & { readonly other: LogBoardEffect }
 
-/** Whether a played row is a threat: one of LOG_THREAT_KEYS, or an investigator defeated
- * (the engine writes every defeat with one key; what went down is the row's target). */
-export function logThreat(entry: LogEntry): boolean {
+export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarget>> = {
+  'log.round': 'ring',
+  'log.turn': 'ring',
+  'log.phase.mythos': 'ring',
+  'log.phase.investigation': 'ring',
+  'log.phase.enemy': 'ring',
+  'log.phase.upkeep': 'ring',
+  'log.skillTestPassed': 'ring',
+  'log.skillTestPassedAgainst': 'ring',
+  'log.skillTestPassedVs': 'ring',
+  'log.skillTestFailed': 'ring',
+  'log.skillTestFailedAgainst': 'ring',
+  'log.skillTestFailedVs': 'ring',
+  'log.movesTo': 'ring',
+  'log.isMovedTo': 'ring',
+  'log.enemyMovesTo': 'ring',
+  'log.locationRevealed': 'ring',
+  'log.discoveredCluesAt': 'ring',
+  'log.placesClues': 'ring',
+  'log.placesCluesOnLocation': 'ring',
+  'log.removesClues': 'ring',
+  'log.spendsClues': 'ring',
+  'log.placesDoom': 'threat',
+  'log.removesDoom': 'ring',
+  'log.gainsResources': 'ring',
+  'log.spendsResources': 'ring',
+  'log.takesDamage': 'threat',
+  'log.takesDamageFrom': 'threat',
+  'log.takesHorror': 'threat',
+  'log.takesHorrorFrom': 'threat',
+  'log.takesDamageAndHorror': 'threat',
+  'log.takesDamageAndHorrorFrom': 'threat',
+  'log.healsDamage': 'ring',
+  'log.healsHorror': 'ring',
+  'log.enemySpawned': 'threat',
+  'log.enemySpawnedAt': 'threat',
+  'log.engages': 'ring',
+  'log.disengages': 'ring',
+  'log.enemyAttacks': 'threat',
+  'log.retaliate': 'ring',
+  'log.evades': 'ring',
+  'log.defeated': { RefEnemy: 'ring', other: 'threat' },
+  'log.defeatedBy': { RefEnemy: 'ring', other: 'threat' },
+  'log.damageCancelled': 'ring',
+  'log.horrorCancelled': 'ring',
+  'log.attackCancelled': 'ring',
+  'log.attackCancelledBy': 'ring',
+  'log.revelationCancelled': 'ring',
+  'log.revelationCancelledBy': 'ring',
+  'log.attackOfOpportunityIgnored': 'ring',
+  'log.attackOfOpportunityIgnoredBy': 'ring',
+  'log.actAdvances': 'ring',
+  'log.agendaAdvances': 'threat',
+  'log.activatesAbility': 'ring',
+  'log.triggersAbility': 'ring',
+  'log.triggersForcedAbility': 'ring',
+  'log.triggersHauntedAbility': 'ring',
+  'log.playsCard': 'ring',
+  'log.drawsCard': 'ring',
+  'log.drawsCardFrom': 'ring',
+  'log.drawsEncounter': 'threat',
+  'log.drawsTreachery': 'threat',
+  'log.drawsPeril': 'threat',
+  'log.discarded': 'ring',
+  'log.discardedBy': 'ring',
+  'log.discardsCards': 'ring',
+  'log.attachesTo': 'ring',
+  'log.takesControlOf': 'ring',
+  'log.removedFromGame': 'ring',
+  'log.exiled': 'ring',
+  'log.surge': 'ring',
+  'log.surgeFrom': 'ring',
+  'log.searchFound': 'ring',
+  'log.returnsCardsFromDiscardToHand': 'ring',
+  'log.exposes': 'ring',
+  'log.exposesAt': 'ring',
+  'log.placesConcealed': 'ring',
+  'log.placesConcealedAt': 'ring',
+  'log.placedConcealed': 'ring',
+  'log.eliminated': 'ring',
+  'log.resigns': 'ring',
+  'log.agnesCollectsMemory': 'ring',
+  'log.agnesStealsMemory': 'ring',
+  'log.elspethCollectsMemory': 'ring',
+}
+
+/** What a played row does on the board (LOG_BOARD_EFFECTS); a row with no entry rings. */
+export function logBoardEffect(entry: LogEntry): LogBoardEffect {
   const head = entry.body.find((p) => p.tag === 'LogI18n')
-  if (head?.tag !== 'LogI18n') return false
+  if (head?.tag !== 'LogI18n') return 'ring'
   const [key, vars] = head.contents
-  if (LOG_THREAT_KEYS.has(key)) return true
-  const target = vars.target
-  return (key === 'log.defeated' || key === 'log.defeatedBy') && target?.tag === 'LogRefPart' && target.contents.kind === 'RefInvestigator'
+  const effect = LOG_BOARD_EFFECTS[key] ?? 'ring'
+  if (typeof effect === 'string') return effect
+  const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
+  return (target && effect[target]) || effect.other
 }
 
 /* Parts of another row (`log.action.investigate` inside a test's line) and the

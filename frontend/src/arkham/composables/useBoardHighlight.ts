@@ -1,5 +1,6 @@
 import { inject, provide, readonly, ref, type InjectionKey, type Ref } from 'vue'
 import type { ActionCategory } from '@/arkham/interpreter'
+import type { LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 
 export interface BoardHighlightStore {
   hoveredIds: Readonly<Ref<ReadonlySet<string>>>
@@ -12,7 +13,7 @@ export interface BoardHighlightStore {
   isHovered: (id: string | null | undefined) => boolean
   isFocusedTarget: (id: string | null | undefined) => boolean
   isHighlighted: (id: string | null | undefined) => boolean
-  setPlaying: (ids: Iterable<string>, threat: boolean) => void
+  setPlaying: (ids: Iterable<string>, effect: LogBoardEffect) => void
   clearPlaying: () => void
   isPlayingThreat: (id: string | null | undefined) => boolean
 }
@@ -53,9 +54,22 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const isFocusedTarget = (id: string | null | undefined) =>
     Boolean(id && focusedTargetIds.value.has(id))
 
-  const setPlaying = (ids: Iterable<string>, threat: boolean) => {
-    playingIds.value = threat ? new Set() : new Set(ids)
-    playingThreatIds.value = threat ? new Set(ids) : new Set()
+  /* The one place a played row's board effect (LOG_BOARD_EFFECTS) is applied: a new
+   * effect is a case here, and the places it lights read it from this store. */
+  const setPlaying = (ids: Iterable<string>, effect: LogBoardEffect) => {
+    clearPlaying()
+    switch (effect) {
+      case 'ring':
+        playingIds.value = new Set(ids)
+        return
+      case 'threat':
+        playingThreatIds.value = new Set(ids)
+        return
+      default: {
+        const unhandled: never = effect
+        throw new Error(`unhandled board effect ${String(unhandled)}`)
+      }
+    }
   }
 
   const clearPlaying = () => {

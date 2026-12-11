@@ -7,6 +7,14 @@ export const logHead = (e: LogEntry) =>
 
 export const logRef = (part: LogPart | undefined): LogRef | null => (part?.tag === 'LogRefPart' ? part.contents : null)
 
+/* The board id of what a part names. A card ref (ToLogRef Card: a card drawn, an enemy
+ * spawned) carries its cardId and no entityId; an entity takes its card's id (see
+ * boardAnchor.ts), so the cardId is the id the board knows it by. */
+export const logRefId = (part: LogPart | undefined): string | null => {
+  const ref = logRef(part)
+  return ref?.entityId ?? ref?.cardId ?? null
+}
+
 /** Whose it is: the investigator named, or the controller of the asset named. */
 export function logOwner(game: Game, ref: LogRef | null): string | null {
   if (!ref?.entityId) return null

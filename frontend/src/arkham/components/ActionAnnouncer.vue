@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logHead, logNews, logOwner, logRef } from '@/arkham/logNews'
-import { logPlayback, logThreat, testResultOf } from '@/arkham/interpreter/logPlayback'
+import { logArt, logHead, logNews, logOwner, logRef, logRefId } from '@/arkham/logNews'
+import { logBoardEffect, logPlayback, testResultOf, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -27,8 +27,8 @@ import { useLockQueue } from '@/arkham/lockQueue'
  * Only pacing is timed here; nothing is decided by it.
  *
  * The card always sits in the middle; the places the row names are ringed by the board
- * itself (useBoardHighlight's playing set, the hovered ring, or the threat ring for a
- * threat row), so a ring follows its card however the board moves while the row plays.
+ * itself (useBoardHighlight's setPlaying, with the row's effect from LOG_BOARD_EFFECTS),
+ * so a ring follows its card however the board moves while the row plays.
  * A place not on screen shows nothing. */
 const props = defineProps<{ game: Game; playerId: string }>()
 
@@ -73,13 +73,13 @@ interface Announcement {
   image: string | null
   // The entities the row names, ringed on the board while it plays.
   ids: string[]
-  // The scenario acting on an investigator (logThreat): the threat ring, not the hovered one.
-  threat: boolean
+  // What it does on the board (LOG_BOARD_EFFECTS); a scene with a threat takes its tone.
+  effect: LogBoardEffect
   // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
   scene: boolean
   /* A defeat's scene is stamped: an enemy going down is the point (gold), one of ours
-   * -- an investigator, an ally -- is a loss (red). The engine writes both with one key;
-   * what was defeated is the row's target. */
+   * -- an investigator, an ally -- is a loss (red), as LOG_BOARD_EFFECTS splits it by
+   * the row's target. */
   defeat: 'enemy' | 'ours' | null
   /* An investigator out of the scenario. A defeated one is logged as eliminated, as one who
    * resigned is; which it was their state says -- read as the row shows, since the row is
@@ -133,8 +133,9 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
   const actorId = DAMAGE_KEYS.has(key) ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
   const actor = actorId ? props.game.investigators[actorId] : undefined
   const art = logArt(vars) ?? entry.source?.cardCode ?? null
+  const effect = logBoardEffect(entry)
   const defeated = DEFEAT_KEYS.has(key) ? logRef(vars.target)?.kind ?? null : null
-  const defeat = defeated === null ? null : defeated === 'RefEnemy' ? 'enemy' : 'ours'
+  const defeat = defeated === null ? null : effect === 'threat' ? 'ours' : 'enemy'
   const outId = key === 'log.eliminated' ? logRef(vars.investigator)?.entityId ?? null : null
   const out = outId ? props.game.investigators[outId] : undefined
   const verbKey = `hud.announce.verb.${
@@ -160,8 +161,8 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
-    ids: Object.values(vars).flatMap((part) => logRef(part)?.entityId ?? []),
-    threat: logThreat(entry),
+    ids: Object.values(vars).flatMap((part) => logRefId(part) ?? []),
+    effect,
     defeat,
     outId,
   }
@@ -226,7 +227,7 @@ async function pump() {
       playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
-      highlight.setPlaying(next.ids, next.threat)
+      highlight.setPlaying(next.ids, next.effect)
       await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       highlight.clearPlaying()
@@ -291,7 +292,7 @@ onBeforeUnmount(() => {
     <div
       v-if="current && visible && current.scene"
       class="action-announcer__dim"
-      :class="{ 'action-announcer__dim--loss': shownDefeat === 'ours' }"
+      :class="{ 'action-announcer__dim--loss': shownDefeat === 'ours' || current.effect === 'threat' }"
     />
     <transition name="announce">
       <div
@@ -303,6 +304,7 @@ onBeforeUnmount(() => {
           'action-announcer--scene': current.scene,
           'action-announcer--defeat': shownDefeat,
           'action-announcer--defeat-ours': shownDefeat === 'ours',
+          'action-announcer--threat': current.scene && current.effect === 'threat',
         }"
         role="status"
         aria-live="polite"
@@ -441,11 +443,14 @@ onBeforeUnmount(() => {
   background: rgba(30, 0, 0, 0.6);
 }
 
-.action-announcer--defeat-ours {
+/* A loss, or a scene that is the scenario closing in (an agenda advancing): red. */
+.action-announcer--defeat-ours,
+.action-announcer--threat {
   border-color: var(--threat);
 }
 
-.action-announcer--defeat-ours .action-announcer__verb {
+.action-announcer--defeat-ours .action-announcer__verb,
+.action-announcer--threat .action-announcer__verb {
   color: var(--threat);
 }
 
