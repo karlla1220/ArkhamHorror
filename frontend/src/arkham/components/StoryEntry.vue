@@ -600,7 +600,7 @@ const flippableCard = (cardCode: string) => {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   color: #d8d0df;
   display: flex;
-  font-family: Arial, sans-serif;
+  font-family: "GyeonggiBatang", Arial, sans-serif;
   font-size: 0.72em;
   font-weight: 700;
   justify-content: center;

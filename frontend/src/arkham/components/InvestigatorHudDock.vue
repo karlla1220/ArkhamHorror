@@ -1147,6 +1147,7 @@ onBeforeUnmount(() => {
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
         'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !highlight.isPlayingThreat(investigator.id),
         'hud-identity--playing-threat': highlight.isPlayingThreat(investigator.id),
+        'playback-anchor': highlight.isPlayingPrimary(investigator.id),
       }"
       :data-id="investigator.id"
       :data-image="fullCardImageUrl"
@@ -1701,7 +1702,7 @@ onBeforeUnmount(() => {
 
 .hud-ribbon__name b {
   display: block;
-  font: 800 17px 'Noto Serif KR', 'Times New Roman', serif;
+  font: 800 17px "GyeonggiBatang", 'Noto Serif KR', 'Times New Roman', serif;
   line-height: 1.15;
   color: #fff;
   text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.1), 2px 2px 4px #000;

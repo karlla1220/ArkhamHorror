@@ -1244,7 +1244,7 @@ input[type='radio']:checked + label {
   padding: 0 12px;
   max-width: 42ch;
   color: rgba(255, 255, 255, 0.6);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: "BonMyeongjo", Georgia, 'Times New Roman', serif;
   font-size: 15px;
   font-style: italic;
   font-weight: 400;

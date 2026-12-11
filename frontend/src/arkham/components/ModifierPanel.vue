@@ -111,7 +111,7 @@ const statLabel = (r: StatReading) =>
   flex-direction: column;
   min-width: 0;
   color: #f0f0f0;
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
 }
 
 .modifier-panel__empty {

@@ -320,7 +320,7 @@ h2.title {
   background: rgba(0, 0, 0, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.85);
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 0.72em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -529,4 +529,15 @@ h2.title {
   height: 100%;
   object-fit: cover;
   object-position: 50% 20%;
+}
+
+/* The 재생 모달's anchor (ActionAnnouncer): the place a played row is about wears
+   `playback-anchor` wherever it is drawn (useBoardHighlight's isPlayingPrimary). Only one
+   copy takes the anchor name: the map copy when the map draws it (as boardAnchor.ts's
+   mapFirst), else the copy elsewhere (the HUD, the top bar, the hand). */
+@supports (anchor-name: --x) {
+  .location-cards-container .playback-anchor,
+  body:not(:has(.location-cards-container .playback-anchor)) .playback-anchor {
+    anchor-name: --playback-target;
+  }
 }

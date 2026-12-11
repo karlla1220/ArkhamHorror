@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
@@ -103,9 +104,10 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--exhausted': enemy.exhausted,
         'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
         'engaged-enemy-thumb--engageable': canEngage(enemy),
-        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId),
+        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId),
         'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
         'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
+        'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
         'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"
@@ -137,6 +139,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       <span v-if="canEngage(enemy)" class="engaged-enemy-thumb__engage-pip">
         {{ t('Engage') }}
       </span>
+      <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
     </button>
   </div>
 </template>

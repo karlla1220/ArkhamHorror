@@ -353,7 +353,7 @@ export default defineComponent({
 
 .basic, :deep(.basic), p.basic, :deep(p.basic) {
   font-style: normal !important;
-  font-family: auto !important;
+  font-family: "GyeonggiBatang", auto !important;
 }
 
 /* The marker `[^n]` leaves in the prose, pointing at the note of the same number
@@ -400,7 +400,7 @@ export default defineComponent({
   }
 }
 
-:deep(b) { font-family: none; }
+:deep(b) { font-family: "GyeonggiBatang", none; }
 :deep(i) { font-style: italic; }
 
 :deep([data-image-id]) {
@@ -462,7 +462,7 @@ p.billenia, :deep(p.billenia) {
 :deep(strong), :deep(b), b, strong {
   font-weight: bolder !important;
   font-style: normal !important;
-  font-family: auto !important;
+  font-family: "GyeonggiBatang", auto !important;
 }
 
 .term, :deep(.term) {

@@ -155,7 +155,7 @@ const grunge = `url(${imgsrc('grunge.png')})`
 /* Darkgoldenrod, as every other beta marker in the app, but on parchment it
    needs the darker ink to stay legible. */
 .beta-pill {
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
