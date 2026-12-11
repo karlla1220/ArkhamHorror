@@ -20,6 +20,8 @@ import { useBoardHighlight, type BoardHighlightStore } from '@/arkham/composable
 import type { Game } from '@/arkham/types/Game'
 import type { Question } from '@/arkham/types/Question'
 import { actionsToList } from '@/arkham/types/Action'
+import { type ArkhamKey, keysMatch } from '@/arkham/types/Key'
+import { MessageType } from '@/arkham/types/Message'
 
 export interface ActionHubContext {
   hub: ComputedRef<ActionHubViewModel>
@@ -42,6 +44,17 @@ export interface ActionHubContext {
 }
 
 export const actionHubKey: InjectionKey<ActionHubContext> = Symbol('actionHub')
+
+/** Whether a choice picks one of these keys. A KeyLabel carries the key itself and no entity ref,
+ *  so it is matched on the key, as Key.vue does. */
+export const choicePicksKey = (c: InterpretedChoice, keys: readonly ArkhamKey[]): boolean => {
+  const message = c.message
+  return message.tag === MessageType.KEY_LABEL && keys.some((k) => keysMatch(message.key, k))
+}
+
+/** A question's read-only rows (flavour, a greyed-out option, a tooltip): nothing to do. */
+const INERT_CHOICES = new Set<string>([MessageType.INFO, MessageType.INVALID_LABEL, MessageType.TOOLTIP_LABEL])
+export const isInertChoice = (c: InterpretedChoice): boolean => INERT_CHOICES.has(c.message.tag)
 
 /** The enemy a choice is about: its target if that is an enemy, else its source. */
 export const enemyOfChoice = (c: InterpretedChoice): string | null =>

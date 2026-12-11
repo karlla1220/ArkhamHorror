@@ -88,7 +88,8 @@ import Location from '@/arkham/components/Location.vue';
 import TreacheryView from '@/arkham/components/Treachery.vue';
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue';
 import { useGameChoices } from '@/arkham/composables/useGameChoices';
-import { provideActionHub, provideTableStatus } from '@/arkham/composables/useActionHub';
+import { choicePicksKey, isInertChoice, provideActionHub, provideTableStatus } from '@/arkham/composables/useActionHub';
+import { enemiesInVictoryDisplay } from '@/arkham/victoryDisplay';
 import type { Question } from '@/arkham/types/Question';
 import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
 import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
@@ -2414,17 +2415,6 @@ async function addChaosToken(face: any){
   debug.send(props.game.id, {tag: 'AddChaosToken', contents: face})
 }
 
-// Compact top bar (ScenarioTopBar) + collapsible scenario card shelf.
-// On desktop the legacy .scenario-cards strip is collapsed by default to give
-// the location board more vertical space, and auto-expands whenever any
-// scenario-specific gimmick, attached treachery, multi-choice agenda/act, or
-// discard/victory interaction is active so zero display info or choices hide.
-const scenarioShelfOpen = ref(false)
-const hasMultiChoiceAgendaOrAct = computed(() =>
-  [...Object.keys(props.game.agendas ?? {}), ...Object.keys(props.game.acts ?? {})].some(
-    (id) => actionHub.choicesForEntity(id).length > 1,
-  ),
-)
 const openEncounterDiscard = () => doShowCards(discards, t('hud.scenarioBar.encounterDiscardPile'), true)
 const openVictoryDisplay = () => doShowCards(victoryDisplay, t('scenario.victoryDisplay'), false)
 const openSpectralDiscard = () => doShowCards(spectralDiscards, t('hud.scenarioBar.spectralDiscardPile'), true)
@@ -2438,87 +2428,47 @@ provide('scenarioHudActions', {
   openVictory: openVictoryDisplay,
 })
 
-// Enemies, stories and assets placed beside or on the agenda or act are drawn only by Agenda.vue /
-// Act.vue, which live in the shelf: without them here an enemy next to the agenda shows nowhere.
-const BESIDE_AGENDA_ACT = new Set(['NextToAgenda', 'NextToAct', 'AttachedToAgenda'])
-const anythingBesideAgendaOrAct = computed<boolean>(() =>
-  [props.game.enemies, props.game.stories, props.game.assets].some((group) =>
-    Object.values(group ?? {}).some((e) => BESIDE_AGENDA_ACT.has(e.placement.tag)),
-  ),
-)
-const hasAgendaActExtras = computed<boolean>(() => {
-  const agendas = Object.values(props.game.agendas ?? {})
-  const acts = Object.values(props.game.acts ?? {})
-  return Boolean(
-    anythingBesideAgendaOrAct.value ||
-    cardsUnderAgenda.value.length > 0
-    || cardsNextToAgenda.value.length > 0
-    || cardsUnderAct.value.length > 0
-    || cardsNextToAct.value.length > 0
-    || agendaGroupedTreacheries.value.length > 0
-    || agendas.some((a) => a.treacheries.length > 0)
-    || acts.some((a) => a.treacheries.length > 0 || a.cardsUnderneath.length > 0 || a.keys.length > 0)
-    || hasMultiChoiceAgendaOrAct.value
+/* The drawer (.scenario-cards) is mobile only. On desktop each of its blocks has a home:
+ * - what hangs off an agenda or act: the banner (ScenarioTopBar / BannerHangers);
+ * - the encounter piles and the victory display: the hand's deck dock (BottomDeckDock);
+ * - the scenario reference block: the panel the top bar's scenario chip opens;
+ * - off-map entities and the scenario's rule reminders: the top bar's right side.
+ * The last two are teleported from here into the bar (#scenario-reference-slot,
+ * #scenario-offmap-slot), so they keep their state and handlers in this file; on mobile the
+ * teleports are off and they stay in the drawer. The bar says when its targets exist
+ * (`slotsReady`); a remount of the bar re-targets the teleports by their key. */
+const showEncounterDecksInShelf = computed<boolean>(() => isMobile.value)
+const showAgendaActInShelf = computed<boolean>(() => isMobile.value)
+const showVictoryInShelf = computed<boolean>(() => isMobile.value)
+const victoryZoneEnemies = computed(() => enemiesInVictoryDisplay(props.game))
+/* Teleports are never switched in place: each change of target state (the bar mounted, the
+ * layout going mobile) changes their key, so they mount fresh where the target already exists. A
+ * Teleport whose target appears in the same patch, or toggles `disabled` while its target is being
+ * removed, fails to move its children. 0 = no bar to teleport into. */
+const barSlotsKey = ref(0)
+let barMounts = 0
+const onBarSlotsReady = () => { barSlotsKey.value = ++barMounts }
+watch(isMobile, (mobile) => { if (mobile) barSlotsKey.value = 0 }, { flush: 'sync' })
+const teleportToBar = computed<boolean>(() => !isMobile.value && barSlotsKey.value > 0)
+
+/* The reference panel rings its chip while a question names something in it, and opens by itself
+ * when nothing else is left to do. */
+const referenceChoices = computed(() => {
+  const ids = new Set<string>([
+    ...scenarioReferenceTreacheries.value,
+    ...cardsUnderScenarioReference.value.map((c) => cardId(c)),
+    ...scenarioSealedChaosTokens.value.map((token) => token.id),
+  ])
+  const abilityIndexes = new Set(abilities.value.map((a) => a.index))
+  const allKeys = [...keys.value, ...spentKeys.value]
+  return actionHub.hub.value.allChoices.filter((c) =>
+    abilityIndexes.has(c.index) || c.highlightIds.some((id) => ids.has(id)) || choicePicksKey(c, allKeys),
   )
 })
-const hasScenarioGuideExtras = computed<boolean>(() =>
-  Boolean(
-    scenarioReferenceTreacheries.value.length > 0
-    || scenarioSealedChaosTokens.value.length > 0
-    || cardsUnderScenarioReference.value.length > 0
-    || keys.value.length > 0
-    || spentKeys.value.length > 0
-    || abilities.value.length > 0
-    || additionalReferences.value.length > 0
-    || Boolean(currentDepth.value)
-    || Boolean(civiliansSlain.value)
-    || strengthOfTheAbyss.value !== undefined
-    || Boolean(targets.value)
-    || Boolean(scraps.value)
-    || Boolean(switches.value)
-    || Boolean(darknessLevel.value)
-    || Boolean(signOfTheGods.value)
-    || Boolean(cthulhuRage.value)
-    || Boolean(distortion.value)
-    || Boolean(spiritualDisturbance.value)
-    || Boolean(hasPool.value)
-    || heededDanielsWarning.value
-    || speaksTheUnspeakableOath.value
-  ),
-)
-
-// On desktop the encounter piles and the victory display live in the hand's deck dock
-// (BottomDeckDock); the drawer keeps them for mobile, which has no dock yet.
-const showEncounterDecksInShelf = computed<boolean>(() => isMobile.value)
-const showAgendaActInShelf = computed<boolean>(() =>
-  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasAgendaActExtras.value),
-)
-const showScenarioGuideInShelf = computed<boolean>(() =>
-  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasScenarioGuideExtras.value),
-)
-const showVictoryInShelf = computed<boolean>(() => isMobile.value)
-
-const scenarioShelfAutoOpen = computed<boolean>(() => {
-  return Boolean(
-    anyInTheShadowLocations.value
-    || inTheShadows.value.length > 0
-    || inTheShadowsInvestigators.value.length > 0
-    || (isMobile.value && tarotCards.value.length > 0)
-    || Boolean(topEnemyInVoid.value)
-    || showCthulhuBoard.value
-    || (isMobile.value && (scenarioDecks.value?.length ?? 0) > 0)
-    || pursuit.value.length > 0
-    || globalEnemies.value.length > 0
-    || globalStories.value.length > 0
-    || globalAssets.value.length > 0
-    || hollowed.value.length > 0
-    || hasAgendaActExtras.value
-    || hasScenarioGuideExtras.value
-    || showScenarioNotifierBar.value
-    || forcedShowOutOfPlay.value
-    || debug.active
-    || props.game.inSetup
-  )
+const referenceHasChoice = computed<boolean>(() => referenceChoices.value.length > 0)
+const referenceAutoOpen = computed<boolean>(() => {
+  const actionable = actionHub.hub.value.allChoices.filter((c) => !isInertChoice(c))
+  return referenceHasChoice.value && actionable.every((c) => referenceChoices.value.includes(c))
 })
 </script>
 
@@ -2566,7 +2516,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
         @choose="choose"
       />
     </FocusSurfaceBoundary>
-    <div class="scenario-body" :class="{'split-view': splitView, 'scenario-body--notifier-overlays': showScenarioNotifierBar }">
+    <div class="scenario-body" :class="{'split-view': splitView, 'scenario-body--notifier-overlays': isMobile && showScenarioNotifierBar }">
       <!-- Minimised focus screens (MinimizedPill) stack here, at the board's top-right. -->
       <div id="focus-pill-stack" class="focus-pill-stack"></div>
       <Draggable v-if="showOutOfPlay || forcedShowOutOfPlay">
@@ -2727,18 +2677,22 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             :game="game"
             :scenario="scenario"
             :playerId="playerId"
-            :shelfOpen="scenarioShelfOpen"
-            :shelfAutoOpen="scenarioShelfAutoOpen"
+            :referenceHasChoice="referenceHasChoice"
+            :referenceAutoOpen="referenceAutoOpen"
+            :referenceDrop="scenarioCardDrop"
             @choose="choose"
-            @toggleShelf="scenarioShelfOpen = !scenarioShelfOpen"
+            @slotsReady="onBarSlotsReady"
           />
         </FocusSurfaceBoundary>
         <div
-          v-show="isMobile || scenarioShelfOpen || scenarioShelfAutoOpen"
+          v-show="isMobile"
           class="scenario-cards"
-          :class="{ 'scenario-cards--has-badges': showScenarioNotifierBar }"
+          :class="{ 'scenario-cards--has-badges': isMobile && showScenarioNotifierBar }"
         >
-        <div v-if="anyInTheShadowLocations || inTheShadows.length > 0 || inTheShadowsInvestigators.length > 0" class="in-the-shadows">
+        <!-- Off-map blocks: in the drawer on mobile, teleported to the top bar's right side on desktop. -->
+        <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`shadows-${barSlotsKey}`">
+        <div v-if="anyInTheShadowLocations || inTheShadows.length > 0 || inTheShadowsInvestigators.length > 0" class="in-the-shadows" :class="{ 'offmap-group': teleportToBar }">
+          <span v-if="teleportToBar" class="offmap-group__label">{{ t('hud.scenarioBar.offmap.shadows') }}</span>
           <template v-if="anyInTheShadowLocations">
             <Location
               v-if="inTheShadowLocations.left && game.locations[inTheShadowLocations.left]"
@@ -2774,6 +2728,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             :enemy="enemy"
             :game="game"
             :playerId="playerId"
+            :atLocation="teleportToBar"
             @choose="choose"
           />
           <Investigator
@@ -2786,6 +2741,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             :portrait="true"
           />
         </div>
+        </Teleport>
         <div v-if="isMobile && tarotCards.length > 0" class="tarot-cards">
           <div
             v-for="tarotCard in tarotCards"
@@ -2797,11 +2753,14 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             <img :src="imgsrc(`tarot/${tarotCardImage(tarotCard)}`)" :class="tarotCard.facing" class="card tarot-card" />
           </div>
         </div>
-        <div v-if="topEnemyInVoid">
+        <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`void-${barSlotsKey}`">
+        <div v-if="topEnemyInVoid" :class="{ 'offmap-group': teleportToBar }">
+          <span v-if="teleportToBar" class="offmap-group__label">{{ t('hud.scenarioBar.offmap.void') }}</span>
           <EnemyView
             :enemy="topEnemyInVoid"
             :game="game"
             :playerId="playerId"
+            :atLocation="teleportToBar"
             @choose="choose"
           />
         </div>
@@ -2825,6 +2784,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             @choose="choose"
           />
         </div>
+        </Teleport>
         <template v-if="isMobile">
           <ScenarioDeck
             v-for="[,scenarioDeck] in scenarioDecks"
@@ -2994,21 +2954,65 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           </TransitionGroup>
         </div>
 
+        <!-- Enemies in the victory display zone: their cards are in the dock's victory pill, but a
+             question about the enemy itself (EnemyTarget) needs the enemy (mobile: VictoryDisplay.vue). -->
+        <Teleport v-if="!isMobile && victoryZoneEnemies.length > 0" to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`victory-${barSlotsKey}`">
+          <div class="offmap-group">
+            <span class="offmap-group__label">{{ t('hud.scenarioBar.offmap.victory') }}</span>
+            <EnemyView
+              v-for="enemy in victoryZoneEnemies"
+              :key="enemy.id"
+              :enemy="enemy"
+              :game="game"
+              :playerId="playerId"
+              :atLocation="teleportToBar"
+              @choose="choose"
+            />
+          </div>
+        </Teleport>
+
+        <!-- Treacheries next to the agenda when no agenda is in play: no banner to hang from. -->
+        <Teleport v-if="!isMobile && Object.keys(game.agendas).length === 0 && agendaGroupedTreacheries.length > 0" to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`nextToAgenda-${barSlotsKey}`">
+          <div class="offmap-group">
+            <span class="offmap-group__label">{{ t('hud.scenarioBar.offmap.nextToAgenda') }}</span>
+            <template v-for="[cCode, treacheries] in agendaGroupedTreacheries" :key="cCode">
+              <TreacheryView
+                v-for="treacheryId in treacheries"
+                :key="treacheryId"
+                :treachery="game.treacheries[treacheryId]"
+                :game="game"
+                :playerId="playerId"
+                @choose="choose"
+              />
+            </template>
+          </div>
+        </Teleport>
+
+        <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`pursuit-${barSlotsKey}`">
+        <div v-if="pursuit.length > 0" :class="teleportToBar ? 'offmap-group' : 'offmap-wrap'">
+        <span v-if="teleportToBar" class="offmap-group__label">{{ t('hud.scenarioBar.offmap.pursuit') }}</span>
         <EnemyView
           v-for="enemy in pursuit"
           :key="enemy.id"
           :enemy="enemy"
           :game="game"
           :playerId="playerId"
+          :atLocation="teleportToBar"
           @choose="choose"
         />
+        </div>
+        </Teleport>
 
+        <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`global-${barSlotsKey}`">
+        <div v-if="globalEnemies.length + globalStories.length + globalAssets.length > 0" :class="teleportToBar ? 'offmap-group' : 'offmap-wrap'">
+        <span v-if="teleportToBar" class="offmap-group__label">{{ t('hud.scenarioBar.offmap.global') }}</span>
         <EnemyView
           v-for="enemy in globalEnemies"
           :key="enemy.id"
           :enemy="enemy"
           :game="game"
           :playerId="playerId"
+          :atLocation="teleportToBar"
           @choose="choose"
         />
 
@@ -3029,8 +3033,12 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           :playerId="playerId"
           @choose="choose"
         />
+        </div>
+        </Teleport>
 
-        <div v-if="showScenarioGuideInShelf" class="scenario-guide">
+        <!-- The scenario reference block: the drawer on mobile, the chip's panel on desktop. -->
+        <Teleport to="#scenario-reference-slot" :disabled="!teleportToBar" :key="`reference-${barSlotsKey}`">
+        <div class="scenario-guide" :class="{ 'scenario-guide--in-panel': teleportToBar }">
           <div class="scenario-guide-main">
             <div class="scenario-guide-card-wrapper">
               <div class="scenario-guide-card" v-bind="scenarioCardDrop">
@@ -3170,8 +3178,10 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             @choose="choose"
           />
         </div>
+        </Teleport>
 
-        <div v-if="hollowed.length > 0" class="discard">
+        <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`hollowed-${barSlotsKey}`">
+        <div v-if="hollowed.length > 0" class="discard" :class="{ 'offmap-group': teleportToBar }">
           <div class="discard-card">
             <CardView
               :game="game"
@@ -3193,8 +3203,10 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             />
           </div>
         </div>
+        </Teleport>
 
-        <div v-if="showScenarioNotifierBar" class="scenario-badges" :aria-label="$t('gameUi.scenarioReminders')">
+        <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`reminders-${barSlotsKey}`">
+        <div v-if="showScenarioNotifierBar" class="scenario-badges" :class="{ 'scenario-badges--in-bar': teleportToBar }" :aria-label="$t('gameUi.scenarioReminders')">
           <div
             v-for="badge in scenarioBadges"
             :key="badge.key"
@@ -3260,6 +3272,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             </button>
           </Teleport>
         </div>
+        </Teleport>
 
         <div
           v-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
@@ -4175,6 +4188,52 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Off-map blocks teleported into the top bar's right side (desktop). Each is a small labelled
+   group; enemies there draw as scene enemies (atLocation), cards at the bar's --card-width. */
+.offmap-wrap {
+  display: contents;
+}
+
+.offmap-group {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  /* Room above for a scene enemy's gems, below for its discs and the label. */
+  padding: 10px 6px 22px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.55);
+  border: 1px solid rgba(196, 169, 118, 0.22);
+}
+
+.offmap-group__label {
+  position: absolute;
+  bottom: 1px;
+  left: 6px;
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  color: #b9ae96;
+  white-space: nowrap;
+}
+
+/* The rule reminders as a row of chips in the bar rather than a strip over the drawer. */
+.scenario-badges.scenario-badges--in-bar {
+  position: static;
+  min-height: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  background: none;
+  border: 0;
+  pointer-events: auto;
+}
+
+/* In the chip's panel the reference block lays out as a column. */
+.scenario-guide.scenario-guide--in-panel {
+  margin: 0;
 }
 
 .scenario-badges {

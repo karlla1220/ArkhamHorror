@@ -225,15 +225,21 @@
     "moreHangers": "+{count}개 더",
     "breachesCount": "균열 {count}",
     "keysCount": "열쇠 {count}",
-    "treacheriesCount": "부착 {count}",
     "underCount": "아래 {count}",
     "advanceReady": "진행 가능",
-    "encounterDiscard": "조우 버림",
     "encounterDiscardPile": "조우 버림 더미",
     "spectralDiscardPile": "혼령 조우 버림 더미",
     "victory": "승점",
-    "showCards": "시나리오 카드",
-    "hideCards": "카드 접기"
+    "closeReference": "참조 카드 닫기",
+    "offmap": {
+      "pursuit": "추격",
+      "global": "전역",
+      "void": "공허",
+      "shadows": "그림자 속",
+      "hollowed": "텅 빈 자",
+      "nextToAgenda": "사건 옆",
+      "victory": "승리 점수"
+    }
   },
   "windows": {
     "EnterPlay": "플레이 진입 시",

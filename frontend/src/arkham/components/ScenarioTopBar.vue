@@ -1,11 +1,17 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
 import BannerHangers from '@/arkham/components/BannerHangers.vue'
 import Enemy from '@/arkham/components/Enemy.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import StackIndicator from '@/arkham/components/StackIndicator.vue'
+import { deckStack } from '@/arkham/agendaActStack'
+import { actObjectiveBlock } from '@/arkham/actObjectiveBlock'
+import { agendaBackErrataKey } from '@/arkham/agendaBackErrata'
+import { LockClosedIcon } from '@heroicons/vue/20/solid'
+import { useCardStore } from '@/stores/cards'
 import { actHangers, agendaHangers } from '@/arkham/agendaActHangers'
 import { useDebug } from '@/arkham/debug'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
@@ -25,6 +31,8 @@ import type { Game } from '@/arkham/types/Game'
 import { usesHardExpertReference, type Scenario } from '@/arkham/types/Scenario'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useEventStore } from '@/arkham/stores/event'
+import { actContribution, actSpend } from '@/arkham/types/EpicEvent'
 
 interface CardActionBadge {
   index: number
@@ -38,20 +46,51 @@ const props = defineProps<{
   game: Game
   scenario: Scenario
   playerId: string
-  shelfOpen: boolean
-  shelfAutoOpen: boolean
+  /** Something in the scenario reference panel (a scenario ability, a key, a sealed token, a card
+   *  under or next to the reference) is offered: the chip rings. */
+  referenceHasChoice?: boolean
+  /** Every choice left is in the panel: it opens by itself. */
+  referenceAutoOpen?: boolean
+  /** Debug drop handlers of the reference card (tokens dropped on the chip land on the reference). */
+  referenceDrop?: Record<string, (event: DragEvent) => void>
 }>()
 
 const emit = defineEmits<{
   choose: [index: number]
-  toggleShelf: []
+  /** The panel and the off-map area are Teleport targets Scenario.vue fills; it re-targets on each mount. */
+  slotsReady: []
 }>()
+
+/* The scenario reference panel (the old drawer's reference card with its counters, abilities, keys,
+ * sealed tokens, debug select and Debug button) opens from the scenario chip. Scenario.vue teleports
+ * that block in here, so its contents keep living where their state is. */
+const referenceOpen = ref(false)
+watch(
+  () => props.referenceAutoOpen,
+  (auto) => { if (auto) referenceOpen.value = true },
+  { immediate: true },
+)
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && referenceOpen.value) referenceOpen.value = false
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  emit('slotsReady')
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
 const actionHub = useActionHub(() => props.game, () => props.playerId)
 // A log row playing back (재생) that names this agenda or act rings it, as a hovered choice would.
 const highlight = useBoardHighlight()
 const debug = useDebug()
+function sendAgendaDoom(agendaId: string, amount: number) {
+  const target = { tag: 'AgendaTarget', contents: agendaId }
+  const contents = amount < 0
+    ? { tag: 'RemoveTokens_', contents: [{ tag: 'GameSource' }, target, 'Doom', -amount] }
+    : { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, target, 'Doom', amount] }
+  debug.send(props.game.id, { tag: 'TokenMessage', contents })
+}
 function pick(index: number) {
   if (index === -1) return
   if (actionHub.confirmAction(index)) return
@@ -60,6 +99,7 @@ function pick(index: number) {
 
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
+const cardStore = useCardStore()
 
 const scenarioTitle = computed(() =>
   localizedScenarioName(props.scenario.id, props.scenario.name.title, t, te),
@@ -135,8 +175,15 @@ const agendaEntries = computed(() =>
         ? agenda.modifiedDoomThreshold - agenda.printedDoomThreshold
         : 0
     const thresholdReading = agendaThresholdReading(agenda)
-    const remaining = (props.scenario.agendaStack?.[agenda.deckId] ?? []).length
-    const completed = (props.scenario.completedAgendaStack?.[agenda.deckId] ?? []).length
+    const stack = deckStack(
+      'Agenda',
+      { id: agenda.id, step: agenda.sequence.step, image: cardImage(agendaCode(agenda)) },
+      props.scenario.completedAgendaStack?.[agenda.deckId] ?? [],
+      props.scenario.agendaStack?.[agenda.deckId] ?? [],
+      cardStore.cards,
+    )
+    const remaining = stack.remaining.length
+    const completed = stack.completed.length
     const extraTokens = Object.entries(agenda.tokens ?? {})
       .filter(([k, v]) => k !== TokenType.Doom && typeof v === 'number' && v > 0)
       .map(([k, v]) => ({ key: k, count: v as number }))
@@ -169,13 +216,27 @@ const agendaEntries = computed(() =>
       primaryChoiceIndex,
       remaining,
       completed,
+      stack,
       extraTokens,
+      errataKey: agendaBackErrataKey(agenda),
       modifierRows: wireModifierRows(wire),
       wireModifiers: wire.length ? JSON.stringify(wire) : undefined,
       wireStats: thresholdReading ? JSON.stringify([thresholdReading]) : undefined,
     }
   }),
 )
+
+/* Epic Multiplayer (The Blob): act 1 holds no clue tokens of its own; the groups' contributions
+ * minus what this group spent sit on it, read from the event store as Act.vue did. Only this
+ * group's pool is shown. */
+const eventStore = useEventStore()
+function epicSharedClues(stage: number | undefined): number {
+  const ev = eventStore.event
+  if (!ev || stage !== 1) return 0
+  const group = ev.groups.find((g) => g.gameId === props.game.id)
+  if (!group) return 0
+  return Math.max(0, actContribution(eventStore.sharedState, stage, group.ordinal) - actSpend(eventStore.sharedState, stage, group.ordinal))
+}
 
 // Acts
 const actEntries = computed(() =>
@@ -187,8 +248,16 @@ const actEntries = computed(() =>
     const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
     const clues = act.tokens?.[TokenType.Clue] ?? 0
     const resources = act.tokens?.[TokenType.Resource] ?? 0
-    const remaining = (props.scenario.actStack?.[act.deckId] ?? []).length
-    const completed = (props.scenario.completedActStack?.[act.deckId] ?? []).length
+    const sharedClues = epicSharedClues(act.sequence?.number)
+    const stack = deckStack(
+      'Act',
+      { id: act.id, step: act.sequence.number, image: cardImage(code) },
+      props.scenario.completedActStack?.[act.deckId] ?? [],
+      props.scenario.actStack?.[act.deckId] ?? [],
+      cardStore.cards,
+    )
+    const remaining = stack.remaining.length
+    const completed = stack.completed.length
     const name = lookupCardName(dbCards, act.id, act.id)
     const step = stepLabel(act)
 
@@ -202,10 +271,14 @@ const actEntries = computed(() =>
       artCrop: actIsBack(act) ? 'full' : 'right',
       hangers: actHangers(props.game, act, idx === 0),
       clues,
+      sharedClues,
+      // The objective could be paid but CannotTriggerFastAbilities hides its button (Act.vue's lock).
+      objectiveBlock: actObjectiveBlock(props.game, props.playerId, act, actions.some((a) => a.kind === 'advance')),
       resources,
       breaches: act.breaches ?? 0,
       remaining,
       completed,
+      stack,
       hasAdvanceCost,
       hasAdvanceAction: actions.some((a) => a.kind === 'advance'),
       actions,
@@ -222,11 +295,16 @@ const actEntries = computed(() =>
   <header class="scenario-top-bar" :aria-label="t('hud.scenarioBar.ariaLabel')">
     <!-- Left: Scenario Reference + Global Totals -->
     <div class="stb-left">
-      <div
+      <button
+        type="button"
         class="stb-scenario-chip"
+        :class="{ 'stb-scenario-chip--can-interact': referenceHasChoice, 'stb-scenario-chip--open': referenceOpen }"
         :data-image="referenceImageUrl"
         data-sideways="false"
         :title="t('hud.scenarioBar.referenceCard')"
+        :aria-expanded="referenceOpen"
+        v-bind="referenceDrop ?? {}"
+        @click="referenceOpen = !referenceOpen"
       >
         <img
           :src="referenceImageUrl"
@@ -235,6 +313,11 @@ const actEntries = computed(() =>
           draggable="false"
         />
         <span class="stb-scenario-name">{{ scenarioTitle }}</span>
+        <span class="stb-scenario-caret" aria-hidden="true">{{ referenceOpen ? '▴' : '▾' }}</span>
+      </button>
+      <div v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
+        <button type="button" class="stb-reference-panel__close" :aria-label="t('hud.scenarioBar.closeReference')" @click="referenceOpen = false">×</button>
+        <div id="scenario-reference-slot" class="stb-reference-slot"></div>
       </div>
 
       <div class="stb-totals">
@@ -281,6 +364,7 @@ const actEntries = computed(() =>
         :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--doom-near': item.doomNear, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) && !highlight.isPlayingThreat(item.agenda.id), 'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.agenda.id), 'playback-anchor': highlight.isPlayingPrimary(item.agenda.id) }"
         :style="{ '--stb-rot': item.rot }"
         :data-image-id="item.artId"
+        :data-errata="item.errataKey ? t(item.errataKey) : undefined"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         :data-stats="item.wireStats"
@@ -309,11 +393,15 @@ const actEntries = computed(() =>
             }"
             :title="t('token.Doom')"
           >
+            <!-- Debug: doom off / on this agenda (shift-click adds 5), as Agenda.vue's pool had. -->
+            <button v-if="debug.active" type="button" class="stb-doom-debug" @click.stop="sendAgendaDoom(item.agenda.id, -1)">−</button>
             <img :src="imgsrc('doom.png')" alt="" class="stb-doom-icon" draggable="false" />
             <span class="stb-doom-meter__text">{{ item.doomText }}</span>
+            <button v-if="debug.active" type="button" class="stb-doom-debug" @click.stop="sendAgendaDoom(item.agenda.id, $event.shiftKey ? 5 : 1)">+</button>
           </span>
+          <!-- Other tokens on the agenda (eclipse, ward …). -->
           <span v-for="tk in item.extraTokens" :key="tk.key" class="stb-meta-badge">
-            {{ tk.key }} {{ tk.count }}
+            {{ te(`token.${tk.key}`) ? t(`token.${tk.key}`) : tk.key }} {{ tk.count }}
           </span>
           <span v-if="item.actions.length > 0" class="stb-card-pill__actions">
             <button
@@ -330,13 +418,29 @@ const actEntries = computed(() =>
               <span>{{ act.label }}</span>
             </button>
           </span>
-          <span class="stb-banner__track" aria-hidden="true">
-            <i v-for="n in Math.min(item.completed, 6)" :key="`done-${n}`" class="stb-banner__mark" />
-            <i class="stb-banner__mark stb-banner__mark--now" />
-            <span v-if="item.remaining > 0" class="stb-banner__pile" :style="{ width: `${9 + Math.min(item.remaining, 6) * 3}px` }">
-              <b v-for="n in Math.min(item.remaining, 6)" :key="`left-${n}`" :style="{ left: `${(n - 1) * 3}px`, bottom: `${(n - 1) * 2}px` }" />
-            </span>
-            <i v-else class="stb-banner__end" />
+          <!-- The deck's progress; a click opens the stack indicator's popover of completed, current and
+               remaining cards (as Agenda.vue / Act.vue's pips did). The click stays off the banner. -->
+          <span class="stb-banner__track-wrap" @click.stop>
+            <StackIndicator
+              :label="t('gameUi.agenda')"
+              :current="item.stack.current"
+              :total="item.stack.total"
+              :completedCards="item.stack.completed"
+              :currentImage="item.stack.currentImage"
+              :remainingCards="item.stack.remaining"
+              :groups="item.stack.groups"
+            >
+              <template #trigger="{ expandable, tooltip }">
+                <span class="stb-banner__track" :class="{ 'stb-banner__track--expandable': expandable }" v-tooltip="tooltip">
+                  <i v-for="n in Math.min(item.completed, 6)" :key="`done-${n}`" class="stb-banner__mark" />
+                  <i class="stb-banner__mark stb-banner__mark--now" />
+                  <span v-if="item.remaining > 0" class="stb-banner__pile" :style="{ width: `${9 + Math.min(item.remaining, 6) * 3}px` }">
+                    <b v-for="n in Math.min(item.remaining, 6)" :key="`left-${n}`" :style="{ left: `${(n - 1) * 3}px`, bottom: `${(n - 1) * 2}px` }" />
+                  </span>
+                  <i v-else class="stb-banner__end" />
+                </span>
+              </template>
+            </StackIndicator>
           </span>
         </span>
         <ModifierPip
@@ -400,8 +504,20 @@ const actEntries = computed(() =>
             <img :src="imgsrc('clue.png')" alt="" class="stb-meta-icon" draggable="false" />
             {{ item.clues }}
           </span>
+          <span v-if="item.sharedClues > 0" class="stb-meta-badge stb-meta-badge--clue" :title="t('event.sharedClues')">
+            <img :src="imgsrc('clue.png')" alt="" class="stb-meta-icon" draggable="false" />
+            {{ item.sharedClues }}
+          </span>
           <span v-if="item.resources > 0" class="stb-meta-badge">
             {{ t('token.Resource') }} {{ item.resources }}
+          </span>
+          <span
+            v-if="item.objectiveBlock"
+            class="stb-meta-badge stb-objective-blocked"
+            :data-image-id="item.objectiveBlock.cardCode ?? undefined"
+            v-tooltip="t('objectiveBlockedByFast')"
+          >
+            <LockClosedIcon class="stb-objective-blocked__icon" />
           </span>
           <span v-if="item.breaches > 0" class="stb-meta-badge stb-meta-badge--warn">
             {{ t('hud.scenarioBar.breachesCount', { count: item.breaches }) }}
@@ -421,13 +537,29 @@ const actEntries = computed(() =>
               <span>{{ act.label }}</span>
             </button>
           </span>
-          <span class="stb-banner__track" aria-hidden="true">
-            <i v-for="n in Math.min(item.completed, 6)" :key="`done-${n}`" class="stb-banner__mark" />
-            <i class="stb-banner__mark stb-banner__mark--now" />
-            <span v-if="item.remaining > 0" class="stb-banner__pile" :style="{ width: `${9 + Math.min(item.remaining, 6) * 3}px` }">
-              <b v-for="n in Math.min(item.remaining, 6)" :key="`left-${n}`" :style="{ left: `${(n - 1) * 3}px`, bottom: `${(n - 1) * 2}px` }" />
-            </span>
-            <i v-else class="stb-banner__end" />
+          <!-- The deck's progress; a click opens the stack indicator's popover of completed, current and
+               remaining cards (as Agenda.vue / Act.vue's pips did). The click stays off the banner. -->
+          <span class="stb-banner__track-wrap" @click.stop>
+            <StackIndicator
+              :label="t('gameUi.act')"
+              :current="item.stack.current"
+              :total="item.stack.total"
+              :completedCards="item.stack.completed"
+              :currentImage="item.stack.currentImage"
+              :remainingCards="item.stack.remaining"
+              :groups="item.stack.groups"
+            >
+              <template #trigger="{ expandable, tooltip }">
+                <span class="stb-banner__track" :class="{ 'stb-banner__track--expandable': expandable }" v-tooltip="tooltip">
+                  <i v-for="n in Math.min(item.completed, 6)" :key="`done-${n}`" class="stb-banner__mark" />
+                  <i class="stb-banner__mark stb-banner__mark--now" />
+                  <span v-if="item.remaining > 0" class="stb-banner__pile" :style="{ width: `${9 + Math.min(item.remaining, 6) * 3}px` }">
+                    <b v-for="n in Math.min(item.remaining, 6)" :key="`left-${n}`" :style="{ left: `${(n - 1) * 3}px`, bottom: `${(n - 1) * 2}px` }" />
+                  </span>
+                  <i v-else class="stb-banner__end" />
+                </span>
+              </template>
+            </StackIndicator>
           </span>
         </span>
         <ModifierPip
@@ -456,22 +588,11 @@ const actEntries = computed(() =>
       </div>
     </div>
 
-    <!-- Right: the encounter piles, chaos symbols and victory display live in the hand's deck dock
-         (BottomDeckDock). Only the drawer toggle stays here until the drawer itself goes. -->
-    <div class="stb-right">
-      <button
-        type="button"
-        class="stb-util-btn stb-util-btn--toggle"
-        :class="{ 'stb-util-btn--open': shelfOpen || shelfAutoOpen }"
-        :disabled="shelfAutoOpen"
-        @click="emit('toggleShelf')"
-      >
-        <span>
-          {{ shelfOpen || shelfAutoOpen ? t('hud.scenarioBar.hideCards') : t('hud.scenarioBar.showCards') }}
-        </span>
-        <span>{{ shelfOpen || shelfAutoOpen ? '▴' : '▾' }}</span>
-      </button>
-    </div>
+    <!-- Right: what is in play but on no location and on no agenda or act — global, pursuit and
+         Void enemies, In the Shadows, the Cthulhu board, global stories and assets, the hollowed pile,
+         the scenario's rule reminders. Scenario.vue teleports those blocks in; the bar grows by them.
+         (The encounter piles, chaos symbols and victory display are in the hand's deck dock.) -->
+    <div id="scenario-offmap-slot" class="stb-right stb-offmap"></div>
   </header>
 </template>
 
@@ -500,11 +621,35 @@ const actEntries = computed(() =>
   min-width: 0;
 }
 
+.stb-left {
+  position: relative;
+}
+
+.stb-right {
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* Off-map entities at a glance size; hovering a card still shows it whole. */
+.stb-offmap {
+  --card-width: 52px;
+  --scene-enemy-width: 60px;
+  flex: 0 1 auto;
+  max-width: 38%;
+  padding-top: 8px;
+}
+
+.stb-offmap:empty {
+  min-width: 0;
+}
+
+/* Banners shrink (down to a floor) rather than wrap: a wrapped act would jump to a second row
+   whenever anything beside it changes width by a pixel. */
 .stb-center {
   flex: 1;
   align-items: flex-start;
   justify-content: center;
-  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -516,7 +661,69 @@ const actEntries = computed(() =>
   border-radius: 6px;
   background: rgba(24, 31, 44, 0.88);
   border: 1px solid rgba(196, 169, 118, 0.34);
-  cursor: default;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stb-scenario-chip:hover,
+.stb-scenario-chip--open {
+  border-color: color-mix(in oklch, var(--usable) 60%, transparent);
+}
+
+.stb-scenario-chip--can-interact {
+  border-color: var(--usable);
+  box-shadow: var(--usable-glow);
+}
+
+.stb-doom-debug {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #f4ebd6;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stb-scenario-caret {
+  display: inline-block;
+  width: 0.8em;
+  font-size: 0.6rem;
+  text-align: center;
+  opacity: 0.7;
+}
+
+/* The reference panel drops from the chip over the board's top-left. */
+.stb-reference-panel {
+  --card-width: 110px;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-index-9999);
+  max-width: min(560px, 90vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 169, 118, 0.4);
+  background: rgba(14, 18, 27, 0.97);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+}
+
+.stb-reference-panel__close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: none;
+  color: #c9bfa8;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .stb-ref-thumb {
@@ -573,24 +780,31 @@ const actEntries = computed(() =>
 
 .stb-banner-unit {
   display: flex;
+  flex: 0 1 auto;
   align-items: flex-start;
   gap: 8px;
+  min-width: 0;
 }
 
 .stb-banner-col {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
+  /* An explicit width, not a flex-basis: the unit sizes itself from it. */
+  width: var(--stb-banner-width, 270px);
+  min-width: 170px;
 }
 
 .stb-banner-enemies {
   --scene-enemy-width: 60px;
   display: flex;
+  flex: none;
   gap: 8px;
   padding-top: 10px;
 }
 
 .stb-banner-hangers {
-  width: calc(var(--stb-banner-width, 270px) - 20px);
+  width: calc(100% - 20px);
 }
 
 .stb-center--narrow {
@@ -603,7 +817,7 @@ const actEntries = computed(() =>
   --stb-rot: 0;
   position: relative;
   display: block;
-  width: var(--stb-banner-width, 270px);
+  width: 100%;
   height: 64px;
   flex: none;
   border-radius: 3px;
@@ -863,13 +1077,36 @@ const actEntries = computed(() =>
 }
 
 /* Deck progress: a mark per resolved card, a bright one for this card, the cards left as a pile. */
+.stb-objective-blocked {
+  cursor: help;
+}
+
+.stb-objective-blocked__icon {
+  width: 11px;
+  height: 11px;
+}
+
+.stb-banner__track-wrap {
+  display: flex;
+  margin-left: auto;
+  flex: none;
+}
+
 .stb-banner__track {
   display: flex;
   align-items: center;
   gap: 4px;
   height: 12px;
-  margin-left: auto;
-  flex: none;
+  padding: 2px 3px;
+  border-radius: 3px;
+}
+
+.stb-banner__track--expandable {
+  cursor: pointer;
+}
+
+.stb-banner__track--expandable:hover {
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .stb-banner__mark {
@@ -965,34 +1202,6 @@ const actEntries = computed(() =>
 
 .stb-action-btn__glyph {
   font-size: 0.6rem;
-}
-
-.stb-util-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.32);
-  background: rgba(22, 28, 40, 0.88);
-  color: #e8dec8;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.stb-util-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.stb-util-btn--toggle:hover:not(:disabled) {
-  border-color: color-mix(in oklch, var(--usable) 72%, transparent);
-}
-
-.stb-util-btn--open {
-  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
-  background: rgba(46, 42, 30, 0.9);
 }
 
 </style>

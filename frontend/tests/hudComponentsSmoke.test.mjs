@@ -440,7 +440,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, boardFocus = null, openEnemyId = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true } = options
+      const { openPickerCategory = null, boardFocus = null, openEnemyId = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true, topBarProps = {} } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
@@ -478,8 +478,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                   game,
                   scenario: game.scenario,
                   playerId,
-                  shelfOpen: false,
-                  shelfAutoOpen: false,
+                  ...topBarProps,
                 }),
               ),
               inv
@@ -1047,6 +1046,19 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.match(html, /class="banner-hanger[^"]*banner-hanger--can-interact/, 'a strip whose card a question names should ring')
       assert.ok(html.includes('부착'), 'the strip says how the card hangs')
       assert.equal(html.includes('stb-meta-badge--warn'), false, 'no count badge for hanging cards')
+    })
+
+    await t.test('ScenarioTopBar opens the reference panel from its chip and keeps the drawer targets', async () => {
+      const { html } = await mountAndRender(makeRichGame(), PLAYER_1)
+      assert.ok(html.includes('id="scenario-reference-slot"'), 'the reference panel is a teleport target')
+      assert.ok(html.includes('id="scenario-offmap-slot"'), 'the right side is a teleport target for off-map entities')
+      assert.match(html, /<button[^>]*class="stb-scenario-chip/, 'the scenario chip is a button')
+      assert.equal(html.includes('stb-util-btn--toggle'), false, 'no drawer toggle on desktop')
+      assert.match(html, /class="stb-reference-panel"[^>]*style="display:none;?"/, 'the panel starts closed')
+
+      const asked = await mountAndRender(makeRichGame(), PLAYER_1, { topBarProps: { referenceHasChoice: true, referenceAutoOpen: true } })
+      assert.ok(asked.html.includes('stb-scenario-chip--can-interact'), 'a choice in the panel rings the chip')
+      assert.doesNotMatch(asked.html, /class="stb-reference-panel"[^>]*style="display:none;?"/, 'the panel opens when every choice is in it')
     })
 
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
