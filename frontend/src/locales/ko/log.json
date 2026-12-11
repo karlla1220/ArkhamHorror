@@ -100,6 +100,15 @@
     "devours": "{investigator}: {card} 집어삼킴",
     "discardDownTo": "{investigator}: 손에 카드가 {count}장 남도록 버려야 함",
     "drew": "{investigator}: {card} 뽑음",
+    "imbuedRunicAxe": "룬새김 도끼에 룬 각인 부여: {inscription}",
+    "inscription": {
+      "Accuracy": "정밀",
+      "Power": "위력",
+      "Glory": "영광",
+      "Elders": "고대인",
+      "Hunt": "사냥",
+      "Fury": "격노"
+    },
     "forgot": "잊음:",
     "interviewed": "대담함: {name}",
     "recorded": "기록:",

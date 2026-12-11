@@ -104,6 +104,15 @@
     "devours": "{investigator} devours {card}",
     "discardDownTo": "{investigator} must discard down to {count} cards",
     "drew": "{investigator} drew {card}",
+    "imbuedRunicAxe": "Imbued Runic Axe with {inscription}",
+    "inscription": {
+      "Accuracy": "Accuracy",
+      "Power": "Power",
+      "Glory": "Glory",
+      "Elders": "Elders",
+      "Hunt": "Hunt",
+      "Fury": "Fury"
+    },
     "forgot": "Forgot:",
     "interviewed": "Interviewed {name}",
     "recorded": "Recorded:",

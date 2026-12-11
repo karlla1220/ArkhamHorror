@@ -538,7 +538,8 @@
       "aMistake": "실수",
       "theBliss": "환희",
       "theBrilliance": "광휘",
-      "drewEnemy": "{name} — 적 조우"
+      "drewEnemy": "{name} — 적 조우",
+      "finds": "{source}: {name} 찾아냄"
     },
   "cards": "카드",
     "scenarioDeckLabel": {
