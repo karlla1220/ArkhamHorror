@@ -157,7 +157,7 @@ function onClickCategory(category: ActionCategory) {
     return
   }
 
-  // Engage / Parley / Investigate / Explore / Resign / Play Card / Card Abilities:
+  // Engage / Parley / Explore / Resign / Play Card / Card Abilities:
   // Always open ActionPickerModal (even for 1 option) so the player sees target, method, and cost before committing.
   openCategoryPicker(category)
 }
