@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
+import { artCrop } from '@/arkham/cardImages'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
@@ -48,6 +49,9 @@ export interface HudTile {
   cardId?: string
   /** CardOverlay art id. Absent keeps a facedown card's face hidden. */
   artId?: string
+  /** A customizable card's checked boxes (JSON) and chained card, for CardOverlay's upgrade sheet. */
+  customizations?: string
+  chained?: string
   image: string
   name?: string
   title?: string
@@ -116,6 +120,8 @@ function activate() {
       ]"
       :data-image-id="tile.artId"
       :data-card-overlay-above="tile.artId ? 'true' : undefined"
+      :data-customizations="tile.customizations"
+      :data-chained="tile.chained"
       data-delay="600"
       :[CARD_FLIGHT_ATTR]="tile.cardId"
       :style="flightStyle"
@@ -126,7 +132,7 @@ function activate() {
       @keydown.enter.prevent="activate"
     >
       <div class="hud-slot-cell__art">
-        <img :src="tile.image" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" draggable="false" />
+        <img :src="tile.image" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" :style="{ objectPosition: artCrop(tile.kind) }" draggable="false" />
         <div class="hud-slot-cell__scrim" aria-hidden="true" />
         <span v-if="tile.tag" class="hud-slot-cell__slot-tag" :class="tagTone && `hud-slot-cell__slot-tag--${tagTone}`">
           <img
@@ -193,7 +199,7 @@ function activate() {
         @mouseleave="highlight.clearHover()"
         @click.stop="emit('activate', att.entityId)"
       >
-        <img :src="att.thumbUrl" alt="" class="hud-attach-chip__thumb" draggable="false" />
+        <span class="card-chip-thumb"><img :src="att.thumbUrl" alt="" class="card-token-art" draggable="false" /></span>
         <span>{{ att.name }}</span>
       </button>
       <span v-for="(k, i) in tile.attachments.keys" :key="`key-${i}`" class="hud-attach-chip hud-attach-chip--key">
@@ -305,13 +311,8 @@ function activate() {
   width: 114%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
   display: block;
   transition: filter 0.2s ease;
-}
-
-.hud-threat-card--enemy .hud-slot-cell__thumb {
-  object-position: center 84%;
 }
 
 .hud-slot-cell--exhausted .hud-slot-cell__thumb {
@@ -619,16 +620,14 @@ function activate() {
   background: rgba(58, 48, 22, 0.9);
 }
 
+.hud-attach-chip .card-chip-thumb {
+  width: 14px;
+  height: 18px;
+  margin-right: 0;
+}
+
 .hud-attach-chip--key {
   border-color: rgba(236, 196, 112, 0.48);
   color: #f6df9e;
-}
-
-.hud-attach-chip__thumb {
-  width: 14px;
-  height: 18px;
-  border-radius: 2px;
-  object-fit: cover;
-  flex-shrink: 0;
 }
 </style>

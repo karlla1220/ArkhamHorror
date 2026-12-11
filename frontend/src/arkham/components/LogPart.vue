@@ -8,7 +8,7 @@
  * lines were hardcoded English.
  */
 import { computed } from 'vue'
-import { cardArt } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
 import { useDbCardStore } from '@/stores/dbCards'
 import { logRefName as sharedRefName } from '@/arkham/logRefName'
@@ -52,6 +52,13 @@ function refClass(ref: LogRef): CssClassFlags {
 function refImageId(ref: LogRef): string | undefined {
   if (ref.cardCode) return cardArt(ref.cardCode, ref.faceDown ? 'b' : '')
   return ref.cardId ?? ref.entityId ?? undefined
+}
+
+/* A card ref reads as a chip: a tiny art token (a round portrait for an investigator) before its name. */
+function refThumb(ref: LogRef): { src: string; round: boolean; crop: string } | null {
+  if (!ref.cardCode) return null
+  if (ref.kind === 'RefInvestigator') return { src: portraitImage(ref.cardCode), round: true, crop: '' }
+  return { src: cardImage(ref.cardCode, ref.faceDown ? 'b' : ''), round: false, crop: artCrop(ref.kind.slice(3).toLowerCase()) }
 }
 
 const i18nKey = computed(() =>
@@ -105,8 +112,19 @@ const plural = computed(() => {
   <span
     v-else-if="part.tag === 'LogRefPart'"
     class="log-ref"
-    :class="[`log-ref--${part.contents.kind}`, refClass(part.contents)]"
+    :class="[`log-ref--${part.contents.kind}`, refClass(part.contents), { 'log-ref--chip': refThumb(part.contents) }]"
     :data-image-id="refImageId(part.contents)"
+    ><span
+      v-if="refThumb(part.contents)"
+      class="card-chip-thumb"
+      :class="{ 'card-chip-thumb--round': refThumb(part.contents)?.round }"
+      aria-hidden="true"
+      ><img
+        :src="refThumb(part.contents)?.src"
+        alt=""
+        :class="{ 'card-token-art': !refThumb(part.contents)?.round }"
+        :style="{ '--art-crop': refThumb(part.contents)?.crop }"
+        draggable="false" /></span
     ><template v-for="(seg, i) in splitRunes(refName(part.contents))" :key="i"
       ><i v-if="seg.rune" class="log-rune" :class="`rune-${seg.rune}`" /><template v-else>{{
         seg.text
@@ -155,6 +173,14 @@ const plural = computed(() => {
 .log-ref {
   color: #bbb;
   cursor: pointer;
+}
+
+.log-ref--chip {
+  padding: 0 0.3em 0 0.12em;
+  border-radius: 4px;
+  border: 1px solid rgba(196, 169, 118, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
 }
 
 /* Lightened class colours, not the --guardian/--survivor tokens themselves.

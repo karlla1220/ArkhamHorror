@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { encounterBack } from '@/arkham/cardArt'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
@@ -71,7 +72,6 @@ const solo = inject<Ref<boolean>>('solo', ref(false))
 const showOtherPlayersHands = inject<Ref<boolean>>('showOtherPlayersHands', ref(false))
 const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
 const pendingDraws = usePendingDraws(() => props.game, () => props.playerId)
-const ENCOUNTER_BACK = imgsrc('backs/back_encounter.jpg')
 const realityAcid = ref<'89005' | '89005b'>('89005')
 const showDebugSlotMenu = ref(false)
 type DebugSlotType = 'HandSlot' | 'ArcaneSlot' | 'AllySlot' | 'BodySlot' | 'AccessorySlot' | 'TarotSlot' | 'HeadSlot'
@@ -550,6 +550,8 @@ function assetTile(
     tagIconWide: slot.isDoubleIcon,
     title: slot.label ? `${name} (${slot.label})` : name,
     exhausted: asset.exhausted,
+    customizations: asset.customizations ? JSON.stringify(asset.customizations) : undefined,
+    chained: asset.chained ?? undefined,
     tokens,
     // A spent "uses" card (e.g. ammo 0) still shows its pool at 0.
     tokenOverrides: printedUseType(asset.cardCode) ? { [printedUseType(asset.cardCode)!]: { force: true } } : undefined,
@@ -803,9 +805,9 @@ const facedownThreatCards = computed(() => {
 })
 
 function facedownThreatImage(cId: string): string {
-  if (!debug.active) return ENCOUNTER_BACK
+  if (!debug.active) return encounterBack()
   const card = props.game.cards?.[cId]
-  return card ? imgsrc(cardModelImage({ ...toCardContents(card), facedown: false })) : ENCOUNTER_BACK
+  return card ? imgsrc(cardModelImage({ ...toCardContents(card), facedown: false })) : encounterBack()
 }
 
 function enemyTile(enemy: Enemy): HudTile {

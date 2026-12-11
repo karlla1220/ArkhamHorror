@@ -6,6 +6,11 @@ import type { CardDef } from '@/arkham/types/CardDef'
 const ENCOUNTER_BACK = 'backs/back_encounter.jpg'
 const PLAYER_BACK = 'backs/back_player.jpg'
 
+// The generic facedown backs a hidden card shows. Not cardBackImage(): that is a card's own other
+// face and would spoil a facedown card. Called at render time so a localised back can take over.
+export const playerBack = (): string => imgsrc(PLAYER_BACK)
+export const encounterBack = (): string => imgsrc(ENCOUNTER_BACK)
+
 // A double-sided card whose OWN art is the 'b' side (e.g. an enemy that is the
 // back of an agenda: art "…016b", otherSide "…016"). Its front is the other
 // side, so that is what we show, and its own art goes on the back.

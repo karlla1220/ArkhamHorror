@@ -22,6 +22,19 @@ export function cardImage(cardCode: string, suffix: string = ''): string {
   return cardImg(cardArt(cardCode, suffix))
 }
 
+// Where a printed card's art sits, as an object-position for crops that show the art only:
+// an enemy is drawn at the foot of its card, every other type near the top.
+const ART_CROP: Record<string, string> = {
+  enemy: '50% 92%',
+  location: '50% 15%',
+  treachery: '50% 10%',
+  event: '50% 18%',
+}
+
+export function artCrop(type?: string | null): string {
+  return ART_CROP[type ?? ''] ?? '50% 22%'
+}
+
 // A handful of acts and agendas end their id in a letter that disambiguates two
 // printings rather than naming a side, so the generic strip-the-side rule below
 // would resolve them onto a different card's front.

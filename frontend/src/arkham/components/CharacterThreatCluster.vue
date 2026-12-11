@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
-import { cardArt, cardImage } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { enemyTarget } from '@/arkham/debugCardDrop'
@@ -123,7 +123,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       <img
         :src="cardImage(enemy.cardCode)"
         alt=""
-        class="engaged-enemy-thumb__img"
+        class="engaged-enemy-thumb__img card-token-art"
+        :style="{ '--art-crop': artCrop('enemy') }"
         draggable="false"
       />
       <span v-if="remainingHealth(enemy) !== null" class="engaged-enemy-thumb__hp">
@@ -157,7 +158,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 .engaged-enemy-thumb {
   position: relative;
   width: 48px;
-  height: 58px;
+  height: 62px;
   padding: 0;
   border-radius: 5px;
   border: 2px solid #d44646;
@@ -165,14 +166,6 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   overflow: hidden;
   cursor: default;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.engaged-enemy-thumb__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 84%;
-  display: block;
 }
 
 .engaged-enemy-thumb--exhausted {
