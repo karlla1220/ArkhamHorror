@@ -155,12 +155,14 @@
       "Circle": "원"
     },
     "causeLine": "{name} · {skills} 판정",
-    "feedTitle": "이번 판정에서",
     "pumpTitle": "판정에 힘 더하기",
     "noteSkill": "능력치",
     "noteWithCommits": "능력치 + 투입",
     "noteFinal": "최종",
-    "emptyToken": "혼돈 토큰"
+    "emptyToken": "혼돈 토큰",
+    "bagChip": "주머니 {count}",
+    "effectsChip": "기호 효과",
+    "skipChip": "격발 건너뛰기"
   },
   "investigatorHud": {
     "extraAction": "{source}: 추가 행동",

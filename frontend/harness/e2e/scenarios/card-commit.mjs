@@ -82,6 +82,19 @@ export const steps = [
     },
   },
   {
+    name: "The bag is folded beside the title; Roland opens it → its tokens show in his window only (left open for the result)",
+    run: async (c) => {
+      const preview = (n) => c.page(n).locator('.skill-test-focus-wrapper .st-chaos-center .token-preview')
+      const folded = await Promise.all(c.names.map((n) => preview(n).isVisible()))
+      if (folded.some(Boolean)) throw new Error(`the bag shows before it is opened: ${JSON.stringify(folded)}`)
+      await c.page('roland').locator('.skill-test-focus-wrapper .st-tool-chip', { hasText: '주머니' }).click()
+      await c.until("the bag open in Roland's window only", async () => {
+        const open = await Promise.all(c.names.map((n) => preview(n).isVisible()))
+        return open.every((v, i) => v === (c.names[i] === 'roland')) || JSON.stringify(open)
+      })
+    },
+  },
+  {
     name: 'Roland starts the test (forced −2): 3 + 2 + 1 − 2 = 4 vs 2 → success stamp by 2 in every window',
     shot: 'result',
     run: async (c) => {
