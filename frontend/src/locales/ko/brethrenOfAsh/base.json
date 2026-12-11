@@ -10,5 +10,22 @@
       "abigailForeman": "아비가일 포먼",
       "margaretLiu": "매거릿 리우"
     }
+  },
+  "prologue": "<h1>영광스럽게 새로운 존재로 거듭나다</h1><p>아컴은 언제나 어딘가 기묘한 도시였습니다. 신문을 펼칠 때마다 끔찍한 살인이나 갑작스러운 실종 사건이 새로 실려 있곤 합니다. 강변 수몰지구에서 발견된 훼손된 시신. 프랑스 언덕에서 실종된 경찰관. 벨마네 식당 뒤편 골목에 그려진 피투성이 인장. 물론 이 도시에도 괴짜나 음모론자가 적지 않지만, 아무리 냉철한 사람이라도 사실만은 외면할 수 없습니다. 이 도시는 무언가 잘못되어 있습니다.</p><p>하지만 아컴의 대다수 시민들은 나쁜 일에 연연하고 싶어 하지 않습니다. 6개월 전 대홍수가 휩쓸고 간 뒤, 외부 투자자들의 자금이 쏟아져 들어오면서 도시는 그 어느 때보다도 튼튼하게 재건되고 있습니다. 사람들은 모든 것이 순조롭게 나아지고 있다고 말하며, 겉보기에는 정말 그래 보입니다. 하지만 당신은 이 이야기 뒤에 언제나 무언가 더 숨어 있다는 것을 압니다.</p><p>앞으로 어떤 일이 기다리고 있든, 당신이 혼자서 맞서야 하는 것은 아닙니다. 당신처럼 비슷한 공포를 겪고도 손쉬운 해명이나 위안이 되는 헛소리에 안주하지 않는 이들이 있습니다. 그들 역시 이 도시에 얽힌 고대의 저주와 마녀 전설에 무언가 진실이 있다는 것을 압니다. 당신은 그들과 함께 필멸자의 이해를 넘어선 곳에 도사린 악에 맞서시겠습니까? 아니면 수많은 이들이 그랬듯, 신화의 공포에 굴복하시겠습니까?</p>",
+  "key": {
+    "investigatorsDefeatedTheirMaskedPursuer": "조사자들은 가면을 쓴 추격자를 쓰러뜨렸습니다.",
+    "investigatorsSavedMiskatonicUniversity": "조사자들이 미스캐토닉 대학을 구했습니다.",
+    "miskatonicUniversityBurned": "미스캐토닉 대학이 불탔습니다.",
+    "servantOfElokoss": "엘로코스의 하수인",
+    "investigatorsDiscoveredTheCultsWhereabouts": "조사자들은 교단의 행방을 알아냈습니다.",
+    "investigatorsFailedInTheirSearch": "조사자들은 수색에 실패했습니다.",
+    "investigatorsKilledTheServantOfFlame": "조사자들이 화염의 시종을 죽였습니다.",
+    "investigatorsScouredArkhamForAnswers": "조사자들은 해답을 찾아 아컴을 샅샅이 뒤졌습니다.",
+    "investigatorsStirredUpTrouble": "조사자들이 소란을 일으켰습니다.",
+    "theServantOfFlameEscaped": "화염의 시종이 달아났습니다.",
+    "elokossWasReborn": "엘로코스가 다시 태어났다.",
+    "investigatorsDefeatedElokossAndTheBrethrenOfAsh": "조사자가 엘로코스와 잿불 결사단을 쓰러뜨렸습니다.",
+    "investigatorsStoppedElokosssGloriousRebirth": "조사자들이 엘로코스의 영광스러운 재탄생을 저지했습니다.",
+    "investigatorsFloodedTheBrethrenOfAshsSummoningRitual": "조사자가 잿불 결사단의 소환 의식을 침수시켰습니다."
   }
 }
