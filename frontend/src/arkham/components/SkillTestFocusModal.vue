@@ -1406,12 +1406,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   align-items: flex-start;
 }
 
+/* A fixed height too, so the buttons stay at its foot whatever the body holds (a reaction
+   box, the commit row, nothing); a long body scrolls between them. */
 :global(.skill-test-focus-wrapper .fs-column) {
   width: var(--fs-column-max);
+  height: min(calc(100vh - 102px), 760px);
 }
 
+/* Drawn up under the numbers: the duel keeps room below them for its rings and sparks. */
 .st-verdict-slot {
   min-height: 66px;
+  margin-top: -26px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1760,7 +1765,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   justify-content: flex-start;
   align-items: flex-end;
   gap: 6px;
-  padding-top: 14px; /* room for the raised committed cards */
+  padding-top: 30px; /* room for the raised committed cards and the committer above them */
 }
 
 /* Committed: raised, lit and checked. In the hand: lowered and dimmed until hovered.
@@ -1801,15 +1806,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 .st-commit-slot__by {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 24px;
-  height: 24px;
+  top: -16px;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  z-index: 1;
   border-radius: 50%;
   object-fit: cover;
   object-position: 50% 20%;
-  border: 1.5px solid var(--usable);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  border: 2px solid var(--usable);
+  box-shadow: 0 0 0 2px rgba(10, 12, 18, 0.9), 0 2px 8px rgba(0, 0, 0, 0.8);
   pointer-events: none;
 }
 
@@ -1910,6 +1917,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   justify-content: center;
   align-items: center;
   gap: 8px;
+  /* One height for the draw, the continue and a skip alone, so the foot does not hop. */
+  min-height: 46px;
 }
 
 .st-canceled-tokens {
