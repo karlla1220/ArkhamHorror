@@ -1506,7 +1506,10 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
   }
 
   // Skip background board view-transitions while a reveal/spotlight overlay holds uiLock.
-  if (!locked && previousGame && entitiesMoved(previousGame, nextGame) && transitionDocument.startViewTransition) {
+  // The playback's lock is not one: a move's own row (log.movesTo) takes it before this
+  // update lands, so skipping there would leave only an undo (no new rows) animated.
+  const revealLocked = locked && !logPlayback.holding.value
+  if (!revealLocked && previousGame && entitiesMoved(previousGame, nextGame) && transitionDocument.startViewTransition) {
     const transition = transitionDocument.startViewTransition(apply)
     // A skipped animation must not reject an otherwise successful game update.
     void transition.ready.catch(() => {})
