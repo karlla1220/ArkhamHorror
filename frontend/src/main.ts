@@ -46,6 +46,8 @@ async function bootstrap() {
     fallbackLocale: 'en', // set fallback locale
     legacy: false,
     warnHtmlMessage: false,
+    // These prefixes are probed on purpose (a missing key falls back to a generic verb / the split tag), so don't warn for them.
+    fallbackWarn: /^(?!hud\.announce\.verb\.|hud\.windows\.)/,
     /* A key that resolved in no locale may belong to a campaign scope this
      * session has not fetched -- an earned card citing the side story it was
      * won in, say. Ask for that scope; returning nothing leaves vue-i18n to
