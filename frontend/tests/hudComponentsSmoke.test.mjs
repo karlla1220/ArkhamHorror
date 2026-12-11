@@ -572,6 +572,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const koInvestigator = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/investigator.json'), 'utf8')))
       const koPhases = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/gameBoard/phases.json'), 'utf8')))
       const enHud = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/en/gameBoard/hud.json'), 'utf8')))
+      const koCampaignNames = escapeTree(JSON.parse(readFileSync(resolve(process.cwd(), 'src/locales/ko/campaignNames.json'), 'utf8')))
       app.use(
         createI18n({
           legacy: false,
@@ -589,6 +590,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               phase: koPhases,
               hud: koHud,
               label: koLabel,
+              campaignNames: koCampaignNames,
               skillTestActions: {
                 passSkillTest: '성공',
                 failSkillTest: '실패',
@@ -1065,6 +1067,13 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const asked = await mountAndRender(makeRichGame(), PLAYER_1, { topBarProps: { referenceHasChoice: true, referenceAutoOpen: true } })
       assert.ok(asked.html.includes('stb-scenario-chip--can-interact'), 'a choice in the panel rings the chip')
       assert.doesNotMatch(asked.html, /class="stb-reference-panel"[^>]*style="display:none;?"/, 'the panel opens when every choice is in it')
+    })
+
+    await t.test('ScenarioTopBar names the campaign under the scenario, and nothing in a standalone game', async () => {
+      const inCampaign = await mountAndRender(makeRichGame({ campaign: { id: '01', difficulty: 'Standard', currentCampaignMode: null } }), PLAYER_1)
+      assert.match(inCampaign.html, /class="stb-scenario-campaign"[^>]*>광신도의 밤</, 'the campaign name shows under the scenario')
+      const standalone = await mountAndRender(makeRichGame({ campaign: null }), PLAYER_1)
+      assert.equal(standalone.html.includes('stb-scenario-campaign'), false, 'a standalone game shows no campaign')
     })
 
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {

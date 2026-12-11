@@ -27,6 +27,7 @@ import {
   wireModifierRows,
 } from '@/arkham/modifierDisplay'
 import { localizedScenarioName } from '@/arkham/scenarioNames'
+import { scenarioSetIconPath } from '@/arkham/scenarioSetIcon'
 import type { Game } from '@/arkham/types/Game'
 import { usesHardExpertReference, type Scenario } from '@/arkham/types/Scenario'
 import { TokenType } from '@/arkham/types/Token'
@@ -121,6 +122,19 @@ const scenarioTitle = computed(() =>
 )
 
 const referenceCode = computed(() => props.scenario.reference || props.scenario.id)
+
+// The campaign this scenario is played in, under its name; a standalone game shows none.
+const campaignName = computed(() => {
+  const id = props.game.campaign?.id
+  return id && te(`campaignNames.${id}`) ? t(`campaignNames.${id}`) : null
+})
+
+const setIconUrl = computed(() => {
+  const path = scenarioSetIconPath(dbCards.getDbCard(referenceCode.value.replace(/^c/, ''))?.encounter_code)
+  return path ? imgsrc(path) : null
+})
+const setIconMissing = ref(false)
+watch(setIconUrl, () => { setIconMissing.value = false })
 const referenceBack = computed(() =>
   usesHardExpertReference(props.scenario) ? 'b' : '',
 )
@@ -321,14 +335,30 @@ const actEntries = computed(() =>
         v-bind="referenceDrop ?? {}"
         @click="toggleReference"
       >
+        <!-- The scenario's encounter-set icon in gold; a set without one shows the reference card.
+             The hidden <img> only tells whether the icon loads (a mask can't). -->
+        <span
+          v-if="setIconUrl && !setIconMissing"
+          class="stb-emblem"
+          :style="{ maskImage: `url(${setIconUrl})`, WebkitMaskImage: `url(${setIconUrl})` }"
+          aria-hidden="true"
+        >
+          <img :src="setIconUrl" alt="" hidden @error="setIconMissing = true" />
+        </span>
         <img
+          v-else
           :src="referenceImageUrl"
           alt=""
           class="stb-ref-thumb"
           draggable="false"
         />
-        <span class="stb-scenario-name">{{ scenarioTitle }}</span>
-        <span class="stb-scenario-caret" aria-hidden="true">{{ referenceOpen ? '▴' : '▾' }}</span>
+        <span class="stb-scenario-text">
+          <span class="stb-scenario-name">
+            {{ scenarioTitle }}<span class="stb-scenario-caret" aria-hidden="true">{{ referenceOpen ? '▴' : '▾' }}</span>
+          </span>
+          <span class="stb-scenario-rule" aria-hidden="true" />
+          <span v-if="campaignName" class="stb-scenario-campaign">{{ campaignName }}</span>
+        </span>
       </button>
       <div v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
         <button type="button" class="stb-reference-panel__close" :aria-label="t('hud.scenarioBar.closeReference')" @click="referenceOpen = false">×</button>
@@ -657,27 +687,63 @@ const actEntries = computed(() =>
   gap: 10px;
 }
 
+/* The scenario as an emblem and a title, no box: the left end reads as part of the bar. It is
+   still the button that opens the reference panel, and rings when something in there is asked. */
 .stb-scenario-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 10px 3px 4px;
-  border-radius: 6px;
-  background: rgba(24, 31, 44, 0.88);
-  border: 1px solid rgba(196, 169, 118, 0.34);
+  gap: 9px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
   color: inherit;
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.stb-scenario-chip:hover,
-.stb-scenario-chip--open {
-  border-color: color-mix(in oklch, var(--usable) 60%, transparent);
+.stb-scenario-chip:hover .stb-scenario-rule,
+.stb-scenario-chip--open .stb-scenario-rule {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--usable) 95%, transparent), transparent);
 }
 
 .stb-scenario-chip--can-interact {
-  border-color: var(--usable);
-  box-shadow: var(--usable-glow);
+  box-shadow: 0 0 0 1px var(--usable), var(--usable-glow);
+}
+
+.stb-scenario-chip:focus-visible {
+  outline: 2px solid var(--usable);
+  outline-offset: 2px;
+}
+
+.stb-emblem {
+  flex: none;
+  width: 24px;
+  height: 30px;
+  background: linear-gradient(180deg, #f1d79a, #b08a48);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+
+.stb-scenario-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stb-scenario-rule {
+  display: block;
+  height: 1px;
+  margin: 4px 0 3px;
+  background: linear-gradient(90deg, rgba(201, 167, 100, 0.75), transparent);
+}
+
+.stb-scenario-campaign {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: #9f8c64;
+  white-space: nowrap;
 }
 
 .stb-doom-debug {
@@ -695,10 +761,12 @@ const actEntries = computed(() =>
 
 .stb-scenario-caret {
   display: inline-block;
-  width: 0.8em;
-  font-size: 0.6rem;
+  width: 0.9em;
+  margin-left: 3px;
+  font-size: 0.55rem;
   text-align: center;
-  opacity: 0.7;
+  color: #9f8c64;
+  vertical-align: middle;
 }
 
 /* The reference panel drops from the chip over the board's top-left. */
@@ -739,10 +807,14 @@ const actEntries = computed(() =>
 }
 
 .stb-scenario-name {
-  font-size: 0.82rem;
+  font-family: "BonMyeongjo", serif;
+  font-size: 1.12rem;
   font-weight: 700;
-  color: #f5e8cc;
-  max-width: 175px;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: #f3ead6;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -753,35 +825,26 @@ const actEntries = computed(() =>
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: auto auto;
-  gap: 3px 4px;
+  gap: 2px 12px;
 }
 
+/* The token's own art and its number, no pill. */
 .stb-total-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  border-radius: 12px;
-  font-size: 0.74rem;
+  gap: 6px;
+  font-family: "BonMyeongjo", serif;
+  font-size: 1rem;
   font-weight: 700;
-  border: 1px solid rgba(196, 169, 118, 0.28);
-  background: rgba(20, 26, 36, 0.9);
-}
-
-.stb-total-pill--doom {
-  border-color: rgba(204, 86, 78, 0.55);
-  color: #ffd3cc;
-}
-
-.stb-total-pill--clue {
-  border-color: rgba(86, 204, 168, 0.55);
-  color: #c8f7e8;
+  color: #f6ead0;
+  text-shadow: 0 1px 3px #000;
 }
 
 .stb-token-icon {
-  width: 15px;
-  height: 15px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
 }
 
 .stb-banner-unit {
