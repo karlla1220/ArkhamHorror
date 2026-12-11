@@ -1,4 +1,7 @@
+import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart, LogRefKind } from '@/arkham/types/GameLog'
+import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
+import type { InterpretedChoice } from '@/arkham/interpreter/types'
 
 /* Which engine log rows are played back as they arrive (see AGENTS.md: playback
  * explains why the next question was asked).
@@ -391,4 +394,61 @@ export function logPlayback(entry: LogEntry, log: readonly LogEntry[]): 'marker'
   const kind = logPlayKind(key)
   if (kind === 'testScreen' || kind === 'hidden') return null
   return inTestDecision(entry, log) ? null : kind
+}
+
+/* Rows that only say back what the seat that wrote them just clicked: "Roland gains 1
+ * resource" after Roland took the resource action. Played in every other seat; in the
+ * clicking seat's own the row is left out of the playback (it stays in the log), so it
+ * doesn't hold that seat's next question to tell it what it already knows. What the
+ * click set off -- a card's effect, an attack of opportunity, a draw, a test -- still
+ * plays there.
+ *
+ * Which click a row repeats is read from the seat's choices on screen before the update
+ * (InterpretedChoice), never from the click itself: each entry says which of those
+ * choices the row is the echo of, by the place, card or ability the row names. */
+type EchoOf = (vars: Readonly<Record<string, LogPart>>, choice: InterpretedChoice) => boolean
+const names = (choice: InterpretedChoice, part: LogPart | undefined) => {
+  const ref = part?.tag === 'LogRefPart' ? part.contents : null
+  return !!ref && [ref.entityId, ref.cardId].some((id) => id !== null && choice.highlightIds.includes(id))
+}
+export const LOG_ECHOES: Readonly<Record<string, EchoOf>> = {
+  'log.gainsResources': (_, c) => c.actionCategory === 'resource',
+  // A destination picked from the action dock, or from a card's own "choose a location".
+  'log.movesTo': (v, c) => (c.actionCategory === 'move' || c.kind === 'target') && names(c, v.location),
+  'log.engages': (v, c) => c.actionCategory === 'engage' && names(c, v.enemy),
+  'log.playsCard': (v, c) => (c.actionCategory === 'playCard' || c.triggerKind === 'fast') && names(c, v.card),
+  'log.activatesAbility': (v, c) => c.ability !== null && names(c, v.source),
+  // Forced abilities are logged under their own key: nobody clicked them.
+  'log.triggersAbility': (v, c) => c.ability !== null && names(c, v.source),
+  'log.resigns': (_, c) => c.actionCategory === 'resign',
+}
+
+/** The one row among `fresh` that repeats one of `choices`, made by `investigatorId`: the
+ * first in log order, since one click says back at most one row. */
+export function echoedRow(
+  fresh: readonly LogEntry[],
+  choices: readonly InterpretedChoice[],
+  investigatorId: string,
+): number | null {
+  for (const e of fresh) {
+    const key = headKey(e)
+    const echo = key ? LOG_ECHOES[key] : undefined
+    const vars = headVars(e)
+    if (!echo || !vars) continue
+    const who = vars.investigator?.tag === 'LogRefPart' ? vars.investigator.contents.entityId : null
+    if (who === investigatorId && choices.some((c) => echo(vars, c))) return e.seq
+  }
+  return null
+}
+
+/** The row in `fresh` that repeats this seat's own click, given the game as it stood
+ * before the rows arrived. Only when the engine was waiting on this seat alone: then the
+ * rows are its answer's. With others asked too (or its question held back behind a
+ * reveal, so nothing could be clicked) there is no telling whose answer they are, and
+ * every row plays. */
+export function ownEcho(before: Game, playerId: string, fresh: readonly LogEntry[]): number | null {
+  const asked = Object.keys(before.question ?? {}).filter((pid) => before.question[pid])
+  if (asked.length !== 1 || asked[0] !== playerId) return null
+  const seat = interpretSeatOf(before, playerId)
+  return seat.investigatorId ? echoedRow(fresh, seat.allChoices, seat.investigatorId) : null
 }
