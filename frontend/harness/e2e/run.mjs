@@ -171,6 +171,35 @@ async function runScenario(name) {
       table.seats[seat].page.evaluate(() =>
         [...document.querySelectorAll('[class*="can-interact"]')].map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} ${[...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name}=${a.value}`).join(' ')} "${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}"`),
       ),
+    outDir,
+    /* A fresh window for one seat, for a moment worth watching: `video` records it (the
+     * table's own windows don't: hours of video nobody watches), `scale` shoots it at that
+     * pixel density (a small card's frames). `stop` closes it and, for a video, saves
+     * <name>.webm in the out dir; `ms()` is the time into the video. */
+    async window(seat, { video = false, scale = 1 } = {}) {
+      const s = table.seats[seat]
+      const vctx = await s.ctx.browser().newContext({
+        viewport: { width: 1600, height: 900 }, locale: 'ko-KR', deviceScaleFactor: scale,
+        ...(video ? { recordVideo: { dir: resolve(outDir, 'video'), size: { width: 1600, height: 900 } } } : {}),
+      })
+      await vctx.addCookies([{ name: 'arkham-token', value: s.token, url: base }])
+      await vctx.addInitScript(() => localStorage.setItem('language', 'ko'))
+      const page = await vctx.newPage()
+      const t0 = Date.now()
+      await page.goto(`${base}/#/games/${gameId}`)
+      await page.waitForSelector('.game-main', { timeout: 60000 })
+      return {
+        page,
+        ms: () => Date.now() - t0,
+        async stop(name) {
+          await vctx.close()
+          if (!video) return null
+          const path = resolve(outDir, `${name}.webm`)
+          await page.video().saveAs(path)
+          return path
+        },
+      }
+    },
     // Every window, or only the ones named (a moment too brief to shoot them all).
     async shot(label, only = names) {
       const paths = []
