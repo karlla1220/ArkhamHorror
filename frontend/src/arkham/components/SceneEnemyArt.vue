@@ -3,7 +3,9 @@
  * y from 600 of a 750x1050 card) at 1.597 frame units a card pixel, its centre at the frame's x 382,
  * its top at the frame's top (765x655). Lays itself over the box it is put in (absolute, inset 0);
  * sizes are in frame widths (cqw, 1 frame unit = 100/765 cqw). Card images come at two aspects (ko
- * scans 750x1050, the others 423x600), so the vertical cut follows the image loaded. */
+ * scans 750x1050, the others 423x600), so the vertical cut follows the image loaded. A landscape
+ * enemy (Subject 8L-08, The Blob That Ate Everything) is nearly all art: wider than the frame, its
+ * title banner cut off above, its middle in view. */
 import { ref } from 'vue'
 
 defineProps<{ image: string }>()
@@ -16,7 +18,7 @@ function onLoad(e: Event) {
 </script>
 
 <template>
-  <span class="scene-art" :style="{ '--card-ratio': ratio }">
+  <span class="scene-art" :class="{ 'scene-art--landscape': ratio < 1 }" :style="{ '--card-ratio': ratio }">
     <span class="scene-art__box">
       <img :src="image" alt="" draggable="false" @load="onLoad" />
     </span>
@@ -46,5 +48,12 @@ function onLoad(e: Event) {
   top: calc(-89.47cqw * var(--card-ratio));
   width: 156.57cqw;
   max-width: none;
+}
+
+/* landscape: 140% of the frame wide, centred, its top 12% (the title banner) above the box */
+.scene-art--landscape .scene-art__box img {
+  left: -20cqw;
+  top: calc(-140cqw * var(--card-ratio) * 0.12);
+  width: 140cqw;
 }
 </style>
