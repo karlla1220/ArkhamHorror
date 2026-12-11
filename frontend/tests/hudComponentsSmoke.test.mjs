@@ -655,7 +655,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         null,
         `Rendered HTML leaked raw untranslated i18n key: ${rawI18nKeyMatch?.[0]}`,
       )
-      return { html, teleportHtml, combined }
+      return { html, teleportHtml, combined, teleports: ctx.teleports ?? {} }
     }
 
     await t.test('Action window + ActionPickerModal open + CharacterThreatCluster', async () => {
@@ -1246,7 +1246,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
       const { html, teleportHtml } = await mountAndRender(mulliganGame, PLAYER_1)
       assert.ok(html.includes('target-prompt-bar'), 'Mulligan should render non-blocking TargetPromptBar')
-      assert.ok(html.includes('멀리건 — 다시 뽑을 카드를 손패에서 선택하세요'), 'Mulligan bar should show contextual header')
+      assert.ok(html.includes('멀리건 — 다시 뽑을 카드를 손에서 선택하세요'), 'Mulligan bar should show contextual header')
       assert.equal(
         html.includes('다시 뽑을 카드 1장'),
         false,
@@ -1656,6 +1656,43 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
     })
 
+    await t.test('A search asked while a test applies its results (Eureka!) shows its cards in the choice modal', async () => {
+      const found = ['card-a', 'card-b', 'card-c']
+      const eurekaGame = makeRichGame({
+        skillTest: makeSkillTest({ id: 'st-eureka', investigator: 'inv-1', step: 'ApplySkillTestResultsStep' }),
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseN',
+            amount: 1,
+            choices: found.map((id) => ({
+              tag: 'TargetLabel',
+              target: { tag: 'CardIdTarget', contents: id },
+              messages: [{ tag: 'DrawFocusedToHand', contents: ['inv-1', { tag: 'InvestigatorTarget', contents: 'inv-1' }, { tag: 'FromDeck' }, id] }],
+            })),
+          },
+        },
+      })
+      // Fields Question.vue reads that the shared smoke game leaves out.
+      eurekaGame.removedFromPlay = []
+      for (const i of Object.values(eurekaGame.investigators)) { i.discard ??= []; i.cardsUnderneath ??= [] }
+      for (const group of [eurekaGame.assets, eurekaGame.events, eurekaGame.locations, eurekaGame.acts]) {
+        for (const e of Object.values(group ?? {})) e.cardsUnderneath ??= []
+      }
+      const s = eurekaGame.scenario
+      for (const k of ['discard', 'victoryDisplay', 'setAsideCards', 'cardsUnderScenarioReference', 'cardsUnderAgendaDeck', 'cardsUnderActDeck', 'cardsNextToAgendaDeck', 'cardsNextToActDeck', 'deckDiscards']) s[k] ??= []
+      eurekaGame.investigators['inv-1'].foundCards = {
+        FromDeck: found.map((id) => ({ tag: 'PlayerCard', contents: { id, cardCode: 'c01088' } })),
+      }
+
+      // ChoiceModal is mounted by Player.vue, which this host leaves out.
+      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/components/ChoiceModal.vue')
+      const { html, teleports } = await mountAndRender(eurekaGame, PLAYER_1, {
+        extra: () => h(ChoiceModal, { game: eurekaGame, playerId: PLAYER_1 }),
+      })
+      // Draggable teleports to #modal.
+      assert.ok((html + Object.values(teleports).join('')).includes('searched-cards'), 'The found cards are offered; no surface left them undrawn')
+    })
+
     await t.test('BottomDeckDock renders chaos bag medallion, symbol reference strip, and 4-slot gothic deck/encounter tray', async () => {
       const dockGame = makeRichGame({
         question: {
@@ -1932,7 +1969,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'TargetPromptBar should render direct 1-click Investigate chip for the location',
       )
       assert.ok(
-        html.includes('장막 2 · 단서 2'),
+        html.includes('장막값 2 · 단서 2'),
         'TargetPromptBar Investigate chip should show location shroud and clues metadata',
       )
     })

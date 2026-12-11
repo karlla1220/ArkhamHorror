@@ -58,7 +58,9 @@ function zoneToLabel(s: string) {
     default: return s
   }
 }
-const inSkillTest = computed(() => props.game.skillTest !== null)
+// The skill test screen draws its own tokens, bag and committed cards, but only for the
+// test's own questions; for any other it folds to a pill and they are drawn here.
+const ownedBySkillTest = computed(() => !!props.game.skillTest && interpretSeatOf(props.game, props.playerId).surface === 'skillTest')
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const toChoiceEntry = (c: Message, idx: number): [Message, number] => [c, idx]
 const questionChoices = computed(() => {
@@ -461,9 +463,8 @@ const cardChoiceHandledElsewhereIds = computed(() => {
       ...cardIds(scenario.cardsNextToActDeck),
       ...scenario.deckDiscards.flatMap(([, cards]) => cardIds(cards)),
     ] : []),
-    // Committed cards are rendered (and clickable) by CommittedSkills, so a
-    // CardIdTarget on one must not also fall through to a generic Continue button.
-    ...(props.game.skillTest?.committedCards ?? []).map((card) => toCardContents(card).id),
+    // Committed cards are drawn by the skill test screen, but only while it owns the question.
+    ...(ownedBySkillTest.value ? (props.game.skillTest?.committedCards ?? []).map((card) => toCardContents(card).id) : []),
   ])
 })
 
@@ -595,9 +596,7 @@ function targetLabelHandledElsewhere(choice: TargetLabel) {
 const isRead = computed(() => question.value?.tag === QuestionType.READ)
 
 const showChoices = computed(() => {
-  // Only the test's own questions belong to the skill test screen; any other (Eureka!'s
-  // search after the test) is shown here while that screen folds to a pill.
-  if (props.game.skillTest && !props.isSkillTest && !isRead.value && interpretSeatOf(props.game, props.playerId).surface === 'skillTest') {
+  if (!props.isSkillTest && !isRead.value && ownedBySkillTest.value) {
     return false
   }
   if (choices.value.some(choiceRequiresModal)) {
@@ -874,10 +873,7 @@ const chaosTokenLabels = computed<{ choice: ChaosTokenLabel, index: number}[]>((
     }))
 
 const chaosBagChoice = computed(() => {
-  if (props.game.skillTest) {
-    //if we are in a skill test, it will handle this display
-    return null;
-  }
+  if (props.isSkillTest || ownedBySkillTest.value) return null
   return props.game.scenario?.chaosBag.choice
 })
 
@@ -1024,7 +1020,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
       <DropDown @choose="choose" :options="question.question.options" />
     </div>
 
-    <div v-if="!isSkillTest && !inSkillTest && focusedChaosTokens.length > 0" class="tokens">
+    <div v-if="!isSkillTest && !ownedBySkillTest && focusedChaosTokens.length > 0" class="tokens">
       <div class="question-image" v-if="hasQuestionImage" :style="{ '--question-card-count': questionCards.length }">
         <CardImage v-for="c in questionCards" :key="c.cardCode" :card="c" class="card" />
       </div>
