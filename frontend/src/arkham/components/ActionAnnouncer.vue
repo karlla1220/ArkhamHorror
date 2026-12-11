@@ -157,6 +157,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[], fresh: readon
     : DAMAGE_KEYS.has(key) ? 'damage'
     : defeated === 'RefEnemy' ? 'enemyDefeated'
     : defeated === 'RefInvestigator' ? 'investigatorDefeated'
+    : key.startsWith('log.phase.') ? 'phase'
     : key.replace(/^log\./, '')
   }`
   const verb = t(verbKey)
@@ -310,7 +311,11 @@ onBeforeUnmount(() => {
     <div
       v-if="current && visible && current.scene"
       class="action-announcer__dim"
-      :class="{ 'action-announcer__dim--loss': shownDefeat === 'ours' || current.effect === 'threat' }"
+      :class="{
+        'action-announcer__dim--loss': shownDefeat === 'ours' || current.effect === 'threat',
+        // With no card to look at, the board steps back as far as behind the agenda/act screen.
+        'fs-backdrop': !current.image,
+      }"
     />
     <transition name="announce">
       <div
@@ -323,6 +328,7 @@ onBeforeUnmount(() => {
           'action-announcer--defeat': shownDefeat,
           'action-announcer--defeat-ours': shownDefeat === 'ours',
           'action-announcer--threat': current.scene && current.effect === 'threat',
+          'action-announcer--title': current.scene && !current.image,
         }"
         role="status"
         aria-live="polite"
@@ -337,7 +343,14 @@ onBeforeUnmount(() => {
           <PlaybackFx v-if="current.kill" :kind="current.kill.fx" :amount="current.kill.amount" />
           <span v-if="shownDefeat" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>
-        <div class="action-announcer__text">
+        <!-- A scene with no card (a phase starting): its heading is the centrepiece, in the
+             agenda/act screen's heading type (FocusStage's fs-eyebrow / fs-title). -->
+        <div v-if="current.scene && !current.image" class="action-announcer__text">
+          <span v-if="shownVerb" class="fs-eyebrow">{{ shownVerb }}</span>
+          <h2 class="fs-title">{{ current.sentence }}</h2>
+          <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
+        </div>
+        <div v-else class="action-announcer__text">
           <div v-if="current.actor" class="action-announcer__who">
             <img v-if="current.portrait" :src="current.portrait" alt="" class="action-announcer__portrait" />
             <span>{{ current.actor }}</span>
@@ -500,8 +513,11 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 1098;
-  background: rgba(5, 8, 12, 0.55);
   pointer-events: none;
+}
+
+.action-announcer__dim:not(.fs-backdrop) {
+  background: rgba(5, 8, 12, 0.55);
 }
 
 .action-announcer--scene .action-announcer__art {
@@ -572,7 +588,47 @@ onBeforeUnmount(() => {
   color: color-mix(in oklch, var(--usable) 80%, white);
 }
 
-/* The game moving on (a round, a phase, a turn): the line itself is the headline. */
+/* A scene with no card: no panel, the heading floats on the dim as on the agenda/act
+   screen, bigger, and its title tracks in (letters drawing together out of a blur). */
+.action-announcer--title {
+  justify-content: center;
+  text-align: center;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.action-announcer--title .action-announcer__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.action-announcer--title .fs-eyebrow {
+  font-size: 0.95rem;
+}
+
+.action-announcer--title .fs-title {
+  font-size: 3.4rem;
+  animation: announce-title-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes announce-title-in {
+  from {
+    opacity: 0;
+    letter-spacing: 0.6em;
+    filter: blur(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-announcer--title .fs-title {
+    animation: none;
+  }
+}
+
+/* The game moving on (a round, a turn): the line itself is the headline. */
 .action-announcer--marker {
   justify-content: center;
   text-align: center;
