@@ -228,7 +228,7 @@ interface RouteEls {
   openCores: SVGPathElement[]
   orbs: SVGCircleElement[]
   motes: Array<{ seed: Mote; glow: SVGCircleElement; dot: SVGCircleElement }>
-  fade: { mask: SVGMaskElement; grad: SVGLinearGradientElement } | null
+  fade: { mask: SVGMaskElement; rect: SVGRectElement; grad: SVGLinearGradientElement } | null
 }
 
 /* Owns the strand elements under one <g>. The elements are created here, outside the
@@ -289,6 +289,21 @@ export class StrandLayer {
         setAttr(els.fade.grad, 'y1', ay.toFixed(1))
         setAttr(els.fade.grad, 'x2', bx.toFixed(1))
         setAttr(els.fade.grad, 'y2', by.toFixed(1))
+        // The mask covers this route only: the curve stays inside the hull of its ends and control
+        // point, plus room for the sway, the glow and its blur. An unbounded mask is rasterized at
+        // the map's zoom every frame the dust moves (Carcosa's one-way paths took seconds a drag).
+        const room = 40 * zoom
+        const xs = [route.x1, c.cx, route.x2]
+        const ys = [route.y1, c.cy, route.y2]
+        const box = {
+          x: (Math.min(...xs) - room).toFixed(1),
+          y: (Math.min(...ys) - room).toFixed(1),
+          width: (Math.max(...xs) - Math.min(...xs) + 2 * room).toFixed(1),
+          height: (Math.max(...ys) - Math.min(...ys) + 2 * room).toFixed(1),
+        }
+        for (const el of [els.fade.mask, els.fade.rect]) {
+          for (const [k, v] of Object.entries(box)) setAttr(el, k, v)
+        }
       }
       this.routes.set(route.key, els)
     }
@@ -308,9 +323,10 @@ export class StrandLayer {
       for (const [offset, opacity] of ONE_WAY_STOPS) {
         svg('stop', { offset, 'stop-color': '#fff', 'stop-opacity': opacity }, grad)
       }
-      const mask = svg('mask', { id, maskUnits: 'userSpaceOnUse', x: -1e5, y: -1e5, width: 2e5, height: 2e5 }, this.defs)
-      svg('rect', { x: -1e5, y: -1e5, width: 2e5, height: 2e5, fill: `url(#${id}-g)` }, mask)
-      fade = { mask, grad }
+      // Sized to the route in sync().
+      const mask = svg('mask', { id, maskUnits: 'userSpaceOnUse' }, this.defs)
+      const rect = svg('rect', { fill: `url(#${id}-g)` }, mask)
+      fade = { mask, rect, grad }
       masked.mask = `url(#${id})`
     }
     const path = (cls: string, layer: SVGGElement) => svg('path', { class: cls, ...masked }, layer)
