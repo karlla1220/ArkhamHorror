@@ -21,7 +21,12 @@
  *
  * This is playback only (AGENTS.md): nothing here decides a value; the caller says what
  * the number turns to on each hit. */
-import { TUFTS_PER_PALETTE, tuftSprites, type TuftPalette } from '@/arkham/beamTufts'
+import tuftSheet from '@/assets/beam-tufts.png'
+
+/** The dust tufts are one sheet baked by scripts/bake-beam-tufts.mjs: a row per palette
+ *  (gold for a + or 0, red for a −), eight sprites each. */
+export type TuftPalette = 'gold' | 'red'
+const TUFTS_PER_PALETTE = 8
 
 const EASE: [number, number, number, number] = [0.45, 0.05, 0.25, 1]
 const EASE_CSS = `cubic-bezier(${EASE.join(',')})`
@@ -110,6 +115,8 @@ export interface BeamOptions {
 
 /** A fixed layer over the page for one duel's beams; `clear` takes everything away. */
 export function createBeamLayer() {
+  // Fetch the sheet while the screen waits for commits, so the first shot's tufts aren't blank.
+  if (typeof Image !== 'undefined') new Image().src = tuftSheet
   let root: HTMLElement | null = null
   const marked = new Set<HTMLElement>()
   // Bumped by `clear`: a shot still waiting on a timer then does nothing more.
@@ -120,6 +127,7 @@ export function createBeamLayer() {
       root = document.createElement('div')
       root.className = 'st-beam-layer'
       root.setAttribute('aria-hidden', 'true')
+      root.style.setProperty('--st-tuft-sheet', `url(${tuftSheet})`)
       document.body.appendChild(root)
     }
     return root
@@ -135,10 +143,8 @@ export function createBeamLayer() {
       () => undefined,
       () => undefined,
     )
-  const sprite = (palette: TuftPalette) => {
-    const list = tuftSprites()[palette]
-    return list.length ? `url(${list[Math.floor(Math.random() * TUFTS_PER_PALETTE) % list.length]})` : 'none'
-  }
+  // One of the eight cells in the palette's row (the row is the tuft's palette class).
+  const sprite = () => `${(Math.floor(Math.random() * TUFTS_PER_PALETTE) / (TUFTS_PER_PALETTE - 1)) * 100}%`
 
   function stream(path: string, palette: TuftPalette) {
     const head = part(`st-beam-head st-beam-head--${palette}`)
@@ -162,7 +168,7 @@ export function createBeamLayer() {
       const tuft = part(`st-beam-tuft st-beam-tuft--${palette}`)
       tuft.style.setProperty('offset-path', `path('${path}')`)
       tuft.style.setProperty('offset-distance', `${(d * 100).toFixed(1)}%`)
-      tuft.style.backgroundImage = sprite(palette)
+      tuft.style.backgroundPositionX = sprite()
       moves.push(
         play(
           tuft,
@@ -221,7 +227,7 @@ export function createBeamLayer() {
       const tuft = part(`st-beam-rtuft st-beam-tuft--${palette}`, spin)
       tuft.style.left = `${Math.cos(ang) * rad}px`
       tuft.style.top = `${Math.sin(ang) * rad}px`
-      tuft.style.backgroundImage = sprite(palette)
+      tuft.style.backgroundPositionX = sprite()
       fades.push(
         play(
           tuft,

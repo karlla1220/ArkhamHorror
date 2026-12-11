@@ -734,7 +734,8 @@ onBeforeUnmount(() => {
   position: absolute;
   width: 48px;
   height: 24px;
-  background-size: 100% 100%;
+  /* The sheet (skillTestBeam.ts): the cell's column is set inline, the row by palette. */
+  background: var(--st-tuft-sheet) 0 0 / 800% 200% no-repeat;
   mix-blend-mode: plus-lighter;
   opacity: 0;
 }
@@ -748,6 +749,7 @@ onBeforeUnmount(() => {
 .st-beam-tuft.st-beam-tuft--red,
 .st-beam-rtuft.st-beam-tuft--red {
   mix-blend-mode: normal;
+  background-position-y: 100%;
 }
 .st-beam-ring {
   position: absolute;
