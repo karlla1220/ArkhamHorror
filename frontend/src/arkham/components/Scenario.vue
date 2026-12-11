@@ -891,24 +891,24 @@ function proxyClippedLocationClick(event: MouseEvent) {
   }))
 }
 
-/* The map can always be dragged until an edge reaches the middle of the view, even when it fits:
- * a list or pill over the board may cover a place, and the player moves the map out from under
- * it. The room is padding on the scroller (half its view on each side; scrollbars hidden), so
- * panning, wheel scrolling and every scroll-based helper keep working as before. The map's
- * centre keeps its offset from the view's centre (`mapOffset`, 0 = centred) across size
- * changes, as the flex centring used to keep it centred. */
-const mapOffset = { x: 0, y: 0 }
+/* The map can always be dragged a third of the view past its edges, even when it fits: a list or
+ * pill over the board may cover a place, and the player moves the map out from under it. A third,
+ * not more, so the map stays in sight and the scroll area stays small. The room is padding on the
+ * scroller (scrollbars hidden), so panning, wheel scrolling and every scroll-based helper keep
+ * working as before.
+ * When the map or the view changes size, the map's centre keeps its offset from the view's centre
+ * (0 at first = centred), as the flex centring used to keep it centred. The offset is read from
+ * the sizes cached at the last placement and the scroll position now, so a scroll itself costs
+ * nothing here (no scroll listener, no layout read per frame). */
+let mapPlaced: { sw: number, sh: number, cw: number, ch: number } | null = null
 let mapSlack = { x: 0, y: 0 }
-function rememberMapOffset() {
-  const s = scrollerRef.value
-  if (!s || !mapSlack.x) return
-  mapOffset.x = s.scrollWidth / 2 - s.scrollLeft - s.clientWidth / 2
-  mapOffset.y = s.scrollHeight / 2 - s.scrollTop - s.clientHeight / 2
-}
 function keepMapPlace() {
   const s = scrollerRef.value
   if (!s) return
-  const slack = { x: Math.round(s.clientWidth / 2), y: Math.round(s.clientHeight / 2) }
+  const offset = mapPlaced
+    ? { x: mapPlaced.sw / 2 - s.scrollLeft - mapPlaced.cw / 2, y: mapPlaced.sh / 2 - s.scrollTop - mapPlaced.ch / 2 }
+    : { x: 0, y: 0 }
+  const slack = { x: Math.round(s.clientWidth / 3), y: Math.round(s.clientHeight / 3) }
   if (slack.x !== mapSlack.x || slack.y !== mapSlack.y) {
     mapSlack = slack
     s.style.setProperty('--map-slack-x', `${slack.x}px`)
@@ -916,10 +916,11 @@ function keepMapPlace() {
   }
   // Only when the place moved: setting the scroll cancels a smooth scroll under way (a playback
   // bringing its row into view), and a size change that keeps the place needs nothing.
-  const left = s.scrollWidth / 2 - s.clientWidth / 2 - mapOffset.x
-  const top = s.scrollHeight / 2 - s.clientHeight / 2 - mapOffset.y
+  const left = s.scrollWidth / 2 - s.clientWidth / 2 - offset.x
+  const top = s.scrollHeight / 2 - s.clientHeight / 2 - offset.y
   if (Math.abs(left - s.scrollLeft) > 1) s.scrollLeft = left
   if (Math.abs(top - s.scrollTop) > 1) s.scrollTop = top
+  mapPlaced = { sw: s.scrollWidth, sh: s.scrollHeight, cw: s.clientWidth, ch: s.clientHeight }
 }
 let mapPlaceObserver: ResizeObserver | null = null
 watch(scrollerRef, (s) => {
@@ -3339,7 +3340,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @pointerup="onStagePointerUp"
           @pointercancel="onStagePointerUp"
           @click.capture="onStageClick"
-          @scroll.passive="rememberMapOffset"
         >
         <div class="location-cards-stage">
         <Connections
