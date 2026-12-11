@@ -549,7 +549,8 @@
       "aMistake": "A Mistake",
       "theBliss": "The Bliss",
       "theBrilliance": "The Brilliance",
-      "drewEnemy": "{name} drew an enemy"
+      "drewEnemy": "{name} drew an enemy",
+      "finds": "{source} finds {name}"
     },
   "cards": "Cards",
     "scenarioDeckLabel": {
