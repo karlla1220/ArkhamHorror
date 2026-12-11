@@ -2,6 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
+import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { skillTestCause, type SkillTestCause } from '@/arkham/skillTestCause'
 import type { Game } from '@/arkham/types/Game'
@@ -20,6 +21,7 @@ const props = defineProps<{ game: Game; playerId: string }>()
 const { t } = useI18n()
 const dbCards = useDbCardStore()
 const intro = useSkillTestIntro()
+const playback = useLogPlayback()
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const CAUSE_MS = 900
@@ -104,7 +106,8 @@ async function introduce(mine: number) {
   intro.pending.value = true
   try {
     const cause = skillTestCause(props.game, test, dbCards)
-    const afterReveal = uiLock.value
+    // Behind a reveal the cause was on screen already; behind the log's playback it was not.
+    const afterReveal = uiLock.value && !playback.holding.value
     while (uiLock.value) {
       await wait(100)
       if (mine !== run) return

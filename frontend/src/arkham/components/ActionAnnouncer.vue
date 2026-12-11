@@ -1,85 +1,42 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { useActionHub } from '@/arkham/composables/useActionHub'
+import { inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logNews, logOwner, logRef } from '@/arkham/logNews'
+import { logPlayback } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
-import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
+import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 
-/* What another investigator just did, big in the middle of the board, the way a
- * card game shows the opponent's move: "Roland Banks — Move → Hallway",
- * "Roland Banks — Play card" with the card. Read from the game log, so it is
- * what actually happened (a move made by clicking the map included), never a
- * guess about what someone is about to do.
+/* New log rows, played big in the middle of the board, one row at a time in log
+ * order: what just happened and why the next question is being asked (AGENTS.md).
+ * Which rows play is logPlayback's call, whoever did them -- this seat included.
  *
- * Not shown for the seat being viewed (it did the thing itself), nor for an
- * action that opened a skill test: SkillTestIntro already says that one. Never
- * blocks: a queue that shows each for 1.5 s, speeds up once three are waiting,
- * and keeps only the last three once eight are, and waits while a revelation or
- * another blocking result holds the screen. One that has waited past its
- * lifetime by then is dropped, not shown late: the log still has it. */
+ * While rows wait to be played this holds uiLock, the same lock a reveal holds: the
+ * board moves on underneath, the question waits (Game.vue queues the update and
+ * restores it on release). Taken the moment the rows arrive, before the update is
+ * applied, so the question never flashes first. If something else holds the lock (a
+ * reveal), the rows wait behind it. A skill test's intro waits for the lock too, so it
+ * plays after the rows that started the test. Only pacing is timed here; nothing is
+ * decided by it. */
 const props = defineProps<{ game: Game; playerId: string }>()
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
 const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
-// The seat on screen: in a multihanded game, switching tabs changes this, not playerId.
-const selectedSeat = inject<Ref<string> | null>('selectedSeatPlayerId', null)
-const viewedPlayerId = () => selectedSeat?.value || props.playerId
-const intro = useSkillTestIntro()
-// This seat has something to answer that is not its own action turn (an encounter draw, a
-// damage split): another seat's news would sit on top of it. Held until it is answered.
-const { hub } = useActionHub(() => props.game, () => props.playerId)
-const ownPrompt = computed(() => hub.value.windowKind !== 'action' && hub.value.allChoices.length > 0)
-// Cut off by this seat's own question: told again once it is answered, not lost -- once.
-let cutByPrompt = false
-// Pacing only: questions often come one after another (a damage split, then the next),
-// and an announcement in every gap would flash. Nothing is decided by it.
-let promptClearedAt = 0
-const PROMPT_SETTLE_MS = 1200
-watch(ownPrompt, (on) => {
-  if (!on) {
-    promptClearedAt = Date.now()
-    return
-  }
-  if (visible.value) cutByPrompt = true
-  cut.value = true
-  visible.value = false
-})
-// An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
-const advanceShowing = computed(() => hub.value.activeFocusSurface === 'agendaAct')
+const playback = useLogPlayback()
 
-const NORMAL_MS = 1500
+const NORMAL_MS = 1300
 const FAST_MS = 500
 const FAST_AT = 3
-const DROP_AT = 8
-const KEEP_LAST = 3
 const FADE_MS = 220
-const SETTLE_MS = 350
-// News that waited this long behind a reveal or a prompt is old news; the log keeps it.
-const LIFETIME_MS = 8000
 
-// Engine "mechanic" lines that are still something a player chose to do.
-// (An enemy engaging is the enemy's doing, so log.engages is not one of them. A
-// treachery drawn is not either: every seat sees its reveal, which says it.)
-const ANNOUNCED_MECHANICS = new Set([
-  'log.evades',
-  'log.gainsResources',
-  'log.resigns',
-  'log.eliminated',
-])
-// A draw is told to the drawer alone; the others hear only that cards were drawn.
+// A draw names the card to the drawer alone, so the big card says only that one was drawn.
 const DRAW_KEYS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
-/* Damage and horror landing on an investigator or on an asset they control: how an
- * assignment came out ("Leo De Luca 1 damage · Roland Banks 1 horror"). One line per
- * target from the engine; one announcement per owner here. A test's failure is news
- * too, so these are not held back as a test's result. */
 const DAMAGE_KEYS = new Set([
   'log.takesDamage',
   'log.takesDamageFrom',
@@ -88,25 +45,14 @@ const DAMAGE_KEYS = new Set([
   'log.takesDamageAndHorror',
   'log.takesDamageAndHorrorFrom',
 ])
-/* The engine files every row written while a test is open under that test's block
- * (a group path with a skillTest: segment): its result ("evaded the Ghoul") and a
- * reaction to it chosen on the test screen, which can arrive after skillTest is gone. */
-const inTestBlock = (entry: LogEntry) => entry.group?.id.split('/').some((k) => k.startsWith('skillTest:')) ?? false
-
 
 interface Announcement {
   key: string
-  count: number
-  // The log rows it tells; an undo that takes any of them back takes it off the queue.
-  seqs: number[]
-  // Already cut short once by this seat's own question.
-  recut?: boolean
-  actorId: string
+  marker: boolean
+  // The log row it tells; an undo that takes it back takes it off the queue.
+  seq: number
   groupId: string | null
-  // The engine step it was written under: one answer's doing.
-  step: number | null
-  queuedAt: number
-  actor: string
+  actor: string | null
   portrait: string | null
   verb: string
   sentence: string
@@ -115,79 +61,53 @@ interface Announcement {
 
 const current = ref<Announcement | null>(null)
 const visible = ref(false)
-// Cut, not faded, when a skill test's cause card needs the middle of the screen.
-const cut = ref(false)
 const fast = ref(false)
 const waiting = ref(0)
 const queue: Announcement[] = []
 let burst = false
 // The log as last seen, seq -> row signature.
 let lastSigs = new Map<number, string>()
-let primed = false
-// Where the game is, as the log itself tells it (an entry's context is not filled in):
-// nothing before the first round heading is news (setup placing investigators), and
-// the upkeep phase's resource for everyone is not anybody's move.
-let started = false
-let phase: string | null = null
 let pumping = false
 let alive = true
+// This component took uiLock and must give it back.
+let holding = false
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function follow(entry: LogEntry) {
-  const key = logHead(entry)?.contents[0] ?? null
-  if (key === 'log.round') started = true
-  if (key?.startsWith('log.phase.')) phase = key
+function hold() {
+  if (holding || uiLock.value) return
+  holding = true
+  playback.holding.value = true
+  uiLock.value = true
 }
-/* A long round's headings can lie before the tail a page loads: where the log does not
- * say, the game does. It starts in the campaign phase, and its phase names the log's. */
-const PHASE_KEYS: Record<string, string> = {
-  MythosPhase: 'log.phase.mythos',
-  InvestigationPhase: 'log.phase.investigation',
-  EnemyPhase: 'log.phase.enemy',
-  UpkeepPhase: 'log.phase.upkeep',
-}
-function followLog(entries: readonly LogEntry[]) {
-  started = false
-  phase = null
-  entries.forEach(follow)
-  if (props.game.phase !== 'CampaignPhase') started = true
-  phase ??= PHASE_KEYS[props.game.phase] ?? null
+function release() {
+  if (!holding) return
+  holding = false
+  playback.holding.value = false
+  uiLock.value = false
 }
 
-function toAnnouncement(entry: LogEntry): Announcement | null {
-  const head = logHead(entry)
-  if (!head) return null
-  const [key, vars] = head.contents
-  if (!started) return null
+function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement | null {
+  const kind = logPlayback(entry, log)
+  if (!kind) return null
+  // Not this seat's to read (another seat's private draw).
+  if (entry.audience?.tag === 'OnlyPlayer' && entry.audience.contents !== props.playerId) return null
+  const [key, vars] = logHead(entry)!.contents
   const draw = DRAW_KEYS.has(key)
-  const damage = DAMAGE_KEYS.has(key)
-  if (entry.kind !== 'Action' && !ANNOUNCED_MECHANICS.has(key) && !draw && !damage) return null
-  if (draw && phase === 'log.phase.upkeep') return null
-  if (key === 'log.gainsResources' && phase === 'log.phase.upkeep') return null
-  // Whose damage it is: the investigator hit, or the controller of the asset hit.
-  const actorId = damage ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
-  if (!actorId) return null
-  const actor = props.game.investigators[actorId]
-  if (!actor || actor.playerId === viewedPlayerId()) return null
-  // Being knocked out, or hurt, is news even when a test did it.
-  const newsAnyway = key === 'log.eliminated' || damage
-  // During a test the skill test screen lists what the other seats do ("During this test"):
-  // not announced again once it is over.
-  if ((props.game.skillTest || inTestBlock(entry)) && !newsAnyway) return null
+  // Who it is about: the investigator named, or for damage the investigator (or the
+  // controller of the asset) hit. Rows about no investigator (doom, an enemy) have none.
+  const actorId = DAMAGE_KEYS.has(key) ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
+  const actor = actorId ? props.game.investigators[actorId] : undefined
   const art = logArt(vars) ?? entry.source?.cardCode ?? null
-  const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : damage ? 'damage' : key.replace(/^log\./, '')}`
+  const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : DAMAGE_KEYS.has(key) ? 'damage' : key.replace(/^log\./, '')}`
   const verb = t(verbKey)
   return {
-    key: draw ? 'draw' : damage ? 'damage' : key,
-    count: 1,
-    seqs: [entry.seq],
-    actorId,
+    key,
+    marker: kind === 'marker',
+    seq: entry.seq,
     groupId: entry.group?.id ?? null,
-    step: entry.step,
-    queuedAt: Date.now(),
-    actor: localizedInvestigatorName(actor.name.title),
-    portrait: portraitImage(actor.cardCode),
+    actor: actor ? localizedInvestigatorName(actor.name.title) : null,
+    portrait: actor ? portraitImage(actor.cardCode) : null,
     verb: verb === verbKey ? '' : verb,
     sentence: draw
       ? t('hud.announce.drewCards', { count: 1 }, 1)
@@ -201,54 +121,21 @@ async function pump() {
   pumping = true
   try {
     while (alive && queue.length > 0) {
-      if (
-        uiLock.value ||
-        intro.pending.value ||
-        advanceShowing.value ||
-        ownPrompt.value ||
-        Date.now() - promptClearedAt < PROMPT_SETTLE_MS
-      ) {
+      // Behind a reveal: someone else's lock.
+      if (uiLock.value && !holding) {
         await wait(150)
         continue
       }
-      if (Date.now() - queue[0].queuedAt > LIFETIME_MS) {
-        trace('dropped: expired', queue.shift())
-        waiting.value = queue.length
-        continue
-      }
-      // Pacing only: a moment after it came in, so a line does not pop up mid-click.
-      const settle = queue[0].queuedAt + SETTLE_MS - Date.now()
-      if (settle > 0) {
-        await wait(settle)
-        continue
-      }
+      hold()
       const next = queue.shift()!
-      const after = queue[0]
-      // "Used the Parlor's ability" says less than the resign the same answer brought.
-      if (
-        next.key === 'log.activatesAbility' &&
-        after?.actorId === next.actorId &&
-        next.step !== null &&
-        after.step === next.step
-      ) {
-        after.image ??= next.image
-        trace('dropped: specific line follows', next)
-        continue
-      }
       // Once a backlog has built up, keep moving fast until it is cleared.
       if (queue.length + 1 >= FAST_AT) burst = true
       fast.value = burst
       current.value = next
       waiting.value = queue.length
-      cut.value = false
       visible.value = true
       await wait(fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
-      if (cutByPrompt) {
-        cutByPrompt = false
-        if (!next.recut) queue.unshift({ ...next, recut: true })
-        continue
-      }
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
     }
   } finally {
@@ -256,89 +143,70 @@ async function pump() {
     waiting.value = 0
     pumping = false
     burst = false
+    release()
   }
 }
 
-// Dev only: why each new entry was or was not announced (window.__announceTrace).
+// Dev only: why each new entry was or was not played (window.__announceTrace).
 function trace(what: string, detail: unknown) {
   if (!import.meta.env.DEV) return
   const w = window as unknown as { __announceTrace?: unknown[] }
   ;(w.__announceTrace ??= []).push({ at: Date.now(), what, detail })
 }
 
-watch(gameLog, (entries) => {
-  const { sigs, kept, rewound, fresh } = logNews(lastSigs, entries)
-  // Undone before it was told: it did not happen.
-  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seqs.some((q) => q > kept)) queue.splice(i, 1)
-  waiting.value = queue.length
-  lastSigs = sigs
-  if (rewound) followLog(entries)
-  // The log a page opens with is history, not news.
-  if (!primed) {
-    primed = entries.length > 0
-    followLog(entries)
-    return
-  }
-  if (fresh.length === 0) return
-  for (const entry of fresh) {
-    const a = toAnnouncement(entry)
-    follow(entry)
-    trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
-    if (!a) continue
-    const last = queue[queue.length - 1]
-    // One assignment's lines (an ally's damage, the investigator's horror) are one announcement.
-    if (a.key === 'damage' && last?.key === 'damage' && last.actorId === a.actorId) {
-      last.sentence += ` · ${a.sentence}`
-      last.seqs.push(...a.seqs)
-      continue
+/* Sync: Game.vue updates the log before it applies the update's question, and reads
+ * uiLock right after, so the lock taken here keeps the question back. */
+watch(
+  gameLog,
+  (entries) => {
+    const { sigs, kept, fresh } = logNews(lastSigs, entries)
+    // Undone before it was played: it did not happen.
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seq > kept) queue.splice(i, 1)
+    lastSigs = sigs
+    for (const entry of fresh) {
+      const a = toAnnouncement(entry, entries)
+      trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
+      if (!a) continue
+      // A card play's own line heads its block but is written after the block's
+      // members (a forced effect it set off): put it back in front of them.
+      const firstOfGroup =
+        entry.group?.role === 'GroupHeader'
+          ? queue.findIndex((q) => q.groupId !== null && (q.groupId === a.groupId || q.groupId.startsWith(`${a.groupId}/`)))
+          : -1
+      if (firstOfGroup >= 0) queue.splice(firstOfGroup, 0, a)
+      else queue.push(a)
     }
-    if (a.key === 'draw' && last?.key === 'draw' && last.actorId === a.actorId) {
-      last.seqs.push(...a.seqs)
-      last.count += 1
-      last.sentence = t('hud.announce.drewCards', { count: last.count }, last.count)
-      continue
-    }
-    // A card play's own line heads its group but is written after the group's
-    // members (a forced effect it set off): put it back in front of them.
-    const firstOfGroup = entry.group?.role === 'GroupHeader' ? queue.findIndex((q) => q.groupId !== null && (q.groupId === a.groupId || q.groupId.startsWith(`${a.groupId}/`))) : -1
-    if (firstOfGroup >= 0) {
-      queue.splice(firstOfGroup, 0, a)
-    } else queue.push(a)
-  }
-  if (queue.length >= DROP_AT) queue.splice(0, queue.length - KEEP_LAST)
-  waiting.value = queue.length
-  void pump()
-})
+    waiting.value = queue.length
+    if (queue.length > 0) {
+      hold()
+      void pump()
+    } else if (!pumping) release()
+  },
+  { flush: 'sync' },
+)
 
-// A skill test's cause card takes the middle of the screen: get out of its way.
-watch(intro.pending, (on) => {
-  if (!on) return
-  cut.value = true
-  visible.value = false
-})
-
-primed = gameLog.value.length > 0
+// The log a page opens with is history, not news.
 lastSigs = logNews(new Map(), gameLog.value).sigs
-followLog(gameLog.value)
 
 onBeforeUnmount(() => {
   alive = false
+  release()
 })
 </script>
 
 <template>
   <Teleport to="body">
-    <transition name="announce" :css="!cut">
+    <transition name="announce">
       <div
         v-if="current && visible"
         class="action-announcer"
-        :class="{ 'action-announcer--fast': fast }"
+        :class="{ 'action-announcer--fast': fast, 'action-announcer--marker': current.marker }"
         role="status"
         aria-live="polite"
       >
         <img v-if="current.image" :src="current.image" alt="" class="action-announcer__art" />
         <div class="action-announcer__text">
-          <div class="action-announcer__who">
+          <div v-if="current.actor" class="action-announcer__who">
             <img v-if="current.portrait" :src="current.portrait" alt="" class="action-announcer__portrait" />
             <span>{{ current.actor }}</span>
           </div>
@@ -420,6 +288,19 @@ onBeforeUnmount(() => {
   font-weight: 800;
   color: #1d1608;
   background: var(--gothic-gold-bright);
+}
+
+/* The game moving on (a round, a phase, a turn): the line itself is the headline. */
+.action-announcer--marker {
+  justify-content: center;
+  text-align: center;
+}
+
+.action-announcer--marker .action-announcer__sentence {
+  font-family: var(--gothic-serif);
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--gothic-gold-bright);
 }
 
 .action-announcer--fast .action-announcer__queue {
