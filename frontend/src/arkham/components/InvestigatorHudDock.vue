@@ -39,7 +39,7 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import { emptySlots, type AdditionalActionInfo, type Investigator, type Slot } from '@/arkham/types/Investigator'
 import type { ArkhamKey } from '@/arkham/types/Key'
-import { MessageType, type Message } from '@/arkham/types/Message'
+import type { Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
 import { TokenType, type Token } from '@/arkham/types/Token'
 import useEmitter from '@/composable/useEmitter'
@@ -325,11 +325,7 @@ function findComponentChoice(tokenType: string): number {
   const inv = investigator.value
   if (!inv) return -1
   const found = hub.value.allChoices.find(
-    ({ message: c, targetRef }) =>
-      targetRef?.id === inv.id &&
-      c.tag === MessageType.COMPONENT_LABEL &&
-      c.component.tag === 'InvestigatorComponent' &&
-      c.component.tokenType === tokenType,
+    (c) => c.targetRef?.kind === 'investigator' && c.targetRef.id === inv.id && c.tokenType === tokenType && !c.auxiliary,
   )
   return found?.index ?? -1
 }
@@ -1056,7 +1052,7 @@ watch(
     const under = inv.cardsUnderneath ?? []
     const needsUnder = hub.value.allChoices.some(
       (c) =>
-        c.message.tag === MessageType.TARGET_LABEL &&
+        c.kind === 'target' &&
         c.targetRef?.kind === 'card' &&
         under.some((card) => cardId(card) === c.targetRef?.id),
     )

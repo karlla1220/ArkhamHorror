@@ -2,7 +2,7 @@ import type { AgendaActAdvanceInfo } from './agendaActAdvance'
 import type { Ability } from '@/arkham/types/Ability'
 import type { Action } from '@/arkham/types/Action'
 import type { Cost } from '@/arkham/types/Cost'
-import type { Message } from '@/arkham/types/Message'
+import type { Message, TokenType } from '@/arkham/types/Message'
 import type { Question, QuestionType } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 
@@ -71,8 +71,10 @@ export type ChoiceKind =
   | 'trigger'
   /** Passes a timing window: Skip Triggers, or Done in a window. */
   | 'skip'
-  /** Draws the skill test's token or applies its results. */
-  | 'testControl'
+  /** Draws the skill test's token (StartSkillTestButton); `sourceRef` is the investigator testing. */
+  | 'startTest'
+  /** Applies the skill test's results (SkillTestApplyResultsButton). */
+  | 'applyResults'
   /** A card into the skill test. */
   | 'commit'
   /** A committed card taken back. */
@@ -141,6 +143,10 @@ export interface InterpretedChoice {
   isSkipOrDone: boolean
   /** Ends this seat's mulligan: the choice runs FinishedWithMulligan. */
   finishesMulligan: boolean
+  /** The token a (Auxiliary)ComponentLabel on an investigator or asset names; null otherwise. */
+  tokenType: TokenType | null
+  /** An AuxiliaryComponentLabel: the backend's second button on the same token (assign all the horror left). */
+  auxiliary: boolean
   isFallback: boolean
   fallbackReason: string | null
 }
