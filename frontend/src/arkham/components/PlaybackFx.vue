@@ -7,8 +7,11 @@ import PoolItem from '@/arkham/components/PoolItem.vue'
  * card that renders it is the place a store lookup named (useBoardHighlight's shotOf).
  * A new FX (doom, a clue...) is a new kind here plus its case in setPlaying.
  *
- * gunshot: the reticle snaps on, each hole is a shot with a flash and the card jolts,
- * then the damage token. ~0.45 s, inside even a fast playback row (FAST_MS 500). */
+ * gunshot: the reticle settles (0.25 s), each hole is a shot with a flash and the card
+ * jolts, a beat apart, then the damage token lands (0.7 s); done by ~0.95 s, inside a
+ * normal row (NORMAL_MS 1300) and before a defeat scene's stamp (KILL_FX_MS). A fast
+ * backlog row (FAST_MS 500) is cleared before the token lands: it shows the shots only,
+ * the 재생 모달 still says how much. */
 const props = defineProps<{ kind: 'gunshot'; amount: number }>()
 
 // The log doesn't say how many rounds were fired: one hole per damage, capped.
@@ -32,10 +35,12 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
 
 <style scoped>
 .playback-fx {
-  --aim: 120ms;
-  /* The shots share ~220 ms whatever their number, so the length stays the same. */
-  --gap: calc(220ms / var(--shots));
-  --number-at: 380ms;
+  --aim: 250ms;
+  /* The shots share ~400 ms whatever their number (180 ms apart at most), so the length
+     stays the same; each flash is shorter than the gap, so there is a beat between. */
+  --gap: min(180ms, calc(400ms / var(--shots)));
+  --flash: 70ms;
+  --number-at: 700ms;
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -54,7 +59,7 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
   border: 2px solid var(--threat);
   border-radius: 50%;
   opacity: 0;
-  animation: fx-aim var(--aim) ease-out forwards, fx-fade 120ms var(--number-at) forwards;
+  animation: fx-aim var(--aim) ease-out forwards, fx-fade 200ms var(--number-at) forwards;
 }
 
 .playback-fx__reticle::before,
@@ -72,7 +77,7 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
   inset: 0;
   background: #fff7d6;
   opacity: 0;
-  animation: fx-flash 90ms calc(var(--aim) + var(--i) * var(--gap)) ease-out;
+  animation: fx-flash var(--flash) calc(var(--aim) + var(--i) * var(--gap)) ease-out;
 }
 
 .playback-fx__hole {
@@ -108,7 +113,7 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
   top: 80%;
   translate: -50% -50%;
   opacity: 0;
-  animation: fx-pop 160ms var(--number-at) ease-out forwards;
+  animation: fx-pop 250ms var(--number-at) ease-out forwards;
 }
 
 @keyframes fx-aim {
@@ -146,7 +151,7 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
 /* The card being shot jolts: the box holding the FX layer, whichever component draws it.
  * `translate`, not `transform`, so an exhausted card keeps its rotation. */
 :has(> .playback-fx--gunshot) {
-  animation: playback-fx-jolt 220ms 120ms linear;
+  animation: playback-fx-jolt 450ms 250ms linear;
 }
 
 @keyframes playback-fx-jolt {
