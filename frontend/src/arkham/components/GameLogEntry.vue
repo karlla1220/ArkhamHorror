@@ -16,6 +16,7 @@ import { logEntrySize, type LogEntry } from '@/arkham/types/GameLog'
 import { useI18n } from 'vue-i18n'
 import { useDbCardStore } from '@/stores/dbCards'
 import { renderLogPart } from '@/arkham/logTranscript'
+import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 
 const props = defineProps<{
   entry: LogEntry
@@ -35,6 +36,16 @@ const emit = defineEmits<{
   toggle: [path: string, open: boolean]
   undo: [step: number, label: string, seq: number | null]
 }>()
+
+// The row the board is playing now lights up; the rest of that playback stays marked.
+const playback = useLogPlayback()
+const playClass = computed(() =>
+  playback.playing.value === props.entry.seq
+    ? 'log-entry--playing'
+    : playback.fresh.value.has(props.entry.seq)
+      ? 'log-entry--fresh'
+      : null,
+)
 
 /* Phase banners reuse the tints from the phase rail in Scenario.vue, so the log
  * and the board agree on what "mythos" looks like. The phase is read off the
@@ -169,7 +180,7 @@ function requestUndo() {
   <li
     v-if="entry.kind === 'Structure'"
     class="log-structure"
-    :class="[structureTone ? `log-structure--${structureTone}` : null, { 'log-structure--nested': depth > 0 }]"
+    :class="[structureTone ? `log-structure--${structureTone}` : null, { 'log-structure--nested': depth > 0 }, playClass]"
   >
     <LogPart v-for="(part, i) in entry.body" :key="i" :part="part" />
     <button
@@ -190,7 +201,7 @@ function requestUndo() {
   <li
     v-else-if="entry.kind === 'Test' && depth === 0"
     class="log-entry log-entry--test"
-    :class="[`log-test--${entry.tone?.toLowerCase() ?? 'neutral'}`, { 'log-entry--tail': isTail(path) }]"
+    :class="[`log-test--${entry.tone?.toLowerCase() ?? 'neutral'}`, { 'log-entry--tail': isTail(path) }, playClass]"
   >
     <ul v-if="open" class="log-test__detail">
       <GameLogEntry
@@ -235,7 +246,7 @@ function requestUndo() {
     </button>
   </li>
 
-  <li v-else-if="entry.kind === 'Chat'" class="log-entry log-entry--chat">
+  <li v-else-if="entry.kind === 'Chat'" class="log-entry log-entry--chat" :class="playClass">
     <div class="log-chat">
       <LogPart v-if="chatSpeaker" :part="chatSpeaker" class="log-chat__who" :class="chatClass" />
       <p class="log-chat__words">
@@ -260,6 +271,7 @@ function requestUndo() {
     :class="[
       `log-entry--${entry.kind.toLowerCase()}`,
       { 'log-entry--nested': depth > 0, 'log-entry--tail': isTail(path) },
+      playClass,
     ]"
   >
     <component
@@ -720,5 +732,14 @@ button.log-headline:focus-visible {
   .log-undo {
     transition: none;
   }
+}
+/* The row the board is playing now, and the rest of that playback. */
+.log-entry--playing {
+  background: color-mix(in oklch, var(--usable) 16%, transparent);
+  box-shadow: 0 0 0 1px var(--usable), 0 0 12px color-mix(in oklch, var(--usable) 35%, transparent);
+}
+
+.log-entry--fresh {
+  border-left: 3px solid var(--usable);
 }
 </style>

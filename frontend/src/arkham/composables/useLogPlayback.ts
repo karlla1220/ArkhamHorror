@@ -1,17 +1,23 @@
 import { inject, provide, ref, type InjectionKey, type Ref } from 'vue'
 
-/* Whether uiLock is held by the playback of new log rows (ActionAnnouncer) rather than
- * by a reveal. A skill test's intro waits for either, but only a reveal means the
- * cause card was already shown. Provided by Scenario. */
+/* The playback of new log rows (ActionAnnouncer), shared with what shows the same rows:
+ * - holding: uiLock is held by the playback rather than by a reveal. A skill test's
+ *   intro waits for either, but only a reveal means the cause card was already shown.
+ * - playing: the seq of the row being played now, which the log panel lights up.
+ * - fresh: the rows of the latest playback, which the log panel marks as just arrived.
+ * Provided by Game.vue, so the log panel beside the board sees it too. */
 export interface LogPlaybackState {
   holding: Ref<boolean>
+  playing: Ref<number | null>
+  fresh: Ref<ReadonlySet<number>>
 }
 
 const key: InjectionKey<LogPlaybackState> = Symbol('logPlayback')
-const fallback: LogPlaybackState = { holding: ref(false) }
+const make = (): LogPlaybackState => ({ holding: ref(false), playing: ref(null), fresh: ref(new Set()) })
+const fallback = make()
 
 export function provideLogPlayback(): LogPlaybackState {
-  const state = { holding: ref(false) }
+  const state = make()
   provide(key, state)
   return state
 }
