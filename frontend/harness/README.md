@@ -202,6 +202,14 @@ by `all` (for probes while writing one).
   decks from `fixtures/decks`, first choice everywhere) when a backend change
   stops the old export importing.
 
+- `VUE_PERF=1 node harness/e2e/run.mjs …` turns on `src/devRenderProfile.ts` in
+  every window (dev server only): each step writes `perf-<n>.json` with every
+  component's render/patch count and time per seat and what triggered each
+  re-render. By hand: `localStorage.vuePerf = '1'`, reload, then Chrome's
+  Performance panel shows Vue's Timings track.
+- `PERF_TRACE=<file>` records a Chrome timeline trace of the first seat's window
+  over the whole run (open it in DevTools' Performance panel).
+
 **What every step checks:** at most one focus screen per window and no console
 errors or page errors.
 

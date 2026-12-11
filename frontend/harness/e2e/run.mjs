@@ -220,6 +220,8 @@ async function runScenario(name) {
     return [...bad, ...errs]
   }
 
+  // PERF_TRACE=<file>: a Chrome timeline trace of the first seat's window over the whole run (open in DevTools' Performance panel).
+  if (process.env.PERF_TRACE) await table.browser.startTracing(table.seats[names[0]].page, { path: process.env.PERF_TRACE, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing'] })
   let failed = false
   for (const [i, step] of scenario.steps.entries()) {
     if (i >= until) break
@@ -239,12 +241,18 @@ async function runScenario(name) {
     }
     r.ms = Date.now() - t0
     results.push(r)
+    if (process.env.VUE_PERF) {
+      const perf = {}
+      for (const n of names) perf[n] = await table.seats[n].page.evaluate(() => window.__vuePerf?.take()).catch(() => null)
+      writeFileSync(resolve(outDir, `perf-${String(r.n).padStart(2, '0')}.json`), JSON.stringify({ step: r.name, ms: r.ms, perf }))
+    }
     console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${String(r.n).padStart(2)} ${r.name} (${(r.ms / 1000).toFixed(1)}s)${r.ok ? '' : `\n     ${r.notes.join('\n     ')}`}`)
     if (!r.ok) break // later steps stand on this one's state
   }
 
   // The recorder: a screen state that comes back after a newer one replaced it
   // means the window showed an older state again (the reviewers' 0.2 s logger).
+  if (process.env.PERF_TRACE) await table.browser.stopTracing()
   const found = []
   for (const n of names) {
     const segments = await table.segments(n)
