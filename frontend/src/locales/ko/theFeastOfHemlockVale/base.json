@@ -70,7 +70,8 @@
       "title": "일자 / 시간"
     },
     "map": {
-      "title": "지도"
+      "title": "지도",
+      "body": "<div class='hemlock-vale-map'><img alt='헴록 섬 지도' src='{setImgPath}/../extra/the-feast-of-hemlock-vale/map.jpg' /></div>"
     }
   },
   "label": {
@@ -782,38 +783,47 @@
       "name": "현장 조사를 마친 지역",
       "northPointMine": {
         "name": "북곶 광산",
-        "scenarioName": "바위에 새겨져 있나니"
+        "scenarioName": "바위에 새겨져 있나니",
+        "ref": "p10"
       },
       "hemlockHarbor": {
         "name": "헴록 항",
-        "scenarioName": "헴록 저택"
+        "scenarioName": "헴록 저택",
+        "ref": "p14"
       },
       "pearlRidge": {
         "name": "펄 마루",
-        "scenarioName": "쓸쓸한 황야"
+        "scenarioName": "쓸쓸한 황야",
+        "ref": "p19"
       },
       "akwanShoreline": {
         "name": "아콴 해안",
-        "scenarioName": "실종된 여동생"
+        "scenarioName": "실종된 여동생",
+        "ref": "p23"
       },
       "eastwickBog": {
         "name": "이스트윅 습지",
-        "scenarioName": "수면 아래 도사린 것"
+        "scenarioName": "수면 아래 도사린 것",
+        "ref": "p27"
       },
       "westernWoods": {
         "name": "서부 숲",
-        "scenarioName": "뒤틀린 공동"
+        "scenarioName": "뒤틀린 공동",
+        "ref": "p34"
       },
       "southernFields": {
         "name": "남부 들판",
-        "scenarioName": "가장 긴 밤"
-      }
+        "scenarioName": "가장 긴 밤",
+        "ref": "p46"
+      },
+      "orderKey": "a"
     },
     "[motherRachelNotes]": {
       "name": "대모 레이첼",
       "motherRachelIntervened": "대모 레이첼이 절체절명의 상황에 개입했다",
       "motherRachelSharedHerDoubts": "대모 레이첼이 자신의 의구심을 털어놓았다",
-      "motherRachelCrossedOut": "대모 레이첼의 이름에 취소선이 그어짐"
+      "motherRachelCrossedOut": "대모 레이첼의 이름에 취소선이 그어짐",
+      "orderKey": "b"
     },
     "[leahAtwoodNotes]": {
       "name": "리아 앳우드",
@@ -825,7 +835,8 @@
       "leahSearchedThePearlRuins": "리아가 폐허가 된 펄 저택을 수색했다",
       "leahStoodByYou": "리아가 당신의 편이 되었다",
       "leahSacrificedThemselvesForTheInvestigators": "리아가 조사자들을 위해 자신을 희생했다",
-      "leahCrossedOut": "리아의 이름에 취소선이 그어짐"
+      "leahCrossedOut": "리아의 이름에 취소선이 그어짐",
+      "orderKey": "c"
     },
     "[simeonAtwoodNotes]": {
       "name": "시미언 앳우드",
@@ -836,7 +847,8 @@
       "simeonSharedADance": "시미언과 춤을 추었다",
       "simeonStoodByYou": "시미언이 당신의 편이 되었다",
       "simeonSacrificedThemselvesForTheInvestigators": "시미언이 조사자들을 위해 자신을 희생했다",
-      "simeonCrossedOut": "시미언의 이름에 취소선이 그어짐"
+      "simeonCrossedOut": "시미언의 이름에 취소선이 그어짐",
+      "orderKey": "d"
     },
     "[williamHemlockNotes]": {
       "name": "윌리엄 헴록",
@@ -846,7 +858,8 @@
       "williamStoodByYou": "윌리엄이 당신의 편이 되었다",
       "williamIsResolved": "윌리엄이 결의를 품었다",
       "williamSacrificedThemselvesForTheInvestigators": "윌리엄이 조사자들을 위해 자신을 희생했다",
-      "williamCrossedOut": "윌리엄의 이름에 취소선이 그어짐"
+      "williamCrossedOut": "윌리엄의 이름에 취소선이 그어짐",
+      "orderKey": "e"
     },
     "[riverHawthorneNotes]": {
       "name": "리버 호손",
@@ -857,7 +870,8 @@
       "riverStoodByYou": "리버가 당신의 편이 되었다",
       "riverIsReclaimingTheirLegacy": "리버가 가문의 유산을 되찾으려 한다",
       "riverSacrificedThemselvesForTheInvestigators": "리버가 조사자들을 위해 자신을 희생했다",
-      "riverCrossedOut": "리버의 이름에 취소선이 그어짐"
+      "riverCrossedOut": "리버의 이름에 취소선이 그어짐",
+      "orderKey": "f"
     },
     "[gideonMizrahNotes]": {
       "name": "기디언 미즈라",
@@ -867,7 +881,8 @@
       "gideonSharedADance": "기디언과 춤을 추었다",
       "gideonStoodByYou": "기디언이 당신의 편이 되었다",
       "gideonSacrificedThemselvesForTheInvestigators": "기디언이 조사자들을 위해 자신을 희생했다",
-      "gideonCrossedOut": "기디언의 이름에 취소선이 그어짐"
+      "gideonCrossedOut": "기디언의 이름에 취소선이 그어짐",
+      "orderKey": "g"
     },
     "[judithParkNotes]": {
       "name": "주디스 파크",
@@ -877,7 +892,8 @@
       "judithStoodByYou": "주디스가 당신의 편이 되었다",
       "youBackedJudithUp": "당신이 주디스의 뒤를 맡았다",
       "judithSacrificedThemselvesForTheInvestigators": "주디스가 조사자들을 위해 자신을 희생했다",
-      "judithCrossedOut": "주디스의 이름에 취소선이 그어짐"
+      "judithCrossedOut": "주디스의 이름에 취소선이 그어짐",
+      "orderKey": "h"
     },
     "[theoPetersNotes]": {
       "name": "테오 피터스",
@@ -888,7 +904,8 @@
       "theoStoodByYou": "테오가 당신의 편이 되었다",
       "theoIsHavingSecondThoughts": "테오가 의구심을 품고 있다",
       "theoSacrificedThemselvesForTheInvestigators": "테오가 조사자들을 위해 자신을 희생했다",
-      "theoCrossedOut": "테오의 이름에 취소선이 그어짐"
+      "theoCrossedOut": "테오의 이름에 취소선이 그어짐",
+      "orderKey": "i"
     },
     "helenSharedADance": "헬렌과 춤을 추었다",
     "helenPetersJoinedTheSurvey": "헬렌 피터스가 현장 조사에 합류했다",

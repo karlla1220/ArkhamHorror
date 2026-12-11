@@ -85,6 +85,11 @@ const TEMPLATES: Template[] = [
     build: (_, [card]) => one('log.legacy.banished', { card: card![0]! }),
   },
   {
+    /* RunicAxe.hs shows the Inscription constructor. */
+    re: /^Imbued Runic Axe with (Accuracy|Power|Glory|Elders|Hunt|Fury)$/,
+    build: ([, inscription]) => one('log.legacy.imbuedRunicAxe', { inscription: i18n(`log.legacy.inscription.${inscription}`) }),
+  },
+  {
     re: new RegExp(`^The coin lands on (heads|tails)\\. Treating token as (${REF})$`),
     build: ([, side], [, token]) => one(`log.legacy.coin.${side}`, { token: token![0]! }),
   },

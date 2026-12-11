@@ -87,9 +87,9 @@
   "challengeScenariosHeading": "도전 시나리오",
   "asIfAtBehavior": "\"~에 있는 것처럼\" 처리 방식",
   "asIfAtChapter1": "챕터 1 규칙",
-  "asIfAtChapter1Description": "장소에 \"있는 것처럼\"은 카드나 능력 전체가 해결되는 동안, 다른 카드의 시점 격발까지 포함하여 적용됩니다.",
+  "asIfAtChapter1Description": "장소에 \"있는 것처럼\"은 카드나 기능 전체가 해결되는 동안, 다른 카드의 시점 격발까지 포함하여 적용됩니다.",
   "asIfAtChapter2": "챕터 2 규칙",
-  "asIfAtChapter2Description": "장소에 \"있는 것처럼\"은 지정된 능력이나 행동이 해결되는 동안에만 적용됩니다. 다른 카드 능력과 시점 격발은 실제 게임 상태에 따라 해결됩니다.",
+  "asIfAtChapter2Description": "장소에 \"있는 것처럼\"은 지정된 기능이나 행동이 해결되는 동안에만 적용됩니다. 다른 카드 기능과 시점 격발은 실제 게임 상태에 따라 해결됩니다.",
   "recommendedOptions": "권장 옵션",
   "recommendedOption": {
     "PlayersDoNotControlStoryAssetClues": {

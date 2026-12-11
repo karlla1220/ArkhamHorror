@@ -79,7 +79,10 @@
     "drawSpotlight": "자신의 덱에서 뽑은 카드를 조우 카드처럼 크게 보여 줍니다.",
     "drawSpotlightOff": "끄기",
     "drawSpotlightUpkeep": "정리 단계만",
-    "drawSpotlightEvery": "매번"
+    "drawSpotlightEvery": "매번",
+    "customCardsTitle": "커스텀 카드",
+    "autoScaleCardsTitle": "화면에 맞춰 카드 키우기",
+    "autoScaleCards": "화면에 여유가 있으면 카드를 평소보다 크게 그립니다. 평소보다 작게 그리지는 않으므로, 폭이 약 1600px보다 좁은 화면에서는 달라지는 것이 없습니다."
   },
   "viewChaosBag": "혼돈 주머니 보기",
   "chaosBag": "혼돈 주머니",
@@ -140,5 +143,10 @@
   "toggleSidebar": "측면 표시줄 전환",
   "spectators": "관전자",
   "watching": "1명이 관전 중 | {count}명이 관전 중",
-  "rotateLayout": "장소 배열 회전"
+  "rotateLayout": "장소 배열 회전",
+  "bugFiling": "접수 중…",
+  "bugBlocking": "이 문제가 고쳐지기 전에는 플레이를 이어갈 수 없음",
+  "bugFiled": "버그 접수됨",
+  "bugFiledBody": "신고 #{number}로 접수했습니다. 답변은 그 신고와 홈 화면에 올라옵니다.",
+  "bugFiledOpen": "신고 열기"
 }
