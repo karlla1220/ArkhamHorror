@@ -16,6 +16,15 @@ export const logRefId = (part: LogPart | undefined): string | null => {
   return ref?.entityId ?? ref?.cardId ?? null
 }
 
+/* The one place a row is about, which the 재생 모달 sits beside (ActionAnnouncer): what it
+ * is done to, then where it happens (a move's destination), then who; else the first place
+ * the row names. Read by var name: the engine's vars carry no order to go by. */
+const PRIMARY_VARS = ['target', 'location', 'enemy', 'investigator']
+export const logPrimaryId = (vars: Record<string, LogPart>): string | null =>
+  PRIMARY_VARS.map((name) => logRefId(vars[name])).find(Boolean) ??
+  Object.values(vars).map(logRefId).find(Boolean) ??
+  null
+
 /** Whose it is: the investigator named, or the controller of the asset named. */
 export function logOwner(game: Game, ref: LogRef | null): string | null {
   if (!ref?.entityId) return null

@@ -297,7 +297,7 @@ const activeSymbolTokens = computed(() =>
         :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--agenda"
         :data-anchor-id="item.agenda.id"
-        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) && !highlight.isPlayingThreat(item.agenda.id), 'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.agenda.id) }"
+        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) && !highlight.isPlayingThreat(item.agenda.id), 'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.agenda.id), 'playback-anchor': highlight.isPlayingPrimary(item.agenda.id) }"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
@@ -382,6 +382,7 @@ const activeSymbolTokens = computed(() =>
           'stb-card-pill--advance': item.hasAdvanceAction,
           'stb-card-pill--highlighted': highlight.isHighlighted(item.act.id) && !highlight.isPlayingThreat(item.act.id),
           'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.act.id),
+          'playback-anchor': highlight.isPlayingPrimary(item.act.id),
         }"
         :data-image-id="item.artId"
         data-sideways="true"

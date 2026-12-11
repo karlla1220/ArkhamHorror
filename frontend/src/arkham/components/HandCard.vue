@@ -145,6 +145,7 @@ const classObject = computed(() => {
     'card--can-interact': cardAction.value !== -1 || (isMobile.value && abilities.value.length > 0),
     'card--prohibited': prohibited.value,
     'card--hub-highlighted': hubHighlighted.value,
+    'playback-anchor': highlight.isPlayingPrimary(id.value),
   }
 })
 
