@@ -1,11 +1,12 @@
 <script lang="ts" setup>
+import { encounterBack, playerBack } from '@/arkham/cardArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { portraitImage } from '@/arkham/cardImages'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import { computed, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
-import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
+import { replaceArkhamDbText } from '@/arkham/helpers'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode, cardId, toCardContents, type Card } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
@@ -135,8 +136,8 @@ const liveStatsLine = computed<string | null>(() => {
 
 const cardBackSrc = computed(() =>
   props.card.tag === 'PlayerCard'
-    ? imgsrc('backs/back_player.jpg')
-    : imgsrc('backs/back_encounter.jpg'),
+    ? playerBack()
+    : encounterBack(),
 )
 
 const isEnemyCard = computed(() => dbCard.value?.type_code === 'enemy')

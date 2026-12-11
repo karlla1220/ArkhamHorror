@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { encounterBack } from '@/arkham/cardArt'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
@@ -19,7 +20,6 @@ import {
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
-import { imgsrc } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -153,7 +153,7 @@ const headerText = computed(() => {
 })
 
 function chipThumb(item: InterpretedChoice): string | null {
-  if (isEncounterDeckTarget(item)) return imgsrc('backs/back_encounter.jpg')
+  if (isEncounterDeckTarget(item)) return encounterBack()
   return (
     resolveEntityThumbnailUrl(props.game, item.targetRef) ??
     resolveEntityThumbnailUrl(props.game, item.sourceRef)

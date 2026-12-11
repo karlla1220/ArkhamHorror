@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { playerBack } from '@/arkham/cardArt'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
@@ -12,7 +13,7 @@ import CommittedSkills from '@/arkham/components/CommittedSkills.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
+import { artCrop, cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -606,6 +607,7 @@ const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceC
 // Why this test is happening: the header line the intro flies the cause into.
 const introState = useSkillTestIntro()
 const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards))
+const causeCrop = computed(() => artCrop(cause.value.art ? dbCards.getDbCard(cause.value.art.replace(/^c/, ''))?.type_code : null))
 const causeTargetName = computed(() => {
   if (!targetCard.value) return ''
   const name = lookupCardName(dbCards, asCardCode(targetCard.value))
@@ -844,7 +846,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       <template v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard" #card>
         <div class="st-card-pane">
           <div v-if="swarmEnemy || deckCardEnemy" class="st-target-card st-target-card--swarm">
-            <img :src="imgsrc('backs/back_player.jpg')" class="card" />
+            <img :src="playerBack()" class="card" />
             <Card
               v-if="swarmHost ?? deckCardEnemyCard"
               :game="game"
@@ -902,14 +904,15 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       </template>
 
       <div v-if="cause.image || cause.name" class="st-cause">
-        <img
-          v-if="cause.image"
-          :src="cause.image"
-          alt=""
-          class="st-cause-slot"
-          :class="{ 'st-cause-slot--sideways': cause.sideways }"
-          :data-image-id="cause.art ?? undefined"
-        />
+        <span v-if="cause.image" class="st-cause-slot" :class="{ 'st-cause-slot--sideways': cause.sideways }">
+          <img
+            :src="cause.image"
+            alt=""
+            :class="{ 'card-token-art': !cause.sideways }"
+            :style="{ '--art-crop': causeCrop }"
+            :data-image-id="cause.art ?? undefined"
+          />
+        </span>
         <div class="st-cause__text">
           <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
           <span class="st-cause__name">{{ cause.name }}</span>
@@ -1607,10 +1610,11 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-cause-slot {
-  width: 44px;
+  display: block;
+  width: 48px;
   height: 62px;
-  object-fit: cover;
   border-radius: 5px;
+  overflow: hidden;
   flex: none;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
@@ -1618,6 +1622,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-cause-slot--sideways {
   width: 62px;
   height: 44px;
+}
+
+.st-cause-slot--sideways img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .st-cause__text {
