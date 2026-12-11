@@ -1,0 +1,101 @@
+// Reactions around a skill test, and a test screen that holds still through them.
+// Roland controls Drawing Thin (when you initiate a skill test: exhaust it) and Dr. Milan
+// Christopher (+1 intellect; after you successfully investigate: gain 1 resource). He
+// investigates the Study: Drawing Thin is offered inside the test screen as the test
+// starts, Milan's reaction after the success. The reaction boxes, the commit row and the
+// verdict come and go in the body; the title, the verdict's slot and the buttons at the
+// foot stay where they were in every window.
+import { id, surface, tokens, everyWindow, expectEngine, agreeEverywhere } from '../steps.mjs'
+
+export const fixture = 'gathering-3p.json'
+
+const DRAWING_THIN = id(51)
+const MILAN = id(52)
+
+export async function setup({ engine, debug }) {
+  for (const m of [
+    debug.createCard(DRAWING_THIN, '05159'), debug.placeCard('c01001', DRAWING_THIN),
+    debug.createCard(MILAN, '01033'), debug.placeCard('c01001', MILAN),
+    debug.forceTokens(['Zero']), // 3 + 1 (Milan) vs shroud 2: a success by 2
+  ]) await engine.raw(m)
+}
+
+// The parts of the test screen that must not move, as one window has them (left, top).
+const FIXED = ['.fs-title', '.st-verdict-slot', '.fs-actions']
+const layoutOf = (c, seat) =>
+  c.page(seat).evaluate((sels) => Object.fromEntries(sels.map((s) => {
+    const r = document.querySelector(`.skill-test-focus-wrapper ${s}`)?.getBoundingClientRect()
+    return [s, r ? [Math.round(r.left), Math.round(r.top)] : null]
+  })), FIXED)
+
+// The first layout each window showed; every later step compares against it.
+let first = null
+async function holdsStill(c, what) {
+  const now = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, await layoutOf(c, n)])))
+  if (!first) {
+    first = now
+    return `${what}: layout taken`
+  }
+  for (const n of c.names) {
+    const moved = FIXED.filter((s) => now[n][s] && first[n][s] && JSON.stringify(now[n][s]) !== JSON.stringify(first[n][s]))
+    if (moved.length) throw new Error(`${n}, ${what}: moved ${moved.map((s) => `${s} ${JSON.stringify(first[n][s])} → ${JSON.stringify(now[n][s])}`).join(', ')}`)
+  }
+  return `${what}: title, verdict slot and buttons unmoved in every window`
+}
+
+const reactionTile = (text) => (p) => p.locator('.skill-test-focus-wrapper .st-reaction-list .wide-tile', { hasText: text })
+
+let resourcesBefore = 0
+
+export const steps = [
+  {
+    name: 'Roland investigates the Study → Drawing Thin is offered inside the test screen, before the commit window',
+    shot: 'drawing-thin',
+    run: async (c) => {
+      resourcesBefore = tokens((await c.engine.get()).investigators.c01001, 'Resource')
+      await c.page('roland').click('[data-dock-category="investigate"]')
+      await c.answer('roland', (p) => p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 조사' }))
+      await everyWindow(c, 'the intellect test', (s) => surface(s, 'skillTest'))
+      await agreeEverywhere(c)
+      await c.until("Drawing Thin in Roland's test screen", async () => (await reactionTile('아슬아슬한 줄타기')(c.page('roland')).count()) === 1)
+      return holdsStill(c, 'Drawing Thin offered')
+    },
+  },
+  {
+    name: 'Roland skips it → the commit window; nothing fixed moves',
+    shot: 'commit',
+    run: async (c) => {
+      await c.answer('roland', '.skill-test-focus-wrapper .st-skip-btn')
+      await c.until("the draw button in Roland's window", async () => (await c.page('roland').locator('.skill-test-focus-wrapper .st-primary-btn').count()) === 1)
+      return holdsStill(c, 'commit window')
+    },
+  },
+  {
+    name: 'Roland draws (0): 4 vs 2 → success; nothing fixed moves',
+    shot: 'result',
+    run: async (c) => {
+      await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
+      await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
+      return holdsStill(c, 'success')
+    },
+  },
+  {
+    name: "Roland applies it → Milan's reaction is offered in the test screen, under the verdict; nothing fixed moves",
+    shot: 'milan',
+    run: async (c) => {
+      await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
+      await c.until("Milan's reaction in Roland's test screen", async () => (await reactionTile('밀란')(c.page('roland')).count()) === 1)
+      return holdsStill(c, "Milan's reaction")
+    },
+  },
+  {
+    name: 'Roland takes it → 1 resource; the test screen steps aside',
+    shot: 'after',
+    run: async (c) => {
+      await c.answer('roland', reactionTile('밀란'))
+      await everyWindow(c, 'no test screen', (s) => !surface(s, 'skillTest'))
+      const roland = (await c.engine.get()).investigators.c01001
+      return expectEngine(c, "Roland's resources", tokens(roland, 'Resource'), resourcesBefore + 1)
+    },
+  },
+]
