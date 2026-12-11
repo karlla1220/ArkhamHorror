@@ -7,7 +7,7 @@ import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logNews, logOwner, logRef } from '@/arkham/logNews'
 import { logPlayback } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
-import type { LogEntry } from '@/arkham/types/GameLog'
+import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { entityRects } from '@/arkham/boardAnchor'
@@ -122,14 +122,23 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
       ? t('hud.announce.drewCards', { count: 1 }, 1)
       : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
     image: art && !draw ? cardImage(art) : null,
-    // What the row is about before who did it: the card sits under the first place.
-    anchors: Object.entries(vars)
-      .sort(([a], [b]) => Number(a === 'investigator') - Number(b === 'investigator'))
-      .flatMap(([, part]) =>
-      entityRects(logRef(part)?.entityId).map(({ left, top, width, height }) => ({ left, top, width, height })),
-    ),
+    anchors: anchorsOf(vars),
     defeat: DEFEAT_KEYS.has(key),
   }
+}
+
+/* The places a row's cards are drawn. The card sits under the first: what the row is
+ * about before who did it, and the map before the HUD -- the map is the same on every
+ * seat, the HUD shows only the seat being viewed (another investigator's engaged enemy
+ * is on the map alone). */
+function anchorsOf(vars: Record<string, LogPart>): Anchor[] {
+  const map = document.querySelector('.location-cards-container')?.getBoundingClientRect()
+  const onMap = (r: Anchor) =>
+    !!map && r.left + r.width / 2 >= map.left && r.left + r.width / 2 <= map.right && r.top + r.height / 2 >= map.top && r.top + r.height / 2 <= map.bottom
+  return Object.entries(vars)
+    .sort(([a], [b]) => Number(a === 'investigator') - Number(b === 'investigator'))
+    .flatMap(([, part]) => entityRects(logRef(part)?.entityId).map(({ left, top, width, height }) => ({ left, top, width, height })))
+    .sort((a, b) => Number(onMap(b)) - Number(onMap(a)))
 }
 
 /* shortcut: the card sits under the first place its row names and the places get a
