@@ -123,6 +123,9 @@ const skillNameLabel = (skill: string): string => {
 }
 
 const skills = computed(() => props.skillTest.skills.map(normalizeSkill))
+// A skill's colour (tokens.css), lifted toward white so it reads on the dark stage.
+const SKILL_COLORS = new Set(['willpower', 'intellect', 'combat', 'agility'])
+const skillColorVar = (sk: string) => (SKILL_COLORS.has(sk) ? `var(--${sk})` : undefined)
 const skillTestResults = computed(() => props.game.skillTestResults)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const collectionSearch = computed(() => isCollectionSearch(props.game, props.playerId))
@@ -878,6 +881,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </template>
 
+      <!-- The tested skill's icon before the title, in the skill's colour. -->
+      <template v-if="skills.length > 0" #title-icon>
+        <span
+          v-for="(sk, idx) in skills"
+          :key="idx"
+          :class="`${sk}-icon st-title-glyph`"
+          :style="{ '--st-skill': skillColorVar(sk) }"
+          aria-hidden="true"
+        />
+      </template>
+
       <template v-if="investigatorPortrait" #lead>
         <img :src="investigatorPortrait" alt="" class="st-investigator-portrait" />
       </template>
@@ -974,11 +988,18 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         @verdict="duelVerdict = $event"
       >
         <template #skill-label>
-          <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
+          <span
+            v-for="(sk, idx) in skills"
+            :key="idx"
+            :class="`${sk}-icon st-skill-glyph`"
+            :style="{ '--st-skill': skillColorVar(sk) }"
+          />
           <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
             <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
           </span>
-          <span>{{ skillNamesLabel || (isSupportingOther ? t('hud.skillTest.theirSkill') : t('hud.skillTest.yourSkill')) }}</span>
+          <span class="st-skill-name" :style="{ '--st-skill': skills.length === 1 ? skillColorVar(skills[0]) : undefined }">{{
+            skillNamesLabel || (isSupportingOther ? t('hud.skillTest.theirSkill') : t('hud.skillTest.yourSkill'))
+          }}</span>
         </template>
         <template v-if="debug.active" #skill-before>
           <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, -1)">−</button>
@@ -986,7 +1007,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <template v-if="debug.active" #skill-after>
           <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, 1)">+</button>
         </template>
-        <template #diff-label>{{ t('hud.skillTest.difficulty') }}</template>
+        <template #diff-label><span class="st-diff-name">{{ t('hud.skillTest.difficulty') }}</span></template>
         <template v-if="debug.active" #diff-before>
           <button
             type="button"
@@ -1696,9 +1717,36 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   text-shadow: none;
 }
 
-/* Slotted into the duel's skill label. */
+/* The tested skill, in its own colour lifted toward white so it reads on the dark stage:
+   a large icon before the title, and the icon and name above the skill number. */
+.st-title-glyph,
+.st-skill-glyph,
+.st-skill-name {
+  color: color-mix(in oklch, var(--st-skill, var(--usable)) 62%, white);
+}
+
+.st-title-glyph {
+  margin-right: 0.28em;
+  font-size: 1.35em;
+  vertical-align: -0.06em;
+  text-shadow: 0 0 14px color-mix(in oklch, var(--st-skill, var(--usable)) 70%, transparent);
+}
+
+/* Slotted into the duel's labels. */
 .st-skill-glyph {
-  font-size: 1.1rem;
+  font-size: 1.9rem;
+}
+
+.st-skill-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.st-diff-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 /* What is left of the bag here: a RevealAndChoose tree (a question) and the debug draw.
