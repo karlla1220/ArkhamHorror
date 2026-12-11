@@ -155,10 +155,11 @@ export const SKILL_TEST_WINDOWS: ReadonlySet<string> = new Set([
   'FastPlayerWindow',
 ])
 
-/* A skill test applying its results (ST.7) and ending: the test is decided and the
- * players no longer act on it. What it sets off -- the order its results resolve in, an
- * act's objective, damage to assign, "after the test" effects -- is asked where it would
- * be outside a test, and the test screen steps aside. Read off the engine's own step. */
+/* A skill test applying its results (ST.7) and ending: the engine is still running the
+ * test, but its view is settled -- nothing on the test screen is left to decide. What it
+ * sets off -- the order its results resolve in, an act's objective, damage to assign,
+ * "after the test" effects -- is asked where it would be outside a test, and the test
+ * screen steps aside. Read off the engine's own step. */
 export function skillTestResolving(game: Game): boolean {
   const step = game.skillTest?.step
   return step === 'ApplySkillTestResultsStep' || step === 'SkillTestEndsStep'
