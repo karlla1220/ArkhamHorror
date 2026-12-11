@@ -76,6 +76,8 @@
     "fightHint": "Click a glowing enemy · Esc to cancel",
     "evadeHeader": "Choose an enemy to evade",
     "evadeHint": "Click a glowing enemy · Esc to cancel",
+    "investigateHeader": "Choose a location to investigate",
+    "investigateHint": "Click a glowing location · Esc to cancel",
     "moveHint": "Click a glowing location · Esc to cancel",
     "movingBadge": "Moving",
     "availableHeader": "Available Choices",

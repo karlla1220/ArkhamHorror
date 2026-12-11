@@ -177,7 +177,10 @@ async function clicked(e: MouseEvent) {
   clickTimeout = setTimeout(async () => {
     // Ensure this does not conflict with the double-click zoom-in functionality (toggleZoom in Scenario.vue)
     if (clickCount === 1) {
-      if (cardAction.value !== -1) {
+      // Investigate focus: a lit location opens its ways to investigate it (an asset's too).
+      if (boardHighlight.activeCategory.value === 'investigate' && boardHighlight.isFocusedTarget(id.value)) {
+        openEntityPicker(id.value)
+      } else if (cardAction.value !== -1) {
         choose(cardAction.value)
       } else if (abilities.value.length > 0 && isBoardSurface(hub.value.surface) && choicesForEntity(id.value).length > 0) {
         // The board's action list (as an enemy's): every row says what it does, so a

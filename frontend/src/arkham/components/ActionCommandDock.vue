@@ -98,6 +98,10 @@ function onLeaveCategory() {
 
 const DIRECT_EXEC_CATEGORIES = new Set<ActionCategory>(['draw', 'resource', 'endTurn'])
 
+// The location a choice is about (a location's own investigate), or null for an asset's.
+const locationOfChoice = (c: InterpretedChoice): string | null =>
+  c.sourceRef?.kind === 'location' ? c.sourceRef.id : c.targetRef?.kind === 'location' ? c.targetRef.id : null
+
 function onClickCategory(category: ActionCategory) {
   const items = choicesForCategory(category)
   if (items.length === 0) return
@@ -124,13 +128,15 @@ function onClickCategory(category: ActionCategory) {
 
   // Fight and evade (A): light every enemy some attack (or evasion) can reach, then the enemy opens its own attack list.
   // Weapon abilities only learn their enemies from the server preview, so those join when it lands.
-  if (category === 'fight' || category === 'evade') {
+  // Investigate the same way with locations: an asset's investigate (Flashlight, Local Map) is the weapon.
+  if (category === 'fight' || category === 'evade' || category === 'investigate') {
+    const targetOf = category === 'investigate' ? locationOfChoice : enemyOfChoice
     if (highlight.activeCategory.value === category) {
       highlight.clearFocusedTargets()
       return
     }
-    const direct = items.map(enemyOfChoice).filter((id): id is string => id !== null)
-    const weapons = items.filter((c) => enemyOfChoice(c) === null)
+    const direct = items.map(targetOf).filter((id): id is string => id !== null)
+    const weapons = items.filter((c) => targetOf(c) === null)
     if (direct.length === 0 && (!enemyFirst || weapons.length === 0)) {
       openCategoryPicker(category)
       return

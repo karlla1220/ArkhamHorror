@@ -4,10 +4,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { enemyOfChoice, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { fightTargetOf, questionChoices, useEnemyFirstFight, type AttackMode } from '@/arkham/composables/useEnemyFirstFight'
+import { useEnemyFirstFight, type AttackMode } from '@/arkham/composables/useEnemyFirstFight'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { formatCost } from '@/arkham/cost'
-import { previewAnswers, type PreviewRun } from '@/arkham/api'
 import {
   actionCategoryLabel,
   formatChoiceDescriptionHtml,
@@ -71,7 +70,11 @@ const pickerChoices = computed<InterpretedChoice[]>(() => {
     const focus = highlight.activeCategory.value
     return focus === 'fight' || focus === 'evade' ? choices.filter((c) => c.actionCategory === focus) : choices
   }
-  if (activePickerEntityId.value) return choicesForEntity(activePickerEntityId.value)
+  if (activePickerEntityId.value) {
+    const choices = choicesForEntity(activePickerEntityId.value)
+    // Picked from the investigate focus: only the ways to investigate it.
+    return highlight.activeCategory.value === 'investigate' ? choices.filter((c) => c.actionCategory === 'investigate') : choices
+  }
   if (activePickerCategory.value) return choicesForCategory(activePickerCategory.value)
   return []
 })
@@ -109,19 +112,15 @@ const attackRows = computed<AttackRow[]>(() => {
 })
 
 /* Location first, the same idea for investigating: an asset's investigate (Flashlight)
- * names no location, so a location's own list would miss it. The server preview of
- * answering it shows the skill test it starts, and that test's target is the location
- * it investigates; when it asks which location first (Local Map), its choices say.
- * Anything else: listed, and the engine asks. */
+ * names no location, so a location's own list would miss it. The same server preview
+ * says which locations it reaches: the test it starts at once (Flashlight), or the
+ * locations it asks between (Local Map). Anything else: listed, and the engine asks. */
 interface InvestigateRow {
   choice: InterpretedChoice
   state: 'ok' | 'unknown' | 'checking'
-  // The engine will ask which location: answered with this one (as a weapon's enemy is).
-  asksLocation: boolean
+  // How it reaches this location (an option first, e.g. Duke's move), when the preview knows.
+  mode: AttackMode | null
 }
-const investigatePreviews = ref<Map<number, PreviewRun>>(new Map())
-const investigateLoading = ref(false)
-let investigatePreviewKey = ''
 const pickerLocationId = computed(() => {
   const id = activePickerEntityId.value
   return id && props.game.locations?.[id] ? id : null
@@ -132,44 +131,20 @@ const investigateAbilities = computed(() =>
   ),
 )
 
-async function previewInvestigates(choices: InterpretedChoice[]) {
-  const g = props.game
-  const key = `${g.id}:${g.scenarioSteps}:${choices.map((c) => c.index).join(',')}`
-  if (key === investigatePreviewKey) return
-  investigatePreviewKey = key
-  investigatePreviews.value = new Map()
-  investigateLoading.value = true
-  try {
-    const answer = (choice: number) => ({
-      tag: 'Answer',
-      contents: { choice, playerId: props.playerId, questionVersion: g.scenarioSteps },
-    })
-    const runs = await previewAnswers(g.id, choices.map((c) => [answer(c.index)]))
-    if (key === investigatePreviewKey) investigatePreviews.value = new Map(choices.map((c, i) => [c.index, runs[i]]))
-  } catch {
-    // No preview: the rows stay, unchecked.
-  } finally {
-    investigateLoading.value = false
-  }
-}
-
 const investigateRows = computed<InvestigateRow[]>(() => {
   const locationId = pickerLocationId.value
-  if (!locationId) return []
+  if (!locationId || !enemyFirst) return []
   return investigateAbilities.value.flatMap<InvestigateRow>((choice) => {
-    const run = investigatePreviews.value.get(choice.index)
-    if (!run) return [{ choice, state: investigateLoading.value ? 'checking' : 'unknown', asksLocation: false }]
-    if (run.status !== 'ok') return [{ choice, state: 'unknown', asksLocation: false }]
-    const target = (run.skillTest as { target?: { tag?: string; contents?: unknown } } | null)?.target
-    if (target?.tag === 'LocationTarget') return target.contents === locationId ? [{ choice, state: 'ok', asksLocation: false }] : []
-    const offered = (questionChoices(run.question) ?? []).map(fightTargetOf)
-    if (offered.length === 0 || offered.includes(null)) return [{ choice, state: 'unknown', asksLocation: false }]
-    return offered.includes(locationId) ? [{ choice, state: 'ok', asksLocation: true }] : []
+    const preview = enemyFirst.previews.value.get(choice.index)
+    if (!preview) return [{ choice, state: enemyFirst.loading.value ? 'checking' : 'unknown', mode: null }]
+    if (!preview.modes) return [{ choice, state: 'unknown', mode: null }]
+    const mode = preview.modes.find((m) => m.enemyIds.has(locationId))
+    return mode ? [{ choice, state: 'ok', mode }] : []
   })
 })
 
 watch(pickerLocationId, (locationId) => {
-  if (locationId && investigateAbilities.value.length > 0) void previewInvestigates(investigateAbilities.value)
+  if (locationId && enemyFirst && investigateAbilities.value.length > 0) void enemyFirst.ensurePreviews(investigateAbilities.value)
 })
 
 function investigateNote(row: InvestigateRow): string | null {
@@ -181,7 +156,7 @@ function investigateNote(row: InvestigateRow): string | null {
 function selectInvestigate(row: InvestigateRow) {
   const locationId = pickerLocationId.value
   if (row.state === 'checking') return
-  if (!row.asksLocation || !enemyFirst || !locationId) {
+  if (!row.mode || !enemyFirst || !locationId) {
     selectOption(row.choice)
     return
   }
@@ -189,7 +164,10 @@ function selectInvestigate(row: InvestigateRow) {
   highlight.clearHover()
   highlight.clearFocusedTargets()
   closePicker()
-  enemyFirst.attack(row.choice.index, [{ kind: 'fightTarget', enemyId: locationId }])
+  // As an attack: the known option first, then this location when the engine asks for
+  // one (a test started at once ends the script).
+  const before = row.mode.optionIndex !== null ? [{ kind: 'option' as const, index: row.mode.optionIndex }] : []
+  enemyFirst.attack(row.choice.index, [...before, { kind: 'fightTarget', enemyId: locationId }])
 }
 
 // Opened straight from an enemy (no board focus running): mark that enemy as the lit
@@ -701,7 +679,7 @@ onBeforeUnmount(() => {
       <WideCardTile
         v-for="row in investigateRows"
         :key="`investigate-${row.choice.index}`"
-        :title="itemTitle(row.choice)"
+        :title="attackTitle({ key: '', choice: row.choice, mode: row.mode, state: 'ok' })"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
         :badge="actionCategoryLabel('investigate', t)"
