@@ -2,9 +2,10 @@
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { portraitImage } from '@/arkham/cardImages'
 import FocusStage from '@/arkham/components/FocusStage.vue'
-import { computed, type CSSProperties } from 'vue'
+import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
+import SceneEnemyCard from '@/arkham/components/SceneEnemyCard.vue'
 import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode, cardId, toCardContents, type Card } from '@/arkham/types/Card'
@@ -140,6 +141,12 @@ const cardBackSrc = computed(() =>
 )
 
 const isEnemyCard = computed(() => dbCard.value?.type_code === 'enemy')
+
+// An enemy shows as its wide scene card when one is baked; otherwise (or until it fails) the flip below.
+const sceneArtId = computed(() => (isFlipped.value ? `${cleanCode.value}b` : cleanCode.value))
+const sceneEnemy = computed(() => Object.values(props.game.enemies ?? {}).find((e) => e.cardId === currentCardId.value) ?? null)
+const sceneMissing = ref(false)
+watch(sceneArtId, () => { sceneMissing.value = false })
 const isTreacheryCard = computed(
   () => dbCard.value?.type_code === 'treachery' || dbCard.value?.subtype_code === 'weakness' || dbCard.value?.subtype_code === 'basicweakness',
 )
@@ -160,7 +167,15 @@ const isTreacheryCard = computed(
     <template #card>
       <!-- Preserves CardView & the card-flight view-transition -->
       <div class="crf-card-pane">
-        <div class="crf-card-flip" :style="cardStyle">
+        <div v-if="isEnemyCard && !sceneMissing" class="crf-scene" :style="cardStyle">
+          <SceneEnemyCard
+            :artId="sceneArtId"
+            :damage="sceneEnemy?.healthDamage"
+            :horror="sceneEnemy?.sanityDamage"
+            @missing="sceneMissing = true"
+          />
+        </div>
+        <div v-else class="crf-card-flip" :style="cardStyle">
           <CardView
             :game="game"
             :card="card"
@@ -239,6 +254,21 @@ const isTreacheryCard = computed(
 .crf-backdrop--threat .crf-card-flip :deep(.card),
 .crf-backdrop--threat .crf-card-flip .card.back {
   border: 2px solid var(--threat);
+}
+
+.crf-scene {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 42vw);
+  animation: crf-scene-in 0.3s ease-out;
+}
+
+@keyframes crf-scene-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crf-scene { animation: none; }
 }
 
 .crf-card-flip {
