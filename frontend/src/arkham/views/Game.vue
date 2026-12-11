@@ -1570,6 +1570,10 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
       // back mid-drain; putting it on the board would show the table an older state.
       if (seq < boardUpdate) return
       boardUpdate = seq
+      /* The log first: new rows that play back (ActionAnnouncer) take uiLock as they
+       * arrive, so the question this update brings waits for them like it waits for
+       * a reveal. */
+      updateGameLog(updatedGame.log, updatedGame.scenarioSteps)
       const locked = uiLock.value
       // The lock was taken after this arrived: queue it, so the unlock restores the question.
       if (locked && !queued) qPush({ tag: 'GameUpdate', contents: payload, seq })
@@ -1577,7 +1581,6 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
       // player can't act until they dismiss it. On unlock the queued GameUpdate is
       // replayed (locked === false) and restores the real question + side effects.
       applyGameUpdate(updatedGame, locked)
-      updateGameLog(updatedGame.log, updatedGame.scenarioSteps)
       preloadImages(updatedGame)
       if (!locked) {
         // PlayerTabs owns in-scenario perspective changes so tab routing and
