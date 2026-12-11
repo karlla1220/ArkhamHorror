@@ -3,7 +3,8 @@
  * scene card (values from the tuning bench: disc, ink stamp, white number with an ink outline).
  * It lays itself over the box it is put in (absolute, inset 0) and ignores the pointer, so the card
  * under it keeps its clicks and its hover overlay. The parent sizes it: --disc (default 14.5% of the
- * card width, the focus card) and --disc-inset (default 3%); small cards want a bigger share. */
+ * card width, the focus card), --disc-inset from the sides (default 3%) and --disc-bottom (default the
+ * same); negative values hang the discs off the corners, as the location tile's do. */
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
 
@@ -58,7 +59,7 @@ const stamps = {
 .scene-discs__disc {
   --kind: color-mix(in oklch, var(--health) 72%, var(--ink));
   position: absolute;
-  bottom: var(--disc-inset);
+  bottom: var(--disc-bottom, var(--disc-inset));
   left: var(--disc-inset);
   display: grid;
   place-items: center;
