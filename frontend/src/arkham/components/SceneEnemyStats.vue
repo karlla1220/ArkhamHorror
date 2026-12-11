@@ -61,7 +61,7 @@ const evadeDrift = computed(() => drift(props.evade, props.printedEvade))
 .scene-stats__n {
   --fs: 12.5cqw;
   position: absolute;
-  /* Teutonic sets its figures high in the line: measured 4.6% of the size above centre */
+  /* a small lift down for Teutonic's high figures; the diamond spots above were set by eye with it */
   transform: translate(-50%, calc(-50% + 0.046em));
   font: 400 var(--fs) / 1 Teutonic, 'Times New Roman', serif;
   color: #fbf3e2;

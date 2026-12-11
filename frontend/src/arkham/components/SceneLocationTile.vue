@@ -123,14 +123,18 @@ const clueEmblem = `url(${imgsrc('icons/clue-token.png')})`
   background: #efe7d6;
   opacity: 0.9;
   mask: var(--emblem) center / contain no-repeat;
+  /* the emblem's drawing sits left and low in its image: measured on screen, then nudged right by eye */
+  translate: 3.8% -3%;
 }
 
 /* White with an ink outline, in the app's Teutonic face (the user's pick for location discs). */
 .scene-location__disc b {
   position: relative;
   font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic sets its figures high in the line: measured 4.6% of the size above centre */
-  top: 0.046em;
+  /* Teutonic draws its figures high in the line box: measured on screen, 0-9 sit 0.03-0.16em above
+     centre; 0.131em centres the full-height figures (0 1 2 4 6 8) within 0.03em, the tailed ones (3 5
+     7 9) dip up to 0.05em below */
+  top: 0.131em;
   color: #fbf3e2;
   -webkit-text-stroke: 1.1cqw var(--gothic-parchment-ink);
   paint-order: stroke fill;
