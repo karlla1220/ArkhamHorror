@@ -185,11 +185,6 @@ function skillLabelClass(body: string): string[] {
   return skill ? ['gc-skill-tint', `gc-skill-tint--${skill}`] : []
 }
 
-function portraitName(investigatorId: string): string {
-  const inv = props.game.investigators?.[investigatorId] ?? props.game.otherInvestigators?.[investigatorId]
-  return inv ? localizedInvestigatorName(inv.name.title) : investigatorId
-}
-
 function portraitSrc(investigatorId: string): string {
   return investigatorPortrait(props.game, investigatorId)
 }
@@ -300,7 +295,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           class="gc-portrait-tile__img"
           draggable="false"
         />
-        <span class="gc-portrait-tile__name">{{ portraitName(item.message.investigatorId) }}</span>
+        <span class="gc-portrait-tile__name">{{ formatChoiceTitle(item, game, dbCards, t) }}</span>
       </button>
     </div>
 
