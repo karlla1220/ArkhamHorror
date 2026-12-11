@@ -113,13 +113,64 @@ export const steps = [
         }
         read()
         new MutationObserver(read).observe(document.body, { subtree: true, childList: true, characterData: true })
+        // Which sources charged, in order.
+        const charged = []
+        window.__stCharged = charged
+        new MutationObserver((ms) => {
+          for (const m of ms) {
+            const el = m.target
+            if (el.classList?.contains('st-duel-charge') && charged.at(-1) !== el.className) charged.push(el.className)
+          }
+        }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] })
       })
+      // Frames of the beams in Roland's window, timed from Milan's charge: a source
+      // charges 300ms, its stream leaves 120ms later and lands 400ms after that; the next
+      // source starts 240ms behind it.
+      // A MutationObserver in the page: a selector wait polls on animation frames and can
+      // miss a 300ms class in a window that isn't in front.
+      const charged = (sel) =>
+        p
+          .evaluate(
+            (q) =>
+              new Promise((res, rej) => {
+                const hit = () => document.querySelector(q)
+                if (hit()) return res()
+                const mo = new MutationObserver(() => {
+                  if (hit()) {
+                    mo.disconnect()
+                    res()
+                  }
+                })
+                mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+                setTimeout(() => {
+                  mo.disconnect()
+                  rej(new Error('timeout'))
+                }, 20000)
+              }),
+            `.skill-test-focus-wrapper ${sel}.st-duel-charge`,
+          )
+          .catch(async () => {
+            throw new Error(`${sel} never charged; seen: ${JSON.stringify(await p.evaluate(() => window.__stCharged))}`)
+          })
+      const milanCharged = charged('.st-source-mod')
+      const tokenCharged = milanCharged.then(() => charged('.st-disc'))
+      tokenCharged.catch(() => {}) // awaited below; not an unhandled rejection meanwhile
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
-      // Each source as its beam fires, in Roland's window.
-      await p.waitForSelector('.skill-test-focus-wrapper .st-source-mod.st-duel-lit')
+      await milanCharged
+      const t0 = Date.now()
+      const at = async (ms) => {
+        const left = t0 + ms - Date.now()
+        if (left > 0) await p.waitForTimeout(left)
+      }
+      await at(560)
       await c.shot('beam-milan', ['roland'])
-      await p.waitForSelector('.skill-test-focus-wrapper .card-row-card.st-duel-lit')
+      await at(240 + 600)
       await c.shot('beam-deduction', ['roland'])
+      await at(240 + 820 + 120)
+      await c.shot('beam-ring', ['roland'])
+      await tokenCharged
+      await p.waitForTimeout(560)
+      await c.shot('beam-token', ['roland'])
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
       const seen = await p.evaluate(() => window.__stNumbers)
       if (seen.join(' ') !== '5 3 4 5') throw new Error(`the number showed ${seen.join(' → ')}`)
