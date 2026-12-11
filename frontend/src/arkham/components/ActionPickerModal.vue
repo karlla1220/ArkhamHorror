@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { entityElements, mapFirst } from '@/arkham/boardAnchor'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { enemyOfChoice, useActionHub } from '@/arkham/composables/useActionHub'
@@ -230,19 +231,9 @@ function anchorElement(a: Anchor): Element | null {
   const all = (selector: string) => [...document.querySelectorAll(selector)]
   if (a.kind === 'dock') return all(`[data-dock-category="${a.category}"]`).find(visible) ?? null
   if (a.kind === 'location') return all(`.card--locations[data-id="${a.id}"]`).find(visible) ?? null
-  if (a.kind === 'entity') {
-    return [
-      ...all(`[data-anchor-id="${a.id}"]`),
-      ...all(`.card--locations[data-id="${a.id}"]`),
-      ...all(`[data-entity-id="${a.id}"]`),
-      ...all(`[data-id="${a.id}"]`),
-    ].find(visible) ?? null
-  }
+  if (a.kind === 'entity') return entityElements(a.id)[0] ?? null
   // The map copy first (that is where the eye is on the board), the threat-area tile last.
-  return [
-    ...all(`[data-enemy-id="${a.id}"], [data-engaged-enemy-id="${a.id}"]`),
-    ...all(`[data-entity-id="${a.id}"]`),
-  ].find(visible) ?? null
+  return mapFirst(entityElements(a.id))[0] ?? null
 }
 
 function placeAnchoredPanel() {
