@@ -28,12 +28,12 @@ const stamps = {
       v-if="(damage ?? 0) > 0"
       class="scene-discs__disc scene-discs__disc--damage"
       :aria-label="`${t('hud.damage.addDamage')} ${damage}`"
-    ><i aria-hidden="true" /><b>{{ damage }}</b></span>
+    ><span class="scene-discs__stamp" aria-hidden="true" /><b>{{ damage }}</b></span>
     <span
       v-if="(horror ?? 0) > 0"
       class="scene-discs__disc scene-discs__disc--horror"
       :aria-label="`${t('hud.damage.addHorror')} ${horror}`"
-    ><i aria-hidden="true" /><b>{{ horror }}</b></span>
+    ><span class="scene-discs__stamp" aria-hidden="true" /><b>{{ horror }}</b></span>
   </span>
 </template>
 
@@ -80,8 +80,9 @@ const stamps = {
   right: var(--disc-inset);
 }
 
-/* The kind's icon as an ink stamp under the number. */
-.scene-discs__disc i {
+/* The kind's icon as an ink stamp under the number. A span, not an <i>: base.css turns every <i> in a
+   <button> (the engaged token is one) into display: contents, which drew no stamp. */
+.scene-discs__stamp {
   grid-area: 1 / 1;
   width: 78%;
   height: 78%;
@@ -90,7 +91,7 @@ const stamps = {
   mask: var(--stamp-damage) center / contain no-repeat;
 }
 
-.scene-discs__disc--horror i {
+.scene-discs__disc--horror .scene-discs__stamp {
   mask-image: var(--stamp-horror);
 }
 

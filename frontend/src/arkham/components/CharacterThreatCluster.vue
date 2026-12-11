@@ -217,6 +217,11 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   transform: rotate(10deg);
 }
 
+/* exhausted = tilted and grey; an actionable one keeps its colour (the filter would grey its ring) */
+.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--actionable) {
+  filter: grayscale(0.85);
+}
+
 .engaged-enemy-thumb--actionable {
   cursor: pointer;
   border-color: var(--usable);
