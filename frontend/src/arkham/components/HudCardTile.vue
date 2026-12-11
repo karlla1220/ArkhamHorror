@@ -114,8 +114,9 @@ function activate() {
           'hud-slot-cell--pending': tile.pending,
           'hud-slot-cell--exhausted': tile.exhausted,
           'hud-slot-cell--usable': tile.actionable,
-          'hud-slot-cell--hub-highlighted': highlight.isHighlighted(tile.id),
+          'hud-slot-cell--hub-highlighted': highlight.isHighlighted(tile.id) && !highlight.isPlayingThreat(tile.id),
           'hud-threat-card--resolving': tile.resolving,
+          'hud-threat-card--playing-threat': highlight.isPlayingThreat(tile.id),
         },
       ]"
       :data-image-id="tile.artId"
@@ -291,6 +292,12 @@ function activate() {
 .hud-threat-card--resolving {
   border-color: var(--threat);
   box-shadow: var(--threat-glow);
+}
+
+/* A threat row playing back on this card (재생): louder than the resolving ring. */
+.hud-threat-card--playing-threat {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow-strong);
 }
 
 .hud-slot-cell__art {

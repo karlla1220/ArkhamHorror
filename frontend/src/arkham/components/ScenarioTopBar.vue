@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
@@ -47,6 +48,8 @@ const emit = defineEmits<{
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
 const actionHub = useActionHub(() => props.game, () => props.playerId)
+// A log row playing back (재생) that names this agenda or act rings it, as a hovered choice would.
+const highlight = useBoardHighlight()
 function pick(index: number) {
   if (index === -1) return
   if (actionHub.confirmAction(index)) return
@@ -294,7 +297,7 @@ const activeSymbolTokens = computed(() =>
         :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--agenda"
         :data-anchor-id="item.agenda.id"
-        :class="{ 'stb-card-pill--actionable': item.actions.length > 0 }"
+        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) }"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
@@ -377,6 +380,7 @@ const activeSymbolTokens = computed(() =>
         :class="{
           'stb-card-pill--actionable': item.actions.length > 0,
           'stb-card-pill--advance': item.hasAdvanceAction,
+          'stb-card-pill--highlighted': highlight.isHighlighted(item.act.id),
         }"
         :data-image-id="item.artId"
         data-sideways="true"
@@ -647,6 +651,11 @@ const activeSymbolTokens = computed(() =>
 .stb-card-pill--advance {
   border-color: #ffe28a;
   box-shadow: 0 0 16px rgba(255, 226, 138, 0.65);
+}
+
+.stb-card-pill--highlighted {
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow);
 }
 
 .stb-card-pill__thumb-wrap {
