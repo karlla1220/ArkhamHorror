@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import FocusStage from '@/arkham/components/FocusStage.vue'
-import SceneEnemyCard from '@/arkham/components/SceneEnemyCard.vue'
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -134,17 +133,6 @@ const sourceOverlay = computed(() =>
   resolveEntityOverlayImageId(props.game, effectiveSourceRef.value),
 )
 
-// The question's source is an enemy: show it as its scene card, the threat ring on its damage and
-// horror. Falls back to the thumbnail when no scene card is baked.
-const sourceEnemyArtId = computed(() =>
-  effectiveSourceRef.value?.kind === 'enemy' ? (sourceOverlay.value ?? null) : null,
-)
-const sourceEnemy = computed(() =>
-  effectiveSourceRef.value?.kind === 'enemy' ? props.game.enemies?.[effectiveSourceRef.value.id] ?? null : null,
-)
-const sceneMissing = ref(false)
-watch(sourceEnemyArtId, () => { sceneMissing.value = false })
-
 const modalHeading = computed(() => {
   if (sourceName.value) {
     return t('hud.damage.titleWithSource', { source: sourceName.value })
@@ -171,18 +159,8 @@ function pick(index: number) {
     :title="modalHeading"
     :question="game.question?.[playerId]"
   >
-    <template v-if="sourceEnemyArtId && !sceneMissing" #card>
-      <div class="soak-source-scene">
-        <SceneEnemyCard
-          :artId="sourceEnemyArtId"
-          :damage="sourceEnemy?.healthDamage"
-          :horror="sourceEnemy?.sanityDamage"
-          threat
-          @missing="sceneMissing = true"
-        />
-      </div>
-    </template>
-    <template v-else-if="sourceThumb" #card>
+    <!-- the whole card, not the scene card: the player needs its text to choose where damage goes -->
+    <template v-if="sourceThumb" #card>
       <img
         :src="sourceThumb"
         :data-image-id="sourceOverlay"
@@ -425,12 +403,8 @@ function pick(index: number) {
   color: #f2f7ff;
 }
 
-.soak-source-scene {
-  width: min(340px, 36vw);
-}
-
 .soak-source-card {
-  width: 170px;
+  width: min(260px, 28vw);
   height: auto;
   border-radius: 10px;
   border: 2px solid var(--gothic-brass-strong);

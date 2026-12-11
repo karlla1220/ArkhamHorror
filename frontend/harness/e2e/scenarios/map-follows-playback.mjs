@@ -1,6 +1,7 @@
 // The map follows the playback: a row whose place on the map lies out of the map's view
 // (zoomed in, scrolled away) scrolls the map to it, so its 재생 모달 sits beside it. The
-// page itself does not scroll. `FILM=1` films it (map-pan.webm).
+// page itself does not scroll. A map held in a drag
+// stays where the hand holds it. `FILM=1` films the first (map-pan.webm).
 import * as pb from './playback.mjs'
 export const fixture = pb.fixture
 export const setup = pb.setup
@@ -9,7 +10,7 @@ const state = (p) => p.evaluate(() => {
   const a = document.querySelector('.location-cards-container .playback-anchor')?.getBoundingClientRect()
   const m = document.querySelector('.action-announcer')?.getBoundingClientRect()
   const r = s.getBoundingClientRect()
-  return { scroll: [Math.round(s.scrollLeft), Math.round(s.scrollTop)], page: [scrollX, scrollY], view: [r.left, r.top, r.right, r.bottom].map(Math.round),
+  return { scroll: [Math.round(s.scrollLeft), Math.round(s.scrollTop)], panning: s.dataset.panning !== undefined, playing: !!m, page: [scrollX, scrollY], view: [r.left, r.top, r.right, r.bottom].map(Math.round),
     anchor: a && [a.left, a.top, a.right, a.bottom].map(Math.round), modal: m && [m.left, m.top, m.right, m.bottom].map(Math.round) }
 })
 export const steps = [
@@ -25,10 +26,12 @@ export const steps = [
       await p.evaluate(() => { const s = document.querySelector('.location-cards-scroller'); s.scrollTo(s.scrollWidth, s.scrollHeight) })
       await c.sleep(1500)
       const before = await state(p)
+      await p.screenshot({ path: `${c.outDir}/before.png` })
       await c.answer('roland', '[data-dock-category="resource"]')
       await p.waitForSelector('.action-announcer', { timeout: 30000 })
       await c.sleep(1100)
       const during = await state(p)
+      await p.screenshot({ path: `${c.outDir}/during.png` })
       await c.sleep(2500)
       await p.screenshot({ path: `${c.outDir}/after.png` })
       const path = await film.stop('map-pan')
@@ -37,6 +40,38 @@ export const steps = [
       if (!inView) throw new Error(`anchor not in view: ${JSON.stringify({ before, during })}`)
       if (during.page.some(Boolean)) throw new Error(`the page scrolled: ${JSON.stringify(during)}`)
       return [JSON.stringify({ before, during }), path].filter(Boolean)
+    },
+  },
+  // The second window holds the map in a drag while the first takes the action.
+  {
+    name: 'a map held in a drag does not pan to the playing row',
+    run: async (c) => {
+      await c.decides('roland')
+      const w = await c.window('roland')
+      const p = w.page
+      await c.sleep(1500)
+      await p.locator('.zoom-slider').fill('3.5')
+      await c.sleep(500)
+      await p.evaluate(() => { const s = document.querySelector('.location-cards-scroller'); s.scrollTo(s.scrollWidth, s.scrollHeight) })
+      await c.sleep(1000)
+      const r = await p.locator('.location-cards-scroller').boundingBox()
+      await p.mouse.move(r.x + r.width - 60, r.y + r.height - 60)
+      await p.mouse.down()
+      await p.mouse.move(r.x + r.width - 70, r.y + r.height - 70, { steps: 3 })
+      const before = await state(p)
+      await c.answer('roland', '[data-dock-category="resource"]')
+      const samples = []
+      for (let i = 0; i < 20; i++) { samples.push(await state(p)); await c.sleep(150) }
+      await p.screenshot({ path: `${c.outDir}/held.png` })
+      await p.mouse.up()
+      await c.sleep(1500)
+      const after = await state(p)
+      await w.stop()
+      const moved = samples.filter((s) => s.scroll.join() !== before.scroll.join())
+      const note = JSON.stringify({ before, playedWhileHeld: samples.some((s) => s.playing), moved: moved.length, last: samples.at(-1), after })
+      if (!samples.some((s) => s.playing)) throw new Error(`no playback seen while held: ${note}`)
+      if (moved.length) throw new Error(`the map moved under the drag: ${note}`)
+      return note
     },
   },
 ]

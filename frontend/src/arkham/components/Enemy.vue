@@ -32,7 +32,9 @@ import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
 import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
-import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
+import SceneEnemyArt from '@/arkham/components/SceneEnemyArt.vue'
+import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
+import { markSceneEnemyFrameMissing, sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -131,12 +133,13 @@ const isSourceHighlighted = computed(() => {
 const isHighlighted = computed(() => isHovered.value || isSourceHighlighted.value)
 const isAttacking = computed(() => hub.value.attackingEnemyIds.includes(props.enemy.id))
 
-// On a location an enemy shows as its small scene card (sceneEnemy.ts) on the same <img>, so every
-// class, data attribute and handler stays where boardAnchor and the overlay look for them; its attack
-// rides on SceneEnemyDiscs. Story sides, player backs, the flip and the True Form keep the card.
+// On a location an enemy shows as its small scene card (sceneEnemy.ts). The same <img> carries the
+// frame, so every class, data attribute and handler stays where boardAnchor and the overlay look for
+// them; the art sits under it (SceneEnemyArt), the stats and attack over it. Story sides,
+// player backs, the flip and the True Form keep the card.
 const sceneSrc = computed(() =>
   props.atLocation && !props.attached && !isTrueForm.value && !showsPlayerBack.value && !enemyStory.value && !flipping.value
-    ? sceneEnemySrc(imageId.value)
+    ? sceneEnemyFrame()
     : null,
 )
 const { t } = useI18n()
@@ -495,6 +498,8 @@ function onDrop(event: DragEvent) {
             </span>
             <ModifierPip :rows="modifierDisplayRows" :stats="statRows" />
 
+            <!-- under the frame <img> (that is .enemy, z-index 5; this comes first and has none) -->
+            <SceneEnemyArt v-if="sceneSrc" class="enemy-scene-art" :image="image" />
             <img v-if="isTrueForm" :src="displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
@@ -521,7 +526,7 @@ function onDrop(event: DragEvent) {
               @dragstart="startDrag($event, enemy)"
               :src="sceneSrc ?? (showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage)"
               :data-fallback-chain="sceneSrc ? '' : undefined"
-              @error="sceneSrc && markSceneEnemyMissing(imageId)"
+              @error="sceneSrc && markSceneEnemyFrameMissing()"
               class="card enemy"
               v-tooltip="sourceTooltip"
               :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping, 'card--scene': !!sceneSrc }"
@@ -537,6 +542,15 @@ function onDrop(event: DragEvent) {
               @click="clicked"
             />
             <PlaybackFx v-if="shot" kind="gunshot" :amount="shot" />
+            <SceneEnemyStats
+              v-if="sceneSrc"
+              class="enemy-scene-stats"
+              :fight="enemy.modifiedFight"
+              :health="enemy.modifiedHealth"
+              :evade="enemy.modifiedEvade"
+              :printedFight="enemy.printedFight"
+              :printedEvade="enemy.printedEvade"
+            />
             <SceneEnemyDiscs
               v-if="sceneSrc"
               class="enemy-scene-discs"
@@ -774,6 +788,15 @@ img.card.enemy--highlighted,
   border-radius: 4px;
 }
 
+/* the art clips to the card's corners; the stats sit over the frame <img> like the discs (below) */
+.enemy-scene-art {
+  border-radius: 4px;
+}
+
+.enemy-scene-stats {
+  z-index: var(--z-index-5);
+}
+
 /* As on the location tile (B): discs hanging half off the bottom corners and a little past the sides
    (30% wide, 9% out: the user's picks). */
 .enemy-scene-discs {
@@ -840,7 +863,7 @@ img.card.enemy--highlighted,
   transform: rotate(calc(var(--ui-rotation) + var(--exhaust-rotation)));
 }
 
-.card-wrapper.exhausted:not(:has(> .enemy--can-interact)) > :is(.card--scene, .enemy-scene-discs) {
+.card-wrapper.exhausted:not(:has(> .enemy--can-interact)) > :is(.card--scene, .enemy-scene-art, .enemy-scene-stats, .enemy-scene-discs) {
   filter: grayscale(0.85) brightness(0.85);
 }
 

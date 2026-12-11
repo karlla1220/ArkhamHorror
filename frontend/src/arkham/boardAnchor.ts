@@ -49,9 +49,10 @@ export function mapFirst<T extends Element>(els: T[]): T[] {
 }
 
 /* The 재생 모달 sits beside the map's copy of its row's place (components.css); one off the
- * map's view leaves it in the middle, over the hand. So the map scrolls it into view, the
- * least way, as the row starts. Never zooms, never scrolls back, and leaves alone a map
- * being dragged (Scenario.vue marks it) and a place drawn only in the HUD. Scrolled by
+ * map's view leaves it in the middle, over the hand. So the map scrolls it to the middle of
+ * its view as the row starts: at an edge, the modal beside it would hang over the sidebar.
+ * Never zooms, never scrolls back, and leaves alone a map being dragged (Scenario.vue
+ * marks it) and a place drawn only in the HUD. Scrolled by
  * hand: scrollIntoView would scroll every scrolling ancestor, the page too. */
 export function revealPlaybackAnchor() {
   const anchor = document.querySelector('.location-cards-container .playback-anchor')
@@ -61,10 +62,13 @@ export function revealPlaybackAnchor() {
   const s = scroller.getBoundingClientRect()
   const left = s.left + scroller.clientLeft
   const top = s.top + scroller.clientTop
-  // 'nearest': the least scroll that shows it whole, or its start when it is bigger than the view.
-  const nearest = (start: number, end: number, from: number, size: number) =>
-    start < from ? (end > from + size ? 0 : start - from) : end > from + size ? Math.min(start - from, end - from - size) : 0
-  const dx = nearest(a.left, a.right, left, scroller.clientWidth)
-  const dy = nearest(a.top, a.bottom, top, scroller.clientHeight)
-  if (dx !== 0 || dy !== 0) scroller.scrollBy({ left: dx, top: dy, behavior: 'smooth' })
+  const w = scroller.clientWidth
+  const h = scroller.clientHeight
+  // Shown whole already: the map stays where the player left it.
+  if (a.left >= left && a.right <= left + w && a.top >= top && a.bottom <= top + h) return
+  scroller.scrollBy({
+    left: (a.left + a.right) / 2 - (left + w / 2),
+    top: (a.top + a.bottom) / 2 - (top + h / 2),
+    behavior: 'smooth',
+  })
 }
