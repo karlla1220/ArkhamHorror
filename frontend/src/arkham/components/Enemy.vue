@@ -32,7 +32,6 @@ import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
 import SceneEnemyFace from '@/arkham/components/SceneEnemyFace.vue'
-import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -135,10 +134,8 @@ const isAttacking = computed(() => hub.value.attackingEnemyIds.includes(props.en
 // too). Its frame <img> takes the card's classes, data attributes and handlers, so they stay where
 // boardAnchor and the overlay look for them. Story sides, player backs, the flip and the True Form
 // keep the card.
-const sceneSrc = computed(() =>
-  props.atLocation && !props.attached && !isTrueForm.value && !showsPlayerBack.value && !enemyStory.value && !flipping.value
-    ? sceneEnemyFrame()
-    : null,
+const showsScene = computed(() =>
+  props.atLocation && !props.attached && !isTrueForm.value && !showsPlayerBack.value && !enemyStory.value && !flipping.value,
 )
 const { t } = useI18n()
 const choicesTooltip = useGameChoicesTooltip(() => props.game, () => props.playerId)
@@ -483,7 +480,7 @@ function onDrop(event: DragEvent) {
         >
           <div
             class="card-wrapper"
-            :class="{ exhausted: isExhausted && !sceneSrc, 'enemy--objective': hasObjective, 'objective-ring': hasObjective }"
+            :class="{ exhausted: isExhausted && !showsScene, 'enemy--objective': hasObjective, 'objective-ring': hasObjective }"
             :style="{ '--ui-rotation': `${uiRotation}deg` }"
           >
             <MissingCardBadge :card-code="enemy.cardCode" />
@@ -520,8 +517,7 @@ function onDrop(event: DragEvent) {
             <!-- The scene card, the same face as an engaged enemy's (SceneEnemyFace): these classes,
                  data attributes and handlers land on its frame <img>, where they always were. -->
             <SceneEnemyFace
-              v-else-if="sceneSrc"
-              :frame="sceneSrc"
+              v-else-if="showsScene"
               :image="image"
               :enemy="enemy"
               :shot="shot"
@@ -572,7 +568,7 @@ function onDrop(event: DragEvent) {
             <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies
                  (the scene card has it on its health diamond) -->
             <EnemyHealthBar
-              v-if="!sceneSrc && !omnipotent && !attached && showDamage"
+              v-if="!showsScene && !omnipotent && !attached && showDamage"
               :reading="healthReading"
               :shot="shot"
               :locked="isCannotBeDamaged"
@@ -584,7 +580,7 @@ function onDrop(event: DragEvent) {
               <KeyToken v-for="k in keys" :key="keyToId(k)" :keyToken="k" :game="game" :playerId="playerId" @choose="choose" />
             </div>
             <!-- a scene card carries its tokens on its own rail -->
-            <TokenPool v-if="!sceneSrc" :tokens="enemyTokens" :target="enemyTarget(enemy.id)" />
+            <TokenPool v-if="!showsScene" :tokens="enemyTokens" :target="enemyTarget(enemy.id)" />
             <PoolItem v-if="enemy.cardsUnderneath.length > 0" type="card" :amount="enemy.cardsUnderneath.length" />
             <SealedChaosTokens
               :tokens="enemy.sealedChaosTokens"
