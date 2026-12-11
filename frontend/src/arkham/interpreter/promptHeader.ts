@@ -217,13 +217,7 @@ export function resolvePromptHeader(
   options: PromptHeaderOptions = {},
 ): string {
   const envelope = hub.envelope
-  const choices = options.choices ?? (
-    hub.targetChoices.length > 0
-      ? hub.targetChoices
-      : hub.focusChoices.length > 0
-        ? hub.focusChoices
-        : hub.allChoices
-  )
+  const choices = options.choices ?? hub.allChoices
 
   // 1. Explicit backend QuestionLabel / QuestionWithSource tooltip
   const explicitRaw = hub.promptTitle && hub.promptTitle !== '@none' ? hub.promptTitle : null

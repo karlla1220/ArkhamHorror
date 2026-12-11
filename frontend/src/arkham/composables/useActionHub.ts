@@ -110,11 +110,8 @@ export function createActionHub(
     activePickerEntityId.value = null
   }
 
-  const choicesForCategory = (category: ActionCategory): InterpretedChoice[] => {
-    const dock = hub.value.actionDock
-    if (category === 'endTurn') return dock.endTurn ? [dock.endTurn] : []
-    return dock[category]
-  }
+  const choicesForCategory = (category: ActionCategory): InterpretedChoice[] =>
+    hub.value.allChoices.filter((c) => c.kind === 'action' && c.actionCategory === category)
 
   const choicesForEnemy = (enemyId: string): InterpretedChoice[] => {
     return hub.value.allChoices.filter((choice) => enemyOfChoice(choice) === enemyId)

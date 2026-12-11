@@ -12,7 +12,7 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import type { InterpretedChoice, SeatQuestionSummary } from '@/arkham/interpreter'
+import { reactionStackOf, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -48,7 +48,7 @@ const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.surface
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
 
-const stack = computed(() => hub.value.reactionStack)
+const stack = computed(() => reactionStackOf(hub.value))
 
 const triggerGroups = computed(() => {
   const groups: Array<{

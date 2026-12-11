@@ -31,6 +31,7 @@ import type {
   IndexedChoice,
   InterpretedChoice,
   QuestionEnvelope,
+  ReactionStackBuckets,
   SeatQuestionSummary,
   Surface,
   TriggerKind,
@@ -916,53 +917,25 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
     promptTitle: envelope?.labels[0] ?? envelope?.tooltips[0] ?? null,
     promptSourceRef,
     allChoices,
-    ...legacyLists(allChoices),
     damageAssignment,
     conservation: buildConservationReport(envelope?.indexedChoices ?? [], allChoices),
   }
 }
 
-/* shortcut: the pre-split lists, rebuilt from `kind` until every component filters
- * `allChoices` itself; delete once nothing reads them. */
-function legacyLists(allChoices: InterpretedChoice[]) {
-  const of = (...kinds: ChoiceKind[]) => choicesOf({ allChoices }, ...kinds)
-  const actions = of('action')
-  const byCategory = (category: ActionCategory) => actions.filter((c) => c.actionCategory === category)
-  const triggers = of('trigger')
-  const byTrigger = (kind: TriggerKind | null) => triggers.filter((c) => c.triggerKind === kind)
-  const [skipChoice = null, ...otherSkips] = of('skip')
+/* The reaction dock's groups, shared by the dock and the skill test screen. Only one skip
+ * button: a second skip (Done beside Skip Triggers) is still a choice, listed with the rest. */
+export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }): ReactionStackBuckets {
+  const triggers = choicesOf(hub, 'trigger')
+  const byTrigger = (kind: TriggerKind) => triggers.filter((c) => c.triggerKind === kind)
+  const [skipChoice = null, ...otherSkips] = choicesOf(hub, 'skip')
   return {
-    actionDock: {
-      investigate: byCategory('investigate'),
-      move: byCategory('move'),
-      fight: byCategory('fight'),
-      evade: byCategory('evade'),
-      engage: byCategory('engage'),
-      parley: byCategory('parley'),
-      explore: byCategory('explore'),
-      resign: byCategory('resign'),
-      draw: byCategory('draw'),
-      resource: byCategory('resource'),
-      playCard: byCategory('playCard'),
-      cardAbility: byCategory('cardAbility'),
-      endTurn: byCategory('endTurn')[0] ?? null,
-    },
-    reactionStack: {
-      forced: byTrigger('forced'),
-      reactions: byTrigger('reaction'),
-      fasts: byTrigger('fast'),
-      objectives: byTrigger('objective'),
-      other: [...triggers.filter((c) => c.triggerKind === 'other' || c.triggerKind === null), ...otherSkips],
-      skipChoice,
-      windowTags: [...new Set(triggers.flatMap((c) => c.windowTags))],
-    },
-    skillTestCommitChoices: of('commit'),
-    skillTestUncommitChoices: of('uncommit'),
-    targetChoices: of('target'),
-    focusChoices: of('option', 'testControl'),
-    fallbackChoices: of('fallback'),
-    skillTestControls: of('testControl'),
-    soakChoices: of('soak'),
+    forced: byTrigger('forced'),
+    reactions: byTrigger('reaction'),
+    fasts: byTrigger('fast'),
+    objectives: byTrigger('objective'),
+    other: [...triggers.filter((c) => c.triggerKind === 'other' || c.triggerKind === null), ...otherSkips],
+    skipChoice,
+    windowTags: [...new Set(triggers.flatMap((c) => c.windowTags))],
   }
 }
 
@@ -1009,7 +982,8 @@ export function isGenericChoiceModalQuestion(
   const hub = existingHub ?? interpretGameChoices(game, playerId)
   if (hub.surface !== 'genericChoice') return false
   if (!hub.envelope) return false
-  if (hub.focusChoices.length === 0 && hub.fallbackChoices.length === 0) return false
+  const options = choicesOf(hub, 'option')
+  if (options.length === 0 && choicesOf(hub, 'fallback').length === 0) return false
 
   // Skill test, damage, dedicated screens, pickers and reads have their own surfaces;
   // what is left here defers to the specialized legacy modals.
@@ -1023,7 +997,7 @@ export function isGenericChoiceModalQuestion(
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
 
   let cardLabelCount = 0
-  for (const item of hub.focusChoices) {
+  for (const item of options) {
     const msg = item.message
     if (msg.tag === MessageType.TOKEN_GROUP_CHOICE || msg.tag === MessageType.CARD_PILE) {
       return false
@@ -1066,9 +1040,9 @@ export function isTargetPromptHandledByHud(
   if (hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId)) return false
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
-  const hasDone = hub.focusChoices.some((c) => c.isSkipOrDone)
+  const hasDone = hub.allChoices.some((c) => c.kind === 'option' && c.isSkipOrDone)
   if (isTriggeredActionPrompt(hub)) {
-    return hasDone || hub.targetChoices.length > 0 || hub.fallbackChoices.length > 0 || choicesOf(hub, 'action').length > 0
+    return hasDone || choicesOf(hub, 'target', 'fallback', 'action').length > 0
   }
-  return hub.surface === 'targetPrompt' && (hub.targetChoices.length > 0 || hasDone)
+  return hub.surface === 'targetPrompt' && (hasDone || choicesOf(hub, 'target').length > 0)
 }

@@ -145,22 +145,6 @@ export interface InterpretedChoice {
   fallbackReason: string | null
 }
 
-export interface ActionDockBuckets {
-  investigate: InterpretedChoice[]
-  move: InterpretedChoice[]
-  fight: InterpretedChoice[]
-  evade: InterpretedChoice[]
-  engage: InterpretedChoice[]
-  parley: InterpretedChoice[]
-  explore: InterpretedChoice[]
-  resign: InterpretedChoice[]
-  draw: InterpretedChoice[]
-  resource: InterpretedChoice[]
-  playCard: InterpretedChoice[]
-  cardAbility: InterpretedChoice[]
-  endTurn: InterpretedChoice | null
-}
-
 export interface ReactionStackBuckets {
   forced: InterpretedChoice[]
   reactions: InterpretedChoice[]
@@ -219,20 +203,8 @@ export interface ActionHubViewModel {
   promptSourceRef: EntityRef | null
   /** All interpreted choices in original backend index order (0..N-1). */
   allChoices: InterpretedChoice[]
-  actionDock: ActionDockBuckets
-  reactionStack: ReactionStackBuckets
-  /** Strictly skill-test card commit/uncommit choices (never mixed with Fast plays). */
-  skillTestCommitChoices: InterpretedChoice[]
-  /** Taking back a card already committed (SkillTestUncommitCard). */
-  skillTestUncommitChoices: InterpretedChoice[]
-  targetChoices: InterpretedChoice[]
-  focusChoices: InterpretedChoice[]
-  fallbackChoices: InterpretedChoice[]
   /** Damage and horror left to assign; set exactly when `surface` is 'damageAssignment'. */
   damageAssignment: DamageAssignmentSummary | null
-  /** Skill test primary controls (StartSkillTestButton / SkillTestApplyResultsButton). */
-  skillTestControls: InterpretedChoice[]
-  soakChoices: InterpretedChoice[]
   /** The agenda or act on the spotlight for this seat; set exactly when `surface` is 'agendaAct'. */
   agendaAct: AgendaActSpotlight | null
   /** All seats currently holding a question in game.question (for multi-hand / co-op awareness). */
