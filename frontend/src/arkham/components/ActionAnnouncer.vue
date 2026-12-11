@@ -235,8 +235,9 @@ async function pump() {
       highlight.setPlaying(next.ids, next.effect, next.primary)
       await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
-      highlight.clearPlaying()
+      // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
+      highlight.clearPlaying()
     }
   } finally {
     highlight.clearPlaying()
