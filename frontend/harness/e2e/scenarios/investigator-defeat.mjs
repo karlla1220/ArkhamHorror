@@ -54,7 +54,7 @@ export const steps = [
           const r = await c.page(n).locator('.turn-indicator__row .turn-indicator__title').allInnerTexts()
           return r.length > 0 ? r : 'no rows'
         })
-        if (rows.join() !== '데이지 워커,웬디 애덤스') c.flag(`${n}'s turn indicator mirrors Daisy's lead choice as ${JSON.stringify(rows)}, not the investigators' names (her own modal names them; PortraitLabel rows in seatMirrorRows)`)
+        if (rows.join() !== '데이지 워커,웬디 애덤스') throw new Error(`${n}'s turn indicator mirrors Daisy's lead choice as ${JSON.stringify(rows)}, not the investigators' names her own modal shows`)
       }
       const view = await c.settled('roland')
       if (view.surfaces.length || view.offered.length) throw new Error(`Roland's window offers ${JSON.stringify([view.surfaces, view.offered])} after his defeat`)
