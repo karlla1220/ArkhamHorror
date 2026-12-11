@@ -1,44 +1,46 @@
-/* The dust tufts a skill-test beam is made of: eight small sprites per palette, each a
- * cluster of dots, four-point sparkles, short streaks along the flow and a plain or
- * S-shaped filament over a faint haze, in three tones plus a bright core. Drawn once per
- * page on a canvas from a fixed seed, so every seat draws the same eight; a beam sets
- * ~20 of them along its path and a ring of 9–11 around the number (skillTestBeam.ts).
- *
- * Gold (a + or 0): warm ivory through sun gold to amber, a hue that moves and not only
- * a lightness, so it reads as holy light rather than yellow. Red (a −): three reds far
- * enough apart to read as three. */
+#!/usr/bin/env node
+// Bakes the dust tufts a skill-test beam is made of (skillTestBeam.ts): eight small
+// sprites per palette, each a cluster of dots, four-point sparkles, short streaks along
+// the flow and a plain or S-shaped filament over a faint haze, in three tones plus a
+// bright core. Drawn from a fixed seed and committed under src/assets, so the app ships
+// the same sixteen images instead of drawing them in the page.
+//
+//   node scripts/bake-beam-tufts.mjs
+//
+// Gold (a + or 0): warm ivory through sun gold to amber, a hue that moves and not only
+// a lightness, so it reads as holy light rather than yellow. Red (a −): three reds far
+// enough apart to read as three. Writes one sheet, src/assets/beam-tufts.png: a row per
+// palette (gold, then red), a 96×48 cell per sprite.
+import { chromium } from 'playwright'
+import { writeFile } from 'node:fs/promises'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-export type TuftPalette = 'gold' | 'red'
-export const TUFTS_PER_PALETTE = 8
+const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/assets/beam-tufts.png')
+const PER_PALETTE = 8
 
-type Pal = { tones: [string, number][]; core: string; haze: string; glow: string }
-const PAL: Record<TuftPalette, Pal> = {
-  gold: { tones: [['#fff3d1', 0.3], ['#f5c542', 0.42], ['#e08a2c', 0.28]], core: '#ffffff', haze: '255,226,150', glow: '#f7d26a' },
-  red: { tones: [['#f0644c', 0.3], ['#b3302f', 0.4], ['#4e080d', 0.3]], core: '#ffc2b5', haze: '179,48,47', glow: '#b3302f' },
-}
-
-let sprites: Record<TuftPalette, string[]> | null = null
-
-/** The sprites as data URLs, drawn on first use; empty lists where there is no canvas. */
-export function tuftSprites(): Record<TuftPalette, string[]> {
-  if (sprites) return sprites
-  if (typeof document === 'undefined') return { gold: [], red: [] }
+const browser = await chromium.launch()
+const page = await browser.newPage()
+const sheet = await page.evaluate((per) => {
+  const PAL = {
+    gold: { tones: [['#fff3d1', 0.3], ['#f5c542', 0.42], ['#e08a2c', 0.28]], core: '#ffffff', haze: '255,226,150', glow: '#f7d26a' },
+    red: { tones: [['#f0644c', 0.3], ['#b3302f', 0.4], ['#4e080d', 0.3]], core: '#ffc2b5', haze: '179,48,47', glow: '#b3302f' },
+  }
   let seed = 7
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5
-  const tone = (pal: Pal) => {
+  const tone = (pal) => {
     let x = rnd()
     for (const [c, w] of pal.tones) if ((x -= w) <= 0) return c
     return pal.tones[1][0]
   }
-  const draw = (k: number, pal: Pal): string => {
+  const draw = (k, pal) => {
     const W = 96
     const H = 48
     const c = document.createElement('canvas')
     c.width = W
     c.height = H
     const g = c.getContext('2d')
-    if (!g) return ''
     g.globalCompositeOperation = 'lighter'
     const long = k % 4 === 1 || k % 4 === 3
     const sx = long ? 0.38 : 0.24
@@ -118,11 +120,17 @@ export function tuftSprites(): Record<TuftPalette, string[]> {
       else g.bezierCurveTo(W * 0.4, y0 - 12 - rnd() * 10, W * 0.6, y1 + 12 + rnd() * 10, x1, y1)
       g.stroke()
     }
-    return c.toDataURL()
+    return c
   }
-  sprites = {
-    gold: Array.from({ length: TUFTS_PER_PALETTE }, (_, k) => draw(k, PAL.gold)),
-    red: Array.from({ length: TUFTS_PER_PALETTE }, (_, k) => draw(k, PAL.red)),
-  }
-  return sprites
-}
+  // Drawn in this order (all gold, then all red): the seed runs through them in turn.
+  const rows = [PAL.gold, PAL.red].map((pal) => Array.from({ length: per }, (_, k) => draw(k, pal)))
+  const sheet = document.createElement('canvas')
+  sheet.width = 96 * per
+  sheet.height = 48 * rows.length
+  const g = sheet.getContext('2d')
+  rows.forEach((row, r) => row.forEach((c, k) => g.drawImage(c, k * 96, r * 48)))
+  return sheet.toDataURL()
+}, PER_PALETTE)
+await writeFile(out, Buffer.from(sheet.split(',')[1], 'base64'))
+await browser.close()
+console.log(`baked ${PER_PALETTE * 2} tufts into ${out}`)
