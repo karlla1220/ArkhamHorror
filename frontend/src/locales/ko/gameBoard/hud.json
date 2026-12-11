@@ -378,7 +378,9 @@
       "triggersHauntedAbility": "출몰 효과",
       "damage": "피해·공포",
       "drawsCard": "카드 뽑기",
-      "drawsTreachery": "음모 카드"
+      "drawsTreachery": "음모 카드",
+      "defeated": "쓰러짐",
+      "defeatedBy": "쓰러짐"
     },
     "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
     "waiting": "대기 {count}"

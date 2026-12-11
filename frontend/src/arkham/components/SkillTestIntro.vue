@@ -3,6 +3,7 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } fro
 import { useI18n } from 'vue-i18n'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
+import { entityRects } from '@/arkham/boardAnchor'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { skillTestCause, type SkillTestCause } from '@/arkham/skillTestCause'
 import type { Game } from '@/arkham/types/Game'
@@ -32,23 +33,8 @@ const shown = ref<{ cause: SkillTestCause; line: string; chip: string } | null>(
 const causeArt = ref<HTMLElement | null>(null)
 let run = 0
 
-// Where the cause sits on screen: its HUD tile, the hand (a card's entity takes its card's
-// id), then the board.
-function causeRect(entityId: string | null): DOMRect | null {
-  if (!entityId) return null
-  const id = CSS.escape(entityId)
-  const el = [
-    ...document.querySelectorAll(`.hud-tile[data-entity-id="${id}"]`),
-    ...document.querySelectorAll(`.card-container[data-index="${id}"]`),
-    ...document.querySelectorAll(`[data-enemy-id="${id}"], [data-engaged-enemy-id="${id}"]`),
-    ...document.querySelectorAll(`img.card--locations[data-id="${id}"]`),
-    ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
-  ].find((e) => {
-    const r = e.getBoundingClientRect()
-    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
-  })
-  return el ? (el.querySelector('img') ?? el).getBoundingClientRect() : null
-}
+// Where the cause sits on screen, first place found (see entityRects).
+const causeRect = (entityId: string | null): DOMRect | null => entityRects(entityId)[0] ?? null
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 

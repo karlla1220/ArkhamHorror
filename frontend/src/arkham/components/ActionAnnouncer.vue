@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -10,6 +10,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
+import { entityRects } from '@/arkham/boardAnchor'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -57,7 +58,15 @@ interface Announcement {
   verb: string
   sentence: string
   image: string | null
+  /* Where the row's cards were drawn when it arrived, measured before its update reached
+   * the board: a defeated enemy is gone from the state by the time the row plays. */
+  anchors: Anchor[]
+  // A defeat is told big in the middle, whatever else is on the board.
+  defeat: boolean
 }
+interface Anchor { left: number; top: number; width: number; height: number }
+
+const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
 
 const current = ref<Announcement | null>(null)
 const visible = ref(false)
@@ -113,8 +122,28 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
       ? t('hud.announce.drewCards', { count: 1 }, 1)
       : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
     image: art && !draw ? cardImage(art) : null,
+    // What the row is about before who did it: the card sits under the first place.
+    anchors: Object.entries(vars)
+      .sort(([a], [b]) => Number(a === 'investigator') - Number(b === 'investigator'))
+      .flatMap(([, part]) =>
+      entityRects(logRef(part)?.entityId).map(({ left, top, width, height }) => ({ left, top, width, height })),
+    ),
+    defeat: DEFEAT_KEYS.has(key),
   }
 }
+
+/* shortcut: the card sits under the first place its row names and the places get a
+ * plain ring; the real effects (a token flying, the defeated card cut down) come later. */
+const placed = computed(() => {
+  const a = current.value
+  return a && !a.marker && !a.defeat && a.anchors.length > 0 ? a.anchors[0] : null
+})
+const placedStyle = computed(() => {
+  const r = placed.value
+  if (!r) return undefined
+  const top = Math.min(r.top + r.height + 8, window.innerHeight - 140)
+  return { left: `${r.left + r.width / 2}px`, top: `${top}px` }
+})
 
 async function pump() {
   if (pumping) return
@@ -196,15 +225,32 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
+    <template v-if="current && visible">
+      <div
+        v-for="(r, i) in current.anchors"
+        :key="`${current.seq}-${i}`"
+        class="action-announcer__place"
+        :style="{ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
+      />
+    </template>
     <transition name="announce">
       <div
         v-if="current && visible"
         class="action-announcer"
-        :class="{ 'action-announcer--fast': fast, 'action-announcer--marker': current.marker }"
+        :class="{
+          'action-announcer--fast': fast,
+          'action-announcer--marker': current.marker,
+          'action-announcer--placed': placed,
+          'action-announcer--defeat': current.defeat,
+        }"
+        :style="placedStyle"
         role="status"
         aria-live="polite"
       >
-        <img v-if="current.image" :src="current.image" alt="" class="action-announcer__art" />
+        <div v-if="current.image" class="action-announcer__art-wrap">
+          <img :src="current.image" alt="" class="action-announcer__art" />
+          <span v-if="current.defeat" class="action-announcer__stamp">{{ current.verb || current.sentence }}</span>
+        </div>
         <div class="action-announcer__text">
           <div v-if="current.actor" class="action-announcer__who">
             <img v-if="current.portrait" :src="current.portrait" alt="" class="action-announcer__portrait" />
@@ -290,6 +336,59 @@ onBeforeUnmount(() => {
   background: var(--gothic-gold-bright);
 }
 
+/* Under the place its row names, smaller, so the place itself stays in view. */
+.action-announcer--placed {
+  transform: translate(-50%, 0);
+  min-width: 0;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+}
+
+.action-announcer--placed .action-announcer__art {
+  width: 48px;
+  height: 67px;
+}
+
+.action-announcer--placed .action-announcer__verb {
+  font-size: 1.15rem;
+}
+
+.action-announcer__place {
+  position: fixed;
+  z-index: 1099;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--usable), 0 0 18px var(--usable);
+  pointer-events: none;
+}
+
+.action-announcer__art-wrap {
+  position: relative;
+  flex: none;
+}
+
+/* A defeat: the card big in the middle, stamped. */
+.action-announcer--defeat .action-announcer__art {
+  width: 190px;
+  height: 266px;
+  filter: grayscale(0.6);
+}
+
+.action-announcer__stamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  padding: 4px 14px;
+  border: 3px solid var(--threat);
+  border-radius: 4px;
+  background: rgba(30, 0, 0, 0.55);
+  color: var(--threat);
+  font-family: var(--gothic-serif);
+  font-size: 1.6rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
 /* The game moving on (a round, a phase, a turn): the line itself is the headline. */
 .action-announcer--marker {
   justify-content: center;
@@ -321,5 +420,10 @@ onBeforeUnmount(() => {
 .announce-leave-to {
   opacity: 0;
   transform: translate(-50%, calc(-50% + 10px)) scale(0.97);
+}
+
+.action-announcer--placed.announce-enter-from,
+.action-announcer--placed.announce-leave-to {
+  transform: translate(-50%, 10px) scale(0.97);
 }
 </style>
