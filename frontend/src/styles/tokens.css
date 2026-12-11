@@ -167,6 +167,10 @@
      locations, ...). Kept as one knob so it's easy to tune. */
   --card-token-width: 25px;
 
+  /* An enemy's small scene card on the board and in an engagement: wide (the baked card is 800x656),
+     at the width its attack numbers still read. */
+  --scene-enemy-width: 96px;
+
   --teal: #66C8D6;
 
   /* Arkham Digital Edition Gothic HUD & Focus Modal tokens */
