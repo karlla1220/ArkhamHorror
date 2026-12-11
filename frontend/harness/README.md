@@ -207,7 +207,7 @@ by `all` (for probes while writing one).
   component's render/patch count and time per seat and what triggered each
   re-render. By hand: `localStorage.vuePerf = '1'`, reload, then Chrome's
   Performance panel shows Vue's Timings track.
-- `PERF_TRACE=<file>` records a Chrome timeline trace of the first seat's window
+- `PERF_TRACE=<file>` (add `PERF_INVALIDATION=1` for which node and change caused each style recalc) records a Chrome timeline trace of the first seat's window
   over the whole run (open it in DevTools' Performance panel).
 
 **What every step checks:** at most one focus screen per window and no console
