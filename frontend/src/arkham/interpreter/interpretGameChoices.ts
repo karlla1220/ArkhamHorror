@@ -155,21 +155,28 @@ export const SKILL_TEST_WINDOWS: ReadonlySet<string> = new Set([
   'FastPlayerWindow',
 ])
 
+/* A skill test applying its results (ST.7) and ending: the engine is still running the
+ * test, but its view is settled -- nothing on the test screen is left to decide. What it
+ * sets off -- the order its results resolve in, an act's objective, damage to assign,
+ * "after the test" effects -- is asked where it would be outside a test, and the test
+ * screen steps aside. Read off the engine's own step. */
+export function skillTestResolving(game: Game): boolean {
+  const step = game.skillTest?.step
+  return step === 'ApplySkillTestResultsStep' || step === 'SkillTestEndsStep'
+}
+
 /* Whether a question asked while a skill test is open is the test's own: its controls
  * (draw, apply), a commit, or an ability at one of SKILL_TEST_WINDOWS. Anything else --
  * an act's choice, a card's labels, a target, a reaction to something else -- is not,
- * and is shown as it would be outside a test. Read off the question alone. */
+ * and is shown as it would be outside a test. Read off the question and the open test (`game.skillTest`), both state. */
 export function questionConcernsSkillTest(game: Game, envelope: QuestionEnvelope | null): boolean {
-  if (!game.skillTest || !envelope) return false
-  // Ordering what a result sets off is the test's own last step.
-  if (envelope.labels.includes('$label.chooseAfterSkillTestEffect')) return true
+  if (!game.skillTest || !envelope || skillTestResolving(game)) return false
   // An ability names the timing point it was offered at; older fixtures spell it `tag`.
   const windowsOf = (m: { windows?: unknown[] }) =>
     (m.windows ?? []).map((w) => (w as { windowType?: { tag?: string }; tag?: string })?.windowType?.tag ?? (w as { tag?: string })?.tag)
   let triggeredElsewhere = false
   const about = envelope.indexedChoices.some(({ message }) => {
     const tags = resolvedTags(message as { messages?: unknown[] })
-    if (tags.includes('SkillTestResultOptions')) return true
     switch (message.tag) {
       case MessageType.START_SKILL_TEST_BUTTON:
       case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
@@ -188,8 +195,10 @@ export function questionConcernsSkillTest(game: Game, envelope: QuestionEnvelope
     }
   })
   if (about) return true
-  // A player window during a test is the test's fast window (a fast card played into it,
-  // skip) -- unless an ability in it answers some other event, as an act's objective does.
+  // The backend opens the test's fast window as a plain FastPlayerWindow (SkillTest/Runner.hs),
+  // naming no test, so whose window it is comes from game state: a window asked while
+  // `game.skillTest` is open is the test's (checked above). An ability in it that answers
+  // another event names that event's window instead (an act's objective), and is not the test's.
   return envelope.isWindow && !triggeredElsewhere
 }
 
@@ -241,6 +250,8 @@ function classifyAbilityLabel(
     isBasic: Boolean(ability.basic),
     isSkipOrDone: false,
     finishesMulligan: false,
+    tokenType: null,
+    auxiliary: false,
     isFallback: false,
     fallbackReason: null,
   }
@@ -383,6 +394,8 @@ function classifySingleChoice(
     isBasic: false,
     isSkipOrDone: false,
     finishesMulligan: false,
+    tokenType: null,
+    auxiliary: false,
     isFallback: false,
     fallbackReason: null,
     ...overrides,
@@ -407,14 +420,14 @@ function classifySingleChoice(
 
     case MessageType.START_SKILL_TEST_BUTTON:
       return makeBase({
-        kind: 'testControl',
+        kind: 'startTest',
         sourceRef: resolveEntityByTagAndId(game, 'InvestigatorSource', message.investigatorId),
         labelHint: 'Start Skill Test',
       })
 
     case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
       return makeBase({
-        kind: 'testControl',
+        kind: 'applyResults',
         labelHint: 'Apply Skill Test Results',
       })
 
@@ -448,37 +461,39 @@ function classifySingleChoice(
 
     case MessageType.COMPONENT_LABEL:
     case MessageType.AUXILIARY_COMPONENT_LABEL: {
-      const targetRef = resolveComponentEntity(game, message.component)
+      const component = message.component
+      const targetRef = resolveComponentEntity(game, component)
       const highlightIds = collectHighlightIds(targetRef)
+      const tokenType = component.tag === 'InvestigatorDeckComponent' ? null : component.tokenType
+      const auxiliary = message.tag === MessageType.AUXILIARY_COMPONENT_LABEL
 
-      if (isDamageOrHorrorComponent(message.component)) {
+      if (isDamageOrHorrorComponent(component)) {
         return makeBase({
           kind: 'soak',
           targetRef,
           highlightIds,
-          labelHint:
-            message.component.tag === 'InvestigatorComponent' ||
-            message.component.tag === 'AssetComponent'
-              ? message.component.tokenType
-              : null,
+          tokenType,
+          auxiliary,
+          labelHint: tokenType,
         })
       }
 
-      if (message.component.tag === 'InvestigatorDeckComponent') {
+      if (component.tag === 'InvestigatorDeckComponent') {
         return makeBase({
           kind: 'action',
           actionCategory: 'draw',
           actions: ['Draw'],
           targetRef,
           highlightIds,
+          auxiliary,
           isBasic: true,
           labelHint: 'Draw',
         })
       }
 
       if (
-        message.component.tag === 'InvestigatorComponent' &&
-        message.component.tokenType === 'ResourceToken' &&
+        component.tag === 'InvestigatorComponent' &&
+        tokenType === 'ResourceToken' &&
         envelope.isPlayerWindow
       ) {
         return makeBase({
@@ -487,6 +502,8 @@ function classifySingleChoice(
           actions: ['Resource'],
           targetRef,
           highlightIds,
+          tokenType,
+          auxiliary,
           isBasic: true,
           labelHint: 'Take Resource',
         })
@@ -498,7 +515,9 @@ function classifySingleChoice(
         actionCategory: envelope.isPlayerWindow ? 'cardAbility' : null,
         targetRef,
         highlightIds,
-        labelHint: message.component.tokenType,
+        tokenType,
+        auxiliary,
+        labelHint: tokenType,
       })
     }
 
@@ -760,8 +779,8 @@ export function choicesOf(hub: { allChoices: InterpretedChoice[] }, ...kinds: Ch
  * target pick and a menu all as ChooseOne, so the kinds it holds (each read off a message
  * tag) tell them apart. */
 function decideSurface(game: Game, envelope: QuestionEnvelope | null, choices: InterpretedChoice[]): Surface {
-  // A seat with nothing to answer watches an open test.
-  const watching: Surface = game.skillTest ? 'skillTest' : 'idle'
+  // A seat with nothing to answer watches an open test, until it applies its results.
+  const watching: Surface = game.skillTest && !skillTestResolving(game) ? 'skillTest' : 'idle'
   if (!envelope) return watching
   const has = (kind: ChoiceKind) => choices.some((c) => c.kind === kind)
   // Damage before anything else: never a stacked modal over the assignment.

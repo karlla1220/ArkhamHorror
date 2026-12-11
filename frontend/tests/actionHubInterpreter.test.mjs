@@ -120,7 +120,6 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
   const {
     buildScenarioSymbolTokenReference,
     findAgendaActAdvance,
-    findSkillTestResultOrder,
     interpretGameChoices,
     choicesOf,
     reactionStackOf,
@@ -132,7 +131,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
-  const { resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
+  const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
     await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
 
   await t.test('classifies a full action window without losing a single choice', () => {
@@ -249,6 +248,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     assert.deepEqual(dock(vm, 'draw').map((c) => c.index), [0])
     assert.deepEqual(dock(vm, 'resource').map((c) => c.index), [1])
+    // The HUD's resource chip finds this by its token type.
+    assert.equal(vm.allChoices[1].tokenType, 'ResourceToken')
+    assert.equal(vm.allChoices[0].tokenType, null)
     assert.deepEqual(dock(vm, 'move').map((c) => c.index), [2])
     assert.deepEqual(dock(vm, 'investigate').map((c) => c.index), [3])
     assert.deepEqual(dock(vm, 'fight').map((c) => c.index), [4, 5])
@@ -365,6 +367,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
                 { tag: 'ComponentLabel', component: { tag: 'AssetComponent', assetId: 'asset-bat', tokenType: 'DamageToken' } },
                 { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
                 { tag: 'Done', label: 'Confirm' },
+                { tag: 'AuxiliaryComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
               ],
             },
           },
@@ -382,8 +385,19 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(interpretGameChoices(unsourced, PLAYER_1).promptSourceRef?.id, 'enemy-unengaged')
     assert.equal(vm.damageAssignment?.damage, 2)
     assert.equal(vm.damageAssignment?.horror, 1)
-    assert.deepEqual(choicesOf(vm, 'soak').map((c) => c.index), [0, 1, 2])
+    assert.deepEqual(choicesOf(vm, 'soak').map((c) => c.index), [0, 1, 2, 4])
     assert.equal(vm.allChoices[3].isSkipOrDone, true)
+    // Each soak choice names its recipient and token; the auxiliary label is told apart.
+    assert.deepEqual(
+      choicesOf(vm, 'soak').map((c) => [c.targetRef?.kind, c.targetRef?.id, c.tokenType, c.auxiliary]),
+      [
+        ['investigator', 'inv-1', 'DamageToken', false],
+        ['asset', 'asset-bat', 'DamageToken', false],
+        ['investigator', 'inv-1', 'HorrorToken', false],
+        ['investigator', 'inv-1', 'HorrorToken', true],
+      ],
+    )
+    assert.equal(vm.allChoices[3].tokenType, null)
   })
 
   await t.test('an attacking enemy is the same for every seat: enemyAttackTargets, then any seat\'s damage assignment', () => {
@@ -455,7 +469,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     const vm = interpretGameChoices(game, PLAYER_1)
     assert.equal(vm.surface, 'skillTest')
     assert.equal(vm.conservation.conserved, true)
-    assert.deepEqual(choicesOf(vm, 'testControl').map((c) => c.index), [0])
+    assert.deepEqual(choicesOf(vm, 'startTest').map((c) => c.index), [0])
+    assert.equal(vm.allChoices[0].sourceRef?.id, 'inv-1')
+    assert.deepEqual(choicesOf(vm, 'applyResults'), [])
     assert.deepEqual(choicesOf(vm, 'commit').map((c) => c.index), [1])
     assert.equal(vm.allChoices[1].kind, 'commit')
     assert.deepEqual(reactionStackOf(vm).fasts.map((c) => c.index), [2])
@@ -1016,30 +1032,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(agendaAdv.stepLabel, '1b')
     assert.equal(agendaAdv.artId, '01105b')
 
-    // 5. findSkillTestResultOrder detects ST.7 simultaneous Fight damage + Overpower draw ordering
-    const stOrderDb = {
-      getDbCard(code) {
-        if (code === '01161') return { code: '01161', name: '게걸스러운 구울', real_name: 'Ravenous Ghoul' }
-        if (code === '01091') {
-          return {
-            code: '01091',
-            name: '제압',
-            real_name: 'Overpower',
-            text: '이 능력 테스트에 성공하면, 카드를 1장 뽑습니다.',
-          }
-        }
-        return undefined
-      },
-      dbCardsByRealName: new Map([
-        ['Ravenous Ghoul', { code: '01161', name: '게걸스러운 구울', real_name: 'Ravenous Ghoul' }],
-      ]),
-    }
-    const stOrderT = (key, params) => {
-      if (key === 'hud.skillTest.damageEnemyLabel') return `${params.name}에게 피해 적용`
-      if (key === 'hud.skillTest.resultOrderSub.drawCards') return `카드 ${params.count}장 뽑기`
-      if (key === 'name') return params?.name ?? key
-      return key
-    }
+    // 5. ST.7: ordering simultaneous results (Fight damage + Overpower draw) is not the test screen's
     const stOrderGame = makeBaseGame({
       enemies: {
         'enemy-ghoul': {
@@ -1090,19 +1083,15 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const stOrderHub = interpretGameChoices(stOrderGame, PLAYER_1)
-    // Runner.hs asks this header-less; the wrapped SkillTestResultOptions_ alone puts it on the test screen.
-    assert.equal(stOrderHub.surface, 'skillTest')
-    const stOrder = findSkillTestResultOrder(stOrderGame, PLAYER_1, stOrderHub, stOrderDb, stOrderT)
-    assert.ok(stOrder, 'findSkillTestResultOrder should detect ST.7 simultaneous result options')
-    assert.equal(stOrder.totalCount, 2)
-    assert.equal(stOrder.autoResolvesLast, true)
-    assert.equal(stOrder.items[0].title, '게걸스러운 구울에게 피해 적용')
-    assert.equal(stOrder.items[0].kind, 'fight')
-    assert.equal(stOrder.items[0].overlayImageId, '01161')
-    assert.equal(stOrder.items[1].title, '제압')
-    assert.equal(stOrder.items[1].subtitle, '카드 1장 뽑기')
-    assert.equal(stOrder.items[1].kind, 'card')
-    assert.equal(stOrder.items[1].overlayImageId, '01091')
+    // ST.7: the test is applying its results, so ordering them is no longer the test
+    // screen's question; it is asked as any other choice would be.
+    assert.notEqual(stOrderHub.surface, 'skillTest')
+    assert.equal(questionConcernsSkillTest(stOrderGame, unwrapQuestion(stOrderGame.question[PLAYER_1])), false)
+    // A seat with nothing to answer is not watching a test that is applying its results.
+    assert.equal(interpretGameChoices({ ...stOrderGame, question: {} }, PLAYER_1).surface, 'idle')
+    // Still being decided (ST.6): the same seat with nothing to answer watches the test.
+    const deciding = { ...stOrderGame, question: {}, skillTest: { ...stOrderGame.skillTest, step: 'DetermineSuccessOrFailureOfSkillTestStep' } }
+    assert.equal(interpretGameChoices(deciding, PLAYER_1).surface, 'skillTest')
   })
 
   await t.test('yields SkillTest focus when a mid-test reaction triggers a nested action (Ursula Downs Investigate) and classifies non-window hand plays as playCard', () => {
@@ -1199,6 +1188,22 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       { choices: choicesOf(vmAoo, 'target'), defaultStyle: 'target' },
     )
     assert.equal(aooHeader, 'hud.prompts.enemyAttackOrder')
+  })
+
+  await t.test('choiceForm gives every message tag the form the generic choice screen draws it in', async () => {
+    const { MessageType } = await server.ssrLoadModule('/src/arkham/types/Message.ts')
+    const own = {
+      Info: 'info', CardLabel: 'card', PortraitLabel: 'portrait', ChaosTokenLabel: 'chaosToken',
+      TarotLabel: 'tarot', ConnectionLabel: 'connection', Done: 'done', Label: 'label',
+      TooltipLabel: 'tooltip', CostLabel: 'cost', InvalidLabel: 'invalid', SkillLabel: 'skill',
+      SkillLabelWithLabel: 'skillWithLabel', AbilityLabel: 'ability',
+    }
+    for (const tag of Object.values(MessageType)) {
+      const shown = choiceForm({ tag })
+      assert.equal(shown.form, own[tag] ?? 'entity', tag)
+      // A form of its own hands the message back, typed to its variant.
+      if (own[tag]) assert.equal(shown.message.tag, tag)
+    }
   })
 
   await t.test('an EffectActionButton names its effect, so a component finds its button by the effect id', () => {

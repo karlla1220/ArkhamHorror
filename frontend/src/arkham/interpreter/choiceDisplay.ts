@@ -4,9 +4,26 @@ import { formatContent, replaceArkhamDbText, replaceIcons } from '@/arkham/helpe
 import { handleI18n } from '@/arkham/i18n'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
-import { MessageType } from '@/arkham/types/Message'
+import {
+  MessageType,
+  type AbilityLabel,
+  type CardLabel,
+  type ChaosTokenLabel,
+  type ConnectionLabel,
+  type CostLabel,
+  type Done,
+  type Info,
+  type InvalidLabel,
+  type Label,
+  type Message,
+  type PortraitLabel,
+  type SkillLabel,
+  type SkillLabelWithLabel,
+  type TarotLabel,
+  type TooltipLabel,
+} from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
-import { localizeEnemyActionLabel } from './skillTestResultOrder'
+import { localizeEnemyActionLabel } from './enemyActionLabel'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -312,4 +329,68 @@ const ACTION_CATEGORY_KEYS: Record<ActionCategory, string> = {
 
 export function actionCategoryLabel(category: ActionCategory, t: TranslateFn): string {
   return tryT(t, ACTION_CATEGORY_KEYS[category], category)
+}
+
+/** How the generic choice screen draws a choice, by its message: a grid of its own
+ *  (info, card, portrait, chaosToken, tarot, connection), the footer (done), a kind of
+ *  button in the option list, or the entity button (named and thumbnailed from its refs). */
+export type ChoiceForm =
+  | { form: 'info'; message: Info }
+  | { form: 'card'; message: CardLabel }
+  | { form: 'portrait'; message: PortraitLabel }
+  | { form: 'chaosToken'; message: ChaosTokenLabel }
+  | { form: 'tarot'; message: TarotLabel }
+  | { form: 'connection'; message: ConnectionLabel }
+  | { form: 'done'; message: Done }
+  | { form: 'label'; message: Label }
+  | { form: 'tooltip'; message: TooltipLabel }
+  | { form: 'cost'; message: CostLabel }
+  | { form: 'invalid'; message: InvalidLabel }
+  | { form: 'skill'; message: SkillLabel }
+  | { form: 'skillWithLabel'; message: SkillLabelWithLabel }
+  | { form: 'ability'; message: AbilityLabel }
+  | { form: 'entity' }
+
+/** Every Message tag's form, so a new variant fails typecheck instead of disappearing. */
+export function choiceForm(message: Message): ChoiceForm {
+  switch (message.tag) {
+    case MessageType.INFO: return { form: 'info', message }
+    case MessageType.CARD_LABEL: return { form: 'card', message }
+    case MessageType.PORTRAIT_LABEL: return { form: 'portrait', message }
+    case MessageType.CHAOS_TOKEN_LABEL: return { form: 'chaosToken', message }
+    case MessageType.TAROT_LABEL: return { form: 'tarot', message }
+    case MessageType.CONNECTION_LABEL: return { form: 'connection', message }
+    case MessageType.DONE: return { form: 'done', message }
+    case MessageType.LABEL: return { form: 'label', message }
+    case MessageType.TOOLTIP_LABEL: return { form: 'tooltip', message }
+    case MessageType.COST_LABEL: return { form: 'cost', message }
+    case MessageType.INVALID_LABEL: return { form: 'invalid', message }
+    case MessageType.SKILL_LABEL: return { form: 'skill', message }
+    case MessageType.SKILL_LABEL_WITH_LABEL: return { form: 'skillWithLabel', message }
+    case MessageType.ABILITY_LABEL: return { form: 'ability', message }
+    case MessageType.TARGET_LABEL:
+    case MessageType.KEY_LABEL:
+    case MessageType.GRID_LABEL:
+    case MessageType.COMPONENT_LABEL:
+    case MessageType.AUXILIARY_COMPONENT_LABEL:
+    case MessageType.FIGHT_LABEL:
+    case MessageType.FIGHT_LABEL_WITH_SKILL:
+    case MessageType.EVADE_LABEL:
+    case MessageType.EVADE_LABEL_WITH_SKILL:
+    case MessageType.ENGAGE_LABEL:
+    case MessageType.END_TURN_BUTTON:
+    case MessageType.START_SKILL_TEST_BUTTON:
+    case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
+    case MessageType.SKIP_TRIGGERS_BUTTON:
+    case MessageType.TOKEN_GROUP_CHOICE:
+    case MessageType.EFFECT_ACTION_BUTTON:
+    case MessageType.CARD_PILE:
+    case MessageType.SCENARIO_LABEL:
+      return { form: 'entity' }
+    default: {
+      const _exhaustive: never = message
+      void _exhaustive
+      return { form: 'entity' }
+    }
+  }
 }

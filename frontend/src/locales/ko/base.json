@@ -524,6 +524,7 @@
     "showCards": "카드 보기"
   },
   "gameUi": {
+    "upgrades": "업그레이드",
   "loadError": {
     "notSeated": "이 게임에 자리가 없습니다.",
     "failed": "게임을 불러오지 못했습니다. 새로고침해 보세요.",
