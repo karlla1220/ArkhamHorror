@@ -598,12 +598,12 @@ const revealedFaceSet = computed(() => {
   return set
 })
 
-// Always show scenario symbol token effects (before AND after drawing a token) so players
-// can factor Skull/Cultist/Tablet/ElderThing risks into commit decisions, while highlighting
-// whichever face(s) were actually revealed in this skill test.
+// The effects of the faces drawn in this test, and only those: the full list is the bag's
+// (the game bar's chaos bag and the scenario's symbol strip), not this screen's.
 const tokenEffects = computed(() => {
   const scenario = props.game.scenario
   const baseEntries = buildScenarioSymbolTokenReference(props.game, scenario, dbCards, t, te)
+    .filter((entry) => revealedFaceSet.value.has(entry.face))
   const byFace = new Map(
     baseEntries.map((entry) => [
       entry.face,
@@ -644,18 +644,6 @@ const tokenEffects = computed(() => {
 
   return Array.from(byFace.values()).filter((e) => e.html || e.cards.length > 0)
 })
-
-// Before the draw every effect shows: it informs what to commit. Once a token is drawn
-// only the drawn faces' effects stay open; the rest fold behind a chip beside the title.
-const effectsOpen = ref(false)
-const effectsFolded = computed(
-  () => revealedFaceSet.value.size > 0 && tokenEffects.value.some((e) => !e.revealed),
-)
-const shownTokenEffects = computed(() =>
-  effectsFolded.value && !effectsOpen.value
-    ? tokenEffects.value.filter((e) => e.revealed)
-    : tokenEffects.value,
-)
 
 // The chance this test succeeds, until a token is drawn. Opt-in per test, as in the game
 // bar's bag: seeing the odds should be a deliberate act.
@@ -835,8 +823,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <span>{{ seat.name }}</span>
         </button>
 
-        <!-- Beside the title: the odds, the symbol effects not drawn, the skip setting. The bag
-             itself is the game bar's. -->
+        <!-- Beside the title: the odds and the skip setting. The bag, with every symbol's
+             effect, is the game bar's. -->
         <button
           v-if="oddsPercent !== null"
           type="button"
@@ -845,16 +833,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           @click="showOdds = true"
         >
           {{ showOdds ? t('hud.skillTest.oddsChip', { percent: oddsPercent }) : t('gameBar.chaosBagStats.showOdds') }}
-        </button>
-        <button
-          v-if="effectsFolded || effectsOpen"
-          type="button"
-          class="st-tool-chip"
-          :class="{ 'st-tool-chip--open': effectsOpen }"
-          :aria-expanded="effectsOpen"
-          @click="effectsOpen = !effectsOpen"
-        >
-          {{ t('hud.skillTest.effectsChip') }}
         </button>
         <button
           v-if="skipTriggersEnabled"
@@ -970,6 +948,34 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               : t('hud.skillTest.failedBy', { margin: resultMargin })
           }}
         </span>
+      </div>
+
+      <!-- The effects of the symbol tokens drawn, under the verdict they explain. -->
+      <div v-if="tokenEffects.length > 0" class="st-token-effects">
+        <div
+          v-for="effect in tokenEffects"
+          :key="effect.face"
+          class="st-token-effect-row"
+          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
+        >
+          <div class="st-token-effect-row__head">
+            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
+          </div>
+          <div class="st-token-effect-row__body">
+            <div v-if="effect.html" v-html="effect.html" />
+            <div
+              v-for="(c, i) in effect.cards"
+              :key="i"
+              class="st-token-addon"
+              :class="{ 'st-token-addon--pending': !c.applied }"
+            >
+              <strong v-if="c.name">{{ c.name }}:</strong>
+              <span v-if="c.text" v-html="c.text" />
+              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- The bag: its contents, odds, and a RevealAndChoose tree; the tokens drawn are the row's above. -->
@@ -1088,16 +1094,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- The commit, one grid (commitSlots): committed cards checked, then the hand cards that can go in.
-           Each committed card is a .card-row-card: the duel fires a shot from each. -->
+      <!-- The commit, one row (commitSlots): committed cards raised and checked, then the hand
+           cards that can go in, lowered. Each committed card is a .card-row-card: the duel fires a
+           shot from each. -->
       <div v-if="commitSlots.length > 0" ref="committedBoxEl" class="st-committed-box">
-        <div class="st-section-caption">
-          {{
-            availableCommitChoices.length > 0 || uncommitChoices.length > 0
-              ? t('hud.skillTest.commitCaption', { count: committedCards.length })
-              : t('committedCards')
-          }}
-        </div>
         <div class="st-commit-hand-list">
           <div
             v-for="slot in commitSlots"
@@ -1119,34 +1119,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               @click="slot.item && choose(slot.item.index)"
             />
             <img v-if="slot.portrait" :src="slot.portrait" alt="" class="st-commit-slot__by" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Symbol effects: all of them before the draw (they inform the commits), the drawn ones after (the rest behind the chip). -->
-      <div v-if="shownTokenEffects.length > 0" class="st-token-effects">
-        <div
-          v-for="effect in shownTokenEffects"
-          :key="effect.face"
-          class="st-token-effect-row"
-          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
-        >
-          <div class="st-token-effect-row__head">
-            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
-            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
-          </div>
-          <div class="st-token-effect-row__body">
-            <div v-if="effect.html" v-html="effect.html" />
-            <div
-              v-for="(c, i) in effect.cards"
-              :key="i"
-              class="st-token-addon"
-              :class="{ 'st-token-addon--pending': !c.applied }"
-            >
-              <strong v-if="c.name">{{ c.name }}:</strong>
-              <span v-if="c.text" v-html="c.text" />
-              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
-            </div>
+            <!-- What a click does, on hover: + puts it in, − takes it back. -->
+            <span v-if="slot.item" class="st-commit-slot__mark" aria-hidden="true">{{ slot.committed ? '−' : '+' }}</span>
           </div>
         </div>
       </div>
@@ -1758,26 +1732,49 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   text-shadow: none;
 }
 
-.st-section-caption {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: color-mix(in srgb, var(--gothic-gold-bright) 75%, transparent);
-  margin-bottom: 6px;
-  text-align: center;
-}
-
+/* One row whatever the count: the cards shrink to fit rather than wrap. */
 .st-commit-hand-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 92px);
+  display: flex;
   justify-content: center;
-  gap: 8px;
+  align-items: flex-end;
+  gap: 6px;
+  padding-top: 14px; /* room for the raised committed cards */
 }
 
-/* Committed: checked in the usable colour. One this seat cannot take back (another seat's,
-   or the window is over) does not lift on hover; one it can turns to the threat colour. */
+/* Committed: raised, lit and checked. In the hand: lowered and dimmed until hovered.
+   A dashed rule parts the two. */
 .st-commit-slot {
   position: relative;
+  flex: 0 1 92px;
+  min-width: 0;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.st-commit-slot.card-row-card {
+  transform: translateY(-12px);
+  filter: drop-shadow(0 8px 14px color-mix(in oklch, var(--usable) 38%, transparent));
+}
+
+.st-commit-slot:not(.card-row-card) {
+  filter: brightness(0.6) saturate(0.7);
+}
+
+.st-commit-slot:not(.card-row-card):hover {
+  filter: none;
+  transform: translateY(-6px);
+}
+
+.st-commit-slot.card-row-card + .st-commit-slot:not(.card-row-card) {
+  margin-left: 14px;
+}
+
+.st-commit-slot.card-row-card + .st-commit-slot:not(.card-row-card)::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 6%;
+  bottom: 6%;
+  border-left: 1px dashed color-mix(in srgb, var(--gothic-gold-bright) 45%, transparent);
 }
 
 .st-commit-slot__by {
@@ -1799,15 +1796,42 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-commit-slot :deep(.hybrid-card__check) {
+  width: 22px;
+  height: 22px;
   background: var(--usable);
   color: #1d1608;
 }
 
-.st-commit-slot--fixed :deep(.hybrid-card) {
-  cursor: default;
-  transform: none;
-  box-shadow: none;
-  border-color: rgba(196, 169, 118, 0.35);
+/* What a click would do, in the check's corner on hover: + in, − back out. */
+.st-commit-slot__mark {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--usable);
+  color: #1d1608;
+  font: 900 1rem/1 Georgia, serif;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+
+.st-commit-slot:hover .st-commit-slot__mark {
+  opacity: 1;
+}
+
+.st-commit-slot--removable .st-commit-slot__mark {
+  background: var(--threat);
+  color: #fff;
+}
+
+.st-commit-slot--removable:hover :deep(.hybrid-card__check) {
+  opacity: 0;
 }
 
 .st-commit-slot--removable :deep(.hybrid-card:hover) {
@@ -1816,9 +1840,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   box-shadow: 0 4px 14px color-mix(in oklch, var(--threat) 30%, transparent);
 }
 
-.st-commit-slot--removable :deep(.hybrid-card:hover .hybrid-card__check) {
-  background: var(--threat);
-  color: #fff;
+/* Another seat's, or the window is over: nothing to click. */
+.st-commit-slot--fixed :deep(.hybrid-card) {
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+  border-color: rgba(196, 169, 118, 0.35);
 }
 
 .st-modifiers-row {

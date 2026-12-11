@@ -1203,7 +1203,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must hide while GenericChoiceModal owns focus')
     })
 
-    await t.test('Always-accessible chaos symbol reference renders in ScenarioTopBar and SkillTestFocusModal before token draw', async () => {
+    await t.test('The chaos symbol reference stays in ScenarioTopBar; SkillTestFocusModal shows only drawn faces, so none before the draw', async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
           investigator: 'inv-1',
@@ -1222,9 +1222,10 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
       assert.ok(html.includes('stb-symbol-strip'), 'ScenarioTopBar should render always-visible symbol token chips')
       assert.ok(html.includes('×2'), 'ScenarioTopBar symbol strip should show Skull count ×2')
-      assert.ok(
-        teleportHtml.includes('st-token-effects') && teleportHtml.includes('당신이 위치한 장소에 있는'),
-        'SkillTestFocusModal should display scenario symbol token effects BEFORE drawing any token',
+      assert.equal(
+        teleportHtml.includes('st-token-effects'),
+        false,
+        'SkillTestFocusModal shows a symbol effect only once its token is drawn',
       )
     })
 
