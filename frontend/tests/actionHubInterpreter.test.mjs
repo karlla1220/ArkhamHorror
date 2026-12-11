@@ -1200,4 +1200,14 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     )
     assert.equal(aooHeader, 'hud.prompts.enemyAttackOrder')
   })
+
+  await t.test('an EffectActionButton names its effect, so a component finds its button by the effect id', () => {
+    const effectButton = { tag: 'EffectActionButton', effectId: 'effect-1', tooltip: 'Take an action' }
+    const inWindow = interpretGameChoices(makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', isPlayerWindow: true, choices: [effectButton] } } }), PLAYER_1)
+    assert.equal(inWindow.allChoices[0].kind, 'action')
+    assert.equal(inWindow.allChoices[0].sourceRef?.id, 'effect-1')
+    const asked = interpretGameChoices(makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [effectButton] } } }), PLAYER_1)
+    assert.equal(asked.allChoices[0].kind, 'option')
+    assert.equal(asked.surface, 'genericChoice')
+  })
 })
