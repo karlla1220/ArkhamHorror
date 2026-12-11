@@ -103,6 +103,23 @@ test('log playback: threat rows are the scenario acting on an investigator or th
   assert.equal(logBoardEffect(row('log.defeatedBy', { target: ref('RefEnemy', 'e1') })), 'ring')
 })
 
+test('log playback: an enemy taking damage is shot, one of ours taking it is a threat', async (t) => {
+  const { logBoardEffect, logDamageAmount } = await load(t)
+  const ref = (kind, entityId) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode: null, cardId: null, faceDown: false } })
+  const num = (n) => ({ tag: 'LogNumber', contents: n })
+  const row = (key, vars = {}) => ({ seq: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
+  for (const key of ['log.takesDamage', 'log.takesDamageFrom', 'log.takesDamageAndHorror', 'log.takesDamageAndHorrorFrom']) {
+    assert.equal(logBoardEffect(row(key, { target: ref('RefEnemy', 'e1') })), 'gunshot', key)
+    assert.equal(logBoardEffect(row(key, { target: ref('RefInvestigator', 'i1') })), 'threat', key)
+    assert.equal(logBoardEffect(row(key, { target: ref('RefAsset', 'a1') })), 'threat', key)
+  }
+  // The amount is the row's own: `count` for damage only, `damage` beside horror.
+  assert.equal(logDamageAmount(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), count: num(2) })), 2)
+  assert.equal(logDamageAmount(row('log.takesDamageAndHorror', { target: ref('RefEnemy', 'e1'), damage: num(3), horror: num(1) })), 3)
+  assert.equal(logDamageAmount(row('log.takesHorror', { count: num(2) })), 0)
+  assert.equal(logDamageAmount(row('log.movesTo')), 0)
+})
+
 test('log playback: a card ref with no entity id is known by its card id', async (t) => {
   const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
@@ -135,4 +152,24 @@ test('board highlight: a playing row lights its places alongside hover, apart fr
   assert.equal(s.isPlayingThreat('attacker'), false)
   // Hover survives playback ending.
   assert.equal(s.isHighlighted('hovered'), true)
+})
+
+test('board highlight: a gunshot row marks its places with the damage, and clears', async (t) => {
+  const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { createBoardHighlightStore } = await server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts')
+  const s = createBoardHighlightStore()
+  s.setPlaying(['enemy-1', 'roland'], 'gunshot', 2)
+  // An enemy is known by its entity id or its card id.
+  assert.equal(s.shotOf('enemy-1', 'card-1'), 2)
+  assert.equal(s.shotOf(null, 'enemy-1'), 2)
+  assert.equal(s.shotOf('other'), 0)
+  assert.equal(s.isPlayingThreat('enemy-1'), false)
+  assert.equal(s.isHighlighted('roland'), true)
+  s.setPlaying(['loc'], 'ring')
+  assert.equal(s.shotOf('enemy-1'), 0)
+  s.setPlaying(['enemy-1'], 'gunshot', 1)
+  s.clearPlaying()
+  assert.equal(s.shotOf('enemy-1'), 0)
+  assert.equal(s.isHighlighted('enemy-1'), false)
 })
