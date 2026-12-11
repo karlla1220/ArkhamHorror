@@ -145,8 +145,8 @@ function onError() {
   /* The stamp's opacity and mask make it a stacking context, painted after in-flow content: without
      a position of its own the number would sit under the stamp. */
   position: relative;
-  /* The app's Typewriter face, as on the location discs (one weight: no synthesized bold). */
-  font: 400 calc(var(--disc) * 0.53) / 1 Typewriter, 'Times New Roman', serif;
+  /* The app's Unquiet Spirits face (the user's pick for enemy discs). */
+  font: 400 calc(var(--disc) * 0.53) / 1 'Unquiet Spirits', 'Times New Roman', serif;
   color: #fbf3e2;
   -webkit-text-stroke: 1cqw var(--ink);
   paint-order: stroke fill;
