@@ -589,5 +589,8 @@
   "addCurseTokensToChaosBag": "혼돈 주머니에 {'{'}curse{'}'} 토큰 추가",
   "doneMovingScientists": "과학자 옮기기 완료",
   "doneEngagingEnemies": "적과 교전 완료",
-  "doneDiscoveringClues": "단서 발견 완료"
+  "doneDiscoveringClues": "단서 발견 완료",
+  "name": "{name}",
+  "number": "{count}",
+  "afterSkillTestOption": "{name}"
 }
