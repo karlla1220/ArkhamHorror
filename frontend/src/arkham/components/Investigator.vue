@@ -28,6 +28,7 @@ import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import useEmitter from '@/composable/useEmitter';
 import useHighlighter from '@/composable/useHighlighter';
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import Resources from '@/arkham/components/Resources.vue';
 import Draw from '@/arkham/components/Draw.vue';
 import { IsMobile } from '@/arkham/isMobile';
@@ -47,6 +48,10 @@ const emit = defineEmits(['showCards', 'hideCards', 'choose'])
 const id = computed(() => props.investigator.id)
 const highlighter = useHighlighter()
 const isHighlighted = computed(() => highlighter.highlighted.value === props.investigator.id)
+// The board's own highlight: hovered (or a playing row naming them) cream, a threat row red.
+const boardHighlight = useBoardHighlight()
+const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(id.value))
+const isHovered = computed(() => !isPlayingThreat.value && boardHighlight.isHighlighted(id.value))
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.investigator.id))
 const debug = useDebug()
 const debugging = ref(false)
@@ -240,6 +245,8 @@ const portraitClasses = computed(() => ({
   ethereal: ethereal.value,
   dragging: dragging.value,
   captured: captured.value,
+  'investigator--highlighted': isHovered.value,
+  'investigator--playing-threat': isPlayingThreat.value,
 }))
 
 const emitter = useEmitter()
@@ -548,7 +555,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           @dragenter.prevent
         >
           <img
-            :class="{ 'investigator--can-interact': investigatorAction !== -1, 'ability-target': isHighlighted || isAttackTarget }"
+            :class="{ 'investigator--can-interact': investigatorAction !== -1, 'ability-target': isHighlighted || isAttackTarget, 'investigator--highlighted': isHovered, 'investigator--playing-threat': isPlayingThreat }"
             class="card card--sideways"
             :src="image"
             :data-modifiers="wireModifiers"
@@ -757,6 +764,16 @@ i.action {
   cursor: pointer;
   border: 3px solid var(--select);
   box-shadow: var(--select-glow);
+}
+
+/* On the portrait (or card) itself: its box is the art, so the ring sits on what shows. */
+.investigator--highlighted {
+  box-shadow: var(--hovered-glow);
+}
+
+/* A threat row playing back on them (재생): damage, horror, an attack. */
+.investigator--playing-threat {
+  box-shadow: var(--threat-glow-strong);
 }
 
 .card {

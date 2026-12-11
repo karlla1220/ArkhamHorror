@@ -297,7 +297,7 @@ const activeSymbolTokens = computed(() =>
         :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--agenda"
         :data-anchor-id="item.agenda.id"
-        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) }"
+        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) && !highlight.isPlayingThreat(item.agenda.id), 'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.agenda.id) }"
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
@@ -380,7 +380,8 @@ const activeSymbolTokens = computed(() =>
         :class="{
           'stb-card-pill--actionable': item.actions.length > 0,
           'stb-card-pill--advance': item.hasAdvanceAction,
-          'stb-card-pill--highlighted': highlight.isHighlighted(item.act.id),
+          'stb-card-pill--highlighted': highlight.isHighlighted(item.act.id) && !highlight.isPlayingThreat(item.act.id),
+          'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.act.id),
         }"
         :data-image-id="item.artId"
         data-sideways="true"
@@ -656,6 +657,12 @@ const activeSymbolTokens = computed(() =>
 .stb-card-pill--highlighted {
   border-color: var(--hovered);
   box-shadow: var(--hovered-glow);
+}
+
+/* A threat row playing back on this card (재생): doom placed, the agenda advancing. */
+.stb-card-pill--playing-threat {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow-strong);
 }
 
 .stb-card-pill__thumb-wrap {
