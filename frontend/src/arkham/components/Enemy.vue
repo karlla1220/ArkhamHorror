@@ -18,6 +18,7 @@ import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/typ
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import { enemyStatReadings, presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
 import DebugEnemy from '@/arkham/components/debug/Enemy.vue'
 import PoolItem from '@/arkham/components/PoolItem.vue'
@@ -114,7 +115,9 @@ const { hub, openEnemyPicker } = useActionHub(() => props.game, () => props.play
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 // A threat row playing back on this enemy wears the threat ring instead of the hovered one.
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
-const isHovered = computed(() => !isPlayingThreat.value && (boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId)))
+// A gunshot row playing back on this enemy: the damage it deals, drawn as PlaybackFx.
+const shot = computed(() => boardHighlight.shotOf(props.enemy.id, props.enemy.cardId))
+const isHovered = computed(() => !isPlayingThreat.value && !shot.value && (boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId)))
 // The source of the pending question; a hovered choice wears the hub look instead.
 const isSourceHighlighted = computed(() => {
   if (props.sourceHighlighted) return true
@@ -517,6 +520,7 @@ function onDrop(event: DragEvent) {
               :data-stats="wireStats"
               @click="clicked"
             />
+            <PlaybackFx v-if="shot" kind="gunshot" :amount="shot" />
           </div>
 
           <div class="pool">

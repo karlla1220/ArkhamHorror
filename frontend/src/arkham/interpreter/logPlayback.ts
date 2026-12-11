@@ -178,8 +178,10 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * target kind (`other` for the rest): the engine writes every defeat with one key, and an
  * enemy going down is the point while one of ours going down is a loss (the scene's stamp
  * follows the same split). Every played key has an entry; tests/logPlayback.test.mjs fails
- * when one is missing. Removing doom is good news, so it stays a ring. */
-export type LogBoardEffect = 'ring' | 'threat'
+ * when one is missing. Removing doom is good news, so it stays a ring.
+ * - gunshot: an enemy taking damage is shot on its own card (PlaybackFx), however it was
+ *   hit: the row doesn't say with what. Its holes are the row's damage (logDamageAmount). */
+export type LogBoardEffect = 'ring' | 'threat' | 'gunshot'
 type ByTarget = { readonly [kind in LogRefKind]?: LogBoardEffect } & { readonly other: LogBoardEffect }
 
 export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarget>> = {
@@ -208,12 +210,12 @@ export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarge
   'log.removesDoom': 'ring',
   'log.gainsResources': 'ring',
   'log.spendsResources': 'ring',
-  'log.takesDamage': 'threat',
-  'log.takesDamageFrom': 'threat',
+  'log.takesDamage': { RefEnemy: 'gunshot', other: 'threat' },
+  'log.takesDamageFrom': { RefEnemy: 'gunshot', other: 'threat' },
   'log.takesHorror': 'threat',
   'log.takesHorrorFrom': 'threat',
-  'log.takesDamageAndHorror': 'threat',
-  'log.takesDamageAndHorrorFrom': 'threat',
+  'log.takesDamageAndHorror': { RefEnemy: 'gunshot', other: 'threat' },
+  'log.takesDamageAndHorrorFrom': { RefEnemy: 'gunshot', other: 'threat' },
   'log.healsDamage': 'ring',
   'log.healsHorror': 'ring',
   'log.enemySpawned': 'threat',
@@ -277,6 +279,24 @@ export function logBoardEffect(entry: LogEntry): LogBoardEffect {
   if (typeof effect === 'string') return effect
   const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
   return (target && effect[target]) || effect.other
+}
+
+/* The var a damage row keeps its damage in (Narrator.hs renderAssignedDamage): `count`
+ * when it is damage only, `damage` beside `horror` when it is both. */
+const DAMAGE_AMOUNT_VARS: Readonly<Record<string, string>> = {
+  'log.takesDamage': 'count',
+  'log.takesDamageFrom': 'count',
+  'log.takesDamageAndHorror': 'damage',
+  'log.takesDamageAndHorrorFrom': 'damage',
+}
+
+/** The damage a played row deals, 0 for a row that deals none. */
+export function logDamageAmount(entry: LogEntry): number {
+  const head = entry.body.find((p) => p.tag === 'LogI18n')
+  if (head?.tag !== 'LogI18n') return 0
+  const [key, vars] = head.contents
+  const part = DAMAGE_AMOUNT_VARS[key] ? vars[DAMAGE_AMOUNT_VARS[key]] : undefined
+  return part?.tag === 'LogNumber' ? part.contents : 0
 }
 
 /* Parts of another row (`log.action.investigate` inside a test's line) and the
