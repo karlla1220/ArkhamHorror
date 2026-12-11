@@ -1044,8 +1044,10 @@ img.card.source-highlight {
   position: relative;
   grid-area: location;
   /* The card img renders at --card-width + 4px, so a column of --card-width
-     left its right edge hanging over the gap into the assets column. */
-  width: calc(var(--card-width) + 4px);
+     left its right edge hanging over the gap into the assets column. A scene tile is wider than
+     the card: the column takes its content's width, never less than the card's. */
+  width: max-content;
+  min-width: calc(var(--card-width) + 4px);
 }
 
 .location-pool {
@@ -1192,6 +1194,10 @@ img.card.source-highlight {
   height: fit-content;
   &:deep(.card) {
     width: calc(var(--card-width) * 0.8) !important;
+  }
+  /* an enemy's small scene card is wide: it keeps its own width (Enemy.vue) */
+  &:deep(.card.card--scene) {
+    width: var(--scene-enemy-width) !important;
   }
   &:deep(.pool) {
     height: fit-content;
@@ -1484,14 +1490,15 @@ img.card.source-highlight {
   grid-template-areas:
     'investigators location    assetsAndEnemies'
     'investigators attachments assetsAndEnemies';
-  grid-template-columns: 60px 1fr 60px;
+  /* the enemy column widens for enemies' scene cards (--scene-enemy-width) */
+  grid-template-columns: 60px 1fr minmax(60px, max-content);
   grid-column-gap: 10px;
 
   &.location-container--has-vehicle-column {
     grid-template-areas:
       'investigators vehicleAssets location    assetsAndEnemies'
       'investigators vehicleAssets attachments assetsAndEnemies';
-    grid-template-columns: 60px 60px 1fr 60px;
+    grid-template-columns: 60px 60px 1fr minmax(60px, max-content);
   }
 
   @media (max-width: 800px) and (orientation: portrait) {

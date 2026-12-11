@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TokenPool from '@/arkham/components/TokenPool.vue'
+import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
+import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -40,6 +42,10 @@ const engagedEnemies = computed<Enemy[]>(() => {
       !isCthulhuBoardEnemy(enemy.cardCode),
   )
 })
+
+// The token is the enemy's small scene card when one is baked (sceneEnemy.ts): the whole card,
+// uncropped, with its attack as discs; otherwise the zoomed art as before.
+const sceneSrc = (enemy: Enemy) => sceneEnemySrc(cardArt(enemy.cardCode))
 
 function enemyActions(enemy: Enemy) {
   return choicesForEnemy(enemy.id)
@@ -108,6 +114,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
         'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
         'focus-target': highlight.isFocusedTarget(enemy.id),
+        'engaged-enemy-thumb--scene': !!sceneSrc(enemy),
       }"
       :data-engaged-enemy-id="enemy.id"
       :data-image-id="pickerOpen ? undefined : cardArt(enemy.cardCode)"
@@ -123,11 +130,28 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       @click.stop="onClickEnemy(enemy, $event)"
     >
       <img
+        v-if="sceneSrc(enemy)"
+        :src="sceneSrc(enemy)!"
+        alt=""
+        class="engaged-enemy-thumb__scene"
+        draggable="false"
+        data-fallback-chain=""
+        @error="markSceneEnemyMissing(cardArt(enemy.cardCode))"
+      />
+      <img
+        v-else
         :src="cardImage(enemy.cardCode)"
         alt=""
         class="engaged-enemy-thumb__img card-token-art"
         :style="{ '--art-crop': artCrop('enemy') }"
         draggable="false"
+      />
+      <SceneEnemyDiscs
+        v-if="sceneSrc(enemy)"
+        class="engaged-enemy-thumb__discs"
+        :damage="enemy.healthDamage"
+        :horror="enemy.sanityDamage"
+        :threat="hub.attackingEnemyIds.includes(enemy.id)"
       />
       <span v-if="remainingHealth(enemy) !== null" class="engaged-enemy-thumb__hp">
         {{ remainingHealth(enemy) }}
@@ -168,6 +192,22 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   overflow: hidden;
   cursor: default;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.engaged-enemy-thumb--scene {
+  width: var(--scene-enemy-width);
+  height: auto;
+}
+
+.engaged-enemy-thumb__scene {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.engaged-enemy-thumb__discs {
+  --disc: 25cqw;
+  --disc-inset: 1.5cqw;
 }
 
 .engaged-enemy-thumb--exhausted {

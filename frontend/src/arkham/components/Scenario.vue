@@ -3952,6 +3952,9 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
 .location-cards-stage {
   /* Leave room at the map edges for cards rotated beyond their layout boxes. */
   padding-inline: calc(var(--card-width) / 2);
+  /* An engagement cluster of scene cards hangs out of a location's left column (it is right-aligned
+     there): the left edge leaves room for one card. */
+  padding-inline-start: max(calc(var(--card-width) / 2), var(--scene-enemy-width));
   /* ...and at the top and bottom for the modifier pip, which is centred ON a
      card's corner and so hangs half outside it. Without this the stage's
      `overflow: hidden` slices the pips off the first and last rows. */
