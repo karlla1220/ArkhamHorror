@@ -26,8 +26,11 @@ import {
   buildScenarioSymbolTokenReference,
   findSkillTestResultOrder,
   resolvePromptHeader,
+  choicesOf,
+  reactionStackOf,
   type InterpretedChoice,
   type SkillTestResultOrderItem,
+  type Surface,
 } from '@/arkham/interpreter'
 import {
   formatChoiceDescriptionHtml,
@@ -67,7 +70,7 @@ import { cardImage } from '@/arkham/cardImages'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logOwner, logRef } from '@/arkham/logNews'
 import type { LogEntry } from '@/arkham/types/GameLog'
-import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
+import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
 import type { Ability } from '@/arkham/types/Ability'
@@ -164,13 +167,13 @@ const watchingOnly = computed(() => {
 const othersAssigning = computed(
   () =>
     choices.value.length === 0 &&
-    hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.windowKind === 'damageAssignment'),
+    hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.surface === 'damageAssignment'),
 )
 // This seat was asked something that is not the test's (an act's objective, a card's own
 // prompt, a reaction to an enemy defeated): it is answered where it would be outside a
 // test, with the test folded meanwhile.
 const ownElsewhere = computed(
-  () => choices.value.length > 0 && hub.value.activeFocusSurface !== 'skillTest' && !yieldedToNestedAction.value,
+  () => choices.value.length > 0 && hub.value.surface !== 'skillTest' && !yieldedToNestedAction.value,
 )
 const asPill = computed(() => watchingOnly.value || othersAssigning.value || ownElsewhere.value)
 // Still free to open it and look.
@@ -190,7 +193,7 @@ const testTitle = computed(() => {
 })
 
 const startSkillTestChoice = computed(() =>
-  hub.value.skillTestControls.find((c) => c.message.tag === MessageType.START_SKILL_TEST_BUTTON) ?? null,
+  choicesOf(hub.value, 'testControl').find((c) => c.message.tag === MessageType.START_SKILL_TEST_BUTTON) ?? null,
 )
 const investigatorPortrait = computed(() => {
   const start = startSkillTestChoice.value?.message
@@ -228,13 +231,13 @@ const supportSwitchSeats = computed(() => {
 })
 
 const applyResultsAction = computed(
-  () => hub.value.skillTestControls.find((c) => c.message.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON)?.index ?? -1,
+  () => choicesOf(hub.value, 'testControl').find((c) => c.message.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON)?.index ?? -1,
 )
 const startSkillTestAction = computed(() => startSkillTestChoice.value?.index ?? -1)
 
 // Commit and uncommit choices as the interpreter reads them (Fast card plays are PhaseAndReactionDock's).
-const availableCommitChoices = computed(() => hub.value.skillTestCommitChoices)
-const uncommitChoices = computed(() => hub.value.skillTestUncommitChoices)
+const availableCommitChoices = computed(() => choicesOf(hub.value, 'commit'))
+const uncommitChoices = computed(() => choicesOf(hub.value, 'uncommit'))
 const committedCards = computed(() => props.skillTest.committedCards)
 
 // Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
@@ -247,7 +250,7 @@ const hasStorySpotlight = computed(() =>
 // still has something to choose in it (an "after the test" reaction).
 const assignedAfterResultFor = ref<string | null>(null)
 watch(
-  () => [hub.value.activeFocusSurface, props.skillTest.id, props.skillTest.result] as const,
+  () => [hub.value.surface, props.skillTest.id, props.skillTest.result] as const,
   ([surface, id, result]) => {
     if (surface === 'damageAssignment' && result) assignedAfterResultFor.value = id
   },
@@ -257,26 +260,27 @@ const flashAfterAssignment = computed(
 )
 
 // Folded away (not even a pill) while a surface that is not the test's owns the screen.
-const SURFACES_OVER_TEST = new Set(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
+const SURFACES_OVER_TEST = new Set<Surface>(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
 const modalVisible = computed(
   () =>
     !flashAfterAssignment.value &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
-    !SURFACES_OVER_TEST.has(hub.value.activeFocusSurface),
+    !SURFACES_OVER_TEST.has(hub.value.surface),
 )
 
 // When a mid-test reaction triggers a nested action (e.g. Ursula Downs free Investigate),
 // collapse the outer SkillTest modal into a non-blocking status pill so the map,
 // ActionCommandDock, HandFan, and TargetPromptBar are unobstructed.
 const yieldedToNestedAction = computed(
-  () => hub.value.activeFocusSurface === 'none' && hub.value.windowKind === 'action',
+  () => hub.value.surface === 'actions',
 )
 
 /* "Spend 1 resource: +2 combat for this test (limit 3)" and the like: fast
  * abilities of this seat's own cards offered during the test. They raise the
  * numbers above, so they sit with them as buttons, each with its cost and how many
  * uses are left, rather than in the reaction list. */
+const stack = computed(() => reactionStackOf(hub.value))
 const PUMP_SOURCES = new Set(['asset', 'event', 'skill', 'investigator'])
 interface Pump {
   item: InterpretedChoice
@@ -294,7 +298,7 @@ function withLevel(name: string, cardCode: string | null): string {
 }
 const pumps = computed<Pump[]>(() => {
   const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
-  return hub.value.reactionStack.fasts.flatMap((item) => {
+  return stack.value.fasts.flatMap((item) => {
     if (!item.sourceRef || !PUMP_SOURCES.has(item.sourceRef.kind)) return []
     const ability = (item.message as { ability?: Ability }).ability
     if (!ability) return []
@@ -378,7 +382,7 @@ const waitingSeats = computed(() =>
       (s) =>
         !s.isCurrentPlayer &&
         s.choiceCount > 0 &&
-        (s.hasReaction || s.hasForced || s.hasFast || s.windowKind !== 'skillTest'),
+        !onTestStep(s),
     )
     .flatMap((s) => {
       const inv = s.investigatorId ? props.game.investigators[s.investigatorId] : null
@@ -395,13 +399,13 @@ const waitingSeats = computed(() =>
 
 // Reactions / Forced / Fast / Skip triggers occurring during the Skill Test (e.g. Wendy Adams ST.3 cancel & redraw).
 const midTestReactions = computed<InterpretedChoice[]>(() => [
-  ...hub.value.reactionStack.forced,
-  ...hub.value.reactionStack.reactions,
-  ...hub.value.reactionStack.objectives,
-  ...hub.value.reactionStack.fasts.filter((item) => !pumpIndexes.value.has(item.index)),
-  ...hub.value.reactionStack.other,
+  ...stack.value.forced,
+  ...stack.value.reactions,
+  ...stack.value.objectives,
+  ...stack.value.fasts.filter((item) => !pumpIndexes.value.has(item.index)),
+  ...stack.value.other,
 ])
-const midTestSkipChoice = computed(() => hub.value.reactionStack.skipChoice)
+const midTestSkipChoice = computed(() => stack.value.skipChoice)
 // After a boost the window offers only "another boost or skip": the skip then
 // belongs at the end of the boost row, not alone in an empty trigger box.
 const skipInPumpRow = computed(
@@ -411,11 +415,10 @@ const skipInPumpRow = computed(
 const hasMidTestReactionPanel = computed(() => midTestReactions.value.length > 0)
 
 const midTestReactionHeader = computed(() => {
-  const stack = hub.value.reactionStack
-  if (stack.forced.length > 0) return t('hud.dock.forcedHeader')
-  if (stack.reactions.length > 0) return t('hud.dock.reactionHeader')
-  if (stack.objectives.length > 0) return t('hud.dock.objectiveHeader')
-  if (stack.fasts.length > 0) return t('hud.dock.fastHeader')
+  if (stack.value.forced.length > 0) return t('hud.dock.forcedHeader')
+  if (stack.value.reactions.length > 0) return t('hud.dock.reactionHeader')
+  if (stack.value.objectives.length > 0) return t('hud.dock.objectiveHeader')
+  if (stack.value.fasts.length > 0) return t('hud.dock.fastHeader')
   return t('hud.dock.timingHeader')
 })
 
@@ -435,17 +438,7 @@ function reactionBadgeLabel(item: InterpretedChoice): string {
 }
 
 // Mid-test target/cost prompts (e.g. Wendy Adams's HandDiscardCost 1 #any after triggering her reaction).
-const commitIndexSet = computed(
-  () => new Set([...availableCommitChoices.value, ...uncommitChoices.value].map((c) => c.index)),
-)
-const midTestTargetChoices = computed<InterpretedChoice[]>(() => {
-  const byIdx = new Map<number, InterpretedChoice>()
-  for (const item of [...hub.value.targetChoices, ...hub.value.fallbackChoices]) {
-    if (commitIndexSet.value.has(item.index)) continue
-    if (!byIdx.has(item.index)) byIdx.set(item.index, item)
-  }
-  return Array.from(byIdx.values())
-})
+const midTestTargetChoices = computed(() => choicesOf(hub.value, 'target', 'fallback'))
 
 const midTestTargetHeader = computed(() =>
   resolvePromptHeader(hub.value, props.game, dbCards, t, {

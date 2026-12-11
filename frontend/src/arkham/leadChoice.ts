@@ -1,4 +1,4 @@
-import { interpretGameChoices, isGenericChoiceModalQuestion, pointsAtHidden } from '@/arkham/interpreter'
+import { interpretSeatOf, isGenericChoiceModalQuestion, pointsAtHidden } from '@/arkham/interpreter'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 
@@ -12,7 +12,7 @@ export function sharedLeadChoice(game: Game, viewerId: string): string | null {
   const lead = game.investigators[game.leadInvestigatorId]?.playerId
   if (!lead || lead === viewerId) return null
   if (ArkhamGame.choices(game, viewerId).length > 0) return null
-  const hub = interpretGameChoices(game, lead)
+  const hub = interpretSeatOf(game, lead)
   if (!hub.envelope?.isLeadChoice) return null
   if (!isGenericChoiceModalQuestion(game, lead, hub)) return null
   if (pointsAtHidden(hub.allChoices)) return null

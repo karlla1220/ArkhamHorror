@@ -1,4 +1,4 @@
-import { interpretGameChoices, pointsAtHidden, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { interpretSeatOf, pointsAtHidden, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { formatChoiceTitle, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
 import type { CardLookup } from '@/arkham/interpreter/choiceDisplay'
 import type { Game } from '@/arkham/types/Game'
@@ -9,16 +9,18 @@ type T = (key: string, ...args: any[]) => string
  * the options in front of them. Shared by the turn indicator and the skill test
  * screen, which shows the same wait inside itself. */
 
+/** The seat is on the test's own step (commit, draw, apply), not a trigger within it. */
+export const onTestStep = (seat: SeatQuestionSummary) =>
+  seat.surface === 'skillTest' && !(seat.hasForced || seat.hasReaction || seat.hasFast)
+
 export function seatDoing(seat: SeatQuestionSummary, t: T): string {
   if (seat.hasForced) return t('hud.turn.doing.forced')
   if (seat.hasReaction) return t('hud.turn.doing.reaction')
-  switch (seat.windowKind) {
-    case 'damageAssignment': return t('hud.turn.doing.damage')
-    case 'skillTest': return t('hud.turn.doing.skillTest')
-    case 'action': return t('hud.turn.doing.action')
-    case 'fast': return t('hud.turn.doing.fast')
-    default: return t('hud.turn.doing.choosing')
-  }
+  if (seat.surface === 'damageAssignment') return t('hud.turn.doing.damage')
+  if (onTestStep(seat)) return t('hud.turn.doing.skillTest')
+  if (seat.surface === 'actions') return t('hud.turn.doing.action')
+  if (seat.hasFast || seat.surface === 'triggers') return t('hud.turn.doing.fast')
+  return t('hud.turn.doing.choosing')
 }
 
 export interface MirrorRow {
@@ -34,7 +36,7 @@ export interface MirrorRow {
 /** The seat's options, or [] when any of them points at something hidden. A skip or a
  *  done says nothing about what is being decided, so it is left out. */
 export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: CardLookup | null): MirrorRow[] {
-  const choices = interpretGameChoices(game, playerId).allChoices
+  const choices = interpretSeatOf(game, playerId).allChoices
   if (pointsAtHidden(choices)) return []
   return choices.filter((c) => !c.isSkipOrDone).map((c) => ({
     key: c.index,

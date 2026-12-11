@@ -13,6 +13,7 @@ import { formatContent, imgsrc, isTypingTarget } from '@/arkham/helpers'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { sharedLeadChoice } from '@/arkham/leadChoice'
 import {
+  choicesOf,
   interpretGameChoices,
   isGenericChoiceModalQuestion,
   resolvePromptHeader,
@@ -62,20 +63,10 @@ const visible = computed(() =>
   (readOnly.value || isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)),
 )
 
-// Deduplicated union of focusChoices + any mixed targetChoices/fallbackChoices
-// so every backend choice index in this modal's window is rendered (Choice Conservation Law).
-const allModalChoices = computed<InterpretedChoice[]>(() => {
-  if (!visible.value) return []
-  const byIndex = new Map<number, InterpretedChoice>()
-  for (const item of hub.value.focusChoices) byIndex.set(item.index, item)
-  for (const item of hub.value.targetChoices) {
-    if (!byIndex.has(item.index)) byIndex.set(item.index, item)
-  }
-  for (const item of hub.value.fallbackChoices) {
-    if (!byIndex.has(item.index)) byIndex.set(item.index, item)
-  }
-  return Array.from(byIndex.values()).sort((a, b) => a.index - b.index)
-})
+// The question's own buttons, with any targets or fallbacks asked beside them.
+const allModalChoices = computed<InterpretedChoice[]>(() =>
+  visible.value ? choicesOf(hub.value, 'option', 'target', 'fallback') : [],
+)
 
 const infoChoices = computed(() =>
   allModalChoices.value.filter((c) => c.message.tag === MessageType.INFO),

@@ -63,26 +63,46 @@ export interface QuestionEnvelope {
   isStructuredPicker: boolean
 }
 
-export type WindowKind =
-  | 'idle'
+/** What a choice is, read off its backend constructor (see README's kind table). */
+export type ChoiceKind =
+  /** A button of the action dock; `actionCategory` says which (end turn too). */
   | 'action'
-  | 'reaction'
-  | 'fast'
-  | 'forced'
+  /** A triggered ability or a fast play; `triggerKind` says which. */
+  | 'trigger'
+  /** Passes a timing window: Skip Triggers, or Done in a window. */
+  | 'skip'
+  /** Draws the skill test's token or applies its results. */
+  | 'testControl'
+  /** A card into the skill test. */
+  | 'commit'
+  /** A committed card taken back. */
+  | 'uncommit'
+  /** Damage or horror onto an investigator or asset. */
+  | 'soak'
+  /** A chip on the target bar. */
+  | 'target'
+  /** A button of the question's own screen; `isSkipOrDone` marks Done. */
+  | 'option'
+  /** Nothing above fits: shown as a plain button, never dropped. */
+  | 'fallback'
+
+/** The one surface that owns a seat's question (see README's surface table). */
+export type Surface =
+  /** Nothing asked of this seat. */
+  | 'idle'
+  /** The action dock and the board: a player window, or a triggered action. */
+  | 'actions'
+  /** The reaction dock: a timing window's triggers. */
+  | 'triggers'
   | 'skillTest'
   | 'damageAssignment'
   | 'cardReveal'
-  | 'targeting'
-  | 'prompt'
+  | 'structuredPicker'
   | 'dedicatedScreen'
-
-export type PresentationSlot =
-  | 'actionDock'
-  | 'reactionStack'
-  | 'focusStage'
+  /** An agenda or act being resolved, on its spotlight (see `AgendaActSpotlight`). */
+  | 'agendaAct'
   | 'targetPrompt'
-  | 'handFan'
-  | 'fallback'
+  | 'genericChoice'
 
 export type ActionCategory =
   | 'investigate'
@@ -101,24 +121,10 @@ export type ActionCategory =
 
 export type TriggerKind = 'forced' | 'reaction' | 'fast' | 'objective' | 'other'
 
-export type FocusMode =
-  | 'none'
-  | 'skillTest'
-  | 'damageAssignment'
-  | 'cardReveal'
-  | 'structuredPicker'
-  | 'targetPrompt'
-  | 'genericChoice'
-  | 'dedicatedScreen'
-  /** An agenda or act being resolved, on its spotlight (see `AgendaActSpotlight`). */
-  | 'agendaAct'
-
 export interface InterpretedChoice {
   index: number
   message: Message
-  primarySlot: PresentationSlot
-  /** Secondary slots where this choice is also mirrored (e.g. hand card playable from both HandFan and ActionDock). */
-  secondarySlots: PresentationSlot[]
+  kind: ChoiceKind
   actionCategory: ActionCategory | null
   triggerKind: TriggerKind | null
   actions: Action[]
@@ -139,22 +145,6 @@ export interface InterpretedChoice {
   fallbackReason: string | null
 }
 
-export interface ActionDockBuckets {
-  investigate: InterpretedChoice[]
-  move: InterpretedChoice[]
-  fight: InterpretedChoice[]
-  evade: InterpretedChoice[]
-  engage: InterpretedChoice[]
-  parley: InterpretedChoice[]
-  explore: InterpretedChoice[]
-  resign: InterpretedChoice[]
-  draw: InterpretedChoice[]
-  resource: InterpretedChoice[]
-  playCard: InterpretedChoice[]
-  cardAbility: InterpretedChoice[]
-  endTurn: InterpretedChoice | null
-}
-
 export interface ReactionStackBuckets {
   forced: InterpretedChoice[]
   reactions: InterpretedChoice[]
@@ -171,14 +161,12 @@ export interface DamageAssignmentSummary {
   horror: number
   /** The enemy whose attack this assignment resolves (the question's EnemyAttackSource), if any. */
   attackerId: string | null
-  choices: InterpretedChoice[]
-  doneChoice: InterpretedChoice | null
 }
 
 export interface SeatQuestionSummary {
   playerId: string
   investigatorId: string | null
-  windowKind: WindowKind
+  surface: Surface
   choiceCount: number
   hasForced: boolean
   hasReaction: boolean
@@ -209,28 +197,15 @@ export interface ActionHubViewModel {
   playerId: string
   investigatorId: string | null
   envelope: QuestionEnvelope | null
-  windowKind: WindowKind
-  focusMode: FocusMode
-  /** Single mutually-exclusive central focus modal owner (prevents stacked modals). */
-  activeFocusSurface: FocusMode
+  /** The one surface that owns this seat's question (no stacked modals). */
+  surface: Surface
   promptTitle: string | null
   promptSourceRef: EntityRef | null
   /** All interpreted choices in original backend index order (0..N-1). */
   allChoices: InterpretedChoice[]
-  actionDock: ActionDockBuckets
-  reactionStack: ReactionStackBuckets
-  handChoices: InterpretedChoice[]
-  /** Strictly skill-test card commit/uncommit choices (never mixed with Fast plays). */
-  skillTestCommitChoices: InterpretedChoice[]
-  /** Taking back a card already committed (SkillTestUncommitCard). */
-  skillTestUncommitChoices: InterpretedChoice[]
-  targetChoices: InterpretedChoice[]
-  focusChoices: InterpretedChoice[]
-  fallbackChoices: InterpretedChoice[]
+  /** Damage and horror left to assign; set exactly when `surface` is 'damageAssignment'. */
   damageAssignment: DamageAssignmentSummary | null
-  /** Skill test primary controls (StartSkillTestButton / SkillTestApplyResultsButton). */
-  skillTestControls: InterpretedChoice[]
-  /** The agenda or act on the spotlight for this seat; set exactly when `activeFocusSurface` is 'agendaAct'. */
+  /** The agenda or act on the spotlight for this seat; set exactly when `surface` is 'agendaAct'. */
   agendaAct: AgendaActSpotlight | null
   /** All seats currently holding a question in game.question (for multi-hand / co-op awareness). */
   seatQuestions: SeatQuestionSummary[]
