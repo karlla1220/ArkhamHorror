@@ -17,6 +17,11 @@ export async function setup({ debug, engine }) {
 
 // Every distinct state of the big centre card, recorded in the page as it plays.
 const RECORD = () => {
+  const RINGS = [
+    '.location-cards .highlighted', '.enemy--highlighted', '.enemy--playing-threat', '.ability-target',
+    '.engaged-enemy-thumb--highlighted', '.engaged-enemy-thumb--playing-threat', '.card--hub-highlighted',
+    '.hud-slot-cell--hub-highlighted', '.hud-threat-card--playing-threat', '.stb-card-pill--highlighted',
+  ].join(', ')
   window.__played = []
   let last = ''
   clearInterval(window.__playedTimer)
@@ -29,7 +34,8 @@ const RECORD = () => {
       verb: text('.action-announcer__verb'),
       sentence: text('.action-announcer__sentence'),
       cause: text('.action-announcer__cause'),
-      rings: document.querySelectorAll('.action-announcer__place').length,
+      // The board rings a playing row's places itself (useBoardHighlight's playing set).
+      rings: document.querySelectorAll(RINGS).length,
     }
     const key = JSON.stringify(s)
     if (key !== last) window.__played.push(s)
