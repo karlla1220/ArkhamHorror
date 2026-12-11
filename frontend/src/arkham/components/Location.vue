@@ -1167,6 +1167,27 @@ img.card.source-highlight {
   gap: 3px;
 }
 
+/* Enemies engaged with them (CharacterThreatCluster) close in on the portrait: the stack slides a
+   third of the portrait's width over it, its plate tucked behind the portrait and its cards in
+   front (the cards stack above the portrait, CharacterThreatCluster), the portrait level with the
+   first card. */
+.investigator-mini-mover:has(> .character-threat-cluster) {
+  align-items: flex-start;
+  gap: 0;
+}
+
+/* flat, not nested: a nested :deep() compiles to a descendant of the scope attribute, which misses */
+.investigator-mini-mover:has(> .character-threat-cluster) > :deep(.portrait-container) {
+  z-index: 1;
+  margin-top: calc(var(--scene-enemy-width) * 0.3);
+}
+
+/* past the plate's side padding (16% of a scene card), so the cards themselves cover the portrait's
+   left third (the portrait is 0.6 card widths wide) */
+.investigator-mini-mover > :deep(.character-threat-cluster) {
+  margin-right: calc(var(--scene-enemy-width) * -0.16 - var(--card-width) * 0.2);
+}
+
 .location-investigator-column {
   grid-area: investigators;
   justify-self: end;
@@ -1252,6 +1273,15 @@ img.card.source-highlight {
   &:hover > .enemy--outer:not(:last-child),
   &.abilities-hovering > .enemy--outer:not(:last-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.14 + 14px);
+  }
+  /* Two scene cards: no bar (the health is on the diamond), and the lower card's diamonds rise
+     between the upper card's discs (corners, 30% wide) rather than under them: the side diamonds'
+     top corners sit 29% in from the sides, so they clear the discs down to 1% above the body's
+     bottom edge (measured on the images). */
+  > .enemy--outer:has(.card--scene):not(:last-child),
+  &:hover > .enemy--outer:has(.card--scene):not(:last-child),
+  &.abilities-hovering > .enemy--outer:has(.card--scene):not(:last-child) {
+    margin-top: calc(var(--scene-enemy-width) * 0.2);
   }
 }
 

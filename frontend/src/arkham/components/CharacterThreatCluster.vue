@@ -191,10 +191,17 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   gap: 3px;
   margin-left: 2px;
   padding: 2px;
-  border-radius: 5px;
-  background: color-mix(in oklch, var(--threat) 45%, transparent);
-  border: 1px solid color-mix(in oklch, var(--threat) 70%, white 10%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  border-radius: 8px;
+  /* fades in from the open side toward the portrait it tucks behind */
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--threat) 18%, transparent),
+    color-mix(in oklch, var(--threat) 52%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--threat) 55%, transparent),
+    inset 0 0 14px color-mix(in oklch, var(--threat) 35%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 .engaged-enemy-thumb {
@@ -206,8 +213,9 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   border: 2px solid transparent;
   background: transparent;
   cursor: default;
-  /* its own stack, so its tokens and discs stay with it under the next token */
-  z-index: 0;
+  /* its own stack, so its tokens and discs stay with it under the next token; above the portrait
+     it slides over (Location.vue, z-index 1), the plate under it */
+  z-index: 2;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
