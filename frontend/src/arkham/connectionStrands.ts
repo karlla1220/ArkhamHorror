@@ -72,6 +72,9 @@ const FAR_MOTES = 4
 const MOTE_LIFE = 4.5
 /** Share of the visible line one mote travels in its life. */
 const MOTE_TRAVEL = 0.5
+/** Radius (px at zoom 1) of a mote and of the glow around it. */
+const MOTE_DOT = 1.2
+const MOTE_GLOW = 2.8
 
 /* One-way fade: opaque at the start, gone before the far card. */
 const ONE_WAY_STOPS: Array<[number, number]> = [[0, 1], [0.5, 0.5], [0.82, 0]]
@@ -388,8 +391,8 @@ export class StrandLayer {
           setAttr(el, 'cy', at.y.toFixed(1))
           el.classList.toggle('strand--open', mint)
         }
-        setAttr(m.glow, 'r', (4 * zoom).toFixed(1))
-        setAttr(m.dot, 'r', (1.8 * zoom).toFixed(1))
+        setAttr(m.glow, 'r', (MOTE_GLOW * zoom).toFixed(2))
+        setAttr(m.dot, 'r', (MOTE_DOT * zoom).toFixed(2))
         setAttr(m.dot, 'opacity', (0.85 * at.fade * shown).toFixed(2))
         setAttr(m.glow, 'opacity', (0.7 * at.fade * shown).toFixed(2))
       })
