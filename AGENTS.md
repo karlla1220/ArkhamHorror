@@ -14,7 +14,7 @@ The frontend is an interpreter of backend messages. The Haskell backend implemen
 
 ## One rule per backend case
 - Classify each backend sum type (Question, Message, AbilityType, Source, Target…) once, in `frontend/src/arkham/interpreter/`, with an exhaustive `switch` on `tag` (a `never` check, no silent `default`).
-- Components render `ActionHubViewModel` (`useActionHub`); they don't re-classify raw `game.question` or Message tags. Which surface owns a question is `activeFocusSurface`.
+- Components render `ActionHubViewModel` (`useActionHub`); they don't re-classify raw `game.question` or Message tags. Which surface owns a question is `hub.surface`; what a choice is, its `kind`.
 - Prefer one display path explained in its code over a new rule here: when a case needs special handling, unify the path and comment the why where it lives.
 
 ## Working rules
