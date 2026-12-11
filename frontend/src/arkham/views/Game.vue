@@ -91,7 +91,6 @@ import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/local
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { questionBehindReveal } from '@/arkham/composables/useActionHub'
-import { interpretSeatOf } from '@/arkham/interpreter'
 import {
   choicesByPlayerKey,
   choicesSourceByPlayerKey,
@@ -2820,34 +2819,6 @@ async function loadImages(urls: string[]): Promise<void> {
   )
 }
 
-// Keep a multi-token reveal mounted while its per-token reaction windows advance.
-// Clearing the question here would tear down and recreate the same modal and
-// token components after every skip, replaying all of their reveal animations.
-function shouldPreserveFocusedChaosWindow() {
-  if (!game.value || !playerId.value || game.value.focusedChaosTokens.length === 0) return false
-  const currentQuestion = game.value.question[playerId.value]
-  return currentQuestion?.tag === 'ChooseOne' && currentQuestion.isWindow === true
-}
-
-// Keep focused-card modals mounted between one-at-a-time choices. The server
-// returns a new question after each card, and clearing the old one eagerly makes
-// the modal disappear and reappear between those responses.
-function shouldPreserveFocusedCardChoice() {
-  if (!game.value || !playerId.value) return false
-  // Not just `focusedCards`: a look that leaves its cards in the search results
-  // (putting them back in any order) is the same one-at-a-time modal.
-  if (ArkhamGame.revealedCards(game.value, playerId.value).length === 0) return false
-  return Boolean(game.value.question[playerId.value])
-}
-
-// The skill test screen stays up through its own round-trips (a commit, the draw): a
-// blanked question empties its commit row, the bag's draw button and its buttons for a
-// frame before the next question puts them back. `processing` holds off a second answer.
-function shouldPreserveSkillTestQuestion() {
-  if (!game.value || !playerId.value) return false
-  return interpretSeatOf(game.value, playerId.value).surface === 'skillTest'
-}
-
 // Read questions (story passages, interludes, resolutions) render as a full-page
 // spread rather than a widget over the board.
 function isStoryQuestion(question: Question | null | undefined): boolean {
@@ -2862,16 +2833,12 @@ async function choose(idx: number) {
   if (idx !== -1 && game.value && !props.spectate) {
     oldQuestion.value = game.value.question
     const questionVersion = game.value.scenarioSteps
-    if (!shouldPreserveFocusedChaosWindow() && !shouldPreserveFocusedCardChoice() && !shouldPreserveSkillTestQuestion()) {
-      // A story screen is the whole page. Blanking its question empties the view
-      // for the round-trip and the next passage pops in from nothing, so hold the
-      // text and mark its choices spent instead.
-      if (isStoryQuestion(game.value.question[playerId.value ?? ''])) {
-        storyAnswerPending.value = true
-      } else {
-        setGameQuestion({})
-      }
-    }
+    /* The question stays on screen until the next one replaces it. Blanking it for the
+     * round-trip took every highlight it drives (a usable card's gold edge, the test
+     * screen's commit row and buttons, a reveal's tokens) off for a frame and back.
+     * `processing` refuses a second answer meanwhile, and the backend drops one that
+     * slips through (questionVersion). A story screen marks its choices spent too. */
+    if (isStoryQuestion(game.value.question[playerId.value ?? ''])) storyAnswerPending.value = true
     sendAnswer(
       JSON.stringify({
         tag: 'Answer',
@@ -2893,9 +2860,7 @@ async function chooseOrdered(choices: number[]) {
 
   oldQuestion.value = game.value.question
   const questionVersion = game.value.scenarioSteps
-  if (!shouldPreserveFocusedChaosWindow() && !shouldPreserveFocusedCardChoice()) {
-    setGameQuestion({})
-  }
+  // Kept on screen like choose() does.
   sendAnswer(
     JSON.stringify({
       tag: 'OrderedAnswer',
