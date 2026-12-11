@@ -160,7 +160,7 @@
     "noteWithCommits": "능력치 + 투입",
     "noteFinal": "최종",
     "emptyToken": "혼돈 토큰",
-    "bagChip": "주머니 {count}",
+    "oddsChip": "성공 확률 {percent}%",
     "effectsChip": "기호 효과",
     "skipChip": "격발 건너뛰기"
   },

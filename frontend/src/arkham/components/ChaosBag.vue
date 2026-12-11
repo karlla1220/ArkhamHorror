@@ -22,7 +22,8 @@ const props = defineProps<{
   skillTest: SkillTest | null
   chaosBag: ChaosBag
   playerId: string
-  // The revealed tokens and the draw are shown by the skill test's own row (SkillTestDuel).
+  // The skill test shows the tokens drawn, the draw and the odds itself (SkillTestDuel, its
+  // odds chip); here only a RevealAndChoose tree and the debug draw remain.
   revealedElsewhere?: boolean
 }>()
 
@@ -180,7 +181,7 @@ const choose = (idx: number) => emit('choose', idx)
       <ChaosBagChoice v-if="chaosBag.choice && 'step' in chaosBag.choice && !game.skillTestResults" :choice="chaosBag.choice.step" :game="game" :playerId="playerId" @choose="choose" />
     </div>
 
-    <div class="token-preview" :class="{ 'token-preview--debug': canForceDraw }">
+    <div v-if="!revealedElsewhere" class="token-preview" :class="{ 'token-preview--debug': canForceDraw }">
       <div
         v-for="(token, idx) in allTokens"
         :key="`${token.face}${idx}`"
@@ -200,10 +201,10 @@ const choose = (idx: number) => emit('choose', idx)
       </div>
     </div>
 
-    <div v-if="showStatsBar || (debug.active && skillTest)" class="bag-toolbar">
+    <div v-if="(showStatsBar && !revealedElsewhere) || (debug.active && skillTest)" class="bag-toolbar">
       <SkillTestDraw v-if="debug.active && skillTest" :gameId="game.id" :skillTest="skillTest" :chaosBag="chaosBag" />
       <Dropdown
-        v-if="showStatsBar"
+        v-if="showStatsBar && !revealedElsewhere"
         class="stats-bar-anchor"
         placement="top"
         :distance="6"
