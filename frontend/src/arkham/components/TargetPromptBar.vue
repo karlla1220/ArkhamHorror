@@ -21,6 +21,7 @@ import {
 } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 
 const props = defineProps<{
   game: Game
@@ -195,14 +196,9 @@ function chipMeta(item: InterpretedChoice): string | null {
   } else if (item.actionCategory === 'evade' && enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined) {
     parts.push(t('hud.target.enemyEvadeStat', { value: enemy.modifiedEvade }))
   }
-  if (enemy.modifiedHealth !== null && enemy.modifiedHealth !== undefined) {
-    const dmg = enemy.tokens?.Damage ?? 0
-    parts.push(
-      t('hud.target.enemyHpStat', {
-        current: Math.max(0, enemy.modifiedHealth - dmg),
-        max: enemy.modifiedHealth,
-      }),
-    )
+  const health = enemyHealthReading(enemy)
+  if (health.max !== null) {
+    parts.push(t('hud.target.enemyHpStat', { current: health.left, max: health.max }))
   }
   return parts.length > 0 ? parts.join(' · ') : null
 }

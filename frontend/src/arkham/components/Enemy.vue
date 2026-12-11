@@ -30,6 +30,8 @@ import Event from '@/arkham/components/Event.vue'
 import Skill from '@/arkham/components/Skill.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
+import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
@@ -276,7 +278,8 @@ const debug = useDebug()
 // token panel is placed here.
 const cardDrop = cardDropHandlers(props.game.id, () => enemyTarget(props.enemy.id))
 
-const enemyDamage = computed(() => (props.enemy.tokens[TokenType.Damage] || 0) + props.enemy.assignedDamage)
+// Health left, damage on it and damage about to land, as every enemy surface reads them.
+const healthReading = computed(() => enemyHealthReading(props.enemy))
 const enemyTokens = computed(() => {
   const { Damage, ...rest } = props.enemy.tokens
   return rest
@@ -332,11 +335,11 @@ const cannotBeDamagedModifier = computed(() => {
 
 const isCannotBeDamaged = computed(() => cannotBeDamagedModifier.value !== null)
 
-/* An enemy that cannot be damaged, or that has no health at all (Cthulhu (Ancient
- * Evil) prints a dash), has no damage pool worth showing. Still show it if damage
- * has somehow landed, so nothing is ever silently hidden. */
+/* An enemy with no health at all (Cthulhu (Ancient Evil) prints a dash) has no bar worth
+ * showing. Still show the damage if some has somehow landed, so nothing is ever silently
+ * hidden. One that cannot be damaged keeps its bar, greyed (locked). */
 const showDamage = computed(() =>
-  enemyDamage.value > 0 || (!isCannotBeDamaged.value && !isUnvaluedCalculation(props.enemy.health))
+  healthReading.value.dealt + healthReading.value.pending > 0 || !isUnvaluedCalculation(props.enemy.health)
 )
 
 const cannotBeDamagedCardCode = computed<string | null>(() => {
@@ -541,13 +544,19 @@ function onDrop(event: DragEvent) {
               :horror="enemy.sanityDamage"
               :threat="isAttacking"
             />
+            <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies -->
+            <EnemyHealthBar
+              v-if="!omnipotent && !attached && showDamage"
+              :reading="healthReading"
+              :shot="shot"
+              :locked="isCannotBeDamaged"
+            />
           </div>
 
           <div class="pool">
             <div class="keys" v-if="keys.length > 0">
               <KeyToken v-for="k in keys" :key="keyToId(k)" :keyToken="k" :game="game" :playerId="playerId" @choose="choose" />
             </div>
-            <PoolItem v-if="!omnipotent && !attached && showDamage" type="health" :amount="enemyDamage" />
             <TokenPool :tokens="enemyTokens" :target="enemyTarget(enemy.id)" />
             <PoolItem v-if="enemy.cardsUnderneath.length > 0" type="card" :amount="enemy.cardsUnderneath.length" />
             <SealedChaosTokens

@@ -76,6 +76,8 @@
   --taboo: #9869f5;
   --health: #ae4236;
   --sanity: #2c7fc0;
+  /* An enemy health bar's cells a played damage row just took, draining away (EnemyHealthBar.vue). */
+  --health-drain: #f3e3c4;
 
   --blessed: #6a5720;
   --cursed: #270F31;
@@ -182,6 +184,8 @@
   /* An enemy's small scene card on the board and in an engagement: wide (the baked card is 800x656),
      at the width its attack numbers still read. */
   --scene-enemy-width: 64px;
+  /* A token (doom, clue…) on an enemy's scene card: near its attack discs' size (30% of the card). */
+  --scene-enemy-token: calc(var(--scene-enemy-width) * 0.26);
 
   --teal: #66C8D6;
 
