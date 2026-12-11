@@ -97,10 +97,10 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
   height: 100%;
 }
 
-/* White with an ink outline, in the app's Typewriter face (one weight: no synthesized bold). */
+/* White with an ink outline, in the app's Teutonic face (the user's pick for location discs). */
 .scene-location__disc b {
   position: relative;
-  font: 400 calc(19.5cqw * 0.52) / 1 Typewriter, 'Times New Roman', serif;
+  font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
   color: #fbf3e2;
   -webkit-text-stroke: 0.75cqw var(--gothic-parchment-ink);
   paint-order: stroke fill;
