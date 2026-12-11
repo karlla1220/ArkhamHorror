@@ -396,59 +396,75 @@ export function logPlayback(entry: LogEntry, log: readonly LogEntry[]): 'marker'
   return inTestDecision(entry, log) ? null : kind
 }
 
-/* Rows that only say back what the seat that wrote them just clicked: "Roland gains 1
- * resource" after Roland took the resource action. Played in every other seat; in the
- * clicking seat's own the row is left out of the playback (it stays in the log), so it
- * doesn't hold that seat's next question to tell it what it already knows. What the
- * click set off -- a card's effect, an attack of opportunity, a draw, a test -- still
- * plays there.
+/* Rows that only say back what this seat just clicked: "Roland plays .45 Automatic" after
+ * Roland played it. Played in every other seat; in the clicking seat's own the row is left
+ * out of the playback (it stays in the log), so it doesn't hold that seat's next question
+ * to tell it what it already knows. What the click set off -- a card's effect, an attack of
+ * opportunity, a draw, a test -- still plays there.
  *
- * Which click a row repeats is read from the seat's choices on screen before the update
- * (InterpretedChoice), never from the click itself: each entry says which of those
- * choices the row is the echo of, by the place, card or ability the row names. */
-type EchoOf = (vars: Readonly<Record<string, LogPart>>, choice: InterpretedChoice) => boolean
+ * One path for every key (echoRows): a row is an echo when
+ *   1. its key has an entry here,
+ *   2. it names this seat's investigator as the one who did it,
+ *   3. it is not an effect inside a card's block (a card played by anyone: Emergency Cache's
+ *      resources are what the card did; Shortcut moving Roland is Daisy's click),
+ *   4. it comes before the game moves on (a turn, round or phase starting): what follows
+ *      belongs to the next part of the game, not to the click,
+ *   5. and its entry says yes.
+ * An entry that is the investigator's own decision by the rules says yes outright. One
+ * the engine writes the same whether clicked or not (a move, resources gained, an enemy engaging)
+ * asks the choices the seat had on screen before the update; those are empty unless the
+ * engine was waiting on this seat alone (ownEchoes), so a row of anyone else's answer is
+ * never taken for its click. A new kind is one line here. */
+export interface EchoContext {
+  vars: Readonly<Record<string, LogPart>>
+  choices: readonly InterpretedChoice[]
+}
 const names = (choice: InterpretedChoice, part: LogPart | undefined) => {
   const ref = part?.tag === 'LogRefPart' ? part.contents : null
   return !!ref && [ref.entityId, ref.cardId].some((id) => id !== null && choice.highlightIds.includes(id))
 }
-export const LOG_ECHOES: Readonly<Record<string, EchoOf>> = {
-  'log.gainsResources': (_, c) => c.actionCategory === 'resource',
-  // A destination picked from the action dock, or from a card's own "choose a location".
-  'log.movesTo': (v, c) => (c.actionCategory === 'move' || c.kind === 'target') && names(c, v.location),
-  'log.engages': (v, c) => c.actionCategory === 'engage' && names(c, v.enemy),
-  'log.playsCard': (v, c) => (c.actionCategory === 'playCard' || c.triggerKind === 'fast') && names(c, v.card),
-  'log.activatesAbility': (v, c) => c.ability !== null && names(c, v.source),
-  // Forced abilities are logged under their own key: nobody clicked them.
-  'log.triggersAbility': (v, c) => c.ability !== null && names(c, v.source),
-  'log.resigns': (_, c) => c.actionCategory === 'resign',
+const own = () => true
+export const LOG_ECHOES: Readonly<Record<string, (ctx: EchoContext) => boolean>> = {
+  // The investigator's own decision by the rules: forced abilities have a key of their own.
+  'log.playsCard': own,
+  'log.activatesAbility': own,
+  'log.triggersAbility': own,
+  // Written the same whether clicked or not: only a choice on screen tells. (A move the game
+  // makes without forcing it reads "moves to" too.)
+  'log.movesTo': ({ vars, choices }) => choices.some((c) => (c.actionCategory === 'move' || c.kind === 'target') && names(c, vars.location)),
+  'log.gainsResources': ({ choices }) => choices.some((c) => c.actionCategory === 'resource'),
+  'log.engages': ({ vars, choices }) => choices.some((c) => c.actionCategory === 'engage' && names(c, vars.enemy)),
 }
 
-/** The one row among `fresh` that repeats one of `choices`, made by `investigatorId`: the
- * first in log order, since one click says back at most one row. */
-export function echoedRow(
+const MOVES_ON = /^log\.(turn|round|phase\.)/
+const cardEffect = (e: LogEntry) =>
+  e.group?.role === 'GroupMember' && e.group.id.split('/').some((k) => k.startsWith('cardPlay:'))
+
+/** The seqs of the rows among `fresh` that only repeat a click of the seat playing
+ * `investigatorId`, given the choices it had on screen. */
+export function echoRows(
   fresh: readonly LogEntry[],
-  choices: readonly InterpretedChoice[],
   investigatorId: string,
-): number | null {
+  choices: readonly InterpretedChoice[],
+): Set<number> {
+  const echoes = new Set<number>()
   for (const e of fresh) {
     const key = headKey(e)
+    if (key && MOVES_ON.test(key)) break
     const echo = key ? LOG_ECHOES[key] : undefined
     const vars = headVars(e)
-    if (!echo || !vars) continue
+    if (!echo || !vars || cardEffect(e)) continue
     const who = vars.investigator?.tag === 'LogRefPart' ? vars.investigator.contents.entityId : null
-    if (who === investigatorId && choices.some((c) => echo(vars, c))) return e.seq
+    if (who === investigatorId && echo({ vars, choices })) echoes.add(e.seq)
   }
-  return null
+  return echoes
 }
 
-/** The row in `fresh` that repeats this seat's own click, given the game as it stood
- * before the rows arrived. Only when the engine was waiting on this seat alone: then the
- * rows are its answer's. With others asked too (or its question held back behind a
- * reveal, so nothing could be clicked) there is no telling whose answer they are, and
- * every row plays. */
-export function ownEcho(before: Game, playerId: string, fresh: readonly LogEntry[]): number | null {
-  const asked = Object.keys(before.question ?? {}).filter((pid) => before.question[pid])
-  if (asked.length !== 1 || asked[0] !== playerId) return null
+/** echoRows for one seat, from the game as it stood before the rows arrived. */
+export function ownEchoes(before: Game, playerId: string, fresh: readonly LogEntry[]): Set<number> {
   const seat = interpretSeatOf(before, playerId)
-  return seat.investigatorId ? echoedRow(fresh, seat.allChoices, seat.investigatorId) : null
+  if (!seat.investigatorId) return new Set()
+  const asked = Object.keys(before.question ?? {}).filter((pid) => before.question[pid])
+  const alone = asked.length === 1 && asked[0] === playerId
+  return echoRows(fresh, seat.investigatorId, alone ? seat.allChoices : [])
 }

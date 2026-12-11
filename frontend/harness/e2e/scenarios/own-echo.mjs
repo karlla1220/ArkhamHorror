@@ -1,10 +1,16 @@
 // A row that only says back what a seat just clicked is left out of that seat's own
 // playback (LOG_ECHOES): Roland takes the resource action; Daisy's and Wendy's windows
 // play "Roland gains 1 resource", Roland's plays nothing and offers his next action at once.
-// Then Roland draws: a draw is news (the card), so his own window still plays it (the
+// Then Roland plays Emergency Cache: the play is his click (left out of his window), the 3
+// resources it gives are what the card did (played everywhere). Then Roland draws: a draw is news (the card), so his own window still plays it (the
 // row is his alone to read: the others never play another seat's draw).
+import { id } from '../steps.mjs'
+
 export const fixture = 'gathering-3p.json'
-export async function setup() {}
+const CACHE = id(951)
+export async function setup({ engine, debug }) {
+  for (const m of [debug.createCard(CACHE, '01088'), debug.toHand(CACHE, 'c01001')]) await engine.raw(m)
+}
 
 // Every 재생 모달 a window shows from now on, by its sentence.
 const RECORD = () => {
@@ -36,6 +42,24 @@ export const steps = [
       const own = await played(c, 'roland')
       if (own.length) throw new Error(`Roland's window played ${JSON.stringify(own)} for his own click`)
       return JSON.stringify({ others, daisyStillPlaying, own })
+    },
+  },
+  {
+    name: 'Roland plays Emergency Cache → everyone plays the 3 resources, only the others play the card being played',
+    run: async (c) => {
+      await c.decides('roland')
+      await Promise.all(c.names.map((n) => c.page(n).evaluate(RECORD)))
+      await c.answer('roland', 'img.card--can-interact.in-hand[src*="01088"]')
+      const all = await c.until('every window to play the gain, the others the play too', async () => {
+        const all = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, await played(c, n)])))
+        const gain = (n) => all[n].some((s) => s.includes('자원'))
+        const play = (n) => all[n].some((s) => s.includes('플레이'))
+        return gain('roland') && ['daisy', 'wendy'].every((n) => gain(n) && play(n)) ? all : JSON.stringify(all)
+      }, 30000)
+      await c.sleep(1500)
+      const own = await played(c, 'roland')
+      if (own.some((s) => s.includes('플레이'))) throw new Error(`Roland's window played his own card play: ${JSON.stringify(own)}`)
+      return JSON.stringify(all)
     },
   },
   {

@@ -5,7 +5,7 @@ import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
-import { killingShot, logBoardEffect, logDamageAmount, logPlayback, ownEcho, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { killingShot, logBoardEffect, logDamageAmount, logPlayback, ownEchoes, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import { revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
@@ -19,7 +19,7 @@ import { useLockQueue } from '@/arkham/lockQueue'
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
  * Which rows play is logPlayback's call, whoever did them -- this seat included, but for
- * the one row that only says back what this seat just clicked (ownEcho, LOG_ECHOES).
+ * the rows that only say back what this seat just clicked (ownEchoes, LOG_ECHOES).
  *
  * While rows wait to be played this holds uiLock, the same lock a reveal holds: the
  * board moves on underneath, the question waits (Game.vue queues the update and
@@ -292,10 +292,10 @@ watch(
     lastSigs = sigs
     const rows: Row[] = []
     // props.game is still the state the seat answered in: the update is applied after its log.
-    const echo = spectate.value ? null : ownEcho(props.game, props.playerId, fresh)
+    const echoes = spectate.value ? new Set<number>() : ownEchoes(props.game, props.playerId, fresh)
     for (const entry of fresh) {
-      const a = entry.seq === echo ? null : toAnnouncement(entry, entries, fresh)
-      trace(entry.seq === echo ? 'echo' : a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
+      const a = echoes.has(entry.seq) ? null : toAnnouncement(entry, entries, fresh)
+      trace(echoes.has(entry.seq) ? 'echo' : a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
       // In play order already, so a reveal placed among them (lockQueue.ts) cuts them there.
       if (a) enqueue(rows, { a, header: entry.group?.role === 'GroupHeader', seq: a.seq })
     }
