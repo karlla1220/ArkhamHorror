@@ -7,6 +7,7 @@ import SceneEnemyArt from '@/arkham/components/SceneEnemyArt.vue'
 import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
 import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
 import { cardImage } from '@/arkham/cardImages'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 import { markSceneEnemyFrameMissing, sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import type { Enemy } from '@/arkham/types/Enemy'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -49,6 +50,7 @@ watch(frame, (ok) => { if (!ok) emit('missing') }, { immediate: true })
       :evade="enemy?.modifiedEvade"
       :printedFight="enemy?.printedFight"
       :printedEvade="enemy?.printedEvade"
+      :reading="enemy ? enemyHealthReading(enemy) : undefined"
     />
     <SceneEnemyDiscs :damage="enemy?.healthDamage" :horror="enemy?.sanityDamage" :threat="threat" />
   </div>
