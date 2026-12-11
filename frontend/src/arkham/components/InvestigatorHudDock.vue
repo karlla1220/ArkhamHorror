@@ -1147,6 +1147,7 @@ onBeforeUnmount(() => {
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
         'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !highlight.isPlayingThreat(investigator.id),
         'hud-identity--playing-threat': highlight.isPlayingThreat(investigator.id),
+        'playback-anchor': highlight.isPlayingPrimary(investigator.id),
       }"
       :data-id="investigator.id"
       :data-image="fullCardImageUrl"

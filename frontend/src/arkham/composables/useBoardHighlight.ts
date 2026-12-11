@@ -13,9 +13,10 @@ export interface BoardHighlightStore {
   isHovered: (id: string | null | undefined) => boolean
   isFocusedTarget: (id: string | null | undefined) => boolean
   isHighlighted: (...ids: (string | null | undefined)[]) => boolean
-  setPlaying: (ids: Iterable<string>, effect: LogBoardEffect) => void
+  setPlaying: (ids: Iterable<string>, effect: LogBoardEffect, primary?: string | null) => void
   clearPlaying: () => void
   isPlayingThreat: (...ids: (string | null | undefined)[]) => boolean
+  isPlayingPrimary: (...ids: (string | null | undefined)[]) => boolean
 }
 
 export const boardHighlightKey: InjectionKey<BoardHighlightStore> = Symbol('boardHighlight')
@@ -29,6 +30,9 @@ export function createBoardHighlightStore(): BoardHighlightStore {
    * second set, which the places drawing an attacking enemy's ring show stronger. */
   const playingIds = ref<ReadonlySet<string>>(new Set())
   const playingThreatIds = ref<ReadonlySet<string>>(new Set())
+  /* The row's one place the 재생 모달 sits beside (logPrimaryId): the places drawing it add
+   * `playback-anchor`, and components.css gives one copy of it the CSS anchor name. */
+  const playingPrimary = ref<string | null>(null)
 
   const setHoverIds = (ids: Iterable<string>) => {
     hoveredIds.value = new Set(ids)
@@ -56,8 +60,9 @@ export function createBoardHighlightStore(): BoardHighlightStore {
 
   /* The one place a played row's board effect (LOG_BOARD_EFFECTS) is applied: a new
    * effect is a case here, and the places it lights read it from this store. */
-  const setPlaying = (ids: Iterable<string>, effect: LogBoardEffect) => {
+  const setPlaying = (ids: Iterable<string>, effect: LogBoardEffect, primary: string | null = null) => {
     clearPlaying()
+    playingPrimary.value = primary
     switch (effect) {
       case 'ring':
         playingIds.value = new Set(ids)
@@ -75,12 +80,16 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const clearPlaying = () => {
     if (playingIds.value.size > 0) playingIds.value = new Set()
     if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
+    playingPrimary.value = null
   }
 
   /* Any of the ids a place is known by: a card ref in a log row names a card by its
    * cardId, and a treachery's or enemy's entity id need not be it (logRefId). */
   const isPlayingThreat = (...ids: (string | null | undefined)[]) =>
     ids.some((id) => Boolean(id && playingThreatIds.value.has(id)))
+
+  const isPlayingPrimary = (...ids: (string | null | undefined)[]) =>
+    playingPrimary.value !== null && ids.includes(playingPrimary.value)
 
   // Hover (and playback): an action's targets keep the usable look and only the one
   // pointed at is hub-highlighted. What stays lit under the dim asks isFocusedTarget.
@@ -103,6 +112,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     setPlaying,
     clearPlaying,
     isPlayingThreat,
+    isPlayingPrimary,
   }
 }
 

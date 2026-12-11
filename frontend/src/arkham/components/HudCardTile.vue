@@ -117,6 +117,7 @@ function activate() {
           'hud-slot-cell--hub-highlighted': highlight.isHighlighted(tile.id, tile.cardId) && !highlight.isPlayingThreat(tile.id, tile.cardId),
           'hud-threat-card--resolving': tile.resolving,
           'hud-threat-card--playing-threat': highlight.isPlayingThreat(tile.id, tile.cardId),
+          'playback-anchor': highlight.isPlayingPrimary(tile.id, tile.cardId),
         },
       ]"
       :data-image-id="tile.artId"

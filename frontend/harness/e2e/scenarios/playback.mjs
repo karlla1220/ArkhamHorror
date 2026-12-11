@@ -4,6 +4,7 @@
 // investigator's card and HUD portrait in the threat ring), a move (the hovered ring),
 // doom placed on the agenda (the threat ring in the top bar), an investigator resigning
 // (a scene), and the agenda advancing (a scene in the threat tone, then its spotlight).
+// The damage and the move sit their 재생 모달 beside the place on the map.
 // Every window must play each row; a reload never replays one. The moments the rings
 // show are shot from one window as they play (<step>-<label>-<seat>.png).
 import { id, surface, everyWindow, revealSeen, soak } from '../steps.mjs'
@@ -52,6 +53,17 @@ const RECORD = () => {
       // The board rings a playing row's places itself (useBoardHighlight's playing set).
       rings: document.querySelectorAll(RINGS).length,
       marks: MARKS.filter((m) => document.querySelector(m)),
+      // Where the 재생 모달 sits: beside the copy holding the anchor name (just below or
+      // above it, overlapping it sideways), else in the middle.
+      at: (() => {
+        const anchor = [...document.querySelectorAll('.playback-anchor')]
+          .find((e) => getComputedStyle(e).anchorName === '--playback-target')
+        if (!anchor) return 'middle'
+        const m = a.getBoundingClientRect()
+        const t = anchor.getBoundingClientRect()
+        const beside = m.left < t.right && m.right > t.left && (Math.abs(m.top - t.bottom) < 30 || Math.abs(m.bottom - t.top) < 30)
+        return beside ? `beside ${anchor.closest('.location-cards-container') ? 'map' : 'elsewhere'}` : 'away'
+      })(),
     }
     const key = JSON.stringify(s)
     if (key !== last) window.__played.push(s)
@@ -92,6 +104,13 @@ async function markedEverywhere(c, what, marks, where = c.names) {
     const missing = where.filter((n) => !all[n].some((s) => marks.every((m) => s.marks.includes(m))))
     return missing.length === 0 || `${missing.join(',')}: ${missing.map((n) => JSON.stringify(all[n].map((s) => [s.sentence, s.marks]).slice(-4))).join(' | ')}`
   }, 30000)
+}
+
+// The 재생 모달 sat beside the row's place on the map, in every window that played it with `marks`.
+async function besideOnMap(c, what, marks) {
+  const all = await Promise.all(c.names.map((n) => played(c, n)))
+  const away = c.names.filter((n, k) => !all[k].some((s) => marks.every((m) => s.marks.includes(m)) && s.at === 'beside map'))
+  if (away.length) throw new Error(`${what}: the 재생 모달 not beside its place on the map in ${away}: ${away.map((n) => JSON.stringify(all[c.names.indexOf(n)].map((s) => [s.sentence, s.at]))).join(' | ')}`)
 }
 
 // A debug-placed encounter card is drawn as at the table: it plays, then each window's reveal closes.
@@ -164,6 +183,7 @@ export const steps = [
       const path = await shot
       await markedEverywhere(c, 'the damage on his card and portrait', marks, ['roland'])
       await markedEverywhere(c, 'the damage on his card', ['.investigator--playing-threat'])
+      await besideOnMap(c, 'the damage', ['.investigator--playing-threat'])
       return `shot ${path}`
     },
   },
@@ -187,6 +207,7 @@ export const steps = [
       })
       const path = await shot
       await markedEverywhere(c, 'the move in the hovered ring', marks)
+      await besideOnMap(c, 'the move', marks)
       return `shot ${path}`
     },
   },
