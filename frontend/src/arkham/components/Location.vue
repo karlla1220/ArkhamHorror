@@ -91,8 +91,8 @@ const image = computed(() => {
 })
 const { displayedImage, flipping } = useCardFlip(image)
 
-// A revealed location shows as its scene tile (SceneLocationTile) while the tile's local assets load;
-// unrevealed, enemy-locations and story-backed locations keep the card.
+// A location shows as its scene tile (SceneLocationTile) while the tile's local assets load;
+// enemy-locations and story-backed locations keep the card.
 const sceneMissing = ref(false)
 const sceneName = computed(() => lookupCardName(dbCards, props.location.cardCode, props.location.label))
 const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
@@ -516,8 +516,12 @@ const removeAttrs = (token: string, count: number) =>
 const inFlight = (token: string, count: number) =>
   draggedOff(locationTarget(props.location.id), token, count)
 const sceneTile = computed(
-  () => props.location.revealed && !props.location.enemyLocation && !locationStory.value && !sceneMissing.value && !flipping.value,
+  () => !props.location.enemyLocation && !locationStory.value && !sceneMissing.value && !flipping.value,
 )
+// Only a revealed tile carries the clue disc; clues on an unrevealed one stay in the pool.
+const sceneClueDisc = computed(() => sceneTile.value && props.location.revealed)
+// the two sides use different strips: a side whose strip was missing must not keep the other side off
+watch(() => props.location.revealed, () => { sceneMissing.value = false })
 const displayedClues = computed(() => {
   const count = clues.value ?? 0
   return Math.max(0, count - inFlight('Clue', count))
@@ -745,6 +749,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 v-if="sceneTile"
                 :data-id="id"
                 :image="displayedImage"
+                :unrevealed="!location.revealed"
                 :name="sceneName"
                 :shroud="location.modifiedShroud"
                 :clues="displayedClues"
@@ -789,10 +794,10 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 
           <div
             class="clues pool location-pool"
-            v-if="!flipping && (((clues ?? 0) > 0 && !sceneTile) || displayedFloodLevel)"
+            v-if="!flipping && (((clues ?? 0) > 0 && !sceneClueDisc) || displayedFloodLevel)"
           >
             <PoolItem
-              v-if="(clues ?? 0) > 0 && !sceneTile"
+              v-if="(clues ?? 0) > 0 && !sceneClueDisc"
               type="clue"
               :amount="displayedClues"
               :style="displayedClues > 0 ? undefined : { display: 'none' }"
