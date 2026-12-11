@@ -243,7 +243,8 @@ const commitSlots = computed(() => {
     const uncommit = uncommitByCard.get(contents.id) ?? null
     uncommitByCard.delete(contents.id)
     return {
-      key: `in-${contents.id}`,
+      // Keyed by card in both groups, so a card committed or taken back slides between them.
+      key: `card-${contents.id}`,
       cardId: contents.id as string | null,
       code: contents.cardCode,
       committed: true,
@@ -255,7 +256,7 @@ const commitSlots = computed(() => {
     slots.push({ key: `in-${item.index}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: true, item, portrait: null })
   }
   for (const item of availableCommitChoices.value) {
-    slots.push({ key: `hand-${item.index}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
+    slots.push({ key: `card-${item.targetRef?.cardId ?? item.targetRef?.id ?? `hand-${item.index}`}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
   }
   return slots
 })
@@ -1056,8 +1057,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
            the hand when the same card is also in a hand. The duel fires a shot from each source:
            a .st-source-mod with its value, then each committed .card-row-card. -->
       <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box">
-        <div class="st-commit-hand-list">
-          <div v-if="skillMods.length > 0" class="st-source-mods">
+        <TransitionGroup tag="div" name="st-commit" class="st-commit-hand-list">
+          <div v-if="skillMods.length > 0" key="mods" class="st-source-mods">
             <div
               v-for="m in skillMods"
               :key="m.key"
@@ -1104,7 +1105,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <!-- What a click does, on hover: + puts it in, − takes it back. -->
             <span v-if="slot.item" class="st-commit-slot__mark" aria-hidden="true">{{ slot.committed ? '−' : '+' }}</span>
           </div>
-        </div>
+        </TransitionGroup>
       </div>
 
       <!-- Below the commit row: what comes and goes during the test. It only grows downward. -->
@@ -1930,6 +1931,26 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex: 0 1 92px;
   min-width: 0;
   transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+/* A card committed or taken back slides to its place (and up or down); one that comes in
+   rises into place. One that goes just goes, so the rest close up at once. */
+.st-commit-move {
+  transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.18s ease;
+}
+
+.st-commit-enter-active {
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+}
+
+.st-commit-enter-from {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-commit-move,
+  .st-commit-enter-active { transition: none; }
 }
 
 .st-commit-slot--in {

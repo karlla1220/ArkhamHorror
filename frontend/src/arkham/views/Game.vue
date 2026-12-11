@@ -91,6 +91,7 @@ import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/local
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { questionBehindReveal } from '@/arkham/composables/useActionHub'
+import { interpretSeatOf } from '@/arkham/interpreter'
 import {
   choicesByPlayerKey,
   choicesSourceByPlayerKey,
@@ -2839,6 +2840,14 @@ function shouldPreserveFocusedCardChoice() {
   return Boolean(game.value.question[playerId.value])
 }
 
+// The skill test screen stays up through its own round-trips (a commit, the draw): a
+// blanked question empties its commit row, the bag's draw button and its buttons for a
+// frame before the next question puts them back. `processing` holds off a second answer.
+function shouldPreserveSkillTestQuestion() {
+  if (!game.value || !playerId.value) return false
+  return interpretSeatOf(game.value, playerId.value).surface === 'skillTest'
+}
+
 // Read questions (story passages, interludes, resolutions) render as a full-page
 // spread rather than a widget over the board.
 function isStoryQuestion(question: Question | null | undefined): boolean {
@@ -2853,7 +2862,7 @@ async function choose(idx: number) {
   if (idx !== -1 && game.value && !props.spectate) {
     oldQuestion.value = game.value.question
     const questionVersion = game.value.scenarioSteps
-    if (!shouldPreserveFocusedChaosWindow() && !shouldPreserveFocusedCardChoice()) {
+    if (!shouldPreserveFocusedChaosWindow() && !shouldPreserveFocusedCardChoice() && !shouldPreserveSkillTestQuestion()) {
       // A story screen is the whole page. Blanking its question empties the view
       // for the round-trip and the next passage pops in from nothing, so hold the
       // text and mark its choices spent instead.

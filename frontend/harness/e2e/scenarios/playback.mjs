@@ -146,7 +146,7 @@ const dealDamage = (enemyId, n) => ({
 
 const enemyByCard = async (c, cardId) => Object.values((await c.engine.get()).enemies).find((e) => e.cardId === cardId)
 // The box an enemy is drawn in: its card on the map, or its thumb beside the one it engages.
-const enemyBox = (where, enemyId) => where === 'map' ? `.card-wrapper:has(> img.enemy[data-id="${enemyId}"])` : thumb(enemyId)
+const enemyBox = (where, enemyId) => where === 'map' ? `.card-wrapper:has(img.enemy[data-id="${enemyId}"])` : thumb(enemyId)
 
 // Playwright's own ffmpeg (VP9 in and out): trim the film to the moment, and crop a zoom on the card.
 const FFMPEG = ['ffmpeg-1013', 'ffmpeg-1011'].map((d) => `${homedir()}/.cache/ms-playwright/${d}/ffmpeg-linux`).find(existsSync)
