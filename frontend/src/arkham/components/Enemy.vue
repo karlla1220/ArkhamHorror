@@ -818,6 +818,18 @@ img.card.enemy--highlighted,
   transform: rotate(calc(var(--ui-rotation) + var(--exhaust-rotation))) translateX(-10px);
 }
 
+/* A scene card is not turned sideways when exhausted (it is already wide, and its pools do not turn
+   with it): it tilts and greys like an exhausted token. A usable one is not greyed: the filter would
+   grey its usable ring too, and that ring says more. */
+.card-wrapper.exhausted:has(> .card--scene) {
+  --exhaust-rotation: 10deg;
+  transform: rotate(calc(var(--ui-rotation) + var(--exhaust-rotation)));
+}
+
+.card-wrapper.exhausted:not(:has(> .enemy--can-interact)) > :is(.card--scene, .enemy-scene-discs) {
+  filter: grayscale(0.85) brightness(0.85);
+}
+
 .spirit-icon {
   position: absolute;
   bottom: 8%;

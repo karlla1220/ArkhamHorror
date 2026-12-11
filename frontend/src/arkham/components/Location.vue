@@ -1207,6 +1207,13 @@ img.card.source-highlight {
     align-items: center;
     justify-content: center;
   }
+  /* On a scene card the top is its fight/health/evade, the bottom corners its attack discs and the
+     bottom centre a gunshot's number (PlaybackFx): its pools hang on the left edge, mid-height. */
+  &:deep(.card-frame:has(.card--scene) > .pool) {
+    top: 28%;
+    left: -9px;
+    justify-content: flex-start;
+  }
   &:deep(.poolItem) {
     width: calc(var(--card-width) * 0.4) !important;
   }
@@ -1226,6 +1233,10 @@ img.card.source-highlight {
 
   > div:not(:last-child) {
     margin-top: -40px;
+  }
+  /* scene cards are shorter than cards: overlap by a share of them, so the one above keeps its top half */
+  > div:not(:last-child):where(:has(.card--scene)) {
+    margin-top: calc(var(--scene-enemy-width) * -0.4);
   }
 }
 

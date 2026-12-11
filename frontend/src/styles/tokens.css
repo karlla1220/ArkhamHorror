@@ -169,7 +169,7 @@
 
   /* An enemy's small scene card on the board and in an engagement: wide (the baked card is 800x656),
      at the width its attack numbers still read. */
-  --scene-enemy-width: 96px;
+  --scene-enemy-width: 64px;
 
   --teal: #66C8D6;
 
