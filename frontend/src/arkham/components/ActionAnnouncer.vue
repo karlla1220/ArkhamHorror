@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -7,6 +7,7 @@ import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
 import { killingShot, logBoardEffect, logDamageAmount, logPlayback, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
+import { revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -248,6 +249,8 @@ async function pump() {
       waiting.value = queue.length
       visible.value = true
       highlight.setPlaying(next)
+      // Its place off the map's view: the map scrolls to it, so the 재생 모달 sits beside it.
+      void nextTick(revealPlaybackAnchor)
       await wait(next.kill ? KILL_SCENE_MS : next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.

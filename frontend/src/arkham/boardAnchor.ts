@@ -47,3 +47,24 @@ export function mapFirst<T extends Element>(els: T[]): T[] {
   const onMap = (e: Element) => !!e.closest('.location-cards-container')
   return [...els].sort((a, b) => Number(onMap(b)) - Number(onMap(a)))
 }
+
+/* The 재생 모달 sits beside the map's copy of its row's place (components.css); one off the
+ * map's view leaves it in the middle, over the hand. So the map scrolls it into view, the
+ * least way, as the row starts. Never zooms, never scrolls back, and leaves alone a map
+ * being dragged (Scenario.vue marks it) and a place drawn only in the HUD. Scrolled by
+ * hand: scrollIntoView would scroll every scrolling ancestor, the page too. */
+export function revealPlaybackAnchor() {
+  const anchor = document.querySelector('.location-cards-container .playback-anchor')
+  const scroller = anchor?.closest<HTMLElement>('.location-cards-scroller')
+  if (!anchor || !scroller || scroller.dataset.panning !== undefined) return
+  const a = anchor.getBoundingClientRect()
+  const s = scroller.getBoundingClientRect()
+  const left = s.left + scroller.clientLeft
+  const top = s.top + scroller.clientTop
+  // 'nearest': the least scroll that shows it whole, or its start when it is bigger than the view.
+  const nearest = (start: number, end: number, from: number, size: number) =>
+    start < from ? (end > from + size ? 0 : start - from) : end > from + size ? Math.min(start - from, end - from - size) : 0
+  const dx = nearest(a.left, a.right, left, scroller.clientWidth)
+  const dy = nearest(a.top, a.bottom, top, scroller.clientHeight)
+  if (dx !== 0 || dy !== 0) scroller.scrollBy({ left: dx, top: dy, behavior: 'smooth' })
+}
