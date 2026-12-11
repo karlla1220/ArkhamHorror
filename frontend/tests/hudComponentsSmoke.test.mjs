@@ -1656,6 +1656,20 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
     })
 
+    await t.test('An apply-results button asked with no test open falls back to the choice modal', async () => {
+      // Only the spec suite reaches this shape, but no question may be left undrawn.
+      const game = makeRichGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [{ tag: 'SkillTestApplyResultsButton' }] } } })
+      game.removedFromPlay = []
+      for (const i of Object.values(game.investigators)) { i.discard ??= []; i.cardsUnderneath ??= [] }
+      for (const group of [game.assets, game.events, game.locations, game.acts]) {
+        for (const e of Object.values(group ?? {})) e.cardsUnderneath ??= []
+      }
+      for (const k of ['discard', 'victoryDisplay', 'setAsideCards', 'cardsUnderScenarioReference', 'cardsUnderAgendaDeck', 'cardsUnderActDeck', 'cardsNextToAgendaDeck', 'cardsNextToActDeck', 'deckDiscards']) game.scenario[k] ??= []
+      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/components/ChoiceModal.vue')
+      const { html, teleports } = await mountAndRender(game, PLAYER_1, { extra: () => h(ChoiceModal, { game, playerId: PLAYER_1 }) })
+      assert.ok((html + Object.values(teleports).join('')).includes('계속 (결과 적용)'), 'The apply-results button is drawn somewhere')
+    })
+
     await t.test('A search asked while a test applies its results (Eureka!) shows its cards in the choice modal', async () => {
       const found = ['card-a', 'card-b', 'card-c']
       const eurekaGame = makeRichGame({

@@ -78,6 +78,8 @@ const questionChoices = computed(() => {
     if (tag === MessageType.SKILL_LABEL_WITH_LABEL) return true
     if (tag === MessageType.CONNECTION_LABEL) return true
     if (tag === MessageType.COST_LABEL) return true
+    // Inside the test screen these are its own buttons; elsewhere this list is their fallback.
+    if (tag === MessageType.START_SKILL_TEST_BUTTON || tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON) return !props.isSkillTest
 
     return false
   })
@@ -600,6 +602,9 @@ const showChoices = computed(() => {
     return false
   }
   if (choices.value.some(choiceRequiresModal)) {
+    return true
+  }
+  if (!props.isSkillTest && choices.value.some((c) => c.tag === MessageType.START_SKILL_TEST_BUTTON || c.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON)) {
     return true
   }
   // An ability whose source card has left play has no card to carry its button, so the

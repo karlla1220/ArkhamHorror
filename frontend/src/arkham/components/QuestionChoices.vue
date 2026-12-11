@@ -176,6 +176,12 @@ const drownedCityTaskRecommendation = (body: string) => {
       <div v-else-if="choice.tag === MessageType.INFO" class="message-label">
         <FormattedEntry v-for="(entry, entryIndex) in choice.flavor.body" :key="entryIndex" :entry="entry" />
       </div>
+      <div v-else-if="choice.tag === MessageType.START_SKILL_TEST_BUTTON" class="message-label">
+        <button @click="choose(index)">{{ $t('hud.skillTest.drawToken') }}</button>
+      </div>
+      <div v-else-if="choice.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON" class="message-label">
+        <button @click="choose(index)">{{ $t('hud.skillTest.continue') }}</button>
+      </div>
       <div v-else-if="choice.tag === MessageType.DONE" class="message-label">
         <button @click="choose(index)" v-html="label(choice.label)"></button>
       </div>
