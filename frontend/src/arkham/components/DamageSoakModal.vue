@@ -16,7 +16,6 @@ import {
 import { choicesOf } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
-import { MessageType } from '@/arkham/types/Message'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -66,66 +65,53 @@ const recipients = computed<SoakRecipient[]>(() => {
   const map = new Map<string, SoakRecipient>()
 
   for (const item of choicesOf(hub.value, 'soak')) {
-    if (
-      item.message.tag !== MessageType.COMPONENT_LABEL &&
-      item.message.tag !== MessageType.AUXILIARY_COMPONENT_LABEL
-    ) {
-      continue
+    // A soak choice names an investigator or an asset and a damage or horror token.
+    const target = item.targetRef
+    if (!target) continue
+    const key = `${target.kind === 'investigator' ? 'inv' : 'asset'}:${target.id}`
+    let rec = map.get(key)
+    if (!rec && target.kind === 'investigator') {
+      const inv = props.game.investigators?.[target.id]
+      rec = {
+        key,
+        kind: 'investigator',
+        entityId: target.id,
+        name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : target.id,
+        image: inv ? portraitImage(inv.cardCode) : null,
+        overlayId: inv ? cardArt(inv.cardCode) : undefined,
+        currentDamage: (inv?.tokens?.Damage ?? 0) + (inv?.assignedHealthDamage ?? 0),
+        maxHealth: inv?.health ?? null,
+        currentHorror: (inv?.tokens?.Horror ?? 0) + (inv?.assignedSanityDamage ?? 0),
+        maxSanity: inv?.sanity ?? null,
+        damageChoiceIndex: null,
+        horrorChoiceIndex: null,
+        horrorAllChoiceIndex: null,
+      }
+    } else if (!rec) {
+      const asset = props.game.assets?.[target.id]
+      rec = {
+        key,
+        kind: 'asset',
+        entityId: target.id,
+        name: asset ? lookupCardName(dbCards, asset.cardCode, asset.cardCode) : target.id,
+        image: asset ? cardImage(asset.cardCode) : null,
+        overlayId: asset ? cardArt(asset.cardCode) : undefined,
+        currentDamage: (asset?.tokens?.Damage ?? 0) + (asset?.assignedHealthDamage ?? 0),
+        maxHealth: asset ? (asset.modifiedHealth ?? asset.health) : null,
+        currentHorror: (asset?.tokens?.Horror ?? 0) + (asset?.assignedSanityDamage ?? 0),
+        maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
+        damageChoiceIndex: null,
+        horrorChoiceIndex: null,
+        horrorAllChoiceIndex: null,
+      }
     }
-    const comp = item.message.component
-    if (comp.tag === 'InvestigatorComponent') {
-      const inv = props.game.investigators?.[comp.investigatorId]
-      const key = `inv:${comp.investigatorId}`
-      let rec = map.get(key)
-      if (!rec) {
-        rec = {
-          key,
-          kind: 'investigator',
-          entityId: comp.investigatorId,
-          name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : comp.investigatorId,
-          image: inv ? portraitImage(inv.cardCode) : null,
-          overlayId: inv ? cardArt(inv.cardCode) : undefined,
-          currentDamage: (inv?.tokens?.Damage ?? 0) + (inv?.assignedHealthDamage ?? 0),
-          maxHealth: inv?.health ?? null,
-          currentHorror: (inv?.tokens?.Horror ?? 0) + (inv?.assignedSanityDamage ?? 0),
-          maxSanity: inv?.sanity ?? null,
-          damageChoiceIndex: null,
-          horrorChoiceIndex: null,
-          horrorAllChoiceIndex: null,
-        }
-        map.set(key, rec)
-      }
-      if (item.message.tag === MessageType.AUXILIARY_COMPONENT_LABEL) {
-        // AuxiliaryHorrorLabel = "assign all remaining horror here"; keep it apart from the +1 choice
-        if (comp.tokenType === 'HorrorToken') rec.horrorAllChoiceIndex = item.index
-      } else {
-        if (comp.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
-        if (comp.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
-      }
-    } else if (comp.tag === 'AssetComponent') {
-      const asset = props.game.assets?.[comp.assetId]
-      const key = `asset:${comp.assetId}`
-      let rec = map.get(key)
-      if (!rec) {
-        rec = {
-          key,
-          kind: 'asset',
-          entityId: comp.assetId,
-          name: asset ? lookupCardName(dbCards, asset.cardCode, asset.cardCode) : comp.assetId,
-          image: asset ? cardImage(asset.cardCode) : null,
-          overlayId: asset ? cardArt(asset.cardCode) : undefined,
-          currentDamage: (asset?.tokens?.Damage ?? 0) + (asset?.assignedHealthDamage ?? 0),
-          maxHealth: asset ? (asset.modifiedHealth ?? asset.health) : null,
-          currentHorror: (asset?.tokens?.Horror ?? 0) + (asset?.assignedSanityDamage ?? 0),
-          maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
-          damageChoiceIndex: null,
-          horrorChoiceIndex: null,
-          horrorAllChoiceIndex: null,
-        }
-        map.set(key, rec)
-      }
-      if (comp.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
-      if (comp.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
+    map.set(key, rec)
+    if (item.auxiliary && rec.kind === 'investigator') {
+      // AuxiliaryHorrorLabel = "assign all remaining horror here"; keep it apart from the +1 choice
+      if (item.tokenType === 'HorrorToken') rec.horrorAllChoiceIndex = item.index
+    } else {
+      if (item.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
+      if (item.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
     }
   }
 

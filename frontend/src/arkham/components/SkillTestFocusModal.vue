@@ -51,7 +51,6 @@ import type { Enemy } from '@/arkham/types/Enemy'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import {
-  MessageType,
   type AbilityLabel,
   type AbilityMessage,
   type Message,
@@ -192,12 +191,9 @@ const testTitle = computed(() => {
   return t('skillTestTitle')
 })
 
-const startSkillTestChoice = computed(() =>
-  choicesOf(hub.value, 'testControl').find((c) => c.message.tag === MessageType.START_SKILL_TEST_BUTTON) ?? null,
-)
+const startSkillTestChoice = computed(() => choicesOf(hub.value, 'startTest')[0] ?? null)
 const investigatorPortrait = computed(() => {
-  const start = startSkillTestChoice.value?.message
-  const invId = start?.tag === MessageType.START_SKILL_TEST_BUTTON ? start.investigatorId : props.skillTest.investigator
+  const invId = startSkillTestChoice.value?.sourceRef?.id ?? props.skillTest.investigator
   const player = props.game.investigators[invId]
   if (!player) return null
   const code =
@@ -230,9 +226,7 @@ const supportSwitchSeats = computed(() => {
     }))
 })
 
-const applyResultsAction = computed(
-  () => choicesOf(hub.value, 'testControl').find((c) => c.message.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON)?.index ?? -1,
-)
+const applyResultsAction = computed(() => choicesOf(hub.value, 'applyResults')[0]?.index ?? -1)
 const startSkillTestAction = computed(() => startSkillTestChoice.value?.index ?? -1)
 
 // Commit and uncommit choices as the interpreter reads them (Fast card plays are PhaseAndReactionDock's).
