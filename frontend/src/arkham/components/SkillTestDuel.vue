@@ -7,11 +7,11 @@
  * for whoever is watching when the backend's update lands:
  *  - a slot reel for each token that appears, stopping left to right; a token
  *    revealed later in the same test (a bless's extra draw, a redraw) spins briefly;
- *  - when the results arrive and the reels have stopped: the number slides from
+ *  - when the results arrive (the reels may still be turning): the number slides from
  *    skill-plus-what-adds down to the skill alone -- or to the printed skill when the
  *    modifiers on the source row account for the rest -- then each source fires a beam
- *    into it (skillTestBeam.ts), 0.24s apart: the modifiers, the committed cards, then
- *    the tokens. The number turns as each beam lands, by that source's own value when
+ *    into it (skillTestBeam.ts), 0.24s apart: the modifiers and the committed cards while
+ *    the reels turn, then each token once it has landed. The number turns as each beam lands, by that source's own value when
  *    something says it (a modifier's stated value; a card's printed icons, which the modal
  *    gives only when they add up to the backend's IconValue; the token faces when they
  *    add up to ChaosTokensValue), else evenly across the landings by the backend's sum --
@@ -358,27 +358,37 @@ async function verdictFx(success: boolean, discs: HTMLElement[]) {
 async function play(r: SkillTestResults, g: number) {
   playing.value = true
   // The token of this update reaches here through the parent, possibly later in the same
-  // flush than the results: let the flush end, then wait until every reel has stopped.
+  // flush than the results: let the flush end; then the reels may still be turning.
   await nextTick()
-  for (let p = null as Promise<unknown> | null; p !== pendingReveal && g === gen; ) {
-    p = pendingReveal
-    await p
-  }
   if (g !== gen) return
-  const discs = liveTokens.value.flatMap((tk) => {
-    const el = discEls.get(tk.id)
-    return el ? [{ tk, el }] : []
-  })
+  const reelsStopped = (async () => {
+    for (let p = null as Promise<unknown> | null; p !== pendingReveal && g === gen; ) {
+      p = pendingReveal
+      await p
+    }
+  })()
+  const tokenDiscs = () =>
+    liveTokens.value.flatMap((tk) => {
+      const el = discEls.get(tk.id)
+      return el ? [{ tk, el }] : []
+    })
+  let discs = tokenDiscs()
   const skill = r.skillTestResultsSkillValue
   const icons = r.skillTestResultsIconValue
   const tokensValue = r.skillTestResultsChaosTokensValue
   const withIcons = skill + icons
   const end = duelTotal(skill, icons, tokensValue)
-  const autoFail = discs.filter((d) => d.tk.face === 'AutoFail')
-  if (autoFail.length > 0) {
-    // Nothing adds up on an automatic failure: the token strikes the number to 0.
+  if (discs.some((d) => d.tk.face === 'AutoFail')) {
+    // Nothing adds up on an automatic failure: once it has landed, the token strikes the
+    // number to 0.
+    await reelsStopped
+    if (g !== gen) return
+    discs = tokenDiscs()
+    const autoFail = discs.filter((d) => d.tk.face === 'AutoFail')
     await fireAll(autoFail.map((d) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value })), shown.value ?? end, g)
   } else {
+    // The source row fires while the reels turn: the number climbs as the token is drawn,
+    // and the token fires once it has landed.
     const mods = props.printedSkill === null ? [] : modSources()
     const start = mods.length > 0 ? props.printedSkill! : skill
     await settle(start)
@@ -397,7 +407,9 @@ async function play(r: SkillTestResults, g: number) {
     ]
     await fireAll(rowSources, start, g)
     if (g !== gen) return
-    if (rowSources.length > 0) await wait(300)
+    await Promise.all([reelsStopped, rowSources.length > 0 ? wait(300) : null])
+    if (g !== gen) return
+    discs = tokenDiscs()
     // The tokens: one token is the tokens' sum; several, by their faces when those add up.
     const faces = discs.map((d) => faceValue(d.tk.face))
     const tokenTo =

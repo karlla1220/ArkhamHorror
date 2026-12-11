@@ -99,7 +99,7 @@ export const steps = [
     },
   },
   {
-    name: 'Roland draws (0): the number goes 5 → 3 (printed intellect) → 4 (Milan fires +1) → 5 (Deduction fires +1) → 5 + 0; success; nothing fixed moves',
+    name: 'Roland draws (0): while the reel turns the number goes 5 → 3 (printed intellect) → 4 (Milan fires +1) → 5 (Deduction fires +1); the landed token fires + 0; success; nothing fixed moves',
     shot: 'result',
     run: async (c) => {
       const p = c.page('roland')
@@ -158,6 +158,8 @@ export const steps = [
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
       await milanCharged
       const t0 = Date.now()
+      // The source row fires while the reel turns; the token fires once it has landed.
+      if (!(await p.locator('.skill-test-focus-wrapper .st-disc--spinning').count())) throw new Error("Milan fired after the reel stopped")
       const at = async (ms) => {
         const left = t0 + ms - Date.now()
         if (left > 0) await p.waitForTimeout(left)
@@ -169,6 +171,7 @@ export const steps = [
       await at(240 + 820 + 120)
       await c.shot('beam-ring', ['roland'])
       await tokenCharged
+      if (await p.locator('.skill-test-focus-wrapper .st-disc--spinning').count()) throw new Error('the token fired before its reel stopped')
       await p.waitForTimeout(560)
       await c.shot('beam-token', ['roland'])
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
