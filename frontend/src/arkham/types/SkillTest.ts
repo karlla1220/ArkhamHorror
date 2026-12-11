@@ -1,7 +1,7 @@
 import * as JsonDecoder from 'ts.data.json';
 import { v2Optional, withDefault } from '@/arkham/parser';
 import { ChaosToken, chaosTokenDecoder } from '@/arkham/types/ChaosToken';
-import { Card, cardDecoder} from '@/arkham/types/Card';
+import { Card, cardDecoder, toCardContents } from '@/arkham/types/Card';
 import { SkillType, skillTypeDecoder} from '@/arkham/types/SkillType';
 import { Modifier, modifierDecoder } from '@/arkham/types/Modifier';
 import { Target, targetDecoder } from '@/arkham/types/Target';
@@ -195,6 +195,8 @@ export type SkillTest = {
   resolvedChaosTokens: ChaosToken[];
   // result: SkillTestResult;
   committedCards: Card[]
+  // Who committed each card: card id -> investigator id (the backend's map key).
+  committedBy: Record<string, string>
   source: Source;
   target: Target;
   id: string
@@ -238,7 +240,11 @@ const skillTestStepDecoder = JsonDecoder.oneOf<SkillTestStep>(
   'SkillTestStep',
 );
 
-export const skillTestDecoder = JsonDecoder.object<SkillTest>(
+// The backend sends committedCards as a map from the investigator who committed them;
+// decoded once, it gives both the flat list and who committed each card.
+type SkillTestJson = Omit<SkillTest, 'committedCards' | 'committedBy'> & { committedCards: Record<string, Card[]> }
+
+export const skillTestDecoder = JsonDecoder.object<SkillTestJson>(
   {
     investigator: JsonDecoder.string(),
     id: JsonDecoder.string(),
@@ -248,7 +254,7 @@ export const skillTestDecoder = JsonDecoder.object<SkillTest>(
     revealedChaosTokens: JsonDecoder.array<ChaosToken>(chaosTokenDecoder, 'ChaosToken[]'),
     resolvedChaosTokens: JsonDecoder.array<ChaosToken>(chaosTokenDecoder, 'ChaosToken[]'),
     // result: skillTestResultDecoder,
-    committedCards: JsonDecoder.record(JsonDecoder.array(cardDecoder, 'Card[]'), 'Record<string, Card[]>').map((record) => Object.values(record).flat()),
+    committedCards: JsonDecoder.record(JsonDecoder.array(cardDecoder, 'Card[]'), 'Record<string, Card[]>'),
     source: sourceDecoder,
     target: targetDecoder,
     targetCard: v2Optional(JsonDecoder.string()),
@@ -267,7 +273,15 @@ export const skillTestDecoder = JsonDecoder.object<SkillTest>(
     revealStrategy: v2Optional(revealStrategyDecoder),
   },
   'SkillTest',
-);
+).map<SkillTest>(({ committedCards, ...rest }) => ({
+  ...rest,
+  committedCards: Object.values(committedCards).flat(),
+  committedBy: Object.fromEntries(
+    Object.entries(committedCards).flatMap(([investigator, cards]) =>
+      cards.map((card) => [toCardContents(card).id, investigator] as const),
+    ),
+  ),
+}));
 
 export const skillTestResultsDecoder = JsonDecoder.object<SkillTestResults>(
   {

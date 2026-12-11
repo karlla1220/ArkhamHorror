@@ -155,8 +155,13 @@
       "Circle": "원"
     },
     "causeLine": "{name} · {skills} 테스트",
-    "feedTitle": "이번 테스트에서",
-    "pumpTitle": "테스트 보태기"
+    "pumpTitle": "테스트 보태기",
+    "noteSkill": "능력값",
+    "noteWithCommits": "능력값 + 보정",
+    "noteFinal": "최종",
+    "emptyToken": "혼돈 토큰",
+    "oddsChip": "성공 확률 {percent}%",
+    "skipChip": "격발 건너뛰기"
   },
   "investigatorHud": {
     "extraAction": "{source}: 추가 행동",
