@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import { abilityNeedsGhostModal } from '@/arkham/ghostAbility'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { pendingDraws } from '@/arkham/pendingDraws'
@@ -822,6 +823,50 @@ function attackerOf(sources: readonly Source[]): string | null {
   return attack && 'contents' in attack && typeof attack.contents === 'string' ? attack.contents : null
 }
 
+interface TableInterpretation {
+  /** Every seat the backend asked something, in its question map's order. */
+  asked: Map<string, SeatInterpretation>
+  /** Seats asked nothing, read once each as they are looked up. */
+  idle: Map<string, SeatInterpretation>
+  attackingEnemyIds: string[]
+}
+
+/* Every seat read once per game state. The game object is the key: the store replaces it
+ * on every update and never mutates it in place, so a new state is a new key. */
+const tables = new WeakMap<Game, TableInterpretation>()
+
+function interpretTable(game: Game): TableInterpretation {
+  const key = toRaw(game)
+  const cached = tables.get(key)
+  if (cached) return cached
+  const asked = new Map<string, SeatInterpretation>()
+  for (const pid of Object.keys(game.question ?? {})) {
+    if (game.question[pid]) asked.set(pid, interpretSeat(game, pid))
+  }
+  const table: TableInterpretation = {
+    asked,
+    idle: new Map(),
+    attackingEnemyIds: [
+      ...new Set([
+        ...(game.enemyAttackTargets ?? []).map((target) => target.enemy),
+        ...[...asked.values()].flatMap((seat) => seat.damageAssignment?.attackerId ?? []),
+      ]),
+    ],
+  }
+  tables.set(key, table)
+  return table
+}
+
+/** One seat's own reading of its question, shared by every caller on the same game state. */
+export function interpretSeatOf(game: Game, playerId: string): SeatInterpretation {
+  const table = interpretTable(game)
+  const seat = table.asked.get(playerId) ?? table.idle.get(playerId)
+  if (seat) return seat
+  const read = interpretSeat(game, playerId)
+  table.idle.set(playerId, read)
+  return read
+}
+
 /**
  * Total, exhaustive backend-protocol interpreter.
  * Transforms `(game, playerId)` into a complete `ActionHubViewModel`
@@ -834,23 +879,15 @@ export function interpretGameChoices(
   /** Solo: every seat is this player's own, so another seat's advance is not shown read-only (they switch to it). */
   { solo = false }: { solo?: boolean } = {},
 ): ActionHubViewModel {
-  const own = interpretSeat(game, playerId)
-  const seats = new Map<string, SeatInterpretation>()
-  for (const pid of Object.keys(game.question ?? {})) {
-    if (game.question[pid]) seats.set(pid, pid === playerId ? own : interpretSeat(game, pid))
-  }
-  const agendaAct = agendaActSpotlight(game, playerId, seats, solo)
+  const table = interpretTable(game)
+  const own = interpretSeatOf(game, playerId)
+  const agendaAct = agendaActSpotlight(game, playerId, table.asked, solo)
   return {
     ...own,
     surface: agendaAct ? 'agendaAct' : own.surface,
     agendaAct,
-    seatQuestions: [...seats.values()].map((seat) => summarizeSeat(seat, playerId)),
-    attackingEnemyIds: [
-      ...new Set([
-        ...(game.enemyAttackTargets ?? []).map((target) => target.enemy),
-        ...[...seats.values()].flatMap((seat) => seat.damageAssignment?.attackerId ?? []),
-      ]),
-    ],
+    seatQuestions: [...table.asked.values()].map((seat) => summarizeSeat(seat, playerId)),
+    attackingEnemyIds: table.attackingEnemyIds,
   }
 }
 
@@ -979,7 +1016,7 @@ export function isGenericChoiceModalQuestion(
 ): boolean {
   const rawQuestion = game.question?.[playerId]
   if (!rawQuestion) return false
-  const hub = existingHub ?? interpretGameChoices(game, playerId)
+  const hub = existingHub ?? interpretSeatOf(game, playerId)
   if (hub.surface !== 'genericChoice') return false
   if (!hub.envelope) return false
   const options = choicesOf(hub, 'option')
@@ -1036,7 +1073,7 @@ export function isTargetPromptHandledByHud(
   existingHub?: SeatInterpretation,
 ): boolean {
   if (!game.question?.[playerId]) return false
-  const hub = existingHub ?? interpretGameChoices(game, playerId)
+  const hub = existingHub ?? interpretSeatOf(game, playerId)
   if (hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId)) return false
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
