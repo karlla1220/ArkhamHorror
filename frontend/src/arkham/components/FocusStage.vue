@@ -84,7 +84,7 @@ const anchored = computed(() => Boolean(props.anchor?.left))
             <slot name="lead" />
             <div class="fs-titles">
               <span v-if="eyebrow" class="fs-eyebrow">{{ eyebrow }}</span>
-              <h2 v-if="title" class="fs-title">{{ title }}</h2>
+              <h2 v-if="title" class="fs-title"><slot name="title-icon" />{{ title }}</h2>
               <slot name="heading" />
             </div>
             <div class="fs-tools">
