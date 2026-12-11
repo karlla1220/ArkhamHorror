@@ -15,6 +15,36 @@ const PARLOR = '01115'
 const stacked = '#focus-pill-stack .target-prompt-bar--stacked'
 const lit = '.location-cards .card-frame-inner.focus-target'
 
+/* A place the open list covers is dragged out from under it first, as a player would: the map
+ * can always be dragged past its edges. Drags from an empty spot of the board. */
+async function uncover(page, selector) {
+  const plan = await page.evaluate((selector) => {
+    const el = document.querySelector(selector)
+    const list = document.querySelector('#focus-pill-stack')
+    const board = document.querySelector('.location-cards-scroller')
+    if (!el || !list || !board) return null
+    const r = el.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    if (el.contains(hit)) return null
+    const b = board.getBoundingClientRect()
+    const empty = (x, y) => {
+      const at = document.elementFromPoint(x, y)
+      return at === board || at?.classList.contains('location-cards-stage') || at?.classList.contains('location-cards')
+    }
+    for (let y = b.top + 40; y < b.bottom - 40; y += 30) {
+      for (let x = b.left + 40; x < b.right - 40; x += 30) {
+        if (empty(x, y)) return { x, y, dx: list.getBoundingClientRect().left - r.right - 30 }
+      }
+    }
+    return null
+  }, selector)
+  if (!plan) return
+  await page.mouse.move(plan.x, plan.y)
+  await page.mouse.down()
+  await page.mouse.move(plan.x + plan.dx, plan.y, { steps: 10 })
+  await page.mouse.up()
+}
+
 const view = (c, seat) =>
   c.page(seat).evaluate(([stacked, lit]) => ({
     stacked: !!document.querySelector(stacked),
@@ -76,6 +106,7 @@ export const steps = [
     shot: 'spawned',
     run: async (c) => {
       const parlorId = Object.values((await c.engine.get()).locations).find((l) => l.cardCode === `c${PARLOR}`)?.id
+      await uncover(c.page('roland'), `${lit} [data-id="${parlorId}"]`)
       await c.answer('roland', (p) => p.locator(`${lit} [data-id="${parlorId}"]`).first())
       const g = await c.engine.get()
       const acolyte = Object.values(g.enemies).find((e) => e.cardCode === 'c01169')
