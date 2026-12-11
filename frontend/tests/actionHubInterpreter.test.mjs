@@ -120,7 +120,6 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
   const {
     buildScenarioSymbolTokenReference,
     findAgendaActAdvance,
-    findSkillTestResultOrder,
     interpretGameChoices,
     choicesOf,
     reactionStackOf,
@@ -1033,30 +1032,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(agendaAdv.stepLabel, '1b')
     assert.equal(agendaAdv.artId, '01105b')
 
-    // 5. findSkillTestResultOrder detects ST.7 simultaneous Fight damage + Overpower draw ordering
-    const stOrderDb = {
-      getDbCard(code) {
-        if (code === '01161') return { code: '01161', name: '게걸스러운 구울', real_name: 'Ravenous Ghoul' }
-        if (code === '01091') {
-          return {
-            code: '01091',
-            name: '제압',
-            real_name: 'Overpower',
-            text: '이 능력 테스트에 성공하면, 카드를 1장 뽑습니다.',
-          }
-        }
-        return undefined
-      },
-      dbCardsByRealName: new Map([
-        ['Ravenous Ghoul', { code: '01161', name: '게걸스러운 구울', real_name: 'Ravenous Ghoul' }],
-      ]),
-    }
-    const stOrderT = (key, params) => {
-      if (key === 'hud.skillTest.damageEnemyLabel') return `${params.name}에게 피해 적용`
-      if (key === 'hud.skillTest.resultOrderSub.drawCards') return `카드 ${params.count}장 뽑기`
-      if (key === 'name') return params?.name ?? key
-      return key
-    }
+    // 5. ST.7: ordering simultaneous results (Fight damage + Overpower draw) is not the test screen's
     const stOrderGame = makeBaseGame({
       enemies: {
         'enemy-ghoul': {
@@ -1107,19 +1083,15 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const stOrderHub = interpretGameChoices(stOrderGame, PLAYER_1)
-    // Runner.hs asks this header-less; the wrapped SkillTestResultOptions_ alone puts it on the test screen.
-    assert.equal(stOrderHub.surface, 'skillTest')
-    const stOrder = findSkillTestResultOrder(stOrderGame, PLAYER_1, stOrderHub, stOrderDb, stOrderT)
-    assert.ok(stOrder, 'findSkillTestResultOrder should detect ST.7 simultaneous result options')
-    assert.equal(stOrder.totalCount, 2)
-    assert.equal(stOrder.autoResolvesLast, true)
-    assert.equal(stOrder.items[0].title, '게걸스러운 구울에게 피해 적용')
-    assert.equal(stOrder.items[0].kind, 'fight')
-    assert.equal(stOrder.items[0].overlayImageId, '01161')
-    assert.equal(stOrder.items[1].title, '제압')
-    assert.equal(stOrder.items[1].subtitle, '카드 1장 뽑기')
-    assert.equal(stOrder.items[1].kind, 'card')
-    assert.equal(stOrder.items[1].overlayImageId, '01091')
+    // ST.7: the test is applying its results, so ordering them is no longer the test
+    // screen's question; it is asked as any other choice would be.
+    assert.notEqual(stOrderHub.surface, 'skillTest')
+    assert.equal(questionConcernsSkillTest(stOrderGame, unwrapQuestion(stOrderGame.question[PLAYER_1])), false)
+    // A seat with nothing to answer is not watching a test that is applying its results.
+    assert.equal(interpretGameChoices({ ...stOrderGame, question: {} }, PLAYER_1).surface, 'idle')
+    // Still being decided (ST.6): the same seat with nothing to answer watches the test.
+    const deciding = { ...stOrderGame, question: {}, skillTest: { ...stOrderGame.skillTest, step: 'DetermineSuccessOrFailureOfSkillTestStep' } }
+    assert.equal(interpretGameChoices(deciding, PLAYER_1).surface, 'skillTest')
   })
 
   await t.test('yields SkillTest focus when a mid-test reaction triggers a nested action (Ursula Downs Investigate) and classifies non-window hand plays as playCard', () => {

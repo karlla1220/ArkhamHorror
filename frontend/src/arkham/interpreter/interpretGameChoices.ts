@@ -155,21 +155,27 @@ export const SKILL_TEST_WINDOWS: ReadonlySet<string> = new Set([
   'FastPlayerWindow',
 ])
 
+/* A skill test applying its results (ST.7) and ending: the test is decided and the
+ * players no longer act on it. What it sets off -- the order its results resolve in, an
+ * act's objective, damage to assign, "after the test" effects -- is asked where it would
+ * be outside a test, and the test screen steps aside. Read off the engine's own step. */
+export function skillTestResolving(game: Game): boolean {
+  const step = game.skillTest?.step
+  return step === 'ApplySkillTestResultsStep' || step === 'SkillTestEndsStep'
+}
+
 /* Whether a question asked while a skill test is open is the test's own: its controls
  * (draw, apply), a commit, or an ability at one of SKILL_TEST_WINDOWS. Anything else --
  * an act's choice, a card's labels, a target, a reaction to something else -- is not,
  * and is shown as it would be outside a test. Read off the question and the open test (`game.skillTest`), both state. */
 export function questionConcernsSkillTest(game: Game, envelope: QuestionEnvelope | null): boolean {
-  if (!game.skillTest || !envelope) return false
-  // Ordering what a result sets off is the test's own last step.
-  if (envelope.labels.includes('$label.chooseAfterSkillTestEffect')) return true
+  if (!game.skillTest || !envelope || skillTestResolving(game)) return false
   // An ability names the timing point it was offered at; older fixtures spell it `tag`.
   const windowsOf = (m: { windows?: unknown[] }) =>
     (m.windows ?? []).map((w) => (w as { windowType?: { tag?: string }; tag?: string })?.windowType?.tag ?? (w as { tag?: string })?.tag)
   let triggeredElsewhere = false
   const about = envelope.indexedChoices.some(({ message }) => {
     const tags = resolvedTags(message as { messages?: unknown[] })
-    if (tags.includes('SkillTestResultOptions')) return true
     switch (message.tag) {
       case MessageType.START_SKILL_TEST_BUTTON:
       case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
@@ -772,8 +778,8 @@ export function choicesOf(hub: { allChoices: InterpretedChoice[] }, ...kinds: Ch
  * target pick and a menu all as ChooseOne, so the kinds it holds (each read off a message
  * tag) tell them apart. */
 function decideSurface(game: Game, envelope: QuestionEnvelope | null, choices: InterpretedChoice[]): Surface {
-  // A seat with nothing to answer watches an open test.
-  const watching: Surface = game.skillTest ? 'skillTest' : 'idle'
+  // A seat with nothing to answer watches an open test, until it applies its results.
+  const watching: Surface = game.skillTest && !skillTestResolving(game) ? 'skillTest' : 'idle'
   if (!envelope) return watching
   const has = (kind: ChoiceKind) => choices.some((c) => c.kind === kind)
   // Damage before anything else: never a stacked modal over the assignment.

@@ -23,7 +23,7 @@ import {
   type TooltipLabel,
 } from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
-import { localizeEnemyActionLabel } from './skillTestResultOrder'
+import { localizeEnemyActionLabel } from './enemyActionLabel'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
