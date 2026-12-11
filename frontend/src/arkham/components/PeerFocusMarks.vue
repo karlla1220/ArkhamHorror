@@ -47,7 +47,7 @@ function onScreen(entityId: string | null): Box | null {
     ...document.querySelectorAll(`.hud-tile[data-entity-id="${id}"]`),
     ...document.querySelectorAll(`.card-container[data-index="${id}"]`),
     ...document.querySelectorAll(`[data-enemy-id="${id}"], [data-engaged-enemy-id="${id}"]`),
-    ...document.querySelectorAll(`img.card--locations[data-id="${id}"]`),
+    ...document.querySelectorAll(`.card--locations[data-id="${id}"]`),
     ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
   ].find((e) => {
     // Seen, not merely laid out: a location zoomed out under the HUD or past the board's
