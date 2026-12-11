@@ -64,6 +64,44 @@ function readScreen(surfaceClasses) {
   }
 }
 
+// Runs in the page. What a reload must give back (AGENTS.md: the same backend
+// state gives the same screen for that seat): the screen reader's surfaces,
+// turn and busy tabs, plus what the seat can click, the board's text and the
+// log tail. Transient by rule and left out: playback (read only to wait it out)
+// and peer hover (`.peer-focus`, outside the regions read here).
+function readView({ surfaceClasses, readScreenSrc }) {
+  const screen = new Function(`return (${readScreenSrc})`)()(surfaceClasses)
+  const text = (el) => (el?.innerText ?? '').replace(/\s+/g, ' ').trim()
+  const visible = (el) => el.getBoundingClientRect().width > 0
+  const body = document.querySelector('.scenario-body')
+  return {
+    playback: screen.playback,
+    surfaces: screen.surfaces,
+    pills: screen.pills,
+    turn: screen.turn,
+    busyTabs: screen.busyTabs,
+    attacking: screen.attacking,
+    testResult: screen.testResult,
+    // The question as offered: every clickable the harness hook marks, and the
+    // buttons on each focus screen, named by the screen's kind.
+    offered: [...document.querySelectorAll('[class*="can-interact"]')].filter(visible)
+      .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].filter((c) => !c.includes('hover')).sort().join('.')} ${el.getAttribute('data-id') ?? el.getAttribute('data-dock-category') ?? ''} "${text(el).slice(0, 40)}"`).sort(),
+    focusButtons: [...document.querySelectorAll('.fs, .target-prompt-bar, .reaction-stack-panel, .spotlight')].filter(visible).flatMap((box) => {
+      const kind = Object.entries(surfaceClasses).find(([c]) => box.classList.contains(c))?.[1] ?? box.classList[0]
+      return [...box.querySelectorAll('button')].filter(visible)
+        .map((el) => `${kind}: ${[...el.classList].sort().join('.')}${el.disabled ? ':disabled' : ''} "${text(el).slice(0, 40)}"`)
+    }),
+    board: {
+      hud: text(document.querySelector('.left-hud-column')),
+      top: text(body?.querySelector('.scenario-top-region')),
+      locations: text(body?.querySelector('.location-cards-container')),
+      player: [...(body?.children ?? [])].filter((c) => !c.matches('.focus-pill-stack, .scenario-top-region, .location-cards-container')).map(text).join(' | '),
+      phases: text(document.querySelector('.phase-reaction-dock .phases')),
+    },
+    log: [...document.querySelectorAll('.game-log__list > li')].slice(-8).map(text),
+  }
+}
+
 // One line per screen state, for the recorder's "went back" check.
 export async function openTable({ base, gameId, seats, headed = false, onError }) {
   const browser = await chromium.launch({ headless: !headed })
@@ -97,12 +135,28 @@ export async function openTable({ base, gameId, seats, headed = false, onError }
     await page.goto(`${base}/#/games/${gameId}`)
     table[s.name] = { ...s, page, ctx }
   }
-  for (const seat of Object.values(table)) await seat.page.waitForSelector('.game-main', { timeout: 30000 })
+  try {
+    for (const seat of Object.values(table)) await seat.page.waitForSelector('.game-main', { timeout: 60000 })
+  } catch (e) {
+    await browser.close() // `run.mjs all` goes on to the next scenario
+    throw e
+  }
+  // A reload starts a new recorder in the page; the samples before it are kept
+  // here, one segment per page load.
+  const segments = Object.fromEntries(Object.keys(table).map((n) => [n, []]))
+  const current = (name) => table[name].page.evaluate(() => window.__e2eTrace)
   return {
     browser,
     seats: table,
     read: (name) => table[name].page.evaluate(readScreen, SURFACE_CLASSES),
-    trace: (name, since = 0) => table[name].page.evaluate((t) => window.__e2eTrace.filter((e) => e.t >= t), since),
+    view: (name) => table[name].page.evaluate(readView, { surfaceClasses: SURFACE_CLASSES, readScreenSrc: readScreen.toString() }),
+    async reload(name) {
+      segments[name].push(await current(name))
+      await table[name].page.reload()
+      await table[name].page.waitForSelector('.game-main', { timeout: 60000 })
+    },
+    segments: async (name) => [...segments[name], await current(name)],
+    trace: async (name, since = 0) => [...segments[name].flat(), ...(await current(name))].filter((e) => e.t >= since),
     close: () => browser.close(),
   }
 }
