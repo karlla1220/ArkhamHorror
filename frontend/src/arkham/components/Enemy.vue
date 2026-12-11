@@ -32,6 +32,7 @@ import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
 import SceneEnemyFace from '@/arkham/components/SceneEnemyFace.vue'
+import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -565,10 +566,24 @@ function onDrop(event: DragEvent) {
               @click="clicked"
             />
             <PlaybackFx v-if="shot" kind="gunshot" :amount="shot" />
-            <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies
-                 (the scene card has it on its health diamond) -->
+            <!-- A card that is not a scene card (True Form, a swarm card's back, off the map…) wears the
+                 scene card's diamonds over its printed fight/health/evade, health ring and all, so every
+                 enemy shows its health the same way. Only an enemy with no health value keeps the bar's
+                 bare damage count. -->
+            <span v-if="!showsScene && !omnipotent && !attached && showDamage" class="enemy-card-gems">
+              <SceneEnemyStats
+                :fight="enemy.modifiedFight"
+                :health="enemy.modifiedHealth"
+                :evade="enemy.modifiedEvade"
+                :printedFight="enemy.printedFight"
+                :printedEvade="enemy.printedEvade"
+                :reading="healthReading"
+                :shot="shot"
+                :locked="isCannotBeDamaged"
+              />
+            </span>
             <EnemyHealthBar
-              v-if="!showsScene && !omnipotent && !attached && showDamage"
+              v-if="!showsScene && !omnipotent && !attached && healthReading.max === null && showDamage"
               :reading="healthReading"
               :shot="shot"
               :locked="isCannotBeDamaged"
@@ -824,6 +839,49 @@ img.card.enemy--highlighted,
 .enemy--outer:has(.sealed-chaos-tokens--expanded) > .enemy,
 .card-frame:has(.sealed-chaos-tokens--expanded) {
   z-index: var(--z-index-30000);
+}
+
+/* The scene card's diamonds over the card's printed fight/health/evade row. The health
+   diamond's centre (53.07% across, 26.14% of the width down in SceneEnemyStats' box) goes on the
+   printed one's: the card's centre line, about 17.5% of its width from the top (measured 16-19% on
+   enemy cards). Percent margins and offsets here count the card's width. */
+.enemy-card-gems {
+  position: absolute;
+  left: -3.07%;
+  top: 0;
+  margin-top: -8.64%;
+  width: 100%;
+  aspect-ratio: 765 / 821;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* With the diamonds on top, the card's doom, clues and the like hang on its left edge
+   below them, at the scene card's token size, as on the scene card (SceneEnemyFace). */
+.card-frame:has(.enemy-card-gems) > .pool {
+  top: 24%;
+  left: calc(var(--scene-enemy-token) * -0.55);
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* --width too: a clue's picture sizes itself by it (PoolItem), not by the item's width */
+.card-frame:has(.enemy-card-gems) > .pool :deep(.poolItem) {
+  --width: var(--scene-enemy-token);
+  width: var(--scene-enemy-token) !important;
+  font-size: calc(var(--scene-enemy-token) * 0.62);
+}
+
+/* TokenPool lays exactly two tokens in a row: on the rail they stack like the rest */
+.card-frame:has(.enemy-card-gems) > .pool :deep(.token-pool--row) {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-frame:has(.enemy-card-gems) > .pool :deep(.token-pool--clumped) {
+  --token-size: var(--scene-enemy-token) !important;
 }
 
 .card-wrapper {
