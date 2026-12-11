@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
+import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
 import { killingShot, logBoardEffect, logDamageAmount, logPlayback, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import type { Game } from '@/arkham/types/Game'
@@ -106,7 +106,7 @@ const current = ref<Announcement | null>(null)
 const visible = ref(false)
 const fast = ref(false)
 const waiting = ref(0)
-type Row = { a: Announcement; header: boolean }
+type Row = { a: Announcement; header: boolean; seq: number }
 const queue: Row[] = []
 // Rows waiting for their turn in Game.vue's lock queue (lockQueue.ts).
 const waitingTurns = new Set<Row[]>()
@@ -209,20 +209,22 @@ const shownVerb = computed(() => {
   if (a?.outId && props.game.investigators[a.outId]?.defeated) return t('hud.announce.verb.investigatorDefeated')
   return a?.verb ?? ''
 })
+/* A card play's own line heads its block but is written after the block's members (a
+ * forced effect it set off): put it back in front of them. */
+function enqueue(list: Row[], row: Row) {
+  const groupId = row.a.groupId
+  const firstOfGroup = row.header
+    ? list.findIndex(({ a: q }) => q.groupId !== null && (q.groupId === groupId || q.groupId.startsWith(`${groupId}/`)))
+    : -1
+  if (firstOfGroup >= 0) list.splice(firstOfGroup, 0, row)
+  else list.push(row)
+}
+
 /* Their turn: the lock is free, or already the playback's. */
 function play(rows: Row[]) {
   waitingTurns.delete(rows)
   if (!alive) return
-  for (const row of rows) {
-    // A card play's own line heads its block but is written after the block's
-    // members (a forced effect it set off): put it back in front of them.
-    const groupId = row.a.groupId
-    const firstOfGroup = row.header
-      ? queue.findIndex(({ a: q }) => q.groupId !== null && (q.groupId === groupId || q.groupId.startsWith(`${groupId}/`)))
-      : -1
-    if (firstOfGroup >= 0) queue.splice(firstOfGroup, 0, row)
-    else queue.push(row)
-  }
+  for (const row of rows) enqueue(queue, row)
   waiting.value = queue.length
   if (queue.length === 0) return
   // The log panel marks what this playback brought; a new playback starts a new mark.
@@ -284,15 +286,13 @@ watch(
     for (const entry of fresh) {
       const a = toAnnouncement(entry, entries, fresh)
       trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
-      if (a) rows.push({ a, header: entry.group?.role === 'GroupHeader' })
+      // In play order already, so a reveal placed among them (lockQueue.ts) cuts them there.
+      if (a) enqueue(rows, { a, header: entry.group?.role === 'GroupHeader', seq: a.seq })
     }
-    if (rows.length === 0) {
-      if (queue.length === 0 && !pumping) release()
-      return
-    }
+    if (rows.length === 0 && queue.length === 0 && !pumping) release()
     // Behind a reveal (or anything else queued first), these rows wait their turn.
-    if (lockQueue.turn(!uiLock.value, holding && uiLock.value, () => play(rows))) play(rows)
-    else waitingTurns.add(rows)
+    const cards = fresh.map((e) => ({ seq: e.seq, cards: logCardIds(e) }))
+    for (const wait of lockQueue.turn(holding && uiLock.value, cards, rows, play)) waitingTurns.add(wait)
   },
   { flush: 'sync' },
 )
