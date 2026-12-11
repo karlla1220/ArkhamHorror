@@ -29,12 +29,10 @@ import Asset from '@/arkham/components/Asset.vue'
 import Event from '@/arkham/components/Event.vue'
 import Skill from '@/arkham/components/Skill.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
 import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
-import SceneEnemyArt from '@/arkham/components/SceneEnemyArt.vue'
-import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
-import { markSceneEnemyFrameMissing, sceneEnemyFrame } from '@/arkham/sceneEnemy'
+import SceneEnemyFace from '@/arkham/components/SceneEnemyFace.vue'
+import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -133,10 +131,10 @@ const isSourceHighlighted = computed(() => {
 const isHighlighted = computed(() => isHovered.value || isSourceHighlighted.value)
 const isAttacking = computed(() => hub.value.attackingEnemyIds.includes(props.enemy.id))
 
-// On a location an enemy shows as its small scene card (sceneEnemy.ts). The same <img> carries the
-// frame, so every class, data attribute and handler stays where boardAnchor and the overlay look for
-// them; the art sits under it (SceneEnemyArt), the stats and attack over it. Story sides,
-// player backs, the flip and the True Form keep the card.
+// On a location an enemy shows as its small scene card (SceneEnemyFace, the engaged token's face
+// too). Its frame <img> takes the card's classes, data attributes and handlers, so they stay where
+// boardAnchor and the overlay look for them. Story sides, player backs, the flip and the True Form
+// keep the card.
 const sceneSrc = computed(() =>
   props.atLocation && !props.attached && !isTrueForm.value && !showsPlayerBack.value && !enemyStory.value && !flipping.value
     ? sceneEnemyFrame()
@@ -485,7 +483,7 @@ function onDrop(event: DragEvent) {
         >
           <div
             class="card-wrapper"
-            :class="{ exhausted: isExhausted, 'enemy--objective': hasObjective, 'objective-ring': hasObjective }"
+            :class="{ exhausted: isExhausted && !sceneSrc, 'enemy--objective': hasObjective, 'objective-ring': hasObjective }"
             :style="{ '--ui-rotation': `${uiRotation}deg` }"
           >
             <MissingCardBadge :card-code="enemy.cardCode" />
@@ -498,8 +496,6 @@ function onDrop(event: DragEvent) {
             </span>
             <ModifierPip :rows="modifierDisplayRows" :stats="statRows" />
 
-            <!-- under the frame <img> (that is .enemy, z-index 5; this comes first and has none) -->
-            <SceneEnemyArt v-if="sceneSrc" class="enemy-scene-art" :image="image" />
             <img v-if="isTrueForm" :src="displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
@@ -521,15 +517,46 @@ function onDrop(event: DragEvent) {
               :data-stats="wireStats"
               @click="clicked"
             />
+            <!-- The scene card, the same face as an engaged enemy's (SceneEnemyFace): these classes,
+                 data attributes and handlers land on its frame <img>, where they always were. -->
+            <SceneEnemyFace
+              v-else-if="sceneSrc"
+              :frame="sceneSrc"
+              :image="image"
+              :enemy="enemy"
+              :shot="shot"
+              :locked="isCannotBeDamaged"
+              :exhausted="isExhausted"
+              :playingThreat="isPlayingThreat"
+              :hovered="isHovered"
+              :attacking="isAttacking"
+              :source="isSourceHighlighted"
+              :usable="canInteract && !hasObjective"
+              v-tooltip="sourceTooltip"
+              :draggable="debug.active"
+              @dragstart="startDrag($event, enemy)"
+              class="card enemy card--scene"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId) }"
+              :data-id="id"
+              :data-card-code="enemy.cardCode"
+              :data-game-id="game.id"
+              :data-player-id="playerId"
+              :data-is-spirit="hasSpiritAura || undefined"
+              :data-image-id="imageId"
+              :data-swarm="isSwarm || undefined"
+              :data-modifiers="wireModifiers"
+              :data-stats="wireStats"
+              @click="clicked"
+            >
+              <template #tokens><TokenPool :tokens="enemyTokens" :target="enemyTarget(enemy.id)" /></template>
+            </SceneEnemyFace>
             <img v-else
               :draggable="debug.active"
               @dragstart="startDrag($event, enemy)"
-              :src="sceneSrc ?? (showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage)"
-              :data-fallback-chain="sceneSrc ? '' : undefined"
-              @error="sceneSrc && markSceneEnemyFrameMissing()"
+              :src="showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping, 'card--scene': !!sceneSrc }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -542,30 +569,10 @@ function onDrop(event: DragEvent) {
               @click="clicked"
             />
             <PlaybackFx v-if="shot" kind="gunshot" :amount="shot" />
-            <SceneEnemyStats
-              v-if="sceneSrc"
-              class="enemy-scene-stats"
-              :fight="enemy.modifiedFight"
-              :health="enemy.modifiedHealth"
-              :evade="enemy.modifiedEvade"
-              :printedFight="enemy.printedFight"
-              :printedEvade="enemy.printedEvade"
-              :reading="healthReading"
-              :shot="shot"
-              :locked="isCannotBeDamaged"
-            />
-            <SceneEnemyDiscs
-              v-if="sceneSrc"
-              class="enemy-scene-discs"
-              :damage="enemy.healthDamage"
-              :horror="enemy.sanityDamage"
-              :threat="isAttacking"
-            />
-            <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies.
-                 A scene card has it on its health diamond instead (SceneEnemyStats); it keeps the bar
-                 only for damage on an enemy with no health value, which the diamond cannot show. -->
+            <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies
+                 (the scene card has it on its health diamond) -->
             <EnemyHealthBar
-              v-if="!omnipotent && !attached && showDamage && (!sceneSrc || healthReading.max === null)"
+              v-if="!sceneSrc && !omnipotent && !attached && showDamage"
               :reading="healthReading"
               :shot="shot"
               :locked="isCannotBeDamaged"
@@ -576,7 +583,8 @@ function onDrop(event: DragEvent) {
             <div class="keys" v-if="keys.length > 0">
               <KeyToken v-for="k in keys" :key="keyToId(k)" :keyToken="k" :game="game" :playerId="playerId" @choose="choose" />
             </div>
-            <TokenPool :tokens="enemyTokens" :target="enemyTarget(enemy.id)" />
+            <!-- a scene card carries its tokens on its own rail -->
+            <TokenPool v-if="!sceneSrc" :tokens="enemyTokens" :target="enemyTarget(enemy.id)" />
             <PoolItem v-if="enemy.cardsUnderneath.length > 0" type="card" :amount="enemy.cardsUnderneath.length" />
             <SealedChaosTokens
               :tokens="enemy.sealedChaosTokens"
@@ -785,31 +793,10 @@ img.card.enemy--highlighted,
   border-radius: 5px;
 }
 
-/* The small scene card: wide, at the size its attack numbers still read. Its discs take a larger
-   share of it than on the focus card, which is three to four times wider. */
-.card.card--scene {
-  width: var(--scene-enemy-width);
-  max-width: none;
-  border-radius: 4px;
-}
-
-/* the art clips to the card's corners; the stats sit over the frame <img> like the discs (below) */
-.enemy-scene-art {
-  border-radius: 4px;
-}
-
-.enemy-scene-stats {
-  z-index: var(--z-index-5);
-}
-
-/* As on the location tile (B): discs hanging half off the bottom corners and a little past the sides
-   (30% wide, 9% out: the user's picks). */
-.enemy-scene-discs {
-  --disc: 30cqw;
-  --disc-inset: -9cqw;
-  --disc-bottom: calc(var(--disc) * -0.46);
-  /* the <img> is .enemy too, so it takes .enemy's z-index: match it to stay on top (later in order) */
-  z-index: var(--z-index-5);
+/* The scene card (SceneEnemyFace) draws itself, rings and exhaustion included; a focus target
+   under the pointer wears the hovered ring there as the card does here. */
+.enemy--outer.focus-target :deep(.scene-face__frame:hover) {
+  box-shadow: 0 0 0 var(--ring) var(--hovered), var(--hovered-glow);
 }
 
 .pool {
@@ -858,19 +845,6 @@ img.card.enemy--highlighted,
 .card-wrapper.exhausted {
   --exhaust-rotation: 90deg;
   transform: rotate(calc(var(--ui-rotation) + var(--exhaust-rotation))) translateX(-10px);
-}
-
-/* A scene card is not turned sideways when exhausted (it is already wide, and its pools do not turn
-   with it): it tilts 10° and greys like an exhausted engaged token. The frame <img> wears the usable
-   ring, so a usable one keeps its frame in colour (the filter would grey the ring) and greys the rest. */
-.card-wrapper.exhausted:has(> .card--scene) {
-  --exhaust-rotation: 10deg;
-  transform: rotate(calc(var(--ui-rotation) + var(--exhaust-rotation)));
-}
-
-.card-wrapper.exhausted:has(> .card--scene) > :is(.enemy-scene-art, .enemy-scene-stats, .enemy-scene-discs),
-.card-wrapper.exhausted:not(:has(> .enemy--can-interact)) > .card--scene {
-  filter: grayscale(1) brightness(0.85);
 }
 
 .spirit-icon {
