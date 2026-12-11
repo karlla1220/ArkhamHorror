@@ -234,5 +234,9 @@
   --threat-glow:
     0 0 0 var(--ring) var(--threat),
     0 0 calc(18px * var(--counter-zoom, 1)) calc(5px * var(--counter-zoom, 1)) color-mix(in oklch, #7a1016 85%, transparent);
+  /* A threat row being played back (재생) on its place: louder than the steady ring. */
+  --threat-glow-strong:
+    0 0 0 calc(var(--ring) * 2) var(--threat),
+    0 0 calc(30px * var(--counter-zoom, 1)) calc(10px * var(--counter-zoom, 1)) color-mix(in oklch, var(--threat) 85%, transparent);
   --select-glow: var(--usable-glow);
 }

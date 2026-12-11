@@ -103,8 +103,9 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--exhausted': enemy.exhausted,
         'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
         'engaged-enemy-thumb--engageable': canEngage(enemy),
-        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id),
+        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id) && !highlight.isPlayingThreat(enemy.id),
         'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
+        'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id),
         'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"
@@ -188,6 +189,13 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 .engaged-enemy-thumb--highlighted {
   border-color: var(--hovered);
   box-shadow: var(--hovered-glow);
+  z-index: 6;
+}
+
+/* A threat row playing back on this enemy (재생): louder than the attacking ring. */
+.engaged-enemy-thumb--playing-threat {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow-strong);
   z-index: 6;
 }
 

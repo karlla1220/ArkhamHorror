@@ -1,5 +1,5 @@
 /* Where an entity is drawn right now -- the one lookup for everything that points at a
- * card on screen (playback rings, a peer's focus, the action picker's anchored panel).
+ * card on screen (a peer's focus, the action picker's anchored panel, a test's cause).
  *
  * Order: an explicit anchor (the act/agenda cards in the top bar), its HUD tile, its
  * card in hand (a card's entity takes its card's id), an enemy on the map or in a threat
@@ -28,7 +28,7 @@ export function entityElements(entityId: string | null | undefined): Element[] {
 
 /* The card's own picture inside its element, cut to the element: a HUD panel paints a
  * cropped art larger than itself, and that overflow is not where the card is. */
-export function drawnRect(e: Element): DOMRect {
+function drawnRect(e: Element): DOMRect {
   const box = e.getBoundingClientRect()
   const img = e.querySelector('img')?.getBoundingClientRect()
   if (!img) return box

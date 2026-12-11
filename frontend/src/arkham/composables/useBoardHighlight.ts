@@ -12,6 +12,9 @@ export interface BoardHighlightStore {
   isHovered: (id: string | null | undefined) => boolean
   isFocusedTarget: (id: string | null | undefined) => boolean
   isHighlighted: (id: string | null | undefined) => boolean
+  setPlaying: (ids: Iterable<string>, threat: boolean) => void
+  clearPlaying: () => void
+  isPlayingThreat: (id: string | null | undefined) => boolean
 }
 
 export const boardHighlightKey: InjectionKey<BoardHighlightStore> = Symbol('boardHighlight')
@@ -20,6 +23,11 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const hoveredIds = ref<ReadonlySet<string>>(new Set())
   const focusedTargetIds = ref<ReadonlySet<string>>(new Set())
   const activeCategory = ref<ActionCategory | null>(null)
+  /* The places the log row being played back names (재생, transient). Kept apart from
+   * hover so a real hover still works while a row plays; a threat row's places go in the
+   * second set, which the places drawing an attacking enemy's ring show stronger. */
+  const playingIds = ref<ReadonlySet<string>>(new Set())
+  const playingThreatIds = ref<ReadonlySet<string>>(new Set())
 
   const setHoverIds = (ids: Iterable<string>) => {
     hoveredIds.value = new Set(ids)
@@ -45,9 +53,25 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const isFocusedTarget = (id: string | null | undefined) =>
     Boolean(id && focusedTargetIds.value.has(id))
 
-  // Hover only: an action's targets keep the usable look and only the one
+  const setPlaying = (ids: Iterable<string>, threat: boolean) => {
+    playingIds.value = threat ? new Set() : new Set(ids)
+    playingThreatIds.value = threat ? new Set(ids) : new Set()
+  }
+
+  const clearPlaying = () => {
+    if (playingIds.value.size > 0) playingIds.value = new Set()
+    if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
+  }
+
+  const isPlayingThreat = (id: string | null | undefined) =>
+    Boolean(id && playingThreatIds.value.has(id))
+
+  // Hover (and playback): an action's targets keep the usable look and only the one
   // pointed at is hub-highlighted. What stays lit under the dim asks isFocusedTarget.
-  const isHighlighted = isHovered
+  // A threat row's place with no threat ring of its own (the investigator hit) gets the
+  // hovered ring too; the places with one show it instead (they check isPlayingThreat).
+  const isHighlighted = (id: string | null | undefined) =>
+    isHovered(id) || Boolean(id && (playingIds.value.has(id) || playingThreatIds.value.has(id)))
 
   return {
     hoveredIds: readonly(hoveredIds) as Readonly<Ref<ReadonlySet<string>>>,
@@ -60,6 +84,9 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     isHovered,
     isFocusedTarget,
     isHighlighted,
+    setPlaying,
+    clearPlaying,
+    isPlayingThreat,
   }
 }
 

@@ -112,7 +112,9 @@ const id = computed(() => props.enemy.id)
 const boardHighlight = useBoardHighlight()
 const { hub, openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
-const isHovered = computed(() => boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId))
+// A threat row playing back on this enemy wears the threat ring instead of the hovered one.
+const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
+const isHovered = computed(() => !isPlayingThreat.value && (boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId)))
 // The source of the pending question; a hovered choice wears the hub look instead.
 const isSourceHighlighted = computed(() => {
   if (props.sourceHighlighted) return true
@@ -479,7 +481,7 @@ function onDrop(event: DragEvent) {
             <img v-if="isTrueForm" :src="displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ dragging, 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'card--flipping': flipping }"
+              :class="{ dragging, 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -503,7 +505,7 @@ function onDrop(event: DragEvent) {
               :src="showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'card--flipping': flipping }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -705,6 +707,10 @@ img.card.source-highlight {
 
 img.card.enemy--attacking {
   box-shadow: var(--threat-glow), var(--card-shadow);
+}
+
+img.card.enemy--playing-threat {
+  box-shadow: var(--threat-glow-strong), var(--card-shadow);
 }
 
 img.card.enemy--highlighted,
