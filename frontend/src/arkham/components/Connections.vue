@@ -1,7 +1,10 @@
 <script lang="ts" setup>
-import { onMounted, onBeforeUnmount, computed, ref, nextTick, watch } from 'vue'
+import { onMounted, onBeforeUnmount, computed, ref, nextTick, watch, useId } from 'vue'
 import type {Game} from '@/arkham/types/Game'
 import { createLaserBeam, COSMIC_EMISSARY_STOPS, type LaserBeamInstance } from '@/arkham/laserBeam'
+import { StrandLayer, type StrandRoute } from '@/arkham/connectionStrands'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import type { InterpretedChoice } from '@/arkham/interpreter'
 import { useSettings } from '@/stores/settings'
 import Treachery from '@/arkham/components/Treachery.vue'
 
@@ -89,6 +92,39 @@ const sameGroup = (a: string, b: string): boolean => {
   const ka = groupKeyOf(a)
   return ka !== null && ka === groupKeyOf(b)
 }
+
+/* Which lines the seat can take right now. A line is open when it runs from the seat's
+ * location to a place the hub files as a move choice -- the same choices that put the
+ * usable ring on those cards, so the mint threads and the rings come and go together.
+ * Both sides are widened to their group boxes, since a line between boxes is drawn
+ * box to box. */
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const withGroups = (ids: Iterable<string>): Set<string> => {
+  const out = new Set<string>()
+  for (const id of ids) {
+    out.add(id)
+    const key = groupKeyOf(id)
+    if (key) out.add(key)
+  }
+  return out
+}
+const seatLocationEnds = computed(() => {
+  const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
+  return withGroups(investigator?.location ? [investigator.location] : [])
+})
+// A move names its destination one of two ways: as the target of a location choice,
+// or -- the basic move in a player window -- as the source of the destination's own
+// Move ability (AbilityLabel from LocationSource). Either way it is a location ref.
+const moveDestination = (c: InterpretedChoice): string | null =>
+  c.targetRef?.kind === 'location' ? c.targetRef.id : c.sourceRef?.kind === 'location' ? c.sourceRef.id : null
+const moveDestinationEnds = computed(() => withGroups(
+  hub.value.allChoices
+    .filter(c => c.actionCategory === 'move')
+    .map(moveDestination)
+    .filter((id): id is string => id !== null)
+))
+const leadsToMove = (fromId: string | undefined, toId: string | undefined): boolean =>
+  !!fromId && !!toId && seatLocationEnds.value.has(fromId) && moveDestinationEnds.value.has(toId)
 
 const toConnection = (div1: HTMLElement, div2: HTMLElement): string | undefined => {
   const [leftDiv, rightDiv] = [div1, div2].sort(sortByDataId)
@@ -616,12 +652,43 @@ function overlappingRouteCurve(candidate: ConnectionCandidate, others: Connectio
   return sign * scaled(Math.min(34 + (conflicts - 1) * 10, 64))
 }
 
-function makeOrUpdateConnectionPath(candidate: ConnectionCandidate, curveOffset = 0) {
-  if (!svgEl || !connectionProto) return
+/** Px from (x, y) along (ux, uy) to the edge of the element's box: where a line drawn
+ *  from inside the card comes out from under it. 0 when the point is already on or
+ *  outside the edge, as a group box's clipped endpoint is. */
+function exitAlong(el: HTMLElement, x: number, y: number, ux: number, uy: number): number {
+  if (!svgEl) return 0
+  const svgRect = svgEl.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  const left = r.left - svgRect.left
+  const top = r.top - svgRect.top
+  const tx = ux > 1e-6 ? (left + r.width - x) / ux : ux < -1e-6 ? (left - x) / ux : Infinity
+  const ty = uy > 1e-6 ? (top + r.height - y) / uy : uy < -1e-6 ? (top - y) / uy : Infinity
+  return Math.max(0, Math.min(tx, ty))
+}
+
+/** The strands' route for a line from (x1, y1) under `from` to (x2, y2) under `to`. */
+function strandRoute(
+  key: string, from: HTMLElement, to: HTMLElement,
+  x1: number, y1: number, x2: number, y2: number, bend: number,
+  flags: Pick<StrandRoute, 'oneWay' | 'near' | 'open' | 'flow'>,
+): StrandRoute {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1
+  const ux = (x2 - x1) / len
+  const uy = (y2 - y1) / len
+  return {
+    key, x1, y1, x2, y2, bend,
+    exitStart: exitAlong(from, x1, y1, ux, uy),
+    exitEnd: exitAlong(to, x2, y2, -ux, -uy),
+    ...flags,
+  }
+}
+
+function makeOrUpdateConnectionPath(candidate: ConnectionCandidate, curveOffset = 0): StrandRoute | null {
+  if (!svgEl || !connectionProto) return null
   const { connection, start, end, x1, y1, x2, y2 } = candidate
   const leftDivId = start.dataset.id
   const rightDivId = end.dataset.id
-  if (!leftDivId || !rightDivId) return
+  if (!leftDivId || !rightDivId) return null
 
   let path = connectionPathsByConn.get(connection)
   if (!path) {
@@ -656,11 +723,20 @@ function makeOrUpdateConnectionPath(candidate: ConnectionCandidate, curveOffset 
   else path.classList.remove('mine-cart-next-line')
 
   const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
-  const activeLine = !!investigator && (
-    (leftDivId === investigator.location && investigator.connectedLocations.includes(rightDivId)) ||
-    (rightDivId === investigator.location && investigator.connectedLocations.includes(leftDivId))
-  )
+  const fromLeft = !!investigator && leftDivId === investigator.location && investigator.connectedLocations.includes(rightDivId)
+  const fromRight = !!investigator && rightDivId === investigator.location && investigator.connectedLocations.includes(leftDivId)
+  const activeLine = fromLeft || fromRight
   path.classList.toggle('active', activeLine)
+
+  // The path above stays (hidden) as the route's geometry -- midpoints for cards
+  // between locations, the mine cart's next leg; the strands are what shows.
+  return strandRoute(connection, start, end, x1, y1, x2, y2, curveOffset, {
+    oneWay: false,
+    near: activeLine,
+    open: leadsToMove(leftDivId, rightDivId) || leadsToMove(rightDivId, leftDivId),
+    // Dust drifts out of the seat's location; elsewhere both ways.
+    flow: fromLeft ? 1 : fromRight ? -1 : 0,
+  })
 }
 
 function makeOrUpdateLine(div1: HTMLElement, div2: HTMLElement, className?: string, preserveDirection = false) {
@@ -978,120 +1054,36 @@ function updateFateOfTheValeEnemyLineGradient(line: SVGLineElement, connection: 
 
 }
 
-// Renders a one-way connection as a stream of filled chevron polygons
-// (silhouette with V-notch back, like a chevron-right glyph) pointing from
-// source to destination. Chevrons are placed in the visible band between the
-// two cards (clipped to each card's actual bounding rect), with a fixed
-// spacing so they never get stretched to land on the card edges.
-const CHEVRON_SPACING = 10   // px between chevron centers along the line
-const CHEVRON_LEN = 8        // along-axis depth (back of polygon to outer tip)
-const CHEVRON_HEIGHT = 10    // total perpendicular height (wing tip to wing tip)
-const CHEVRON_EDGE_PAD = 8   // extra px past each card edge before drawing
-function makeOrUpdateChevrons(srcDiv: HTMLElement, dstDiv: HTMLElement, connection: string, curveOffset = 0) {
-  if (!svgEl || !chevronProto) return
+/* A one-way connection: the same threads, bright where they leave the source and
+ * fading out before they reach the destination -- the way reaches out and does not
+ * come back. Its dust drifts the one way it can be taken. Runs centre to centre like
+ * the arrows it replaces; the strands start where it leaves each card. */
+function oneWayRoute(srcDiv: HTMLElement, dstDiv: HTMLElement, connection: string, curveOffset = 0): StrandRoute | null {
+  if (!svgEl) return null
   const svgRect = svgEl.getBoundingClientRect()
   const sRect = srcDiv.getBoundingClientRect()
   const dRect = dstDiv.getBoundingClientRect()
-
   const x1 = (sRect.left - svgRect.left) + (sRect.width / 2)
   const y1 = (sRect.top - svgRect.top) + (sRect.height / 2)
   const x2 = (dRect.left - svgRect.left) + (dRect.width / 2)
   const y2 = (dRect.top - svgRect.top) + (dRect.height / 2)
+  if (Math.hypot(x2 - x1, y2 - y1) < 1) return null
 
-  const dx = x2 - x1
-  const dy = y2 - y1
-  const dist = Math.hypot(dx, dy)
-  if (dist < 1) return
-  const ux = dx / dist
-  const uy = dy / dist
-  const px = -uy
-  const py = ux
-
-  // Distance from each card center to where the center-line exits that card's
-  // bounding rect, so chevrons start past the card art rather than under it.
-  const exitDist = (halfW: number, halfH: number) => {
-    const tx = Math.abs(ux) > 1e-6 ? halfW / Math.abs(ux) : Infinity
-    const ty = Math.abs(uy) > 1e-6 ? halfH / Math.abs(uy) : Infinity
-    return Math.min(tx, ty)
-  }
-  // Straight chevrons stop outside the card edges. Curved routes continue to
-  // each card's center and are naturally hidden underneath the location cards.
-  const edgePad = scaled(CHEVRON_EDGE_PAD)
-  const spacing = scaled(CHEVRON_SPACING)
-  const startD = curveOffset === 0 ? exitDist(sRect.width / 2, sRect.height / 2) + edgePad : 0
-  const endD = curveOffset === 0 ? dist - exitDist(dRect.width / 2, dRect.height / 2) - edgePad : dist
-  const span = endD - startD
-  if (span < 0) return // cards overlap or are flush
-
-  // Fixed spacing, centered in the visible band — never stretches chevrons
-  // to the boundary.
-  const count = Math.max(1, Math.round(span / spacing) + 1)
-  const usedSpan = (count - 1) * spacing
-  const offset = (span - usedSpan) / 2
-  const segments: string[] = []
-  const controlX = (x1 + x2) / 2 - uy * curveOffset
-  const controlY = (y1 + y2) / 2 + ux * curveOffset
-  for (let i = 0; i < count; i++) {
-    const d = startD + offset + i * spacing
-    if (curveOffset === 0) {
-      const cx = x1 + ux * d
-      const cy = y1 + uy * d
-      segments.push(chevronPath(cx, cy, ux, uy, px, py))
-    } else {
-      const t = d / dist
-      const oneMinusT = 1 - t
-      const cx = oneMinusT ** 2 * x1 + 2 * oneMinusT * t * controlX + t ** 2 * x2
-      const cy = oneMinusT ** 2 * y1 + 2 * oneMinusT * t * controlY + t ** 2 * y2
-      const tangentX = 2 * oneMinusT * (controlX - x1) + 2 * t * (x2 - controlX)
-      const tangentY = 2 * oneMinusT * (controlY - y1) + 2 * t * (y2 - controlY)
-      const tangentLength = Math.hypot(tangentX, tangentY) || 1
-      const curveUx = tangentX / tangentLength
-      const curveUy = tangentY / tangentLength
-      segments.push(chevronPath(cx, cy, curveUx, curveUy, -curveUy, curveUx))
-    }
-  }
-  const pathD = segments.join(' ')
-
+  const srcId = srcDiv.dataset.id
+  const dstId = dstDiv.dataset.id
   const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
   const activeLine =
     !!investigator &&
-    srcDiv.dataset.id === investigator.location &&
-    !!dstDiv.dataset.id &&
-    investigator.connectedLocations.includes(dstDiv.dataset.id)
+    srcId === investigator.location &&
+    !!dstId &&
+    investigator.connectedLocations.includes(dstId)
 
-  let path = chevronsByConn.get(connection)
-  if (!path) {
-    path = chevronProto.cloneNode(true) as SVGPathElement
-    path.classList.remove('original')
-    path.classList.add('chevrons')
-    path.removeAttribute('id')
-    path.dataset.connection = connection
-    svgEl.appendChild(path)
-    chevronsByConn.set(connection, path)
-  }
-
-  if (path.getAttribute('d') !== pathD) path.setAttribute('d', pathD)
-  if (activeLine) path.classList.add('active')
-  else path.classList.remove('active')
-}
-
-function chevronPath(cx: number, cy: number, ux: number, uy: number, px: number, py: number): string {
-  // Filled chevron polygon, 6 vertices, ratios pulled from the chevron-right
-  // reference SVG. Going clockwise from the tip:
-  //   F (tip) -> A (top wing) -> B (top outer back) -> C (notch tip)
-  //   -> D (bottom outer back) -> E (bottom wing) -> close.
-  const L = scaled(CHEVRON_LEN)
-  const H = scaled(CHEVRON_HEIGHT) / 2
-  // Local-to-world projection: lx along (ux,uy), ly perpendicular along (px,py).
-  const toWorld = (lx: number, ly: number) =>
-    `${(cx + lx * ux + ly * px).toFixed(1)},${(cy + lx * uy + ly * py).toFixed(1)}`
-  const f = toWorld(L / 2, 0)
-  const a = toWorld(-0.227 * L, -H)
-  const b = toWorld(-L / 2, -0.625 * H)
-  const c = toWorld(-0.045 * L, 0)
-  const d = toWorld(-L / 2, 0.625 * H)
-  const e = toWorld(-0.227 * L, H)
-  return `M${f} L${a} L${b} L${c} L${d} L${e} Z`
+  return strandRoute(connection, srcDiv, dstDiv, x1, y1, x2, y2, curveOffset, {
+    oneWay: true,
+    near: activeLine,
+    open: leadsToMove(srcId, dstId),
+    flow: 1,
+  })
 }
 
 let nextMidpoints: Record<string, { x: number; y: number }> = {}
@@ -1120,6 +1112,8 @@ function handleConnections(includeFateOfTheVale = true) {
 
   const normalConnections = new Map<string, ConnectionCandidate>()
   const chevronCandidates: ConnectionCandidate[] = []
+  const strands: StrandRoute[] = []
+  const addStrand = (route: StrandRoute | null) => { if (route) strands.push(route) }
   for (const location of locations.value) {
     const { id, connectedLocations } = location
     const connections = Array.isArray(connectedLocations)
@@ -1169,7 +1163,7 @@ function handleConnections(includeFateOfTheVale = true) {
         const points = connectionPoints(start, end)
         // Deferred: an arrow's lane depends on the others, and the rest are not known yet.
         if (points) chevronCandidates.push({ connection: conn, start, end, ...points })
-        else makeOrUpdateChevrons(start, end, conn, 0)
+        else addStrand(oneWayRoute(start, end, conn, 0))
       }
     }
   }
@@ -1185,7 +1179,7 @@ function handleConnections(includeFateOfTheVale = true) {
   }
   const offsets = props.allowCurvedPaths ? curveOffsets(candidates) : new Map<string, number>()
   for (const candidate of candidates) {
-    makeOrUpdateConnectionPath(candidate, offsets.get(candidate.connection) ?? 0)
+    addStrand(makeOrUpdateConnectionPath(candidate, offsets.get(candidate.connection) ?? 0))
   }
 
   const everyRoute = [...candidates, ...chevronCandidates]
@@ -1193,8 +1187,10 @@ function handleConnections(includeFateOfTheVale = true) {
     const curveOffset = props.allowCurvedPaths
       ? stableChevronCurve(candidate, obstructedChevronCurve(candidate) ?? overlappingRouteCurve(candidate, everyRoute))
       : 0
-    makeOrUpdateChevrons(candidate.start, candidate.end, candidate.connection, curveOffset)
+    addStrand(oneWayRoute(candidate.start, candidate.end, candidate.connection, curveOffset))
   }
+
+  syncStrands(strands)
 
   const invalidMineCart = mineCartInvalidDirection()
   if (invalidMineCart) {
@@ -1325,6 +1321,52 @@ function requestConnectionUpdate() {
   })
 }
 
+// --- Strands ---------------------------------------------------------------
+//
+// handleConnections measures the routes and hands them to the layer, which redraws
+// at once (so lines follow cards that are moving); between redraws a slow loop
+// sways the threads and drifts the dust. With reduced motion the threads are drawn
+// once, still, and the dust is left out.
+const strandRootRef = ref<SVGGElement | null>(null)
+const strandIdPrefix = `strands-${useId()}`
+let strandLayer: StrandLayer | null = null
+let strandLoop: number | null = null
+let lastStrandDraw = 0
+// The threads sway slowly: 30 frames a second look the same and cost half.
+const STRAND_FRAME_MS = 33
+const reducedMotion = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null
+
+function syncStrands(routes: StrandRoute[]) {
+  if (!strandLayer) return
+  strandLayer.sync(routes, mapZoom.value)
+  const still = reducedMotion?.matches ?? false
+  strandLayer.draw(still ? 0 : performance.now() / 1000, still)
+  if (!still && strandLayer.size > 0) startStrandLoop()
+}
+
+function startStrandLoop() {
+  if (strandLoop !== null) return
+  const tick = (now: number) => {
+    strandLoop = null
+    if (!strandLayer || strandLayer.size === 0 || reducedMotion?.matches) return
+    if (now - lastStrandDraw >= STRAND_FRAME_MS) {
+      lastStrandDraw = now
+      strandLayer.draw(now / 1000, false)
+    }
+    strandLoop = window.requestAnimationFrame(tick)
+  }
+  strandLoop = window.requestAnimationFrame(tick)
+}
+
+function stopStrands() {
+  if (strandLoop !== null) cancelAnimationFrame(strandLoop)
+  strandLoop = null
+  strandLayer?.destroy()
+  strandLayer = null
+}
+
 onMounted(async () => {
   await nextTick() // ensure template is in DOM
   svgEl = svgRef.value
@@ -1333,6 +1375,8 @@ onMounted(async () => {
   connectionProto = connectionProtoRef.value
   chevronProto = chevronProtoRef.value
   groupFrameProto = groupFrameProtoRef.value
+  if (strandRootRef.value && defsEl) strandLayer = new StrandLayer(strandRootRef.value, defsEl, strandIdPrefix)
+  reducedMotion?.addEventListener('change', requestConnectionUpdate)
   // First draw immediately so a cold refresh shows lines at once, then redraw
   // after layout/images/cached Cosmic Emissary transforms settle. The normal
   // animation tick intentionally skips Fate of the Vale enemy lines, so without
@@ -1371,6 +1415,12 @@ watch(() => props.enableCosmicEmissaryAnimation, () => { requestConnectionUpdate
 watch(() => props.allowCurvedPaths, () => { requestConnectionUpdate() }, { flush: 'post' })
 watch(mapZoom, () => { requestConnectionUpdate() }, { flush: 'post' })
 watch(trackedConnections, () => { requestConnectionUpdate() }, { flush: 'post' })
+// A new question can open or close lines without anything on the board moving.
+watch(
+  () => [...seatLocationEnds.value, '|', ...moveDestinationEnds.value].join(','),
+  () => { requestConnectionUpdate() },
+  { flush: 'post' },
+)
 // Turning the beams off has to tear the canvases down, not just stop drawing
 // them; the redraw then rebuilds the SVG lines in their place.
 watch(useLaserBeams, (enabled) => {
@@ -1382,6 +1432,8 @@ onBeforeUnmount(()=> {
   window.removeEventListener('resize', requestConnectionUpdate)
   window.removeEventListener('scroll', requestConnectionUpdate, { capture: true })
   window.removeEventListener('arkham-location-layout-change', requestConnectionUpdate)
+  reducedMotion?.removeEventListener('change', requestConnectionUpdate)
+  stopStrands()
   connectionObserver?.disconnect()
   connectionObserver = null
   resizeObserver?.disconnect()
@@ -1421,6 +1473,8 @@ onBeforeUnmount(()=> {
   >
     <defs>
     </defs>
+    <!-- Drawn by StrandLayer; under every enemy line and mark appended after it. -->
+    <g ref="strandRootRef" class="connection-strands"/>
     <line ref="protoRef" class="line original" stroke-dasharray="5, 5"/>
     <path ref="connectionProtoRef" class="line original" stroke-dasharray="5, 5"/>
     <path ref="chevronProtoRef" class="chevrons original"/>
@@ -1518,12 +1572,51 @@ onBeforeUnmount(()=> {
   stroke: rgba(255, 255, 255, 0.7) !important;
 }
 
+/* A connection between two locations shows as strands (connectionStrands.ts); its
+ * path stays in the DOM as the route's geometry, hidden -- except as the mine cart's
+ * next leg, which Written in Rock still marks on the line itself. Hidden rather than
+ * display:none, so getPointAtLength keeps measuring midpoints. */
+path.line.connection:not(.mine-cart-next-line){
+  visibility: hidden;
+}
+
+.connections-svg :deep(.strand-glow){
+  fill: none;
+  stroke: var(--connection-glow);
+  stroke-width: calc(5px * var(--map-zoom, 1));
+  stroke-opacity: 0.22;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.connections-svg :deep(.strand-core){
+  fill: none;
+  stroke: var(--connection);
+  stroke-width: max(0.75px, calc(1.1px * var(--map-zoom, 1)));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The mint threads of an open line keep the cool threads' weight: colour, not
+   thickness, says the way is open. */
+.connections-svg :deep(.strand-glow.strand--open){
+  stroke: var(--connection-open-glow);
+  stroke-opacity: 0.35;
+}
+.connections-svg :deep(.strand-core.strand--open){
+  stroke: var(--connection-open);
+}
+.connections-svg :deep(.strand-mote),
+.connections-svg :deep(.strand-mote-glow){
+  fill: var(--connection);
+}
+.connections-svg :deep(.strand-mote.strand--open),
+.connections-svg :deep(.strand-mote-glow.strand--open){
+  fill: var(--connection-open);
+}
+
+/* Only the mine cart's X mark is drawn from the chevron proto now. */
 .chevrons{
   fill: rgba(255, 255, 255, 0.2);
   stroke: none;
-}
-.chevrons.active{
-  fill: rgba(255, 255, 255, 0.7);
 }
 
 .enemy-line{

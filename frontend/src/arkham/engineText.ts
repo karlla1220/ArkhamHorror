@@ -10,11 +10,13 @@
  *     "patterns": [["^Use (.+)$", "{1} 사용"]] }
  *
  * A pattern's captures are looked up in `exact` too, so "Give Red key" can
- * become "빨간색 열쇠 주기" without a pattern per key colour. Text with no entry
- * is returned unchanged, so English (and any locale without the file) is
- * unaffected.
+ * become "빨간색 열쇠 주기" without a pattern per key colour, and then as card
+ * names ("Damage Ravenous Ghoul"). Text with no entry is returned unchanged,
+ * so English (and any locale without the file) is unaffected.
  */
+import { getActivePinia } from 'pinia'
 import { currentLocale } from '@/locales/i18n'
+import { useDbCardStore } from '@/stores/dbCards'
 
 export interface EngineTextTable {
   exact?: Record<string, string>
@@ -47,7 +49,8 @@ export function localizeEngineText(text: string, locale = currentLocale()): stri
     if (!match) continue
     return template.replace(/\{(\d+)\}/g, (_, n: string) => {
       const part = match[Number(n)] ?? ''
-      return table.exact.get(part.trim()) ?? part
+      const key = part.trim()
+      return table.exact.get(key) ?? (getActivePinia() ? useDbCardStore().getCardName(key) : part)
     })
   }
   return text

@@ -17,5 +17,16 @@
   "epilogue": {
     "title": "후일담",
     "checkCampaignLog": "캠페인 기록지를 확인합니다."
+  },
+  "settings": {
+    "juliaStern": "줄리아 스턴",
+    "newHorizons": {
+      "title": "새로운 지평",
+      "noResolution": "조사자들이 어쩔 수 없이 달아났다",
+      "searchIncompleteAlive": "수색을 끝내지 못했다; 즈부라모아르테가 살아남았다",
+      "searchCompleteAlive": "수색을 끝마쳤다; 즈부라모아르테가 살아남았다",
+      "searchCompleteDefeated": "수색을 끝마쳤다; 즈부라모아르테가 패배했다",
+      "cultsMercy": "조사자들이 교단의 처분에 맡겨졌다"
+    }
   }
 }
