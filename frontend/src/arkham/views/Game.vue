@@ -16,6 +16,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { useNarrative } from '@/arkham/composables/useNarrative'
+import { provideLogPlayback } from '@/arkham/composables/useLogPlayback'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
 import { provideSharedFocus, type FocusMessage } from '@/arkham/composables/useSharedFocus'
@@ -3023,6 +3024,7 @@ provide('uiLock', uiLock)
 provideLockQueue(lockQueue)
 provide('backendQuestion', backendQuestion)
 provide('gameLog', gameLog)
+const logPlayback = provideLogPlayback()
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
 provide('skipAllTriggers', skipAllTriggers)
@@ -3627,6 +3629,7 @@ onUnmounted(() => {
         </button>
         <button
           class="drawer-toggle"
+          :class="{ 'drawer-toggle--playing': !showSidebar && logPlayback.playing.value !== null }"
           :aria-label="$t('gameBar.toggleSidebar')"
           :title="$t('gameBar.toggleSidebar')"
           :aria-expanded="showSidebar"
@@ -5821,5 +5824,10 @@ dialog {
   width: 100%;
   height: 100%;
   border-radius: 6px;
+}
+/* The log is closed while the board plays its rows: the tab says they are there. */
+.drawer-toggle--playing {
+  color: var(--usable);
+  box-shadow: 0 0 0 1px var(--usable), 0 0 10px color-mix(in oklch, var(--usable) 45%, transparent);
 }
 </style>
