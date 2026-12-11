@@ -5,12 +5,12 @@ import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logNews, logOwner, logRef } from '@/arkham/logNews'
-import { logPlayback, testResultOf } from '@/arkham/interpreter/logPlayback'
+import { logPlayback, logThreat, testResultOf } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
-import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
+import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
-import { drawnRect, entityElements, mapFirst } from '@/arkham/boardAnchor'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -22,7 +22,12 @@ import { drawnRect, entityElements, mapFirst } from '@/arkham/boardAnchor'
  * applied, so the question never flashes first. If something else holds the lock (a
  * reveal), the rows wait behind it. A skill test's intro waits for the lock too, so it
  * plays after the rows that started the test. Only pacing is timed here; nothing is
- * decided by it. */
+ * decided by it.
+ *
+ * The card always sits in the middle; the places the row names are ringed by the board
+ * itself (useBoardHighlight's playing set, the hovered ring, or the threat ring for a
+ * threat row), so a ring follows its card however the board moves while the row plays.
+ * A place not on screen shows nothing. */
 const props = defineProps<{ game: Game; playerId: string }>()
 
 const { t } = useI18n()
@@ -30,6 +35,7 @@ const dbCards = useDbCardStore()
 const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const playback = useLogPlayback()
+const highlight = useBoardHighlight()
 
 const NORMAL_MS = 1300
 const FAST_MS = 500
@@ -62,9 +68,10 @@ interface Announcement {
   // What set it off, when its block says: the skill test whose results it is.
   cause: string | null
   image: string | null
-  /* Where the row's cards were drawn when it arrived, measured before its update reached
-   * the board: a defeated enemy is gone from the state by the time the row plays. */
-  anchors: Anchor[]
+  // The entities the row names, ringed on the board while it plays.
+  ids: string[]
+  // The scenario acting on an investigator (logThreat): the threat ring, not the hovered one.
+  threat: boolean
   // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
   scene: boolean
   /* A defeat's scene is stamped: an enemy going down is the point (gold), one of ours
@@ -76,7 +83,6 @@ interface Announcement {
    * taken in before its update reaches the board. */
   outId: string | null
 }
-interface Anchor { left: number; top: number; width: number; height: number }
 
 const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
 
@@ -147,7 +153,8 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
-    anchors: anchorsOf(vars),
+    ids: Object.values(vars).flatMap((part) => logRef(part)?.entityId ?? []),
+    threat: logThreat(entry),
     defeat,
     outId,
   }
@@ -166,21 +173,6 @@ function causeOf(entry: LogEntry, log: readonly LogEntry[]): string | null {
     : t(passed ? 'hud.announce.cause.testPassed' : 'hud.announce.cause.testFailed')
 }
 
-/* The places a row's cards are drawn. The card sits under the first: what the row is
- * about before who did it, and for each the map before the HUD (see mapFirst). */
-function anchorsOf(vars: Record<string, LogPart>): Anchor[] {
-  return Object.entries(vars)
-    .sort(([a], [b]) => Number(a === 'investigator') - Number(b === 'investigator'))
-    .flatMap(([, part]) => mapFirst(entityElements(logRef(part)?.entityId)).map(drawnRect))
-    .map(({ left, top, width, height }) => ({ left, top, width, height }))
-}
-
-/* shortcut: the card sits under the first place its row names and the places get a
- * plain ring; the real effects (a token flying, the defeated card cut down) come later. */
-const placed = computed(() => {
-  const a = current.value
-  return a && !a.marker && !a.scene && a.anchors.length > 0 ? a.anchors[0] : null
-})
 const shownDefeat = computed(() => {
   const a = current.value
   if (!a) return null
@@ -191,13 +183,6 @@ const shownVerb = computed(() => {
   if (a?.outId && props.game.investigators[a.outId]?.defeated) return t('hud.announce.verb.investigatorDefeated')
   return a?.verb ?? ''
 })
-const placedStyle = computed(() => {
-  const r = placed.value
-  if (!r) return undefined
-  const top = Math.min(r.top + r.height + 8, window.innerHeight - 140)
-  return { left: `${r.left + r.width / 2}px`, top: `${top}px` }
-})
-
 async function pump() {
   if (pumping) return
   pumping = true
@@ -217,11 +202,14 @@ async function pump() {
       playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
+      highlight.setPlaying(next.ids, next.threat)
       await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
+      highlight.clearPlaying()
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
     }
   } finally {
+    highlight.clearPlaying()
     current.value = null
     playback.playing.value = null
     waiting.value = 0
@@ -282,19 +270,11 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <template v-if="current && visible">
-      <div
-        v-if="current.scene"
-        class="action-announcer__dim"
-        :class="{ 'action-announcer__dim--loss': shownDefeat === 'ours' }"
-      />
-      <div
-        v-for="(r, i) in current.anchors"
-        :key="`${current.seq}-${i}`"
-        class="action-announcer__place"
-        :style="{ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
-      />
-    </template>
+    <div
+      v-if="current && visible && current.scene"
+      class="action-announcer__dim"
+      :class="{ 'action-announcer__dim--loss': shownDefeat === 'ours' }"
+    />
     <transition name="announce">
       <div
         v-if="current && visible"
@@ -302,12 +282,10 @@ onBeforeUnmount(() => {
         :class="{
           'action-announcer--fast': fast,
           'action-announcer--marker': current.marker,
-          'action-announcer--placed': placed,
           'action-announcer--scene': current.scene,
           'action-announcer--defeat': shownDefeat,
           'action-announcer--defeat-ours': shownDefeat === 'ours',
         }"
-        :style="placedStyle"
         role="status"
         aria-live="polite"
       >
@@ -399,31 +377,6 @@ onBeforeUnmount(() => {
   font-weight: 800;
   color: #1d1608;
   background: var(--gothic-gold-bright);
-}
-
-/* Under the place its row names, smaller, so the place itself stays in view. */
-.action-announcer--placed {
-  transform: translate(-50%, 0);
-  min-width: 0;
-  gap: 10px;
-  padding: 8px 14px 8px 8px;
-}
-
-.action-announcer--placed .action-announcer__art {
-  width: 48px;
-  height: 67px;
-}
-
-.action-announcer--placed .action-announcer__verb {
-  font-size: 1.15rem;
-}
-
-.action-announcer__place {
-  position: fixed;
-  z-index: 1099;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--usable), 0 0 18px var(--usable);
-  pointer-events: none;
 }
 
 .action-announcer__art-wrap {
@@ -535,10 +488,5 @@ onBeforeUnmount(() => {
 .announce-leave-to {
   opacity: 0;
   transform: translate(-50%, calc(-50% + 10px)) scale(0.97);
-}
-
-.action-announcer--placed.announce-enter-from,
-.action-announcer--placed.announce-leave-to {
-  transform: translate(-50%, 10px) scale(0.97);
 }
 </style>

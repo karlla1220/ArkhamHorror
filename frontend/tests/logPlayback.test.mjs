@@ -77,3 +77,41 @@ test('log playback: a test is decided on its screen, its result and what follows
   ]
   assert.deepEqual(nested.map((e) => logPlayback(e, nested)), [null, 'shown', 'shown'])
 })
+
+test('log playback: threat rows are the scenario acting on an investigator', async (t) => {
+  const { logThreat, LOG_THREAT_KEYS, LOG_PLAY_KINDS } = await load(t)
+  for (const key of LOG_THREAT_KEYS) assert.notEqual(LOG_PLAY_KINDS[key] ?? 'hidden', 'hidden', `${key} is a threat but never plays`)
+  const ref = (kind, entityId) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode: null, cardId: null, faceDown: false } })
+  const row = (key, vars = {}) => ({ seq: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
+  assert.equal(logThreat(row('log.enemyAttacks', { enemy: ref('RefEnemy', 'e1') })), true)
+  assert.equal(logThreat(row('log.drawsTreachery')), true)
+  assert.equal(logThreat(row('log.takesHorrorFrom')), true)
+  assert.equal(logThreat(row('log.movesTo')), false)
+  assert.equal(logThreat(row('log.discoveredCluesAt')), false)
+  // A defeat is a threat when an investigator went down, not when an enemy did.
+  assert.equal(logThreat(row('log.defeated', { target: ref('RefInvestigator', 'i1') })), true)
+  assert.equal(logThreat(row('log.defeatedBy', { target: ref('RefEnemy', 'e1') })), false)
+})
+
+test('board highlight: a playing row lights its places alongside hover, apart from it', async (t) => {
+  const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { createBoardHighlightStore } = await server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts')
+  const s = createBoardHighlightStore()
+  s.setHoverIds(['hovered'])
+  s.setPlaying(['moved-to'], false)
+  assert.equal(s.isHighlighted('hovered'), true)
+  assert.equal(s.isHighlighted('moved-to'), true)
+  assert.equal(s.isHovered('moved-to'), false)
+  assert.equal(s.isPlayingThreat('moved-to'), false)
+  // The next row is a threat: its places are threat ones, the last row's are gone.
+  s.setPlaying(['attacker'], true)
+  assert.equal(s.isHighlighted('moved-to'), false)
+  assert.equal(s.isPlayingThreat('attacker'), true)
+  assert.equal(s.isHighlighted('attacker'), true)
+  s.clearPlaying()
+  assert.equal(s.isHighlighted('attacker'), false)
+  assert.equal(s.isPlayingThreat('attacker'), false)
+  // Hover survives playback ending.
+  assert.equal(s.isHighlighted('hovered'), true)
+})
