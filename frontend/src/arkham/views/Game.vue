@@ -861,10 +861,16 @@ const peerReveal = computed(
   () => !solo.value && revealDrawer.value !== null && revealDrawer.value.playerId !== playerId.value,
 )
 let peerRevealTimer: number | undefined
-watch([gameCard, peerReveal], () => {
+watch([gameCard, peerReveal], async () => {
   window.clearTimeout(peerRevealTimer)
   const shown = gameCard.value
   if (!shown || !peerReveal.value) return
+  /* Counted from the frame that shows it, not from when it arrived: on a busy client
+   * the first paint can come later than 1.5 s, and the copy closed unseen. */
+  await nextTick()
+  await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)))
+  if (gameCard.value !== shown || !peerReveal.value) return
+  window.clearTimeout(peerRevealTimer)
   peerRevealTimer = window.setTimeout(() => {
     if (gameCard.value === shown) continueUI()
   }, PEER_REVEAL_MS)
