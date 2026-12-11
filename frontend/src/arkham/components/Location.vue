@@ -1307,12 +1307,12 @@ img.card.source-highlight {
       border-width: 1px;
     }
     /* The scene tile: as tall as the card it replaces ((card width + 4px) / card aspect), as wide as the
-       card's top (height = 0.725 x width); its discs hang past the frame, so nothing clips here. */
+       card's top (height = ~0.735 x width: 52.2% of a 1.40-1.42 card); its discs hang past the frame, so nothing clips here. */
     &.card-frame-inner--scene {
       overflow: visible;
     }
     &:deep(.scene-location) {
-      width: calc((var(--card-width) + 4px) / var(--card-aspect) / 0.725);
+      width: calc((var(--card-width) + 4px) / var(--card-aspect) / 0.735);
       box-sizing: border-box;
       border-radius: 3px;
     }

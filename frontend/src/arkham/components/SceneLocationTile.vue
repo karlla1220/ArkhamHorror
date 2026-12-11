@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-/* A location on the board as the top of its card, cut just above the printed shroud and clue discs
- * so they barely enter it. A revealed one gets hand-inked discs hanging off its bottom corners,
+/* A location on the board as the top of its card, cut just above its type label, so the location
+ * symbol shows whole. A revealed one gets hand-inked discs hanging off its bottom corners,
  * carrying the values of the game (the engine's shroud, the clue tokens there now) and covering what
  * is left of the printed ones; the unrevealed side prints no discs and gets none. The card's own
  * title, icon and location symbol stay as printed. Sizes are in tile widths (cqw). */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { sceneDiscSvg } from '@/arkham/sceneDisc'
 
 const props = defineProps<{
@@ -21,14 +21,22 @@ const props = defineProps<{
   clueAttrs?: Record<string, unknown>
 }>()
 
+// height / width of the card image: ko scans are 750x1050, the others 423x600, and the cut is a
+// share of the card's height, so it follows the image actually loaded
+const aspect = ref(1050 / 750)
+function onLoad(e: Event) {
+  const img = e.target as HTMLImageElement
+  if (img.naturalWidth) aspect.value = img.naturalHeight / img.naturalWidth
+}
+
 const shroudDisc = computed(() => sceneDiscSvg(props.seed, true))
 const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 </script>
 
 <template>
-  <div class="scene-location">
+  <div class="scene-location" :style="{ '--card-ratio': aspect }">
     <div class="scene-location__face">
-      <img class="scene-location__card" :src="image" alt="" draggable="false" />
+      <img class="scene-location__card" :src="image" alt="" draggable="false" @load="onLoad" />
     </div>
     <span v-if="!unrevealed && shroud !== null" class="scene-location__disc scene-location__disc--shroud">
       <span class="scene-location__ink" v-html="shroudDisc" />
@@ -48,11 +56,10 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
   line-height: normal;
 }
 
-/* The card down to y 540 of 1050, above the printed discs. Card images come at two aspects
-   (ko scans 750x1050, the others 423x600): 72.5cqw sits between the two cuts (72.0 / 73.0). */
+/* The card down to 52.2% of its height: the location symbol whole, the type label just below the cut. */
 .scene-location__face {
   overflow: hidden;
-  height: 72.5cqw;
+  height: calc(100cqw * var(--card-ratio) * 0.522);
   border-radius: 3px;
 }
 
@@ -63,7 +70,7 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 }
 
 /* Bench values: 19.5% wide, 2.5% past the side, 54% of it up over the tile. That covers the top of
-   the printed discs (centres x 67 / 680, y ~559 of the card) that the cut lets in. */
+   the printed discs (centres x 67 / 680, y ~559 of 1050) that the cut lets in. */
 .scene-location__disc {
   position: absolute;
   top: calc(100% - 19.5cqw * 0.54);
