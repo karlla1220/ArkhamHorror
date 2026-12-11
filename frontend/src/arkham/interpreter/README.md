@@ -66,6 +66,18 @@ type Surface =
 | AbilityEffect | action (cardAbility) in a player window, else trigger (other) |
 | ConstantAbility | trigger (other) |
 
+## Render form (generic choice screen)
+
+`choiceForm(message)` (`choiceDisplay.ts`) names how `GenericChoiceModal` draws an
+`option` / `target` / `fallback` choice, one exhaustive `switch` on `Message.tag`:
+
+| Message | form |
+|---|---|
+| Info, CardLabel, PortraitLabel, ChaosTokenLabel, TarotLabel, ConnectionLabel | info, card, portrait, chaosToken, tarot, connection (a grid each) |
+| Done | done (the footer) |
+| Label, TooltipLabel, CostLabel, InvalidLabel, SkillLabel, SkillLabelWithLabel, AbilityLabel | label, tooltip, cost, invalid, skill, skillWithLabel, ability (option list) |
+| any other | entity (option list: named and thumbnailed from its refs) |
+
 ## Surface table (question → surface), first match wins
 
 | # | when (backend tags) | surface |

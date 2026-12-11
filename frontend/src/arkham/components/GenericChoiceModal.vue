@@ -20,16 +20,17 @@ import {
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import {
+  choiceForm,
   formatChoiceTitle,
   lookupCardName,
   resolveEntityDisplayName,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
+  type ChoiceForm,
 } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
 import type { Game } from '@/arkham/types/Game'
-import { MessageType, type CardLabel, type ChaosTokenLabel, type ConnectionLabel, type PortraitLabel, type TarotLabel } from '@/arkham/types/Message'
 import { tarotCardImage } from '@/arkham/types/TarotCard'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -68,63 +69,24 @@ const allModalChoices = computed<InterpretedChoice[]>(() =>
   visible.value ? choicesOf(hub.value, 'option', 'target', 'fallback') : [],
 )
 
-const infoChoices = computed(() =>
-  allModalChoices.value.filter((c) => c.message.tag === MessageType.INFO),
+// Each choice drawn by its message's form (choiceForm: one exhaustive switch), grouped in
+// backend order under the form's own grid, the option list or the footer.
+type ShownChoice = InterpretedChoice & ChoiceForm
+const shownChoices = computed(() =>
+  allModalChoices.value.map((c) => ({ ...c, ...choiceForm(c.message) }) as ShownChoice),
 )
-
-const cardChoices = computed(() =>
-  allModalChoices.value.filter(
-    (c): c is InterpretedChoice & { message: CardLabel } =>
-      c.message.tag === MessageType.CARD_LABEL,
-  ),
-)
-
-const portraitChoices = computed(() =>
-  allModalChoices.value.filter(
-    (c): c is InterpretedChoice & { message: PortraitLabel } =>
-      c.message.tag === MessageType.PORTRAIT_LABEL,
-  ),
-)
-
-const chaosTokenChoices = computed(() =>
-  allModalChoices.value.filter(
-    (c): c is InterpretedChoice & { message: ChaosTokenLabel } =>
-      c.message.tag === MessageType.CHAOS_TOKEN_LABEL,
-  ),
-)
-
-const tarotChoices = computed(() =>
-  allModalChoices.value.filter(
-    (c): c is InterpretedChoice & { message: TarotLabel } =>
-      c.message.tag === MessageType.TAROT_LABEL,
-  ),
-)
-
-const connectionChoices = computed(() =>
-  allModalChoices.value.filter(
-    (c): c is InterpretedChoice & { message: ConnectionLabel } =>
-      c.message.tag === MessageType.CONNECTION_LABEL,
-  ),
-)
-
-const doneChoices = computed(() =>
-  allModalChoices.value.filter((c) => c.message.tag === MessageType.DONE),
-)
-
-const handledVisualIndices = computed(() => {
-  const s = new Set<number>()
-  for (const c of infoChoices.value) s.add(c.index)
-  for (const c of cardChoices.value) s.add(c.index)
-  for (const c of portraitChoices.value) s.add(c.index)
-  for (const c of chaosTokenChoices.value) s.add(c.index)
-  for (const c of tarotChoices.value) s.add(c.index)
-  for (const c of connectionChoices.value) s.add(c.index)
-  for (const c of doneChoices.value) s.add(c.index)
-  return s
-})
-
+function inForm<F extends ChoiceForm['form']>(...forms: F[]) {
+  return shownChoices.value.filter((c): c is Extract<ShownChoice, { form: F }> => (forms as string[]).includes(c.form))
+}
+const infoChoices = computed(() => inForm('info'))
+const cardChoices = computed(() => inForm('card'))
+const portraitChoices = computed(() => inForm('portrait'))
+const chaosTokenChoices = computed(() => inForm('chaosToken'))
+const tarotChoices = computed(() => inForm('tarot'))
+const connectionChoices = computed(() => inForm('connection'))
+const doneChoices = computed(() => inForm('done'))
 const buttonChoices = computed(() =>
-  allModalChoices.value.filter((c) => !handledVisualIndices.value.has(c.index)),
+  inForm('label', 'tooltip', 'cost', 'invalid', 'skill', 'skillWithLabel', 'ability', 'entity'),
 )
 
 function formatRichLabel(body: string): string {
@@ -302,13 +264,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         :key="item.index"
         class="gc-info-block"
       >
-        <template v-if="item.message.tag === MessageType.INFO">
-          <FormattedEntry
-            v-for="(entry, entryIdx) in item.message.flavor.body"
-            :key="entryIdx"
-            :entry="entry"
-          />
-        </template>
+        <FormattedEntry
+          v-for="(entry, entryIdx) in item.message.flavor.body"
+          :key="entryIdx"
+          :entry="entry"
+        />
       </div>
     </div>
 
@@ -401,7 +361,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
       <template v-for="item in buttonChoices" :key="item.index">
         <!-- LABEL -->
         <button
-          v-if="item.message.tag === MessageType.LABEL"
+          v-if="item.form === 'label'"
           type="button"
           class="gc-option-btn"
           :class="skillLabelClass(item.message.label)"
@@ -424,7 +384,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
         <!-- TOOLTIP_LABEL -->
         <button
-          v-else-if="item.message.tag === MessageType.TOOLTIP_LABEL"
+          v-else-if="item.form === 'tooltip'"
           type="button"
           class="gc-option-btn"
           :class="skillLabelClass(item.message.label)"
@@ -436,7 +396,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
         <!-- COST_LABEL -->
         <button
-          v-else-if="item.message.tag === MessageType.COST_LABEL"
+          v-else-if="item.form === 'cost'"
           type="button"
           class="gc-option-btn"
           :class="skillCostClass(item.message.cost)"
@@ -447,7 +407,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
         <!-- INVALID_LABEL -->
         <button
-          v-else-if="item.message.tag === MessageType.INVALID_LABEL"
+          v-else-if="item.form === 'invalid'"
           type="button"
           class="gc-option-btn gc-option-btn--invalid"
           :class="skillLabelClass(item.message.label)"
@@ -458,7 +418,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
         <!-- SKILL_LABEL -->
         <button
-          v-else-if="item.message.tag === MessageType.SKILL_LABEL"
+          v-else-if="item.form === 'skill'"
           type="button"
           class="gc-option-btn gc-option-btn--skill"
           @click="selectIndex(item.index)"
@@ -469,7 +429,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
         <!-- SKILL_LABEL_WITH_LABEL -->
         <button
-          v-else-if="item.message.tag === MessageType.SKILL_LABEL_WITH_LABEL"
+          v-else-if="item.form === 'skillWithLabel'"
           type="button"
           class="gc-option-btn gc-option-btn--skill"
           @click="selectIndex(item.index)"
@@ -480,7 +440,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
         <!-- ABILITY_LABEL -->
         <div
-          v-else-if="item.message.tag === MessageType.ABILITY_LABEL"
+          v-else-if="item.form === 'ability'"
           class="gc-ability-row"
           @mouseenter="highlight.setHoverIds(item.highlightIds)"
           @mouseleave="highlight.clearHover()"
@@ -528,10 +488,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           class="fs-primary"
           @click="selectIndex(item.index)"
         >
-          <span
-            v-if="item.message.tag === MessageType.DONE"
-            v-html="formatRichLabel(item.message.label)"
-          />
+          <span v-html="formatRichLabel(item.message.label)" />
         </button>
       </div>
     </template>

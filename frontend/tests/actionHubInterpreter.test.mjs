@@ -132,7 +132,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
-  const { resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
+  const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
     await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
 
   await t.test('classifies a full action window without losing a single choice', () => {
@@ -1216,6 +1216,22 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       { choices: choicesOf(vmAoo, 'target'), defaultStyle: 'target' },
     )
     assert.equal(aooHeader, 'hud.prompts.enemyAttackOrder')
+  })
+
+  await t.test('choiceForm gives every message tag the form the generic choice screen draws it in', async () => {
+    const { MessageType } = await server.ssrLoadModule('/src/arkham/types/Message.ts')
+    const own = {
+      Info: 'info', CardLabel: 'card', PortraitLabel: 'portrait', ChaosTokenLabel: 'chaosToken',
+      TarotLabel: 'tarot', ConnectionLabel: 'connection', Done: 'done', Label: 'label',
+      TooltipLabel: 'tooltip', CostLabel: 'cost', InvalidLabel: 'invalid', SkillLabel: 'skill',
+      SkillLabelWithLabel: 'skillWithLabel', AbilityLabel: 'ability',
+    }
+    for (const tag of Object.values(MessageType)) {
+      const shown = choiceForm({ tag })
+      assert.equal(shown.form, own[tag] ?? 'entity', tag)
+      // A form of its own hands the message back, typed to its variant.
+      if (own[tag]) assert.equal(shown.message.tag, tag)
+    }
   })
 
   await t.test('an EffectActionButton names its effect, so a component finds its button by the effect id', () => {
