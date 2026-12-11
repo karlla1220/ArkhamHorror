@@ -30,9 +30,10 @@ watch(isEnemy, (ok) => { if (!ok) emit('missing') }, { immediate: true })
 <template>
   <!-- data-image-id: hovering opens the card overlay with the whole card; it shows above the focus
        screen this sits in (data-card-overlay-above), as the thumbnail it replaces did -->
+  <!-- The width goes on a wrapper: SceneEnemyFace hands its caller's attributes (class included) to
+       its frame <img>, so a class here would size the image, not the face. -->
+  <span v-if="isEnemy" class="scene-enemy">
   <SceneEnemyFace
-    v-if="isEnemy"
-    class="scene-enemy"
     focus
     :image="cardImage(artId)"
     :enemy="enemy"
@@ -40,11 +41,13 @@ watch(isEnemy, (ok) => { if (!ok) emit('missing') }, { immediate: true })
     :data-image-id="artId"
     data-card-overlay-above="true"
   />
+  </span>
 </template>
 
 <style scoped>
 /* the focus stage sizes it: as wide as its pane */
 .scene-enemy {
+  display: block;
   --scene-face-width: 100%;
 }
 </style>
