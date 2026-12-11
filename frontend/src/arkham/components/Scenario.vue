@@ -1,10 +1,5 @@
 <script lang="ts" setup>
 import UpgradeDeck from '@/arkham/components/UpgradeDeck.vue';
-import {
-  CARD_FLIGHT_PILE_ATTR,
-  cardFlightPileStyle,
-  useCardFlightState,
-} from '@/arkham/cardFlight'
 import { EyeIcon, QuestionMarkCircleIcon, ViewColumnsIcon, ArchiveBoxXMarkIcon, ArrowPathIcon, LockClosedIcon, LockOpenIcon, ArrowUturnLeftIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon } from '@heroicons/vue/20/solid'
 import {
   watchEffect,
@@ -17,7 +12,6 @@ import {
   ref,
   ComputedRef,
   reactive,
-  toRef,
   provide,
   inject,
   type Ref
@@ -54,7 +48,7 @@ import DebugCardDropHint from '@/arkham/components/DebugCardDropHint.vue';
 import DebugTokenPanel from '@/arkham/components/DebugTokenPanel.vue';
 import { cardDropHandlers, scenarioTarget } from '@/arkham/debugCardDrop';
 import { cardDropInFlight } from '@/arkham/debugCardDrop'
-import { isDiscardChoice, SPECTRAL_DECK_KEY, useEncounterDiscardDrop } from '@/arkham/encounterPiles'
+import { isDiscardChoice, SPECTRAL_DECK_KEY } from '@/arkham/encounterPiles'
 import ChaosBagWindow from '@/arkham/components/ChaosBagWindow.vue';
 import Agenda from '@/arkham/components/Agenda.vue';
 import Investigator from '@/arkham/components/Investigator.vue';
@@ -72,6 +66,7 @@ import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
 import { homebrewNamespaceOf, homebrewTotalsTokens } from '@/arkham/homebrewData';
 import scenarioMetadata from '@/arkham/data/scenarios';
+import DockDiscardSlot from '@/arkham/components/DockDiscardSlot.vue';
 import EncounterDeck from '@/arkham/components/EncounterDeck.vue';
 import VictoryDisplay from '@/arkham/components/VictoryDisplay.vue';
 import SkillTestFocusModal from '@/arkham/components/SkillTestFocusModal.vue';
@@ -88,7 +83,8 @@ import Location from '@/arkham/components/Location.vue';
 import TreacheryView from '@/arkham/components/Treachery.vue';
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue';
 import { useGameChoices } from '@/arkham/composables/useGameChoices';
-import { choicePicksKey, isInertChoice, provideActionHub, provideTableStatus } from '@/arkham/composables/useActionHub';
+import { choiceIsAbout, isInertMessage, onlyChoicesAbout, provideActionHub, provideTableStatus } from '@/arkham/composables/useActionHub';
+import type { InterpretedChoice } from '@/arkham/interpreter/types';
 import { enemiesInVictoryDisplay } from '@/arkham/victoryDisplay';
 import type { Question } from '@/arkham/types/Question';
 import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
@@ -258,9 +254,6 @@ const needsInit = ref(true)
 const showChaosBag = ref(false)
 const showOutOfPlay = ref(false)
 const forcedShowOutOfPlay = ref(false)
-const forcedShowDiscard = ref(false)
-const encounterDiscardPopoverShown = ref(false)
-const spectralDiscardPopoverShown = ref(false)
 const hollowedPopoverShown = ref(false)
 const showScenarioDebugOptions = ref(false)
 const realityAcidLightAnchor = ref<HTMLElement | null>(null)
@@ -1152,6 +1145,8 @@ onBeforeUnmount(() => {
   hiddenLocationActionObserver = null
   hiddenLocationActionResizeObserver?.disconnect()
   hiddenLocationActionResizeObserver = null
+  offmapResizeObserver?.disconnect()
+  offmapResizeObserver = null
   if (hiddenLocationActionRaf !== null) cancelAnimationFrame(hiddenLocationActionRaf)
   hiddenLocationActionRaf = null
   stagePan = null
@@ -1681,20 +1676,6 @@ const outOfPlay = computed(() => {
 })
 const removedFromPlay = computed(() => props.game.removedFromPlay)
 const noCards = computed<Card[]>(() => [])
-const topOfEncounterDiscard = computed(() => {
-  if (!props.scenario.discard[0]) return null
-  return cardCodeImage(props.scenario.discard[0].cardCode)
-})
-
-/* The encounter discard as a card-flight destination. Every id in the pile, not
- * just the rendered top one: a reveal is dismissed long after the engine has
- * moved on, so the card being flown home has usually been buried by whatever
- * resolved behind the overlay. See `laidOutPile` in Game.vue. */
-const cardFlightState = useCardFlightState()
-const encounterDiscardIds = computed(() => props.scenario.discard.map((c) => c.id))
-const encounterDiscardFlightStyle = computed(() =>
-  cardFlightPileStyle(cardFlightState, encounterDiscardIds.value),
-)
 
 const cardStore = useCardStore()
 const locationsAcceptDrop = computed(() =>
@@ -1715,15 +1696,9 @@ function onDropLocation(event: DragEvent) {
   if (cardId) DebugMove.debugMoveCard(props.game.id, cardId, { tag: 'DebugCardLocation' })
 }
 
-// The encounter discard as a debug drop target; shared with the hand's deck dock (encounterPiles.ts).
-const encounterDiscardDrop = useEncounterDiscardDrop(toRef(props, 'game'))
 const spectralEncounterDeck = computed(() => props.scenario.encounterDecks['SpectralEncounterDeck']?.[0])
 const spectralDiscard = computed(() => props.scenario.encounterDecks['SpectralEncounterDeck']?.[1])
 const spectralDiscards = computed<Card[]>(() => (spectralDiscard.value ?? []).map(c => ({ tag: 'EncounterCard', contents: c })))
-const topOfSpectralDiscard = computed(() => {
-  if (!spectralDiscard.value || !spectralDiscard.value[0]) return null
-  return cardCodeImage(spectralDiscard.value[0].cardCode)
-})
 const activePlayerId = computed(() => props.game.activeInvestigatorId)
 const globalStories = computed(() => Object.values(props.game.stories).filter((story) =>
   story.placement.tag === "OtherPlacement" && story.placement.contents === "Global"
@@ -1753,10 +1728,6 @@ const cardsUnderScenarioReference = computed(() =>
 )
 /* Tokens sealed on the scenario reference card itself (Traces to Nowhere's codex entries). */
 const scenarioSealedChaosTokens = computed(() => props.scenario.sealedChaosTokens)
-const cardsUnderAgenda = computed(() => props.scenario.cardsUnderAgendaDeck)
-const cardsUnderAct = computed(() => props.scenario.cardsUnderActDeck)
-const cardsNextToAct = computed(() => props.scenario.cardsNextToActDeck)
-const cardsNextToAgenda = computed(() => props.scenario.cardsNextToAgendaDeck)
 const nextToTreacheries = computed<string[]>(() => Object.values(props.game.treacheries).
   filter((t) => t.placement.tag === "NextToAgenda").
   map((t) => t.id))
@@ -1824,7 +1795,6 @@ const locationCanInteract = (location: LocationLike): boolean =>
   !locationsUnlocked.value && choices.value.some((choice) => isLocationChoice(choice, location))
 
 const isEncounterDiscardChoice = (c: Message) => isDiscardChoice(props.game, props.scenario.discard, c)
-const encounterDiscardCardsAction = computed(() => choices.value.some(isEncounterDiscardChoice))
 
 const resources = computed(() => props.scenario.tokens[TokenType.Resource])
 const damage = computed(() => props.scenario.tokens[TokenType.Damage])
@@ -1892,6 +1862,9 @@ const hideCards = () => {
 }
 
 // Watchers
+/* A card row the player opened (from the dock) stays open while other seats act: game updates
+ * rebuild `choices` with the same content, so only a real change of this seat's choices closes it. */
+let lastChoicesSignature = ''
 watchEffect(() => {
   const oop = outOfPlay.value.length + outOfPlayEnemies.value.length
 
@@ -1955,8 +1928,10 @@ watchEffect(() => {
     return false
   }
 
-  const isActionableChoice = (c: Message) => !["Info", "InvalidLabel", "TooltipLabel"].includes(c.tag)
-  const actionableChoices = choices.value.filter(isActionableChoice)
+  const choicesSignature = JSON.stringify(choices.value)
+  const choicesChanged = choicesSignature !== lastChoicesSignature
+  lastChoicesSignature = choicesSignature
+  const actionableChoices = choices.value.filter((c) => !isInertMessage(c))
   forcedShowOutOfPlay.value = actionableChoices.length > 0 && actionableChoices.every(isOutOfPlayChoice)
 
   const isHollowedChoice = (c: Message) => {
@@ -1967,22 +1942,13 @@ watchEffect(() => {
   const showDiscard = choices.value.some(isEncounterDiscardChoice)
   const showHollowedCards = choices.value.some(isHollowedChoice)
   if (showDiscard) {
-    // Desktop: the dock's discard slot rings, and its card row opens with the cards to pick.
-    // Mobile: the drawer's discard popover opens instead.
-    if (isMobile.value) {
-      encounterDiscardPopoverShown.value = true
-      hideCards()
-    } else {
-      openEncounterDiscard()
-    }
-    forcedShowDiscard.value = true
+    // The discard slot (dock, or the drawer on mobile) rings, and its card row opens with the cards to pick.
+    openEncounterDiscard()
     hollowedPopoverShown.value = false
   } else if (showHollowedCards) {
     hollowedPopoverShown.value = true
-    forcedShowDiscard.value = false
   } else {
-    hideCards()
-    forcedShowDiscard.value = false
+    if (choicesChanged) hideCards()
     hollowedPopoverShown.value = false
   }
 })
@@ -2436,10 +2402,9 @@ provide('scenarioHudActions', {
  * The last two are teleported from here into the bar (#scenario-reference-slot,
  * #scenario-offmap-slot), so they keep their state and handlers in this file; on mobile the
  * teleports are off and they stay in the drawer. The bar says when its targets exist
- * (`slotsReady`); a remount of the bar re-targets the teleports by their key. */
-const showEncounterDecksInShelf = computed<boolean>(() => isMobile.value)
-const showAgendaActInShelf = computed<boolean>(() => isMobile.value)
-const showVictoryInShelf = computed<boolean>(() => isMobile.value)
+ * (`slotsReady`); a remount of the bar re-targets the teleports by their key. If the bar goes
+ * away on desktop (its error boundary took it down), the drawer comes back with the agenda and
+ * act, so nothing the bar held becomes unreachable. */
 const victoryZoneEnemies = computed(() => enemiesInVictoryDisplay(props.game))
 /* Teleports are never switched in place: each change of target state (the bar mounted, the
  * layout going mobile) changes their key, so they mount fresh where the target already exists. A
@@ -2447,29 +2412,45 @@ const victoryZoneEnemies = computed(() => enemiesInVictoryDisplay(props.game))
  * removed, fails to move its children. 0 = no bar to teleport into. */
 const barSlotsKey = ref(0)
 let barMounts = 0
-const onBarSlotsReady = () => { barSlotsKey.value = ++barMounts }
+const barDown = ref(false)
+const onBarSlotsReady = () => {
+  barDown.value = false
+  barSlotsKey.value = ++barMounts
+}
+const onBarSlotsGone = () => {
+  barSlotsKey.value = 0
+  barDown.value = !isMobile.value
+}
 watch(isMobile, (mobile) => { if (mobile) barSlotsKey.value = 0 }, { flush: 'sync' })
 const teleportToBar = computed<boolean>(() => !isMobile.value && barSlotsKey.value > 0)
+const drawerShown = computed<boolean>(() => isMobile.value || barDown.value)
+
+/* The floating Blob lights switch sits over its anchor in the bar's right side, which moves when
+ * off-map groups come and go or wrap; follow it. */
+let offmapResizeObserver: ResizeObserver | null = null
+watch(barSlotsKey, () => nextTick(() => {
+  offmapResizeObserver?.disconnect()
+  const slot = document.getElementById('scenario-offmap-slot')
+  if (!slot) return
+  offmapResizeObserver ??= new ResizeObserver(updateRealityAcidLightRect)
+  offmapResizeObserver.observe(slot)
+  updateRealityAcidLightRect()
+}))
 
 /* The reference panel rings its chip while a question names something in it, and opens by itself
  * when nothing else is left to do. */
-const referenceChoices = computed(() => {
-  const ids = new Set<string>([
+const referenceAbout = computed(() => ({
+  indexes: new Set(abilities.value.map((a) => a.index)),
+  ids: new Set<string>([
     ...scenarioReferenceTreacheries.value,
     ...cardsUnderScenarioReference.value.map((c) => cardId(c)),
     ...scenarioSealedChaosTokens.value.map((token) => token.id),
-  ])
-  const abilityIndexes = new Set(abilities.value.map((a) => a.index))
-  const allKeys = [...keys.value, ...spentKeys.value]
-  return actionHub.hub.value.allChoices.filter((c) =>
-    abilityIndexes.has(c.index) || c.highlightIds.some((id) => ids.has(id)) || choicePicksKey(c, allKeys),
-  )
-})
-const referenceHasChoice = computed<boolean>(() => referenceChoices.value.length > 0)
-const referenceAutoOpen = computed<boolean>(() => {
-  const actionable = actionHub.hub.value.allChoices.filter((c) => !isInertChoice(c))
-  return referenceHasChoice.value && actionable.every((c) => referenceChoices.value.includes(c))
-})
+  ]),
+  keys: [...keys.value, ...spentKeys.value],
+}))
+const isReferenceChoice = (c: InterpretedChoice) => choiceIsAbout(c, referenceAbout.value)
+const referenceHasChoice = computed<boolean>(() => actionHub.hub.value.allChoices.some(isReferenceChoice))
+const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub.value.allChoices, isReferenceChoice))
 </script>
 
 <template>
@@ -2516,7 +2497,7 @@ const referenceAutoOpen = computed<boolean>(() => {
         @choose="choose"
       />
     </FocusSurfaceBoundary>
-    <div class="scenario-body" :class="{'split-view': splitView, 'scenario-body--notifier-overlays': isMobile && showScenarioNotifierBar }">
+    <div class="scenario-body" :class="{'split-view': splitView, 'scenario-body--notifier-overlays': drawerShown && showScenarioNotifierBar }">
       <!-- Minimised focus screens (MinimizedPill) stack here, at the board's top-right. -->
       <div id="focus-pill-stack" class="focus-pill-stack"></div>
       <Draggable v-if="showOutOfPlay || forcedShowOutOfPlay">
@@ -2682,12 +2663,13 @@ const referenceAutoOpen = computed<boolean>(() => {
             :referenceDrop="scenarioCardDrop"
             @choose="choose"
             @slotsReady="onBarSlotsReady"
+            @slotsGone="onBarSlotsGone"
           />
         </FocusSurfaceBoundary>
         <div
-          v-show="isMobile"
+          v-show="drawerShown"
           class="scenario-cards"
-          :class="{ 'scenario-cards--has-badges': isMobile && showScenarioNotifierBar }"
+          :class="{ 'scenario-cards--has-badges': drawerShown && showScenarioNotifierBar }"
         >
         <!-- Off-map blocks: in the drawer on mobile, teleported to the top bar's right side on desktop. -->
         <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`shadows-${barSlotsKey}`">
@@ -2797,111 +2779,46 @@ const referenceAutoOpen = computed<boolean>(() => {
             @show="doShowCards"
           />
         </template>
-        <VictoryDisplay v-if="showVictoryInShelf" :game="game" :victoryDisplay="victoryDisplay" @choose="choose" :playerId="playerId" />
-        <div v-if="showEncounterDecksInShelf" class="scenario-encounter-decks">
-          <div
-            v-if="topOfEncounterDiscard"
-            class="discard"
-            :class="encounterDiscardDrop.dropClasses.value"
-            style="grid-area: encounterDiscard"
-            @drop="encounterDiscardDrop.onDrop($event)"
-            @dragover="encounterDiscardDrop.onDragOver($event)"
-            @dragleave="encounterDiscardDrop.onDragLeave($event)"
-            @dragend="encounterDiscardDrop.draggedOver.value = false"
-            @dragenter.prevent
-          >
-            <div
-              class="discard-card"
-              :[CARD_FLIGHT_PILE_ATTR]="encounterDiscardIds.join(' ')"
-              :style="encounterDiscardFlightStyle"
-            >
-              <img
-                :src="topOfEncounterDiscard"
-                class="card"
-              />
-              <span class="deck-size">{{discards.length}}</span>
-            </div>
-
-            <div v-if="discards.length > 0" class="buttons">
-              <CardsUnderIndicator
-                v-if="discards.length > 0"
-                v-model:shown="encounterDiscardPopoverShown"
-                class="view-discard-button"
-                :cards="discards"
-                :game="game"
-                :playerId="playerId"
-                :label="t('scenario.discards')"
-                :isDiscards="true"
-                :highlighted="encounterDiscardCardsAction"
-                :fullWidth="true"
-                @choose="choose"
-              />
-              <template v-if="debug.active">
-                <button @click="debug.send(game.id, {tag: 'ShuffleEncounterDiscardBackIn'})">{{ $t('scenarioComponent.shuffleBackIn') }}</button>
-              </template>
-            </div>
-          </div>
-          <!-- An empty discard still has to be a drop target, or there is nothing
-               to drop the first card onto. -->
-          <div
-            v-else-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
-            class="encounter-discard-placeholder"
-            :class="encounterDiscardDrop.dropClasses.value"
-            style="grid-area: encounterDiscard"
-            aria-hidden="true"
-            @drop="encounterDiscardDrop.onDrop($event)"
-            @dragover="encounterDiscardDrop.onDragOver($event)"
-            @dragleave="encounterDiscardDrop.onDragLeave($event)"
-            @dragend="encounterDiscardDrop.draggedOver.value = false"
-            @dragenter.prevent
-          ></div>
-
+        <VictoryDisplay v-if="isMobile" :game="game" :victoryDisplay="victoryDisplay" @choose="choose" :playerId="playerId" />
+        <!-- Mobile has no deck dock: the same pile slots the dock uses, in the drawer. -->
+        <div v-if="isMobile" class="scenario-encounter-decks">
           <EncounterDeck
-            :game="game"
-            :playerId="playerId"
-            @choose="choose"
-            style="grid-area: encounterDeck"
             v-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
-          />
-
-          <div v-if="topOfSpectralDiscard" class="discard" style="grid-area: spectralDiscard">
-            <div class="discard-card">
-              <img
-                :src="topOfSpectralDiscard"
-                class="card"
-              />
-              <span class="deck-size">{{ spectralDiscards.length }}</span>
-            </div>
-
-            <div v-if="spectralDiscards.length > 0" class="buttons">
-              <CardsUnderIndicator
-                v-model:shown="spectralDiscardPopoverShown"
-                class="view-discard-button"
-                :cards="spectralDiscards"
-                :game="game"
-                :playerId="playerId"
-                :label="t('scenario.discards')"
-                :isDiscards="true"
-                :fullWidth="true"
-                @choose="choose"
-              />
-              <template v-if="debug.active">
-                <button @click="debug.send(game.id, {tag: 'ShuffleEncounterDiscardBackInByKey', contents: SPECTRAL_DECK_KEY})">{{ $t('scenarioComponent.shuffleBackIn') }}</button>
-              </template>
-            </div>
-          </div>
-
-          <EncounterDeck
-            v-if="spectralEncounterDeck"
-            :spectral="spectralEncounterDeck.length"
             :game="game"
             :playerId="playerId"
+            style="grid-area: encounterDeck"
             @choose="choose"
-            style="grid-area: spectralDeck"
           />
+          <DockDiscardSlot
+            v-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
+            :game="game"
+            :playerId="playerId"
+            :title="t('hud.scenarioBar.encounterDiscardPile')"
+            :emptyLabel="t('hud.bottomDock.encounterDiscardEmpty')"
+            style="grid-area: encounterDiscard"
+            @open="openEncounterDiscard"
+          />
+          <template v-if="spectralEncounterDeck">
+            <EncounterDeck
+              :spectral="spectralEncounterDeck.length"
+              :game="game"
+              :playerId="playerId"
+              style="grid-area: spectralDeck"
+              @choose="choose"
+            />
+            <DockDiscardSlot
+              :game="game"
+              :playerId="playerId"
+              :deckKey="SPECTRAL_DECK_KEY"
+              :title="t('hud.scenarioBar.spectralDiscardPile')"
+              :emptyLabel="t('hud.bottomDock.spectralDiscardEmpty')"
+              style="grid-area: spectralDiscard"
+              @open="openSpectralDiscard"
+            />
+          </template>
         </div>
 
-        <div v-if="showAgendaActInShelf" class="scenario-decks" :style="scenarioDeckStyles">
+        <div v-if="drawerShown" class="scenario-decks" :style="scenarioDeckStyles">
           <TransitionGroup
             v-if="Object.values(game.agendas).length > 0"
             name="deck-advance"
@@ -2911,8 +2828,6 @@ const referenceAutoOpen = computed<boolean>(() => {
               v-for="(agenda, key) in game.agendas"
               :key="key"
               :agenda="agenda"
-              :cardsUnder="cardsUnderAgenda"
-              :cardsNextTo="cardsNextToAgenda"
               :remainingStack="scenario.agendaStack[agenda.deckId] || []"
               :completedStack="scenario.completedAgendaStack[agenda.deckId] || []"
               :game="game"
@@ -2941,8 +2856,6 @@ const referenceAutoOpen = computed<boolean>(() => {
               v-for="(act, key) in game.acts"
               :key="key"
               :act="act"
-              :cardsUnder="cardsUnderAct"
-              :cardsNextTo="cardsNextToAct"
               :remainingStack="scenario.actStack[act.deckId] || []"
               :completedStack="scenario.completedActStack[act.deckId] || []"
               :game="game"
@@ -2972,7 +2885,7 @@ const referenceAutoOpen = computed<boolean>(() => {
         </Teleport>
 
         <!-- Treacheries next to the agenda when no agenda is in play: no banner to hang from. -->
-        <Teleport v-if="!isMobile && Object.keys(game.agendas).length === 0 && agendaGroupedTreacheries.length > 0" to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`nextToAgenda-${barSlotsKey}`">
+        <Teleport v-if="teleportToBar && Object.keys(game.agendas).length === 0 && agendaGroupedTreacheries.length > 0" to="#scenario-offmap-slot" :key="`nextToAgenda-${barSlotsKey}`">
           <div class="offmap-group">
             <span class="offmap-group__label">{{ t('hud.scenarioBar.offmap.nextToAgenda') }}</span>
             <template v-for="[cCode, treacheries] in agendaGroupedTreacheries" :key="cCode">
@@ -3599,19 +3512,6 @@ const referenceAutoOpen = computed<boolean>(() => {
 </template>
 
 <style scoped>
-/* Pending drop target — the receiver of the drag, so cyan; a refused drop (wrong
-   back for this pile) gets a plain red, which is an error state rather than a
-   role in the highlight language. */
-.discard--drop-target {
-  outline: 3px solid var(--highlight);
-  outline-offset: 3px;
-}
-
-.discard--drop-refused {
-  outline: 3px solid rgba(220, 70, 70, 0.9);
-  outline-offset: 3px;
-}
-
 .card {
   border-radius: 5px;
   width: var(--card-width);
@@ -4532,12 +4432,6 @@ const referenceAutoOpen = computed<boolean>(() => {
   display: grid;
   grid-template: "encounterDiscard encounterDeck" "spectralDiscard spectralDeck";
   gap: 10px;
-}
-
-.encounter-discard-placeholder {
-  width: var(--card-width);
-  aspect-ratio: var(--card-aspect);
-  visibility: hidden;
 }
 
 .scenario-balance-placeholder {

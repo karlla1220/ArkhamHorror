@@ -21,7 +21,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { Question } from '@/arkham/types/Question'
 import { actionsToList } from '@/arkham/types/Action'
 import { type ArkhamKey, keysMatch } from '@/arkham/types/Key'
-import { MessageType } from '@/arkham/types/Message'
+import { type Message, MessageType } from '@/arkham/types/Message'
 
 export interface ActionHubContext {
   hub: ComputedRef<ActionHubViewModel>
@@ -45,16 +45,30 @@ export interface ActionHubContext {
 
 export const actionHubKey: InjectionKey<ActionHubContext> = Symbol('actionHub')
 
-/** Whether a choice picks one of these keys. A KeyLabel carries the key itself and no entity ref,
- *  so it is matched on the key, as Key.vue does. */
-export const choicePicksKey = (c: InterpretedChoice, keys: readonly ArkhamKey[]): boolean => {
+/** Whether a choice is about one of these things: listed by index, naming one of the ids (entity
+ *  or card ids, through its highlight ids), or picking one of the keys. A KeyLabel carries the key
+ *  itself and no entity ref, so it is matched on the key, as Key.vue does. */
+export function choiceIsAbout(
+  c: InterpretedChoice,
+  about: { indexes?: ReadonlySet<number>; ids?: ReadonlySet<string>; keys?: readonly ArkhamKey[] },
+): boolean {
+  if (about.indexes?.has(c.index)) return true
+  if (about.ids && c.highlightIds.some((id) => about.ids?.has(id))) return true
   const message = c.message
-  return message.tag === MessageType.KEY_LABEL && keys.some((k) => keysMatch(message.key, k))
+  return message.tag === MessageType.KEY_LABEL && (about.keys ?? []).some((k) => keysMatch(message.key, k))
+}
+
+/** Every choice left that does something is about these things, and there is one: a place that
+ *  holds them may open by itself, since the board shows nothing else to click. */
+export function onlyChoicesAbout(all: readonly InterpretedChoice[], isAbout: (c: InterpretedChoice) => boolean): boolean {
+  const actionable = all.filter((c) => !isInertChoice(c))
+  return actionable.length > 0 && actionable.every(isAbout)
 }
 
 /** A question's read-only rows (flavour, a greyed-out option, a tooltip): nothing to do. */
 const INERT_CHOICES = new Set<string>([MessageType.INFO, MessageType.INVALID_LABEL, MessageType.TOOLTIP_LABEL])
-export const isInertChoice = (c: InterpretedChoice): boolean => INERT_CHOICES.has(c.message.tag)
+export const isInertMessage = (m: Message): boolean => INERT_CHOICES.has(m.tag)
+export const isInertChoice = (c: InterpretedChoice): boolean => isInertMessage(c.message)
 
 /** The enemy a choice is about: its target if that is an enemy, else its source. */
 export const enemyOfChoice = (c: InterpretedChoice): string | null =>

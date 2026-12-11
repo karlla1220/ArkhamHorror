@@ -24,7 +24,7 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, type Message } from '@/arkham/types/Message'
 import { MessageType } from '@/arkham/types/Message'
 import { keyToId } from '@/arkham/types/Key'
-import { revealFacedownCard } from '@/arkham/agendaActHangers'
+import { actHangers, hungCards, hungIds, isFirstOf, revealFacedownCard } from '@/arkham/agendaActHangers'
 import { cardImg, imgsrc } from '@/arkham/helpers'
 import { actCode } from '@/arkham/cardImages'
 import * as Arkham from '@/arkham/types/Act'
@@ -35,8 +35,6 @@ import { useCardFlip } from '@/arkham/composables/useCardFlip'
 const props = defineProps<{
   act: Arkham.Act
   game: Game
-  cardsUnder: Card[]
-  cardsNextTo: Card[]
   remainingStack: Card[]
   completedStack: Card[]
   playerId: string
@@ -118,7 +116,11 @@ const blockedObjectiveCardCode = computed<string | null>(() => objectiveBlock.va
 // and cards placed under the act card itself (PlaceUnderneath on the act, e.g. The
 // Apiary's rescued pilgrims). Only the former was being shown, so the latter had no
 // count and no way to view it.
-const cardsUnder = computed(() => [...props.cardsUnder, ...props.act.cardsUnderneath])
+/* What hangs off this act, from the same groups the top bar's banner hangs (deck piles and next-to
+ * entities on the first act only). */
+const hangers = computed(() => actHangers(props.game, props.act, isFirstOf(props.game.acts, props.act.id)))
+const cardsUnder = computed(() => hungCards(hangers.value, 'under').cards)
+const cardsNextTo = computed(() => hungCards(hangers.value, 'next').cards)
 // Facedown cards stay in the list so the count is honest; CardView renders them as
 // backs. Debug turns them over.
 const visibleCardsUnder = computed(() =>
@@ -129,10 +131,7 @@ const visibleCardsUnder = computed(() =>
 const stack = computed(() =>
   deckStack('Act', { id: props.act.id, step: props.act.sequence.number, image: image.value }, props.completedStack, props.remainingStack, cardStore.cards),
 )
-const futureStack = computed(() => stack.value.remaining)
 const groupedActStack = computed(() => stack.value.groups)
-const totalActs = computed(() => stack.value.total)
-const currentActPosition = computed(() => stack.value.current)
 
 async function clicked() {
   if (interactAction.value !== -1) {
@@ -198,45 +197,14 @@ const sharedContribution = computed(() => {
   return Math.max(0, contributed - spent)
 })
 
-const nextToScarletKeys = computed(() =>
-  Object.values(props.game.scarletKeys)
-    .filter((s) => s.placement.tag === 'NextToAct')
-    .map((s) => s.id),
-)
-
-const nextToTreacheries = computed(() =>
-  Object.values(props.game.treacheries)
-    .filter((t) => t.placement.tag === 'NextToAct')
-    .map((t) => t.id),
-)
-
-// Enemies that spawn "next to the act deck, at no specific location" (Hound of
-// Tindalos). They belong to no location and no threat area, so this is the only
-// place they are drawn.
-const nextToEnemies = computed(() =>
-  Object.values(props.game.enemies)
-    .filter((e) => e.placement.tag === 'NextToAct')
-    .map((e) => e.id),
-)
-
-// Stories that put themselves into play "next to the act deck" (In the Shadow of
-// Earth's Evidence cards). They have no location and no attachment, so this is
-// the only place they are drawn.
-const nextToStories = computed(() =>
-  Object.values(props.game.stories)
-    .filter((s) => s.placement.tag === 'NextToAct')
-    .map((s) => s.id),
-)
-
-// Story assets that place themselves "next to the act deck" (Starfall's Project
-// Origami, Last Hope and Repairing the Threshold, and the objectives the other
-// three contacts swap in). Like the enemies and stories above they belong to no
-// location and no play area, so this is the only place they are drawn.
-const nextToAssets = computed(() =>
-  Object.values(props.game.assets)
-    .filter((a) => a.placement.tag === 'NextToAct')
-    .map((a) => a.id),
-)
+const nextToScarletKeys = computed(() => hungIds(hangers.value, 'scarletKey', 'next'))
+const nextToTreacheries = computed(() => hungIds(hangers.value, 'treachery', 'next'))
+// Enemies "next to the act deck, at no specific location" (Hound of Tindalos): the only place they are drawn.
+const nextToEnemies = computed(() => hangers.value.besideEnemies)
+// Stories "next to the act deck" (In the Shadow of Earth's Evidence): no location, no attachment.
+const nextToStories = computed(() => hungIds(hangers.value, 'story', 'next'))
+// Story assets "next to the act deck" (Starfall's contacts): no location, no play area.
+const nextToAssets = computed(() => hungIds(hangers.value, 'asset', 'next'))
 
 // Three or more stories collapse into one visible card. The full collection
 // remains available in an overlay without adding height to the act column.
@@ -371,11 +339,6 @@ const wireModifiers = computed(() =>
         </div>
         <StackIndicator
           :label="$t('gameUi.act')"
-          :current="currentActPosition"
-          :total="totalActs"
-          :completedCards="completedStack"
-          :currentImage="displayedImage"
-          :remainingCards="futureStack"
           :groups="groupedActStack"
         />
       </div>

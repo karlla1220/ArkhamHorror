@@ -13,7 +13,7 @@ import { agendaBackErrataKey } from '@/arkham/agendaBackErrata'
 import { LockClosedIcon } from '@heroicons/vue/20/solid'
 import { useCardStore } from '@/stores/cards'
 import { actHangers, agendaHangers } from '@/arkham/agendaActHangers'
-import { useDebug } from '@/arkham/debug'
+import { agendaDoomMessage, useDebug } from '@/arkham/debug'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
@@ -59,17 +59,33 @@ const emit = defineEmits<{
   choose: [index: number]
   /** The panel and the off-map area are Teleport targets Scenario.vue fills; it re-targets on each mount. */
   slotsReady: []
+  /** The bar is going away (layout change, or its error boundary took it down). */
+  slotsGone: []
 }>()
 
 /* The scenario reference panel (the old drawer's reference card with its counters, abilities, keys,
  * sealed tokens, debug select and Debug button) opens from the scenario chip. Scenario.vue teleports
  * that block in here, so its contents keep living where their state is. */
 const referenceOpen = ref(false)
+// Opened by itself for a question, so it closes by itself once that question is answered.
+let referenceAutoOpened = false
 watch(
   () => props.referenceAutoOpen,
-  (auto) => { if (auto) referenceOpen.value = true },
+  (auto) => {
+    if (auto) {
+      referenceAutoOpened = !referenceOpen.value
+      referenceOpen.value = true
+    } else if (referenceAutoOpened) {
+      referenceAutoOpened = false
+      referenceOpen.value = false
+    }
+  },
   { immediate: true },
 )
+function toggleReference() {
+  referenceAutoOpened = false
+  referenceOpen.value = !referenceOpen.value
+}
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && referenceOpen.value) referenceOpen.value = false
 }
@@ -77,7 +93,10 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   emit('slotsReady')
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  emit('slotsGone')
+})
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
 const actionHub = useActionHub(() => props.game, () => props.playerId)
@@ -85,11 +104,7 @@ const actionHub = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 const debug = useDebug()
 function sendAgendaDoom(agendaId: string, amount: number) {
-  const target = { tag: 'AgendaTarget', contents: agendaId }
-  const contents = amount < 0
-    ? { tag: 'RemoveTokens_', contents: [{ tag: 'GameSource' }, target, 'Doom', -amount] }
-    : { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, target, 'Doom', amount] }
-  debug.send(props.game.id, { tag: 'TokenMessage', contents })
+  debug.send(props.game.id, agendaDoomMessage(agendaId, amount))
 }
 function pick(index: number) {
   if (index === -1) return
@@ -304,7 +319,7 @@ const actEntries = computed(() =>
         :title="t('hud.scenarioBar.referenceCard')"
         :aria-expanded="referenceOpen"
         v-bind="referenceDrop ?? {}"
-        @click="referenceOpen = !referenceOpen"
+        @click="toggleReference"
       >
         <img
           :src="referenceImageUrl"
@@ -423,11 +438,6 @@ const actEntries = computed(() =>
           <span class="stb-banner__track-wrap" @click.stop>
             <StackIndicator
               :label="t('gameUi.agenda')"
-              :current="item.stack.current"
-              :total="item.stack.total"
-              :completedCards="item.stack.completed"
-              :currentImage="item.stack.currentImage"
-              :remainingCards="item.stack.remaining"
               :groups="item.stack.groups"
             >
               <template #trigger="{ expandable, tooltip }">
@@ -542,11 +552,6 @@ const actEntries = computed(() =>
           <span class="stb-banner__track-wrap" @click.stop>
             <StackIndicator
               :label="t('gameUi.act')"
-              :current="item.stack.current"
-              :total="item.stack.total"
-              :completedCards="item.stack.completed"
-              :currentImage="item.stack.currentImage"
-              :remainingCards="item.stack.remaining"
               :groups="item.stack.groups"
             >
               <template #trigger="{ expandable, tooltip }">

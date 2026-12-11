@@ -71,6 +71,26 @@ export function hangEntityIds(group: HangGroup): string[] {
   }
 }
 
+/* The flat lists Agenda.vue / Act.vue (the mobile drawer) draw, read from the same groups the
+ * banner hangs, so both layouts show the same cards. */
+export function hungIds(
+  hangers: Hangers,
+  kind: Exclude<HangGroup['kind'], 'key' | 'cards'>,
+  relation: HangRelation,
+): string[] {
+  return hangers.groups.filter((g) => g.kind === kind && g.relation === relation).flatMap(hangEntityIds)
+}
+
+export function hungCards(hangers: Hangers, relation: HangRelation): { cards: Card[]; hidden: boolean } {
+  const groups = hangers.groups.flatMap((g) => (g.kind === 'cards' && g.relation === relation ? [g] : []))
+  return { cards: groups.flatMap((g) => g.cards), hidden: groups.some((g) => g.hidden) }
+}
+
+// Deck-level piles and next-to entities belong to the first agenda or act only.
+export function isFirstOf(collection: Record<string, unknown> | undefined, id: string): boolean {
+  return Object.keys(collection ?? {})[0] === id
+}
+
 // Consecutive entities with the same card share one strip, keeping their order.
 function runs<T extends { id: string; cardCode: string }>(items: T[]): Array<{ cardCode: string; ids: string[] }> {
   const out: Array<{ cardCode: string; ids: string[] }> = []
