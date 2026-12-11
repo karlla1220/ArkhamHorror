@@ -1819,6 +1819,8 @@ async function resyncGame() {
 // change if answering ever needs to do more than flip `processing`.
 function sendAnswer(payload: string) {
   if (hudFixtureMode) {
+    // Kept for the reachability probe: which choice a click on the board answered.
+    ;((window as unknown as { __hudFixtureAnswers?: string[] }).__hudFixtureAnswers ??= []).push(payload)
     console.info('[hudFixture] answer not sent', payload)
     return
   }
