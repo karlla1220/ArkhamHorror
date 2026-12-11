@@ -82,7 +82,7 @@ const investigatorPortrait = computed(() => {
 
 const deckLabel = computed(() => {
   if (isSpectral.value) {
-    return "Spectral"
+    return t('hud.bottomDock.spectralPair')
   }
   return null
 })
@@ -448,6 +448,7 @@ async function debugAddCardToDeck(card: CardDef) {
   top: 0;
   left: 50%;
   font-weight: bold;
+  white-space: nowrap;
   border-radius: 3px;
   padding: 0 2px;
   transform: translateX(-50%) translateY(50%);

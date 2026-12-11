@@ -2,10 +2,18 @@
 import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Draw from '@/arkham/components/Draw.vue'
+import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
+import DockDiscardSlot from '@/arkham/components/DockDiscardSlot.vue'
 import EncounterDeck from '@/arkham/components/EncounterDeck.vue'
-import { cardArt, cardImage } from '@/arkham/cardImages'
+import VictoryCardMenu from '@/arkham/components/debug/VictoryCardMenu.vue'
 import { imgsrc } from '@/arkham/helpers'
 import { buildScenarioSymbolTokenReference } from '@/arkham/interpreter'
+import { useDebug } from '@/arkham/debug'
+import * as DebugMove from '@/arkham/debugCardMove'
+import { SPECTRAL_DECK_KEY } from '@/arkham/encounterPiles'
+import { toCardContents } from '@/arkham/types/Card'
+import * as ArkhamGame from '@/arkham/types/Game'
+import { victoryDisplayCard, victoryDisplayHasChoice } from '@/arkham/victoryDisplay'
 import type { Game } from '@/arkham/types/Game'
 import type { Investigator } from '@/arkham/types/Investigator'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -13,6 +21,7 @@ import { useDbCardStore } from '@/stores/dbCards'
 export interface ScenarioHudActions {
   openChaosBag: () => void
   openEncounterDiscard: () => void
+  openSpectralDiscard: () => void
   openVictory: () => void
 }
 
@@ -53,45 +62,32 @@ const hasEncounterDeck = computed(
 // Mirrors Scenario.vue: The Fate of the Vale replaces the encounter deck.
 const hideEncounterDeck = computed(() => scenario.value?.id === 'c10651')
 
-const encounterDiscardCount = computed(
-  () => scenario.value?.discard?.length ?? 0,
-)
+// A second encounter deck beside the regular one (The Wages of Sin's spectral deck): its own
+// deck and discard pair, which only this dock draws on desktop.
+const spectralDeck = computed(() => scenario.value?.encounterDecks?.[SPECTRAL_DECK_KEY]?.[0] ?? null)
 
-const victoryCount = computed(
-  () => scenario.value?.victoryDisplay?.length ?? 0,
-)
+const debug = useDebug()
+const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
-const topEncounterDiscardCard = computed(
-  () => scenario.value?.discard?.[0] ?? null,
-)
+/* The victory display opens as a popover of its cards (CardsUnderIndicator): a card a question
+ * names is picked there, and in debug each card carries its move menu and can be dragged out. */
+const victoryCards = computed(() => (scenario.value?.victoryDisplay ?? []).map(victoryDisplayCard))
+const victoryCount = computed(() => victoryCards.value.length)
+const victoryHasChoice = computed(() => victoryDisplayHasChoice(victoryCards.value, choices.value))
 
-const topEncounterDiscardImage = computed(() => {
-  const card = topEncounterDiscardCard.value
-  if (!card) return null
-  return cardImage(card.cardCode, card.mutated ? `_${card.mutated}` : '')
-})
-
-const topEncounterDiscardArt = computed(() => {
-  const card = topEncounterDiscardCard.value
-  if (!card) return undefined
-  return cardArt(card.cardCode, card.mutated ? `_${card.mutated}` : '')
-})
+function startVictoryDrag(event: DragEvent, index: number) {
+  const card = victoryCards.value[index]
+  if (!card || !event.dataTransfer) return
+  const id = toCardContents(card).id
+  event.dataTransfer.effectAllowed = 'copy'
+  event.dataTransfer.setData('text/plain', JSON.stringify({ tag: 'CardTarget', contents: id }))
+  DebugMove.beginCardDrag(id)
+}
 
 function onOpenChaosBag() {
   hudActions?.openChaosBag()
 }
 
-function onOpenEncounterDiscard() {
-  if (encounterDiscardCount.value > 0) {
-    hudActions?.openEncounterDiscard()
-  }
-}
-
-function onOpenVictory() {
-  if (victoryCount.value > 0) {
-    hudActions?.openVictory()
-  }
-}
 </script>
 
 <template>
@@ -101,16 +97,26 @@ function onOpenVictory() {
   >
     <!-- Top floating utility bar: Victory pill + Symbol Token Quick Reference + Chaos Bag Medallion -->
     <div v-if="scenario" class="bdd-top-bar">
-      <button
+      <CardsUnderIndicator
         v-if="victoryCount > 0"
-        type="button"
         class="bdd-victory-pill"
-        :title="`${t('hud.scenarioBar.victory')} (${victoryCount})`"
-        @click="onOpenVictory"
+        :cards="victoryCards"
+        :label="t('hud.scenarioBar.victory')"
+        :showLabel="true"
+        :game="game"
+        :playerId="playerId"
+        :isDiscards="true"
+        :highlighted="victoryHasChoice"
+        :draggableCards="debug.active"
+        :autoShowWhenOnlyChoice="true"
+        placement="top"
+        @choose="emit('choose', $event)"
+        @cardDragStart="startVictoryDrag"
       >
-        <span>{{ t('hud.scenarioBar.victory') }}</span>
-        <strong>{{ victoryCount }}</strong>
-      </button>
+        <template v-if="debug.active" #cardOverlay="{ card }">
+          <VictoryCardMenu :game="game" :card="card" />
+        </template>
+      </CardsUnderIndicator>
 
       <div
         v-if="activeSymbolTokens.length > 0"
@@ -173,28 +179,33 @@ function onOpenVictory() {
             @choose="emit('choose', $event)"
           />
 
-          <button
-            type="button"
-            class="bdd-slot bdd-slot--encounter-discard"
-            :class="{ 'bdd-slot--empty': !topEncounterDiscardImage }"
-            :disabled="encounterDiscardCount === 0"
-            :title="`${t('hud.scenarioBar.encounterDiscardPile')} (${encounterDiscardCount})`"
-            :data-image-id="topEncounterDiscardArt"
-            @click="onOpenEncounterDiscard"
-          >
-            <template v-if="topEncounterDiscardImage">
-              <img
-                :src="topEncounterDiscardImage"
-                :alt="t('hud.scenarioBar.encounterDiscardPile')"
-                class="bdd-slot__img bdd-slot__img--discard"
-                draggable="false"
-              />
-              <span class="bdd-slot__count">{{ encounterDiscardCount }}</span>
-            </template>
-            <span v-else class="bdd-slot__empty-label">
-              {{ t('hud.bottomDock.encounterDiscardEmpty') }}
-            </span>
-          </button>
+          <DockDiscardSlot
+            :game="game"
+            :playerId="playerId"
+            :title="t('hud.scenarioBar.encounterDiscardPile')"
+            :emptyLabel="t('hud.bottomDock.encounterDiscardEmpty')"
+            @open="hudActions?.openEncounterDiscard()"
+          />
+        </div>
+      </template>
+
+      <template v-if="spectralDeck">
+        <div class="bdd-divider" aria-hidden="true" />
+        <div class="bdd-encounter-piles bdd-encounter-piles--spectral" :aria-label="t('hud.bottomDock.spectralPair')">
+          <EncounterDeck
+            :spectral="spectralDeck.length"
+            :game="game"
+            :playerId="playerId"
+            @choose="emit('choose', $event)"
+          />
+          <DockDiscardSlot
+            :game="game"
+            :playerId="playerId"
+            :deckKey="SPECTRAL_DECK_KEY"
+            :title="t('hud.scenarioBar.spectralDiscardPile')"
+            :emptyLabel="t('hud.bottomDock.spectralDiscardEmpty')"
+            @open="hudActions?.openSpectralDiscard()"
+          />
         </div>
       </template>
     </div>
@@ -218,10 +229,7 @@ function onOpenVictory() {
   gap: 6px;
 }
 
-.bdd-victory-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.bdd-victory-pill :deep(.cards-under-indicator) {
   height: 28px;
   padding: 0 8px;
   border-radius: 6px;
@@ -230,16 +238,14 @@ function onOpenVictory() {
   color: #e9dec4;
   font-size: 0.72rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.bdd-victory-pill:hover {
+.bdd-victory-pill :deep(.cards-under-indicator:hover) {
   border-color: color-mix(in oklch, var(--usable) 85%, transparent);
   background: rgba(28, 34, 48, 0.95);
 }
 
-.bdd-victory-pill strong {
+.bdd-victory-pill :deep(.cards-under-indicator__count) {
   color: var(--usable);
 }
 
@@ -424,75 +430,4 @@ function onOpenVictory() {
   gap: 6px;
 }
 
-.bdd-slot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 90px;
-  padding: 0;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.34);
-  background: rgba(16, 20, 30, 0.85);
-  overflow: hidden;
-  flex-shrink: 0;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
-}
-
-.bdd-slot--encounter-discard:not(:disabled) {
-  cursor: pointer;
-}
-
-.bdd-slot--encounter-discard:not(:disabled):hover {
-  border-color: color-mix(in oklch, var(--usable) 75%, transparent);
-}
-
-.bdd-slot--empty {
-  border-style: dashed;
-  border-color: rgba(196, 169, 118, 0.28);
-  background: rgba(12, 15, 22, 0.75);
-  cursor: default;
-}
-
-.bdd-slot__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.bdd-slot__img--discard {
-  filter: grayscale(0.75) brightness(0.88);
-}
-
-.bdd-slot__count {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 999px;
-  border: 1px solid rgba(196, 169, 118, 0.65);
-  background: rgba(10, 14, 22, 0.88);
-  color: #f6e7c1;
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 16px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-.bdd-slot__empty-label {
-  padding: 2px 3px;
-  color: rgba(212, 198, 170, 0.55);
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-align: center;
-  line-height: 1.2;
-  word-break: keep-all;
-}
 </style>

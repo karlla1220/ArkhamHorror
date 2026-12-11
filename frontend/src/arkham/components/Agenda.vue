@@ -1,13 +1,16 @@
 <script lang="ts" setup>
 import { TokenType } from '@/arkham/types/Token';
 import { ComputedRef, computed, ref, watch } from 'vue';
+import { deckStack } from '@/arkham/agendaActStack'
+import { agendaHangers, hungCards, hungIds, isFirstOf } from '@/arkham/agendaActHangers'
+import { agendaBackErrataKey } from '@/arkham/agendaBackErrata'
 import { useCardStore } from '@/stores/cards';
-import { useDebug } from '@/arkham/debug';
+import { agendaDoomMessage, useDebug } from '@/arkham/debug';
 import { useI18n } from 'vue-i18n';
 import { cardImg, imgsrc, groupBy } from '@/arkham/helpers';
 import { type Game } from '@/arkham/types/Game';
-import { type Card, cardImage, asCardCode, toCardContents } from '@/arkham/types/Card'
-import { agendaCode, resolvedSideArt } from '@/arkham/cardImages'
+import { type Card, cardImage } from '@/arkham/types/Card'
+import { agendaCode } from '@/arkham/cardImages'
 import * as ArkhamGame from '@/arkham/types/Game';
 import { AbilityLabel, AbilityMessage, type Message } from '@/arkham/types/Message';
 import { MessageType } from '@/arkham/types/Message';
@@ -27,8 +30,6 @@ import { useCardFlip } from '@/arkham/composables/useCardFlip';
 const props = defineProps<{
   agenda: Arkham.Agenda
   game: Game
-  cardsUnder: Card[]
-  cardsNextTo: Card[]
   remainingStack: Card[]
   completedStack: Card[]
   playerId: string
@@ -43,39 +44,28 @@ const id = computed(() => props.agenda.id)
 const debug = useDebug()
 const cardStore = useCardStore()
 
-const canViewUnder = computed(() => {
-  if (debug.active) return true
-  const { scenario } = props.game
-  if (!scenario) return true
-  if (scenario.id === 'c02195') return false
-  return true
-})
+/* What hangs off this agenda, from the same groups the top bar's banner hangs (deck piles and
+ * next-to entities on the first agenda only). Blood on the Altar keeps the cards under it hidden
+ * unless debug is on. */
+const hangers = computed(() => agendaHangers(props.game, props.agenda, isFirstOf(props.game.agendas, props.agenda.id), debug.active))
+const under = computed(() => hungCards(hangers.value, 'under'))
+const canViewUnder = computed(() => !under.value.hidden)
+const cardsNextTo = computed(() => hungCards(hangers.value, 'next').cards)
 
 const { t } = useI18n()
 
 const image = computed(() => cardImg(agendaCode(props.agenda)))
 const { displayedImage, flipping, flippingDiagonally } = useCardFlip(image)
 
-/* Errata that applies only to an agenda's back, so it is shown while the agenda is
- * flipped and not before. Keyed by agenda id; the overlay picks it up from
- * `data-errata`. The map holds i18n keys rather than translations so the lookup
- * stays inside the computed — campaign messages load lazily, and translating at
- * setup time would bake in the raw key whenever the scenario's file has not
- * arrived yet. */
-const BACK_ERRATA_KEYS: Record<string, string> = {
-  c11691b: 'theDrownedCity.theDoomOfArkhamPartII.errata.theFinalSeal',
-}
-
 const backErrata = computed(() => {
-  if (!props.agenda.flipped) return null
-  const key = BACK_ERRATA_KEYS[id.value]
+  const key = agendaBackErrataKey(props.agenda)
   return key ? t(key) : null
 })
 
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
 const viewingUnder = ref(false)
-const viewUnderLabel = computed(() => viewingUnder.value ? "Close" : t('cardsUnderneath', { count: props.cardsUnder.length }))
+const viewUnderLabel = computed(() => viewingUnder.value ? "Close" : t('cardsUnderneath', { count: cardsUnder.value.length }))
 
 function canInteract(c: Message): boolean {
   return c.tag === MessageType.TARGET_LABEL && c.target.contents === id.value
@@ -114,158 +104,28 @@ const abilities = computed(() => {
     }, [])
 })
 
-const cardsUnder = computed(() => props.cardsUnder)
+const cardsUnder = computed(() => under.value.cards)
 const showCardsUnderAgenda = () => emit('show', cardsUnder, 'Cards Under Agenda', false)
 
-const futureStack = computed(() => props.remainingStack.filter(c => asCardCode(c) !== props.agenda.id))
-
-const cardDefFor = (code: string) => cardStore.cards.find((cardDef) =>
-  cardDef.cardCode === code || cardDef.cardCode === code.replace(/^c/, '')
+// The deck as the stack indicator shows it (shared with the top bar's banner).
+const stack = computed(() =>
+  deckStack('Agenda', { id: props.agenda.id, step: props.agenda.sequence.step, image: image.value }, props.completedStack, props.remainingStack, cardStore.cards),
 )
+const groupedAgendaStack = computed(() => stack.value.groups)
 
-const cardStage = (code: string): number | null => cardDefFor(code)?.stage ?? null
-
-// Cards sharing a stage are usually branch alternatives (only one of "All In" /
-// "Fold" is ever played), so they share a pip. Same-stage cards that also share
-// a title are variant printings of that agenda — Lost Quantum shuffles three
-// versions of agenda 1 into its deck and plays each in turn — so those get a
-// pip each.
-const cardTitle = (code: string): string => cardDefFor(code)?.name.title ?? code
-
-// The face a completed act/agenda was resolved on, so the popover can offer the
-// side that only ever flashed past on advance.
-const resolvedSideImage = (card: Card) => {
-  const art = toCardContents(card).art || asCardCode(card).replace(/^c/, '')
-  return cardImg(resolvedSideArt(art))
-}
-
-type StackIndicatorGroup = {
-  label: string
-  state: 'completed' | 'current' | 'remaining'
-  images: {
-    src: string
-    back?: string
-    current?: boolean
-    passed?: boolean
-  }[]
-}
-
-type AgendaStackGroup = StackIndicatorGroup & {
-  stage: number | null
-  titles: Set<string>
-  firstIndex: number
-}
-
-const groupedAgendaStack = computed<StackIndicatorGroup[]>(() => {
-  const groups: AgendaStackGroup[] = []
-
-  const addToGroup = (
-    code: string,
-    fallbackKey: string,
-    fallbackStage: number | null,
-    cardImage: StackIndicatorGroup['images'][number],
-    preferredState: StackIndicatorGroup['state'],
-    firstIndex: number,
-  ) => {
-    const stage = cardStage(code) ?? fallbackStage
-    const title = cardTitle(code)
-    const group = groups.find((g) =>
-      stage !== null ? g.stage === stage && !g.titles.has(title) : g.label === fallbackKey
-    )
-
-    if (group) {
-      group.images.push(cardImage)
-      group.titles.add(title)
-      if (preferredState === 'current') group.state = 'current'
-      return
-    }
-
-    groups.push({
-      label: stage === null ? fallbackKey : `Agenda ${stage}`,
-      stage,
-      titles: new Set([title]),
-      firstIndex,
-      state: preferredState,
-      images: [cardImage],
-    })
-  }
-
-  props.completedStack.forEach((card, i) => {
-    addToGroup(asCardCode(card), `Agenda ${i + 1}`, null, { src: imgsrc(cardImage(card)), back: resolvedSideImage(card), passed: true }, 'completed', i)
-  })
-
-  addToGroup(
-    props.agenda.id,
-    `Agenda ${props.agenda.sequence.step}`,
-    props.agenda.sequence.step,
-    { src: image.value, current: true },
-    'current',
-    props.completedStack.length,
-  )
-
-  futureStack.value.forEach((card, i) => {
-    addToGroup(
-      asCardCode(card),
-      `Agenda ${props.completedStack.length + i + 2}`,
-      null,
-      { src: imgsrc(cardImage(card)) },
-      'remaining',
-      props.completedStack.length + i + 1,
-    )
-  })
-
-  return groups.sort((a, b) => {
-    if (a.stage !== null && b.stage !== null && a.stage !== b.stage) return a.stage - b.stage
-    return a.firstIndex - b.firstIndex
-  })
-})
-
-const totalAgendas = computed(() => groupedAgendaStack.value.length)
-const currentAgendaPosition = computed(() => groupedAgendaStack.value.findIndex((group) => group.state === 'current') + 1 || props.agenda.sequence.step)
-
-const nextToTreacheries = computed(() => Object.values(props.game.treacheries).
-  filter((t) => t.placement.tag === "NextToAgenda").
-  map((t) => t.id))
-
-const nextToEvents = computed(() => Object.values(props.game.events).
-  filter((t) => t.placement.tag === "NextToAgenda").
-  map((t) => t.id))
-
+const nextToEvents = computed(() => hungIds(hangers.value, 'event', 'next'))
 // Cthulhu deck action cards that stay in play (Fifth Eye, Hope Fades) live here.
-const nextToStories = computed(() => Object.values(props.game.stories).
-  filter((t) => t.placement.tag === "NextToAgenda").
-  map((t) => t.id))
-
-const attachedEnemies = computed(() => Object.values(props.game.enemies).
-  filter((t) => t.placement.tag === "AttachedToAgenda" && t.placement.contents === id.value).
-  map((t) => t.id))
-
-const nextToEnemies = computed(() => Object.values(props.game.enemies).
-  filter((enemy) => enemy.placement.tag === "NextToAgenda"))
-
-// Blood on the Line parks a defeated investigator's mini-card beneath the agenda
-// until the act advances.
-const investigatorsUnder = computed(() => Object.values(props.game.investigators).
-  filter((i) => i.placement.tag === "AttachedToAgenda" && i.placement.contents === id.value))
-
-// A scenario whose cards are "placed next to the agenda deck" rather than
-// attached to it publishes their placement order in scenario meta. That order
-// is the whole point of the row -- oldest first, because the oldest is the one
-// the next placement discards -- and nothing else in the game state records it.
-const nextToAgendaOrder = computed<string[]>(() => {
-  const order = props.game.scenario?.meta?.nextToAgendaOrder
-  return Array.isArray(order) ? order.filter((id): id is string => typeof id === 'string') : []
-})
-
-// Only the ones still in play, then anything placed since that the scenario has
-// not recorded yet, so a card never vanishes from the row waiting on meta.
-const nextToAgendaRow = computed(() => {
-  const inPlay = nextToTreacheries.value
-  return [
-    ...nextToAgendaOrder.value.filter((t) => inPlay.includes(t)),
-    ...inPlay.filter((t) => !nextToAgendaOrder.value.includes(t)),
-  ]
-})
+const nextToStories = computed(() => hungIds(hangers.value, 'story', 'next'))
+// In the scenario's recorded placement order, oldest first (the next placement discards it).
+const nextToAgendaRow = computed(() => hungIds(hangers.value, 'treachery', 'next'))
+const attachedEnemies = computed(() =>
+  hangers.value.besideEnemies.filter((e) => props.game.enemies[e]?.placement.tag === 'AttachedToAgenda'),
+)
+const nextToEnemies = computed(() =>
+  hangers.value.besideEnemies.filter((e) => props.game.enemies[e]?.placement.tag === 'NextToAgenda').map((e) => props.game.enemies[e]),
+)
+// Blood on the Line parks a defeated investigator's mini-card beneath the agenda until the act advances.
+const investigatorsUnder = computed(() => hungIds(hangers.value, 'investigator', 'under').map((i) => props.game.investigators[i]))
 
 const groupedTreacheries = computed(() =>
   Object.entries(groupBy(props.agenda.treacheries, (t) => props.game.treacheries[t].cardCode)),
@@ -362,11 +222,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
     </div>
     <StackIndicator
       :label="$t('gameUi.agenda')"
-      :current="currentAgendaPosition"
-      :total="totalAgendas"
-      :completedCards="completedStack"
-      :currentImage="displayedImage"
-      :remainingCards="futureStack"
       :groups="groupedAgendaStack"
     />
     <div class="agenda-main">
@@ -387,7 +242,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
              show the pool whenever there is doom to show. -->
         <div class="pool" v-if="!agenda.flipped || agenda.doom > 0">
           <template v-if="debug.active">
-            <button @click="debug.send(game.id, {tag: 'TokenMessage', contents: {tag: 'RemoveTokens_', contents: [{'tag': 'GameSource'}, {'tag': 'AgendaTarget', 'contents': id}, 'Doom', 1]}})">-</button>
+            <button @click="debug.send(game.id, agendaDoomMessage(id, -1))">-</button>
           </template>
 
           <PoolItem
@@ -399,8 +254,8 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 
           <template v-if="debug.active">
             <button
-              @click.exact="debug.send(game.id, {tag: 'TokenMessage', contents: {tag: 'PlaceTokens_', contents: [{'tag': 'GameSource'}, {'tag': 'AgendaTarget', 'contents': id}, 'Doom', 1]}})"
-              @click.shift="debug.send(game.id, {tag: 'TokenMessage', contents: {tag: 'PlaceTokens_', contents: [{'tag': 'GameSource'}, {'tag': 'AgendaTarget', 'contents': id}, 'Doom', 5]}})"
+              @click.exact="debug.send(game.id, agendaDoomMessage(id, 1))"
+              @click.shift="debug.send(game.id, agendaDoomMessage(id, 5))"
             >+</button>
           </template>
         </div>

@@ -2,9 +2,11 @@
 import { ComputedRef, computed, ref, watch } from 'vue'
 import { Dropdown } from 'floating-vue'
 import { LockClosedIcon } from '@heroicons/vue/20/solid'
+import { deckStack } from '@/arkham/agendaActStack'
+import { actObjectiveBlock } from '@/arkham/actObjectiveBlock'
 import { useCardStore } from '@/stores/cards'
 import { type Game } from '@/arkham/types/Game'
-import { type Card, cardImage, asCardCode, toCardContents } from '@/arkham/types/Card'
+import { type Card, cardImage } from '@/arkham/types/Card'
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
@@ -22,8 +24,9 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, type Message } from '@/arkham/types/Message'
 import { MessageType } from '@/arkham/types/Message'
 import { keyToId } from '@/arkham/types/Key'
+import { actHangers, hungCards, hungIds, isFirstOf, revealFacedownCard } from '@/arkham/agendaActHangers'
 import { cardImg, imgsrc } from '@/arkham/helpers'
-import { actCode, cardArt, resolvedSideArt, sourceCardCode } from '@/arkham/cardImages'
+import { actCode } from '@/arkham/cardImages'
 import * as Arkham from '@/arkham/types/Act'
 import { useEventStore } from '@/arkham/stores/event'
 import { actContribution, actSpend } from '@/arkham/types/EpicEvent'
@@ -32,8 +35,6 @@ import { useCardFlip } from '@/arkham/composables/useCardFlip'
 const props = defineProps<{
   act: Arkham.Act
   game: Game
-  cardsUnder: Card[]
-  cardsNextTo: Card[]
   remainingStack: Card[]
   completedStack: Card[]
   playerId: string
@@ -106,179 +107,31 @@ const hasObjective = computed(() =>
   ),
 )
 
-const viewingInvestigator = computed(
-  () => Object.values(props.game.investigators).find((i) => i.playerId === props.playerId) ?? null,
-)
+const objectiveBlock = computed(() => actObjectiveBlock(props.game, props.playerId, props.act, hasObjective.value))
+const blockedObjective = computed(() => objectiveBlock.value !== null)
+const blockedObjectiveCardCode = computed<string | null>(() => objectiveBlock.value?.cardCode ?? null)
 
-const cannotTriggerFastAbilities = computed(() => {
-  const modifiers = viewingInvestigator.value?.modifiers ?? []
-  return (
-    modifiers.find(
-      (m) => m.type.tag === 'OtherModifier' && m.type.contents === 'CannotTriggerFastAbilities',
-    ) ?? null
-  )
-})
-
-// Outside a player window there is no advance button to miss, so no lock either.
-const blockedObjective = computed(
-  () =>
-    !hasObjective.value
-    && props.act.advanceCost != null
-    && cannotTriggerFastAbilities.value !== null
-    && ArkhamGame.activeQuestionIsPlayerWindow(props.game, props.playerId),
-)
-
-const blockedObjectiveCardCode = computed<string | null>(() => {
-  const m = cannotTriggerFastAbilities.value
-  if (!m) return null
-  if (m.card) return cardArt(toCardContents(m.card).cardCode)
-  return sourceCardCode(m.source, props.game)
-})
-
-function revealFacedownCard(card: Card): Card {
-  switch (card.tag) {
-    case 'PlayerCard':
-    case 'EncounterCard':
-      return { ...card, contents: { ...card.contents, facedown: false } }
-    case 'VengeanceCard': {
-      const contents = card.contents
-      return {
-        ...card,
-        contents: { ...contents, contents: { ...contents.contents, facedown: false } },
-      }
-    }
-  }
-}
 
 // Two separate piles end up under the act: the scenario's cards under the act *deck*,
 // and cards placed under the act card itself (PlaceUnderneath on the act, e.g. The
 // Apiary's rescued pilgrims). Only the former was being shown, so the latter had no
 // count and no way to view it.
-const cardsUnder = computed(() => [...props.cardsUnder, ...props.act.cardsUnderneath])
+/* What hangs off this act, from the same groups the top bar's banner hangs (deck piles and next-to
+ * entities on the first act only). */
+const hangers = computed(() => actHangers(props.game, props.act, isFirstOf(props.game.acts, props.act.id)))
+const cardsUnder = computed(() => hungCards(hangers.value, 'under').cards)
+const cardsNextTo = computed(() => hungCards(hangers.value, 'next').cards)
 // Facedown cards stay in the list so the count is honest; CardView renders them as
 // backs. Debug turns them over.
 const visibleCardsUnder = computed(() =>
   debug.active ? cardsUnder.value.map(revealFacedownCard) : cardsUnder.value,
 )
 
-const futureStack = computed(() =>
-  props.remainingStack.filter((c) => asCardCode(c) !== props.act.id),
+// The deck as the stack indicator shows it (shared with the top bar's banner).
+const stack = computed(() =>
+  deckStack('Act', { id: props.act.id, step: props.act.sequence.number, image: image.value }, props.completedStack, props.remainingStack, cardStore.cards),
 )
-
-const cardDefFor = (code: string) =>
-  cardStore.cards.find(
-    (cardDef) => cardDef.cardCode === code || cardDef.cardCode === code.replace(/^c/, ''),
-  )
-
-const cardStage = (code: string): number | null => cardDefFor(code)?.stage ?? null
-
-// Cards sharing a stage are usually branch alternatives (only one of "All In" /
-// "Fold" is ever played), so they share a pip. Same-stage cards that also share
-// a title are variant printings of that act, each of which is played in turn,
-// so those get a pip each.
-const cardTitle = (code: string): string => cardDefFor(code)?.name.title ?? code
-
-// The face a completed act/agenda was resolved on, so the popover can offer the
-// side that only ever flashed past on advance.
-const resolvedSideImage = (card: Card) => {
-  const art = toCardContents(card).art || asCardCode(card).replace(/^c/, '')
-  return cardImg(resolvedSideArt(art))
-}
-
-type StackIndicatorGroup = {
-  label: string
-  state: 'completed' | 'current' | 'remaining'
-  images: {
-    src: string
-    back?: string
-    current?: boolean
-    passed?: boolean
-  }[]
-}
-
-type ActStackGroup = StackIndicatorGroup & {
-  stage: number | null
-  titles: Set<string>
-  firstIndex: number
-}
-
-const groupedActStack = computed<StackIndicatorGroup[]>(() => {
-  const groups: ActStackGroup[] = []
-
-  const addToGroup = (
-    code: string,
-    fallbackKey: string,
-    fallbackStage: number | null,
-    image: StackIndicatorGroup['images'][number],
-    preferredState: StackIndicatorGroup['state'],
-    firstIndex: number,
-  ) => {
-    const stage = cardStage(code) ?? fallbackStage
-    const title = cardTitle(code)
-    const group = groups.find((g) =>
-      stage !== null ? g.stage === stage && !g.titles.has(title) : g.label === fallbackKey,
-    )
-
-    if (group) {
-      group.images.push(image)
-      group.titles.add(title)
-      if (preferredState === 'current') group.state = 'current'
-      return
-    }
-
-    groups.push({
-      label: stage === null ? fallbackKey : `Act ${stage}`,
-      stage,
-      titles: new Set([title]),
-      firstIndex,
-      state: preferredState,
-      images: [image],
-    })
-  }
-
-  props.completedStack.forEach((card, i) => {
-    addToGroup(
-      asCardCode(card),
-      `Act ${i + 1}`,
-      null,
-      { src: imgsrc(cardImage(card)), back: resolvedSideImage(card), passed: true },
-      'completed',
-      i,
-    )
-  })
-
-  addToGroup(
-    props.act.id,
-    `Act ${props.act.sequence.number}`,
-    props.act.sequence.number,
-    { src: image.value, current: true },
-    'current',
-    props.completedStack.length,
-  )
-
-  futureStack.value.forEach((card, i) => {
-    addToGroup(
-      asCardCode(card),
-      `Act ${props.completedStack.length + i + 2}`,
-      null,
-      { src: imgsrc(cardImage(card)) },
-      'remaining',
-      props.completedStack.length + i + 1,
-    )
-  })
-
-  return groups.sort((a, b) => {
-    if (a.stage !== null && b.stage !== null && a.stage !== b.stage) return a.stage - b.stage
-    return a.firstIndex - b.firstIndex
-  })
-})
-
-const totalActs = computed(() => groupedActStack.value.length)
-const currentActPosition = computed(
-  () =>
-    groupedActStack.value.findIndex((group) => group.state === 'current') + 1 ||
-    props.act.sequence.number,
-)
+const groupedActStack = computed(() => stack.value.groups)
 
 async function clicked() {
   if (interactAction.value !== -1) {
@@ -344,45 +197,14 @@ const sharedContribution = computed(() => {
   return Math.max(0, contributed - spent)
 })
 
-const nextToScarletKeys = computed(() =>
-  Object.values(props.game.scarletKeys)
-    .filter((s) => s.placement.tag === 'NextToAct')
-    .map((s) => s.id),
-)
-
-const nextToTreacheries = computed(() =>
-  Object.values(props.game.treacheries)
-    .filter((t) => t.placement.tag === 'NextToAct')
-    .map((t) => t.id),
-)
-
-// Enemies that spawn "next to the act deck, at no specific location" (Hound of
-// Tindalos). They belong to no location and no threat area, so this is the only
-// place they are drawn.
-const nextToEnemies = computed(() =>
-  Object.values(props.game.enemies)
-    .filter((e) => e.placement.tag === 'NextToAct')
-    .map((e) => e.id),
-)
-
-// Stories that put themselves into play "next to the act deck" (In the Shadow of
-// Earth's Evidence cards). They have no location and no attachment, so this is
-// the only place they are drawn.
-const nextToStories = computed(() =>
-  Object.values(props.game.stories)
-    .filter((s) => s.placement.tag === 'NextToAct')
-    .map((s) => s.id),
-)
-
-// Story assets that place themselves "next to the act deck" (Starfall's Project
-// Origami, Last Hope and Repairing the Threshold, and the objectives the other
-// three contacts swap in). Like the enemies and stories above they belong to no
-// location and no play area, so this is the only place they are drawn.
-const nextToAssets = computed(() =>
-  Object.values(props.game.assets)
-    .filter((a) => a.placement.tag === 'NextToAct')
-    .map((a) => a.id),
-)
+const nextToScarletKeys = computed(() => hungIds(hangers.value, 'scarletKey', 'next'))
+const nextToTreacheries = computed(() => hungIds(hangers.value, 'treachery', 'next'))
+// Enemies "next to the act deck, at no specific location" (Hound of Tindalos): the only place they are drawn.
+const nextToEnemies = computed(() => hangers.value.besideEnemies)
+// Stories "next to the act deck" (In the Shadow of Earth's Evidence): no location, no attachment.
+const nextToStories = computed(() => hungIds(hangers.value, 'story', 'next'))
+// Story assets "next to the act deck" (Starfall's contacts): no location, no play area.
+const nextToAssets = computed(() => hungIds(hangers.value, 'asset', 'next'))
 
 // Three or more stories collapse into one visible card. The full collection
 // remains available in an overlay without adding height to the act column.
@@ -517,11 +339,6 @@ const wireModifiers = computed(() =>
         </div>
         <StackIndicator
           :label="$t('gameUi.act')"
-          :current="currentActPosition"
-          :total="totalActs"
-          :completedCards="completedStack"
-          :currentImage="displayedImage"
-          :remainingCards="futureStack"
           :groups="groupedActStack"
         />
       </div>
