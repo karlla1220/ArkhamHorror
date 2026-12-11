@@ -155,12 +155,14 @@
       "Circle": "Circle"
     },
     "causeLine": "{name} · {skills} test",
-    "feedTitle": "During this test",
     "pumpTitle": "Boost this test",
     "noteSkill": "skill",
     "noteWithCommits": "skill + committed",
     "noteFinal": "final",
-    "emptyToken": "Chaos token"
+    "emptyToken": "Chaos token",
+    "bagChip": "Bag {count}",
+    "effectsChip": "Symbol effects",
+    "skipChip": "Skipping triggers"
   },
   "investigatorHud": {
     "extraAction": "{source}: additional action",

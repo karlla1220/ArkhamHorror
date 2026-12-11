@@ -64,10 +64,6 @@ import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode } from '@/arkham/types/Card'
-import { cardImage } from '@/arkham/cardImages'
-import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logHead, logOwner, logRef } from '@/arkham/logNews'
-import type { LogEntry } from '@/arkham/types/GameLog'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
@@ -289,60 +285,6 @@ const pumps = computed<Pump[]>(() => {
   })
 })
 const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index)))
-
-/* What the other seats did since this test opened (A), read off the log at hand: the
- * engine opens a group for each test (log.testOpens*) and puts commits in it, and
- * uncommitting or an undo simply leaves the line out of the next log. The tester's own
- * doings show in the numbers, so they are left out. The announcer holds these back
- * for the same reason (see ActionAnnouncer). */
-const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
-const FEED_KEYS = new Set(['log.commits', 'log.triggersAbility', 'log.triggersForcedAbility'])
-// Something falling during the test is news whoever did it -- the tester included: an enemy
-// a teammate's reaction finished off would otherwise go unseen behind this screen.
-const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
-const testFeed = computed(() => {
-  const entries = gameLog.value
-  let start = -1
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (logHead(entries[i])?.contents[0].startsWith('log.testOpens')) {
-      start = i
-      break
-    }
-  }
-  if (start < 0) return []
-  const tester = props.skillTest.investigator
-  return entries.slice(start + 1).flatMap((e) => {
-    const head = logHead(e)
-    if (!head) return []
-    const [key, vars] = head.contents
-    if (e.audience?.tag === 'OnlyPlayer' && e.audience.contents !== props.playerId) return []
-    const text = e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
-    if (DEFEAT_KEYS.has(key)) {
-      const target = logRef(vars.target)
-      // No source (a basic attack's, which names only the enemy; see GameLog): no one is named.
-      const ownerId = logOwner(props.game, logRef(vars.source))
-      const owner = ownerId ? props.game.investigators[ownerId] : null
-      return [{
-        key: e.seq,
-        portrait: owner ? portraitImage(owner.cardCode) : null,
-        image: target?.cardCode ? cardImage(target.cardCode) : null,
-        text,
-      }]
-    }
-    if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
-    const actorId = logRef(vars.investigator)?.entityId ?? null
-    if (!actorId || actorId === tester) return []
-    const actor = props.game.investigators[actorId]
-    if (!actor) return []
-    const art = logArt(vars)
-    return [{
-      key: e.seq,
-      portrait: portraitImage(actor.cardCode),
-      image: art ? cardImage(art) : null,
-      text,
-    }]
-  })
-})
 
 /* Whom this test waits on (B): another seat -- the tester included -- deciding a
  * reaction, a forced or a fast trigger within it, or anything other than the commit
@@ -671,6 +613,21 @@ const tokenEffects = computed(() => {
   return Array.from(byFace.values()).filter((e) => e.html || e.cards.length > 0)
 })
 
+// Before the draw every effect shows: it informs what to commit. Once a token is drawn
+// only the drawn faces' effects stay open; the rest fold behind a chip beside the title.
+const effectsOpen = ref(false)
+const effectsFolded = computed(
+  () => revealedFaceSet.value.size > 0 && tokenEffects.value.some((e) => !e.revealed),
+)
+const shownTokenEffects = computed(() =>
+  effectsFolded.value && !effectsOpen.value
+    ? tokenEffects.value.filter((e) => e.revealed)
+    : tokenEffects.value,
+)
+
+// The bag's contents and odds, folded beside the title; a RevealAndChoose stays in the body.
+const bagOpen = ref(false)
+
 // Modifiers
 const shouldRender = (mod: Modifier) => {
   const { type } = mod
@@ -779,8 +736,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       v-else
       class="skill-test-focus-wrapper"
       :class="{ 'st-intro-pending': introState.pending.value }"
-      :style="{ '--fs-gutter': '0px', '--fs-modal-width': '100%' }"
-      variant="modal"
+      :style="{ '--fs-column-max': 'min(780px, 92vw)' }"
+      variant="scene"
+      :tone="duelVerdict === 'failure' ? 'threat' : 'default'"
       :z="940"
       :label="testTitle"
       :title="testTitle"
@@ -838,6 +796,36 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <span>{{ seat.name }}</span>
         </button>
 
+        <!-- Folded beside the title: the bag's contents, the symbol effects not drawn, the skip setting. -->
+        <button
+          type="button"
+          class="st-tool-chip"
+          :class="{ 'st-tool-chip--open': bagOpen }"
+          :aria-expanded="bagOpen"
+          @click="bagOpen = !bagOpen"
+        >
+          {{ t('hud.skillTest.bagChip', { count: chaosBag.chaosTokens.length }) }}
+        </button>
+        <button
+          v-if="effectsFolded || effectsOpen"
+          type="button"
+          class="st-tool-chip"
+          :class="{ 'st-tool-chip--open': effectsOpen }"
+          :aria-expanded="effectsOpen"
+          @click="effectsOpen = !effectsOpen"
+        >
+          {{ t('hud.skillTest.effectsChip') }}
+        </button>
+        <button
+          v-if="skipTriggersEnabled"
+          type="button"
+          class="st-tool-chip st-skip-notice"
+          :title="t('skillTest.skipTriggersActiveNotice')"
+          @click="openSkipTriggersSetting"
+        >
+          {{ t('hud.skillTest.skipChip') }}
+        </button>
+
         <button
           type="button"
           class="st-icon-btn"
@@ -866,13 +854,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       </div>
 
       <!-- Optional ST.1~ST.8 bar -->
-      <div v-if="skipTriggersEnabled" class="st-skip-notice">
-        <span>{{ t('skillTest.skipTriggersActiveNotice') }}</span>
-        <button type="button" class="st-skip-notice__btn" @click="openSkipTriggersSetting">
-          {{ t('skillTest.skipTriggersAdjust') }}
-        </button>
-      </div>
-
       <div v-if="showSteps || debug.active" class="st-steps-bar">
         <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
         <span :class="{ active: skillTest.step === 'SkillTestFastWindow1' }">⚡</span>
@@ -952,7 +933,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       </div>
 
       <!-- The bag: its contents, odds, and a RevealAndChoose tree; the tokens drawn are the row's above. -->
-      <div class="st-chaos-center">
+      <div class="st-chaos-center" :class="{ 'st-chaos-center--folded': !bagOpen }">
         <ChaosBagView
           :game="game"
           :chaosBag="chaosBag"
@@ -989,34 +970,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </div>
 
-      <!-- Always-available scenario symbol token reference (highlights revealed faces) -->
-      <div v-if="tokenEffects.length > 0" class="st-token-effects">
-        <div
-          v-for="effect in tokenEffects"
-          :key="effect.face"
-          class="st-token-effect-row"
-          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
-        >
-          <div class="st-token-effect-row__head">
-            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
-            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
-          </div>
-          <div class="st-token-effect-row__body">
-            <div v-if="effect.html" v-html="effect.html" />
-            <div
-              v-for="(c, i) in effect.cards"
-              :key="i"
-              class="st-token-addon"
-              :class="{ 'st-token-addon--pending': !c.applied }"
-            >
-              <strong v-if="c.name">{{ c.name }}:</strong>
-              <span v-if="c.text" v-html="c.text" />
-              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- B: another seat deciding something within this test -->
       <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
         <div class="st-waitbox__head">
@@ -1029,19 +982,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <img v-if="row.image" :src="row.image" alt="" />
             <span v-html="row.title" />
           </div>
-        </div>
-      </div>
-
-      <!-- A: what the other seats did since this test opened -->
-      <div v-if="testFeed.length > 0" class="st-feed">
-        <div class="st-feed__head">
-          <span>{{ t('hud.skillTest.feedTitle') }}</span>
-          <span class="st-feed__count">{{ testFeed.length }}</span>
-        </div>
-        <div v-for="item in testFeed" :key="item.key" class="st-feed__row">
-          <img v-if="item.portrait" :src="item.portrait" alt="" class="st-feed__portrait" />
-          <img v-if="item.image" :src="item.image" alt="" class="st-feed__thumb" />
-          <span class="st-feed__text">{{ item.text }}</span>
         </div>
       </div>
 
@@ -1154,6 +1094,34 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             :image="resolveEntityThumbnailUrl(game, item.targetRef) ?? undefined"
             @click="choose(item.index)"
           />
+        </div>
+      </div>
+
+      <!-- Symbol effects: all of them before the draw (they inform the commits), the drawn ones after (the rest behind the chip). -->
+      <div v-if="shownTokenEffects.length > 0" class="st-token-effects">
+        <div
+          v-for="effect in shownTokenEffects"
+          :key="effect.face"
+          class="st-token-effect-row"
+          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
+        >
+          <div class="st-token-effect-row__head">
+            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
+          </div>
+          <div class="st-token-effect-row__body">
+            <div v-if="effect.html" v-html="effect.html" />
+            <div
+              v-for="(c, i) in effect.cards"
+              :key="i"
+              class="st-token-addon"
+              :class="{ 'st-token-addon--pending': !c.applied }"
+            >
+              <strong v-if="c.name">{{ c.name }}:</strong>
+              <span v-if="c.text" v-html="c.text" />
+              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1357,60 +1325,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-radius: 3px;
   object-fit: cover;
 }
-.st-feed {
-  margin: 0 16px;
-  padding: 7px 10px 8px;
-  border-radius: 8px;
-  background: #1f2633;
-  color: #e9dcc0;
-}
-.st-feed__head {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--usable);
-}
-.st-feed__count {
-  opacity: 0.7;
-}
-.st-feed__row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.74rem;
-  animation: st-feed-new 1.2s ease-out;
-}
-.st-feed__row:first-of-type {
-  border-top: none;
-}
-@keyframes st-feed-new {
-  from { background: color-mix(in oklch, var(--usable) 25%, transparent); }
-  to { background: transparent; }
-}
-.st-feed__portrait {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: 50% 20%;
-  border: 1.5px solid #b89a5c;
-  flex: none;
-}
-.st-feed__thumb {
-  width: 22px;
-  height: 30px;
-  border-radius: 3px;
-  object-fit: cover;
-  flex: none;
-}
-.st-feed__text {
-  flex: 1;
-  line-height: 1.35;
-}
 .st-footer__skip {
   align-self: center;
 }
@@ -1485,8 +1399,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px;
-  border-bottom: 1px solid rgba(46, 36, 24, 0.18);
+  padding: 0 0 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
 }
 
 .st-cause-slot {
@@ -1572,26 +1486,43 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   height: 38px;
   border-radius: 6px;
   object-fit: cover;
-  border: 1px solid rgba(64, 48, 28, 0.55);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 55%, transparent);
 }
 
-.st-switch-btn {
+/* The chips beside the title, the switcher and ST: small dark pills on the scene. */
+.st-switch-btn,
+.st-tool-chip,
+.st-icon-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px 3px 4px;
-  border-radius: 16px;
-  border: 1px solid rgba(72, 58, 38, 0.45);
-  background: rgba(255, 251, 240, 0.85);
-  color: #211a12;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 40%, transparent);
+  background: rgba(10, 12, 18, 0.72);
+  color: var(--gothic-gold-bright);
   font-size: 0.74rem;
   font-weight: 700;
+  white-space: nowrap;
+  text-shadow: none;
   cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.st-switch-btn:hover,
+.st-tool-chip:hover,
+.st-icon-btn:hover {
+  border-color: var(--fs-accent);
+}
+
+.st-switch-btn {
+  padding-left: 3px;
 }
 
 .st-switch-btn--active {
-  border-color: #2c7a5b;
-  box-shadow: 0 0 8px rgba(44, 122, 91, 0.4);
+  border-color: var(--usable);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 40%, transparent);
 }
 
 .st-switch-btn__img {
@@ -1601,163 +1532,80 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   object-fit: cover;
 }
 
+.st-tool-chip--open {
+  border-color: var(--fs-accent);
+  background: color-mix(in srgb, var(--fs-accent) 18%, rgba(10, 12, 18, 0.8));
+}
+
+/* Skipping triggers is a setting in force, not news: dashed, and a click opens it. */
+.st-skip-notice {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
 .st-icon-btn {
+  justify-content: center;
   width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(46, 36, 24, 0.35);
-  background: rgba(255, 250, 238, 0.72);
-  color: #2b2217;
-  font-size: 0.72rem;
+  padding: 0;
+  font-size: 0.68rem;
   font-weight: 800;
-  cursor: pointer;
 }
 
 .st-steps-bar {
   display: flex;
   justify-content: center;
   gap: 4px;
-  padding: 0 12px;
   font-size: 0.68rem;
   font-weight: 700;
-  color: rgba(46, 36, 24, 0.48);
+  color: color-mix(in srgb, var(--gothic-gold-bright) 45%, transparent);
 }
 
 .st-steps-bar .active {
-  color: #fff;
-  background: #5c3d1e;
+  color: #120e08;
+  background: var(--fs-accent);
   padding: 1px 6px;
   border-radius: 4px;
+  text-shadow: none;
 }
 
-.st-comparison {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-areas:
-    'skill token diff'
-    'bag bag bag'
-    'stats stats stats';
-  align-items: center;
-  gap: 8px 10px;
-  padding: 10px 16px 2px;
-}
-
-.st-stat-block--skill {
-  grid-area: skill;
-}
-
-.st-stat-block--diff {
-  grid-area: diff;
-}
-
-.st-stat-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.st-stat-label {
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(83, 70, 52, 0.4);
-  font-family: "GyeonggiBatang", Georgia, serif;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #534634;
-}
-
-.st-stat-label--diff {
-  border-bottom-color: rgba(139, 32, 32, 0.45);
-  color: #8b2020;
-}
-
-.st-stat-times {
-  font-family: Georgia, serif;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #5a4a36;
-}
-
-.st-skill-glyph--diff {
-  color: #8b2020;
-}
-
-.st-stat-value-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
+/* Slotted into the duel's skill label. */
 .st-skill-glyph {
-  font-size: 1.3rem;
+  font-size: 1.1rem;
 }
 
-.st-stat-number {
-  font-family: Georgia, serif;
-  font-size: 2rem;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.st-stat-number--skill {
-  color: #1d4e34;
-}
-
-.st-stat-number--diff {
-  color: #8b2020;
-}
-
-/* ChaosBag's three parts join this grid: the drawn token sits between the two
-   numbers like the Digital Edition medallion, the bag contents and odds go below. */
+/* The bag, unfolded from the chip beside the title: its contents and the odds. A
+   RevealAndChoose tree (in .chaos-bag-contents) shows folded or not: it is a question.
+   Its parts sit straight in the body's column, so a folded or empty part leaves no gap. */
 .st-chaos-center,
 .st-chaos-center :deep(.chaos-bag) {
   display: contents;
 }
 
-.st-comparison--focused .st-chaos-center :deep(.chaos-bag-contents) {
+.st-chaos-center :deep(.chaos-bag-contents:empty) {
   display: none;
 }
 
-.st-medallion-tokens,
-.st-chaos-center :deep(.chaos-bag-contents) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  grid-area: token;
-  justify-self: center;
-  min-width: 104px;
-  min-height: 104px;
-  padding: 10px;
-  border-radius: 999px;
-  gap: 4px;
-  background: radial-gradient(circle, #e9dcc0 56%, #b49a6a 58%, #8a7148 68%, #d6c39c 71%, #b49a6a 100%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
-.st-medallion-tokens :deep(.token),
-.st-chaos-center :deep(.chaos-bag-contents .token) {
-  width: 72px;
-  margin: 0;
+.st-chaos-center--folded :deep(.token-preview),
+.st-chaos-center--folded :deep(.bag-toolbar) {
+  display: none;
 }
 
 .st-chaos-center :deep(.token-preview) {
-  grid-area: bag;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(46, 36, 24, 0.12);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
+  background: rgba(10, 12, 18, 0.6);
 }
 
 .st-chaos-center :deep(.token-preview img) {
-  width: 24px;
+  width: 26px;
+  margin: 0;
 }
 
 .st-chaos-center :deep(.bag-toolbar) {
-  grid-area: stats;
-  margin: -4px 0 0;
+  margin: -8px 0 0;
   border-radius: 6px;
-  background: rgba(40, 32, 22, 0.82);
+  background: rgba(10, 12, 18, 0.72);
 }
 
 .st-focused-tokens {
@@ -1768,16 +1616,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-token-effects {
-  margin: 0 14px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(46, 36, 24, 0.09);
-  border: 1px solid rgba(46, 36, 24, 0.22);
   display: flex;
   flex-direction: column;
   gap: 6px;
   font-size: 0.78rem;
   text-align: left;
+  text-shadow: none;
 }
 
 .st-token-effect-row {
@@ -1842,90 +1686,76 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-style: italic;
 }
 
-.st-skip-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 14px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px dashed rgba(92, 61, 30, 0.55);
-  background: rgba(92, 61, 30, 0.12);
-  color: #3d2f1d;
-  font-size: 0.76rem;
-}
-
-.st-skip-notice__btn {
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: 12px;
-  border: 1px solid rgba(72, 58, 38, 0.55);
-  background: rgba(255, 251, 240, 0.9);
-  color: #211a12;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .st-half-resources {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   font-weight: 800;
-  color: #3d2f1d;
 }
 
 .st-half-resources img {
   width: 22px;
 }
 
+/* The verdict, once the playback has shown it: one large word in the stage's tone. */
 .st-result-stamp {
-  margin: 2px auto;
-  padding: 6px 22px;
-  border-radius: 6px;
-  border: 3px double currentColor;
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   align-items: center;
-  transform: rotate(-1.5deg);
+  gap: 2px;
+  margin: -4px auto 0;
+  animation: st-verdict-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 .st-result-stamp--success {
-  color: #1c5c32;
-  background: rgba(34, 128, 66, 0.12);
+  color: var(--usable);
 }
 
 .st-result-stamp--failure {
-  color: #961e1e;
-  background: rgba(164, 34, 34, 0.12);
+  color: var(--threat);
 }
 
 .st-result-stamp__word {
   font-family: "GyeonggiBatang", Georgia, serif;
-  font-size: 1.35rem;
+  font-size: 2.6rem;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-shadow:
+    0 0 18px color-mix(in oklch, currentColor 55%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
 .st-result-stamp__margin {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  color: var(--gothic-gold-bright);
+  opacity: 0.8;
+}
+
+@keyframes st-verdict-in {
+  from { opacity: 0; transform: scale(1.35); letter-spacing: 0.5em; }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-result-stamp { animation: none; }
 }
 
 .st-committed-box,
 .st-commit-hand-box {
-  margin: 0 14px;
   padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(255, 252, 244, 0.52);
-  border: 1px solid rgba(72, 58, 38, 0.25);
+  border-radius: 8px;
+  background: rgba(10, 12, 18, 0.55);
+  border: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
+  text-shadow: none;
 }
 
 .st-section-caption {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: #4f4130;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--gothic-gold-bright) 75%, transparent);
   margin-bottom: 6px;
   text-align: center;
 }
@@ -1951,17 +1781,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 5px;
   padding: 4px 10px;
   border-radius: 5px;
-  border: 1px solid rgba(154, 46, 36, 0.55);
-  background: rgba(168, 48, 38, 0.14);
-  color: #6b1d15;
+  border: 1px solid color-mix(in srgb, var(--threat) 55%, transparent);
+  background: color-mix(in srgb, var(--threat) 16%, rgba(10, 12, 18, 0.7));
+  color: #f3cfc6;
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .st-uncommit-btn:hover {
-  background: rgba(168, 48, 38, 0.24);
-  border-color: #9e2a20;
+  background: color-mix(in srgb, var(--threat) 28%, rgba(10, 12, 18, 0.7));
+  border-color: var(--threat);
 }
 
 .st-uncommit-btn__x {
@@ -2011,14 +1841,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-canceled-tokens {
-  margin: -4px 14px 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font-size: 0.72rem;
   font-weight: 700;
-  color: rgba(58, 42, 26, 0.85);
+  color: color-mix(in srgb, var(--gothic-gold-bright) 75%, transparent);
 }
 
 .st-canceled-tokens__list {
