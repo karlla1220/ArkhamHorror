@@ -1,4 +1,4 @@
-import type { LogEntry, LogRefKind } from '@/arkham/types/GameLog'
+import type { LogEntry, LogPart, LogRefKind } from '@/arkham/types/GameLog'
 
 /* Which engine log rows are played back as they arrive (see AGENTS.md: playback
  * explains why the next question was asked).
@@ -173,16 +173,36 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * - threat: the scenario acting on an investigator, or the clock running down (doom, the
  *   agenda advancing): the threat ring, louder than an attacking enemy's steady one. A
  *   scene with it takes the threat tone too.
+ * - gunshot: an enemy shot on its own card (PlaybackFx), one hole per damage dealt
+ *   (logDamageAmount). Picked by attackFx.
  *
  * Where the effect depends on what the row is about, the entry is keyed by the row's
  * target kind (`other` for the rest): the engine writes every defeat with one key, and an
  * enemy going down is the point while one of ours going down is a loss (the scene's stamp
- * follows the same split). Every played key has an entry; tests/logPlayback.test.mjs fails
- * when one is missing. Removing doom is good news, so it stays a ring.
- * - gunshot: an enemy taking damage is shot on its own card (PlaybackFx), however it was
- *   hit: the row doesn't say with what. Its holes are the row's damage (logDamageAmount). */
+ * follows the same split). Damage goes one step further: its entry names a resolver
+ * (attackFx, hitFx) that picks the FX from the row. Every played key has an entry;
+ * tests/logPlayback.test.mjs fails when one is missing. Removing doom is good news, so it
+ * stays a ring. */
 export type LogBoardEffect = 'ring' | 'threat' | 'gunshot'
-type ByTarget = { readonly [kind in LogRefKind]?: LogBoardEffect } & { readonly other: LogBoardEffect }
+type Resolve = LogBoardEffect | ((vars: Readonly<Record<string, LogPart>>) => LogBoardEffect)
+type ByTarget = { readonly [kind in LogRefKind]?: Resolve } & { readonly other: Resolve }
+
+/* What hitting an enemy plays, by what hit it: the row's source card ("takes 2 damage
+ * from .45 Automatic"). The one place a later rule picks a fist, a spell or a blade (a
+ * card code here, a kind in PlaybackFx, a case in setPlaying); until one is decided every
+ * hit is a gunshot. A trait rule would need the card db, which this module doesn't read. */
+export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, LogBoardEffect>> = {
+  // 'c01016': 'gunshot', // .45 Automatic -- the shape of an entry, not a decision
+}
+
+export function attackFx(vars: Readonly<Record<string, LogPart>>): LogBoardEffect {
+  const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents.cardCode : null
+  return (source && ATTACK_FX_BY_SOURCE[source]) || 'gunshot'
+}
+
+/* What one of ours (an investigator, an asset) being hit plays: the threat ring for now.
+ * An "investigator hit" FX is a new kind returned from here. */
+export const hitFx = (): LogBoardEffect => 'threat'
 
 export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarget>> = {
   'log.round': 'ring',
@@ -210,12 +230,12 @@ export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarge
   'log.removesDoom': 'ring',
   'log.gainsResources': 'ring',
   'log.spendsResources': 'ring',
-  'log.takesDamage': { RefEnemy: 'gunshot', other: 'threat' },
-  'log.takesDamageFrom': { RefEnemy: 'gunshot', other: 'threat' },
+  'log.takesDamage': { RefEnemy: attackFx, other: hitFx },
+  'log.takesDamageFrom': { RefEnemy: attackFx, other: hitFx },
   'log.takesHorror': 'threat',
   'log.takesHorrorFrom': 'threat',
-  'log.takesDamageAndHorror': { RefEnemy: 'gunshot', other: 'threat' },
-  'log.takesDamageAndHorrorFrom': { RefEnemy: 'gunshot', other: 'threat' },
+  'log.takesDamageAndHorror': { RefEnemy: attackFx, other: hitFx },
+  'log.takesDamageAndHorrorFrom': { RefEnemy: attackFx, other: hitFx },
   'log.healsDamage': 'ring',
   'log.healsHorror': 'ring',
   'log.enemySpawned': 'threat',
@@ -278,7 +298,8 @@ export function logBoardEffect(entry: LogEntry): LogBoardEffect {
   const effect = LOG_BOARD_EFFECTS[key] ?? 'ring'
   if (typeof effect === 'string') return effect
   const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
-  return (target && effect[target]) || effect.other
+  const resolve = (target && effect[target]) || effect.other
+  return typeof resolve === 'function' ? resolve(vars) : resolve
 }
 
 /* The var a damage row keeps its damage in (Narrator.hs renderAssignedDamage): `count`

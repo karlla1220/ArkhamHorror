@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logHead, logNews, logOwner, logRef, logRefId } from '@/arkham/logNews'
+import { logArt, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
 import { logBoardEffect, logDamageAmount, logPlayback, testResultOf, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
@@ -26,10 +26,12 @@ import { useLockQueue } from '@/arkham/lockQueue'
  * intro waits for the lock too, so it plays after the rows that started the test.
  * Only pacing is timed here; nothing is decided by it.
  *
- * The card always sits in the middle; the places the row names are ringed by the board
- * itself (useBoardHighlight's setPlaying, with the row's effect from LOG_BOARD_EFFECTS),
- * so a ring follows its card however the board moves while the row plays.
- * A place not on screen shows nothing. */
+ * The places the row names are ringed by the board itself (useBoardHighlight's
+ * setPlaying, with the row's effect from LOG_BOARD_EFFECTS), so a ring follows its card
+ * however the board moves while the row plays. A place not on screen shows nothing.
+ * The 재생 모달 sits beside the one place the row is about (logPrimaryId), by CSS anchor
+ * positioning alone, so it follows a zoom or a scroll as the ring does; with no such
+ * place drawn, or no anchor support, it sits in the middle (see the style below). */
 const props = defineProps<{ game: Game; playerId: string }>()
 
 const { t } = useI18n()
@@ -73,6 +75,8 @@ interface Announcement {
   image: string | null
   // The entities the row names, ringed on the board while it plays.
   ids: string[]
+  // The one the 재생 모달 sits beside (logPrimaryId).
+  primary: string | null
   // What it does on the board (LOG_BOARD_EFFECTS); a scene with a threat takes its tone.
   effect: LogBoardEffect
   // The damage a gunshot deals (its bullet holes and number).
@@ -164,6 +168,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
     ids: Object.values(vars).flatMap((part) => logRefId(part) ?? []),
+    primary: logPrimaryId(vars),
     effect,
     amount: logDamageAmount(entry),
     defeat,
@@ -230,7 +235,7 @@ async function pump() {
       playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
-      highlight.setPlaying(next.ids, next.effect, next.amount)
+      highlight.setPlaying(next)
       await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       highlight.clearPlaying()
@@ -334,9 +339,11 @@ onBeforeUnmount(() => {
 <style scoped>
 .action-announcer {
   position: fixed;
-  left: 50%;
-  top: 40%;
-  transform: translate(-50%, -50%);
+  /* The middle, centred on 40% of the height. */
+  inset: 0 0 20% 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
   z-index: 1100;
   display: flex;
   align-items: center;
@@ -349,6 +356,46 @@ onBeforeUnmount(() => {
   border: 1.5px solid var(--gothic-brass-strong, #b89a5c);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
   pointer-events: none;
+}
+
+/* A shown row (재생 모달) beside the place it is about, by the copy of it holding the anchor
+   name (components.css): just below it, else just above it, else in the middle. A marker
+   (재생 단계진행) and a scene (재생 장면) stay in the middle.
+   Chrome measures a try against the area beside the anchor, not the screen, so each try's
+   insets are made empty (x1000) when the anchor lies off the screen -- scrolled out of the
+   board -- and the try fails over to the middle; with no anchor at all, anchor()'s
+   fallback values do the same. */
+@supports (anchor-name: --x) {
+  .action-announcer:not(.action-announcer--marker, .action-announcer--scene) {
+    position-anchor: --playback-target;
+    top: anchor(bottom, 100%);
+    bottom: max(0px, calc((anchor(bottom, 100%) - 100%) * 1000));
+    left: max(0px, calc(anchor(center, 0px) * -1000));
+    right: max(0px, calc(anchor(center, 0px) * -1000));
+    justify-self: anchor-center;
+    align-self: start;
+    margin: 10px 0 0;
+    position-try-fallbacks: --playback-above, --playback-middle;
+    /* Shown in the middle even when its anchor is clipped (the default would hide it). */
+    position-visibility: always;
+  }
+}
+
+@position-try --playback-above {
+  top: max(0px, calc((anchor(top, 0px) - 100%) * 1000));
+  bottom: anchor(top, 100%);
+  left: max(0px, calc(anchor(center, 0px) * -1000));
+  right: max(0px, calc(anchor(center, 0px) * -1000));
+  justify-self: anchor-center;
+  align-self: end;
+  margin: 0 0 10px;
+}
+
+@position-try --playback-middle {
+  inset: 0 0 20% 0;
+  margin: auto;
+  justify-self: normal;
+  align-self: normal;
 }
 
 .action-announcer__art {
@@ -513,6 +560,6 @@ onBeforeUnmount(() => {
 .announce-enter-from,
 .announce-leave-to {
   opacity: 0;
-  transform: translate(-50%, calc(-50% + 10px)) scale(0.97);
+  transform: translateY(10px) scale(0.97);
 }
 </style>

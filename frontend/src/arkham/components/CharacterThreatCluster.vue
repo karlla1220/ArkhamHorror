@@ -107,6 +107,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId),
         'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
         'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
+        'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
         'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"

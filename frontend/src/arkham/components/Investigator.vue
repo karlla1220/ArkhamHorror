@@ -247,6 +247,7 @@ const portraitClasses = computed(() => ({
   captured: captured.value,
   'investigator--highlighted': isHovered.value,
   'investigator--playing-threat': isPlayingThreat.value,
+  'playback-anchor': boardHighlight.isPlayingPrimary(id.value),
 }))
 
 const emitter = useEmitter()
@@ -555,7 +556,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           @dragenter.prevent
         >
           <img
-            :class="{ 'investigator--can-interact': investigatorAction !== -1, 'ability-target': isHighlighted || isAttackTarget, 'investigator--highlighted': isHovered, 'investigator--playing-threat': isPlayingThreat }"
+            :class="{ 'investigator--can-interact': investigatorAction !== -1, 'ability-target': isHighlighted || isAttackTarget, 'investigator--highlighted': isHovered, 'investigator--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(id) }"
             class="card card--sideways"
             :src="image"
             :data-modifiers="wireModifiers"
