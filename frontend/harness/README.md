@@ -134,14 +134,84 @@ harness/
   any rerender (timestamps, animations, anti-aliasing) shows up as `differs`.
   Adding `pixelmatch` + `pngjs` would give a threshold-based comparison and
   emit a third "diff highlight" PNG.
-- **Fixture imports.** Wire up `POST /arkham/games/import` so a captured game
-  export can be re-loaded by name (`harness load skill-test-active`).
-- **Walkthrough scenarios.** Codify common flows ("engage enemy", "open and
-  close a choice modal", "drag a card to commit") as runnable scripts so a
-  refactor can be checked against the full set in one pass.
+- **More e2e scenarios.** `harness/e2e` (below) runs one multi-seat flow; add
+  flows (commit cards, act advance, a defeated investigator) as more files in
+  `harness/e2e/scenarios/`.
 - **Pre-baked fixture for the mega-components.** Save snapshots of game state
   that exercise Scenario.vue / Question.vue / Location.vue so verifying their
   refactors becomes a one-liner.
+
+## Multi-seat e2e scenarios (`harness/e2e`)
+
+A Playwright script plays a whole scenario in one go: three users in three
+browser windows, one game, a fixed start state and a fixed list of moves, with
+the screen checked in every window after each step. It replaces driving three
+windows by hand for a review round.
+
+```bash
+# once per checkout: playwright 1.65.2 matches the cached chromium-1255
+# (a worktree whose node_modules is a symlink: install next to the harness instead)
+npm install --no-save --prefix harness playwright@1.65.2
+
+# serve the branch under test (any checkout), proxied to the API on :3002;
+# this config keeps vite's dependency cache out of the shared node_modules
+(cd <checkout>/frontend && npx vite --config <this checkout>/frontend/harness/e2e/vite.config.mjs --port 8301)
+
+node harness/e2e/run.mjs gathering-regression --base http://127.0.0.1:8301 [--headed] [--until <n>]
+```
+
+Exit code 0 means every step passed. Each run writes
+`harness/e2e/out/<scenario>-<time>/report.md` (steps, pass/fail, time, notes)
+with screenshots of every window for key steps and failures, and each
+window's recorder trace. A run of `gathering-regression` takes about 70 s.
+
+**How a run is made repeatable**
+- **Start state:** `fixtures/gathering-3p.json` is a game export (The
+  Gathering, Roland/Daisy/Wendy, round 1, Roland's first action). It is
+  imported as a WithFriends game; the users `e2e-roland`, `e2e-daisy` and
+  `e2e-wendy` (made on first use) each take a seat. The export carries the
+  engine's RNG seed, and the engine seeds every answer from the stored seed, so
+  the same answers in the same order give the same shuffles and draws.
+- **Setup:** the scenario's `setup` sends debug messages through the API, the
+  same ones the in-game debug tools send: put a card into play, place doom,
+  stack the encounter deck, force the next chaos tokens (a queue).
+- **Moves** click what the player would click in that seat's window and wait
+  until the engine took the answer. The API is used only for setup and to read
+  what the engine holds.
+- **Not fixed:** when websocket updates arrive and how long log playback holds
+  a question. Steps never sleep for these: they poll until the engine and every
+  window agree, or fail after a timeout with what they last saw.
+- `node harness/e2e/build-fixture.mjs` rebuilds the fixture from scratch (fixed
+  decks from `fixtures/decks`, first choice everywhere) when a backend change
+  stops the old export importing.
+
+**What every step checks:** at most one focus screen per window and no console
+errors or page errors. **What the recorder checks:** each window is sampled
+every 200 ms in the page; a turn indicator / busy-tab state that comes back
+within 1 s of being replaced is reported as the screen going back to an older
+state.
+
+**Screen hooks** (`table.mjs`): focus screens are `FocusStage` (`.fs`) plus a
+class per screen, the target prompt bar and the reaction stack; the turn
+indicator's portrait; `.tab-busy` inside the tab with `data-player-id`;
+`.engaged-enemy-thumb--attacking`; the reveal's `.crf-continue-btn`; the skill
+test's result stamp. Moves use `data-dock-category`, `data-engaged-enemy-id`
+and component classes. Option tiles are picked by their Korean title, since the
+run sets the UI language to Korean.
+
+**Files**
+```
+harness/e2e/
+├── run.mjs               # the runner: import, setup, open seats, steps, report
+├── scenarios/            # one file per flow: fixture, setup(), steps[]
+├── fixture.mjs           # build a fixture / import one into three seats
+├── build-fixture.mjs     # rebuild fixtures/gathering-3p.json
+├── engine.mjs            # API reads and the debug messages
+├── table.mjs             # Playwright: three contexts, screen reader, recorder
+├── recorder.mjs          # the "went back to an older state" check
+├── seats.mjs             # the three harness users
+└── vite.config.mjs       # serve a checkout with its own dependency cache
+```
 
 ## Question corpus triage
 
