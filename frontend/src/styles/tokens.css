@@ -244,9 +244,12 @@
 .location-cards {
   --ring: calc(2px * var(--counter-zoom, 1));
   --usable-glow: 0 0 calc(12px * var(--counter-zoom, 1)) color-mix(in oklch, var(--usable) 52%, transparent);
+  /* The hovered look's halo alone, without its ring: a skill-test source charging
+     before its beam (SkillTestDuel) is lit, not picked. */
+  --hovered-halo: 0 0 calc(20px * var(--counter-zoom, 1)) color-mix(in oklch, var(--hovered) 78%, transparent);
   --hovered-glow:
     0 0 0 var(--ring) var(--hovered),
-    0 0 calc(20px * var(--counter-zoom, 1)) color-mix(in oklch, var(--hovered) 78%, transparent);
+    var(--hovered-halo);
   --threat-glow:
     0 0 0 var(--ring) var(--threat),
     0 0 calc(18px * var(--counter-zoom, 1)) calc(5px * var(--counter-zoom, 1)) color-mix(in oklch, #7a1016 85%, transparent);

@@ -9,11 +9,11 @@ import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Card from '@/arkham/components/Card.vue'
 import ChaosBagView from '@/arkham/components/ChaosBag.vue'
-import CommittedSkills from '@/arkham/components/CommittedSkills.vue'
+import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { artCrop, cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitImage, sourceCardCode } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -21,6 +21,8 @@ import { useMenu } from '@/composable/menu'
 import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
+import { signedValue } from '@/arkham/skillTestPlayback'
+import { chanceOfSuccess } from '@/arkham/chaosBagOdds'
 import {
   buildScenarioSymbolTokenReference,
   resolvePromptHeader,
@@ -59,14 +61,11 @@ import {
   type SkillTest,
 } from '@/arkham/types/SkillTest'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useCardStore } from '@/stores/cards'
 import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { asCardCode } from '@/arkham/types/Card'
-import { cardImage } from '@/arkham/cardImages'
-import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logHead, logOwner, logRef } from '@/arkham/logNews'
-import type { LogEntry } from '@/arkham/types/GameLog'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
@@ -124,6 +123,9 @@ const skillNameLabel = (skill: string): string => {
 }
 
 const skills = computed(() => props.skillTest.skills.map(normalizeSkill))
+// A skill's colour (tokens.css), lifted toward white so it reads on the dark stage.
+const SKILL_COLORS = new Set(['willpower', 'intellect', 'combat', 'agility'])
+const skillColorVar = (sk: string) => (SKILL_COLORS.has(sk) ? `var(--${sk})` : undefined)
 const skillTestResults = computed(() => props.game.skillTestResults)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const collectionSearch = computed(() => isCollectionSearch(props.game, props.playerId))
@@ -225,6 +227,66 @@ const availableCommitChoices = computed(() => choicesOf(hub.value, 'commit'))
 const uncommitChoices = computed(() => choicesOf(hub.value, 'uncommit'))
 const committedCards = computed(() => props.skillTest.committedCards)
 
+/* The commit as one grid: the cards committed (checked, every seat's, in commit order),
+ * then the hand cards this seat can put in. A committed card is a button only when the
+ * engine offers to take it back (uncommit); an uncommit whose card the test does not list
+ * still gets a slot, so no choice is lost. */
+const commitSlots = computed(() => {
+  const uncommitByCard = new Map(uncommitChoices.value.map((c) => [c.targetRef?.cardId ?? c.targetRef?.id, c]))
+  // Another seat's commit carries its committer's portrait: two copies of one card read apart.
+  const committerPortrait = (cardId: string) => {
+    const committer = props.game.investigators[props.skillTest.committedBy[cardId] ?? '']
+    return committer && committer.playerId !== props.playerId ? portraitImage(committer.cardCode) : null
+  }
+  const slots = committedCards.value.map((card) => {
+    const contents = Cards.toCardContents(card)
+    const uncommit = uncommitByCard.get(contents.id) ?? null
+    uncommitByCard.delete(contents.id)
+    return {
+      key: `in-${contents.id}`,
+      cardId: contents.id as string | null,
+      code: contents.cardCode,
+      committed: true,
+      item: uncommit,
+      portrait: committerPortrait(contents.id),
+    }
+  })
+  for (const item of uncommitByCard.values()) {
+    slots.push({ key: `in-${item.index}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: true, item, portrait: null })
+  }
+  for (const item of availableCommitChoices.value) {
+    slots.push({ key: `hand-${item.index}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
+  }
+  return slots
+})
+
+/* Each committed card's own share of the icons, for the playback to step the number by:
+ * its printed icons that match the test (a wild counts, a wild-minus takes one). Only when
+ * those add up to the backend's icon value exactly; otherwise (an icon an effect added or
+ * took away) no card gets a share, and the playback moves the number evenly. */
+const cardStore = useCardStore()
+const committedIconValues = computed<Map<string, number> | null>(() => {
+  const r = skillTestResults.value
+  if (!r) return null
+  const tested = new Set<string>(props.skillTest.skills)
+  const values = new Map<string, number>()
+  for (const card of committedCards.value) {
+    const { id, cardCode } = Cards.toCardContents(card)
+    const def = cardStore.cards.find((d) => d.cardCode === cardCode)
+    if (!def) return null
+    values.set(
+      id,
+      def.skills.reduce(
+        (n, icon) =>
+          n + (icon.tag === 'WildIcon' ? 1 : icon.tag === 'WildMinusIcon' ? -1 : tested.has(icon.contents) ? 1 : 0),
+        0,
+      ),
+    )
+  }
+  const sum = [...values.values()].reduce((a, b) => a + b, 0)
+  return sum === r.skillTestResultsIconValue ? values : null
+})
+
 // Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
 // StorySpotlight, DamageSoakModal, card reveal, or a dedicated screen owns focus.
 const hasStorySpotlight = computed(() =>
@@ -288,60 +350,6 @@ const pumps = computed<Pump[]>(() => {
   })
 })
 const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index)))
-
-/* What the other seats did since this test opened (A), read off the log at hand: the
- * engine opens a group for each test (log.testOpens*) and puts commits in it, and
- * uncommitting or an undo simply leaves the line out of the next log. The tester's own
- * doings show in the numbers, so they are left out. The announcer holds these back
- * for the same reason (see ActionAnnouncer). */
-const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
-const FEED_KEYS = new Set(['log.commits', 'log.triggersAbility', 'log.triggersForcedAbility'])
-// Something falling during the test is news whoever did it -- the tester included: an enemy
-// a teammate's reaction finished off would otherwise go unseen behind this screen.
-const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
-const testFeed = computed(() => {
-  const entries = gameLog.value
-  let start = -1
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (logHead(entries[i])?.contents[0].startsWith('log.testOpens')) {
-      start = i
-      break
-    }
-  }
-  if (start < 0) return []
-  const tester = props.skillTest.investigator
-  return entries.slice(start + 1).flatMap((e) => {
-    const head = logHead(e)
-    if (!head) return []
-    const [key, vars] = head.contents
-    if (e.audience?.tag === 'OnlyPlayer' && e.audience.contents !== props.playerId) return []
-    const text = e.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
-    if (DEFEAT_KEYS.has(key)) {
-      const target = logRef(vars.target)
-      // No source (a basic attack's, which names only the enemy; see GameLog): no one is named.
-      const ownerId = logOwner(props.game, logRef(vars.source))
-      const owner = ownerId ? props.game.investigators[ownerId] : null
-      return [{
-        key: e.seq,
-        portrait: owner ? portraitImage(owner.cardCode) : null,
-        image: target?.cardCode ? cardImage(target.cardCode) : null,
-        text,
-      }]
-    }
-    if (e.kind !== 'Action' && !FEED_KEYS.has(key)) return []
-    const actorId = logRef(vars.investigator)?.entityId ?? null
-    if (!actorId || actorId === tester) return []
-    const actor = props.game.investigators[actorId]
-    if (!actor) return []
-    const art = logArt(vars)
-    return [{
-      key: e.seq,
-      portrait: portraitImage(actor.cardCode),
-      image: art ? cardImage(art) : null,
-      text,
-    }]
-  })
-})
 
 /* Whom this test waits on (B): another seat -- the tester included -- deciding a
  * reaction, a forced or a fast trigger within it, or anything other than the commit
@@ -594,6 +602,19 @@ const focusedChaosTokens = computed(() => {
 const focusedInMedallion = computed(
   () => focusedChaosTokens.value.length > 0 && props.game.skillTestChaosTokens.length === 0,
 )
+// The tokens the duel row shows: the test's, or the one drawn and still in its window.
+const duelTokens = computed(() =>
+  props.game.skillTestChaosTokens.length > 0
+    ? props.game.skillTestChaosTokens
+    : focusedInMedallion.value
+      ? focusedChaosTokens.value
+      : [],
+)
+const committedBoxEl = ref<HTMLElement | null>(null)
+// The duel's playback: "continue" waits for it, and the stamp shows when it has played.
+const duelPlaying = ref(false)
+const duelVerdict = ref<'success' | 'failure' | null>(null)
+const skillNamesLabel = computed(() => skills.value.map(skillNameLabel).join(' / '))
 
 const revealedFaceSet = computed(() => {
   const tokens =
@@ -610,12 +631,12 @@ const revealedFaceSet = computed(() => {
   return set
 })
 
-// Always show scenario symbol token effects (before AND after drawing a token) so players
-// can factor Skull/Cultist/Tablet/ElderThing risks into commit decisions, while highlighting
-// whichever face(s) were actually revealed in this skill test.
+// The effects of the faces drawn in this test, and only those: the full list is the bag's
+// (the game bar's chaos bag and the scenario's symbol strip), not this screen's.
 const tokenEffects = computed(() => {
   const scenario = props.game.scenario
   const baseEntries = buildScenarioSymbolTokenReference(props.game, scenario, dbCards, t, te)
+    .filter((entry) => revealedFaceSet.value.has(entry.face))
   const byFace = new Map(
     baseEntries.map((entry) => [
       entry.face,
@@ -655,6 +676,16 @@ const tokenEffects = computed(() => {
   }
 
   return Array.from(byFace.values()).filter((e) => e.html || e.cards.length > 0)
+})
+
+// The chance this test succeeds, until a token is drawn. Opt-in per test, as in the game
+// bar's bag: seeing the odds should be a deliberate act.
+const showOdds = ref(false)
+watch(() => props.skillTest.id, () => { showOdds.value = false })
+const oddsPercent = computed(() => {
+  const b = props.skillTest.valueBreakdown
+  if (!b || revealedFaceSet.value.size > 0 || props.game.skillTestResults) return null
+  return Math.round(chanceOfSuccess(b, b.skillValue, b.difficulty) * 100)
 })
 
 // Modifiers
@@ -706,6 +737,49 @@ const modifiers = computed(() => [
       (m.type.tag !== 'MetaModifier' || m.type.contents === 'ThreeAces1'),
   ),
 ])
+
+/* The modifiers that add a number to the tested skill. They stand at the head of the
+ * commit row as sources -- their card and their value -- like the committed cards, and
+ * leave the chip row. Each states its own value; nothing is worked out here. */
+const skillMods = computed(() => {
+  const tested = new Set<string>(props.skillTest.skills)
+  return modifiers.value.flatMap((mod, i) => {
+    const ty = mod.type
+    if (!('tag' in ty)) return []
+    const value =
+      ty.tag === 'SkillModifier' && tested.has(ty.skillType) ? ty.value
+      : ty.tag === 'AnySkillValue' ? ty.contents
+      : ty.tag === 'ActionSkillModifier' && ty.action === props.skillTest.action && tested.has(ty.skillType) ? ty.value
+      : null
+    if (!value) return []
+    const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
+    if (!code) return []
+    return [{ key: `mod-${i}`, code, value, mod }]
+  })
+})
+// A modifier chip's crop: the card's art, as the cause's thumbnail crops it.
+const modArtStyle = (code: string) => {
+  const at = artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code)
+  return { objectPosition: at, transformOrigin: at }
+}
+const chipModifiers = computed(() => modifiers.value.filter((m) => !skillMods.value.some((s) => s.mod === m)))
+
+/* Where the playback starts the number so each source above can fire its own value into
+ * it: the investigator's printed skill, but only when printed + the sources' values is
+ * exactly the backend's skill value. Anything else (another base value, two skills, a
+ * modifier not listed) gives null, and the playback starts from the backend's value as
+ * it stands -- no split is made up. */
+const printedSkill = computed<number | null>(() => {
+  const r = skillTestResults.value
+  if (!r || skillMods.value.length === 0) return null
+  if (props.skillTest.baseValue.tag !== 'SkillBaseValue' || skills.value.length !== 1) return null
+  const field = skills.value[0]
+  if (field !== 'willpower' && field !== 'intellect' && field !== 'combat' && field !== 'agility') return null
+  const printed = props.game.investigators[props.skillTest.investigator]?.[field]
+  if (typeof printed !== 'number') return null
+  const added = skillMods.value.reduce((n, s) => n + s.value, 0)
+  return printed + added === r.skillTestResultsSkillValue ? printed : null
+})
 
 function modifierSource(mod: Modifier) {
   if (mod.card) return cardArt(Cards.toCardContents(mod.card).cardCode)
@@ -765,8 +839,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       v-else
       class="skill-test-focus-wrapper"
       :class="{ 'st-intro-pending': introState.pending.value }"
-      :style="{ '--fs-gutter': '0px', '--fs-modal-width': '100%' }"
-      variant="modal"
+      :style="{ '--fs-column-max': 'min(640px, 92vw)' }"
+      variant="scene"
+      :tone="duelVerdict === 'failure' ? 'threat' : 'default'"
       :z="940"
       :label="testTitle"
       :title="testTitle"
@@ -806,6 +881,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </template>
 
+      <!-- The tested skill's icon before the title, in the skill's colour. -->
+      <template v-if="skills.length > 0" #title-icon>
+        <span
+          v-for="(sk, idx) in skills"
+          :key="idx"
+          :class="`${sk}-icon st-title-glyph`"
+          :style="{ '--st-skill': skillColorVar(sk) }"
+          aria-hidden="true"
+        />
+      </template>
+
       <template v-if="investigatorPortrait" #lead>
         <img :src="investigatorPortrait" alt="" class="st-investigator-portrait" />
       </template>
@@ -822,6 +908,27 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         >
           <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
           <span>{{ seat.name }}</span>
+        </button>
+
+        <!-- Beside the title: the odds and the skip setting. The bag, with every symbol's
+             effect, is the game bar's. -->
+        <button
+          v-if="oddsPercent !== null"
+          type="button"
+          class="st-tool-chip st-odds-chip"
+          :class="{ 'st-tool-chip--open': showOdds }"
+          @click="showOdds = true"
+        >
+          {{ showOdds ? t('hud.skillTest.oddsChip', { percent: oddsPercent }) : t('gameBar.chaosBagStats.showOdds') }}
+        </button>
+        <button
+          v-if="skipTriggersEnabled"
+          type="button"
+          class="st-tool-chip st-skip-notice"
+          :title="t('skillTest.skipTriggersActiveNotice')"
+          @click="openSkipTriggersSetting"
+        >
+          {{ t('hud.skillTest.skipChip') }}
         </button>
 
         <button
@@ -852,13 +959,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       </div>
 
       <!-- Optional ST.1~ST.8 bar -->
-      <div v-if="skipTriggersEnabled" class="st-skip-notice">
-        <span>{{ t('skillTest.skipTriggersActiveNotice') }}</span>
-        <button type="button" class="st-skip-notice__btn" @click="openSkipTriggersSetting">
-          {{ t('skillTest.skipTriggersAdjust') }}
-        </button>
-      </div>
-
       <div v-if="showSteps || debug.active" class="st-steps-bar">
         <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
         <span :class="{ active: skillTest.step === 'SkillTestFastWindow1' }">⚡</span>
@@ -872,81 +972,178 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <span :class="{ active: skillTest.step === 'SkillTestEndsStep' }">ST.8</span>
       </div>
 
-      <!-- Core Comparison: YOUR SKILL vs CHAOS BAG vs DIFFICULTY -->
-      <div class="st-comparison" :class="{ 'st-comparison--focused': focusedInMedallion }">
-        <div class="st-stat-block st-stat-block--skill">
-          <span class="st-stat-label">
+      <!-- Skill · chaos tokens · difficulty, and the playback of a reveal (SkillTestDuel). -->
+      <SkillTestDuel
+        :game="game"
+        :skillTest="skillTest"
+        :chaosBag="chaosBag"
+        :playerId="playerId"
+        :tokens="duelTokens"
+        :committedRoot="committedBoxEl"
+        :printedSkill="printedSkill"
+        :boosted="skillMods.length > 0 || skillTest.committedCards.length > 0"
+        :drawIndex="startSkillTestAction"
+        @choose="choose"
+        @playing="duelPlaying = $event"
+        @verdict="duelVerdict = $event"
+      >
+        <template #skill-label>
+          <span
+            v-for="(sk, idx) in skills"
+            :key="idx"
+            :class="`${sk}-icon st-skill-glyph`"
+            :style="{ '--st-skill': skillColorVar(sk) }"
+          />
+          <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
+            <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
+          </span>
+          <span class="st-skill-name" :style="{ '--st-skill': skills.length === 1 ? skillColorVar(skills[0]) : undefined }">{{
+            skillNamesLabel || (isSupportingOther ? t('hud.skillTest.theirSkill') : t('hud.skillTest.yourSkill'))
+          }}</span>
+        </template>
+        <template v-if="debug.active" #skill-before>
+          <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, -1)">−</button>
+        </template>
+        <template v-if="debug.active" #skill-after>
+          <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, 1)">+</button>
+        </template>
+        <template #diff-label><span class="st-diff-name">{{ t('hud.skillTest.difficulty') }}</span></template>
+        <template v-if="debug.active" #diff-before>
+          <button
+            type="button"
+            class="debug-stepper-button"
+            @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
+          >−</button>
+        </template>
+        <template v-if="debug.active" #diff-after>
+          <button
+            type="button"
+            class="debug-stepper-button"
+            @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
+          >+</button>
+        </template>
+      </SkillTestDuel>
+
+      <!-- The verdict, in a slot that holds its height before it comes: nothing under it moves. -->
+      <div class="st-verdict-slot">
+        <div
+          v-if="skillTestResults && duelVerdict"
+          class="st-result-stamp"
+          :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
+        >
+          <span class="st-result-stamp__word">
             {{
-              skillTestResults
-                ? t('hud.skillTest.finalSkill')
-                : isSupportingOther
-                  ? t('hud.skillTest.theirSkill')
-                  : t('hud.skillTest.yourSkill')
+              skillTestResults.skillTestResultsSuccess
+                ? t('hud.skillTest.success')
+                : t('hud.skillTest.failure')
             }}
           </span>
-          <div class="st-stat-value-row">
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="adjustDebugSkillValue($event, -1)"
-            >−</button>
-            <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
-            <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
-              <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
-            </span>
-            <span class="st-stat-times">×</span>
-            <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="adjustDebugSkillValue($event, 1)"
-            >+</button>
+          <span class="st-result-stamp__margin">
+            {{
+              skillTestResults.skillTestResultsSuccess
+                ? t('hud.skillTest.succeededBy', { margin: resultMargin })
+                : t('hud.skillTest.failedBy', { margin: resultMargin })
+            }}
+          </span>
+        </div>
+      </div>
+
+      <!-- What goes into the skill, one row: the modifiers adding to it (skillMods), the committed
+           cards (raised and checked), then the hand cards that can go in (lowered). A modifier is
+           a round chip of its card's art, not a card, so it can't be read as a card committed from
+           the hand when the same card is also in a hand. The duel fires a shot from each source:
+           a .st-source-mod with its value, then each committed .card-row-card. -->
+      <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box">
+        <div class="st-commit-hand-list">
+          <div v-if="skillMods.length > 0" class="st-source-mods">
+            <div
+              v-for="m in skillMods"
+              :key="m.key"
+              class="st-source-mod"
+              :data-value="m.value"
+              :title="`${lookupCardName(dbCards, m.code, m.code)} ${signedValue(m.value)}`"
+            >
+              <span class="st-source-mod__frame">
+                <img
+                  :src="cardImage(m.code)"
+                  alt=""
+                  class="st-source-mod__art"
+                  :style="modArtStyle(m.code)"
+                  draggable="false"
+                />
+              </span>
+              <span class="st-source-mod__value" :class="{ 'st-source-mod__value--neg': m.value < 0 }">
+                {{ signedValue(m.value) }}
+              </span>
+            </div>
+          </div>
+          <div
+            v-for="slot in commitSlots"
+            :key="slot.key"
+            class="st-commit-slot"
+            :data-value="slot.cardId ? committedIconValues?.get(slot.cardId) : undefined"
+            :class="{
+              'card-row-card': slot.committed,
+              'st-commit-slot--in': slot.committed,
+              'st-commit-slot--removable': slot.committed && slot.item,
+              'st-commit-slot--fixed': slot.committed && !slot.item,
+            }"
+          >
+            <HybridCard
+              :code="slot.code"
+              :name="slot.item && !slot.committed ? formatChoiceTitle(slot.item, game, dbCards, t) : undefined"
+              :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef) ?? undefined : undefined"
+              :selected="slot.committed"
+              :title="slot.committed && slot.item ? t('hud.skillTest.uncommit') : undefined"
+              :tabindex="slot.item ? undefined : -1"
+              @click="slot.item && choose(slot.item.index)"
+            />
+            <img v-if="slot.portrait" :src="slot.portrait" alt="" class="st-commit-slot__by" />
+            <!-- What a click does, on hover: + puts it in, − takes it back. -->
+            <span v-if="slot.item" class="st-commit-slot__mark" aria-hidden="true">{{ slot.committed ? '−' : '+' }}</span>
           </div>
         </div>
+      </div>
 
-        <div class="st-chaos-center">
-          <ChaosBagView
-            :game="game"
-            :chaosBag="chaosBag"
-            :skillTest="skillTest"
-            :playerId="playerId"
-            @choose="choose"
-          />
-        </div>
-
-        <div v-if="focusedInMedallion" class="st-medallion-tokens">
-          <Token
-            v-for="focusedToken in focusedChaosTokens"
-            :key="focusedToken.id"
-            :token="focusedToken"
-            :playerId="playerId"
-            :game="game"
-            @choose="choose"
-          />
-        </div>
-
-        <div class="st-stat-block st-stat-block--diff">
-          <span class="st-stat-label st-stat-label--diff">{{ t('hud.skillTest.difficulty') }}</span>
-          <div class="st-stat-value-row">
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
-            >−</button>
-            <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph st-skill-glyph--diff`" />
-            <span v-if="skills.length > 0" class="st-stat-times">×</span>
-            <span class="st-stat-number st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</span>
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
-            >+</button>
+      <!-- Below the commit row: what comes and goes during the test. It only grows downward. -->
+      <!-- The effects of the symbol tokens drawn. -->
+      <div v-if="tokenEffects.length > 0" class="st-token-effects">
+        <div
+          v-for="effect in tokenEffects"
+          :key="effect.face"
+          class="st-token-effect-row"
+          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
+        >
+          <div class="st-token-effect-row__head">
+            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
+            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
+          </div>
+          <div class="st-token-effect-row__body">
+            <div v-if="effect.html" v-html="effect.html" />
+            <div
+              v-for="(c, i) in effect.cards"
+              :key="i"
+              class="st-token-addon"
+              :class="{ 'st-token-addon--pending': !c.applied }"
+            >
+              <strong v-if="c.name">{{ c.name }}:</strong>
+              <span v-if="c.text" v-html="c.text" />
+              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
+            </div>
           </div>
         </div>
+      </div>
+
+      <!-- The bag: its contents, odds, and a RevealAndChoose tree; the tokens drawn are the row's above. -->
+      <div class="st-chaos-center">
+        <ChaosBagView
+          :game="game"
+          :chaosBag="chaosBag"
+          :skillTest="skillTest"
+          :playerId="playerId"
+          revealedElsewhere
+          @choose="choose"
+        />
       </div>
 
       <!-- Canceled chaos tokens history (e.g. Wendy Adams cancel & redraw) -->
@@ -975,34 +1172,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </div>
 
-      <!-- Always-available scenario symbol token reference (highlights revealed faces) -->
-      <div v-if="tokenEffects.length > 0" class="st-token-effects">
-        <div
-          v-for="effect in tokenEffects"
-          :key="effect.face"
-          class="st-token-effect-row"
-          :class="{ 'st-token-effect-row--revealed': effect.revealed }"
-        >
-          <div class="st-token-effect-row__head">
-            <img :src="effect.image" alt="" class="st-token-effect-row__img" />
-            <span v-if="effect.count > 0" class="st-token-effect-row__count">×{{ effect.count }}</span>
-          </div>
-          <div class="st-token-effect-row__body">
-            <div v-if="effect.html" v-html="effect.html" />
-            <div
-              v-for="(c, i) in effect.cards"
-              :key="i"
-              class="st-token-addon"
-              :class="{ 'st-token-addon--pending': !c.applied }"
-            >
-              <strong v-if="c.name">{{ c.name }}:</strong>
-              <span v-if="c.text" v-html="c.text" />
-              <span v-if="c.value" class="st-token-addon__val">{{ c.value }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- B: another seat deciding something within this test -->
       <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
         <div class="st-waitbox__head">
@@ -1015,19 +1184,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <img v-if="row.image" :src="row.image" alt="" />
             <span v-html="row.title" />
           </div>
-        </div>
-      </div>
-
-      <!-- A: what the other seats did since this test opened -->
-      <div v-if="testFeed.length > 0" class="st-feed">
-        <div class="st-feed__head">
-          <span>{{ t('hud.skillTest.feedTitle') }}</span>
-          <span class="st-feed__count">{{ testFeed.length }}</span>
-        </div>
-        <div v-for="item in testFeed" :key="item.key" class="st-feed__row">
-          <img v-if="item.portrait" :src="item.portrait" alt="" class="st-feed__portrait" />
-          <img v-if="item.image" :src="item.image" alt="" class="st-feed__thumb" />
-          <span class="st-feed__text">{{ item.text }}</span>
         </div>
       </div>
 
@@ -1094,81 +1250,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- Result stamp (SUCCESS / FAILURE) -->
-      <div
-        v-if="skillTestResults"
-        class="st-result-stamp"
-        :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
-      >
-        <span class="st-result-stamp__word">
-          {{
-            skillTestResults.skillTestResultsSuccess
-              ? t('hud.skillTest.success')
-              : t('hud.skillTest.failure')
-          }}
-        </span>
-        <span class="st-result-stamp__margin">
-          {{
-            skillTestResults.skillTestResultsSuccess
-              ? t('hud.skillTest.succeededBy', { margin: resultMargin })
-              : t('hud.skillTest.failedBy', { margin: resultMargin })
-          }}
-        </span>
-      </div>
-
-      <!-- Committed Cards -->
-      <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" class="st-committed-box">
-        <div class="st-section-caption">
-          {{
-            skillTest.step === 'CommitCardsFromHandToSkillTestStep'
-              ? t('toBeCommitted')
-              : t('committedCards')
-          }}
-        </div>
-        <CommittedSkills
-          v-if="committedCards.length > 0"
-          :game="game"
-          :cards="committedCards"
-          :playerId="playerId"
-          @choose="choose"
-        />
-        <div v-if="uncommitChoices.length > 0" class="st-uncommit-row">
-          <button
-            v-for="item in uncommitChoices"
-            :key="item.index"
-            type="button"
-            class="st-uncommit-btn"
-            :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
-            data-card-overlay-above="true"
-            @click="choose(item.index)"
-          >
-            <span class="st-uncommit-btn__x">✕</span>
-            <span>{{ t('hud.skillTest.uncommit') }}: {{ formatChoiceTitle(item, game, dbCards, t) }}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Committable Hand Cards right inside the modal (excluding already-committed cards) -->
-      <div v-if="availableCommitChoices.length > 0" class="st-commit-hand-box">
-        <div class="st-section-caption">
-          {{ t('hud.skillTest.commitFromHand') }}
-        </div>
-        <div class="st-commit-hand-list">
-          <HybridCard
-            v-for="item in availableCommitChoices"
-            :key="item.index"
-            :code="item.targetRef?.cardCode ?? ''"
-            :name="formatChoiceTitle(item, game, dbCards, t)"
-            :image="resolveEntityThumbnailUrl(game, item.targetRef) ?? undefined"
-            @click="choose(item.index)"
-          />
-        </div>
-      </div>
-
       <!-- Active Modifiers -->
-      <div v-if="modifiers.length > 0" class="st-modifiers-row">
+      <div v-if="chipModifiers.length > 0" class="st-modifiers-row">
         <div
-          v-for="(modifier, idx) in modifiers"
+          v-for="(modifier, idx) in chipModifiers"
           :key="idx"
           class="st-modifier-pill"
           :data-image-id="modifierSource(modifier)"
@@ -1268,8 +1353,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           >
             {{ t('hud.skillTest.drawToken') }}
           </button>
+          <!-- The playback explains the result, so "continue" waits for it (AGENTS.md). -->
           <button
-            v-else-if="applyResultsAction !== -1"
+            v-else-if="applyResultsAction !== -1 && !duelPlaying"
             type="button"
             class="fs-primary st-primary-btn"
             @click="choose(applyResultsAction)"
@@ -1364,60 +1450,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-radius: 3px;
   object-fit: cover;
 }
-.st-feed {
-  margin: 0 16px;
-  padding: 7px 10px 8px;
-  border-radius: 8px;
-  background: #1f2633;
-  color: #e9dcc0;
-}
-.st-feed__head {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--usable);
-}
-.st-feed__count {
-  opacity: 0.7;
-}
-.st-feed__row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.74rem;
-  animation: st-feed-new 1.2s ease-out;
-}
-.st-feed__row:first-of-type {
-  border-top: none;
-}
-@keyframes st-feed-new {
-  from { background: color-mix(in oklch, var(--usable) 25%, transparent); }
-  to { background: transparent; }
-}
-.st-feed__portrait {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: 50% 20%;
-  border: 1.5px solid #b89a5c;
-  flex: none;
-}
-.st-feed__thumb {
-  width: 22px;
-  height: 30px;
-  border-radius: 3px;
-  object-fit: cover;
-  flex: none;
-}
-.st-feed__text {
-  flex: 1;
-  line-height: 1.35;
-}
 .st-footer__skip {
   align-self: center;
 }
@@ -1488,12 +1520,36 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   pointer-events: none;
 }
 
+/* Pinned to the top at a fixed width (the shell centres both ways and sizes to its
+   content): what comes and goes during the test grows downward, so nothing above it
+   moves under the pointer. */
+:global(.skill-test-focus-wrapper.fs--scene),
+:global(.skill-test-focus-wrapper .fs-stage) {
+  align-items: flex-start;
+}
+
+/* A fixed height too, so the buttons stay at its foot whatever the body holds (a reaction
+   box, the commit row, nothing); a long body scrolls between them. */
+:global(.skill-test-focus-wrapper .fs-column) {
+  width: var(--fs-column-max);
+  height: min(calc(100vh - 102px), 760px);
+}
+
+/* Drawn up under the numbers: the duel keeps room below them for its rings and sparks. */
+.st-verdict-slot {
+  min-height: 66px;
+  margin-top: -26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .st-cause {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px;
-  border-bottom: 1px solid rgba(46, 36, 24, 0.18);
+  padding: 0 0 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
 }
 
 .st-cause-slot {
@@ -1579,26 +1635,43 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   height: 38px;
   border-radius: 6px;
   object-fit: cover;
-  border: 1px solid rgba(64, 48, 28, 0.55);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 55%, transparent);
 }
 
-.st-switch-btn {
+/* The chips beside the title, the switcher and ST: small dark pills on the scene. */
+.st-switch-btn,
+.st-tool-chip,
+.st-icon-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px 3px 4px;
-  border-radius: 16px;
-  border: 1px solid rgba(72, 58, 38, 0.45);
-  background: rgba(255, 251, 240, 0.85);
-  color: #211a12;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 40%, transparent);
+  background: rgba(10, 12, 18, 0.72);
+  color: var(--gothic-gold-bright);
   font-size: 0.74rem;
   font-weight: 700;
+  white-space: nowrap;
+  text-shadow: none;
   cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.st-switch-btn:hover,
+.st-tool-chip:hover,
+.st-icon-btn:hover {
+  border-color: var(--fs-accent);
+}
+
+.st-switch-btn {
+  padding-left: 3px;
 }
 
 .st-switch-btn--active {
-  border-color: #2c7a5b;
-  box-shadow: 0 0 8px rgba(44, 122, 91, 0.4);
+  border-color: var(--usable);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 40%, transparent);
 }
 
 .st-switch-btn__img {
@@ -1608,163 +1681,89 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   object-fit: cover;
 }
 
+.st-tool-chip--open {
+  border-color: var(--fs-accent);
+  background: color-mix(in srgb, var(--fs-accent) 18%, rgba(10, 12, 18, 0.8));
+}
+
+/* Skipping triggers is a setting in force, not news: dashed, and a click opens it. */
+.st-skip-notice {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
 .st-icon-btn {
+  justify-content: center;
   width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(46, 36, 24, 0.35);
-  background: rgba(255, 250, 238, 0.72);
-  color: #2b2217;
-  font-size: 0.72rem;
+  padding: 0;
+  font-size: 0.68rem;
   font-weight: 800;
-  cursor: pointer;
 }
 
 .st-steps-bar {
   display: flex;
   justify-content: center;
   gap: 4px;
-  padding: 0 12px;
   font-size: 0.68rem;
   font-weight: 700;
-  color: rgba(46, 36, 24, 0.48);
+  color: color-mix(in srgb, var(--gothic-gold-bright) 45%, transparent);
 }
 
 .st-steps-bar .active {
-  color: #fff;
-  background: #5c3d1e;
+  color: #120e08;
+  background: var(--fs-accent);
   padding: 1px 6px;
   border-radius: 4px;
+  text-shadow: none;
 }
 
-.st-comparison {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-areas:
-    'skill token diff'
-    'bag bag bag'
-    'stats stats stats';
-  align-items: center;
-  gap: 8px 10px;
-  padding: 10px 16px 2px;
+/* The tested skill, in its own colour lifted toward white so it reads on the dark stage:
+   a large icon before the title, and the icon and name above the skill number. */
+.st-title-glyph,
+.st-skill-glyph,
+.st-skill-name {
+  color: color-mix(in oklch, var(--st-skill, var(--usable)) 62%, white);
 }
 
-.st-stat-block--skill {
-  grid-area: skill;
+.st-title-glyph {
+  margin-right: 0.28em;
+  font-size: 1.35em;
+  vertical-align: -0.06em;
+  text-shadow: 0 0 14px color-mix(in oklch, var(--st-skill, var(--usable)) 70%, transparent);
 }
 
-.st-stat-block--diff {
-  grid-area: diff;
-}
-
-.st-stat-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.st-stat-label {
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(83, 70, 52, 0.4);
-  font-family: "GyeonggiBatang", Georgia, serif;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #534634;
-}
-
-.st-stat-label--diff {
-  border-bottom-color: rgba(139, 32, 32, 0.45);
-  color: #8b2020;
-}
-
-.st-stat-times {
-  font-family: Georgia, serif;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #5a4a36;
-}
-
-.st-skill-glyph--diff {
-  color: #8b2020;
-}
-
-.st-stat-value-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
+/* Slotted into the duel's labels. */
 .st-skill-glyph {
-  font-size: 1.3rem;
+  font-size: 1.9rem;
 }
 
-.st-stat-number {
-  font-family: Georgia, serif;
-  font-size: 2rem;
-  font-weight: 900;
-  line-height: 1;
+.st-skill-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
-.st-stat-number--skill {
-  color: #1d4e34;
+.st-diff-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
-.st-stat-number--diff {
-  color: #8b2020;
-}
-
-/* ChaosBag's three parts join this grid: the drawn token sits between the two
-   numbers like a central medallion, the bag contents and odds go below. */
+/* What is left of the bag here: a RevealAndChoose tree (a question) and the debug draw.
+   Its parts sit straight in the body's column, so an empty part leaves no gap. */
 .st-chaos-center,
 .st-chaos-center :deep(.chaos-bag) {
   display: contents;
 }
 
-.st-comparison--focused .st-chaos-center :deep(.chaos-bag-contents) {
+.st-chaos-center :deep(.chaos-bag-contents:empty) {
   display: none;
 }
 
-.st-medallion-tokens,
-.st-chaos-center :deep(.chaos-bag-contents) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  grid-area: token;
-  justify-self: center;
-  min-width: 104px;
-  min-height: 104px;
-  padding: 10px;
-  border-radius: 999px;
-  gap: 4px;
-  background: radial-gradient(circle, #e9dcc0 56%, #b49a6a 58%, #8a7148 68%, #d6c39c 71%, #b49a6a 100%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
-.st-medallion-tokens :deep(.token),
-.st-chaos-center :deep(.chaos-bag-contents .token) {
-  width: 72px;
-  margin: 0;
-}
-
-.st-chaos-center :deep(.token-preview) {
-  grid-area: bag;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(46, 36, 24, 0.12);
-}
-
-.st-chaos-center :deep(.token-preview img) {
-  width: 24px;
-}
-
 .st-chaos-center :deep(.bag-toolbar) {
-  grid-area: stats;
-  margin: -4px 0 0;
+  margin: 0;
   border-radius: 6px;
-  background: rgba(40, 32, 22, 0.82);
+  background: rgba(10, 12, 18, 0.72);
 }
 
 .st-focused-tokens {
@@ -1775,16 +1774,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-token-effects {
-  margin: 0 14px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(46, 36, 24, 0.09);
-  border: 1px solid rgba(46, 36, 24, 0.22);
   display: flex;
   flex-direction: column;
   gap: 6px;
   font-size: 0.78rem;
   text-align: left;
+  text-shadow: none;
 }
 
 .st-token-effect-row {
@@ -1849,130 +1844,255 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-style: italic;
 }
 
-.st-skip-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 14px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px dashed rgba(92, 61, 30, 0.55);
-  background: rgba(92, 61, 30, 0.12);
-  color: #3d2f1d;
-  font-size: 0.76rem;
-}
-
-.st-skip-notice__btn {
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: 12px;
-  border: 1px solid rgba(72, 58, 38, 0.55);
-  background: rgba(255, 251, 240, 0.9);
-  color: #211a12;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .st-half-resources {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   font-weight: 800;
-  color: #3d2f1d;
 }
 
 .st-half-resources img {
   width: 22px;
 }
 
+/* The verdict, once the playback has shown it: one large word in the stage's tone. */
 .st-result-stamp {
-  margin: 2px auto;
-  padding: 6px 22px;
-  border-radius: 6px;
-  border: 3px double currentColor;
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   align-items: center;
-  transform: rotate(-1.5deg);
+  gap: 2px;
+  margin: 0 auto;
+  animation: st-verdict-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 .st-result-stamp--success {
-  color: #1c5c32;
-  background: rgba(34, 128, 66, 0.12);
+  color: var(--usable);
 }
 
 .st-result-stamp--failure {
-  color: #961e1e;
-  background: rgba(164, 34, 34, 0.12);
+  color: var(--threat);
 }
 
 .st-result-stamp__word {
   font-family: "GyeonggiBatang", Georgia, serif;
-  font-size: 1.35rem;
+  font-size: 2.6rem;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-shadow:
+    0 0 18px color-mix(in oklch, currentColor 55%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
 .st-result-stamp__margin {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  color: var(--gothic-gold-bright);
+  opacity: 0.8;
 }
 
-.st-committed-box,
-.st-commit-hand-box {
-  margin: 0 14px;
+@keyframes st-verdict-in {
+  from { opacity: 0; transform: scale(1.35); letter-spacing: 0.5em; }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-result-stamp { animation: none; }
+}
+
+.st-committed-box {
   padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(255, 252, 244, 0.52);
-  border: 1px solid rgba(72, 58, 38, 0.25);
+  border-radius: 8px;
+  background: rgba(10, 12, 18, 0.55);
+  border: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
+  text-shadow: none;
 }
 
-.st-section-caption {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #4f4130;
-  margin-bottom: 6px;
-  text-align: center;
-}
-
+/* One row whatever the count: the cards shrink to fit rather than wrap. */
 .st-commit-hand-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 92px);
-  justify-content: center;
-  gap: 8px;
-}
-
-.st-uncommit-row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
+  align-items: flex-end;
   gap: 6px;
-  margin-top: 6px;
+  padding-top: 30px; /* room for the raised committed cards and the committer above them */
 }
 
-.st-uncommit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 5px;
-  border: 1px solid rgba(154, 46, 36, 0.55);
-  background: rgba(168, 48, 38, 0.14);
-  color: #6b1d15;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
+/* Committed: raised, lit and checked. In the hand: lowered and dimmed until hovered.
+   A dashed rule parts the two. */
+.st-commit-slot {
+  position: relative;
+  flex: 0 1 92px;
+  min-width: 0;
+  transition: transform 0.18s ease, filter 0.18s ease;
 }
 
-.st-uncommit-btn:hover {
-  background: rgba(168, 48, 38, 0.24);
-  border-color: #9e2a20;
+.st-commit-slot--in {
+  transform: translateY(-12px);
+  filter: drop-shadow(0 8px 14px color-mix(in oklch, var(--usable) 38%, transparent));
 }
 
-.st-uncommit-btn__x {
-  font-size: 0.72rem;
+.st-commit-slot:not(.st-commit-slot--in) {
+  filter: brightness(0.6) saturate(0.7);
+}
+
+.st-commit-slot:not(.st-commit-slot--in):hover {
+  filter: none;
+  transform: translateY(-6px);
+}
+
+.st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in) {
+  margin-left: 14px;
+}
+
+/* The modifiers: round chips of their cards' art, in their own group before the cards,
+   parted from them by a solid rule. */
+.st-source-mods {
+  flex: none;
+  align-self: center;
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 0 2px;
+  margin-right: 6px;
+}
+
+.st-source-mods:not(:last-child) {
+  border-right: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 30%, transparent);
+}
+
+.st-source-mod {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+}
+
+/* The art only: the card fills the circle's width, zoomed in on where its art sits. */
+.st-source-mod__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--usable) 70%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.st-source-mod__art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transform: scale(1.35);
+}
+
+.st-source-mod.st-duel-armed,
+.st-source-mod.st-duel-lit {
+  border-radius: 50%;
+}
+
+/* What the modifier adds, in the skill's colour; a penalty in the threat colour. */
+.st-source-mod__value {
+  position: absolute;
+  bottom: -6px;
+  right: -8px;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--usable);
+  color: #1d1608;
+  font: 900 0.9rem/1 Georgia, serif;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.st-source-mod__value--neg {
+  background: var(--threat);
+  color: #fff;
+}
+
+.st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in)::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 6%;
+  bottom: 6%;
+  border-left: 1px dashed color-mix(in srgb, var(--gothic-gold-bright) 45%, transparent);
+}
+
+.st-commit-slot__by {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  z-index: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 2px solid var(--usable);
+  box-shadow: 0 0 0 2px rgba(10, 12, 18, 0.9), 0 2px 8px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.st-commit-slot :deep(.hybrid-card--selected) {
+  outline-color: var(--usable);
+}
+
+.st-commit-slot :deep(.hybrid-card__check) {
+  width: 22px;
+  height: 22px;
+  background: var(--usable);
+  color: #1d1608;
+}
+
+/* What a click would do, in the check's corner on hover: + in, − back out. */
+.st-commit-slot__mark {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--usable);
+  color: #1d1608;
+  font: 900 1rem/1 Georgia, serif;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+
+.st-commit-slot:hover .st-commit-slot__mark {
+  opacity: 1;
+}
+
+.st-commit-slot--removable .st-commit-slot__mark {
+  background: var(--threat);
+  color: #fff;
+}
+
+.st-commit-slot--removable:hover :deep(.hybrid-card__check) {
+  opacity: 0;
+}
+
+.st-commit-slot--removable :deep(.hybrid-card:hover) {
+  border-color: var(--threat);
+  outline-color: var(--threat);
+  box-shadow: 0 4px 14px color-mix(in oklch, var(--threat) 30%, transparent);
+}
+
+/* Another seat's, or the window is over: nothing to click. */
+.st-commit-slot--fixed :deep(.hybrid-card) {
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+  border-color: rgba(196, 169, 118, 0.35);
 }
 
 .st-modifiers-row {
@@ -2015,17 +2135,18 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   justify-content: center;
   align-items: center;
   gap: 8px;
+  /* One height for the draw, the continue and a skip alone, so the foot does not hop. */
+  min-height: 46px;
 }
 
 .st-canceled-tokens {
-  margin: -4px 14px 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font-size: 0.72rem;
   font-weight: 700;
-  color: rgba(58, 42, 26, 0.85);
+  color: color-mix(in srgb, var(--gothic-gold-bright) 75%, transparent);
 }
 
 .st-canceled-tokens__list {

@@ -155,8 +155,13 @@
       "Circle": "Circle"
     },
     "causeLine": "{name} · {skills} test",
-    "feedTitle": "During this test",
-    "pumpTitle": "Boost this test"
+    "pumpTitle": "Boost this test",
+    "noteSkill": "skill",
+    "noteWithCommits": "skill + bonuses",
+    "noteFinal": "final",
+    "emptyToken": "Chaos token",
+    "oddsChip": "Success {percent}%",
+    "skipChip": "Skipping triggers"
   },
   "investigatorHud": {
     "extraAction": "{source}: additional action",
