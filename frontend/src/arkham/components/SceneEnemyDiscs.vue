@@ -96,13 +96,17 @@ const stamps = {
   mask-image: var(--stamp-horror);
 }
 
-/* White with an ink outline, in Unquiet Spirits (the user's pick for enemy discs). */
+/* White with an ink outline, in Teutonic like the location discs (the user's pick, for legibility). */
 .scene-discs__disc b {
   grid-area: 1 / 1;
   /* The stamp's opacity and mask make it a stacking context, painted after in-flow content: without
      a position of its own the number would sit under the stamp. */
   position: relative;
-  font: 400 calc(var(--disc) * 0.53) / 1 'Unquiet Spirits', 'Times New Roman', serif;
+  font: 400 calc(var(--disc) * 0.53) / 1 Teutonic, 'Times New Roman', serif;
+  /* Teutonic draws its figures high in the line box: measured on screen, 0-9 sit 0.03-0.16em above
+     centre; 0.131em centres the full-height figures (0 1 2 4 6 8) within 0.03em, the tailed ones (3 5
+     7 9) dip up to 0.05em below */
+  top: 0.131em;
   color: #fbf3e2;
   -webkit-text-stroke: calc(var(--u) * 10.3) var(--ink);
   paint-order: stroke fill;

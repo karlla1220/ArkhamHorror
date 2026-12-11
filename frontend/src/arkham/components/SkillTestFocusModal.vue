@@ -762,6 +762,8 @@ const modArtStyle = (code: string) => {
   const at = artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code)
   return { objectPosition: at, transformOrigin: at }
 }
+// The rest as chips. One for a skill this test doesn't use (Dr. Milan's +1 intellect in a
+// combat test) stays: it says the modifier is there and doesn't count here.
 const chipModifiers = computed(() => modifiers.value.filter((m) => !skillMods.value.some((s) => s.mod === m)))
 
 /* Where the playback starts the number so each source above can fire its own value into
@@ -2095,17 +2097,52 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-color: rgba(196, 169, 118, 0.35);
 }
 
+/* The chips that are not sources: big enough to read, each on a quiet plate, without the
+   shared chip's drop shadows (they blur small glyphs on the dark stage). A skill glyph
+   takes its skill's colour lifted toward white, as the labels above the numbers do. */
 .st-modifiers-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
   padding: 0 14px;
 }
 
 .st-modifier-pill {
-  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid color-mix(in srgb, var(--usable) 22%, transparent);
+  font-size: 1.05rem;
+  text-shadow: none;
 }
+
+/* The rail chip is set at 11px for a card's corner; here it takes the plate's size. */
+.st-modifier-pill :deep(.modifier-chip--rail) {
+  font-size: inherit;
+  gap: 0.35em;
+}
+
+.st-modifier-pill :deep(.modifier-chip__glyphs) {
+  width: 1.3em;
+  font-size: 1.3em;
+}
+
+.st-modifier-pill :deep(.modifier-glyph),
+.st-modifier-pill :deep(.modifier-chip__qualifier) {
+  filter: none;
+}
+
+.st-modifier-pill :deep(.modifier-chip__numeral) {
+  text-shadow: none;
+}
+
+.st-modifier-pill :deep(.willpower-icon.modifier-glyph) { color: color-mix(in oklch, var(--willpower) 62%, white) !important; }
+.st-modifier-pill :deep(.intellect-icon.modifier-glyph) { color: color-mix(in oklch, var(--intellect) 62%, white) !important; }
+.st-modifier-pill :deep(.combat-icon.modifier-glyph) { color: color-mix(in oklch, var(--combat) 62%, white) !important; }
+.st-modifier-pill :deep(.agility-icon.modifier-glyph) { color: color-mix(in oklch, var(--agility) 62%, white) !important; }
 
 .st-abilities-row,
 .st-embedded-question {
