@@ -96,12 +96,12 @@ off a message tag) are what tells them apart. No row counts choices except row 1
 | `windowKind`, `focusMode`, `activeFocusSurface` | `surface` |
 | `primarySlot`, `secondarySlots` | `kind` |
 | `actionDock` (13 buckets) | `kind === 'action'`, grouped by `actionCategory` (`choicesForCategory`) |
-| `reactionStack` (5 buckets + skip + windowTags) | `kind === 'trigger'` by `triggerKind`; `kind === 'skip'` |
+| `reactionStack` (5 buckets + skip + windowTags) | `reactionStackOf(hub)`: `kind === 'trigger'` by `triggerKind`, `kind === 'skip'` (shared by the reaction dock and the skill test screen) |
 | `handChoices` | removed (no reader) |
 | `skillTestCommitChoices`, `skillTestUncommitChoices` | `kind === 'commit'`, `'uncommit'` |
 | `skillTestControls` | `kind === 'testControl'` |
 | `targetChoices`, `focusChoices`, `fallbackChoices` | `kind === 'target'`, `'option'`, `'fallback'` |
-| `damageAssignment.choices`, `.doneChoice` | `kind === 'soak'`; the option marked Done |
+| `damageAssignment.choices`, `.doneChoice` | `kind === 'soak'`; the choice marked `isSkipOrDone` |
 | `damageAssignment` {damage, horror, attackerId} | kept (question-level numbers) |
 | `seatQuestions[].windowKind` | `seatQuestions[].surface` |
 | `conservation` | kept: every index gets a kind; fallbacks listed |
@@ -110,6 +110,11 @@ off a message tag) are what tells them apart. No row counts choices except row 1
 ## Once per game state
 
 `interpretTable(game)` interprets every seat once (cached on the game object, which the
-store replaces, never mutates, on every update). `interpretGameChoices(game, viewer)`,
-`seatMirrorRows`, `sharedLeadChoice`, the table-status hub and the generic modal's lead
-view all read it.
+store replaces, never mutates, on every update). `interpretSeatOf(game, playerId)` hands
+out one seat's reading; `interpretGameChoices(game, viewer)` adds the viewer's table
+view (agendaAct, seatQuestions, attackingEnemyIds). `seatMirrorRows`, `sharedLeadChoice`,
+the modal predicates, the table-status hub and the generic modal's lead view all read
+the shared seats.
+
+`conservation` checks that every backend index got exactly one kind (fallbacks listed).
+It does not yet check that the owning surface shows every kind it holds.
