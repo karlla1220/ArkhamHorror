@@ -46,7 +46,7 @@
     "agilityVsEnemy": "민첩 {skillValue} vs 회피 {evade}",
     "engagedWith": "현재 {names}와 교전 중",
     "currentlyUnengaged": "현재 비교전 상태",
-    "investigateHint": "지식 {skillValue} vs 장막 {shroud} · 단서 {clues}",
+    "investigateHint": "지식 {skillValue} vs 장막값 {shroud} · 단서 {clues}",
     "costHint": "비용 {cost}"
   },
   "dock": {
@@ -77,7 +77,7 @@
     "moveHint": "빛나는 장소를 누르세요 · Esc로 취소",
     "movingBadge": "이동 중",
     "availableHeader": "선택 가능한 항목",
-    "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손패에서 선택하세요",
+    "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손에서 선택하세요",
     "mulliganSelectedCount": "다시 뽑을 카드 {count}장",
     "enemyFightStat": "전투 {value}",
     "enemyEvadeStat": "회피 {value}",
@@ -104,20 +104,20 @@
     "fallbackBadge": "기타 선택지"
   },
   "skillTest": {
-    "watchTitle": "판정 보기",
+    "watchTitle": "테스트 보기",
     "supportTitle": "동료 테스트 지원",
     "testTitle": "{skills} 테스트",
     "switchSeat": "{name} 시점으로 전환하여 지원",
-    "finalSkill": "최종 능력치",
-    "theirSkill": "동료 능력치",
-    "yourSkill": "내 능력치",
+    "finalSkill": "최종 능력값",
+    "theirSkill": "동료 능력값",
+    "yourSkill": "내 능력값",
     "difficulty": "난이도",
     "success": "성공",
     "failure": "실패",
     "succeededBy": "{margin} 차이로 성공",
     "failedBy": "{margin} 차이로 실패",
     "uncommit": "소모 취소",
-    "commitFromHand": "손패에서 소모할 카드 선택",
+    "commitFromHand": "손에서 소모할 카드 선택",
     "drawToken": "혼돈 토큰 뽑기",
     "continue": "계속 (결과 적용)",
     "minimize": "최소화 (보드 보기)",
@@ -137,7 +137,7 @@
       "act": "주요목적",
       "threat": "위협 영역",
       "revelation": "폭로",
-      "enemy": "적 능력",
+      "enemy": "적 기능",
       "other": "효과"
     },
     "actionName": {
@@ -154,9 +154,9 @@
       "Resign": "후퇴",
       "Circle": "원"
     },
-    "causeLine": "{name} · {skills} 판정",
-    "feedTitle": "이번 판정에서",
-    "pumpTitle": "판정에 힘 더하기"
+    "causeLine": "{name} · {skills} 테스트",
+    "feedTitle": "이번 테스트에서",
+    "pumpTitle": "테스트 보태기"
   },
   "investigatorHud": {
     "extraAction": "{source}: 추가 행동",
@@ -223,7 +223,7 @@
     "underCount": "아래 {count}",
     "advanceReady": "진행 가능",
     "encounterDiscard": "조우 버림",
-    "encounterDiscardPile": "조우 버림 더미",
+    "encounterDiscardPile": "버린 조우 카드 더미",
     "victory": "승점",
     "showCards": "시나리오 카드",
     "hideCards": "카드 접기"
@@ -261,8 +261,8 @@
     "PhaseEnds": "단계 종료",
     "FastPlayerWindow": "신속 플레이어 행동 기회",
     "NonFast": "반응 격발",
-    "AgendaAdvances": "주요 사건 진행",
-    "ActAdvances": "주요 목적 진행",
+    "AgendaAdvances": "주요사건 진행",
+    "ActAdvances": "주요목적 진행",
     "RevealLocation": "장소 공개",
     "SuccessfulInvestigation": "조사 성공",
     "PerformAction": "행동 수행",
@@ -320,7 +320,7 @@
     "chooseTarot": "타로 카드를 선택하세요",
     "chooseCost": "지불할 비용을 선택하세요",
     "chooseCard": "카드를 선택하세요",
-    "chooseAbility": "격발할 능력을 선택하세요",
+    "chooseAbility": "격발할 기능을 선택하세요",
     "chooseAmount": "수량을 선택하세요",
     "chooseDropdown": "항목을 선택하세요",
     "chooseSupplies": "보급품을 선택하세요",
@@ -336,22 +336,22 @@
       "movesTo": "이동",
       "isMovedTo": "이동됨",
       "playsCard": "카드 사용",
-      "activatesAbility": "능력 사용",
+      "activatesAbility": "기능 사용",
       "evades": "회피",
       "engages": "교전",
       "gainsResources": "자원 획득",
       "eliminated": "탈락",
       "resigns": "후퇴",
       "triggersForcedAbility": "강제 효과",
-      "triggersAbility": "능력 발동",
+      "triggersAbility": "기능 격발",
       "triggersHauntedAbility": "출몰 효과",
       "damage": "피해·공포",
       "drawsCard": "카드 뽑기",
       "drawsTreachery": "음모 카드",
       "defeated": "쓰러짐",
       "defeatedBy": "쓰러짐",
-      "actAdvances": "막 진행",
-      "agendaAdvances": "의제 진행",
+      "actAdvances": "주요목적 진행",
+      "agendaAdvances": "주요사건 진행",
       "enemyDefeated": "적 쓰러뜨림",
       "investigatorDefeated": "조사자 쓰러짐",
       "phase": "단계"
@@ -379,14 +379,14 @@
     "chaosBagOpen": "혼돈 주머니 · 시나리오 토큰 효과 보기",
     "discardEmpty": "버림",
     "encounterDiscardEmpty": "조우 버림",
-    "handCount": "손패 {count}/{max}"
+    "handCount": "손 {count}/{max}"
   },
   "revealModal": {
     "continue": "계속",
     "questionWaiting": "지금 고를 것이 있음",
     "minimize": "잠시 보드 보기",
     "restore": "카드 다시 보기",
-    "shroud": "장막 {value}",
+    "shroud": "장막값 {value}",
     "clues": "단서 {value}"
   },
   "turn": {
@@ -400,7 +400,7 @@
       "forced": "강제 효과 해결 중",
       "reaction": "반응 격발을 고르는 중",
       "damage": "피해·공포 할당 중",
-      "skillTest": "판정 중",
+      "skillTest": "능력 테스트 중",
       "action": "행동 중",
       "fast": "신속 격발을 고르는 중",
       "choosing": "고르는 중"
