@@ -221,7 +221,7 @@ async function runScenario(name) {
   }
 
   // PERF_TRACE=<file>: a Chrome timeline trace of the first seat's window over the whole run (open in DevTools' Performance panel).
-  if (process.env.PERF_TRACE) await table.browser.startTracing(table.seats[names[0]].page, { path: process.env.PERF_TRACE, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing'] })
+  if (process.env.PERF_TRACE) await table.browser.startTracing(table.seats[names[0]].page, { path: process.env.PERF_TRACE, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', ...(process.env.PERF_INVALIDATION ? ['disabled-by-default-devtools.timeline.invalidationTracking'] : [])] })
   let failed = false
   for (const [i, step] of scenario.steps.entries()) {
     if (i >= until) break
