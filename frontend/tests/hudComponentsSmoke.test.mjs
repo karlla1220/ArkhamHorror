@@ -454,6 +454,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           provide('scenarioHudActions', {
             openChaosBag: () => {},
             openEncounterDiscard: () => {},
+            openSpectralDiscard: () => {},
             openVictory: () => {},
           })
           const highlightStore = provideBoardHighlight()
@@ -1072,7 +1073,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('data-image-id="01105"'), 'Agenda pill should wire CardOverlay data-image-id')
       assert.ok(html.includes('data-image-id="01108"'), 'Act pill should wire CardOverlay data-image-id')
       assert.ok(html.includes('data-sideways="true"'), 'Agenda/Act pills should declare sideways=true for CardOverlay')
-      assert.ok(html.includes('stb-util-btn--actionable'), 'EncounterDeck pill should highlight when actionable')
+      assert.equal(html.includes('stb-util-btn--actionable'), false, "The encounter deck lives in the hand's deck dock, not the top bar")
       assert.ok(html.includes('stb-card-pill--actionable'), 'Actionable Agenda/Act pills should highlight')
     })
 
@@ -1197,7 +1198,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must hide while GenericChoiceModal owns focus')
     })
 
-    await t.test('Always-accessible chaos symbol reference renders in ScenarioTopBar and SkillTestFocusModal before token draw', async () => {
+    await t.test("Always-accessible chaos symbol reference renders in the hand's deck dock and SkillTestFocusModal before token draw", async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
           investigator: 'inv-1',
@@ -1214,8 +1215,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
 
       const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
-      assert.ok(html.includes('stb-symbol-strip'), 'ScenarioTopBar should render always-visible symbol token chips')
-      assert.ok(html.includes('×2'), 'ScenarioTopBar symbol strip should show Skull count ×2')
+      assert.ok(html.includes('bdd-symbol-strip'), "The hand's deck dock should render always-visible symbol token chips")
+      assert.ok(html.includes('×2'), 'The symbol strip should show Skull count ×2')
       assert.ok(
         teleportHtml.includes('st-token-effects') && teleportHtml.includes('당신이 위치한 장소에 있는'),
         'SkillTestFocusModal should display scenario symbol token effects BEFORE drawing any token',

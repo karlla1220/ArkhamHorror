@@ -1,0 +1,196 @@
+# Scenario drawer + top-bar right side: re-homing checklist
+
+What has to survive when the `.scenario-cards` drawer in `Scenario.vue` (template lines 2817-3350,
+plus its script) and the right side / agenda-act tiles of `ScenarioTopBar.vue` are deleted.
+
+Paths are relative to `frontend/src/arkham/components/` unless they start with `frontend/` or `src/`.
+"Kept by" names a surviving component that already does the thing; "NOT kept" means nothing else does.
+Tags: [debug] debug-only, [choice] answers a question, [view] display only, [playback], [harness].
+
+Components rendered only inside the drawer (lose their last mount point): `Agenda.vue`, `Act.vue`,
+`StackIndicator.vue` (via Agenda/Act), `VictoryDisplay.vue` (+ `debug/VictoryCardMenu.vue` mounted from it),
+`TheDrownedCity/CthulhuBoard.vue`. `ScenarioDeck.vue` keeps its desktop mount (`Scenario.vue:3392`, map tray).
+
+## Stages (branch `ux/scenario-bar`)
+
+1. **Dock takes the encounter piles and the victory display; the top bar's right side goes.** Done in the
+   first commit. The drawer keeps its encounter-deck and victory sections for mobile only.
+2. Slim agenda/act banners (잠식 doom, name top-left, seals bottom-left, track bottom-right), replacing
+   the top-bar pills. Keep `data-anchor-id`, the highlight/playback classes (update `harness/e2e/scenarios/playback.mjs`),
+   action badges, `pick()`, modifier pip, `data-image-id`/`data-sideways`.
+3. Attached / next-to / under cards hang below the banner and the bar grows by them; enemies next to the
+   agenda/act stand beside the banner as full `Enemy.vue` (scene view).
+4. Off-map entities (global, pursuit, void, In the Shadows …) in the bar's right side; the scenario
+   reference panel (counters, abilities, keys, sealed tokens, difficulty select, Debug button, rain and
+   Blob switches) opens from the scenario chip; then the desktop drawer goes. **Mobile keeps the drawer**
+   until mobile is redesigned (Other: "Mobile has no top bar").
+
+Known gaps left by stage 1: enemies in the victory display zone are not drawn as choosable `Enemy`
+in the dock popover (their card shows, an `EnemyTarget` question does not ring it); the dock's
+EncounterDeck has no keyboard activation.
+
+## Debug
+
+- [ ] [debug] Drawer is forced open in debug: `debug.active` makes every section (encounter decks, agenda/act, scenario guide, victory) render — `Scenario.vue:2565-2575, 2597`. New homes must not hide debug-only bits behind "only when relevant". NOT kept.
+- [x] [debug] Encounter discard "Shuffle back in" button (`ShuffleEncounterDiscardBackIn`) — `Scenario.vue:2960-2962`. NOT kept (BottomDeckDock discard slot is a plain button, `BottomDeckDock.vue:176-197`). **Done:** → `DockDiscardSlot.vue` (debug button under the slot).
+- [x] [debug] Spectral discard "Shuffle back in" (`ShuffleEncounterDiscardBackInByKey` `SpectralEncounterDeck`) — `Scenario.vue:3009-3011`. NOT kept. **Done:** → `DockDiscardSlot.vue` with `deckKey`.
+- [x] [debug] Encounter deck debug window: draw N (stepper 1-20), select-and-draw, shuffle, discard 1 / shift-click 5, "card to deck" — `EncounterDeck.vue:278-309`. Kept by EncounterDeck in `BottomDeckDock.vue:169-174` (regular deck only; hidden for c10651). **Done.**
+- [x] [debug] Encounter deck "add card" modal (search encounter cards, `CreateCard` + `DebugAddToEncounterDeck`, outside-scenario-set warning, Esc closes) — `EncounterDeck.vue:169-272, 311-351`. Kept via BottomDeckDock (regular deck only). **Done.**
+- [x] [debug] Spectral encounter deck debug window + add-card modal (same component, `spectral` prop, deck key `SpectralEncounterDeck`) — `Scenario.vue:3015-3022`. NOT kept (BottomDeckDock never passes `spectral`). **Done:** → dock's spectral pair passes `spectral`.
+- [ ] [debug] Agenda doom −1 / +1 (shift-click +5) buttons (`TokenMessage` `RemoveTokens_`/`PlaceTokens_` on `AgendaTarget`) — `Agenda.vue:389-405`. NOT kept.
+- [ ] [debug] Cards under the agenda viewable in debug even in Blood on the Altar (c02195 hides them otherwise) — `Agenda.vue:46-52, 465-466`. NOT kept.
+- [ ] [debug] Face-down cards under the act turned face-up in debug — `Act.vue:157-162`. NOT kept.
+- [ ] [debug] Scenario difficulty select (`SetScenarioDifficulty`; reference card image switches immediately via `pendingScenarioDifficulty`) — `Scenario.vue:3226-3234, 1221-1247`. NOT kept (only entry point).
+- [ ] [debug] "Debug" button opening the ScenarioDebug modal (count editors, custom token bags, Blob, Doom of Arkham Pt II draw) — `Scenario.vue:3235-3242`, modal `Scenario.vue:3659-3666`, gate `src/arkham/debug.ts:37-41`. NOT kept (only entry point; the modal itself stays mounted in Scenario.vue).
+- [x] [debug] Victory display per-card debug menu (remove from game / set aside / discard via `debugMoveCard`) on the top card and on each card in the popover — `VictoryDisplay.vue:65, 86-90`, `debug/VictoryCardMenu.vue:24-33`. NOT kept (BottomDeckDock victory pill opens CardRow, which has no such menu). **Done:** → dock victory popover (`CardsUnderIndicator` + `VictoryCardMenu` overlay).
+- [ ] [debug] Debug windows / buttons of entities drawn only in the drawer (Enemy, Treachery "Discard" + debug window, Story, Asset, Location `debug-open`) — e.g. `Treachery.vue:234-240`, `Story.vue:150-160`. Kept only if the new home mounts the same components (`Enemy.vue`, not bare `SceneEnemyFace.vue`).
+- [ ] [debug] Mobile ScenarioDeck "show cards" button — `ScenarioDeck.vue:187` (mobile copy `Scenario.vue:2909-2920`). Desktop copy kept at `Scenario.vue:3392`.
+
+## Choices/highlights
+
+- [ ] [choice] Agenda card click answers `TargetLabel` on the agenda (`agenda--can-progress` select ring) — `Agenda.vue:80-84, 374-377`. Kept by top-bar pill single-choice click (`ScenarioTopBar.vue:149, 295-307`) until the pill goes.
+- [ ] [choice] Agenda abilities (`AgendaSource` or `ProxySource` → agenda) as sideways AbilityButtons — `Agenda.vue:86-115, 420-428`. Kept by top-bar action buttons (`ScenarioTopBar.vue:355-369`) until they go.
+- [ ] [choice] Act card click: `TargetLabel` on the act, else toggles an AbilitiesMenu below the card — `Act.vue:283-298, 483-497, 539-546`. Kept by top-bar act buttons (`ScenarioTopBar.vue:436-450`) until they go.
+- [ ] [choice] Act objective ring (`act--objective`, `objective-ring`) when an `Objective` ability is offered — `Act.vue:103-107, 467-473`. Top bar: `advance` badge + `stb-card-pill--advance` (`ScenarioTopBar.vue:110-111, 216, 382`).
+- [ ] [choice] Act "objective blocked" lock badge (CannotTriggerFastAbilities in a player window; tooltip, `data-image-id` of the blocking card) — `Act.vue:113-136, 475-482`. NOT kept.
+- [ ] [choice] Top-bar action badge kinds (advance/target/action/forced/fast/reaction) with icon and HTML ability tooltip — `ScenarioTopBar.vue:89-122, 355-369, 436-450`. Must move to the new banner.
+- [ ] [choice] Top-bar `pick()` routes an ActionAbility through `actionHub.confirmAction` (opens ActionPickerModal anchored on `data-anchor-id`) — `ScenarioTopBar.vue:49-57`, `src/arkham/composables/useActionHub.ts:126-137`. Must move.
+- [ ] [choice] Pill is a button only with exactly one choice (`primaryChoiceIndex`; `role=button`, `tabindex=0`, Enter key) — `ScenarioTopBar.vue:149, 187, 295-306, 375-391`. Must move.
+- [ ] [choice] Drawer auto-opens when an agenda or act has more than one choice (`hasMultiChoiceAgendaOrAct`) — `Scenario.vue:2483-2487, 2535`. NOT kept.
+- [x] [choice] Encounter-discard choice (`TargetLabel` on a `CardIdTarget` in the discard, or an `EnemyTarget` whose card is there) auto-opens the drawer, rings the discard popover (`highlighted`) and forces it open, and closes any CardRow — `Scenario.vue:1869-1879, 2016-2026, 2511-2512, 2949, 2956`. NOT kept (BottomDeckDock slot has no highlight and no auto-open). **Done:** → dock slot rings `bdd-slot--can-interact`; desktop opens the discard card row (Scenario.vue watcher). Not yet seen live with a real question.
+- [x] [choice] Victory-display choice (`TargetLabel` / `CardPile` naming a victory card) shows VictoryDisplay with its popover ringed — `Scenario.vue:2470-2482, 2574, 2594, 2921`, `CardsUnderIndicator.vue:105-106`. NOT kept (BottomDeckDock victory pill has no highlight). **Done:** → victory popover `highlighted` + `autoShowWhenOnlyChoice`.
+- [ ] [choice] Enemies in the victory display zone (`OutOfPlay VictoryDisplayZone`) drawn as full Enemy (choosable) — `VictoryDisplay.vue:40-42, 67-73`. NOT kept.
+- [ ] [choice] Hollowed-card choice opens the hollowed popover — `Scenario.vue:2008-2028, 3265-3274`. NOT kept.
+- [x] [choice] Encounter deck choice (`EncounterDeckTarget`): top-bar `stb-util-btn--actionable` with keyboard (`ScenarioTopBar.vue:230-232, 474-486`); EncounterDeck `can-interact` + chooser portrait (`EncounterDeck.vue:69-81, 356-373`). Kept by BottomDeckDock's EncounterDeck (no keyboard). **Done:** → dock EncounterDeck (still no keyboard).
+- [x] [choice] Spectral deck choice (`ScenarioDeckTarget` when the seat has `UseEncounterDeck SpectralEncounterDeck`) — `EncounterDeck.vue:46-49, 69-75`, mount `Scenario.vue:3015-3022`. NOT kept. **Done:** → dock spectral EncounterDeck.
+- [ ] [choice] Scenario abilities (`ScenarioSource`, Ultimatum/Boon except Boon of the Child) as AbilityButtons on the reference card; also auto-open the drawer — `Scenario.vue:1288-1314, 2545, 3129-3135`. NOT kept here (ActionCommandDock `cardAbility` may cover action abilities only, `ActionCommandDock.vue:265-290`).
+- [ ] [choice] Set-aside keys and spent keys (KeyToken, `key--can-interact`) — `Scenario.vue:3144-3146, 3223-3225`, `Key.vue:58-80`. NOT kept.
+- [ ] [choice] Keys on the act (KeyToken) — `Act.vue:508-515`. NOT kept (top bar shows only a count, `ScenarioTopBar.vue:425-427`).
+- [ ] [choice] Chaos tokens sealed on the scenario reference (SealedChaosTokens, choosable) — `Scenario.vue:1797-1798, 3180-3186`. NOT kept.
+- [ ] [choice] Treacheries next to the scenario reference (`NextToScenarioReference`, Primordial Evils) — `Scenario.vue:1808-1812, 3187-3197`. NOT kept.
+- [ ] [choice] Cards under the scenario reference (CardsUnderIndicator, choosable) — `Scenario.vue:1792-1796, 3243-3252`. NOT kept.
+- [ ] [choice] Treacheries next to the agenda, in placement order (`meta.nextToAgendaOrder`, then unrecorded ones) — `Agenda.vue:226-268, 354-361`. NOT kept.
+- [ ] [choice] Treacheries next to the agenda when no agenda is in play (grouped by card code, stacked) — `Scenario.vue:1803-1806, 3046-3058`. NOT kept.
+- [ ] [choice] Events / stories / enemies next to the agenda (`NextToAgenda`) — `Agenda.vue:230-244, 331-353`. NOT kept.
+- [ ] [choice] Enemies attached to the agenda (`AttachedToAgenda` this agenda) — `Agenda.vue:239-241, 429-435`. NOT kept.
+- [ ] [choice] Treacheries attached to the agenda, grouped by code, slide out when the pointer is on the art (not its buttons), stay out until it leaves the group — `Agenda.vue:270-287, 436-463`. NOT kept (top bar shows a count, `ScenarioTopBar.vue:347-349`).
+- [ ] [choice] Treacheries next to the act (`NextToAct`) — `Act.vue:353-357, 528-537`. NOT kept.
+- [ ] [choice] Treacheries attached to the act (`act.treacheries`) — `Act.vue:558-565`. NOT kept (count only, `ScenarioTopBar.vue:428-430`).
+- [ ] [choice] Enemies next to the act (Hound of Tindalos; their only drawing) — `Act.vue:359-366, 566-573`. NOT kept.
+- [ ] [choice] Assets next to the act (Starfall's story assets; only drawing) — `Act.vue:377-385, 574-581`. NOT kept.
+- [ ] [choice] Stories next to the act: under 3 inline; 3+ collapse to one card + click Dropdown of all; auto-opens on a Forced story ability; choosing closes it — `Act.vue:368-448, 582-641`. NOT kept.
+- [ ] [choice] Cards under the act (deck pile + `act.cardsUnderneath`) as CardsUnderIndicator, choosable — `Act.vue:153-162, 547-554`. NOT kept (count only, `ScenarioTopBar.vue:192-195`).
+- [ ] [choice] Global enemies (`OtherPlacement Global`, not as-self-location) — `Scenario.vue:1578-1605, 3087-3094`. NOT kept.
+- [ ] [choice] Global stories (stable key so a flip animates instead of remounting) — `Scenario.vue:1771-1787, 3096-3103`. NOT kept.
+- [ ] [choice] Global assets (`OtherPlacement Global`) — `Scenario.vue:1789-1791, 3105-3112`. NOT kept.
+
+## Drag and drop
+
+- [x] [debug] Encounter discard is a debug card-move drop target (`CardTarget` → `DebugCardDiscard`; refuses seal drags and in-play drags; `discard--drop-target` / `discard--drop-refused` outline) — `Scenario.vue:1715-1761, 2923-2933`. NOT kept. **Done:** → `useEncounterDiscardDrop` in `encounterPiles.ts`, used by the dock slot and the mobile drawer.
+- [x] [debug] Empty encounter discard still a drop target (`encounter-discard-placeholder`) — `Scenario.vue:2965-2978`. NOT kept. **Done:** → dock slot stays enabled in debug when empty.
+- [ ] [debug] Encounter deck drop: card → shuffle in (`DebugDeckShuffle`), dragged enemy → `ShuffleIntoDeck`; refused outline for wrong backs and chaos-token drags — `EncounterDeck.vue:92-140, 356-363`. Kept by BottomDeckDock's EncounterDeck (regular deck only).
+- [x] [debug] Spectral deck drop (same, `SpectralEncounterDeck`) — `Scenario.vue:3015-3022`. NOT kept. **Done.**
+- [ ] [debug] Scenario reference card takes debug token / seal drops (`cardDropHandlers(scenarioTarget)`; e.g. resources on the reference, Traces to Nowhere seals) — `Scenario.vue:1927-1929, 3117`, `src/arkham/debugCardDrop.ts:30-49`. NOT kept (top-bar reference chip has no handlers).
+- [ ] [debug] Dragging cards out of the encounter-discard popover (popover hides during the drag, returns after) — `Scenario.vue:2947-2959`, `CardsUnderIndicator.vue:148-162`. Partly kept: CardRow from BottomDeckDock drags too (`CardRow.vue:61-72, 84`).
+- [x] [debug] Dragging cards out of the victory display (`draggableCards`, `startCardDrag` → `CardTarget`) — `VictoryDisplay.vue:52-59, 84-87`. Partly kept via CardRow (opened by the victory pill). **Done:** → victory popover `draggableCards`.
+- [ ] [debug] Entities drawn only in the drawer are drag sources (Enemy `draggable` + `startDrag`, Key `dragstart`, Treachery tuck) — `Enemy.vue:545-546`, `Key.vue:80`, `Treachery.vue:189-190`. Kept only if the same components are mounted.
+- [ ] [view] The floating drop hint (`DebugCardDropHint`) is mounted once in Scenario.vue outside the drawer — `Scenario.vue:2667`. Kept.
+
+## Display
+
+- [ ] [view] Agenda doom meter: shows max(agenda doom, total doom) / threshold with fill %, raised/lowered threshold colouring, open meter when no threshold — `ScenarioTopBar.vue:124-139, 327-343`. Must move to the new banner.
+- [ ] [view] Agenda doom pool on the card (hidden on a flipped agenda unless it still has doom), eclipse and ward tokens — `Agenda.vue:300-301, 388-399`. NOT kept.
+- [ ] [view] Agenda extra token badges (any non-doom token) — `ScenarioTopBar.vue:145-147, 344-346`. Must move.
+- [ ] [view] Act clue / resource / breach pools — `Act.vue:311-317, 501-507`; top-bar badges `ScenarioTopBar.vue:188-189, 209, 415-424`. Must move.
+- [ ] [view] Treachery / under / keys / breaches count badges on the pills — `ScenarioTopBar.vue:347-352, 422-433`. Must move or be replaced by the hanging cards.
+- [ ] [view] Agenda/act title (localized via `lookupCardName`), step label, aria-label "Agenda N — name" — `ScenarioTopBar.vue:150-157, 196-203`. Must move.
+- [ ] [view] Thumbnail crop: agenda front crops left, act front crops right, backs full — `ScenarioTopBar.vue:160, 206, 308-317, 393-402`. Must move (smoke-tested).
+- [ ] [view] Modifier pip + `data-modifiers` / `data-stats` (threshold reading) for the magnifier — `Agenda.vue:303-315, 381-384`, `Act.vue:450-458, 495-498`, `ScenarioTopBar.vue:173-175, 219-220, 302-304, 318-322`. Must move.
+- [ ] [view] `data-image-id` + `data-sideways="true"` on pills so CardOverlay magnifies the card sideways — `ScenarioTopBar.vue:301-302, 387-388`, `CardOverlay.vue:233`. Must move.
+- [ ] [view] Flipped agenda back errata (Doom of Arkham Pt II c11691b `data-errata`) — `Agenda.vue:59-73, 380`. NOT kept.
+- [ ] [view] Flip animation on agenda/act image change (`useCardFlip`, `card--flipping`, diagonal) — `Agenda.vue:57, 375`, `Act.vue:61, 488-489`. NOT kept.
+- [ ] [view] Portrait backs detected from the loaded image (act/agenda flipping to an enemy/location) — `Agenda.vue:289-298`, `Act.vue:300-309`. NOT kept.
+- [ ] [view] Deck-advance leave transition (420 ms) when an agenda/act is replaced — `Scenario.vue:3026-3030, 3060`. NOT kept.
+- [ ] [view] Stack indicator pips + popover of completed / current / remaining cards, grouped by stage, completed cards showing their resolved side — `Agenda.vue:120-224, 363-371`, `Act.vue:164-281, 518-526`, `StackIndicator.vue`. NOT kept (top bar has only counts it never renders: `remaining`/`completed` at `ScenarioTopBar.vue:140-141, 190-191`).
+- [ ] [view] Multiple agenda / act decks laid out by `scenario.decksLayout` grid areas `agenda<deckId>` / `act<deckId>` — `Scenario.vue:1551-1558, 3025, 3041, 3071`. Top bar lists every agenda/act but without the layout.
+- [ ] [view] Cards next to the agenda deck / act deck shown as images (`cardsNextToAgendaDeck`, `cardsNextToActDeck`; portrait cards keep their aspect) — `Agenda.vue:325-330, 489-497`, `Act.vue:555-557`. NOT kept.
+- [ ] [view] Cards under the agenda deck: "N cards underneath" button opening CardRow (`show` emit) — `Agenda.vue:117-118, 465-466`, `Scenario.vue:3043`. NOT kept.
+- [ ] [view] Scenario reference card image (difficulty side; Written in Rock 10501/10502 special case) plus `additionalReferences` — `Scenario.vue:1227-1250, 3118-3128`. Top-bar chip shows the reference thumbnail only (`ScenarioTopBar.vue:247-260`).
+- [ ] [view] Reference card `data-spent-keys` / `data-depth` attributes — `Scenario.vue:3121-3122`. NOT kept.
+- [ ] [view] Scenario resource/damage pool on the reference card (`hasPool`) — `Scenario.vue:1881-1884, 3175-3178`. NOT kept.
+- [ ] [view] Encounter discard top card + count + popover of all discards — `Scenario.vue:2923-2959`. Kept by BottomDeckDock slot (top image with mutated suffix, count, opens CardRow; no popover).
+- [ ] [view] Encounter deck size, top card shown face-up while `TopCardOfEncounterDeckIsRevealed` (deck dimmed), and that modifier auto-opens the drawer — `EncounterDeck.vue:51-67, 366`, `Scenario.vue:2499-2510`. Kept by BottomDeckDock's EncounterDeck (auto-open moot).
+- [x] [view] Top-bar encounter deck / discard / victory count buttons (discard disabled at 0, victory only when > 0) — `ScenarioTopBar.vue:225-228, 474-506`. Kept by BottomDeckDock (`BottomDeckDock.vue:104-113, 166-197`). **Done:** → removed from the top bar.
+- [x] [view] Victory display top card (Unfinished Business shown flipped) and full popover — `VictoryDisplay.vue:23-47, 62-91`. Partly kept: the victory pill opens CardRow (no flip fix-up, no enemies). **Done:** → popover shows the flipped cards; enemies in the victory zone are still not drawn as Enemy (see Enemies in the victory display zone).
+- [x] [view] Chaos symbol chips (hover = effect tooltip, click = chaos bag) — `ScenarioTopBar.vue:234-240, 456-472`. Kept by `BottomDeckDock.vue:39-47, 115-136`, but the filters differ: top bar keeps `count > 0 || effectHtml`, the dock `count > 0 || liveEffects.length > 0`. **Done:** → removed from the top bar; the dock's filter (`count > 0 || liveEffects`) is kept: a symbol not in the bag with only reference text no longer shows.
+- [x] [view] Chaos bag opener — top bar via chips (`emit('openChaosBag')`); kept by BottomDeckDock medallion (`BottomDeckDock.vue:138-152`) and the menu entry `viewChaosBag`. **Done.**
+- [ ] [view] "Show / hide cards" collapse toggle (disabled while auto-open) — `ScenarioTopBar.vue:508-519`, state `Scenario.vue:2469`. Goes away with the drawer.
+
+## Playback
+
+- [ ] [playback] Agenda/act pill rings: `stb-card-pill--highlighted` (hovered choice, not while threat), `stb-card-pill--playing-threat` (a played log row naming it), `playback-anchor` (where the 재생 모달 sits) — `ScenarioTopBar.vue:52, 300, 380-386`. Must move to the new banner (harness asserts on them).
+- [ ] [playback] Agenda.vue and Act.vue carry no ring at all; only the top-bar pills do. The new banner is the only agenda/act ring once the pills go.
+- [ ] [playback] Entities drawn in the drawer ring themselves (`enemy--playing-threat`, `treachery--playing-threat`, `playback-anchor` in Enemy/Treachery/Asset) — `Enemy.vue:500, 536, 556`, `Treachery.vue:188`, `Asset.vue:513`. Kept only if those components are mounted in the new home.
+- [ ] [playback] `.playback-anchor` outside the map gets the CSS anchor name only when the map has none — `src/styles/components.css:535-540`. The banner copy must be the one visible copy.
+- [x] [view] Encounter discard is a card-flight pile: `data-card-flight-pile` with every id in the pile + view-transition style, so a dismissed 공개 card flies home to it — `Scenario.vue:1686-1694, 2934-2938`, `src/arkham/views/Game.vue:650-670`. NOT kept (BottomDeckDock slot lacks the attribute; not log playback, a reveal-close animation). **Done:** → `DockDiscardSlot.vue` carries `data-card-flight-pile`; the drawer copy is mobile-only now.
+
+## Harness selectors
+
+- [ ] [harness] `.stb-card-pill--playing-threat`, `.stb-card-pill--highlighted` in RINGS/MARKS and the "doom on agenda rings the agenda" step — `frontend/harness/e2e/scenarios/playback.mjs:39-47, 392-395`. Rename there when the banner replaces the pill.
+- [ ] [harness] `.playback-anchor` (CSS anchor-name lookup) — `frontend/harness/e2e/scenarios/playback.mjs:67`, `map-follows-playback.mjs:10`.
+- [ ] [harness] `.scenario-top-region` text snapshot and the player-area filter — `frontend/harness/e2e/table.mjs:96-98`. Keep the class or update both lines.
+- [ ] [harness] `[class*="can-interact"]` "offered" list (catches `act--can-interact`, `key--can-interact`, `enemy--can-interact`, `can-interact` on decks/tarot; not `agenda--can-progress`) — `frontend/harness/e2e/table.mjs:87`, `run.mjs:169-172`, `checks/dom.mjs:43`. Banner clickables should keep a `--can-interact` class.
+- [ ] [harness] Smoke test mounts ScenarioTopBar with `shelfOpen`/`shelfAutoOpen` props — `frontend/tests/hudComponentsSmoke.test.mjs:475-482`.
+- [ ] [harness] Smoke asserts `stb-action-btn--forced` + "강제 격발" — `frontend/tests/hudComponentsSmoke.test.mjs:1002-1027`.
+- [ ] [harness] Smoke asserts `scenario-top-bar`, agenda/act names, "1 / 3", `stb-doom-icon`, `stb-card-pill__thumb--left/--right`, `stb-action-btn--action`, `action-icon`, "탐사", `data-image-id="01105"/"01108"`, `data-sideways="true"`, `stb-util-btn--actionable`, `stb-card-pill--actionable` — `frontend/tests/hudComponentsSmoke.test.mjs:1029-1077`.
+- [x] [harness] Smoke asserts `stb-symbol-strip` and "×2" in the top bar — `frontend/tests/hudComponentsSmoke.test.mjs:1200-1223`. **Done:** → now asserts `bdd-symbol-strip`.
+- [ ] [harness] Smoke asserts BottomDeckDock: `bottom-deck-dock`, `bdd-chaos-medallion`, `bdd-symbol-strip`, `bdd-victory-pill`, `encounter-deck` + `can-interact`, `bdd-slot--empty` — `frontend/tests/hudComponentsSmoke.test.mjs:1652-1691`. Survives; extend if discard gains a ring/drop.
+- [ ] [harness] `data-anchor-id` on agenda/act pills is the first lookup of `entityElements` (peer focus marks, ActionPickerModal anchor, skill-test cause) — `src/arkham/boardAnchor.ts:9-18`, `ScenarioTopBar.vue:299, 379`. New banner must carry it.
+
+## Scenario-specific
+
+- [ ] [choice] In the Shadows (`meta.locationsInShadows` left/middle/right) locations, `InTheShadows` enemies and investigators (investigator portraits are passed `choices=[]`) — `Scenario.vue:1606-1618, 2822-2869`. NOT kept.
+- [ ] [choice] Tarot cards on mobile (TarotSource ability click, `can-interact`, facing class) — `Scenario.vue:2390-2398, 2870-2880`. Desktop copy kept in map tray `Scenario.vue:3381-3391`.
+- [ ] [choice] Scenario decks (exploration etc.) on mobile — `Scenario.vue:2909-2920`. Desktop copy kept at `Scenario.vue:3392-3401`.
+- [ ] [choice] First enemy in the Void / The Depths (`OutOfPlay VoidZone|TheDepths`) — `Scenario.vue:1593, 1620, 2881-2888`. NOT kept (also in the out-of-play window via menu).
+- [ ] [choice] Pursuit enemies (`OutOfPlay PursuitZone`) — `Scenario.vue:1590-1604, 3078-3085`. NOT kept (also in the out-of-play window).
+- [ ] [choice] Doom of Arkham Pt II Cthulhu Board: three facet slots, active facet `sourceHighlighted`, empty slots — `Scenario.vue:1915-1921, 2889-2908`, `TheDrownedCity/CthulhuBoard.vue:28-55`. NOT kept.
+- [ ] [view] Doom of Arkham Pt II resolving Cthulhu-deck story card beside the board (`source-highlight` while a facet is active) — `Scenario.vue:1896-1913, 2890-2901`. NOT kept.
+- [ ] [view] Doom of Arkham Pt II: Cthulhu deck action stories that stay in play sit next to the agenda (Fifth Eye, Hope Fades) — `Agenda.vue:234-237`. NOT kept.
+- [ ] [choice] Spectral encounter deck + spectral discard (Haunted / Wages of Sin style), "Spectral" label — `Scenario.vue:1763-1769, 2988-3022`, `EncounterDeck.vue:27-31, 83-88, 367`. NOT kept.
+- [ ] [choice] Hollowed cards pile (investigator `Hollow` modifiers) with popover — `Scenario.vue:1667-1670, 3255-3276`. NOT kept.
+- [ ] [choice] Blood on the Line: defeated investigator minis tucked under the agenda — `Agenda.vue:246-249, 408-419`. NOT kept.
+- [ ] [view] Blood on the Altar (c02195): cards under the agenda hidden (disabled button) — `Agenda.vue:46-52, 466`. NOT kept.
+- [ ] [view] Scenario counters on the reference card: depth (CurrentDepth), civilians slain, Strength of the Abyss, targets, scraps, switches, darkness level, Sign of the Gods, Cthulhu's Rage, distortion, Laid to Rest spiritual disturbance (horror on c90054) — `Scenario.vue:1883-1925, 3137-3174`. NOT kept.
+- [ ] [view] Traces to Nowhere (73001): cards under the reference shown as reference cards; codex tokens sealed on the reference — `Scenario.vue:1792-1798`. NOT kept.
+- [ ] [choice] Carcosa "heeded Daniel's warning" Hastur recorder and Dark Matter "Unspeakable Oath" recorder: one click = 1 horror to the seat's investigator via `updateGameRaw` (no question) — `Scenario.vue:1386-1429, 3198-3221`. NOT kept.
+- [ ] [view] Blob That Ate Everything (c85001) reality-acid badges (no food, gibberish, no cross commits, no timekeeping, no discard piles, voice) with tooltip details — `Scenario.vue:1316-1384, 3278-3291`. NOT kept.
+- [ ] [choice] Blob lights switch: anchor span in the badge bar + floating teleported button positioned on it, emits `toggleRealityAcidLight` — `Scenario.vue:263-264, 288-294, 3307-3342`; listeners `1023-1024, 1029, 1136-1137, 1162, 1435-1442`. NOT kept.
+- [ ] [view] Rain switch (c09501, html-in-canvas, extra animations; stored per game) lives only in the badge bar — `Scenario.vue:194-208, 3292-3306`. NOT kept.
+- [ ] [view] Epic Multiplayer (The Blob) shared clue pool on act 1 (contribution − spend from the event store) — `Act.vue:319-345, 503-505`. NOT kept.
+- [ ] [choice] Scarlet keys next to the act — `Act.vue:347-351, 642-648`. NOT kept.
+- [ ] [view] Fate of the Vale (c10651) hides the encounter deck — `Scenario.vue:1267, 2968, 2985`; mirrored at `BottomDeckDock.vue:53-54`. Kept.
+- [x] [view] Unfinished Business cards shown flipped in the victory display — `VictoryDisplay.vue:24-35`. NOT kept (CardRow from the pill shows them unflipped). **Done:** → `victoryDisplayCard` in `victoryDisplay.ts`, used by VictoryDisplay.vue and the dock.
+
+## Other
+
+- [ ] [view] Mobile has no top bar and no BottomDeckDock (`!isMobile` at `Scenario.vue:2803`, `Player.vue:1434-1440`); the drawer is always shown on mobile (`Scenario.vue:2818`). Deleting it removes agenda, act, encounter deck/discard, victory, scenario reference and everything above from mobile.
+- [ ] [view] BottomDeckDock is per Player tab (shows the viewed seat's tab); the drawer was table-wide. Confirm a seat with no investigator (spectator/eliminated) still reaches the encounter deck/discard.
+- [ ] [view] Drawer also auto-opens for `game.inSetup` and `forcedShowOutOfPlay` — `Scenario.vue:2596-2598`.
+- [ ] [view] `scenario-body--notifier-overlays` class on `.scenario-body` reads `showScenarioNotifierBar` (drawer state) — `Scenario.vue:1431-1433, 2647, 3812`. Remove or rewire.
+- [ ] [view] `watchEffect` that drives `encounterDiscardPopoverShown`, `hollowedPopoverShown`, `forcedShowDiscard` and calls `hideCards()` lives outside the template — `Scenario.vue:2010-2034`. Its `hideCards()` also closes a CardRow opened from BottomDeckDock whenever choices change.
+- [ ] [view] `provide('scenarioHudActions')` (openChaosBag / openEncounterDiscard / openVictory) is what BottomDeckDock injects — `Scenario.vue:2488-2497`, `BottomDeckDock.vue:31`. Keep.
+- [ ] [view] ScenarioTopBar props `shelfOpen`, `shelfAutoOpen` and emits `toggleShelf`, `openEncounterDiscard`, `openVictory`, `openChaosBag` — `ScenarioTopBar.vue:33-47`, wired at `Scenario.vue:2804-2815`. Drop together.
+- [ ] [view] Reality-acid focus light skips anything inside `.scenario-cards` — `src/arkham/views/Game.vue:3037`. Update the selector to the new banner region.
+- [ ] [view] Drawer lifted above the board while an agenda treachery is slid out (`.scenario-cards:has(.treachery-group.is-revealed)`) and with badges — `Scenario.vue:3740-3747`; comment in `Agenda.vue:587-590`.
+- [ ] [view] Dead `.scenario-cards` CSS in `Campaign.vue:296` and `StandaloneScenario.vue:144`; `.scenario-balance-placeholder` spacer `Scenario.vue:3345-3349`.
+- [ ] [view] Locale keys used only by removed code (`hud.scenarioBar.showCards`, `hideCards`, `encounterDiscard`, `treacheriesCount`, `underCount`, `keysCount`, `breachesCount`, `advanceReady`). `hud.scenarioBar.victory` and `encounterDiscardPile` stay (BottomDeckDock, `Scenario.vue:2488`).
+
+## Not sure
+
+- Memory variant, temporal distortion, brazier and a Silent Heath victory pick: nothing in the drawer, Agenda.vue, Act.vue or the top bar names them. Brazier is Location-only (`Location.vue:335, 829`); "distortion" is only the generic count above. A Silent Heath victory pick, if one exists, would go through the generic victory-display choice.
+- `anythingBesideAgendaOrAct` counts assets and stories `AttachedToAgenda` and assets `NextToAgenda` (`Scenario.vue:2517-2522`), but Agenda.vue draws neither, so they may already show nowhere.
+- Events `NextToAgenda` and scarlet keys `NextToAct` are drawn but do not auto-open the drawer, so on desktop they were only visible with the shelf open.
+- Whether ActionCommandDock / PhaseAndReactionDock already offer every scenario-source ability (fast, reaction, forced) that the reference card's AbilityButtons show.
+- Whether In the Shadows investigators being passed `choices=[]` is deliberate (not choosable there).
+- Out-of-play window (`Scenario.vue:2650-2666`) also lists void and pursuit enemies. Maybe the drawer copies are redundant.

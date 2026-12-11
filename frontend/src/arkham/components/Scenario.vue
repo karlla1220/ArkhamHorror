@@ -17,6 +17,7 @@ import {
   ref,
   ComputedRef,
   reactive,
+  toRef,
   provide,
   inject,
   type Ref
@@ -53,6 +54,7 @@ import DebugCardDropHint from '@/arkham/components/DebugCardDropHint.vue';
 import DebugTokenPanel from '@/arkham/components/DebugTokenPanel.vue';
 import { cardDropHandlers, scenarioTarget } from '@/arkham/debugCardDrop';
 import { cardDropInFlight } from '@/arkham/debugCardDrop'
+import { isDiscardChoice, SPECTRAL_DECK_KEY, useEncounterDiscardDrop } from '@/arkham/encounterPiles'
 import ChaosBagWindow from '@/arkham/components/ChaosBagWindow.vue';
 import Agenda from '@/arkham/components/Agenda.vue';
 import Investigator from '@/arkham/components/Investigator.vue';
@@ -1712,54 +1714,8 @@ function onDropLocation(event: DragEvent) {
   if (cardId) DebugMove.debugMoveCard(props.game.id, cardId, { tag: 'DebugCardLocation' })
 }
 
-const encounterDiscardDraggedOver = ref(false)
-// null while nothing is in flight, false when the dragged card has the wrong
-// back for an encounter discard.
-const encounterDiscardAccepts = computed(() =>
-  DebugMove.draggedCardAccepted(props.game, cardStore.cards, 'encounterDiscard')
-)
-
-function onDragOverEncounterDiscard(event: DragEvent) {
-  if (!debug.active) return
-  // A chaos token seals onto a card in play; a deck or discard is not a seal
-  // target, so refuse it outright rather than advertising a card move.
-  if (cardDropInFlight()) {
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
-    return
-  }
-  // An asset dragged out of play discards through the engine, which picks the
-  // pile itself (Draw.vue's discard is where that drop lives); this zone only
-  // moves cards, so refuse rather than advertise a drop it would ignore.
-  if (DebugInPlay.draggedInPlay.value) {
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
-    return
-  }
-  encounterDiscardDraggedOver.value = true
-  if (event.dataTransfer) {
-    event.dataTransfer.dropEffect = encounterDiscardAccepts.value === false ? 'none' : 'copy'
-  }
-}
-
-function onDragLeaveEncounterDiscard(event: DragEvent) {
-  const target = event.currentTarget
-  const related = event.relatedTarget
-  if (target instanceof Node && related instanceof Node && target.contains(related)) return
-  encounterDiscardDraggedOver.value = false
-}
-
-function onDropEncounterDiscard(event: DragEvent) {
-  event.preventDefault()
-  encounterDiscardDraggedOver.value = false
-  if (!debug.active || !event.dataTransfer) return
-  const data = event.dataTransfer.getData('text/plain')
-  if (!data) return
-  const json = JSON.parse(data)
-  if (json.tag !== 'CardTarget') return
-  const card = DebugMove.resolveCard(props.game, json.contents)
-  if (!card) return
-  if (!DebugMove.canMoveCardTo(DebugMove.cardDefFor(cardStore.cards, card), 'encounterDiscard')) return
-  DebugMove.debugMoveCard(props.game.id, json.contents, DebugMove.discarded)
-}
+// The encounter discard as a debug drop target; shared with the hand's deck dock (encounterPiles.ts).
+const encounterDiscardDrop = useEncounterDiscardDrop(toRef(props, 'game'))
 const spectralEncounterDeck = computed(() => props.scenario.encounterDecks['SpectralEncounterDeck']?.[0])
 const spectralDiscard = computed(() => props.scenario.encounterDecks['SpectralEncounterDeck']?.[1])
 const spectralDiscards = computed<Card[]>(() => (spectralDiscard.value ?? []).map(c => ({ tag: 'EncounterCard', contents: c })))
@@ -1866,16 +1822,7 @@ const isLocationChoice = (c: Message, location: LocationLike): boolean => {
 const locationCanInteract = (location: LocationLike): boolean =>
   !locationsUnlocked.value && choices.value.some((choice) => isLocationChoice(choice, location))
 
-const isEncounterDiscardChoice = (c: Message) => {
-  if (c.tag !== "TargetLabel") return false
-  if (c.target.tag === "EnemyTarget") {
-    const enemy = props.game.enemies[c.target.contents as string]
-    if (!enemy) return false
-    return discards.value.some(card => cardId(card) === enemy.cardId)
-  }
-  if (c.target.tag !== "CardIdTarget") return false
-  return discards.value.some(card => cardId(card) === c.target.contents)
-}
+const isEncounterDiscardChoice = (c: Message) => isDiscardChoice(props.game, props.scenario.discard, c)
 const encounterDiscardCardsAction = computed(() => choices.value.some(isEncounterDiscardChoice))
 
 const resources = computed(() => props.scenario.tokens[TokenType.Resource])
@@ -2019,8 +1966,14 @@ watchEffect(() => {
   const showDiscard = choices.value.some(isEncounterDiscardChoice)
   const showHollowedCards = choices.value.some(isHollowedChoice)
   if (showDiscard) {
-    encounterDiscardPopoverShown.value = true
-    hideCards()
+    // Desktop: the dock's discard slot rings, and its card row opens with the cards to pick.
+    // Mobile: the drawer's discard popover opens instead.
+    if (isMobile.value) {
+      encounterDiscardPopoverShown.value = true
+      hideCards()
+    } else {
+      openEncounterDiscard()
+    }
     forcedShowDiscard.value = true
     hollowedPopoverShown.value = false
   } else if (showHollowedCards) {
@@ -2467,19 +2420,6 @@ async function addChaosToken(face: any){
 // scenario-specific gimmick, attached treachery, multi-choice agenda/act, or
 // discard/victory interaction is active so zero display info or choices hide.
 const scenarioShelfOpen = ref(false)
-const victoryDisplayHasAction = computed(() => {
-  if (victoryDisplay.value.length === 0) return false
-  const ids = new Set(victoryDisplay.value.map((c) => cardId(c)))
-  return choices.value.some((c) => {
-    if (c.tag === MessageType.TARGET_LABEL && typeof c.target.contents === 'string') {
-      return ids.has(c.target.contents)
-    }
-    if (c.tag === MessageType.CARD_PILE) {
-      return c.pile.some((entry) => ids.has(entry.cardId))
-    }
-    return false
-  })
-})
 const hasMultiChoiceAgendaOrAct = computed(() =>
   [...Object.keys(props.game.agendas ?? {}), ...Object.keys(props.game.acts ?? {})].some(
     (id) => actionHub.choicesForEntity(id).length > 1,
@@ -2487,31 +2427,17 @@ const hasMultiChoiceAgendaOrAct = computed(() =>
 )
 const openEncounterDiscard = () => doShowCards(discards, t('hud.scenarioBar.encounterDiscardPile'), true)
 const openVictoryDisplay = () => doShowCards(victoryDisplay, t('scenario.victoryDisplay'), false)
+const openSpectralDiscard = () => doShowCards(spectralDiscards, t('hud.scenarioBar.spectralDiscardPile'), true)
 
 provide('scenarioHudActions', {
   openChaosBag: () => {
     showChaosBag.value = true
   },
   openEncounterDiscard,
+  openSpectralDiscard,
   openVictory: openVictoryDisplay,
 })
 
-const topEncounterRevealed = computed(() =>
-  Object.values(props.game.investigators ?? {}).some((inv) =>
-    (inv.modifiers ?? []).some(
-      (m) => m.type.tag === 'OtherModifier' && m.type.contents === 'TopCardOfEncounterDeckIsRevealed',
-    ),
-  ),
-)
-const hasEncounterDeckExtras = computed<boolean>(() =>
-  Boolean(
-    Boolean(spectralEncounterDeck.value)
-    || spectralDiscards.value.length > 0
-    || topEncounterRevealed.value
-    || encounterDiscardCardsAction.value
-    || forcedShowDiscard.value
-  ),
-)
 // Enemies, stories and assets placed beside or on the agenda or act are drawn only by Agenda.vue /
 // Act.vue, which live in the shelf: without them here an enemy next to the agenda shows nowhere.
 const BESIDE_AGENDA_ACT = new Set(['NextToAgenda', 'NextToAct', 'AttachedToAgenda'])
@@ -2561,18 +2487,16 @@ const hasScenarioGuideExtras = computed<boolean>(() =>
   ),
 )
 
-const showEncounterDecksInShelf = computed<boolean>(() =>
-  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasEncounterDeckExtras.value),
-)
+// On desktop the encounter piles and the victory display live in the hand's deck dock
+// (BottomDeckDock); the drawer keeps them for mobile, which has no dock yet.
+const showEncounterDecksInShelf = computed<boolean>(() => isMobile.value)
 const showAgendaActInShelf = computed<boolean>(() =>
   Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasAgendaActExtras.value),
 )
 const showScenarioGuideInShelf = computed<boolean>(() =>
   Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || hasScenarioGuideExtras.value),
 )
-const showVictoryInShelf = computed<boolean>(() =>
-  Boolean(isMobile.value || scenarioShelfOpen.value || debug.active || victoryDisplayHasAction.value),
-)
+const showVictoryInShelf = computed<boolean>(() => isMobile.value)
 
 const scenarioShelfAutoOpen = computed<boolean>(() => {
   return Boolean(
@@ -2588,10 +2512,8 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
     || globalStories.value.length > 0
     || globalAssets.value.length > 0
     || hollowed.value.length > 0
-    || hasEncounterDeckExtras.value
     || hasAgendaActExtras.value
     || hasScenarioGuideExtras.value
-    || victoryDisplayHasAction.value
     || showScenarioNotifierBar.value
     || forcedShowOutOfPlay.value
     || debug.active
@@ -2809,9 +2731,6 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
             :shelfAutoOpen="scenarioShelfAutoOpen"
             @choose="choose"
             @toggleShelf="scenarioShelfOpen = !scenarioShelfOpen"
-            @openEncounterDiscard="openEncounterDiscard"
-            @openVictory="openVictoryDisplay"
-            @openChaosBag="showChaosBag = true"
           />
         </FocusSurfaceBoundary>
         <div
@@ -2923,12 +2842,12 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           <div
             v-if="topOfEncounterDiscard"
             class="discard"
-            :class="{ 'discard--drop-target': encounterDiscardDraggedOver && encounterDiscardAccepts === true, 'discard--drop-refused': encounterDiscardDraggedOver && encounterDiscardAccepts === false }"
+            :class="encounterDiscardDrop.dropClasses.value"
             style="grid-area: encounterDiscard"
-            @drop="onDropEncounterDiscard($event)"
-            @dragover.prevent="onDragOverEncounterDiscard($event)"
-            @dragleave="onDragLeaveEncounterDiscard($event)"
-            @dragend="encounterDiscardDraggedOver = false"
+            @drop="encounterDiscardDrop.onDrop($event)"
+            @dragover="encounterDiscardDrop.onDragOver($event)"
+            @dragleave="encounterDiscardDrop.onDragLeave($event)"
+            @dragend="encounterDiscardDrop.draggedOver.value = false"
             @dragenter.prevent
           >
             <div
@@ -2967,13 +2886,13 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
           <div
             v-else-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
             class="encounter-discard-placeholder"
-            :class="{ 'discard--drop-target': encounterDiscardDraggedOver && encounterDiscardAccepts === true, 'discard--drop-refused': encounterDiscardDraggedOver && encounterDiscardAccepts === false }"
+            :class="encounterDiscardDrop.dropClasses.value"
             style="grid-area: encounterDiscard"
             aria-hidden="true"
-            @drop="onDropEncounterDiscard($event)"
-            @dragover.prevent="onDragOverEncounterDiscard($event)"
-            @dragleave="onDragLeaveEncounterDiscard($event)"
-            @dragend="encounterDiscardDraggedOver = false"
+            @drop="encounterDiscardDrop.onDrop($event)"
+            @dragover="encounterDiscardDrop.onDragOver($event)"
+            @dragleave="encounterDiscardDrop.onDragLeave($event)"
+            @dragend="encounterDiscardDrop.draggedOver.value = false"
             @dragenter.prevent
           ></div>
 
@@ -3007,7 +2926,7 @@ const scenarioShelfAutoOpen = computed<boolean>(() => {
                 @choose="choose"
               />
               <template v-if="debug.active">
-                <button @click="debug.send(game.id, {tag: 'ShuffleEncounterDiscardBackInByKey', contents: 'SpectralEncounterDeck'})">{{ $t('scenarioComponent.shuffleBackIn') }}</button>
+                <button @click="debug.send(game.id, {tag: 'ShuffleEncounterDiscardBackInByKey', contents: SPECTRAL_DECK_KEY})">{{ $t('scenarioComponent.shuffleBackIn') }}</button>
               </template>
             </div>
           </div>

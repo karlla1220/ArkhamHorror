@@ -224,6 +224,7 @@
     "advanceReady": "Advance",
     "encounterDiscard": "Discard",
     "encounterDiscardPile": "Encounter Discard",
+    "spectralDiscardPile": "Spectral Encounter Discard",
     "victory": "Victory",
     "showCards": "Scenario Cards",
     "hideCards": "Hide Cards"
@@ -379,6 +380,8 @@
     "chaosBagOpen": "Open Chaos Bag & Symbol Token Reference",
     "discardEmpty": "DISCARD",
     "encounterDiscardEmpty": "DISCARD",
+    "spectralDiscardEmpty": "DISCARD",
+    "spectralPair": "Spectral",
     "handCount": "Hand {count}/{max}"
   },
   "revealModal": {
