@@ -5,10 +5,11 @@
 //   advance and three encounter reveals → round 2 → an undo from Wendy's seat
 // Moves click what a player would click. The engine is read only to wait for it
 // and to check its side; every screen check reads all three windows.
+import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw } from '../steps.mjs'
+
 export const fixture = 'gathering-3p.json'
 
 // Fixed ids so a card made here is the same card on every run.
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const CARDS = {
   ghoulPriest: id(1), lita: id(2), guardDog: id(3),
   ghoulMinion: id(11), swarmOfRats: id(12), graspingHands: id(13),
@@ -34,59 +35,13 @@ export async function setup({ engine, debug }) {
   ]) await engine.raw(m)
 }
 
-const surface = (screen, kind) => screen.surfaces.find((s) => s.kind === kind)
-const tokens = (entity, name) => entity.tokens.find(([k]) => k === name)?.[1] ?? 0
-const enemy = async (c, code) => Object.values((await c.engine.get()).enemies).find((e) => e.cardCode === `c${code}`)
-const thumb = (enemyId) => `.engaged-enemy-thumb[data-engaged-enemy-id="${enemyId}"]`
-
-async function everyWindow(c, what, test, timeout) {
-  return c.until(`${what} in every window`, async () => {
-    const all = await c.readAll()
-    const bad = c.names.filter((n) => !test(all[n], n))
-    return bad.length === 0 || `not in ${bad.join(', ')}: ${JSON.stringify(Object.fromEntries(bad.map((n) => [n, all[n]])))}`
-  }, timeout)
-}
-
-const ringEverywhere = (c) => everyWindow(c, "the attacker's threat ring", (s) => s.attacking === 1)
-
-async function expectEngine(c, label, actual, expected) {
-  if (actual !== expected) throw new Error(`engine: ${label} is ${actual}, expected ${expected}`)
-  return `engine: ${label} ${actual}`
-}
-
-// Assign one point at a time in the damage modal, as the player clicks.
-async function soak(c, seat, picks) {
-  for (const [who, kind] of picks) {
-    await c.answer(seat, `.damage-soak-backdrop .recipient-card--${who} .assign-btn--${kind}`)
-  }
-}
-
-// An encounter draw: the drawer clicks the prompt; every window shows the card.
-// The drawer's copy waits for 계속; the others' copy closes by itself.
-async function encounterDraw(c, drawer, title) {
-  const t0 = Date.now()
-  await c.answer(drawer, '.target-prompt-bar .wide-tile')
-  await c.until(`${drawer}'s reveal of ${title} with 계속`, async () => {
-    const s = await c.read(drawer)
-    return (surface(s, 'cardReveal')?.label.includes(title) && s.revealContinue === 1) || JSON.stringify(s.surfaces)
-  }, 30000)
-  for (const peer of c.names.filter((n) => n !== drawer)) {
-    await c.until(`${peer}'s copy of ${title}, without 계속, closing by itself`, async () => {
-      const seen = (await c.trace(peer, t0)).filter((e) => surface(e.s, 'cardReveal')?.label.includes(title))
-      if (seen.length === 0) return 'not shown yet'
-      if (seen.some((e) => e.s.revealContinue > 0)) return 'the copy has 계속'
-      return !surface(await c.read(peer), 'cardReveal') || 'still open'
-    }, 30000)
-  }
-  // The drawer's copy is still waiting: only the drawer closes it.
-  if (!surface(await c.read(drawer), 'cardReveal')) throw new Error(`${drawer}'s reveal closed without 계속`)
-  await c.page(drawer).click('.crf-backdrop .crf-continue-btn')
-}
-
 export const steps = [
   {
-    name: "Roland's turn: every window names Roland",
-    run: (c) => c.decides('roland'),
+    name: "Roland's turn: every window names Roland; a reload of Roland's window shows the same turn",
+    run: async (c) => {
+      await c.decides('roland')
+      await c.reloadSame('roland')
+    },
   },
   {
     name: 'Roland: Fight → Ghoul Priest → basic attack; the test shows in every window',
@@ -96,13 +51,15 @@ export const steps = [
       await p.click(thumb((await enemy(c, '01116')).id))
       await p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 공격' }).click()
       await everyWindow(c, 'the skill test', (s) => surface(s, 'skillTest'))
+      await c.reloadSame('roland')
     },
   },
   {
-    name: 'Roland: start the test (forced 0: 5 vs 4) → success stamp in every window',
+    name: "Roland: start the test (forced 0: 5 vs 4) → success stamp in every window; Daisy's reload keeps it",
     run: async (c) => {
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
+      await c.reloadSame('daisy')
     },
   },
   {
@@ -136,6 +93,7 @@ export const steps = [
       await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile', { hasText: '구울 사제' }))
       await c.until("damage assignment in Roland's window", async () => !!surface(await c.read('roland'), 'damageAssignment'))
       await ringEverywhere(c)
+      await c.reloadSame('roland')
     },
   },
   {
@@ -202,6 +160,7 @@ export const steps = [
       await c.decides('roland')
       // The upkeep's log rows play first; the agenda spotlight waits for them.
       await everyWindow(c, 'the agenda spotlight', (s) => surface(s, 'agendaAct'), 40000)
+      await c.reloadSame('roland')
     },
   },
   {
@@ -215,9 +174,9 @@ export const steps = [
     },
   },
   {
-    name: 'Roland draws Ghoul Minion: his reveal waits for 계속, the others see a copy that closes itself',
+    name: "Roland draws Ghoul Minion: his reveal waits for 계속, the others see a copy that closes itself; his reload drops the reveal but the log tail names the card",
     shot: 'reveal-roland',
-    run: (c) => encounterDraw(c, 'roland', '구울 하수인'),
+    run: (c) => encounterDraw(c, 'roland', '구울 하수인', { reload: true }),
   },
   {
     name: 'Daisy draws Swarm of Rats: same',

@@ -25,9 +25,16 @@ export const debug = {
     tag: 'DebugMoveCard',
     contents: [cardId, { tag: 'DebugCardDeck', contents: [{ tag: 'EncounterDeck' }, 'DebugDeckTop'] }],
   }),
+  toHand: (cardId, investigatorId) => ({ tag: 'DebugMoveCard', contents: [cardId, { tag: 'DebugCardHand', contents: investigatorId }] }),
   doom: (agendaId, n) => ({
     tag: 'TokenMessage',
     contents: { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, { tag: 'AgendaTarget', contents: agendaId }, 'Doom', n] },
+  }),
+  // Tokens on an investigator (Clue, Damage, Horror, Resource), placed as tokens:
+  // no damage is dealt, so nothing checks for defeat until the next real damage.
+  investigatorTokens: (investigatorId, token, n) => ({
+    tag: 'TokenMessage',
+    contents: { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, { tag: 'InvestigatorTarget', contents: investigatorId }, token, n] },
   }),
   // A queue: each chaos bag draw takes the next face.
   forceTokens: (faces) => ({ tag: 'ChaosBagMessage', contents: { tag: 'DebugSetForcedChaosTokenDraws_', contents: faces } }),

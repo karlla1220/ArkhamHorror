@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
+import { translateTrait } from '@/arkham/cardDetails'
 import { encounterBack } from '@/arkham/cardArt'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -37,7 +39,7 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
 import { emptySlots, type AdditionalActionInfo, type Investigator, type Slot } from '@/arkham/types/Investigator'
 import type { ArkhamKey } from '@/arkham/types/Key'
-import { MessageType, type Message } from '@/arkham/types/Message'
+import type { Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
 import { TokenType, type Token } from '@/arkham/types/Token'
 import useEmitter from '@/composable/useEmitter'
@@ -323,11 +325,7 @@ function findComponentChoice(tokenType: string): number {
   const inv = investigator.value
   if (!inv) return -1
   const found = hub.value.allChoices.find(
-    ({ message: c, targetRef }) =>
-      targetRef?.id === inv.id &&
-      c.tag === MessageType.COMPONENT_LABEL &&
-      c.component.tag === 'InvestigatorComponent' &&
-      c.component.tokenType === tokenType,
+    (c) => c.targetRef?.kind === 'investigator' && c.targetRef.id === inv.id && c.tokenType === tokenType && !c.auxiliary,
   )
   return found?.index ?? -1
 }
@@ -490,6 +488,18 @@ function cardTextOf(code: string): Pick<HudTile, 'traits' | 'text'> {
   return { traits: rec?.traits ?? null, text: rec?.text ? replaceArkhamDbText(rec.text) : null }
 }
 
+/* A customizable asset's text carries the upgrades it has taken (upgrades.ts), so the tile reads
+   as the card now plays rather than as printed. */
+function upgradedTextOf(asset: Asset): string | null {
+  const base = cardTextOf(asset.cardCode).text
+  const code = asset.cardCode.replace(/^c/, '')
+  const defs = cardStore.cards.find((d) => d.cardCode === asset.cardCode)?.customizations
+  const lines = takenUpgradeLines(dbCards.getDbCard(code)?.customization_text, defs, asset.customizations, (c) =>
+    upgradeChoiceText(c, translateTrait, (title) => dbCards.getDbCardByRealName(title)?.name ?? title))
+  if (!lines?.length) return base ?? null
+  return [base, ...lines.map((l) => replaceArkhamDbText(l))].filter(Boolean).join('<br>')
+}
+
 function tile(
   entity: { id: string; cardId?: string; cardCode: string },
   tag: string,
@@ -545,6 +555,7 @@ function assetTile(
   })
   return tile(asset, slot.label, {
     name,
+    text: upgradedTextOf(asset),
     tagIcon: slot.icon,
     tagIconWide: slot.isDoubleIcon,
     title: slot.label ? `${name} (${slot.label})` : name,
@@ -1041,7 +1052,7 @@ watch(
     const under = inv.cardsUnderneath ?? []
     const needsUnder = hub.value.allChoices.some(
       (c) =>
-        c.message.tag === MessageType.TARGET_LABEL &&
+        c.kind === 'target' &&
         c.targetRef?.kind === 'card' &&
         under.some((card) => cardId(card) === c.targetRef?.id),
     )

@@ -875,11 +875,11 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
-    await t.test('SkillTest ApplySkillTestResultsStep', async () => {
+    await t.test('SkillTest apply-results button (asked while the result is decided, ST.6)', async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
           investigator: 'inv-1',
-          step: 'ApplySkillTestResultsStep',
+          step: 'DetermineSuccessOrFailureOfSkillTestStep',
           revealedChaosTokens: [{ id: 'tok-1', face: 'Zero', cancelled: false, ignored: false }],
           result: { tag: 'SucceededBy', contents: [0, 2] },
         }),
@@ -892,7 +892,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
 
       const { teleportHtml } = await mountAndRender(game, PLAYER_1)
-      assert.ok(teleportHtml.includes('st-primary-btn'), 'Continue button should render on ApplySkillTestResultsStep')
+      assert.ok(teleportHtml.includes('st-primary-btn'), 'Continue button should render while the result is decided')
     })
 
     await t.test('DamageSoakModal with EnemyAttackSource hides SkillTestFocusModal and renders clean title', async () => {
@@ -1581,7 +1581,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
     })
 
-    await t.test('SkillTestFocusModal renders localized ST.7 result-order panel with auto-apply guidance', async () => {
+    await t.test('ST.7 result ordering is asked off the test screen, which steps aside while results apply', async () => {
       const orderGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-order-ui',
@@ -1641,26 +1641,10 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       }
 
       const { teleportHtml } = await mountAndRender(orderGame, PLAYER_1)
-      assert.ok(
-        teleportHtml.includes('st-result-order-box'),
-        'SkillTestFocusModal should render dedicated ST.7 result ordering box',
-      )
-      assert.ok(
-        teleportHtml.includes('테스트 결과 적용 순서 선택') && teleportHtml.includes('총 2개 모두 적용'),
-        'Ordering box should clearly state that all effects will apply in chosen order',
-      )
-      assert.ok(
-        teleportHtml.includes('남은 1개 효과는 이어서 자동 적용됩니다'),
-        'Ordering box should explain that the final remaining effect resolves automatically',
-      )
-      assert.ok(
-        teleportHtml.includes('카드 1장 뽑기'),
-        'Committed skill card option should surface its concrete effect subtitle (Draw 1 card)',
-      )
       assert.equal(
-        teleportHtml.includes('st-embedded-question'),
+        teleportHtml.includes('skill-test-focus-wrapper'),
         false,
-        'Raw Question choices must be suppressed while dedicated ST.7 result-order box owns them',
+        'The test screen steps aside once the test applies its results (ST.7)',
       )
 
     })
@@ -1863,7 +1847,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           id: 'st-fight-outer',
           action: 'Fight',
           skills: ['SkillCombat'],
-          step: 'ApplySkillTestResultsStep',
+          // An "after you succeed" reaction (ST.6) taking an action: the test is still open.
+          step: 'DetermineSuccessOrFailureOfSkillTestStep',
           result: { tag: 'SucceededBy', contents: ['NonAutomatic', 1] },
         }),
         question: {

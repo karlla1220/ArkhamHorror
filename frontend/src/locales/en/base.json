@@ -535,6 +535,7 @@
     "showCards": "Show Cards"
   },
   "gameUi": {
+    "upgrades": "Upgrades",
   "loadError": {
     "notSeated": "You don\u2019t have a seat in this game.",
     "failed": "This game could not be loaded. Try refreshing the page.",
