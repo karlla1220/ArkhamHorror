@@ -164,7 +164,7 @@ const normalizeSkill = (skill: string) => {
   user-select: none;
   text-decoration: none;
   text-transform: uppercase;
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   max-height: fit-content;
   > * {
     pointer-events: none;

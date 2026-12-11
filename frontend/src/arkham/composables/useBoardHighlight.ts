@@ -13,9 +13,20 @@ export interface BoardHighlightStore {
   isHovered: (id: string | null | undefined) => boolean
   isFocusedTarget: (id: string | null | undefined) => boolean
   isHighlighted: (...ids: (string | null | undefined)[]) => boolean
-  setPlaying: (ids: Iterable<string>, effect: LogBoardEffect) => void
+  setPlaying: (play: BoardPlay) => void
   clearPlaying: () => void
   isPlayingThreat: (...ids: (string | null | undefined)[]) => boolean
+  isPlayingPrimary: (...ids: (string | null | undefined)[]) => boolean
+  shotOf: (...ids: (string | null | undefined)[]) => number
+}
+
+/** What a played row does on the board: its places, its effect, the place it is about
+ * (logPrimaryId) and, for damage, how much (logDamageAmount). */
+export interface BoardPlay {
+  ids: Iterable<string>
+  effect: LogBoardEffect
+  primary?: string | null
+  amount?: number
 }
 
 export const boardHighlightKey: InjectionKey<BoardHighlightStore> = Symbol('boardHighlight')
@@ -29,6 +40,11 @@ export function createBoardHighlightStore(): BoardHighlightStore {
    * second set, which the places drawing an attacking enemy's ring show stronger. */
   const playingIds = ref<ReadonlySet<string>>(new Set())
   const playingThreatIds = ref<ReadonlySet<string>>(new Set())
+  /* The row's one place the 재생 모달 sits beside (logPrimaryId): the places drawing it add
+   * `playback-anchor`, and components.css gives one copy of it the CSS anchor name. */
+  const playingPrimary = ref<string | null>(null)
+  // A gunshot row's target and the damage it deals, drawn by the enemy card (PlaybackFx).
+  const playingShot = ref<{ id: string; amount: number } | null>(null)
 
   const setHoverIds = (ids: Iterable<string>) => {
     hoveredIds.value = new Set(ids)
@@ -56,14 +72,20 @@ export function createBoardHighlightStore(): BoardHighlightStore {
 
   /* The one place a played row's board effect (LOG_BOARD_EFFECTS) is applied: a new
    * effect is a case here, and the places it lights read it from this store. */
-  const setPlaying = (ids: Iterable<string>, effect: LogBoardEffect) => {
+  const setPlaying = ({ ids, effect, primary = null, amount = 0 }: BoardPlay) => {
     clearPlaying()
+    playingPrimary.value = primary
     switch (effect) {
       case 'ring':
         playingIds.value = new Set(ids)
         return
       case 'threat':
         playingThreatIds.value = new Set(ids)
+        return
+      case 'gunshot':
+        // The one hit is shot; the rest of the row (the attacker) rings.
+        playingIds.value = new Set(ids)
+        if (primary) playingShot.value = { id: primary, amount }
         return
       default: {
         const unhandled: never = effect
@@ -75,6 +97,8 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const clearPlaying = () => {
     if (playingIds.value.size > 0) playingIds.value = new Set()
     if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
+    playingPrimary.value = null
+    playingShot.value = null
   }
 
   /* Any of the ids a place is known by: a card ref in a log row names a card by its
@@ -82,10 +106,18 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const isPlayingThreat = (...ids: (string | null | undefined)[]) =>
     ids.some((id) => Boolean(id && playingThreatIds.value.has(id)))
 
+  const isPlayingPrimary = (...ids: (string | null | undefined)[]) =>
+    playingPrimary.value !== null && ids.includes(playingPrimary.value)
+
+  /** The damage a gunshot row deals to the place known by any of these ids; 0 if none. */
+  const shotOf = (...ids: (string | null | undefined)[]) =>
+    playingShot.value && ids.includes(playingShot.value.id) ? playingShot.value.amount : 0
+
   // Hover (and playback): an action's targets keep the usable look and only the one
   // pointed at is hub-highlighted. What stays lit under the dim asks isFocusedTarget.
   // A threat row's place with no threat ring of its own (the investigator hit) gets the
   // hovered ring too; the places with one show it instead (they check isPlayingThreat).
+  // The enemy shot likewise shows its FX instead (it checks shotOf).
   const isHighlighted = (...ids: (string | null | undefined)[]) =>
     ids.some((id) => isHovered(id) || Boolean(id && (playingIds.value.has(id) || playingThreatIds.value.has(id))))
 
@@ -103,6 +135,8 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     setPlaying,
     clearPlaying,
     isPlayingThreat,
+    isPlayingPrimary,
+    shotOf,
   }
 }
 

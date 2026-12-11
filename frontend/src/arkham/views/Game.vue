@@ -4659,7 +4659,7 @@ header {
   flex-direction: column;
   justify-content: center;
   max-width: 360px;
-  font-family: Arial, sans-serif;
+  font-family: "GyeonggiBatang", Arial, sans-serif;
   text-align: left;
 }
 

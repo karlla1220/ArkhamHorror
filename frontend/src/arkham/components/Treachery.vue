@@ -18,6 +18,7 @@ import { IsMobile } from '@/arkham/isMobile'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import * as Arkham from '@/arkham/types/Treachery';
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight';
 
 export interface Props {
   game: Game
@@ -63,6 +64,11 @@ const debugging = ref(false)
 const cardDrop = cardDropHandlers(props.game.id, () => treacheryTarget(props.treachery.id))
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const isExhausted = computed(() => props.treachery.exhausted)
+/* The board's highlight store, as on an enemy: a drawn card's log row names its cardId,
+ * the treachery in play its own id, so both are checked. */
+const boardHighlight = useBoardHighlight()
+const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(id.value, props.treachery.cardId))
+const isHovered = computed(() => !isPlayingThreat.value && boardHighlight.isHighlighted(id.value, props.treachery.cardId))
 
 function canInteract(c: Message): boolean {
   if (c.tag === "TargetLabel") {
@@ -178,7 +184,8 @@ const wireModifiers = computed(() =>
         :src="image"
         class="card"
         :data-modifiers="wireModifiers"
-        :class="{ 'treachery--can-interact': canHighlight, attached, 'in-hand': isInHand }"
+        :data-id="id"
+        :class="{ 'treachery--can-interact': canHighlight, attached, 'in-hand': isInHand, 'treachery--highlighted': isHovered, 'treachery--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(id, treachery.cardId) }"
         :draggable="tuckable || undefined"
         @dragstart="startDrag"
         @click="handleCardClick"
@@ -252,6 +259,14 @@ const wireModifiers = computed(() =>
   border: var(--ring) solid var(--select);
   box-shadow: var(--select-glow);
   cursor:pointer;
+}
+
+.card.treachery--playing-threat {
+  box-shadow: var(--threat-glow-strong), var(--card-shadow);
+}
+
+.card.treachery--highlighted {
+  box-shadow: var(--hovered-glow), var(--card-shadow);
 }
 
 .treachery {

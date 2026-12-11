@@ -724,7 +724,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           <div
             ref="innerFrame"
             class="card-frame-inner"
-            :class="{ highlighted, 'focus-target': boardHighlight.isFocusedTarget(location.id), blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory, 'card-frame-inner--scene': sceneTile }"
+            :class="{ highlighted, 'focus-target': boardHighlight.isFocusedTarget(location.id), blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory, 'card-frame-inner--scene': sceneTile, 'playback-anchor': boardHighlight.isPlayingPrimary(location.id) }"
             :style="[{ '--ui-rotation': `${uiRotation}deg` }, cardFlightStyle]"
             :data-rotation="uiRotation || undefined"
             :[CARD_FLIGHT_ATTR]="location.cardId"

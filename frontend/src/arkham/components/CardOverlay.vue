@@ -1830,7 +1830,7 @@ watchEffect(() => {
   overflow-y: visible;
   margin-left: 2px;
   border-radius: 12px;
-  font-family: Arial;
+  font-family: "BonMyeongjo", Arial;
   white-space: pre-wrap;
   word-wrap: break-word;
   aspect-ratio: var(--card-aspect);
@@ -2127,7 +2127,7 @@ watchEffect(() => {
   list-style: none;
   margin: 0;
   padding: 0;
-  font-family: Arial, sans-serif;
+  font-family: "BonMyeongjo", Arial, sans-serif;
   font-size: 0.75em;
 }
 

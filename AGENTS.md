@@ -7,7 +7,7 @@ The frontend is an interpreter of backend messages. The Haskell backend implemen
 
 ## Every behaviour is reproducible from backend state
 - What a seat sees must follow from what the backend holds: game state, each seat's question, the log. The same backend state gives the same screen for that seat after a reload, a reconnect, a replay or an undo.
-- Two known exceptions, both workarounds for things the same-screen rule can't express: another seat's hover (shared focus over the Focus channel) and the playback of new log lines (the big centre card, effects on the map). They are transient and not reproduced on reload. Build nothing else on them: no behaviour may depend on a hover having been seen or a playback having been shown.
+- Two known exceptions, both workarounds for things the same-screen rule can't express: another seat's hover (shared focus over the Focus channel) and the playback of new log lines (재생 모달, 재생 단계진행, 재생 장면, effects on the map). They are transient and not reproduced on reload. Build nothing else on them: no behaviour may depend on a hover having been seen or a playback having been shown.
 - Playback explains why the next question was asked, so it may delay when that question shows until it finishes. It never changes what is asked, and what it tells must also be readable from state (the log tail), so a reload shows the same information without the playback. The unit is one log row of a shown kind, played in log order whatever caused it; the row's block only adds a cause when one is known.
 - No time-window guesses about what the engine did. Timers may pace presentation; they never decide meaning.
 - Don't fill in what a message lacks. If the backend doesn't say it, leave it unsaid.
@@ -26,7 +26,7 @@ From backend state (reproducible):
 |---|---|---|
 | 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
-| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). The drawer closes it with 계속; other seats' copy closes itself after a fixed time | `CardRevealFocusModal.vue` |
+| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
@@ -36,7 +36,10 @@ Transient, not reproduced on reload (the two exceptions above):
 
 | Term | Meaning | Code |
 |---|---|---|
-| 재생 (playback) | New log rows played as the big centre card and map effects | `useLogPlayback.ts`, `ActionAnnouncer.vue`, `logNews.ts` |
+| 재생 (playback) | New log rows played back: 재생 모달 / 재생 단계진행 / 재생 장면 and map rings | `useLogPlayback.ts`, `ActionAnnouncer.vue`, `logNews.ts` |
+| 재생 모달 (playback modal) | One played row as a small panel (who, verb, sentence, card art) beside the row's ring | `shown` rows in `LOG_PLAY_KINDS`, `ActionAnnouncer.vue` |
+| 재생 단계진행 (playback phase marker) | A round or turn starting, as a big title | `marker` rows |
+| 재생 장면 (playback scene) | A played row that covers the board (a phase starting, act/agenda advance, a defeat); future full-screen playback goes here | `scene` rows |
 | 시선 (peer focus) | What another seat is hovering now | `useSharedFocus.ts`, `PeerFocusMarks.vue` |
 
 Reserved: 공지 (announcement) is the admin-written notice (`AnnouncementCard.vue`, `AnnouncementFeed.vue`). Don't use 공지/알림/announcement for anything in a game.

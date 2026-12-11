@@ -426,7 +426,7 @@ const startTest = () => {
   border: 1px solid var(--sandbox-line);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.3);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "GyeonggiBatang", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: min(12px, 2.6vw);
   color: rgba(255, 255, 255, 0.85);
   overflow: hidden;

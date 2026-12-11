@@ -97,12 +97,14 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
   height: 100%;
 }
 
-/* Like the card's printed numbers: white with an ink outline, the HUD's heavy serif. */
+/* White with an ink outline, in the app's Teutonic face (the user's pick for location discs). */
 .scene-location__disc b {
   position: relative;
-  font: 800 calc(19.5cqw * 0.52) / 1 'Times New Roman', 'Noto Serif KR', serif;
+  font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
+  /* Teutonic sets its figures high in the line: measured 4.6% of the size above centre */
+  top: 0.046em;
   color: #fbf3e2;
-  -webkit-text-stroke: 0.75cqw var(--gothic-parchment-ink);
+  -webkit-text-stroke: 1.1cqw var(--gothic-parchment-ink);
   paint-order: stroke fill;
 }
 </style>
