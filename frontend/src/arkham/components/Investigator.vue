@@ -766,13 +766,16 @@ i.action {
   box-shadow: var(--select-glow);
 }
 
-/* On the portrait (or card) itself: its box is the art, so the ring sits on what shows. */
-.investigator--highlighted {
+/* On the portrait (or card) itself: its box is the art, so the ring sits on what shows.
+   The portrait selectors outrank a location column's own portrait shadow. */
+.investigator--highlighted,
+.portrait-container .portrait.investigator--highlighted {
   box-shadow: var(--hovered-glow);
 }
 
 /* A threat row playing back on them (재생): damage, horror, an attack. */
-.investigator--playing-threat {
+.investigator--playing-threat,
+.portrait-container .portrait.investigator--playing-threat {
   box-shadow: var(--threat-glow-strong);
 }
 

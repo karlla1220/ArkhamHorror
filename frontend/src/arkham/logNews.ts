@@ -7,9 +7,10 @@ export const logHead = (e: LogEntry) =>
 
 export const logRef = (part: LogPart | undefined): LogRef | null => (part?.tag === 'LogRefPart' ? part.contents : null)
 
-/* The board id of what a part names. A card ref (ToLogRef Card: a card drawn, an enemy
- * spawned) carries its cardId and no entityId; an entity takes its card's id (see
- * boardAnchor.ts), so the cardId is the id the board knows it by. */
+/* The id playback rings for what a part names. A card ref (ToLogRef Card: a card drawn,
+ * an enemy spawned) carries its cardId and no entityId. A card in hand or an asset takes
+ * its card's id (boardAnchor.ts), but a treachery's entity id is its own, so the places
+ * that can show a drawn card also match by their cardId (isHighlighted(id, cardId)). */
 export const logRefId = (part: LogPart | undefined): string | null => {
   const ref = logRef(part)
   return ref?.entityId ?? ref?.cardId ?? null

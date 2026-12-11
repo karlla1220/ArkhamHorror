@@ -12,10 +12,10 @@ export interface BoardHighlightStore {
   clearFocusedTargets: () => void
   isHovered: (id: string | null | undefined) => boolean
   isFocusedTarget: (id: string | null | undefined) => boolean
-  isHighlighted: (id: string | null | undefined) => boolean
+  isHighlighted: (...ids: (string | null | undefined)[]) => boolean
   setPlaying: (ids: Iterable<string>, effect: LogBoardEffect) => void
   clearPlaying: () => void
-  isPlayingThreat: (id: string | null | undefined) => boolean
+  isPlayingThreat: (...ids: (string | null | undefined)[]) => boolean
 }
 
 export const boardHighlightKey: InjectionKey<BoardHighlightStore> = Symbol('boardHighlight')
@@ -77,15 +77,17 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
   }
 
-  const isPlayingThreat = (id: string | null | undefined) =>
-    Boolean(id && playingThreatIds.value.has(id))
+  /* Any of the ids a place is known by: a card ref in a log row names a card by its
+   * cardId, and a treachery's or enemy's entity id need not be it (logRefId). */
+  const isPlayingThreat = (...ids: (string | null | undefined)[]) =>
+    ids.some((id) => Boolean(id && playingThreatIds.value.has(id)))
 
   // Hover (and playback): an action's targets keep the usable look and only the one
   // pointed at is hub-highlighted. What stays lit under the dim asks isFocusedTarget.
   // A threat row's place with no threat ring of its own (the investigator hit) gets the
   // hovered ring too; the places with one show it instead (they check isPlayingThreat).
-  const isHighlighted = (id: string | null | undefined) =>
-    isHovered(id) || Boolean(id && (playingIds.value.has(id) || playingThreatIds.value.has(id)))
+  const isHighlighted = (...ids: (string | null | undefined)[]) =>
+    ids.some((id) => isHovered(id) || Boolean(id && (playingIds.value.has(id) || playingThreatIds.value.has(id))))
 
   return {
     hoveredIds: readonly(hoveredIds) as Readonly<Ref<ReadonlySet<string>>>,

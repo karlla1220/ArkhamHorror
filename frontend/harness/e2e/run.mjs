@@ -171,9 +171,10 @@ async function runScenario(name) {
       table.seats[seat].page.evaluate(() =>
         [...document.querySelectorAll('[class*="can-interact"]')].map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} ${[...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name}=${a.value}`).join(' ')} "${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}"`),
       ),
-    async shot(label) {
+    // Every window, or only the ones named (a moment too brief to shoot them all).
+    async shot(label, only = names) {
       const paths = []
-      for (const n of names) {
+      for (const n of only) {
         const path = resolve(outDir, `${String(results.length + 1).padStart(2, '0')}-${label}-${n}.png`)
         await table.seats[n].page.screenshot({ path })
         paths.push(path)

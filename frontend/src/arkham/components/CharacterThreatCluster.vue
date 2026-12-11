@@ -103,9 +103,9 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--exhausted': enemy.exhausted,
         'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
         'engaged-enemy-thumb--engageable': canEngage(enemy),
-        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id) && !highlight.isPlayingThreat(enemy.id),
+        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId),
         'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
-        'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id),
+        'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
         'focus-target': highlight.isFocusedTarget(enemy.id),
       }"
       :data-engaged-enemy-id="enemy.id"
