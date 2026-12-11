@@ -35,7 +35,6 @@ import { locationTarget, cardDropHandlers, draggedOff, removeDragAttrs } from '@
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import PoolItem from '@/arkham/components/PoolItem.vue'
 import SceneLocationTile from '@/arkham/components/SceneLocationTile.vue'
-import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import * as Arkham from '@/arkham/types/Location'
 import { TokenType } from '@/arkham/types/Token'
@@ -91,10 +90,8 @@ const image = computed(() => {
 })
 const { displayedImage, flipping } = useCardFlip(image)
 
-// A location shows as its scene tile (SceneLocationTile) while the tile's local assets load;
-// enemy-locations and story-backed locations keep the card.
-const sceneMissing = ref(false)
-const sceneName = computed(() => lookupCardName(dbCards, props.location.cardCode, props.location.label))
+// A location shows as the top of its card with live discs (SceneLocationTile);
+// enemy-locations and story-backed locations keep the whole card.
 const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
 
 const id = computed(() => props.location.id)
@@ -516,12 +513,10 @@ const removeAttrs = (token: string, count: number) =>
 const inFlight = (token: string, count: number) =>
   draggedOff(locationTarget(props.location.id), token, count)
 const sceneTile = computed(
-  () => !props.location.enemyLocation && !locationStory.value && !sceneMissing.value && !flipping.value,
+  () => !props.location.enemyLocation && !locationStory.value && !flipping.value,
 )
 // Only a revealed tile carries the clue disc; clues on an unrevealed one stay in the pool.
 const sceneClueDisc = computed(() => sceneTile.value && props.location.revealed)
-// the two sides use different strips: a side whose strip was missing must not keep the other side off
-watch(() => props.location.revealed, () => { sceneMissing.value = false })
 const displayedClues = computed(() => {
   const count = clues.value ?? 0
   return Math.max(0, count - inFlight('Clue', count))
@@ -750,7 +745,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 :data-id="id"
                 :image="displayedImage"
                 :unrevealed="!location.revealed"
-                :name="sceneName"
                 :shroud="location.modifiedShroud"
                 :clues="displayedClues"
                 :seed="sceneSeed"
@@ -758,7 +752,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 :class="{ 'location--can-interact': canInteract && !hasObjective && !blocked, 'location--can-interact-cursor': canInteract, 'source-highlight': sourceHighlighted }"
                 :data-modifiers="wireModifiers"
                 :data-stats="wireStats"
-                @missing="sceneMissing = true"
               />
               <img
                 v-else
@@ -1313,13 +1306,13 @@ img.card.source-highlight {
       border-radius: 3px;
       border-width: 1px;
     }
-    /* The scene tile: as tall as the card it replaces ((card width + 4px) / card aspect), as wide as its
-       art needs (height = 0.7269 x width); its discs hang past the frame, so nothing clips here. */
+    /* The scene tile: as tall as the card it replaces ((card width + 4px) / card aspect), as wide as the
+       card's top (height = 0.725 x width); its discs hang past the frame, so nothing clips here. */
     &.card-frame-inner--scene {
       overflow: visible;
     }
     &:deep(.scene-location) {
-      width: calc((var(--card-width) + 4px) / var(--card-aspect) / 0.7269);
+      width: calc((var(--card-width) + 4px) / var(--card-aspect) / 0.725);
       box-sizing: border-box;
       border-radius: 3px;
     }
