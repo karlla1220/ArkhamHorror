@@ -106,7 +106,7 @@ const areaText = (id: string, field: 'name' | 'scenarioName' | 'ref', fallback: 
   letter-spacing: 0.12em;
   font-weight: 600;
   font-size: 0.9em;
-  font-family: serif;
+  font-family: "GyeonggiBatang", serif;
   opacity: 0.95;
 }
 
@@ -115,7 +115,7 @@ const areaText = (id: string, field: 'name' | 'scenarioName' | 'ref', fallback: 
   letter-spacing: 0.12em;
   font-weight: 600;
   font-size: 0.85em;
-  font-family: serif;
+  font-family: "GyeonggiBatang", serif;
   opacity: 0.75;
 }
 
@@ -149,12 +149,12 @@ const areaText = (id: string, field: 'name' | 'scenarioName' | 'ref', fallback: 
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 600;
-  font-family: serif;
+  font-family: "GyeonggiBatang", serif;
   font-size: 0.95em;
 }
 
 .ref {
-  font-family: serif;
+  font-family: "GyeonggiBatang", serif;
   letter-spacing: 0.08em;
   font-style: italic;
   opacity: 0.9;
@@ -162,7 +162,7 @@ const areaText = (id: string, field: 'name' | 'scenarioName' | 'ref', fallback: 
 }
 
 .subtitle {
-  font-family: serif;
+  font-family: "GyeonggiBatang", serif;
   font-style: italic;
   letter-spacing: 0.06em;
   opacity: 0.95;

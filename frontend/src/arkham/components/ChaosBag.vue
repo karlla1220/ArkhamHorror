@@ -376,7 +376,7 @@ const choose = (idx: number) => emit('choose', idx)
   gap: 8px;
   padding: 5px 10px;
   color: rgba(255, 255, 255, 0.7);
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 11px;
   line-height: 16px;
   cursor: pointer;
@@ -426,7 +426,7 @@ const choose = (idx: number) => emit('choose', idx)
   gap: 10px;
   padding: 12px;
   max-width: min(320px, 85vw);
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 12px;
 }
 
