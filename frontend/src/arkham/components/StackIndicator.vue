@@ -2,91 +2,25 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
-import { type Card, cardImage, toCardContents, asCardCode } from '@/arkham/types/Card'
-import { resolvedSideArt } from '@/arkham/cardImages'
-import { cardImg, imgsrc } from '@/arkham/helpers'
 import StackPopoverCard from '@/arkham/components/StackPopoverCard.vue'
-
-type PipState = 'completed' | 'current' | 'remaining'
-
-export type StackIndicatorGroup = {
-  label: string
-  state: PipState
-  images: {
-    src: string
-    // The side this card was resolved on. Completed cards default to it, because
-    // side A is the face you already looked at for a whole phase and side B is
-    // the one that flashed past on advance.
-    back?: string
-    current?: boolean
-    passed?: boolean
-  }[]
-}
+import type { StackIndicatorGroup } from '@/arkham/agendaActStack'
 
 const { t } = useI18n()
+// The groups come from deckStack (agendaActStack.ts): completed, current and remaining, by stage.
 const props = defineProps<{
   label: string
-  current: number
-  total: number
-  completedCards: Card[]
-  currentImage: string
-  remainingCards: Card[]
+  groups: StackIndicatorGroup[]
   placement?: 'top' | 'bottom' | 'left' | 'right'
-  groups?: StackIndicatorGroup[]
 }>()
 
-const backImageFor = (card: Card): string => {
-  const contents = toCardContents(card)
-  const art = contents.art || asCardCode(card).replace(/^c/, '')
-  return cardImg(resolvedSideArt(art))
-}
-
-const pips = computed<PipState[]>(() => {
-  if (props.groups) return props.groups.map((group) => group.state)
-
-  return Array.from({ length: props.total }, (_, i) => {
-    const position = i + 1
-    if (position < props.current) return 'completed'
-    if (position === props.current) return 'current'
-    return 'remaining'
-  })
-})
-
-const popoverGroups = computed<StackIndicatorGroup[]>(() => {
-  if (props.groups) return props.groups
-
-  return [
-    ...props.completedCards.map((card, i) => ({
-      label: `${props.label} ${i + 1}`,
-      state: 'completed' as const,
-      images: [{ src: imgsrc(cardImage(card)), back: backImageFor(card), passed: true }],
-    })),
-    {
-      label: `${props.label} ${props.current}`,
-      state: 'current' as const,
-      images: [{ src: props.currentImage, current: true }],
-    },
-    ...props.remainingCards.map((card, i) => ({
-      label: `${props.label} ${props.current + i + 1}`,
-      state: 'remaining' as const,
-      images: [{ src: imgsrc(cardImage(card)) }],
-    })),
-  ]
-})
-
-const hasCardGroups = computed(() =>
-  popoverGroups.value.some((group) => group.images.length > 1)
-)
-
-const expandable = computed(() =>
-  props.completedCards.length > 0 || props.remainingCards.length > 0 || hasCardGroups.value
-)
+const pips = computed(() => props.groups.map((group) => group.state))
+const popoverGroups = computed(() => props.groups)
+const hasCardGroups = computed(() => popoverGroups.value.some((group) => group.images.length > 1))
+// Anything to see beyond the current card: another stage, or several cards in one.
+const expandable = computed(() => popoverGroups.value.length > 1 || hasCardGroups.value)
 const placement = computed(() => props.placement ?? 'bottom')
 
-const currentPosition = computed(() => {
-  const index = pips.value.findIndex((state) => state === 'current')
-  return index === -1 ? props.current : index + 1
-})
+const currentPosition = computed(() => pips.value.findIndex((state) => state === 'current') + 1)
 
 const tooltip = computed(() => {
   const base = `${props.label} ${currentPosition.value} / ${pips.value.length}`
@@ -102,18 +36,21 @@ const tooltip = computed(() => {
     :triggers="['click']"
     theme="stack-indicator-popover"
   >
-    <div
-      class="stack-indicator"
-      :class="{ 'is-expandable': expandable }"
-      v-tooltip="tooltip"
-    >
-      <span
-        v-for="(state, i) in pips"
-        :key="i"
-        class="pip"
-        :class="`pip--${state}`"
-      />
-    </div>
+    <!-- A caller may draw its own trigger (the top bar's banner track); the popover is the same. -->
+    <slot name="trigger" :expandable="expandable" :tooltip="tooltip">
+      <div
+        class="stack-indicator"
+        :class="{ 'is-expandable': expandable }"
+        v-tooltip="tooltip"
+      >
+        <span
+          v-for="(state, i) in pips"
+          :key="i"
+          class="pip"
+          :class="`pip--${state}`"
+        />
+      </div>
+    </slot>
     <template #popper>
       <div class="stack-popover" :class="{ 'stack-popover--grouped': hasCardGroups }">
         <div

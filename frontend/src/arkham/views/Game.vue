@@ -3041,7 +3041,9 @@ function updateFocusLight() {
   const highlighted = [...document.querySelectorAll<HTMLElement>(
     '.source-highlight, .enemy--highlighted, .ability-target, .card-frame-inner.highlighted, .cards-under-indicator--highlighted',
   )].find((el) => {
-    if (el.closest('.scenario-cards')) return false
+    // The light follows the board, not the scenario cards around it (the mobile drawer, or on
+    // desktop the top bar's off-map area and reference panel, which took the drawer's place).
+    if (el.closest('.scenario-cards, .scenario-top-bar')) return false
     const rect = el.getBoundingClientRect()
     return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.right >= 0
       && rect.top <= window.innerHeight && rect.left <= window.innerWidth

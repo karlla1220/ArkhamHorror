@@ -41,6 +41,15 @@ export function scenarioHasDebugOptions(scenario: Scenario): boolean {
     || scenarioTokenBagsFor(scenario).length > 0
 }
 
+/* Debug doom off (negative) or onto an agenda; the banner and Agenda.vue send the same message. */
+export function agendaDoomMessage(agendaId: string, amount: number) {
+  const target = { tag: 'AgendaTarget', contents: agendaId }
+  const contents = amount < 0
+    ? { tag: 'RemoveTokens_', contents: [{ tag: 'GameSource' }, target, 'Doom', -amount] }
+    : { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, target, 'Doom', amount] }
+  return { tag: 'TokenMessage', contents }
+}
+
 const debug = reactive({
   active: false,
   toggle: () => {
