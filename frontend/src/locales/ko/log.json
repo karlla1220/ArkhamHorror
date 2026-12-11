@@ -217,5 +217,12 @@
   "usesAbility": "{investigator}: {source} 사용",
   "listSeparator": ", ",
   "scenarioBegins": "{scenario}",
-  "rune": "[{rune} 룬]"
+  "rune": "[{rune} 룬]",
+  "cannotGainResources": "{investigator}: 자원을 {count}개 획득할 수 없음",
+  "cannotGainResourcesBecause": "{investigator}: 자원을 {count}개 획득할 수 없음 ({blocker})",
+  "cannotShuffleCardsIntoEmptyDeck": "{investigator}: 덱이 비어 있어 {cards}을(를) 덱에 섞을 수 없음",
+  "cannotShuffleCardsIntoDeck": "{investigator}: {cards}을(를) 덱에 섞을 수 없음",
+  "cannotShuffleCardsIntoEncounterDeck": "{cards}을(를) 조우 덱에 섞을 수 없음",
+  "undoAcrossScenarioConfirm": "이 기록은 이전 시나리오의 것입니다. 여기로 되돌리면 지금 플레이 중인 시나리오에서 빠져나와 캠페인 전체가 “{entry}” 직전으로 돌아갑니다. 그 뒤의 모든 진행은, 끝낸 시나리오까지 포함해 영영 사라집니다. 정말 되돌릴까요?",
+  "undoAcrossScenarioConfirmPlain": "이 기록은 이전 시나리오의 것입니다. 여기로 되돌리면 지금 플레이 중인 시나리오에서 빠져나와 캠페인 전체가 그 시점으로 돌아갑니다. 그 뒤의 모든 진행은, 끝낸 시나리오까지 포함해 영영 사라집니다. 정말 되돌릴까요?"
 }
