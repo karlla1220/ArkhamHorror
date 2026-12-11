@@ -222,16 +222,29 @@
   "scenarioBar": {
     "ariaLabel": "Scenario Status Bar",
     "referenceCard": "Scenario Reference",
+    "agendaShort": "Agenda",
+    "actShort": "Act",
+    "relAttached": "On",
+    "relNext": "Next to",
+    "relUnder": "Under",
+    "moreHangers": "+{count} more",
     "breachesCount": "Breaches {count}",
     "keysCount": "Keys {count}",
-    "treacheriesCount": "Attached {count}",
     "underCount": "Under {count}",
     "advanceReady": "Advance",
-    "encounterDiscard": "Discard",
     "encounterDiscardPile": "Encounter Discard",
+    "spectralDiscardPile": "Spectral Encounter Discard",
     "victory": "Victory",
-    "showCards": "Scenario Cards",
-    "hideCards": "Hide Cards"
+    "closeReference": "Close the reference",
+    "offmap": {
+      "pursuit": "Pursuit",
+      "global": "Global",
+      "void": "Void",
+      "shadows": "In the Shadows",
+      "hollowed": "Hollowed",
+      "nextToAgenda": "Next to agenda",
+      "victory": "Victory display"
+    }
   },
   "windows": {
     "EnterPlay": "Enter Play",
@@ -384,6 +397,8 @@
     "chaosBagOpen": "Open Chaos Bag & Symbol Token Reference",
     "discardEmpty": "DISCARD",
     "encounterDiscardEmpty": "DISCARD",
+    "spectralDiscardEmpty": "DISCARD",
+    "spectralPair": "Spectral",
     "handCount": "Hand {count}/{max}"
   },
   "revealModal": {

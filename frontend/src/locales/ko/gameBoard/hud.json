@@ -222,16 +222,29 @@
   "scenarioBar": {
     "ariaLabel": "시나리오 상태 바",
     "referenceCard": "시나리오 참조 카드",
+    "agendaShort": "사건",
+    "actShort": "목적",
+    "relAttached": "부착",
+    "relNext": "옆",
+    "relUnder": "아래",
+    "moreHangers": "+{count}개 더",
     "breachesCount": "균열 {count}",
     "keysCount": "열쇠 {count}",
-    "treacheriesCount": "부착 {count}",
     "underCount": "아래 {count}",
     "advanceReady": "진행 가능",
-    "encounterDiscard": "조우 버림",
     "encounterDiscardPile": "버린 조우 카드 더미",
+    "spectralDiscardPile": "버린 혼령 조우 카드 더미",
     "victory": "승점",
-    "showCards": "시나리오 카드",
-    "hideCards": "카드 접기"
+    "closeReference": "참조 카드 닫기",
+    "offmap": {
+      "pursuit": "추격",
+      "global": "전역",
+      "void": "공허",
+      "shadows": "그림자 속",
+      "hollowed": "텅 빈 자",
+      "nextToAgenda": "사건 옆",
+      "victory": "승리 점수"
+    }
   },
   "windows": {
     "EnterPlay": "플레이 진입 시",
@@ -384,6 +397,8 @@
     "chaosBagOpen": "혼돈 주머니 · 시나리오 토큰 효과 보기",
     "discardEmpty": "버림",
     "encounterDiscardEmpty": "조우 버림",
+    "spectralDiscardEmpty": "혼령 버림",
+    "spectralPair": "혼령",
     "handCount": "손 {count}/{max}"
   },
   "revealModal": {

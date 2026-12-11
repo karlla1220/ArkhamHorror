@@ -1,14 +1,24 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
+import BannerHangers from '@/arkham/components/BannerHangers.vue'
+import Enemy from '@/arkham/components/Enemy.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import StackIndicator from '@/arkham/components/StackIndicator.vue'
+import { deckStack } from '@/arkham/agendaActStack'
+import { actObjectiveBlock } from '@/arkham/actObjectiveBlock'
+import { agendaBackErrataKey } from '@/arkham/agendaBackErrata'
+import { LockClosedIcon } from '@heroicons/vue/20/solid'
+import { useCardStore } from '@/stores/cards'
+import { actHangers, agendaHangers } from '@/arkham/agendaActHangers'
+import { agendaDoomMessage, useDebug } from '@/arkham/debug'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
-import { actIsBack, agendaIsBack, buildScenarioSymbolTokenReference, stepLabel, type TriggerKind } from '@/arkham/interpreter'
+import { actIsBack, agendaIsBack, stepLabel, type TriggerKind } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
   agendaThresholdReading,
@@ -21,6 +31,8 @@ import type { Game } from '@/arkham/types/Game'
 import { usesHardExpertReference, type Scenario } from '@/arkham/types/Scenario'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useEventStore } from '@/arkham/stores/event'
+import { actContribution, actSpend } from '@/arkham/types/EpicEvent'
 
 interface CardActionBadge {
   index: number
@@ -34,22 +46,66 @@ const props = defineProps<{
   game: Game
   scenario: Scenario
   playerId: string
-  shelfOpen: boolean
-  shelfAutoOpen: boolean
+  /** Something in the scenario reference panel (a scenario ability, a key, a sealed token, a card
+   *  under or next to the reference) is offered: the chip rings. */
+  referenceHasChoice?: boolean
+  /** Every choice left is in the panel: it opens by itself. */
+  referenceAutoOpen?: boolean
+  /** Debug drop handlers of the reference card (tokens dropped on the chip land on the reference). */
+  referenceDrop?: Record<string, (event: DragEvent) => void>
 }>()
 
 const emit = defineEmits<{
   choose: [index: number]
-  toggleShelf: []
-  openEncounterDiscard: []
-  openVictory: []
-  openChaosBag: []
+  /** The panel and the off-map area are Teleport targets Scenario.vue fills; it re-targets on each mount. */
+  slotsReady: []
+  /** The bar is going away (layout change, or its error boundary took it down). */
+  slotsGone: []
 }>()
+
+/* The scenario reference panel (the old drawer's reference card with its counters, abilities, keys,
+ * sealed tokens, debug select and Debug button) opens from the scenario chip. Scenario.vue teleports
+ * that block in here, so its contents keep living where their state is. */
+const referenceOpen = ref(false)
+// Opened by itself for a question, so it closes by itself once that question is answered.
+let referenceAutoOpened = false
+watch(
+  () => props.referenceAutoOpen,
+  (auto) => {
+    if (auto) {
+      referenceAutoOpened = !referenceOpen.value
+      referenceOpen.value = true
+    } else if (referenceAutoOpened) {
+      referenceAutoOpened = false
+      referenceOpen.value = false
+    }
+  },
+  { immediate: true },
+)
+function toggleReference() {
+  referenceAutoOpened = false
+  referenceOpen.value = !referenceOpen.value
+}
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && referenceOpen.value) referenceOpen.value = false
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  emit('slotsReady')
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  emit('slotsGone')
+})
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
 const actionHub = useActionHub(() => props.game, () => props.playerId)
 // A log row playing back (재생) that names this agenda or act rings it, as a hovered choice would.
 const highlight = useBoardHighlight()
+const debug = useDebug()
+function sendAgendaDoom(agendaId: string, amount: number) {
+  debug.send(props.game.id, agendaDoomMessage(agendaId, amount))
+}
 function pick(index: number) {
   if (index === -1) return
   if (actionHub.confirmAction(index)) return
@@ -58,6 +114,7 @@ function pick(index: number) {
 
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
+const cardStore = useCardStore()
 
 const scenarioTitle = computed(() =>
   localizedScenarioName(props.scenario.id, props.scenario.name.title, t, te),
@@ -122,26 +179,26 @@ function extractCardActions(entityId: string, hasAdvanceCost: boolean): CardActi
 }
 
 const agendaEntries = computed(() =>
-  Object.values(props.game.agendas ?? {}).map((agenda) => {
+  Object.values(props.game.agendas ?? {}).map((agenda, idx) => {
     const wire = toWireModifiers(presentableModifiers(agenda.modifiers), props.game)
     const threshold = agenda.modifiedDoomThreshold ?? agenda.printedDoomThreshold
     const currentDoom = agenda.doom ?? agenda.tokens?.[TokenType.Doom] ?? 0
     const effectiveDoom = Math.max(currentDoom, props.game.totalDoom ?? 0)
-    const pct =
-      threshold && threshold > 0
-        ? Math.max(0, Math.min(100, (effectiveDoom / threshold) * 100))
-        : 0
     const thresholdDrift =
       agenda.modifiedDoomThreshold !== null &&
       agenda.printedDoomThreshold !== null
         ? agenda.modifiedDoomThreshold - agenda.printedDoomThreshold
         : 0
     const thresholdReading = agendaThresholdReading(agenda)
-    const remaining = (props.scenario.agendaStack?.[agenda.deckId] ?? []).length
-    const completed = (props.scenario.completedAgendaStack?.[agenda.deckId] ?? []).length
-    const underCount =
-      (props.scenario.cardsUnderAgendaDeck?.length ?? 0) +
-      (props.scenario.cardsNextToAgendaDeck?.length ?? 0)
+    const stack = deckStack(
+      'Agenda',
+      { id: agenda.id, step: agenda.sequence.step, image: cardImage(agendaCode(agenda)) },
+      props.scenario.completedAgendaStack?.[agenda.deckId] ?? [],
+      props.scenario.agendaStack?.[agenda.deckId] ?? [],
+      cardStore.cards,
+    )
+    const remaining = stack.remaining.length
+    const completed = stack.completed.length
     const extraTokens = Object.entries(agenda.tokens ?? {})
       .filter(([k, v]) => k !== TokenType.Doom && typeof v === 'number' && v > 0)
       .map(([k, v]) => ({ key: k, count: v as number }))
@@ -150,9 +207,17 @@ const agendaEntries = computed(() =>
     const name = lookupCardName(dbCards, agenda.id, agenda.id)
     const step = stepLabel(agenda)
 
+    // 잠식: how far the doom in play has come towards this agenda's threshold (0 with no threshold).
+    const rot = threshold && threshold > 0 ? Math.min(1, effectiveDoom / threshold) : 0
+    const doomNear = threshold !== null && threshold > 0 && effectiveDoom >= threshold - 1
+
     return {
       agenda,
       name,
+      rot,
+      doomNear,
+      hangers: agendaHangers(props.game, agenda, idx === 0, debug.active),
+      doomText: threshold !== null ? `${effectiveDoom} / ${threshold}` : `${effectiveDoom}`,
       stepLabel: step,
       ariaLabel: `${t('gameUi.agenda')} ${step} — ${name}`,
       artId: agendaCode(agenda),
@@ -161,15 +226,14 @@ const agendaEntries = computed(() =>
       currentDoom,
       effectiveDoom,
       threshold,
-      pct,
       thresholdDrift,
       actions,
       primaryChoiceIndex,
-      treacheryCount: agenda.treacheries?.length ?? 0,
-      underCount,
       remaining,
       completed,
+      stack,
       extraTokens,
+      errataKey: agendaBackErrataKey(agenda),
       modifierRows: wireModifierRows(wire),
       wireModifiers: wire.length ? JSON.stringify(wire) : undefined,
       wireStats: thresholdReading ? JSON.stringify([thresholdReading]) : undefined,
@@ -177,9 +241,21 @@ const agendaEntries = computed(() =>
   }),
 )
 
+/* Epic Multiplayer (The Blob): act 1 holds no clue tokens of its own; the groups' contributions
+ * minus what this group spent sit on it, read from the event store as Act.vue did. Only this
+ * group's pool is shown. */
+const eventStore = useEventStore()
+function epicSharedClues(stage: number | undefined): number {
+  const ev = eventStore.event
+  if (!ev || stage !== 1) return 0
+  const group = ev.groups.find((g) => g.gameId === props.game.id)
+  if (!group) return 0
+  return Math.max(0, actContribution(eventStore.sharedState, stage, group.ordinal) - actSpend(eventStore.sharedState, stage, group.ordinal))
+}
+
 // Acts
 const actEntries = computed(() =>
-  Object.values(props.game.acts ?? {}).map((act) => {
+  Object.values(props.game.acts ?? {}).map((act, idx) => {
     const wire = toWireModifiers(presentableModifiers(act.modifiers), props.game)
     const code = actCode(act)
     const hasAdvanceCost = act.advanceCost !== undefined && act.advanceCost !== null
@@ -187,12 +263,16 @@ const actEntries = computed(() =>
     const primaryChoiceIndex = actions.length === 1 ? actions[0].index : -1
     const clues = act.tokens?.[TokenType.Clue] ?? 0
     const resources = act.tokens?.[TokenType.Resource] ?? 0
-    const remaining = (props.scenario.actStack?.[act.deckId] ?? []).length
-    const completed = (props.scenario.completedActStack?.[act.deckId] ?? []).length
-    const underCount =
-      (props.scenario.cardsUnderActDeck?.length ?? 0) +
-      (act.cardsUnderneath?.length ?? 0) +
-      (props.scenario.cardsNextToActDeck?.length ?? 0)
+    const sharedClues = epicSharedClues(act.sequence?.number)
+    const stack = deckStack(
+      'Act',
+      { id: act.id, step: act.sequence.number, image: cardImage(code) },
+      props.scenario.completedActStack?.[act.deckId] ?? [],
+      props.scenario.actStack?.[act.deckId] ?? [],
+      cardStore.cards,
+    )
+    const remaining = stack.remaining.length
+    const completed = stack.completed.length
     const name = lookupCardName(dbCards, act.id, act.id)
     const step = stepLabel(act)
 
@@ -204,14 +284,16 @@ const actEntries = computed(() =>
       artId: cardArt(code),
       imageUrl: cardImage(code),
       artCrop: actIsBack(act) ? 'full' : 'right',
+      hangers: actHangers(props.game, act, idx === 0),
       clues,
+      sharedClues,
+      // The objective could be paid but CannotTriggerFastAbilities hides its button (Act.vue's lock).
+      objectiveBlock: actObjectiveBlock(props.game, props.playerId, act, actions.some((a) => a.kind === 'advance')),
       resources,
       breaches: act.breaches ?? 0,
-      keysCount: act.keys?.length ?? 0,
-      treacheryCount: act.treacheries?.length ?? 0,
-      underCount,
       remaining,
       completed,
+      stack,
       hasAdvanceCost,
       hasAdvanceAction: actions.some((a) => a.kind === 'advance'),
       actions,
@@ -222,33 +304,22 @@ const actEntries = computed(() =>
   }),
 )
 
-// Encounter Deck & Victory Display
-const encounterDeckCount = computed(() => props.scenario.encounterDeck?.length ?? 0)
-const encounterDiscardCount = computed(() => props.scenario.discard?.length ?? 0)
-const victoryCount = computed(() => props.scenario.victoryDisplay?.length ?? 0)
-
-const encounterDeckChoiceIndex = computed(
-  () => actionHub.choicesForEntity('EncounterDeck')[0]?.index ?? -1,
-)
-
-// Always-accessible strategic symbol token reference (hover any symbol for full effect, click for Chaos Bag)
-const symbolTokenReference = computed(() =>
-  buildScenarioSymbolTokenReference(props.game, props.scenario, dbCards, t, te),
-)
-const activeSymbolTokens = computed(() =>
-  symbolTokenReference.value.filter((entry) => entry.count > 0 || entry.effectHtml),
-)
 </script>
 
 <template>
   <header class="scenario-top-bar" :aria-label="t('hud.scenarioBar.ariaLabel')">
     <!-- Left: Scenario Reference + Global Totals -->
     <div class="stb-left">
-      <div
+      <button
+        type="button"
         class="stb-scenario-chip"
+        :class="{ 'stb-scenario-chip--can-interact': referenceHasChoice, 'stb-scenario-chip--open': referenceOpen }"
         :data-image="referenceImageUrl"
         data-sideways="false"
         :title="t('hud.scenarioBar.referenceCard')"
+        :aria-expanded="referenceOpen"
+        v-bind="referenceDrop ?? {}"
+        @click="toggleReference"
       >
         <img
           :src="referenceImageUrl"
@@ -257,6 +328,11 @@ const activeSymbolTokens = computed(() =>
           draggable="false"
         />
         <span class="stb-scenario-name">{{ scenarioTitle }}</span>
+        <span class="stb-scenario-caret" aria-hidden="true">{{ referenceOpen ? '▴' : '▾' }}</span>
+      </button>
+      <div v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
+        <button type="button" class="stb-reference-panel__close" :aria-label="t('hud.scenarioBar.closeReference')" @click="referenceOpen = false">×</button>
+        <div id="scenario-reference-slot" class="stb-reference-slot"></div>
       </div>
 
       <div class="stb-totals">
@@ -287,91 +363,124 @@ const activeSymbolTokens = computed(() =>
       </div>
     </div>
 
-    <!-- Center: Agenda & Act Artwork Cards -->
-    <div class="stb-center">
+    <!-- Center: agenda and act as slim scene banners. The art is a crop of the card (the card
+         can't be read at this size anyway); the name runs from the top-left across the whole
+         banner, the doom or clue seal sits bottom-left and the deck's progress bottom-right. The
+         agenda's art reddens from its edges as total doom nears the threshold (잠식). -->
+    <div class="stb-center" :class="{ 'stb-center--narrow': agendaEntries.length + actEntries.length > 2 }">
+      <div v-for="item in agendaEntries" :key="item.agenda.id" class="stb-banner-unit">
+      <div class="stb-banner-col">
       <div
-        v-for="item in agendaEntries"
-        :key="item.agenda.id"
         :role="item.primaryChoiceIndex !== -1 ? 'button' : undefined"
         :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
         :aria-label="item.ariaLabel"
         class="stb-card-pill stb-card-pill--agenda"
         :data-anchor-id="item.agenda.id"
-        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) && !highlight.isPlayingThreat(item.agenda.id), 'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.agenda.id), 'playback-anchor': highlight.isPlayingPrimary(item.agenda.id) }"
+        :class="{ 'stb-card-pill--actionable': item.actions.length > 0, 'stb-card-pill--doom-near': item.doomNear, 'stb-card-pill--highlighted': highlight.isHighlighted(item.agenda.id) && !highlight.isPlayingThreat(item.agenda.id), 'stb-card-pill--playing-threat': highlight.isPlayingThreat(item.agenda.id), 'playback-anchor': highlight.isPlayingPrimary(item.agenda.id) }"
+        :style="{ '--stb-rot': item.rot }"
         :data-image-id="item.artId"
+        :data-errata="item.errataKey ? t(item.errataKey) : undefined"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         :data-stats="item.wireStats"
         @click="pick(item.primaryChoiceIndex)"
         @keydown.enter.prevent="pick(item.primaryChoiceIndex)"
       >
-        <div class="stb-card-pill__thumb-wrap">
-          <div class="stb-card-pill__thumb-frame">
-            <img
-              :src="item.imageUrl"
-              alt=""
-              class="stb-card-pill__thumb"
-              :class="`stb-card-pill__thumb--${item.artCrop}`"
-              draggable="false"
-            />
-          </div>
-          <ModifierPip
-            v-if="item.modifierRows.length > 0"
-            :rows="item.modifierRows"
-            class="stb-mod-pip"
-          />
-        </div>
-        <div class="stb-card-pill__body">
-          <div class="stb-card-pill__title">{{ item.name }}</div>
-          <div class="stb-card-pill__meta">
-            <span
-              v-if="item.threshold !== null"
-              class="stb-doom-meter"
-              :class="{
-                'stb-doom-meter--raised': item.thresholdDrift > 0,
-                'stb-doom-meter--lowered': item.thresholdDrift < 0,
-              }"
-              :title="t('token.Doom')"
-            >
-              <span class="stb-doom-meter__fill" :style="{ width: `${item.pct}%` }" />
-              <img :src="imgsrc('doom.png')" alt="" class="stb-doom-icon" draggable="false" />
-              <span class="stb-doom-meter__text">{{ item.effectiveDoom }} / {{ item.threshold }}</span>
-            </span>
-            <span v-else class="stb-doom-meter stb-doom-meter--open" :title="t('token.Doom')">
-              <img :src="imgsrc('doom.png')" alt="" class="stb-doom-icon" draggable="false" />
-              <span class="stb-doom-meter__text">{{ item.effectiveDoom }}</span>
-            </span>
-            <span v-for="tk in item.extraTokens" :key="tk.key" class="stb-meta-badge">
-              {{ tk.key }} {{ tk.count }}
-            </span>
-            <span v-if="item.treacheryCount > 0" class="stb-meta-badge stb-meta-badge--warn">
-              {{ t('hud.scenarioBar.treacheriesCount', { count: item.treacheryCount }) }}
-            </span>
-            <span v-if="item.underCount > 0" class="stb-meta-badge">
-              {{ t('hud.scenarioBar.underCount', { count: item.underCount }) }}
-            </span>
-          </div>
-        </div>
-        <div v-if="item.actions.length > 0" class="stb-card-pill__actions">
-          <button
-            v-for="act in item.actions"
-            :key="act.index"
-            type="button"
-            class="stb-action-btn"
-            :class="`stb-action-btn--${act.kind}`"
-            v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
-            @click.stop="pick(act.index)"
+        <span
+          class="stb-card-pill__thumb"
+          :class="`stb-card-pill__thumb--${item.artCrop}`"
+          :style="{ backgroundImage: `url(${item.imageUrl})` }"
+        />
+        <span class="stb-banner__shade" aria-hidden="true" />
+        <span class="stb-banner__rot" aria-hidden="true" />
+        <span class="stb-banner__veins" aria-hidden="true" />
+        <span class="stb-banner__cap">
+          <span class="stb-banner__kind">{{ t('hud.scenarioBar.agendaShort') }} <b>{{ item.stepLabel }}</b></span>
+          <span class="stb-card-pill__title">{{ item.name }}</span>
+        </span>
+        <span class="stb-banner__foot">
+          <span
+            class="stb-doom-meter"
+            :class="{
+              'stb-doom-meter--open': item.threshold === null,
+              'stb-doom-meter--raised': item.thresholdDrift > 0,
+              'stb-doom-meter--lowered': item.thresholdDrift < 0,
+            }"
+            :title="t('token.Doom')"
           >
-            <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
-            <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
-            <span>{{ act.label }}</span>
-          </button>
-        </div>
+            <!-- Debug: doom off / on this agenda (shift-click adds 5), as Agenda.vue's pool had. -->
+            <button v-if="debug.active" type="button" class="stb-doom-debug" @click.stop="sendAgendaDoom(item.agenda.id, -1)">−</button>
+            <img :src="imgsrc('doom.png')" alt="" class="stb-doom-icon" draggable="false" />
+            <span class="stb-doom-meter__text">{{ item.doomText }}</span>
+            <button v-if="debug.active" type="button" class="stb-doom-debug" @click.stop="sendAgendaDoom(item.agenda.id, $event.shiftKey ? 5 : 1)">+</button>
+          </span>
+          <!-- Other tokens on the agenda (eclipse, ward …). -->
+          <span v-for="tk in item.extraTokens" :key="tk.key" class="stb-meta-badge">
+            {{ te(`token.${tk.key}`) ? t(`token.${tk.key}`) : tk.key }} {{ tk.count }}
+          </span>
+          <span v-if="item.actions.length > 0" class="stb-card-pill__actions">
+            <button
+              v-for="act in item.actions"
+              :key="act.index"
+              type="button"
+              class="stb-action-btn"
+              :class="`stb-action-btn--${act.kind}`"
+              v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
+              @click.stop="pick(act.index)"
+            >
+              <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
+              <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
+              <span>{{ act.label }}</span>
+            </button>
+          </span>
+          <!-- The deck's progress; a click opens the stack indicator's popover of completed, current and
+               remaining cards (as Agenda.vue / Act.vue's pips did). The click stays off the banner. -->
+          <span class="stb-banner__track-wrap" @click.stop>
+            <StackIndicator
+              :label="t('gameUi.agenda')"
+              :groups="item.stack.groups"
+            >
+              <template #trigger="{ expandable, tooltip }">
+                <span class="stb-banner__track" :class="{ 'stb-banner__track--expandable': expandable }" v-tooltip="tooltip">
+                  <i v-for="n in Math.min(item.completed, 6)" :key="`done-${n}`" class="stb-banner__mark" />
+                  <i class="stb-banner__mark stb-banner__mark--now" />
+                  <span v-if="item.remaining > 0" class="stb-banner__pile" :style="{ width: `${9 + Math.min(item.remaining, 6) * 3}px` }">
+                    <b v-for="n in Math.min(item.remaining, 6)" :key="`left-${n}`" :style="{ left: `${(n - 1) * 3}px`, bottom: `${(n - 1) * 2}px` }" />
+                  </span>
+                  <i v-else class="stb-banner__end" />
+                </span>
+              </template>
+            </StackIndicator>
+          </span>
+        </span>
+        <ModifierPip
+          v-if="item.modifierRows.length > 0"
+          :rows="item.modifierRows"
+          class="stb-mod-pip"
+        />
+      </div>
+      <!-- Cards attached to, next to or under this card hang below it as name strips, in the
+           banner's own column so an enemy's height beside it never pushes them down. -->
+      <BannerHangers :game="game" :playerId="playerId" :groups="item.hangers.groups" class="stb-banner-hangers" @choose="emit('choose', $event)" />
+      </div>
+      <!-- An enemy attached to or next to this card stands beside it as the scene enemy the map
+           draws (Enemy.vue with atLocation), so its rings, discs and debug window come with it. -->
+      <div v-if="item.hangers.besideEnemies.length > 0" class="stb-banner-enemies">
+        <Enemy
+          v-for="enemyId in item.hangers.besideEnemies"
+          :key="enemyId"
+          :enemy="game.enemies[enemyId]"
+          :game="game"
+          :playerId="playerId"
+          :atLocation="true"
+          @choose="emit('choose', $event)"
+        />
+      </div>
       </div>
 
+      <div v-for="item in actEntries" :key="item.act.id" class="stb-banner-unit">
+      <div class="stb-banner-col">
       <div
-        v-for="item in actEntries"
-        :key="item.act.id"
         :role="item.primaryChoiceIndex !== -1 ? 'button' : undefined"
         :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
         :aria-label="item.ariaLabel"
@@ -390,141 +499,113 @@ const activeSymbolTokens = computed(() =>
         @click="pick(item.primaryChoiceIndex)"
         @keydown.enter.prevent="pick(item.primaryChoiceIndex)"
       >
-        <div class="stb-card-pill__thumb-wrap">
-          <div class="stb-card-pill__thumb-frame">
-            <img
-              :src="item.imageUrl"
-              alt=""
-              class="stb-card-pill__thumb"
-              :class="`stb-card-pill__thumb--${item.artCrop}`"
-              draggable="false"
-            />
-          </div>
-          <ModifierPip
-            v-if="item.modifierRows.length > 0"
-            :rows="item.modifierRows"
-            class="stb-mod-pip"
-          />
-        </div>
-        <div class="stb-card-pill__body">
-          <div class="stb-card-pill__title">{{ item.name }}</div>
-          <div
-            v-if="item.clues > 0 || item.resources > 0 || item.breaches > 0 || item.keysCount > 0 || item.treacheryCount > 0 || item.underCount > 0"
-            class="stb-card-pill__meta"
-          >
-            <span v-if="item.clues > 0" class="stb-meta-badge stb-meta-badge--clue" :title="t('token.Clue')">
-              <img :src="imgsrc('clue.png')" alt="" class="stb-meta-icon" draggable="false" />
-              {{ item.clues }}
-            </span>
-            <span v-if="item.resources > 0" class="stb-meta-badge">
-              {{ t('token.Resource') }} {{ item.resources }}
-            </span>
-            <span v-if="item.breaches > 0" class="stb-meta-badge stb-meta-badge--warn">
-              {{ t('hud.scenarioBar.breachesCount', { count: item.breaches }) }}
-            </span>
-            <span v-if="item.keysCount > 0" class="stb-meta-badge">
-              {{ t('hud.scenarioBar.keysCount', { count: item.keysCount }) }}
-            </span>
-            <span v-if="item.treacheryCount > 0" class="stb-meta-badge stb-meta-badge--warn">
-              {{ t('hud.scenarioBar.treacheriesCount', { count: item.treacheryCount }) }}
-            </span>
-            <span v-if="item.underCount > 0" class="stb-meta-badge">
-              {{ t('hud.scenarioBar.underCount', { count: item.underCount }) }}
-            </span>
-          </div>
-        </div>
-        <div v-if="item.actions.length > 0" class="stb-card-pill__actions">
-          <button
-            v-for="act in item.actions"
-            :key="act.index"
-            type="button"
-            class="stb-action-btn"
-            :class="`stb-action-btn--${act.kind}`"
-            v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
-            @click.stop="pick(act.index)"
-          >
-            <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
-            <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
-            <span>{{ act.label }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Right: Encounter Deck / Discard / Victory / Shelf Toggle -->
-    <div class="stb-right">
-      <div
-        v-if="activeSymbolTokens.length > 0"
-        class="stb-symbol-strip"
-        :aria-label="t('gameBar.chaosBag')"
-      >
-        <button
-          v-for="sym in activeSymbolTokens"
-          :key="sym.face"
-          type="button"
-          class="stb-symbol-chip"
-          v-tooltip="sym.effectHtml ? { content: sym.effectHtml, html: true } : t('gameBar.chaosBag')"
-          @click="emit('openChaosBag')"
-        >
-          <img :src="sym.image" :alt="sym.face" class="stb-symbol-chip__img" draggable="false" />
-          <span v-if="sym.count > 0" class="stb-symbol-chip__count">×{{ sym.count }}</span>
-        </button>
-      </div>
-
-      <div
-        v-if="scenario.hasEncounterDeck"
-        :role="encounterDeckChoiceIndex !== -1 ? 'button' : undefined"
-        :tabindex="encounterDeckChoiceIndex !== -1 ? 0 : undefined"
-        class="stb-util-btn"
-        :class="{ 'stb-util-btn--actionable': encounterDeckChoiceIndex !== -1, 'stb-util-btn--passive': encounterDeckChoiceIndex === -1 }"
-        :title="t('gameUi.encounterDeck')"
-        @click="encounterDeckChoiceIndex !== -1 && emit('choose', encounterDeckChoiceIndex)"
-        @keydown.enter.prevent="encounterDeckChoiceIndex !== -1 && emit('choose', encounterDeckChoiceIndex)"
-      >
-        <span>{{ t('gameUi.encounterDeck') }}</span>
-        <strong>{{ encounterDeckCount }}</strong>
-      </div>
-
-      <button
-        type="button"
-        class="stb-util-btn"
-        :disabled="encounterDiscardCount === 0"
-        @click="emit('openEncounterDiscard')"
-      >
-        <span>{{ t('hud.scenarioBar.encounterDiscard') }}</span>
-        <strong>{{ encounterDiscardCount }}</strong>
-      </button>
-
-      <button
-        v-if="victoryCount > 0"
-        type="button"
-        class="stb-util-btn"
-        @click="emit('openVictory')"
-      >
-        <span>{{ t('hud.scenarioBar.victory') }}</span>
-        <strong>{{ victoryCount }}</strong>
-      </button>
-
-      <button
-        type="button"
-        class="stb-util-btn stb-util-btn--toggle"
-        :class="{ 'stb-util-btn--open': shelfOpen || shelfAutoOpen }"
-        :disabled="shelfAutoOpen"
-        @click="emit('toggleShelf')"
-      >
-        <span>
-          {{ shelfOpen || shelfAutoOpen ? t('hud.scenarioBar.hideCards') : t('hud.scenarioBar.showCards') }}
+        <span
+          class="stb-card-pill__thumb"
+          :class="`stb-card-pill__thumb--${item.artCrop}`"
+          :style="{ backgroundImage: `url(${item.imageUrl})` }"
+        />
+        <span class="stb-banner__shade" aria-hidden="true" />
+        <span class="stb-banner__cap">
+          <span class="stb-banner__kind">{{ t('hud.scenarioBar.actShort') }} <b>{{ item.stepLabel }}</b></span>
+          <span class="stb-card-pill__title">{{ item.name }}</span>
         </span>
-        <span>{{ shelfOpen || shelfAutoOpen ? '▴' : '▾' }}</span>
-      </button>
+        <span class="stb-banner__foot">
+          <span v-if="item.clues > 0" class="stb-meta-badge stb-meta-badge--clue" :title="t('token.Clue')">
+            <img :src="imgsrc('clue.png')" alt="" class="stb-meta-icon" draggable="false" />
+            {{ item.clues }}
+          </span>
+          <span v-if="item.sharedClues > 0" class="stb-meta-badge stb-meta-badge--clue" :title="t('event.sharedClues')">
+            <img :src="imgsrc('clue.png')" alt="" class="stb-meta-icon" draggable="false" />
+            {{ item.sharedClues }}
+          </span>
+          <span v-if="item.resources > 0" class="stb-meta-badge">
+            {{ t('token.Resource') }} {{ item.resources }}
+          </span>
+          <span
+            v-if="item.objectiveBlock"
+            class="stb-meta-badge stb-objective-blocked"
+            :data-image-id="item.objectiveBlock.cardCode ?? undefined"
+            v-tooltip="t('objectiveBlockedByFast')"
+          >
+            <LockClosedIcon class="stb-objective-blocked__icon" />
+          </span>
+          <span v-if="item.breaches > 0" class="stb-meta-badge stb-meta-badge--warn">
+            {{ t('hud.scenarioBar.breachesCount', { count: item.breaches }) }}
+          </span>
+          <span v-if="item.actions.length > 0" class="stb-card-pill__actions">
+            <button
+              v-for="act in item.actions"
+              :key="act.index"
+              type="button"
+              class="stb-action-btn"
+              :class="`stb-action-btn--${act.kind}`"
+              v-tooltip="act.tooltipHtml ? { content: act.tooltipHtml, html: true } : undefined"
+              @click.stop="pick(act.index)"
+            >
+              <i v-if="act.iconClass" :class="act.iconClass" class="stb-action-btn__icon" aria-hidden="true" />
+              <span v-else class="stb-action-btn__glyph" aria-hidden="true">✦</span>
+              <span>{{ act.label }}</span>
+            </button>
+          </span>
+          <!-- The deck's progress; a click opens the stack indicator's popover of completed, current and
+               remaining cards (as Agenda.vue / Act.vue's pips did). The click stays off the banner. -->
+          <span class="stb-banner__track-wrap" @click.stop>
+            <StackIndicator
+              :label="t('gameUi.act')"
+              :groups="item.stack.groups"
+            >
+              <template #trigger="{ expandable, tooltip }">
+                <span class="stb-banner__track" :class="{ 'stb-banner__track--expandable': expandable }" v-tooltip="tooltip">
+                  <i v-for="n in Math.min(item.completed, 6)" :key="`done-${n}`" class="stb-banner__mark" />
+                  <i class="stb-banner__mark stb-banner__mark--now" />
+                  <span v-if="item.remaining > 0" class="stb-banner__pile" :style="{ width: `${9 + Math.min(item.remaining, 6) * 3}px` }">
+                    <b v-for="n in Math.min(item.remaining, 6)" :key="`left-${n}`" :style="{ left: `${(n - 1) * 3}px`, bottom: `${(n - 1) * 2}px` }" />
+                  </span>
+                  <i v-else class="stb-banner__end" />
+                </span>
+              </template>
+            </StackIndicator>
+          </span>
+        </span>
+        <ModifierPip
+          v-if="item.modifierRows.length > 0"
+          :rows="item.modifierRows"
+          class="stb-mod-pip"
+        />
+      </div>
+      <!-- Cards attached to, next to or under this card hang below it as name strips, in the
+           banner's own column so an enemy's height beside it never pushes them down. -->
+      <BannerHangers :game="game" :playerId="playerId" :groups="item.hangers.groups" class="stb-banner-hangers" @choose="emit('choose', $event)" />
+      </div>
+      <!-- An enemy attached to or next to this card stands beside it as the scene enemy the map
+           draws (Enemy.vue with atLocation), so its rings, discs and debug window come with it. -->
+      <div v-if="item.hangers.besideEnemies.length > 0" class="stb-banner-enemies">
+        <Enemy
+          v-for="enemyId in item.hangers.besideEnemies"
+          :key="enemyId"
+          :enemy="game.enemies[enemyId]"
+          :game="game"
+          :playerId="playerId"
+          :atLocation="true"
+          @choose="emit('choose', $event)"
+        />
+      </div>
+      </div>
     </div>
+
+    <!-- Right: what is in play but on no location and on no agenda or act — global, pursuit and
+         Void enemies, In the Shadows, the Cthulhu board, global stories and assets, the hollowed pile,
+         the scenario's rule reminders. Scenario.vue teleports those blocks in; the bar grows by them.
+         (The encounter piles, chaos symbols and victory display are in the hand's deck dock.) -->
+    <div id="scenario-offmap-slot" class="stb-right stb-offmap"></div>
   </header>
 </template>
 
 <style scoped>
 .scenario-top-bar {
   display: flex;
-  align-items: center;
+  /* Top-aligned: the bar grows downward by whatever hangs under the banners. */
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 12px;
@@ -540,14 +621,40 @@ const activeSymbolTokens = computed(() =>
 .stb-right {
   display: flex;
   align-items: center;
+  min-height: 64px;
   gap: 8px;
   min-width: 0;
 }
 
+.stb-left {
+  position: relative;
+}
+
+.stb-right {
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* Off-map entities at a glance size; hovering a card still shows it whole. */
+.stb-offmap {
+  --card-width: 52px;
+  --scene-enemy-width: 60px;
+  flex: 0 1 auto;
+  max-width: 38%;
+  padding-top: 8px;
+}
+
+.stb-offmap:empty {
+  min-width: 0;
+}
+
+/* Banners shrink (down to a floor) rather than wrap: a wrapped act would jump to a second row
+   whenever anything beside it changes width by a pixel. */
 .stb-center {
   flex: 1;
+  align-items: flex-start;
   justify-content: center;
-  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -559,7 +666,69 @@ const activeSymbolTokens = computed(() =>
   border-radius: 6px;
   background: rgba(24, 31, 44, 0.88);
   border: 1px solid rgba(196, 169, 118, 0.34);
-  cursor: default;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stb-scenario-chip:hover,
+.stb-scenario-chip--open {
+  border-color: color-mix(in oklch, var(--usable) 60%, transparent);
+}
+
+.stb-scenario-chip--can-interact {
+  border-color: var(--usable);
+  box-shadow: var(--usable-glow);
+}
+
+.stb-doom-debug {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #f4ebd6;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stb-scenario-caret {
+  display: inline-block;
+  width: 0.8em;
+  font-size: 0.6rem;
+  text-align: center;
+  opacity: 0.7;
+}
+
+/* The reference panel drops from the chip over the board's top-left. */
+.stb-reference-panel {
+  --card-width: 110px;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-index-9999);
+  max-width: min(560px, 90vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 169, 118, 0.4);
+  background: rgba(14, 18, 27, 0.97);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+}
+
+.stb-reference-panel__close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: none;
+  color: #c9bfa8;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .stb-ref-thumb {
@@ -614,265 +783,421 @@ const activeSymbolTokens = computed(() =>
   object-fit: contain;
 }
 
+.stb-banner-unit {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stb-banner-col {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  /* An explicit width, not a flex-basis: the unit sizes itself from it. */
+  width: var(--stb-banner-width, 270px);
+  min-width: 170px;
+}
+
+.stb-banner-enemies {
+  --scene-enemy-width: 60px;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.stb-banner-hangers {
+  width: calc(100% - 20px);
+}
+
+.stb-center--narrow {
+  --stb-banner-width: 185px;
+}
+
+/* Slim scene banner: the agenda or act art cropped to the bar's height, a dark band top and
+   bottom to carry the name and the seals. */
 .stb-card-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 7px;
-  border: 1px solid rgba(196, 169, 118, 0.36);
-  background: rgba(20, 25, 36, 0.92);
+  --stb-rot: 0;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 64px;
+  flex: none;
+  border-radius: 3px;
+  overflow: hidden;
   color: #f4ebd6;
   text-align: left;
-  min-height: 58px;
-  max-width: 420px;
   cursor: default;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0 0 2px color-mix(in oklch, var(--usable) 35%, transparent),
+    0 6px 16px rgba(0, 0, 0, 0.55);
+  transition: box-shadow 0.14s ease, --stb-rot 0.8s ease;
 }
 
-.stb-card-pill:hover {
-  border-color: color-mix(in oklch, var(--usable) 72%, transparent);
+@property --stb-rot {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
 }
 
-.stb-card-pill--agenda {
-  border-color: rgba(192, 82, 74, 0.58);
-  background: linear-gradient(135deg, rgba(66, 22, 24, 0.84), rgba(18, 21, 29, 0.94));
+.stb-card-pill::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: 3;
+  border: 1px solid color-mix(in oklch, var(--usable) 25%, transparent);
+  border-radius: 2px;
+  pointer-events: none;
 }
 
-.stb-card-pill--act {
-  border-color: rgba(78, 170, 134, 0.58);
-  background: linear-gradient(135deg, rgba(20, 56, 46, 0.84), rgba(18, 22, 30, 0.94));
+.stb-card-pill__thumb {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 240% auto;
+}
+
+/* An agenda's art is on the left of its front, an act's on the right; a back is all art. */
+.stb-card-pill__thumb--left {
+  background-position: 0% 32%;
+}
+
+.stb-card-pill__thumb--right {
+  background-position: 100% 32%;
+}
+
+.stb-card-pill__thumb--full {
+  background-size: cover;
+  background-position: center 30%;
+}
+
+.stb-banner__shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(8, 10, 16, 0.9) 0%, rgba(8, 10, 16, 0.55) 34%, rgba(8, 10, 16, 0.08) 52%, rgba(8, 10, 16, 0.15) 62%, rgba(8, 10, 16, 0.8) 100%);
+  pointer-events: none;
+}
+
+/* 잠식: the threat colour closes in from the edges as --stb-rot (doom / threshold) grows. */
+.stb-banner__rot,
+.stb-banner__veins {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.stb-banner__rot {
+  mix-blend-mode: multiply;
+  background: radial-gradient(
+    ellipse 75% 140% at 45% 45%,
+    transparent calc(75% - var(--stb-rot) * 65%),
+    color-mix(in oklch, var(--threat) 55%, black) calc(100% - var(--stb-rot) * 35%)
+  );
+}
+
+.stb-banner__veins {
+  mix-blend-mode: screen;
+  opacity: calc(var(--stb-rot) * 0.9);
+  background: radial-gradient(
+    ellipse 75% 140% at 45% 45%,
+    transparent calc(80% - var(--stb-rot) * 50%),
+    color-mix(in oklch, var(--threat) 55%, transparent) calc(95% - var(--stb-rot) * 35%),
+    transparent 100%
+  );
+}
+
+.stb-card-pill--doom-near {
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0 0 2px color-mix(in oklch, var(--threat) 80%, transparent),
+    0 0 14px color-mix(in oklch, var(--threat) 45%, transparent),
+    0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.stb-card-pill--doom-near .stb-banner__veins {
+  animation: stb-veins 1.4s ease-in-out infinite;
+}
+
+@keyframes stb-veins {
+  50% {
+    opacity: 1;
+  }
 }
 
 .stb-card-pill--actionable {
   cursor: pointer;
-  border-color: var(--usable);
-  box-shadow: 0 0 12px color-mix(in oklch, var(--usable) 42%, transparent);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0 0 2px var(--usable),
+    var(--usable-glow);
 }
 
 .stb-card-pill--advance {
-  border-color: #ffe28a;
-  box-shadow: 0 0 16px rgba(255, 226, 138, 0.65);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0 0 2px var(--hovered),
+    0 0 16px color-mix(in oklch, var(--hovered) 65%, transparent);
 }
 
 .stb-card-pill--highlighted {
-  border-color: var(--hovered);
   box-shadow: var(--hovered-glow);
 }
 
 /* A threat row playing back on this card (재생): doom placed, the agenda advancing. */
 .stb-card-pill--playing-threat {
-  border-color: var(--threat);
   box-shadow: var(--threat-glow-strong);
 }
 
-.stb-card-pill__thumb-wrap {
-  position: relative;
-  flex-shrink: 0;
+.stb-banner__cap {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 7px;
+  z-index: 4;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
 }
 
-.stb-card-pill__thumb-frame {
-  position: relative;
-  width: 92px;
-  height: 52px;
-  border-radius: 5px;
+.stb-banner__kind {
+  flex: none;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: color-mix(in oklch, var(--usable) 85%, transparent);
+  white-space: nowrap;
+}
+
+.stb-banner__kind b {
+  color: var(--usable);
+}
+
+.stb-card-pill__title {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.15;
+  font-weight: 700;
+  color: #f6ecd4;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  white-space: nowrap;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(8, 10, 15, 0.9);
+  text-overflow: ellipsis;
 }
 
-.stb-card-pill__thumb {
-  display: block;
-  object-fit: cover;
+.stb-center--narrow .stb-card-pill__title {
+  font-size: 0.86rem;
 }
 
-.stb-card-pill__thumb--left {
+.stb-banner__foot {
   position: absolute;
-  left: 0;
-  top: -12%;
-  width: 205%;
-  height: 128%;
-  max-width: none;
-  object-position: left center;
-}
-
-.stb-card-pill__thumb--right {
-  position: absolute;
-  right: 0;
-  top: -12%;
-  width: 205%;
-  height: 128%;
-  max-width: none;
-  object-position: right center;
-}
-
-.stb-card-pill__thumb--full {
-  width: 100%;
-  height: 100%;
-  object-position: center;
+  left: 7px;
+  right: 10px;
+  bottom: 6px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 
 .stb-mod-pip {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  z-index: 2;
+  top: 2px;
+  right: 2px;
+  z-index: 5;
 }
 
-.stb-card-pill__body {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-}
-
-.stb-card-pill__title {
-  font-size: 0.84rem;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #f9f0dc;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 200px;
-}
-
-.stb-card-pill__meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
+/* Doom seal: total doom in play / this agenda's threshold. */
 .stb-doom-meter {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-width: 68px;
-  padding: 2px 8px 2px 5px;
+  gap: 2px;
+  flex: none;
+  padding: 1px 7px 1px 1px;
   border-radius: 999px;
-  background: rgba(12, 14, 20, 0.88);
-  border: 1px solid rgba(196, 86, 78, 0.52);
-  overflow: hidden;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #ffe2dc;
-}
-
-.stb-doom-meter--open {
-  min-width: auto;
+  background: rgba(20, 7, 8, 0.9);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--threat) 70%, transparent);
+  color: #fbe9e2;
+  font-weight: 800;
+  font-size: 0.86rem;
+  line-height: 1;
 }
 
 .stb-doom-meter--raised {
-  border-color: rgba(102, 224, 146, 0.7);
+  box-shadow: 0 0 0 1px var(--stat-modified);
 }
 
 .stb-doom-meter--lowered {
-  border-color: rgba(245, 110, 96, 0.85);
-}
-
-.stb-doom-meter__fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: rgba(198, 58, 50, 0.52);
-  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--threat), 0 0 6px var(--threat);
 }
 
 .stb-doom-icon {
-  position: relative;
-  z-index: 1;
-  width: 15px;
-  height: 15px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
-  flex-shrink: 0;
 }
 
 .stb-doom-meter__text {
-  position: relative;
-  z-index: 1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .stb-meta-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  gap: 2px;
+  flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e6dac2;
+  background: rgba(10, 13, 20, 0.88);
+  box-shadow: 0 0 0 1px rgba(196, 169, 118, 0.4);
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .stb-meta-icon {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   object-fit: contain;
 }
 
 .stb-meta-badge--clue {
-  background: rgba(42, 132, 98, 0.4);
-  border: 1px solid rgba(86, 204, 168, 0.45);
-  color: #d2fbf0;
+  padding-left: 1px;
+  background: rgba(8, 20, 14, 0.9);
+  box-shadow: 0 0 0 1px rgba(47, 107, 75, 0.9);
+  color: #e2f4e8;
+  font-size: 0.8rem;
+  font-weight: 800;
 }
 
 .stb-meta-badge--warn {
-  background: rgba(196, 62, 54, 0.38);
-  color: #ffd1cb;
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--threat) 70%, transparent);
+}
+
+/* Deck progress: a mark per resolved card, a bright one for this card, the cards left as a pile. */
+.stb-objective-blocked {
+  cursor: help;
+}
+
+.stb-objective-blocked__icon {
+  width: 11px;
+  height: 11px;
+}
+
+.stb-banner__track-wrap {
+  display: flex;
+  margin-left: auto;
+  flex: none;
+}
+
+.stb-banner__track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 12px;
+  padding: 2px 3px;
+  border-radius: 3px;
+}
+
+.stb-banner__track--expandable {
+  cursor: pointer;
+}
+
+.stb-banner__track--expandable:hover {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.stb-banner__mark {
+  width: 14px;
+  height: 2px;
+  background: color-mix(in oklch, var(--usable) 60%, transparent);
+}
+
+.stb-banner__mark--now {
+  width: 30px;
+  height: 3px;
+  background: var(--usable);
+  box-shadow: 0 0 7px color-mix(in oklch, var(--usable) 60%, transparent);
+}
+
+.stb-center--narrow .stb-banner__mark {
+  width: 8px;
+}
+
+.stb-center--narrow .stb-banner__mark--now {
+  width: 18px;
+}
+
+.stb-banner__pile {
+  position: relative;
+  height: 12px;
+  margin-left: 4px;
+}
+
+.stb-banner__pile b {
+  position: absolute;
+  bottom: 0;
+  width: 9px;
+  height: 7px;
+  border: 1px solid color-mix(in oklch, var(--usable) 65%, transparent);
+  background: #111723;
+}
+
+.stb-banner__end {
+  width: 9px;
+  height: 7px;
+  margin-left: 4px;
+  border: 1px dashed color-mix(in oklch, var(--usable) 35%, transparent);
 }
 
 .stb-card-pill__actions {
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: 2px;
-  flex-shrink: 0;
+  gap: 4px;
+  min-width: 0;
 }
 
 .stb-action-btn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid #f5d887;
-  background: linear-gradient(180deg, rgba(164, 122, 34, 0.94), rgba(108, 76, 18, 0.96));
-  color: #fff8de;
-  font-size: 0.76rem;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--usable);
+  background: rgba(10, 13, 20, 0.9);
+  color: var(--usable);
+  font-size: 0.66rem;
   font-weight: 800;
-  line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 10px rgba(245, 216, 135, 0.35);
-  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
 }
 
 .stb-action-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.1);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 226, 138, 0.55);
+  border-color: var(--hovered);
+  color: var(--hovered);
+  box-shadow: var(--usable-glow);
 }
 
 .stb-action-btn--advance {
-  border-color: #ffe799;
-  background: linear-gradient(180deg, rgba(46, 148, 108, 0.95), rgba(26, 98, 72, 0.96));
-  color: #effff8;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 12px rgba(104, 232, 180, 0.45);
+  border-color: var(--hovered);
+  background: color-mix(in oklch, var(--hovered) 22%, rgba(10, 13, 20, 0.9));
+  color: var(--hovered);
 }
 
-.stb-action-btn--fast,
 .stb-action-btn--reaction {
-  border-color: color-mix(in oklch, var(--usable) 85%, transparent);
-  background: linear-gradient(180deg, rgba(64, 86, 128, 0.94), rgba(38, 52, 82, 0.96));
-  color: #eef4ff;
+  border-style: dashed;
 }
 
 .stb-action-btn__icon {
   font-style: normal;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   line-height: 1;
 }
 
@@ -881,87 +1206,7 @@ const activeSymbolTokens = computed(() =>
 }
 
 .stb-action-btn__glyph {
-  font-size: 0.78rem;
-  line-height: 1;
+  font-size: 0.6rem;
 }
 
-.stb-util-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.32);
-  background: rgba(22, 28, 40, 0.88);
-  color: #e8dec8;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.stb-util-btn--passive {
-  cursor: default;
-  opacity: 0.9;
-}
-
-.stb-util-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.stb-util-btn--actionable {
-  border-color: #ffe28a;
-  background: rgba(74, 58, 24, 0.92);
-  color: #fff3c4;
-  box-shadow: 0 0 10px rgba(255, 226, 138, 0.45);
-}
-
-.stb-util-btn--toggle:hover:not(:disabled) {
-  border-color: color-mix(in oklch, var(--usable) 72%, transparent);
-}
-
-.stb-util-btn--open {
-  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
-  background: rgba(46, 42, 30, 0.9);
-}
-
-.stb-symbol-strip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: rgba(18, 23, 34, 0.88);
-  border: 1px solid rgba(196, 169, 118, 0.3);
-}
-
-.stb-symbol-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #f0e4c8;
-  font-size: 0.68rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.stb-symbol-chip:hover {
-  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
-  background: rgba(68, 56, 30, 0.55);
-}
-
-.stb-symbol-chip__img {
-  width: 19px;
-  height: 19px;
-  display: block;
-}
-
-.stb-symbol-chip__count {
-  font-size: 0.65rem;
-  color: rgba(243, 234, 214, 0.85);
-}
 </style>
