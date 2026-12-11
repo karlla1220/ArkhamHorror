@@ -244,7 +244,9 @@ const requiresModal = computed(() => {
     return true
   }
   if (collectionSearch.value) return true
-  if (inSkillTest.value) {
+  // The skill test screen owns only its own questions; for any other (Eureka!'s search
+  // after the test succeeds) it folds to a pill, so this modal must show it.
+  if (hub.value.surface === 'skillTest') {
     return false
   }
 
