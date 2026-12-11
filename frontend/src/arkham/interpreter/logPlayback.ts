@@ -165,6 +165,35 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.noCardInHandWithDreaming': 'hidden',
 }
 
+/* Shown rows that are the scenario acting on an investigator: their places get the
+ * threat ring (--threat, stronger than an attacking enemy's steady one) instead of the
+ * hovered one. A defeat is one by key only when it is an investigator's: see logThreat. */
+export const LOG_THREAT_KEYS: ReadonlySet<string> = new Set([
+  'log.enemyAttacks',
+  'log.enemySpawned',
+  'log.enemySpawnedAt',
+  'log.drawsEncounter',
+  'log.drawsTreachery',
+  'log.drawsPeril',
+  'log.takesDamage',
+  'log.takesDamageFrom',
+  'log.takesHorror',
+  'log.takesHorrorFrom',
+  'log.takesDamageAndHorror',
+  'log.takesDamageAndHorrorFrom',
+])
+
+/** Whether a played row is a threat: one of LOG_THREAT_KEYS, or an investigator defeated
+ * (the engine writes every defeat with one key; what went down is the row's target). */
+export function logThreat(entry: LogEntry): boolean {
+  const head = entry.body.find((p) => p.tag === 'LogI18n')
+  if (head?.tag !== 'LogI18n') return false
+  const [key, vars] = head.contents
+  if (LOG_THREAT_KEYS.has(key)) return true
+  const target = vars.target
+  return (key === 'log.defeated' || key === 'log.defeatedBy') && target?.tag === 'LogRefPart' && target.contents.kind === 'RefInvestigator'
+}
+
 /* Parts of another row (`log.action.investigate` inside a test's line) and the
  * debug pane's own lines. */
 const PART_PREFIXES = ['log.action.', 'log.concealed.', 'log.debug.']
