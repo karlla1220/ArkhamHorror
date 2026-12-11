@@ -12,7 +12,7 @@ import Story from '@/arkham/components/Story.vue'
 import Treachery from '@/arkham/components/Treachery.vue'
 import { type HangGroup, hangCount, hangEntityIds, revealFacedownCard } from '@/arkham/agendaActHangers'
 import { cardImage } from '@/arkham/cardImages'
-import { choicePicksKey, isInertChoice, useActionHub } from '@/arkham/composables/useActionHub'
+import { choiceIsAbout, onlyChoicesAbout, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
@@ -72,12 +72,10 @@ function art(group: HangGroup): string | null {
   return group.cardCode ? cardImage(group.cardCode) : null
 }
 
-/* Whether a choice is about something in this group, read from the action hub: its highlight ids
- * carry the entity ids and the card ids (a card lying in a pile is asked about by card id). */
+/* Whether a choice is about something in this group, read from the action hub (its highlight ids
+ * carry entity and card ids; a card lying in a pile is asked about by card id). */
 function choiceInGroup(c: InterpretedChoice, group: HangGroup): boolean {
-  if (group.kind === 'key') return choicePicksKey(c, group.keys)
-  const ids = hangEntityIds(group)
-  return c.highlightIds.some((id) => ids.includes(id))
+  return choiceIsAbout(c, group.kind === 'key' ? { keys: group.keys } : { ids: new Set(hangEntityIds(group)) })
 }
 
 const hubChoices = computed(() => actionHub.hub.value.allChoices)
@@ -112,11 +110,10 @@ function groupHasChoice(group: HangGroup): boolean {
 
 const open = ref<Record<string, boolean>>({})
 
-/* Every choice the seat has left is on something in these groups: open them, since the board shows
- * nothing else to click (a forced story ability next to the act is the case that matters). */
+/* Every choice the seat has left is on something in these groups: open them (a forced story
+ * ability next to the act is the case that matters). */
 function onlyChoicesIn(groups: HangGroup[]): boolean {
-  const actionable = hubChoices.value.filter((c) => !isInertChoice(c))
-  return actionable.length > 0 && actionable.every((c) => groups.some((g) => choiceInGroup(c, g)))
+  return onlyChoicesAbout(hubChoices.value, (c) => groups.some((g) => choiceInGroup(c, g)))
 }
 
 function autoOpen() {

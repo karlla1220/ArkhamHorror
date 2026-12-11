@@ -41,6 +41,15 @@ the deck-advance leave transition (Agenda.vue / Act.vue visuals; the advance spo
 `decksLayout` grid placement of several decks (the bar lists them in a row); dead `.scenario-cards` CSS in
 the upstream-shared Campaign.vue / StandaloneScenario.vue; mobile.
 
+After review (stage 4 fixes): if the top bar goes away on desktop (its error boundary), it emits
+`slotsGone` and the drawer comes back with the agenda, act, reference and off-map blocks; Retry puts
+them back in the bar. Agenda.vue / Act.vue read their lists from `agendaHangers` / `actHangers`
+(deck piles and next-to entities on the first agenda/act only, as on the banner). The mobile drawer's
+encounter piles are DockDiscardSlot + EncounterDeck. StackIndicator takes only `groups`. The Blob
+lights switch follows its anchor with a ResizeObserver on the off-map slot. The reference panel
+closes by itself after a question it opened for. Choice rules shared in `useActionHub.ts`
+(`choiceIsAbout`, `onlyChoicesAbout`, `isInertMessage`), tested in `tests/choiceAbout.test.mjs`.
+
 Known gaps left by stage 4: the reference chip's ring and auto-open were checked in the smoke test only,
 not live (no scenario at hand offered a scenario ability, key or sealed token). Off-map cards draw at the
 bar's `--card-width` (52px); hover shows them whole. Mobile is unchecked beyond "the drawer still shows".
@@ -194,7 +203,7 @@ bar's `--card-width` (52px); hover shows them whole. Mobile is unchecked beyond 
 - [ ] [view] BottomDeckDock is per Player tab (shows the viewed seat's tab); the drawer was table-wide. Confirm a seat with no investigator (spectator/eliminated) still reaches the encounter deck/discard.
 - [x] [view] Drawer also auto-opens for `game.inSetup` and `forcedShowOutOfPlay` — `Scenario.vue:2596-2598`. **Done:** moot: nothing to open on desktop; the out-of-play window keeps its own `forcedShowOutOfPlay`.
 - [x] [view] `scenario-body--notifier-overlays` class on `.scenario-body` reads `showScenarioNotifierBar` (drawer state) — `Scenario.vue:1431-1433, 2647, 3812`. Remove or rewire. **Done:** now `isMobile && showScenarioNotifierBar` (and `scenario-cards--has-badges` likewise).
-- [ ] [view] `watchEffect` that drives `encounterDiscardPopoverShown`, `hollowedPopoverShown`, `forcedShowDiscard` and calls `hideCards()` lives outside the template — `Scenario.vue:2010-2034`. Its `hideCards()` also closes a CardRow opened from BottomDeckDock whenever choices change.
+- [x] [view] `watchEffect` that drives `encounterDiscardPopoverShown`, `hollowedPopoverShown`, `forcedShowDiscard` and calls `hideCards()` lives outside the template — `Scenario.vue:2010-2034`. Its `hideCards()` also closes a CardRow opened from BottomDeckDock whenever choices change. **Done:** the popover refs are gone (the drawer uses DockDiscardSlot too); `hideCards()` now runs only when this seat's choices really change (a JSON signature), so another seat acting no longer closes a row the player opened.
 - [x] [view] `provide('scenarioHudActions')` (openChaosBag / openEncounterDiscard / openVictory) is what BottomDeckDock injects — `Scenario.vue:2488-2497`, `BottomDeckDock.vue:31`. Keep. **Done:** kept (plus `openSpectralDiscard`).
 - [x] [view] ScenarioTopBar props `shelfOpen`, `shelfAutoOpen` and emits `toggleShelf`, `openEncounterDiscard`, `openVictory`, `openChaosBag` — `ScenarioTopBar.vue:33-47`, wired at `Scenario.vue:2804-2815`. Drop together. **Done:** dropped; the bar takes `referenceHasChoice`, `referenceAutoOpen`, `referenceDrop` and emits `slotsReady`.
 - [x] [view] Reality-acid focus light skips anything inside `.scenario-cards` — `src/arkham/views/Game.vue:3037`. Update the selector to the new banner region. **Done:** the selector also skips `.scenario-top-bar`.

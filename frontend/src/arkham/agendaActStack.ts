@@ -25,9 +25,6 @@ export interface DeckStack {
   /** Cards still to come, without the current one (the stack may list it). */
   remaining: Card[]
   completed: Card[]
-  total: number
-  current: number
-  currentImage: string
 }
 
 type StackGroup = StackIndicatorGroup & {
@@ -117,12 +114,5 @@ export function deckStack(
     if (a.stage !== null && b.stage !== null && a.stage !== b.stage) return a.stage - b.stage
     return a.firstIndex - b.firstIndex
   })
-  return {
-    groups: sorted,
-    remaining,
-    completed,
-    total: sorted.length,
-    current: sorted.findIndex((g) => g.state === 'current') + 1 || current.step,
-    currentImage: current.image,
-  }
+  return { groups: sorted, remaining, completed }
 }
