@@ -26,7 +26,7 @@ From backend state (reproducible):
 |---|---|---|
 | 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
-| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). The drawer closes it with 계속; other seats' copy closes itself after a fixed time | `CardRevealFocusModal.vue` |
+| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
@@ -36,7 +36,7 @@ Transient, not reproduced on reload (the two exceptions above):
 
 | Term | Meaning | Code |
 |---|---|---|
-| 재생 (playback) | New log rows played as the big centre card and map effects | `useLogPlayback.ts`, `ActionAnnouncer.vue`, `logNews.ts` |
+| 재생 (playback) | New log rows played back: 재생 모달 / 재생 단계진행 / 재생 장면 and map rings | `useLogPlayback.ts`, `ActionAnnouncer.vue`, `logNews.ts` |
 | 재생 모달 (playback modal) | One played row as a small panel (who, verb, sentence, card art) beside the row's ring | `shown` rows in `LOG_PLAY_KINDS`, `ActionAnnouncer.vue` |
 | 재생 단계진행 (playback phase marker) | A round or turn starting, as a big title | `marker` rows |
 | 재생 장면 (playback scene) | A played row that covers the board (a phase starting, act/agenda advance, a defeat); future full-screen playback goes here | `scene` rows |
