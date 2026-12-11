@@ -33,6 +33,8 @@ const playback = useLogPlayback()
 
 const NORMAL_MS = 1300
 const FAST_MS = 500
+// A scene is a turn in the story: never hurried by a backlog.
+const SCENE_MS = 1800
 const FAST_AT = 3
 const FADE_MS = 220
 
@@ -61,7 +63,9 @@ interface Announcement {
   /* Where the row's cards were drawn when it arrived, measured before its update reached
    * the board: a defeated enemy is gone from the state by the time the row plays. */
   anchors: Anchor[]
-  // A defeat is told big in the middle, whatever else is on the board.
+  // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
+  scene: boolean
+  // A defeat's scene is stamped.
   defeat: boolean
 }
 interface Anchor { left: number; top: number; width: number; height: number }
@@ -113,6 +117,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
   return {
     key,
     marker: kind === 'marker',
+    scene: kind === 'scene',
     seq: entry.seq,
     groupId: entry.group?.id ?? null,
     actor: actor ? localizedInvestigatorName(actor.name.title) : null,
@@ -145,7 +150,7 @@ function anchorsOf(vars: Record<string, LogPart>): Anchor[] {
  * plain ring; the real effects (a token flying, the defeated card cut down) come later. */
 const placed = computed(() => {
   const a = current.value
-  return a && !a.marker && !a.defeat && a.anchors.length > 0 ? a.anchors[0] : null
+  return a && !a.marker && !a.scene && a.anchors.length > 0 ? a.anchors[0] : null
 })
 const placedStyle = computed(() => {
   const r = placed.value
@@ -173,7 +178,7 @@ async function pump() {
       playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
-      await wait(fast.value ? FAST_MS : NORMAL_MS)
+      await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
     }
@@ -239,6 +244,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <template v-if="current && visible">
+      <div v-if="current.scene" class="action-announcer__dim" />
       <div
         v-for="(r, i) in current.anchors"
         :key="`${current.seq}-${i}`"
@@ -254,6 +260,7 @@ onBeforeUnmount(() => {
           'action-announcer--fast': fast,
           'action-announcer--marker': current.marker,
           'action-announcer--placed': placed,
+          'action-announcer--scene': current.scene,
           'action-announcer--defeat': current.defeat,
         }"
         :style="placedStyle"
@@ -379,10 +386,29 @@ onBeforeUnmount(() => {
   flex: none;
 }
 
-/* A defeat: the card big in the middle, stamped. */
+/* A scene: the card big in the middle over a dimmed board. An act or agenda is a
+   landscape card, an enemy a portrait one: fit either. A defeat is also stamped. */
+.action-announcer__dim {
+  position: fixed;
+  inset: 0;
+  z-index: 1098;
+  background: rgba(5, 8, 12, 0.55);
+  pointer-events: none;
+}
+
+.action-announcer--scene .action-announcer__art {
+  width: auto;
+  height: auto;
+  max-width: 380px;
+  max-height: 280px;
+  object-fit: contain;
+}
+
+.action-announcer--scene .action-announcer__verb {
+  font-size: 2.2rem;
+}
+
 .action-announcer--defeat .action-announcer__art {
-  width: 190px;
-  height: 266px;
   filter: grayscale(0.6);
 }
 
