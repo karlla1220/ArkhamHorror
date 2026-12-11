@@ -1283,12 +1283,22 @@ const TRANSIENT_STABLE_FRAMES = 5
 function locationGeometrySignature(): string {
   const cards = document.querySelector('.location-cards')
   if (!cards) return ''
+  // Relative to the svg: a frame that only scrolled the map moved nothing the lines care about.
+  const o = svgEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
   let sig = ''
   for (const el of cards.querySelectorAll<HTMLElement>('[data-id]')) {
     const r = el.getBoundingClientRect()
-    sig += `${el.dataset.id}:${r.left.toFixed(2)},${r.top.toFixed(2)},${r.width.toFixed(2)},${r.height.toFixed(2)};`
+    sig += `${el.dataset.id}:${(r.left - o.left).toFixed(2)},${(r.top - o.top).toFixed(2)},${r.width.toFixed(2)},${r.height.toFixed(2)};`
   }
   return sig
+}
+
+// The svg sits in the map stage with every card it joins, so a scroll of the map (or any
+// ancestor) moves lines and cards together: nothing to redraw. Only scrolls inside need it.
+function onScroll(e: Event) {
+  const target = e.target
+  if (svgEl && target instanceof Node && target.contains(svgEl)) return
+  requestConnectionUpdate()
 }
 
 function requestTransientConnectionTracking(durationMs = 260) {
@@ -1387,7 +1397,7 @@ onMounted(async () => {
   connectionUpdateTimeouts = [50, 150, 500, 1500].map((delay) => window.setTimeout(requestConnectionUpdate, delay))
 
   window.addEventListener('resize', requestConnectionUpdate)
-  window.addEventListener('scroll', requestConnectionUpdate, { capture: true, passive: true })
+  window.addEventListener('scroll', onScroll, { capture: true, passive: true })
   window.addEventListener('arkham-location-layout-change', requestConnectionUpdate)
 
   const locationCards = document.querySelector('.location-cards') as HTMLElement | null
@@ -1430,7 +1440,7 @@ watch(useLaserBeams, (enabled) => {
 
 onBeforeUnmount(()=> {
   window.removeEventListener('resize', requestConnectionUpdate)
-  window.removeEventListener('scroll', requestConnectionUpdate, { capture: true })
+  window.removeEventListener('scroll', onScroll, { capture: true })
   window.removeEventListener('arkham-location-layout-change', requestConnectionUpdate)
   reducedMotion?.removeEventListener('change', requestConnectionUpdate)
   stopStrands()
