@@ -13,7 +13,7 @@
 import { computed } from 'vue'
 import SceneEnemyHealthRing from '@/arkham/components/SceneEnemyHealthRing.vue'
 import type { EnemyHealthReading } from '@/arkham/enemyHealth'
-import { markSceneEnemyFrameMissing, sceneEnemyGems } from '@/arkham/sceneEnemy'
+import { sceneEnemyGems } from '@/arkham/sceneEnemy'
 
 const props = defineProps<{
   /** null: the engine has no number for it ("—"); absent: no enemy in play to ask, nothing drawn */
@@ -44,7 +44,7 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
 <template>
   <span class="scene-stats">
     <span class="scene-stats__gems">
-      <img :src="sceneEnemyGems" alt="" draggable="false" data-fallback-chain="" @error="markSceneEnemyFrameMissing()" />
+      <img :src="sceneEnemyGems" alt="" draggable="false" />
       <SceneEnemyHealthRing v-if="reading" :reading="reading" :shot="shot" :locked="locked" />
     </span>
     <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" :class="fightDrift && `scene-stats__n--${fightDrift}`">{{ show(fight) }}</span>

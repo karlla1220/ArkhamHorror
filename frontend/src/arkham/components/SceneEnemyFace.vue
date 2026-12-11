@@ -16,14 +16,12 @@ import SceneEnemyArt from '@/arkham/components/SceneEnemyArt.vue'
 import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
 import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
-import { markSceneEnemyFrameMissing } from '@/arkham/sceneEnemy'
+import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import type { Enemy } from '@/arkham/types/Enemy'
 
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
-  /** The shared frame's URL (sceneEnemyFrame()). */
-  frame: string
   /** The card image the art is cut from. */
   image: string
   /** The enemy in play: its numbers, health and attack. Without one the frame shows no numbers. */
@@ -62,10 +60,8 @@ const ring = computed(() =>
       v-bind="$attrs"
       class="scene-face__frame"
       :class="ring && `scene-face__frame--${ring}`"
-      :src="frame"
+      :src="sceneEnemyFrame"
       alt=""
-      data-fallback-chain=""
-      @error="markSceneEnemyFrameMissing()"
     />
     <SceneEnemyStats
       class="scene-face__stats"

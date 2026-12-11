@@ -3,12 +3,9 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
-import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
-import { enemyHealthReading } from '@/arkham/enemyHealth'
 import SceneEnemyFace from '@/arkham/components/SceneEnemyFace.vue'
-import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
-import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
+import { cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { enemyTarget } from '@/arkham/debugCardDrop'
@@ -46,10 +43,6 @@ const engagedEnemies = computed<Enemy[]>(() => {
   )
 })
 
-// The token is the enemy's small scene card, the same face as on the map (SceneEnemyFace); without
-// the frame images, the zoomed art with the health bar.
-const sceneSrc = (_enemy: Enemy) => sceneEnemyFrame()
-
 function enemyActions(enemy: Enemy) {
   return choicesForEnemy(enemy.id)
 }
@@ -58,7 +51,7 @@ function canEngage(enemy: Enemy): boolean {
   return enemyActions(enemy).some((c) => c.actionCategory === 'engage')
 }
 
-// Damage is the health (ring or bar), as on the map; the other tokens ride the left edge.
+// Damage is the health ring, as on the map; the other tokens ride the left edge.
 function enemyTokens(enemy: Enemy) {
   const { Damage: _damage, ...rest } = enemy.tokens ?? {}
   return rest
@@ -109,7 +102,6 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
         'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
         'focus-target': highlight.isFocusedTarget(enemy.id),
-        'engaged-enemy-thumb--scene': !!sceneSrc(enemy),
       }"
       :data-engaged-enemy-id="enemy.id"
       :data-image-id="pickerOpen ? undefined : cardArt(enemy.cardCode)"
@@ -126,8 +118,6 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
     >
       <!-- the same face as on the map (SceneEnemyFace); the button keeps the click and the classes -->
       <SceneEnemyFace
-        v-if="sceneSrc(enemy)"
-        :frame="sceneSrc(enemy)!"
         :image="cardImage(enemy.cardCode)"
         :enemy="enemy"
         :shot="highlight.shotOf(enemy.id, enemy.cardId)"
@@ -140,45 +130,26 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       >
         <template #tokens><TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" /></template>
       </SceneEnemyFace>
-      <template v-else>
-        <span class="engaged-enemy-thumb__crop">
-          <img
-            :src="cardImage(enemy.cardCode)"
-            alt=""
-            class="engaged-enemy-thumb__img card-token-art"
-            :style="{ '--art-crop': artCrop('enemy') }"
-            draggable="false"
-          />
-        </span>
-        <EnemyHealthBar
-          class="engaged-enemy-thumb__hp"
-          :reading="enemyHealthReading(enemy)"
-          :shot="highlight.shotOf(enemy.id, enemy.cardId)"
-        />
-        <div class="engaged-enemy-thumb__tokens">
-          <TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" />
-        </div>
-      </template>
       <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
     </button>
   </div>
 </template>
 
 <style scoped>
-/* One red plate holds the engagement; each enemy in it wears only the state rings (usable, hovered,
- * threat), as on the map. Enemies stack downward, so the location's investigator column grows by one
- * token's width, not by one per enemy (Location.vue sizes that column to this). They overlap to save
- * room (the user's call): each later token covers the lower part of the one before and leaves its
- * top showing (a scene card's diamonds with the health, a fallback's health bar); hovering one
- * brings it to the top whole. */
+/* One red plate holds the engagement; each enemy in it is its scene card (SceneEnemyFace), which
+ * draws its own state rings and exhaustion, as on the map. Enemies stack downward, so the location's
+ * investigator column grows by one token's width, not by one per enemy (Location.vue sizes that
+ * column to this). They overlap to save room (the user's call): each later card covers the lower part
+ * of the one before and leaves its diamonds with the health showing; hovering one brings it to the
+ * top whole. */
 .character-threat-cluster {
-  --bar-room: calc(var(--scene-enemy-width) * 0.3);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
   margin-left: 2px;
-  padding: 2px;
+  /* below the last card for the discs hanging off it (46% of a 30%-wide disc), beside them for the
+     discs (9%) and the token rail */
+  padding: 2px calc(var(--scene-enemy-width) * 0.16) calc(var(--scene-enemy-width) * 0.14);
   border-radius: 8px;
   /* fades in from the open side toward the portrait it tucks behind */
   background: linear-gradient(
@@ -192,62 +163,24 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
     0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+/* The button is only the face's box: the face sizes and rings itself. Its diamonds rise 166/765 of
+   its width past its top: room for them above. */
 .engaged-enemy-thumb {
   position: relative;
-  width: 48px;
-  height: 62px;
   padding: 0;
-  border-radius: 5px;
-  border: 2px solid transparent;
+  border: 0;
   background: transparent;
   cursor: default;
-  /* its own stack, so its tokens and discs stay with it under the next token; under the portrait
-     it tucks behind (Location.vue, z-index 3) until hovered */
-  z-index: 2;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-/* The fallback picture is a zoomed crop of the card: clipped in its own box, so the health bar and
-   the tokens can sit past the token's edges. */
-.engaged-enemy-thumb__crop {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 3px;
-  background: color-mix(in oklch, var(--threat) 15%, black);
-}
-
-/* The scene face (SceneEnemyFace) sizes and rings itself: the button is only its box. Its diamonds
-   rise 166/765 of its width past its top: room for them above. */
-.engaged-enemy-thumb--scene {
-  width: auto;
-  height: auto;
-  border: 0;
-  overflow: visible;
   margin-top: calc(var(--scene-enemy-width) * 0.217);
+  /* its own stack, so its tokens and discs stay with it under the next card; under the portrait it
+     tucks behind (Location.vue, z-index 3) until hovered */
+  z-index: 2;
+  transition: transform 0.14s ease;
 }
 
-/* Room above the first token for its health bar, below the last scene one for the discs hanging off
-   it (46% of a 30%-wide disc), and beside them for the discs (9%) and the token rail. Between tokens
-   the next one rides up over the one before: a fallback's bar lands on the upper half of the token
-   above; a scene card (body 655/765 of its width high, diamonds rising 166/765 past its top) has its
-   diamonds over the lower 45% of the body above. */
-.character-threat-cluster {
-  row-gap: 0;
-  padding-top: var(--bar-room);
-}
-
+/* The next card rides up over the one before (body 655/765 of its width high, diamonds rising
+   166/765 past its top): its diamonds over the lower 45% of the body above. */
 .engaged-enemy-thumb + .engaged-enemy-thumb {
-  margin-top: -20px;
-}
-
-.character-threat-cluster:has(.engaged-enemy-thumb--scene) {
-  padding-top: 2px;
-  padding-bottom: calc(var(--scene-enemy-width) * 0.14);
-  padding-inline: calc(var(--scene-enemy-width) * 0.16);
-}
-
-.engaged-enemy-thumb--scene + .engaged-enemy-thumb--scene {
   margin-top: calc(var(--scene-enemy-width) * -0.168);
 }
 
@@ -265,67 +198,5 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 
 .engaged-enemy-thumb--actionable {
   cursor: pointer;
-}
-
-/* The fallback token (no scene images) draws its own state on the button; the scene face draws its
-   own (SceneEnemyFace), the same as on the map. Exhausted: tilted 10° and grey; the grey is on the
-   picture, so a ring and the tokens keep their colour. */
-.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--scene) {
-  transform: rotate(10deg);
-}
-
-.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--scene) > .engaged-enemy-thumb__crop {
-  filter: grayscale(1) brightness(0.85);
-}
-
-.engaged-enemy-thumb--actionable:not(.engaged-enemy-thumb--scene) {
-  border-color: var(--usable);
-  box-shadow: var(--usable-glow);
-}
-
-.engaged-enemy-thumb--attacking:not(.engaged-enemy-thumb--scene) {
-  border-color: var(--threat);
-  box-shadow: var(--threat-glow);
-}
-
-.engaged-enemy-thumb--highlighted:not(.engaged-enemy-thumb--scene) {
-  border-color: var(--hovered);
-  box-shadow: var(--hovered-glow);
-}
-
-.engaged-enemy-thumb--playing-threat:not(.engaged-enemy-thumb--scene) {
-  border-color: var(--threat);
-  box-shadow: var(--threat-glow-strong);
-}
-
-/* The fallback token's doom, clues and the like: on the left edge at the discs' size, as the scene
-   face carries them. */
-.engaged-enemy-thumb__tokens {
-  position: absolute;
-  top: 16%;
-  left: calc(var(--scene-enemy-token) * -0.55);
-  z-index: 7;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  pointer-events: none;
-}
-
-/* --width too: a clue's picture sizes itself by it (PoolItem), not by the item's width */
-.engaged-enemy-thumb__tokens :deep(.poolItem) {
-  --width: var(--scene-enemy-token);
-  width: var(--scene-enemy-token);
-  font-size: calc(var(--scene-enemy-token) * 0.62);
-}
-
-/* TokenPool lays exactly two tokens in a row: on the rail they stack like the rest */
-.engaged-enemy-thumb__tokens :deep(.token-pool--row) {
-  flex-direction: column;
-  gap: 2px;
-}
-
-.engaged-enemy-thumb__tokens :deep(.token-pool--clumped) {
-  --token-size: var(--scene-enemy-token) !important;
-  pointer-events: auto;
 }
 </style>
