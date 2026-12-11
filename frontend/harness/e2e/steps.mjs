@@ -50,15 +50,22 @@ export async function revealSeen(c, drawer, title, { reload = false } = {}) {
       return (surface(s, 'cardReveal')?.label.includes(title) && s.revealContinue === 1) || JSON.stringify(s.surfaces)
     }, 30000)
   }
+  // Round 47 A: a 계속 says a choice waits behind the reveal in exactly the windows of
+  // the seats the engine waits on.
+  const waiting = new Set((await c.engine.deciders()).map((iid) => c.names.find((n) => `c${c.code(n)}` === iid)))
+  const cues = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, await c.page(n).locator('.crf-continue-btn--waiting').count()])))
+  const wrong = c.names.filter((n) => (cues[n] === 1) !== waiting.has(n))
+  if (wrong.length) throw new Error(`the 계속 cue is in ${JSON.stringify(cues)}, the engine waits on ${[...waiting]}`)
+  const cueNote = `cue on ${c.names.filter((n) => cues[n]).join(',') || 'nobody'} (engine waits on ${[...waiting]})`
   for (const n of c.names.filter((n) => !(reload && n === drawer))) await c.page(n).click('.crf-backdrop .crf-continue-btn')
-  if (!reload) return
+  if (!reload) return cueNote
   // The reveal is the presentation of a GameCard event, not a question the
   // engine keeps (it already waits on the next seat), so a reload drops it like
   // playback; what it told must still be in the log tail.
   const after = await c.reloadSame(drawer, { transient: ['cardReveal'] })
   if (!after.log.some((l) => l.includes(title))) throw new Error(`after the reload, ${drawer}'s log tail does not name ${title}: ${JSON.stringify(after.log)}`)
   if (surface(await c.read(drawer), 'cardReveal')) await c.page(drawer).click('.crf-backdrop .crf-continue-btn')
-  return `the reveal is gone after ${drawer}'s reload (GameCard is an event, not state); the log tail names ${title}`
+  return `${cueNote}; the reveal is gone after ${drawer}'s reload (GameCard is an event, not state); the log tail names ${title}`
 }
 
 // An encounter draw from the mythos prompt: the drawer clicks it, then the reveal.
