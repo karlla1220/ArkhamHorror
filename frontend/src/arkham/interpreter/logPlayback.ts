@@ -5,6 +5,10 @@ import type { LogEntry } from '@/arkham/types/GameLog'
  *
  * - marker: the game moving on (a round, a turn, a phase). Played big, so the
  *   player knows the game moved on without them.
+ * - scene: a turn in the story -- an act or agenda advancing, an enemy defeated, an
+ *   investigator out of the scenario (the engine logs a defeated investigator as
+ *   eliminated). Played
+ *   as a scene, big in the middle over a dimmed board, as a reveal is.
  * - shown: something happening on the board or someone doing something, whatever
  *   caused it.
  * - testScreen: a skill test being decided. The test screen shows these.
@@ -14,7 +18,7 @@ import type { LogEntry } from '@/arkham/types/GameLog'
  * Keyed by the engine's i18n keys (Arkham/Log/Narrator.hs and the few cards that
  * narrate themselves); tests/logPlayback.test.mjs fails when the engine grows a key
  * this table doesn't place. */
-export type LogPlayKind = 'marker' | 'shown' | 'testScreen' | 'hidden'
+export type LogPlayKind = 'marker' | 'scene' | 'shown' | 'testScreen' | 'hidden'
 
 export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   // The game moving on.
@@ -82,8 +86,8 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.enemyAttacks': 'shown',
   'log.retaliate': 'shown',
   'log.evades': 'shown',
-  'log.defeated': 'shown',
-  'log.defeatedBy': 'shown',
+  'log.defeated': 'scene',
+  'log.defeatedBy': 'scene',
   // Something cancelled.
   'log.damageCancelled': 'shown',
   'log.horrorCancelled': 'shown',
@@ -94,8 +98,8 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.attackOfOpportunityIgnored': 'shown',
   'log.attackOfOpportunityIgnoredBy': 'shown',
   // Acts and agendas.
-  'log.actAdvances': 'shown',
-  'log.agendaAdvances': 'shown',
+  'log.actAdvances': 'scene',
+  'log.agendaAdvances': 'scene',
   // Abilities.
   'log.activatesAbility': 'shown',
   'log.triggersAbility': 'shown',
@@ -131,7 +135,7 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.mustPlaceMoreConcealed': 'hidden',
   'log.choosingSpawnLocation': 'hidden',
   // Investigators out, and memories taken.
-  'log.eliminated': 'shown',
+  'log.eliminated': 'scene',
   'log.resigns': 'shown',
   'log.agnesCollectsMemory': 'shown',
   'log.agnesStealsMemory': 'shown',
@@ -192,10 +196,10 @@ export function inTestDecision(entry: LogEntry, log: readonly LogEntry[]): boole
 }
 
 /** Whether a new row is played back, and how. */
-export function logPlayback(entry: LogEntry, log: readonly LogEntry[]): 'marker' | 'shown' | null {
+export function logPlayback(entry: LogEntry, log: readonly LogEntry[]): 'marker' | 'scene' | 'shown' | null {
   const key = headKey(entry)
   if (!key) return null
   const kind = logPlayKind(key)
-  if (kind !== 'marker' && kind !== 'shown') return null
+  if (kind === 'testScreen' || kind === 'hidden') return null
   return inTestDecision(entry, log) ? null : kind
 }
