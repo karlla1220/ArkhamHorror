@@ -123,6 +123,24 @@ test('log playback: an enemy taking damage is shot, one of ours taking it is a t
   assert.equal(logDamageAmount(row('log.movesTo')), 0)
 })
 
+test("log playback: an enemy's defeat scene replays the shot that killed it, if one did", async (t) => {
+  const { killingShot } = await load(t)
+  const ref = (kind, entityId, cardId = null) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode: null, cardId, faceDown: false } })
+  const num = (n) => ({ tag: 'LogNumber', contents: n })
+  const row = (seq, key, vars = {}) => ({ seq, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
+  const shot = (seq, target, n) => row(seq, 'log.takesDamageFrom', { target, count: num(n) })
+  const defeat = row(9, 'log.defeatedBy', { target: ref('RefEnemy', 'e1') })
+  // The nearest damage row before it on the same enemy, by entity or card id.
+  assert.deepEqual(killingShot(defeat, [shot(5, ref('RefEnemy', 'e1'), 1), shot(7, ref('RefEnemy', 'e1'), 2), defeat]), { fx: 'gunshot', amount: 2 })
+  assert.deepEqual(killingShot(row(9, 'log.defeated', { target: ref('RefEnemy', null, 'card-1') }), [shot(8, ref('RefEnemy', 'e1', 'card-1'), 3)]), { fx: 'gunshot', amount: 3 })
+  // Another enemy's damage, damage after it, or no damage at all: no shot.
+  assert.equal(killingShot(defeat, [shot(8, ref('RefEnemy', 'e2'), 2), defeat]), null)
+  assert.equal(killingShot(defeat, [defeat, shot(10, ref('RefEnemy', 'e1'), 2)]), null)
+  assert.equal(killingShot(defeat, [row(8, 'log.discarded', { target: ref('RefEnemy', 'e1') }), defeat]), null)
+  // One of ours defeated is not shot.
+  assert.equal(killingShot(row(9, 'log.defeated', { target: ref('RefInvestigator', 'i1') }), [shot(8, ref('RefInvestigator', 'i1'), 2)]), null)
+})
+
 test('log playback: a card ref with no entity id is known by its card id', async (t) => {
   const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())

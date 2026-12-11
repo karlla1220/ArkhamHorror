@@ -183,7 +183,9 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * (attackFx, hitFx) that picks the FX from the row. Every played key has an entry;
  * tests/logPlayback.test.mjs fails when one is missing. Removing doom is good news, so it
  * stays a ring. */
-export type LogBoardEffect = 'ring' | 'threat' | 'gunshot'
+export type LogBoardEffect = 'ring' | 'threat' | AttackFx
+/** What hitting an enemy plays on its card (PlaybackFx's kinds). */
+export type AttackFx = 'gunshot'
 type Resolve = LogBoardEffect | ((vars: Readonly<Record<string, LogPart>>) => LogBoardEffect)
 type ByTarget = { readonly [kind in LogRefKind]?: Resolve } & { readonly other: Resolve }
 
@@ -191,11 +193,11 @@ type ByTarget = { readonly [kind in LogRefKind]?: Resolve } & { readonly other: 
  * from .45 Automatic"). The one place a later rule picks a fist, a spell or a blade (a
  * card code here, a kind in PlaybackFx, a case in setPlaying); until one is decided every
  * hit is a gunshot. A trait rule would need the card db, which this module doesn't read. */
-export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, LogBoardEffect>> = {
+export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = {
   // 'c01016': 'gunshot', // .45 Automatic -- the shape of an entry, not a decision
 }
 
-export function attackFx(vars: Readonly<Record<string, LogPart>>): LogBoardEffect {
+export function attackFx(vars: Readonly<Record<string, LogPart>>): AttackFx {
   const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents.cardCode : null
   return (source && ATTACK_FX_BY_SOURCE[source]) || 'gunshot'
 }
@@ -318,6 +320,30 @@ export function logDamageAmount(entry: LogEntry): number {
   const [key, vars] = head.contents
   const part = DAMAGE_AMOUNT_VARS[key] ? vars[DAMAGE_AMOUNT_VARS[key]] : undefined
   return part?.tag === 'LogNumber' ? part.contents : 0
+}
+
+/* The shot that killed an enemy, played on its defeat scene before the stamp: by the time
+ * the damage row plays the enemy has left the board. It is the nearest damage row before
+ * the defeat that hit the same enemy (entity or card id), among `rows` -- the rows that
+ * arrived with the defeat, so an earlier hit it survived is never taken for the kill. FX
+ * by the same resolver as on the board (attackFx). Defeated without damage (an effect):
+ * null, and the scene shows only its stamp. */
+export function killingShot(defeat: LogEntry, rows: readonly LogEntry[]): { fx: AttackFx; amount: number } | null {
+  const enemy = headVars(defeat)?.target
+  if (enemy?.tag !== 'LogRefPart' || enemy.contents.kind !== 'RefEnemy') return null
+  const { entityId, cardId } = enemy.contents
+  const same = (part: LogPart | undefined) =>
+    part?.tag === 'LogRefPart' &&
+    ((entityId !== null && part.contents.entityId === entityId) || (cardId !== null && part.contents.cardId === cardId))
+  const hit = rows
+    .filter((e) => e.seq < defeat.seq && logDamageAmount(e) > 0 && same(headVars(e)?.target))
+    .reduce<LogEntry | null>((last, e) => (last && last.seq > e.seq ? last : e), null)
+  return hit ? { fx: attackFx(headVars(hit)!), amount: logDamageAmount(hit) } : null
+}
+
+const headVars = (e: LogEntry) => {
+  const head = e.body.find((p) => p.tag === 'LogI18n')
+  return head?.tag === 'LogI18n' ? head.contents[1] : null
 }
 
 /* Parts of another row (`log.action.investigate` inside a test's line) and the

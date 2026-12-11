@@ -5,7 +5,8 @@ import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
-import { logBoardEffect, logDamageAmount, logPlayback, testResultOf, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { killingShot, logBoardEffect, logDamageAmount, logPlayback, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -46,6 +47,10 @@ const NORMAL_MS = 1300
 const FAST_MS = 500
 // A scene is a turn in the story: never hurried by a backlog.
 const SCENE_MS = 1800
+/* An enemy's defeat scene plays the killing shot first (PlaybackFx's gunshot, ~1 s), then
+ * the stamp lands; the scene grows by enough that the stamp still reads as long. */
+const KILL_FX_MS = 1000
+const KILL_SCENE_MS = SCENE_MS + 600
 const FAST_AT = 3
 const FADE_MS = 220
 
@@ -87,6 +92,8 @@ interface Announcement {
    * -- an investigator, an ally -- is a loss (red), as LOG_BOARD_EFFECTS splits it by
    * the row's target. */
   defeat: 'enemy' | 'ours' | null
+  // The shot that killed a defeated enemy, played on the scene's card before the stamp.
+  kill: { fx: AttackFx; amount: number } | null
   /* An investigator out of the scenario. A defeated one is logged as eliminated, as one who
    * resigned is; which it was their state says -- read as the row shows, since the row is
    * taken in before its update reaches the board. */
@@ -127,7 +134,7 @@ function release() {
   uiLock.value = false
 }
 
-function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement | null {
+function toAnnouncement(entry: LogEntry, log: readonly LogEntry[], fresh: readonly LogEntry[]): Announcement | null {
   const kind = logPlayback(entry, log)
   if (!kind) return null
   // Not this seat's to read (another seat's private draw).
@@ -138,9 +145,10 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
   // controller of the asset) hit. Rows about no investigator (doom, an enemy) have none.
   const actorId = DAMAGE_KEYS.has(key) ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
   const actor = actorId ? props.game.investigators[actorId] : undefined
-  const art = logArt(vars) ?? entry.source?.cardCode ?? null
   const effect = logBoardEffect(entry)
   const defeated = DEFEAT_KEYS.has(key) ? logRef(vars.target)?.kind ?? null : null
+  // A defeat shows what went down, not the first card it names ("defeated by Roland").
+  const art = (defeated && logRef(vars.target)?.cardCode) || logArt(vars) || entry.source?.cardCode || null
   const defeat = defeated === null ? null : effect === 'threat' ? 'ours' : 'enemy'
   const outId = key === 'log.eliminated' ? logRef(vars.investigator)?.entityId ?? null : null
   const out = outId ? props.game.investigators[outId] : undefined
@@ -172,6 +180,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     effect,
     amount: logDamageAmount(entry),
     defeat,
+    kill: defeat === 'enemy' ? killingShot(entry, fresh) : null,
     outId,
   }
 }
@@ -236,7 +245,7 @@ async function pump() {
       waiting.value = queue.length
       visible.value = true
       highlight.setPlaying(next)
-      await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
+      await wait(next.kill ? KILL_SCENE_MS : next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
@@ -272,7 +281,7 @@ watch(
     lastSigs = sigs
     const rows: Row[] = []
     for (const entry of fresh) {
-      const a = toAnnouncement(entry, entries)
+      const a = toAnnouncement(entry, entries, fresh)
       trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
       if (a) rows.push({ a, header: entry.group?.role === 'GroupHeader' })
     }
@@ -318,8 +327,14 @@ onBeforeUnmount(() => {
         role="status"
         aria-live="polite"
       >
-        <div v-if="current.image" class="action-announcer__art-wrap">
+        <div
+          v-if="current.image"
+          class="action-announcer__art-wrap"
+          :class="{ 'action-announcer__art-wrap--shot': current.kill }"
+          :style="{ '--stamp-at': `${KILL_FX_MS}ms` }"
+        >
           <img :src="current.image" alt="" class="action-announcer__art" />
+          <PlaybackFx v-if="current.kill" :kind="current.kill.fx" :amount="current.kill.amount" />
           <span v-if="shownDefeat" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>
         <div class="action-announcer__text">
@@ -453,6 +468,30 @@ onBeforeUnmount(() => {
 .action-announcer__art-wrap {
   position: relative;
   flex: none;
+  border-radius: 7px;
+}
+
+.action-announcer__art-wrap .action-announcer__art {
+  display: block;
+}
+
+/* The killing shot plays on the live enemy first: the card greys and the stamp lands
+   once it is done (--stamp-at). */
+.action-announcer__art-wrap--shot .action-announcer__art {
+  animation: announce-gray 250ms var(--stamp-at) both;
+}
+
+.action-announcer__art-wrap--shot .action-announcer__stamp {
+  animation: announce-stamp 200ms var(--stamp-at) ease-in both;
+}
+
+@keyframes announce-gray {
+  from { filter: none; }
+}
+
+@keyframes announce-stamp {
+  from { opacity: 0; scale: 1.8; }
+  to { opacity: 1; scale: 1; }
 }
 
 /* A scene: the card big in the middle over a dimmed board. An act or agenda is a
@@ -523,6 +562,8 @@ onBeforeUnmount(() => {
   font-size: 1.6rem;
   font-weight: 900;
   white-space: nowrap;
+  /* Over a killing shot's FX layer. */
+  z-index: 6;
 }
 
 .action-announcer__cause {
