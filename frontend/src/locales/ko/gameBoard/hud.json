@@ -217,6 +217,8 @@
   "scenarioBar": {
     "ariaLabel": "시나리오 상태 바",
     "referenceCard": "시나리오 참조 카드",
+    "agendaShort": "사건",
+    "actShort": "목적",
     "breachesCount": "균열 {count}",
     "keysCount": "열쇠 {count}",
     "treacheriesCount": "부착 {count}",

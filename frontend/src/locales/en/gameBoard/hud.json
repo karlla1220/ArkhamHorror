@@ -217,6 +217,8 @@
   "scenarioBar": {
     "ariaLabel": "Scenario Status Bar",
     "referenceCard": "Scenario Reference",
+    "agendaShort": "Agenda",
+    "actShort": "Act",
     "breachesCount": "Breaches {count}",
     "keysCount": "Keys {count}",
     "treacheriesCount": "Attached {count}",
