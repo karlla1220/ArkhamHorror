@@ -4,9 +4,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { enemyOfChoice, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useEnemyFirstFight, type AttackMode } from '@/arkham/composables/useEnemyFirstFight'
+import { fightTargetOf, questionChoices, useEnemyFirstFight, type AttackMode } from '@/arkham/composables/useEnemyFirstFight'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { formatCost } from '@/arkham/cost'
+import { previewAnswers, type PreviewRun } from '@/arkham/api'
 import {
   actionCategoryLabel,
   formatChoiceDescriptionHtml,
@@ -106,6 +107,90 @@ const attackRows = computed<AttackRow[]>(() => {
     return fits.map((mode) => ({ key: `${choice.index}:${mode.optionIndex}`, choice, mode, state: 'ok' }))
   })
 })
+
+/* Location first, the same idea for investigating: an asset's investigate (Flashlight)
+ * names no location, so a location's own list would miss it. The server preview of
+ * answering it shows the skill test it starts, and that test's target is the location
+ * it investigates; when it asks which location first (Local Map), its choices say.
+ * Anything else: listed, and the engine asks. */
+interface InvestigateRow {
+  choice: InterpretedChoice
+  state: 'ok' | 'unknown' | 'checking'
+  // The engine will ask which location: answered with this one (as a weapon's enemy is).
+  asksLocation: boolean
+}
+const investigatePreviews = ref<Map<number, PreviewRun>>(new Map())
+const investigateLoading = ref(false)
+let investigatePreviewKey = ''
+const pickerLocationId = computed(() => {
+  const id = activePickerEntityId.value
+  return id && props.game.locations?.[id] ? id : null
+})
+const investigateAbilities = computed(() =>
+  hub.value.allChoices.filter(
+    (c) => c.actionCategory === 'investigate' && c.sourceRef?.kind !== 'location' && c.targetRef?.kind !== 'location',
+  ),
+)
+
+async function previewInvestigates(choices: InterpretedChoice[]) {
+  const g = props.game
+  const key = `${g.id}:${g.scenarioSteps}:${choices.map((c) => c.index).join(',')}`
+  if (key === investigatePreviewKey) return
+  investigatePreviewKey = key
+  investigatePreviews.value = new Map()
+  investigateLoading.value = true
+  try {
+    const answer = (choice: number) => ({
+      tag: 'Answer',
+      contents: { choice, playerId: props.playerId, questionVersion: g.scenarioSteps },
+    })
+    const runs = await previewAnswers(g.id, choices.map((c) => [answer(c.index)]))
+    if (key === investigatePreviewKey) investigatePreviews.value = new Map(choices.map((c, i) => [c.index, runs[i]]))
+  } catch {
+    // No preview: the rows stay, unchecked.
+  } finally {
+    investigateLoading.value = false
+  }
+}
+
+const investigateRows = computed<InvestigateRow[]>(() => {
+  const locationId = pickerLocationId.value
+  if (!locationId) return []
+  return investigateAbilities.value.flatMap<InvestigateRow>((choice) => {
+    const run = investigatePreviews.value.get(choice.index)
+    if (!run) return [{ choice, state: investigateLoading.value ? 'checking' : 'unknown', asksLocation: false }]
+    if (run.status !== 'ok') return [{ choice, state: 'unknown', asksLocation: false }]
+    const target = (run.skillTest as { target?: { tag?: string; contents?: unknown } } | null)?.target
+    if (target?.tag === 'LocationTarget') return target.contents === locationId ? [{ choice, state: 'ok', asksLocation: false }] : []
+    const offered = (questionChoices(run.question) ?? []).map(fightTargetOf)
+    if (offered.length === 0 || offered.includes(null)) return [{ choice, state: 'unknown', asksLocation: false }]
+    return offered.includes(locationId) ? [{ choice, state: 'ok', asksLocation: true }] : []
+  })
+})
+
+watch(pickerLocationId, (locationId) => {
+  if (locationId && investigateAbilities.value.length > 0) void previewInvestigates(investigateAbilities.value)
+})
+
+function investigateNote(row: InvestigateRow): string | null {
+  if (row.state === 'checking') return t('hud.picker.investigateChecking')
+  if (row.state === 'unknown') return t('hud.picker.investigateUnknown')
+  return attackCost({ key: '', choice: row.choice, mode: null, state: 'ok' })
+}
+
+function selectInvestigate(row: InvestigateRow) {
+  const locationId = pickerLocationId.value
+  if (row.state === 'checking') return
+  if (!row.asksLocation || !enemyFirst || !locationId) {
+    selectOption(row.choice)
+    return
+  }
+  rememberActionSource(row.choice.sourceRef)
+  highlight.clearHover()
+  highlight.clearFocusedTargets()
+  closePicker()
+  enemyFirst.attack(row.choice.index, [{ kind: 'fightTarget', enemyId: locationId }])
+}
 
 // Opened straight from an enemy (no board focus running): mark that enemy as the lit
 // target so it stays above the shade, and take the mark off again on close.
@@ -546,7 +631,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 <template>
   <FocusStage
-    v-if="isOpen && (pickerChoices.length > 0 || attackRows.length > 0)"
+    v-if="isOpen && (pickerChoices.length > 0 || attackRows.length > 0 || investigateRows.length > 0)"
     class="action-picker-backdrop"
     :class="{ 'action-picker-backdrop--anchored': anchored && anchorStyle.left }"
     variant="modal"
@@ -595,6 +680,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         @mouseenter="highlight.setHoverIds(row.choice.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectAttack(row)"
+      />
+      <WideCardTile
+        v-for="row in investigateRows"
+        :key="`investigate-${row.choice.index}`"
+        :title="itemTitle(row.choice)"
+        :image="itemThumb(row.choice)"
+        :overlay-id="itemOverlayId(row.choice)"
+        :badge="actionCategoryLabel('investigate', t)"
+        :meta="investigateNote(row)"
+        :desc-html="itemDescHtml(row.choice)"
+        :dashed="row.state !== 'ok'"
+        @mouseenter="highlight.setHoverIds(row.choice.highlightIds)"
+        @mouseleave="highlight.clearHover()"
+        @click="selectInvestigate(row)"
       />
     </div>
 
