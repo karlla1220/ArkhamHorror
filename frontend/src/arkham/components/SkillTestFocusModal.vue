@@ -763,7 +763,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       v-else
       class="skill-test-focus-wrapper"
       :class="{ 'st-intro-pending': introState.pending.value }"
-      :style="{ '--fs-column-max': 'min(780px, 92vw)' }"
+      :style="{ '--fs-column-max': 'min(640px, 92vw)' }"
       variant="scene"
       :tone="duelVerdict === 'failure' ? 'threat' : 'default'"
       :z="940"
@@ -928,29 +928,63 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </template>
       </SkillTestDuel>
 
-      <!-- Result stamp (SUCCESS / FAILURE), once the playback has shown it -->
-      <div
-        v-if="skillTestResults && duelVerdict"
-        class="st-result-stamp"
-        :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
-      >
-        <span class="st-result-stamp__word">
-          {{
-            skillTestResults.skillTestResultsSuccess
-              ? t('hud.skillTest.success')
-              : t('hud.skillTest.failure')
-          }}
-        </span>
-        <span class="st-result-stamp__margin">
-          {{
-            skillTestResults.skillTestResultsSuccess
-              ? t('hud.skillTest.succeededBy', { margin: resultMargin })
-              : t('hud.skillTest.failedBy', { margin: resultMargin })
-          }}
-        </span>
+      <!-- The verdict, in a slot that holds its height before it comes: nothing under it moves. -->
+      <div class="st-verdict-slot">
+        <div
+          v-if="skillTestResults && duelVerdict"
+          class="st-result-stamp"
+          :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
+        >
+          <span class="st-result-stamp__word">
+            {{
+              skillTestResults.skillTestResultsSuccess
+                ? t('hud.skillTest.success')
+                : t('hud.skillTest.failure')
+            }}
+          </span>
+          <span class="st-result-stamp__margin">
+            {{
+              skillTestResults.skillTestResultsSuccess
+                ? t('hud.skillTest.succeededBy', { margin: resultMargin })
+                : t('hud.skillTest.failedBy', { margin: resultMargin })
+            }}
+          </span>
+        </div>
       </div>
 
-      <!-- The effects of the symbol tokens drawn, under the verdict they explain. -->
+      <!-- The commit, one row (commitSlots): committed cards raised and checked, then the hand
+           cards that can go in, lowered. Each committed card is a .card-row-card: the duel fires a
+           shot from each. -->
+      <div v-if="commitSlots.length > 0" ref="committedBoxEl" class="st-committed-box">
+        <div class="st-commit-hand-list">
+          <div
+            v-for="slot in commitSlots"
+            :key="slot.key"
+            class="st-commit-slot"
+            :class="{
+              'card-row-card': slot.committed,
+              'st-commit-slot--removable': slot.committed && slot.item,
+              'st-commit-slot--fixed': slot.committed && !slot.item,
+            }"
+          >
+            <HybridCard
+              :code="slot.code"
+              :name="slot.item && !slot.committed ? formatChoiceTitle(slot.item, game, dbCards, t) : undefined"
+              :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef) ?? undefined : undefined"
+              :selected="slot.committed"
+              :title="slot.committed && slot.item ? t('hud.skillTest.uncommit') : undefined"
+              :tabindex="slot.item ? undefined : -1"
+              @click="slot.item && choose(slot.item.index)"
+            />
+            <img v-if="slot.portrait" :src="slot.portrait" alt="" class="st-commit-slot__by" />
+            <!-- What a click does, on hover: + puts it in, − takes it back. -->
+            <span v-if="slot.item" class="st-commit-slot__mark" aria-hidden="true">{{ slot.committed ? '−' : '+' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Below the commit row: what comes and goes during the test. It only grows downward. -->
+      <!-- The effects of the symbol tokens drawn. -->
       <div v-if="tokenEffects.length > 0" class="st-token-effects">
         <div
           v-for="effect in tokenEffects"
@@ -1091,37 +1125,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
             <span>{{ seat.name }}</span>
           </button>
-        </div>
-      </div>
-
-      <!-- The commit, one row (commitSlots): committed cards raised and checked, then the hand
-           cards that can go in, lowered. Each committed card is a .card-row-card: the duel fires a
-           shot from each. -->
-      <div v-if="commitSlots.length > 0" ref="committedBoxEl" class="st-committed-box">
-        <div class="st-commit-hand-list">
-          <div
-            v-for="slot in commitSlots"
-            :key="slot.key"
-            class="st-commit-slot"
-            :class="{
-              'card-row-card': slot.committed,
-              'st-commit-slot--removable': slot.committed && slot.item,
-              'st-commit-slot--fixed': slot.committed && !slot.item,
-            }"
-          >
-            <HybridCard
-              :code="slot.code"
-              :name="slot.item && !slot.committed ? formatChoiceTitle(slot.item, game, dbCards, t) : undefined"
-              :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef) ?? undefined : undefined"
-              :selected="slot.committed"
-              :title="slot.committed && slot.item ? t('hud.skillTest.uncommit') : undefined"
-              :tabindex="slot.item ? undefined : -1"
-              @click="slot.item && choose(slot.item.index)"
-            />
-            <img v-if="slot.portrait" :src="slot.portrait" alt="" class="st-commit-slot__by" />
-            <!-- What a click does, on hover: + puts it in, − takes it back. -->
-            <span v-if="slot.item" class="st-commit-slot__mark" aria-hidden="true">{{ slot.committed ? '−' : '+' }}</span>
-          </div>
         </div>
       </div>
 
@@ -1393,6 +1396,25 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 :global(.st-intro-pending) {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Pinned to the top at a fixed width (the shell centres both ways and sizes to its
+   content): what comes and goes during the test grows downward, so nothing above it
+   moves under the pointer. */
+:global(.skill-test-focus-wrapper.fs--scene),
+:global(.skill-test-focus-wrapper .fs-stage) {
+  align-items: flex-start;
+}
+
+:global(.skill-test-focus-wrapper .fs-column) {
+  width: var(--fs-column-max);
+}
+
+.st-verdict-slot {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .st-cause {
@@ -1685,7 +1707,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  margin: -4px auto 0;
+  margin: 0 auto;
   animation: st-verdict-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
@@ -1735,7 +1757,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 /* One row whatever the count: the cards shrink to fit rather than wrap. */
 .st-commit-hand-list {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: flex-end;
   gap: 6px;
   padding-top: 14px; /* room for the raised committed cards */
