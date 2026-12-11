@@ -563,7 +563,11 @@ onBeforeUnmount(() => {
   align-items: center;
   text-align: center;
 }
+/* The label above and the note below take the same fixed height on both sides, so each
+   number sits at its column's middle: on one line with the token (and the success band)
+   whatever the label holds -- a large skill icon, or plain text. */
 .st-duel__label {
+  height: 2.6rem;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -589,7 +593,7 @@ onBeforeUnmount(() => {
 .st-duel__note {
   font-size: 0.8rem;
   color: color-mix(in srgb, var(--usable) 65%, #999);
-  min-height: 1.2em;
+  height: 2.6rem;
 }
 /* The number and, over it, the value a step leaves as it fades (turn). */
 .st-duel__num-wrap {
@@ -604,13 +608,14 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
+/* No gap: before a token shows, the reels' row is empty above the empty ring, and a gap
+   would push the ring off the numbers' line. */
 .st-duel__center {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
 }
 .st-duel__reels {
   display: flex;
