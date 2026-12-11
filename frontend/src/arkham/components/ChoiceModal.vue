@@ -42,7 +42,6 @@ async function choose(idx: number) {
 }
 
 const collectionSearch = computed(() => isCollectionSearch(props.game, props.playerId))
-const inSkillTest = computed(() => props.game.skillTest !== null)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const cthulhuDeckCardCodes = new Set([
   '11705',
@@ -258,7 +257,7 @@ const requiresModal = computed(() => {
     return true
   }
 
-  return ((props.game.focusedChaosTokens.length > 0 || tokenChoices.value !== null) && !inSkillTest.value) || focusedCards.value.length > 0 || searchedCards.value.length > 0 || paymentAmountsLabel.value || amountsLabel.value || choicesRequireModal.value || ['QuestionLabel', 'DropDown', 'ChooseExchangeAmounts', 'PayCostQuestion'].includes(question.value?.tag)
+  return ((props.game.focusedChaosTokens.length > 0 || tokenChoices.value !== null)) || focusedCards.value.length > 0 || searchedCards.value.length > 0 || paymentAmountsLabel.value || amountsLabel.value || choicesRequireModal.value || ['QuestionLabel', 'DropDown', 'ChooseExchangeAmounts', 'PayCostQuestion'].includes(question.value?.tag)
 })
 
 const investigatorPortraits = computed(() => investigatorPortraitChoices(props.game, props.playerId))
