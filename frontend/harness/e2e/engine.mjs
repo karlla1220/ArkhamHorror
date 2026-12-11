@@ -25,6 +25,7 @@ export const debug = {
     tag: 'DebugMoveCard',
     contents: [cardId, { tag: 'DebugCardDeck', contents: [{ tag: 'EncounterDeck' }, 'DebugDeckTop'] }],
   }),
+  toHand: (cardId, investigatorId) => ({ tag: 'DebugMoveCard', contents: [cardId, { tag: 'DebugCardHand', contents: investigatorId }] }),
   doom: (agendaId, n) => ({
     tag: 'TokenMessage',
     contents: { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, { tag: 'AgendaTarget', contents: agendaId }, 'Doom', n] },

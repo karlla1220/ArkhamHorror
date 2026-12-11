@@ -56,6 +56,7 @@ async function runScenario(name) {
   const results = []
   const errors = []
   const reloads = []
+  const flagged = []
 
   const { gameId, tokens } = await importFixture(resolve(here, 'fixtures', scenario.fixture))
   const engine = makeEngine(gameId, tokens)
@@ -157,6 +158,12 @@ async function runScenario(name) {
       }
       return after
     },
+    // A product bug the scenario found: noted in the report and failing the
+    // scenario, but the steps go on (a known bug must not hide later ones).
+    flag(message) {
+      flagged.push({ step: results.length + 1, message })
+      console.log(`     PRODUCT BUG: ${message}`)
+    },
     // The recorder's samples of a window since `t`: for screens too brief to poll.
     trace: (seat, since) => table.trace(seat, since),
     // What the seat can click now (the harness hook `--can-interact`), for writing steps.
@@ -214,7 +221,7 @@ async function runScenario(name) {
     writeFileSync(resolve(outDir, `trace-${n}.json`), JSON.stringify(segments, null, 1))
     for (const w of segments.flatMap((t) => wentBack(t))) found.push(`${n} at +${((w.at - started) / 1000).toFixed(1)}s: ${w.shown} → back to ${w.backTo}`)
   }
-  if (found.length) failed = true
+  if (found.length || flagged.length) failed = true
   await table.close()
 
   const total = ((Date.now() - started) / 1000).toFixed(1)
@@ -232,6 +239,9 @@ async function runScenario(name) {
     `## Recorder: screen went back to an older state — ${found.length ? `**${found.length} FAIL**` : 'none'}`,
     ...found.map((w) => `- ${w}`),
     '',
+    `## Product bugs flagged — ${flagged.length ? `**${flagged.length}**` : 'none'}`,
+    ...flagged.map((f) => `- step ${f.step}: ${f.message.replace(/\|/g, '\\|')}`),
+    '',
     `## Reload reproduction — ${reloads.length} checks, ${reloads.filter((r) => !r.ok).length} differ`,
     ...reloads.map((r) => `- step ${r.step}, ${r.seat} (${r.surfaces}): ${r.ok ? 'same' : `**differs**: ${r.diff.join('; ').replace(/\|/g, '\\|')}`}`),
   ]
@@ -240,7 +250,7 @@ async function runScenario(name) {
   return {
     name, failed, total, report: resolve(outDir, 'report.md'),
     steps: `${results.filter((r) => r.ok).length}/${scenario.steps.length}`,
-    failedStep: results.find((r) => !r.ok)?.name ?? (found.length ? 'recorder' : ''),
+    failedStep: results.find((r) => !r.ok)?.name ?? (found.length ? 'recorder' : flagged.length ? `product bug flagged at step ${flagged.map((f) => f.step).join(', ')}` : ''),
     reloads: `${reloads.filter((r) => r.ok).length}/${reloads.length}`,
   }
 }
