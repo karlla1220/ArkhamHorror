@@ -623,7 +623,6 @@ onBeforeUnmount(() => {
   from {
     opacity: 0;
     letter-spacing: 0.6em;
-    filter: blur(6px);
   }
 }
 

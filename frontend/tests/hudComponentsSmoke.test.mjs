@@ -441,7 +441,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     }
 
     async function mountAndRender(game, playerId, options = {}) {
-      const { openPickerCategory = null, boardFocus = null, openEnemyId = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true } = options
+      const { openPickerCategory = null, boardFocus = null, openEnemyId = null, rememberedSourceRef = null, uiLock = false, revealCard = null, selectedSeatId = playerId, extra = null, solo = true, topBarProps = {} } = options
       const errors = []
       const Host = defineComponent({
         name: 'SmokeHost',
@@ -455,6 +455,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           provide('scenarioHudActions', {
             openChaosBag: () => {},
             openEncounterDiscard: () => {},
+            openSpectralDiscard: () => {},
             openVictory: () => {},
           })
           const highlightStore = provideBoardHighlight()
@@ -478,8 +479,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                   game,
                   scenario: game.scenario,
                   playerId,
-                  shelfOpen: false,
-                  shelfAutoOpen: false,
+                  ...topBarProps,
                 }),
               ),
               inv
@@ -1032,6 +1032,41 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.match(html, /stb-action-btn--forced[\s\S]*강제 격발/)
     })
 
+    await t.test('ScenarioTopBar hangs an attached treachery under the agenda and rings it when asked about', async () => {
+      const base = makeRichGame()
+      const treachery = { id: 'tr-1', cardCode: 'c01163', placement: { tag: 'AttachedToAgenda', contents: 'c01105' }, tokens: {}, modifiers: [], sealedChaosTokens: [], cardsUnderneath: [], keys: [] }
+      const game = makeRichGame({
+        agendas: { c01105: { ...base.agendas.c01105, treacheries: ['tr-1'] } },
+        treacheries: { 'tr-1': treachery },
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'TargetLabel', target: { tag: 'TreacheryTarget', contents: 'tr-1' }, messages: [] },
+              { tag: 'Label', label: 'Something else', messages: [] },
+            ],
+          },
+        },
+      })
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.match(html, /class="banner-hanger[^"]*banner-hanger--can-interact/, 'a strip whose card a question names should ring')
+      assert.ok(html.includes('부착'), 'the strip says how the card hangs')
+      assert.equal(html.includes('stb-meta-badge--warn'), false, 'no count badge for hanging cards')
+    })
+
+    await t.test('ScenarioTopBar opens the reference panel from its chip and keeps the drawer targets', async () => {
+      const { html } = await mountAndRender(makeRichGame(), PLAYER_1)
+      assert.ok(html.includes('id="scenario-reference-slot"'), 'the reference panel is a teleport target')
+      assert.ok(html.includes('id="scenario-offmap-slot"'), 'the right side is a teleport target for off-map entities')
+      assert.match(html, /<button[^>]*class="stb-scenario-chip/, 'the scenario chip is a button')
+      assert.equal(html.includes('stb-util-btn--toggle'), false, 'no drawer toggle on desktop')
+      assert.match(html, /class="stb-reference-panel"[^>]*style="display:none;?"/, 'the panel starts closed')
+
+      const asked = await mountAndRender(makeRichGame(), PLAYER_1, { topBarProps: { referenceHasChoice: true, referenceAutoOpen: true } })
+      assert.ok(asked.html.includes('stb-scenario-chip--can-interact'), 'a choice in the panel rings the chip')
+      assert.doesNotMatch(asked.html, /class="stb-reference-panel"[^>]*style="display:none;?"/, 'the panel opens when every choice is in it')
+    })
+
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
       const game = makeRichGame({
         question: {
@@ -1078,7 +1113,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('data-image-id="01105"'), 'Agenda pill should wire CardOverlay data-image-id')
       assert.ok(html.includes('data-image-id="01108"'), 'Act pill should wire CardOverlay data-image-id')
       assert.ok(html.includes('data-sideways="true"'), 'Agenda/Act pills should declare sideways=true for CardOverlay')
-      assert.ok(html.includes('stb-util-btn--actionable'), 'EncounterDeck pill should highlight when actionable')
+      assert.equal(html.includes('stb-util-btn--actionable'), false, "The encounter deck lives in the hand's deck dock, not the top bar")
       assert.ok(html.includes('stb-card-pill--actionable'), 'Actionable Agenda/Act pills should highlight')
     })
 
@@ -1203,7 +1238,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must hide while GenericChoiceModal owns focus')
     })
 
-    await t.test('The chaos symbol reference stays in ScenarioTopBar; SkillTestFocusModal shows only drawn faces, so none before the draw', async () => {
+    await t.test("The chaos symbol reference stays in the hand's deck dock; SkillTestFocusModal shows only drawn faces, so none before the draw", async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
           investigator: 'inv-1',
@@ -1220,8 +1255,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
 
       const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
-      assert.ok(html.includes('stb-symbol-strip'), 'ScenarioTopBar should render always-visible symbol token chips')
-      assert.ok(html.includes('×2'), 'ScenarioTopBar symbol strip should show Skull count ×2')
+      assert.ok(html.includes('bdd-symbol-strip'), "The hand's deck dock should render always-visible symbol token chips")
+      assert.ok(html.includes('×2'), 'The symbol strip should show Skull count ×2')
       assert.equal(
         teleportHtml.includes('st-token-effects'),
         false,
