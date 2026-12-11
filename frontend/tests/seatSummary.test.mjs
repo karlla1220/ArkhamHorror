@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 test('a seat summary is that seat\'s own interpretation', async t => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { interpretGameChoices } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+  const { interpretGameChoices, interpretSeatOf } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
 
   const ability = (type, windowTag) => ({
     tag: 'AbilityLabel', investigatorId: 'inv-2',
@@ -34,5 +34,9 @@ test('a seat summary is that seat\'s own interpretation', async t => {
     const own = interpretGameChoices(g, 'p2')
     assert.equal(summary.surface, own.surface, name)
     assert.equal(summary.hasForced, own.allChoices.some((c) => c.kind === 'trigger' && c.triggerKind === 'forced'), name)
+    // Read once per game state: every caller gets the same seat, a new state a new reading.
+    assert.equal(interpretSeatOf(g, 'p2'), interpretSeatOf(g, 'p2'), name)
+    assert.equal(interpretGameChoices(g, 'p1').allChoices, interpretSeatOf(g, 'p1').allChoices, name)
+    assert.notEqual(interpretSeatOf({ ...g }, 'p2'), interpretSeatOf(g, 'p2'), name)
   }
 })
