@@ -5,7 +5,7 @@
 //   advance and three encounter reveals → round 2 → an undo from Wendy's seat
 // Moves click what a player would click. The engine is read only to wait for it
 // and to check its side; every screen check reads all three windows.
-import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw } from '../steps.mjs'
+import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw, recordShown, shown } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -143,6 +143,8 @@ export const steps = [
     name: 'Roland: 1 damage → Guard Dog, 1 damage + 2 horror → Roland, skips Guard Dog',
     run: async (c) => {
       await soak(c, 'roland', [['asset', 'damage'], ['investigator', 'damage'], ['investigator', 'horror'], ['investigator', 'horror']])
+      // The upkeep that follows: what each window shows, in order (checked in the next step).
+      await recordShown(c)
       await c.answer('roland', '.reaction-stack-panel .skip-trigger-btn')
       const roland = (await c.engine.get()).investigators.c01001
       return expectEngine(c, 'Roland damage/horror', `${tokens(roland, 'Damage')}/${tokens(roland, 'Horror')}`, '2/4')
@@ -154,6 +156,13 @@ export const steps = [
     run: async (c) => {
       for (const n of c.names) {
         await c.until(`${n}'s upkeep draw spotlight`, async () => !!surface(await c.read(n), 'drawSpotlight'))
+        /* The spotlight takes its draw row's place in log order (lockQueue.ts): the upkeep
+         * phase scene and the draw row have played, the rows logged after it have not. */
+        const seen = await shown(c, n)
+        const at = seen.indexOf('spotlight')
+        const upkeep = seen.findIndex((x) => x.includes('정리'))
+        if (upkeep < 0 || upkeep > at || !seen[at - 1]?.includes('뽑음'))
+          throw new Error(`${n}: the spotlight is not right after the upkeep draw row: ${JSON.stringify(seen)}`)
         await c.page(n).click('.spotlight .spotlight__ok')
         await c.page(n).mouse.move(2, 898)
       }
