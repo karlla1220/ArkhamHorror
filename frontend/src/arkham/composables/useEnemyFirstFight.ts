@@ -81,7 +81,7 @@ function fightTargets(q: Json): Set<string> | null {
 // What an answer leads to: the targets its next question offers, or, when the engine
 // asked nothing and started the test at once (Flashlight, a weapon with one enemy in
 // reach), that test's target.
-function reachedTargets(run: PreviewRun | undefined): Set<string> | null {
+export function reachedTargets(run: PreviewRun | undefined): Set<string> | null {
   if (run?.status !== 'ok') return null
   const fromQuestion = fightTargets(run.question)
   if (fromQuestion) return fromQuestion

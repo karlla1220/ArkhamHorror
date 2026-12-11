@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 test('enemy-first fight reads target questions the way the engine asks them', async t => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { questionChoices, fightTargetOf } = await server.ssrLoadModule('/src/arkham/composables/useEnemyFirstFight.ts')
+  const { questionChoices, fightTargetOf, reachedTargets } = await server.ssrLoadModule('/src/arkham/composables/useEnemyFirstFight.ts')
 
   // Investigator/Runner.hs ChooseFightEnemy: chooseOne of FightLabel per enemy.
   const target = { tag: 'ChooseOne', choices: [
@@ -25,6 +25,13 @@ test('enemy-first fight reads target questions the way the engine asks them', as
 
   // Evading goes the same way: the evade target question names the enemy too.
   assert.equal(fightTargetOf({ tag: 'EvadeLabel', enemyId: 'e3', messages: [] }), 'e3')
+
+  // Investigating goes the same way: Local Map asks between locations (TargetLabel).
+  assert.equal(fightTargetOf({ tag: 'TargetLabel', target: { tag: 'LocationTarget', contents: 'l1' }, messages: [] }), 'l1')
+  // No question, a test started at once (Flashlight, a weapon with one enemy in reach): its target.
+  assert.deepEqual(reachedTargets({ status: 'ok', question: null, skillTest: { target: { tag: 'LocationTarget', contents: 'l2' } } }), new Set(['l2']))
+  assert.deepEqual(reachedTargets({ status: 'ok', question: null, skillTest: { target: { tag: 'EnemyTarget', contents: 'e4' } } }), new Set(['e4']))
+  assert.equal(reachedTargets({ status: 'unknown', reason: 'x', question: null, skillTest: null }), null)
 
   // Something that is not a question at all.
   assert.equal(questionChoices(null), null)
