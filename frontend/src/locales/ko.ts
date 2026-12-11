@@ -1,6 +1,8 @@
 import base from '@/locales/ko/base.json'
 import cardOption from '@/locales/ko/cardOption.json'
 import { homebrewTraits } from '@/locales/homebrew'
+import modifiers from '@/locales/ko/modifiers.json'
+import traits from '@/locales/ko/traits.json'
 import event from '@/locales/ko/event.json'
 import log from '@/locales/ko/log.json'
 import cards from '@/locales/ko/cards.json'
@@ -32,6 +34,8 @@ export default
   , scenarioNames
   , campaignNames
   , cardSetNames
-  , ...homebrewTraits('ko')
+  , ...modifiers
+  , ...traits
+  , ...homebrewTraits('ko', traits.trait)
   , theLabyrinthsOfLunacy: theLabyrinthsOfLunacyLog
   }
