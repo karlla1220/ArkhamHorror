@@ -195,6 +195,9 @@ by `all` (for probes while writing one).
 - **Not fixed:** when websocket updates arrive and how long log playback holds
   a question. Steps never sleep for these: they poll until the engine and every
   window agree, or fail after a timeout with what they last saw.
+- `CPU_THROTTLE=8 node harness/e2e/run.mjs …` slows each window's main thread
+  8x (Chrome's CPU throttling), as on a busy machine: timing flakes that only
+  show under load reproduce this way.
 - `node harness/e2e/build-fixture.mjs` rebuilds the fixture from scratch (fixed
   decks from `fixtures/decks`, first choice everywhere) when a backend change
   stops the old export importing.
