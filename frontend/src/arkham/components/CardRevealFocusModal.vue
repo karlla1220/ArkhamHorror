@@ -166,8 +166,7 @@ const isTreacheryCard = computed(
         <div v-if="isEnemyCard && !sceneMissing" class="crf-scene" :style="cardStyle">
           <SceneEnemyCard
             :artId="sceneArtId"
-            :damage="sceneEnemy?.healthDamage"
-            :horror="sceneEnemy?.sanityDamage"
+            :enemy="sceneEnemy"
             @missing="sceneMissing = true"
           />
         </div>
