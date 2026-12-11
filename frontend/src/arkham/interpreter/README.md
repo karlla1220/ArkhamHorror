@@ -16,7 +16,8 @@ type ChoiceKind =
   | 'action'      // a button of the action dock; actionCategory says which (endTurn too)
   | 'trigger'     // a triggered ability or a fast play; triggerKind says which
   | 'skip'        // passes a timing window: SkipTriggersButton, Done in a window
-  | 'testControl' // StartSkillTestButton, SkillTestApplyResultsButton
+  | 'startTest'   // StartSkillTestButton; sourceRef is the investigator testing
+  | 'applyResults' // SkillTestApplyResultsButton
   | 'commit' | 'uncommit'  // a card into / back out of the skill test
   | 'soak'        // damage or horror onto an investigator or asset
   | 'target'      // a chip on the target bar
@@ -35,9 +36,10 @@ type Surface =
 |---|---|
 | EndTurnButton | action (endTurn) |
 | SkipTriggersButton | skip |
-| StartSkillTestButton, SkillTestApplyResultsButton | testControl |
+| StartSkillTestButton | startTest (sourceRef: its investigator) |
+| SkillTestApplyResultsButton | applyResults |
 | FightLabel(+WithSkill), EvadeLabel(+WithSkill), EngageLabel | action; target when asked inside an action already under way (not a player window, and `inAction` or no EndTurn beside it) |
-| ComponentLabel / AuxiliaryComponentLabel, Damage/HorrorToken | soak |
+| ComponentLabel / AuxiliaryComponentLabel, Damage/HorrorToken | soak (every component label: `tokenType`, `auxiliary`) |
 | — InvestigatorDeckComponent | action (draw) |
 | — ResourceToken on an investigator, in a player window | action (resource) |
 | — any other token | action (cardAbility) in a player window, else target |
@@ -99,9 +101,10 @@ off a message tag) are what tells them apart. No row counts choices except row 1
 | `reactionStack` (5 buckets + skip + windowTags) | `reactionStackOf(hub)`: `kind === 'trigger'` by `triggerKind`, `kind === 'skip'` (shared by the reaction dock and the skill test screen) |
 | `handChoices` | removed (no reader) |
 | `skillTestCommitChoices`, `skillTestUncommitChoices` | `kind === 'commit'`, `'uncommit'` |
-| `skillTestControls` | `kind === 'testControl'` |
+| `skillTestControls` | `kind === 'startTest'`, `'applyResults'` |
 | `targetChoices`, `focusChoices`, `fallbackChoices` | `kind === 'target'`, `'option'`, `'fallback'` |
-| `damageAssignment.choices`, `.doneChoice` | `kind === 'soak'`; the choice marked `isSkipOrDone` |
+| `damageAssignment.choices`, `.doneChoice` | `kind === 'soak'` (recipient `targetRef`, `tokenType`, `auxiliary`); the choice marked `isSkipOrDone` |
+| raw `ComponentLabel.component.tokenType` (HUD chips) | `tokenType` on the choice; `auxiliary` marks AuxiliaryComponentLabel |
 | `damageAssignment` {damage, horror, attackerId} | kept (question-level numbers) |
 | `seatQuestions[].windowKind` | `seatQuestions[].surface` |
 | `conservation` | kept: every index gets a kind; fallbacks listed |
