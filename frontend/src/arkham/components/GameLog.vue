@@ -260,6 +260,8 @@ watch(
    text, and the sidebar itself is pale in a light theme) but fills its parent
    with no margin, no radius and no second edge. */
 .game-log {
+  /* Hangul in the log reads in 본명조; Latin stays on the app's Noto Sans. */
+  font-family: "BonMyeongjo", "Noto Sans", Avenir, Helvetica, Arial, sans-serif;
   background: var(--neutral-dark);
   width: 100%;
   height: 100%;
