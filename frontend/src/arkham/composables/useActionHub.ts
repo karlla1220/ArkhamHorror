@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import {
   interpretGameChoices,
+  isBoardSurface,
   type ActionCategory,
   type ActionHubViewModel,
   type EntityRef,
@@ -79,7 +80,7 @@ export function createActionHub(
       boardHighlight.clearHover()
       const phaseChanged = prev && prev[1] !== nextPhase
       const playerChanged = prev && prev[2] !== nextPlayer
-      if (hub.value.windowKind === 'action' || phaseChanged || playerChanged) {
+      if (hub.value.surface === 'actions' || hub.value.envelope?.isPlayerWindow || phaseChanged || playerChanged) {
         lastActionSourceRef.value = null
       }
     },
@@ -109,11 +110,8 @@ export function createActionHub(
     activePickerEntityId.value = null
   }
 
-  const choicesForCategory = (category: ActionCategory): InterpretedChoice[] => {
-    const dock = hub.value.actionDock
-    if (category === 'endTurn') return dock.endTurn ? [dock.endTurn] : []
-    return dock[category]
-  }
+  const choicesForCategory = (category: ActionCategory): InterpretedChoice[] =>
+    hub.value.allChoices.filter((c) => c.kind === 'action' && c.actionCategory === category)
 
   const choicesForEnemy = (enemyId: string): InterpretedChoice[] => {
     return hub.value.allChoices.filter((choice) => enemyOfChoice(choice) === enemyId)
@@ -127,7 +125,7 @@ export function createActionHub(
 
   const confirmAction = (index: number): boolean => {
     // Only on the board: a question modal's own buttons are already the choice.
-    if (hub.value.activeFocusSurface !== 'none') return false
+    if (!isBoardSurface(hub.value.surface)) return false
     const choice = hub.value.allChoices.find((c) => c.index === index)
     const type = choice?.ability?.type
     if (!choice || type?.tag !== 'ActionAbility') return false

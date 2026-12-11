@@ -12,7 +12,7 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import type { InterpretedChoice, SeatQuestionSummary } from '@/arkham/interpreter'
+import { reactionStackOf, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -43,12 +43,12 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 // While the skill test owns the screen it shows the reaction/timing UI itself,
 // so the right-rail duplicate panel stays out (one place for triggers).
-const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.activeFocusSurface === 'skillTest')
+const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.surface === 'skillTest')
 
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
 
-const stack = computed(() => hub.value.reactionStack)
+const stack = computed(() => reactionStackOf(hub.value))
 
 const triggerGroups = computed(() => {
   const groups: Array<{
@@ -131,8 +131,8 @@ function seatName(seat: SeatQuestionSummary): string {
 function seatBadgeText(seat: SeatQuestionSummary): string {
   if (seat.hasForced) return t('Forced')
   if (seat.hasReaction) return t('Reaction')
-  if (seat.windowKind === 'damageAssignment') return t('hud.dock.seatDamage')
-  if (seat.windowKind === 'skillTest') return t('hud.dock.seatTest')
+  if (seat.surface === 'damageAssignment') return t('hud.dock.seatDamage')
+  if (seat.surface === 'skillTest') return t('hud.dock.seatTest')
   return t('hud.dock.seatAction')
 }
 
