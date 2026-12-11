@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import {
   interpretGameChoices,
+  isBoardSurface,
   type ActionCategory,
   type ActionHubViewModel,
   type EntityRef,
@@ -79,7 +80,7 @@ export function createActionHub(
       boardHighlight.clearHover()
       const phaseChanged = prev && prev[1] !== nextPhase
       const playerChanged = prev && prev[2] !== nextPlayer
-      if (hub.value.windowKind === 'action' || phaseChanged || playerChanged) {
+      if (hub.value.surface === 'actions' || hub.value.envelope?.isPlayerWindow || phaseChanged || playerChanged) {
         lastActionSourceRef.value = null
       }
     },
@@ -127,7 +128,7 @@ export function createActionHub(
 
   const confirmAction = (index: number): boolean => {
     // Only on the board: a question modal's own buttons are already the choice.
-    if (hub.value.activeFocusSurface !== 'none') return false
+    if (!isBoardSurface(hub.value.surface)) return false
     const choice = hub.value.allChoices.find((c) => c.index === index)
     const type = choice?.ability?.type
     if (!choice || type?.tag !== 'ActionAbility') return false

@@ -23,50 +23,18 @@ import {
 import type {
   AgendaActSpotlight,
   ActionCategory,
-  ActionDockBuckets,
   ActionHubViewModel,
   ChoiceConservationReport,
+  ChoiceKind,
   DamageAssignmentSummary,
   EntityRef,
-  FocusMode,
   IndexedChoice,
   InterpretedChoice,
-  PresentationSlot,
   QuestionEnvelope,
-  ReactionStackBuckets,
   SeatQuestionSummary,
-  WindowKind,
+  Surface,
+  TriggerKind,
 } from './types'
-
-function emptyActionDock(): ActionDockBuckets {
-  return {
-    investigate: [],
-    move: [],
-    fight: [],
-    evade: [],
-    engage: [],
-    parley: [],
-    explore: [],
-    resign: [],
-    draw: [],
-    resource: [],
-    playCard: [],
-    cardAbility: [],
-    endTurn: null,
-  }
-}
-
-function emptyReactionStack(): ReactionStackBuckets {
-  return {
-    forced: [],
-    reactions: [],
-    fasts: [],
-    objectives: [],
-    other: [],
-    skipChoice: null,
-    windowTags: [],
-  }
-}
 
 type LeafAbilityType = Exclude<AbilityType, { tag: 'Objective' } | { tag: 'DelayedAbility' }>
 
@@ -134,24 +102,6 @@ function resolveComponentEntity(game: Game, component: Component): EntityRef {
     case 'AssetComponent':
       return resolveEntityByTagAndId(game, 'AssetTarget', component.assetId)
   }
-}
-
-function hasDamageAssignmentChoices(
-  game: Game,
-  playerId: string,
-  indexedChoices: IndexedChoice[],
-): { damage: number; horror: number } | null {
-  const parsed = damageAssignmentTokens(game, playerId)
-  if (parsed) return parsed
-
-  const hasSoakComponent = indexedChoices.some(
-    ({ message }) =>
-      (message.tag === MessageType.COMPONENT_LABEL ||
-        message.tag === MessageType.AUXILIARY_COMPONENT_LABEL) &&
-      isDamageOrHorrorComponent(message.component),
-  )
-  if (!hasSoakComponent) return null
-  return { damage: 0, horror: 0 }
 }
 
 /** Tags of the messages a choice resolves (top level only), as `collectMessageTags` names them. */
@@ -279,7 +229,6 @@ function classifyAbilityLabel(
   const base = {
     index,
     message,
-    secondarySlots: [] as PresentationSlot[],
     actions: [] as Action[],
     ability,
     sourceRef,
@@ -297,7 +246,7 @@ function classifyAbilityLabel(
   if (isObjective) {
     return {
       ...base,
-      primarySlot: 'reactionStack',
+      kind: 'trigger',
       actionCategory: null,
       triggerKind: 'objective',
     }
@@ -309,7 +258,7 @@ function classifyAbilityLabel(
       const actionCategory = categorizeActions(actions)
       return {
         ...base,
-        primarySlot: 'actionDock',
+        kind: 'action',
         actionCategory,
         triggerKind: null,
         actions,
@@ -321,7 +270,7 @@ function classifyAbilityLabel(
       const actionCategory = categorizeActions(actions)
       return {
         ...base,
-        primarySlot: 'actionDock',
+        kind: 'action',
         actionCategory,
         triggerKind: null,
         actions,
@@ -336,7 +285,7 @@ function classifyAbilityLabel(
     case 'CustomKeywordAbility': {
       return {
         ...base,
-        primarySlot: 'reactionStack',
+        kind: 'trigger',
         actionCategory: null,
         triggerKind: 'forced',
         labelHint:
@@ -350,7 +299,7 @@ function classifyAbilityLabel(
     case 'ConstantReaction': {
       return {
         ...base,
-        primarySlot: 'reactionStack',
+        kind: 'trigger',
         actionCategory: null,
         triggerKind: 'reaction',
         labelHint:
@@ -362,7 +311,7 @@ function classifyAbilityLabel(
     case 'FastAbility': {
       return {
         ...base,
-        primarySlot: 'reactionStack',
+        kind: 'trigger',
         actionCategory: null,
         triggerKind: 'fast',
       }
@@ -372,14 +321,14 @@ function classifyAbilityLabel(
       if (envelope.isPlayerWindow) {
         return {
           ...base,
-          primarySlot: 'actionDock',
+          kind: 'action',
           actionCategory: 'cardAbility',
           triggerKind: null,
         }
       }
       return {
         ...base,
-        primarySlot: 'reactionStack',
+        kind: 'trigger',
         actionCategory: null,
         triggerKind: 'other',
       }
@@ -388,7 +337,7 @@ function classifyAbilityLabel(
     case 'ConstantAbility': {
       return {
         ...base,
-        primarySlot: 'reactionStack',
+        kind: 'trigger',
         actionCategory: null,
         triggerKind: 'other',
       }
@@ -399,7 +348,7 @@ function classifyAbilityLabel(
       void _exhaustive
       return {
         ...base,
-        primarySlot: 'fallback',
+        kind: 'fallback',
         actionCategory: null,
         triggerKind: null,
         isFallback: true,
@@ -413,15 +362,13 @@ function classifySingleChoice(
   game: Game,
   indexed: IndexedChoice,
   envelope: QuestionEnvelope,
-  isDamageAssignment: boolean,
 ): InterpretedChoice {
   const { index, message } = indexed
   const makeBase = (
-    overrides: Partial<InterpretedChoice> & { primarySlot: PresentationSlot },
+    overrides: Partial<InterpretedChoice> & { kind: ChoiceKind },
   ): InterpretedChoice => ({
     index,
     message,
-    secondarySlots: [],
     actionCategory: null,
     triggerKind: null,
     actions: [],
@@ -442,7 +389,7 @@ function classifySingleChoice(
   switch (message.tag) {
     case MessageType.END_TURN_BUTTON:
       return makeBase({
-        primarySlot: 'actionDock',
+        kind: 'action',
         actionCategory: 'endTurn',
         sourceRef: resolveEntityByTagAndId(game, 'InvestigatorSource', message.investigatorId),
         labelHint: 'End Turn',
@@ -450,7 +397,7 @@ function classifySingleChoice(
 
     case MessageType.SKIP_TRIGGERS_BUTTON:
       return makeBase({
-        primarySlot: 'reactionStack',
+        kind: 'skip',
         sourceRef: resolveEntityByTagAndId(game, 'InvestigatorSource', message.investigatorId),
         labelHint: 'Skip Triggers',
         isSkipOrDone: true,
@@ -458,14 +405,14 @@ function classifySingleChoice(
 
     case MessageType.START_SKILL_TEST_BUTTON:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'testControl',
         sourceRef: resolveEntityByTagAndId(game, 'InvestigatorSource', message.investigatorId),
         labelHint: 'Start Skill Test',
       })
 
     case MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'testControl',
         labelHint: 'Apply Skill Test Results',
       })
 
@@ -486,7 +433,7 @@ function classifySingleChoice(
           ? resolveSourceEntity(game, envelope.sources[0], null)
           : null
       return makeBase({
-        primarySlot: isActionSubTarget ? 'targetPrompt' : 'actionDock',
+        kind: isActionSubTarget ? 'target' : 'action',
         actionCategory: action.category,
         actions: [action.action],
         sourceRef,
@@ -504,7 +451,7 @@ function classifySingleChoice(
 
       if (isDamageOrHorrorComponent(message.component)) {
         return makeBase({
-          primarySlot: 'focusStage',
+          kind: 'soak',
           targetRef,
           highlightIds,
           labelHint:
@@ -517,7 +464,7 @@ function classifySingleChoice(
 
       if (message.component.tag === 'InvestigatorDeckComponent') {
         return makeBase({
-          primarySlot: 'actionDock',
+          kind: 'action',
           actionCategory: 'draw',
           actions: ['Draw'],
           targetRef,
@@ -533,7 +480,7 @@ function classifySingleChoice(
         envelope.isPlayerWindow
       ) {
         return makeBase({
-          primarySlot: 'actionDock',
+          kind: 'action',
           actionCategory: 'resource',
           actions: ['Resource'],
           targetRef,
@@ -545,7 +492,7 @@ function classifySingleChoice(
 
       // Non-standard component choice (e.g. ClueToken / DoomToken / Asset resource click)
       return makeBase({
-        primarySlot: envelope.isPlayerWindow ? 'actionDock' : 'targetPrompt',
+        kind: envelope.isPlayerWindow ? 'action' : 'target',
         actionCategory: envelope.isPlayerWindow ? 'cardAbility' : null,
         targetRef,
         highlightIds,
@@ -564,8 +511,7 @@ function classifySingleChoice(
       // 1. Strict skill test card commit / uncommit (never matches Fast card plays)
       if (isSkillTestCommitChoice(game, message, targetRef, envelope)) {
         return makeBase({
-          primarySlot: 'handFan',
-          secondarySlots: ['focusStage'],
+          kind: resolvedTags(message).includes('SkillTestUncommitCard') ? 'uncommit' : 'commit',
           targetRef,
           highlightIds,
           labelHint: labelHint ?? 'SkillTestCommit',
@@ -579,8 +525,7 @@ function classifySingleChoice(
       ) {
         if (!envelope.isWindow) {
           return makeBase({
-            primarySlot: 'handFan',
-            secondarySlots: ['actionDock'],
+            kind: 'action',
             actionCategory: 'playCard',
             actions: ['Play'],
             targetRef,
@@ -589,8 +534,7 @@ function classifySingleChoice(
           })
         }
         return makeBase({
-          primarySlot: 'reactionStack',
-          secondarySlots: ['handFan'],
+          kind: 'trigger',
           triggerKind: 'fast',
           actions: ['Play'],
           targetRef,
@@ -602,8 +546,7 @@ function classifySingleChoice(
       // 3. Hand card play during a player window
       if (targetRef?.inHand && envelope.isPlayerWindow) {
         return makeBase({
-          primarySlot: 'handFan',
-          secondarySlots: ['actionDock'],
+          kind: 'action',
           actionCategory: 'playCard',
           actions: ['Play'],
           targetRef,
@@ -615,7 +558,7 @@ function classifySingleChoice(
       // 3. Direct location move target during action window
       if (envelope.isPlayerWindow && targetRef?.kind === 'location' && targetRef.inPlay) {
         return makeBase({
-          primarySlot: 'actionDock',
+          kind: 'action',
           actionCategory: 'move',
           actions: ['Move'],
           targetRef,
@@ -628,7 +571,7 @@ function classifySingleChoice(
       // 4. Extend search deck placeholder (stays in focus stage search modal)
       if (message.target.tag === 'LabeledTarget' && message.target.label === 'extendSearchDeck') {
         return makeBase({
-          primarySlot: 'focusStage',
+          kind: 'option',
           targetRef,
           highlightIds,
           labelHint: message.target.label,
@@ -639,7 +582,7 @@ function classifySingleChoice(
       // Even if targetRef is null or ghost/off-board, targetPrompt renders a clickable chip so nothing is lost.
       if (!targetRef || targetRef.kind === 'unknown') {
         return makeBase({
-          primarySlot: 'fallback',
+          kind: 'fallback',
           targetRef,
           highlightIds,
           labelHint: labelHint ?? message.target.tag,
@@ -649,45 +592,33 @@ function classifySingleChoice(
       }
 
       return makeBase({
-        primarySlot: 'targetPrompt',
+        kind: 'target',
         targetRef,
         highlightIds,
         labelHint,
       })
     }
 
-    case MessageType.DONE: {
-      if (isDamageAssignment) {
-        return makeBase({
-          primarySlot: 'focusStage',
-          labelHint: message.label,
-          isSkipOrDone: true,
-        })
-      }
-      if (envelope.isWindow && !envelope.isPlayerWindow) {
-        return makeBase({
-          primarySlot: 'reactionStack',
-          labelHint: message.label,
-          isSkipOrDone: true,
-        })
-      }
+    case MessageType.DONE:
+      // Passing a timing window is the reaction dock's skip; elsewhere it is the question's own button.
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: envelope.isWindow && !envelope.isPlayerWindow ? 'skip' : 'option',
         labelHint: message.label,
         isSkipOrDone: true,
       })
-    }
 
     case MessageType.EFFECT_ACTION_BUTTON:
       return makeBase({
-        primarySlot: envelope.isPlayerWindow ? 'actionDock' : 'focusStage',
+        kind: envelope.isPlayerWindow ? 'action' : 'option',
         actionCategory: envelope.isPlayerWindow ? 'cardAbility' : null,
+        // The effect it runs, so a component can find its button by the effect's id.
+        sourceRef: resolveEntityByTagAndId(game, 'EffectSource', message.effectId),
         labelHint: message.tooltip,
       })
 
     case MessageType.SCENARIO_LABEL:
       return makeBase({
-        primarySlot: envelope.isPlayerWindow ? 'actionDock' : 'focusStage',
+        kind: envelope.isPlayerWindow ? 'action' : 'option',
         actionCategory: envelope.isPlayerWindow ? 'cardAbility' : null,
         sourceRef: resolveEntityByTagAndId(game, 'ScenarioSource', message.scenarioId),
         labelHint: message.label,
@@ -696,7 +627,7 @@ function classifySingleChoice(
     case MessageType.LABEL: {
       const finishesMulligan = resolvedTags(message).includes('FinishedWithMulligan')
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         isSkipOrDone: finishesMulligan,
         finishesMulligan,
         labelHint: message.label,
@@ -705,63 +636,63 @@ function classifySingleChoice(
 
     case MessageType.INVALID_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.label,
       })
 
     case MessageType.TOOLTIP_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.label,
       })
 
     case MessageType.COST_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.cost.tag,
       })
 
     case MessageType.INFO:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.flavor.title ?? null,
       })
 
     case MessageType.SKILL_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.skillType,
       })
 
     case MessageType.SKILL_LABEL_WITH_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.label,
       })
 
     case MessageType.CARD_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         targetRef: resolveEntityByTagAndId(game, 'CardCodeTarget', message.cardCode, message.cardCode),
         labelHint: message.cardCode,
       })
 
     case MessageType.CARD_PILE:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: `CardPile (${message.pile.length})`,
       })
 
     case MessageType.CHAOS_TOKEN_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         targetRef: resolveEntityByTagAndId(game, 'ChaosTokenFaceTarget', message.face),
         labelHint: message.face,
       })
 
     case MessageType.TOKEN_GROUP_CHOICE:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         sourceRef: resolveEntityByTagAndId(game, 'InvestigatorSource', message.investigatorId),
         labelHint: 'ChaosTokenGroupChoice',
       })
@@ -769,7 +700,7 @@ function classifySingleChoice(
     case MessageType.PORTRAIT_LABEL: {
       const targetRef = resolveEntityByTagAndId(game, 'InvestigatorTarget', message.investigatorId)
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         targetRef,
         highlightIds: collectHighlightIds(targetRef),
         labelHint: message.investigatorId,
@@ -778,26 +709,26 @@ function classifySingleChoice(
 
     case MessageType.KEY_LABEL:
       return makeBase({
-        primarySlot: 'targetPrompt',
+        kind: 'target',
         // A chaos token used as a key shows its face; any other key its name.
         labelHint: message.key.tag === 'TokenKey' ? message.key.contents.face : message.key.tag,
       })
 
     case MessageType.GRID_LABEL:
       return makeBase({
-        primarySlot: 'targetPrompt',
+        kind: 'target',
         labelHint: message.gridLabel,
       })
 
     case MessageType.CONNECTION_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.connection,
       })
 
     case MessageType.TAROT_LABEL:
       return makeBase({
-        primarySlot: 'focusStage',
+        kind: 'option',
         labelHint: message.tarotCard.arcana,
       })
 
@@ -805,7 +736,7 @@ function classifySingleChoice(
       const _exhaustive: never = message
       void _exhaustive
       return makeBase({
-        primarySlot: 'fallback',
+        kind: 'fallback',
         isFallback: true,
         fallbackReason: `Unknown Message.tag: ${(message as { tag?: string })?.tag ?? 'unknown'}`,
         labelHint: (message as { label?: string; tag?: string })?.label ?? (message as { tag?: string })?.tag ?? 'Choice',
@@ -814,261 +745,70 @@ function classifySingleChoice(
   }
 }
 
-function addToActionDock(dock: ActionDockBuckets, item: InterpretedChoice): void {
-  if (!item.actionCategory) return
-  if (item.actionCategory === 'endTurn') {
-    dock.endTurn = item
-    return
-  }
-  dock[item.actionCategory].push(item)
+/** The surfaces that leave the board free (no central modal of a question's own). */
+export const isBoardSurface = (surface: Surface) => surface === 'idle' || surface === 'actions' || surface === 'triggers'
+
+/** Every choice of these kinds, in backend order. */
+export function choicesOf(hub: { allChoices: InterpretedChoice[] }, ...kinds: ChoiceKind[]): InterpretedChoice[] {
+  return hub.allChoices.filter((c) => kinds.includes(c.kind))
 }
 
-function addToReactionStack(stack: ReactionStackBuckets, item: InterpretedChoice): void {
-  // Only one skip button; a second skip/done (e.g. Done beside Skip Triggers) is still a choice.
-  if (item.isSkipOrDone && !stack.skipChoice) {
-    stack.skipChoice = item
-    return
-  }
-  for (const tag of item.windowTags) {
-    if (!stack.windowTags.includes(tag)) stack.windowTags.push(tag)
-  }
-  switch (item.triggerKind) {
-    case 'forced':
-      stack.forced.push(item)
-      break
-    case 'reaction':
-      stack.reactions.push(item)
-      break
-    case 'fast':
-      stack.fasts.push(item)
-      break
-    case 'objective':
-      stack.objectives.push(item)
-      break
-    default:
-      stack.other.push(item)
-      break
-  }
-}
-
-/** Every choice in the action dock, endTurn included. */
-export function actionDockChoices(dock: ActionDockBuckets): InterpretedChoice[] {
-  const { endTurn, ...buckets } = dock
-  return [...Object.values(buckets).flat(), ...(endTurn ? [endTurn] : [])]
-}
-
-function hasActionDockChoices(dock: ActionDockBuckets): boolean {
-  return actionDockChoices(dock).length > 0
-}
-
-function hasAnyReactionTrigger(stack: ReactionStackBuckets): boolean {
-  return (
-    stack.forced.length > 0 ||
-    stack.reactions.length > 0 ||
-    stack.fasts.length > 0 ||
-    stack.objectives.length > 0 ||
-    stack.other.length > 0
-  )
-}
-
-function determineWindowAndFocus(
-  game: Game,
-  envelope: QuestionEnvelope | null,
-  actionDock: ActionDockBuckets,
-  reactionStack: ReactionStackBuckets,
-  damageAssignment: DamageAssignmentSummary | null,
-  targetChoices: InterpretedChoice[],
-  focusChoices: InterpretedChoice[],
-  fallbackChoices: InterpretedChoice[],
-  skillTestControls: InterpretedChoice[],
-  skillTestCommitChoices: InterpretedChoice[],
-  skillTestUncommitChoices: InterpretedChoice[],
-): { windowKind: WindowKind; focusMode: FocusMode } {
-  if (!envelope) {
-    return { windowKind: 'idle', focusMode: 'none' }
-  }
-
-  if (envelope.isDedicatedScreen) {
-    return { windowKind: 'dedicatedScreen', focusMode: 'dedicatedScreen' }
-  }
-
-  if (envelope.leafTag === QuestionType.READ || envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD) {
-    return { windowKind: 'cardReveal', focusMode: 'cardReveal' }
-  }
-
-  if (envelope.isStructuredPicker) {
-    return { windowKind: 'prompt', focusMode: 'structuredPicker' }
-  }
-
-  if (damageAssignment) {
-    return { windowKind: 'damageAssignment', focusMode: 'damageAssignment' }
-  }
-
-  if (game.skillTest && questionConcernsSkillTest(game, envelope)) {
-    // Nested triggered action during an outer skill test (e.g. Ursula Downs Elder Sign move -> reaction Investigate).
-    // Yield central SkillTestFocusModal focus so ActionCommandDock, HandFan, and TargetPromptBar can resolve the action cleanly.
-    const isNestedActionDuringSkillTest =
-      !envelope.isWindow &&
-      hasActionDockChoices(actionDock) &&
-      skillTestControls.length === 0 &&
-      skillTestCommitChoices.length === 0 &&
-      skillTestUncommitChoices.length === 0 &&
-      reactionStack.forced.length === 0 &&
-      reactionStack.reactions.length === 0 &&
-      focusChoices.every((c) => c.isSkipOrDone)
-    if (isNestedActionDuringSkillTest) {
-      return { windowKind: 'action', focusMode: 'none' }
-    }
-
-    const hasForced = reactionStack.forced.length > 0
-    const hasReaction = reactionStack.reactions.length > 0
-    const hasFastOnly = !hasForced && !hasReaction && reactionStack.fasts.length > 0 && skillTestControls.length === 0
-    const windowKind: WindowKind = hasForced
-      ? 'forced'
-      : hasReaction
-        ? 'reaction'
-        : hasFastOnly
-          ? 'fast'
-          : 'skillTest'
-    return { windowKind, focusMode: 'skillTest' }
-  }
-
-  if (envelope.isPlayerWindow) {
-    const hasModalOnlyChoices = focusChoices.length > 0 || fallbackChoices.length > 0
-    return {
-      windowKind: 'action',
-      focusMode: hasModalOnlyChoices ? 'genericChoice' : 'none',
-    }
-  }
-
-  if (envelope.isWindow || hasAnyReactionTrigger(reactionStack)) {
-    const windowKind: WindowKind =
-      reactionStack.forced.length > 0
-        ? 'forced'
-        : reactionStack.reactions.length > 0
-          ? 'reaction'
-          : 'fast'
-    const focusMode: FocusMode =
-      focusChoices.length > 0 || fallbackChoices.length > 0
-        ? 'genericChoice'
-        : targetChoices.length > 0
-          ? 'targetPrompt'
-          : 'none'
-    return { windowKind, focusMode }
-  }
-
-  if (hasActionDockChoices(actionDock) && focusChoices.every((c) => c.isSkipOrDone)) {
-    return { windowKind: 'action', focusMode: 'none' }
-  }
-
-  if (targetChoices.length > 0 && focusChoices.length === 0 && fallbackChoices.length === 0) {
-    return { windowKind: 'targeting', focusMode: 'targetPrompt' }
-  }
-
-  if (targetChoices.length > 0 && focusChoices.every((c) => c.isSkipOrDone) && fallbackChoices.length === 0) {
-    return { windowKind: 'targeting', focusMode: 'targetPrompt' }
-  }
-
-  // Keep final 0-cards-left Mulligan ("doneWithMulligan" only) on the same non-blocking TargetPromptBar
-  if (
-    targetChoices.length === 0 &&
-    fallbackChoices.length === 0 &&
-    focusChoices.length === 1 &&
-    focusChoices[0].finishesMulligan
-  ) {
-    return { windowKind: 'targeting', focusMode: 'targetPrompt' }
-  }
-
-  if (focusChoices.length > 0 || fallbackChoices.length > 0 || targetChoices.length > 0) {
-    return { windowKind: 'prompt', focusMode: 'genericChoice' }
-  }
-
-  return { windowKind: 'prompt', focusMode: 'none' }
+/* Which surface owns a seat's question: the README's surface table, row by row. The
+ * question's own tag decides first; past row 7 the backend asks a triggered action, a
+ * target pick and a menu all as ChooseOne, so the kinds it holds (each read off a message
+ * tag) tell them apart. */
+function decideSurface(game: Game, envelope: QuestionEnvelope | null, choices: InterpretedChoice[]): Surface {
+  // A seat with nothing to answer watches an open test.
+  const watching: Surface = game.skillTest ? 'skillTest' : 'idle'
+  if (!envelope) return watching
+  const has = (kind: ChoiceKind) => choices.some((c) => c.kind === kind)
+  // Damage before anything else: never a stacked modal over the assignment.
+  if (has('soak')) return 'damageAssignment'
+  if (envelope.isDedicatedScreen) return 'dedicatedScreen'
+  if (envelope.leafTag === QuestionType.READ || envelope.leafTag === QuestionType.CHOOSE_ONE_WIZARD) return 'cardReveal'
+  if (envelope.isStructuredPicker) return 'structuredPicker'
+  if (choices.length === 0) return watching
+  // A question asked during a test that is not the test's own (a nested action, an act's
+  // objective) falls through and is shown as it would be outside the test.
+  if (game.skillTest && questionConcernsSkillTest(game, envelope)) return 'skillTest'
+  const menu = has('option') || has('fallback')
+  if (envelope.isPlayerWindow) return menu ? 'genericChoice' : 'actions'
+  if (envelope.isWindow || has('trigger')) return menu ? 'genericChoice' : has('target') ? 'targetPrompt' : 'triggers'
+  const noOptionButDone = choices.every((c) => c.kind !== 'option' || c.isSkipOrDone)
+  if (has('action') && noOptionButDone) return 'actions'
+  if (has('target') && !has('fallback') && noOptionButDone) return 'targetPrompt'
+  // The last mulligan step (no card left to redraw) stays on the same target bar.
+  if (choices.length === 1 && choices[0].finishesMulligan) return 'targetPrompt'
+  if (menu || has('target')) return 'genericChoice'
+  return 'triggers'
 }
 
 /** A seat's line in `seatQuestions`, read off that seat's own interpretation. */
 function summarizeSeat(seat: SeatInterpretation, activePlayerId: string): SeatQuestionSummary {
+  const hasTrigger = (kind: TriggerKind) => seat.allChoices.some((c) => c.kind === 'trigger' && c.triggerKind === kind)
   return {
     playerId: seat.playerId,
     investigatorId: seat.investigatorId,
-    windowKind: seat.windowKind,
+    surface: seat.surface,
     choiceCount: seat.allChoices.length,
-    hasForced: seat.reactionStack.forced.length > 0,
-    hasReaction: seat.reactionStack.reactions.length > 0,
-    hasFast: seat.reactionStack.fasts.length > 0,
+    hasForced: hasTrigger('forced'),
+    hasReaction: hasTrigger('reaction'),
+    hasFast: hasTrigger('fast'),
     isSkippable: seat.allChoices.some((c) => c.message.tag === MessageType.SKIP_TRIGGERS_BUTTON),
     isCurrentPlayer: seat.playerId === activePlayerId,
   }
 }
 
-function buildConservationReport(
-  rawChoices: IndexedChoice[],
-  actionDock: ActionDockBuckets,
-  reactionStack: ReactionStackBuckets,
-  handChoices: InterpretedChoice[],
-  targetChoices: InterpretedChoice[],
-  focusChoices: InterpretedChoice[],
-  fallbackChoices: InterpretedChoice[],
-  damageAssignment: DamageAssignmentSummary | null,
-  skillTestControls: InterpretedChoice[],
-  allChoices: InterpretedChoice[],
-): ChoiceConservationReport {
-  const covered = new Set<number>()
-  const mark = (items: InterpretedChoice[]) => {
-    for (const item of items) covered.add(item.index)
-  }
-
-  mark(actionDock.investigate)
-  mark(actionDock.move)
-  mark(actionDock.fight)
-  mark(actionDock.evade)
-  mark(actionDock.engage)
-  mark(actionDock.parley)
-  mark(actionDock.explore)
-  mark(actionDock.resign)
-  mark(actionDock.draw)
-  mark(actionDock.resource)
-  mark(actionDock.playCard)
-  mark(actionDock.cardAbility)
-  if (actionDock.endTurn) covered.add(actionDock.endTurn.index)
-
-  mark(reactionStack.forced)
-  mark(reactionStack.reactions)
-  mark(reactionStack.fasts)
-  mark(reactionStack.objectives)
-  mark(reactionStack.other)
-  if (reactionStack.skipChoice) covered.add(reactionStack.skipChoice.index)
-
-  mark(handChoices)
-  mark(targetChoices)
-  mark(focusChoices)
-  mark(fallbackChoices)
-  if (damageAssignment) {
-    mark(damageAssignment.choices)
-    if (damageAssignment.doneChoice) covered.add(damageAssignment.doneChoice.index)
-  }
-  mark(skillTestControls)
-
-  const missingIndices: number[] = []
-  for (const { index } of rawChoices) {
-    if (!covered.has(index)) {
-      missingIndices.push(index)
-      const item = allChoices[index]
-      if (item) {
-        item.primarySlot = 'fallback'
-        item.isFallback = true
-        item.fallbackReason = item.fallbackReason ?? 'Recovered by Choice Conservation Law'
-        fallbackChoices.push(item)
-        covered.add(index)
-      }
-    }
-  }
-
+/* Every backend index 0..N-1 gets exactly one interpreted choice with a kind; what fits
+ * no other kind is a fallback, shown as a plain button rather than dropped. */
+function buildConservationReport(rawChoices: IndexedChoice[], allChoices: InterpretedChoice[]): ChoiceConservationReport {
+  const covered = new Set(allChoices.map((c) => c.index))
+  const missingIndices = rawChoices.filter(({ index }) => !covered.has(index)).map(({ index }) => index)
   return {
     rawChoiceCount: rawChoices.length,
     interpretedCount: covered.size,
     missingIndices,
-    fallbackIndices: fallbackChoices.map((c) => c.index),
+    fallbackIndices: choicesOf({ allChoices }, 'fallback').map((c) => c.index),
     conserved: missingIndices.length === 0 && covered.size === rawChoices.length,
   }
 }
@@ -1101,7 +841,7 @@ export function interpretGameChoices(
   const agendaAct = agendaActSpotlight(game, playerId, seats, solo)
   return {
     ...own,
-    activeFocusSurface: agendaAct ? 'agendaAct' : own.activeFocusSurface,
+    surface: agendaAct ? 'agendaAct' : own.surface,
     agendaAct,
     seatQuestions: [...seats.values()].map((seat) => summarizeSeat(seat, playerId)),
     attackingEnemyIds: [
@@ -1152,149 +892,14 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   const investigatorId = findInvestigatorIdForPlayer(game, playerId)
   const rawQuestion = game.question?.[playerId] ?? null
   const envelope = rawQuestion ? unwrapQuestion(rawQuestion) : null
+  const allChoices = envelope ? envelope.indexedChoices.map((indexed) => classifySingleChoice(game, indexed, envelope)) : []
+  const surface = decideSurface(game, envelope, allChoices)
 
-  const actionDock = emptyActionDock()
-  const reactionStack = emptyReactionStack()
-  const handChoices: InterpretedChoice[] = []
-  const skillTestCommitChoices: InterpretedChoice[] = []
-  const skillTestUncommitChoices: InterpretedChoice[] = []
-  const targetChoices: InterpretedChoice[] = []
-  const focusChoices: InterpretedChoice[] = []
-  const fallbackChoices: InterpretedChoice[] = []
-  const skillTestControls: InterpretedChoice[] = []
-  const allChoices: InterpretedChoice[] = []
-
-  const damageTokens = envelope
-    ? hasDamageAssignmentChoices(game, playerId, envelope.indexedChoices)
+  // The numbers left to assign; a question without them (a soak offered alone) assigns 0.
+  const tokens = surface === 'damageAssignment' ? damageAssignmentTokens(game, playerId) ?? { damage: 0, horror: 0 } : null
+  const damageAssignment: DamageAssignmentSummary | null = tokens
+    ? { ...tokens, attackerId: attackerOf(envelope?.sources ?? []) }
     : null
-  const isDamageAssignment = damageTokens !== null
-  let damageAssignment: DamageAssignmentSummary | null = damageTokens
-    ? {
-        damage: damageTokens.damage,
-        horror: damageTokens.horror,
-        attackerId: attackerOf(envelope?.sources ?? []),
-        choices: [],
-        doneChoice: null,
-      }
-    : null
-
-  if (envelope) {
-    for (const indexed of envelope.indexedChoices) {
-      const item = classifySingleChoice(game, indexed, envelope, isDamageAssignment)
-      allChoices.push(item)
-
-      if (
-        item.message.tag === MessageType.TARGET_LABEL &&
-        isSkillTestCommitChoice(game, item.message, item.targetRef, envelope)
-      ) {
-        if (resolvedTags(item.message).includes('SkillTestUncommitCard')) skillTestUncommitChoices.push(item)
-        else skillTestCommitChoices.push(item)
-      }
-
-      // Route to primary slot
-      if (
-        item.message.tag === MessageType.START_SKILL_TEST_BUTTON ||
-        item.message.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON
-      ) {
-        skillTestControls.push(item)
-        focusChoices.push(item)
-        continue
-      }
-
-      if (damageAssignment) {
-        if (
-          (item.message.tag === MessageType.COMPONENT_LABEL ||
-            item.message.tag === MessageType.AUXILIARY_COMPONENT_LABEL) &&
-          isDamageOrHorrorComponent(item.message.component)
-        ) {
-          damageAssignment.choices.push(item)
-          continue
-        }
-        if (item.message.tag === MessageType.DONE) {
-          damageAssignment.doneChoice = item
-          continue
-        }
-      }
-
-      const routeToSlot = (slot: PresentationSlot) => {
-        switch (slot) {
-          case 'actionDock':
-            addToActionDock(actionDock, item)
-            break
-          case 'reactionStack':
-            addToReactionStack(reactionStack, item)
-            break
-          case 'handFan':
-            handChoices.push(item)
-            break
-          case 'targetPrompt':
-            targetChoices.push(item)
-            break
-          case 'focusStage':
-            focusChoices.push(item)
-            break
-          case 'fallback':
-            fallbackChoices.push(item)
-            break
-        }
-      }
-
-      routeToSlot(item.primarySlot)
-      for (const secondary of item.secondarySlots) {
-        if (secondary !== item.primarySlot) {
-          routeToSlot(secondary)
-        }
-      }
-    }
-  }
-
-  // If damageAssignment had zero soak components (defensive), clear it.
-  if (damageAssignment && damageAssignment.choices.length === 0) {
-    damageAssignment = null
-  }
-
-  const conservation = buildConservationReport(
-    envelope?.indexedChoices ?? [],
-    actionDock,
-    reactionStack,
-    handChoices,
-    targetChoices,
-    focusChoices,
-    fallbackChoices,
-    damageAssignment,
-    skillTestControls,
-    allChoices,
-  )
-
-  const { windowKind, focusMode } = determineWindowAndFocus(
-    game,
-    envelope,
-    actionDock,
-    reactionStack,
-    damageAssignment,
-    targetChoices,
-    focusChoices,
-    fallbackChoices,
-    skillTestControls,
-    skillTestCommitChoices,
-    skillTestUncommitChoices,
-  )
-
-  // Mutually exclusive central focus modal owner (prevents stacked modals like DamageSoak over SkillTest).
-  // When a nested triggered action interrupts an outer skill test (`windowKind === 'action'`),
-  // keep `activeFocusSurface = 'none'` so SkillTestFocusModal yields cleanly to ActionCommandDock & TargetPromptBar.
-  let activeFocusSurface: FocusMode = focusMode
-  if (damageAssignment) {
-    activeFocusSurface = 'damageAssignment'
-  } else if (
-    focusMode === 'none' &&
-    game.skillTest &&
-    windowKind !== 'action' &&
-    // A seat with nothing to answer watches the test; one asked something else is not on it.
-    (!envelope || envelope.indexedChoices.length === 0 || questionConcernsSkillTest(game, envelope))
-  ) {
-    activeFocusSurface = 'skillTest'
-  }
 
   // The source the question names; failing that, the enemy whose attack is being resolved.
   const namedSource = envelope?.sources[0] ? resolveSourceEntity(game, envelope.sources[0]) : null
@@ -1307,23 +912,57 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
     playerId,
     investigatorId,
     envelope,
-    windowKind,
-    focusMode,
-    activeFocusSurface,
+    surface,
     promptTitle: envelope?.labels[0] ?? envelope?.tooltips[0] ?? null,
     promptSourceRef,
     allChoices,
-    actionDock,
-    reactionStack,
-    handChoices,
-    skillTestCommitChoices,
-    skillTestUncommitChoices,
-    targetChoices,
-    focusChoices,
-    fallbackChoices,
+    ...legacyLists(allChoices),
     damageAssignment,
-    skillTestControls,
-    conservation,
+    conservation: buildConservationReport(envelope?.indexedChoices ?? [], allChoices),
+  }
+}
+
+/* shortcut: the pre-split lists, rebuilt from `kind` until every component filters
+ * `allChoices` itself; delete once nothing reads them. */
+function legacyLists(allChoices: InterpretedChoice[]) {
+  const of = (...kinds: ChoiceKind[]) => choicesOf({ allChoices }, ...kinds)
+  const actions = of('action')
+  const byCategory = (category: ActionCategory) => actions.filter((c) => c.actionCategory === category)
+  const triggers = of('trigger')
+  const byTrigger = (kind: TriggerKind | null) => triggers.filter((c) => c.triggerKind === kind)
+  const [skipChoice = null, ...otherSkips] = of('skip')
+  return {
+    actionDock: {
+      investigate: byCategory('investigate'),
+      move: byCategory('move'),
+      fight: byCategory('fight'),
+      evade: byCategory('evade'),
+      engage: byCategory('engage'),
+      parley: byCategory('parley'),
+      explore: byCategory('explore'),
+      resign: byCategory('resign'),
+      draw: byCategory('draw'),
+      resource: byCategory('resource'),
+      playCard: byCategory('playCard'),
+      cardAbility: byCategory('cardAbility'),
+      endTurn: byCategory('endTurn')[0] ?? null,
+    },
+    reactionStack: {
+      forced: byTrigger('forced'),
+      reactions: byTrigger('reaction'),
+      fasts: byTrigger('fast'),
+      objectives: byTrigger('objective'),
+      other: [...triggers.filter((c) => c.triggerKind === 'other' || c.triggerKind === null), ...otherSkips],
+      skipChoice,
+      windowTags: [...new Set(triggers.flatMap((c) => c.windowTags))],
+    },
+    skillTestCommitChoices: of('commit'),
+    skillTestUncommitChoices: of('uncommit'),
+    targetChoices: of('target'),
+    focusChoices: of('option', 'testControl'),
+    fallbackChoices: of('fallback'),
+    skillTestControls: of('testControl'),
+    soakChoices: of('soak'),
   }
 }
 
@@ -1368,7 +1007,7 @@ export function isGenericChoiceModalQuestion(
   const rawQuestion = game.question?.[playerId]
   if (!rawQuestion) return false
   const hub = existingHub ?? interpretGameChoices(game, playerId)
-  if (hub.activeFocusSurface !== 'genericChoice') return false
+  if (hub.surface !== 'genericChoice') return false
   if (!hub.envelope) return false
   if (hub.focusChoices.length === 0 && hub.fallbackChoices.length === 0) return false
 
@@ -1406,8 +1045,7 @@ export function isGenericChoiceModalQuestion(
  *  action", in or out of a test): its choices are offered as one-click chips on the target bar. */
 export function isTriggeredActionPrompt(hub: SeatInterpretation): boolean {
   return (
-    hub.activeFocusSurface === 'none' &&
-    hub.windowKind === 'action' &&
+    hub.surface === 'actions' &&
     hub.envelope !== null &&
     !hub.envelope.isPlayerWindow
   )
@@ -1430,7 +1068,7 @@ export function isTargetPromptHandledByHud(
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
   const hasDone = hub.focusChoices.some((c) => c.isSkipOrDone)
   if (isTriggeredActionPrompt(hub)) {
-    return hasDone || hub.targetChoices.length > 0 || hub.fallbackChoices.length > 0 || actionDockChoices(hub.actionDock).length > 0
+    return hasDone || hub.targetChoices.length > 0 || hub.fallbackChoices.length > 0 || choicesOf(hub, 'action').length > 0
   }
-  return hub.activeFocusSurface === 'targetPrompt' && (hub.targetChoices.length > 0 || hasDone)
+  return hub.surface === 'targetPrompt' && (hub.targetChoices.length > 0 || hasDone)
 }

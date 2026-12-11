@@ -43,7 +43,7 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 // While the skill test owns the screen it shows the reaction/timing UI itself,
 // so the right-rail duplicate panel stays out (one place for triggers).
-const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.activeFocusSurface === 'skillTest')
+const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.surface === 'skillTest')
 
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
@@ -131,8 +131,8 @@ function seatName(seat: SeatQuestionSummary): string {
 function seatBadgeText(seat: SeatQuestionSummary): string {
   if (seat.hasForced) return t('Forced')
   if (seat.hasReaction) return t('Reaction')
-  if (seat.windowKind === 'damageAssignment') return t('hud.dock.seatDamage')
-  if (seat.windowKind === 'skillTest') return t('hud.dock.seatTest')
+  if (seat.surface === 'damageAssignment') return t('hud.dock.seatDamage')
+  if (seat.surface === 'skillTest') return t('hud.dock.seatTest')
   return t('hud.dock.seatAction')
 }
 

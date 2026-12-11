@@ -9,7 +9,7 @@ import {
   formatChoiceTitle,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import { actionDockChoices, type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
+import { choicesOf, type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
 import { investigatorPortrait } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -54,15 +54,14 @@ const portrait = computed(() =>
 
 const dock = computed(() => hub.value.actionDock)
 
-const hasAnyAction = computed(() => actionDockChoices(dock.value).length > 0)
+const hasAnyAction = computed(() => choicesOf(hub.value, 'action').length > 0)
 
 // Strict visibility: only show during an active player action window (or when real action-dock
 // buttons exist with no blocking modal). Never linger during Mythos, setup, or another seat's prompt.
 const showDock = computed(
   () =>
     !props.game.inSetup &&
-    hub.value.activeFocusSurface === 'none' &&
-    (hub.value.windowKind === 'action' || hasAnyAction.value),
+    (hub.value.surface === 'actions' || (hub.value.surface === 'triggers' && hasAnyAction.value)),
 )
 
 const coreGridCategories: ActionCategory[] = [
