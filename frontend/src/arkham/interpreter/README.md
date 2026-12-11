@@ -99,6 +99,10 @@ type Surface =
 
 Then, per viewer: an agenda/act being resolved (`agendaActSpotlight`) makes it `agendaAct`.
 
+Within `targetPrompt`, `targetsOnMap` says where it is picked: every choice a target the
+map draws (a location, or an enemy at one) or the done/skip → on the map (its other cards
+dim, the list stands in the board's top-right stack); anything else → the list in front.
+
 Rows 8–14 read which kinds a question holds, not only its own tag: the backend asks a
 triggered action, a target pick and a menu all as `ChooseOne`, so the kinds (each read
 off a message tag) are what tells them apart. No row counts choices except row 12.

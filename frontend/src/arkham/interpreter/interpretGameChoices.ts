@@ -1102,3 +1102,50 @@ export function isTargetPromptHandledByHud(
   }
   return hub.surface === 'targetPrompt' && (hasDone || choicesOf(hub, 'target').length > 0)
 }
+
+/**
+ * Whether a target prompt is picked on the map: every choice is a target the map draws
+ * (a location, or an enemy at one) or the done/skip. Then the map is where the player
+ * picks, so its other cards dim and the list stands aside in the board's top-right stack,
+ * only naming the targets; a target drawn anywhere else (the HUD, a deck) keeps the list
+ * in front. Read off state alone, so a reload gives the same screen.
+ */
+export function targetsOnMap(game: Game, hub: SeatInterpretation): boolean {
+  if (hub.surface !== 'targetPrompt') return false
+  const targets = choicesOf(hub, 'target')
+  if (targets.length === 0) return false
+  if (hub.allChoices.some((c) => c.kind !== 'target' && !(c.kind === 'option' && c.isSkipOrDone))) return false
+  return targets.every((c) => c.targetRef !== null && drawnOnMap(game, c.targetRef))
+}
+
+function drawnOnMap(game: Game, ref: EntityRef): boolean {
+  switch (ref.kind) {
+    case 'location':
+      return Boolean(game.locations?.[ref.id])
+    case 'enemy': {
+      // Location.vue's enemy row: at a location, not itself standing as one.
+      const enemy = game.enemies?.[ref.id]
+      return enemy?.placement.tag === 'AtLocation' && !enemy.asSelfLocation
+    }
+    case 'investigator':
+    case 'asset':
+    case 'event':
+    case 'skill':
+    case 'treachery':
+    case 'act':
+    case 'agenda':
+    case 'story':
+    case 'scarletKey':
+    case 'concealed':
+    case 'card':
+    case 'chaosToken':
+    case 'tarot':
+    case 'scenario':
+    case 'unknown':
+      return false
+    default: {
+      const unhandled: never = ref.kind
+      return unhandled
+    }
+  }
+}
