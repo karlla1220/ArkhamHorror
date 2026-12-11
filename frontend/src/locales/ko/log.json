@@ -224,5 +224,8 @@
   "cannotShuffleCardsIntoDeck": "{investigator}: {cards}을(를) 덱에 섞을 수 없음",
   "cannotShuffleCardsIntoEncounterDeck": "{cards}을(를) 조우 덱에 섞을 수 없음",
   "undoAcrossScenarioConfirm": "이 기록은 이전 시나리오의 것입니다. 여기로 되돌리면 지금 플레이 중인 시나리오에서 빠져나와 캠페인 전체가 “{entry}” 직전으로 돌아갑니다. 그 뒤의 모든 진행은, 끝낸 시나리오까지 포함해 영영 사라집니다. 정말 되돌릴까요?",
-  "undoAcrossScenarioConfirmPlain": "이 기록은 이전 시나리오의 것입니다. 여기로 되돌리면 지금 플레이 중인 시나리오에서 빠져나와 캠페인 전체가 그 시점으로 돌아갑니다. 그 뒤의 모든 진행은, 끝낸 시나리오까지 포함해 영영 사라집니다. 정말 되돌릴까요?"
+  "undoAcrossScenarioConfirmPlain": "이 기록은 이전 시나리오의 것입니다. 여기로 되돌리면 지금 플레이 중인 시나리오에서 빠져나와 캠페인 전체가 그 시점으로 돌아갑니다. 그 뒤의 모든 진행은, 끝낸 시나리오까지 포함해 영영 사라집니다. 정말 되돌릴까요?",
+  "cannotDreamAnotherCard": "{investigator}: 카드를 더 꿈꿀 수 없음 (이미 꿈꾸는 카드 {count}장을 조종 중)",
+  "cannotFlipDreamingCardFaceup": "{investigator}: 같은 카드가 이미 플레이 상태여서 꿈꾸는 카드를 앞면으로 뒤집을 수 없음. 뒷면인 채로 남음",
+  "noCardInHandWithDreaming": "{investigator}: 손에 꿈꾸기 {count}인 카드가 없어 아무것도 플레이하지 않음"
 }

@@ -170,7 +170,8 @@
     "Shipment": "화물",
     "Sign": "징표",
     "Snare": "올가미",
-    "TimeCapsule": "타임캡슐"
+    "TimeCapsule": "타임캡슐",
+    "Dream": "꿈"
   },
   "choice": {
     "actions": "행동",
@@ -665,7 +666,9 @@
     "theSilenceBody": "‘우주의 사자’ 적을 한 번에 15초 넘게 바라보면, 당신은",
     "theSilenceInsane": "미쳐 버립니다.",
     "clickToEnact": "클릭해서 실행",
-    "someone": "누군가"
+    "someone": "누군가",
+    "dreamZone": "꿈꾸기 영역",
+    "dreamsRemaining": "꿈꾸는 카드를 더 놓을 자리가 없음 | 꿈꾸는 카드 {count}장을 더 놓을 수 있음 | 꿈꾸는 카드 {count}장을 더 놓을 수 있음"
   },
   "debugUi": {
     "addSlot": "슬롯 추가",

@@ -450,7 +450,10 @@
     "upTo": "최대 {inner}",
     "use": "{useType} {count}개 소비",
     "useAll": "{useType} 모두 소비",
-    "useUpTo": "{useType} {min}-{max}개 소비"
+    "useUpTo": "{useType} {min}-{max}개 소비",
+    "dream": "꿈 {count}개",
+    "placeDream": "꿈꾸는 카드에 꿈을 {count}개 놓음",
+    "flipAssetFacedown": "꿈 {count}개와 함께 뒷면으로 뒤집음"
   },
   "core2": {
     "cosmicEvils": {
@@ -592,5 +595,7 @@
   "doneDiscoveringClues": "단서 발견 완료",
   "name": "{name}",
   "number": "{count}",
-  "afterSkillTestOption": "{name}"
+  "afterSkillTestOption": "{name}",
+  "chooseDreamingCardToMoveDreamFrom": "꿈을 옮겨 올 꿈꾸는 카드를 선택하세요",
+  "chooseDreamingCardToMoveDreamTo": "그 꿈을 옮길 꿈꾸는 카드를 선택하세요"
 }

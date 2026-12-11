@@ -1362,7 +1362,32 @@
     "enchantingFife": {
       "spendCharge": "충전을 1회 소비함",
       "drawACard": "카드를 1장 뽑음",
-      "doNotDrawACard": "카드를 뽑지 않음"
+      "doNotDrawACard": "카드를 뽑지 않음",
+      "placeDream": "당신이 조종하는 꿈꾸는 카드에 꿈을 1개 놓음"
+    },
+    "callOfTheDreamlands": {
+      "reduceCost": "비용을 1 줄여서 플레이함",
+      "reduceDreaming": "꿈꾸기 값을 1 줄여서 플레이함"
+    },
+    "explorersSextant": {
+      "exhaustForClue": "‘탐험가의 육분의’를 소진하고 당신이 위치한 장소에서 단서를 1개 추가로 발견함"
+    },
+    "knightsLongsword": {
+      "doNotExhaust": "‘기사의 장검’을 소진하지 않음"
+    },
+    "lashOfUlthar2": {
+      "exhaustToEvade": "‘울타르의 채찍’을 소진하고 그 적을 자동으로 회피함"
+    },
+    "lunarCharts": {
+      "doNotMoveDream": "꿈을 옮기지 않음"
+    },
+    "lunarSight3": {
+      "spendChargeForShroudAndClue": "충전을 1회 소비해 당신이 위치한 장소의 장막값을 2 낮추고 단서를 1개 추가로 발견함",
+      "takeHorrorAndDiscard": "공포를 1 받고 ‘달의 시야’를 버림"
+    },
+    "realityFracture3": {
+      "spendChargeForFightAndDamage": "충전을 1회 소비해 공격받는 적의 전투를 2 낮추고 피해를 +1 줌",
+      "takeDamageAndDiscard": "피해를 1 받고 ‘현실의 균열’을 버림"
     }
   },
   "title": {
@@ -1700,6 +1725,10 @@
     "tidalTablet": {
       "moveOnFlood": "{'{'}reaction{'}'} 당신이 위치한 장소의 침수 수준이 높아질 때: 이어진 장소 한 곳으로 이동합니다.",
       "shiftFloodLevel": "{'{'}fast{'}'} ‘조수의 서판’을 소진합니다: 당신이 위치한 장소의 침수 수준을 한 단계 높입니다. 그런 다음, 침수된 다른 장소 한 곳을 선택하여 그 장소의 침수 수준을 한 단계 낮춥니다."
+    },
+    "shardOfYchlecht": {
+      "ignoreAttack": "{'{'}reaction{'}'} 매 라운드, _별의 자손_ 또는 _심해인_ 적이 당신에게 하는 첫 번째 공격을 무시해도 됩니다.",
+      "exhaustEnemy": "{'{'}reaction{'}'} _별의 자손_ 또는 _심해인_ 적이 당신이 위치한 장소에 들어올 때, 이 카드를 소진합니다: 그 적을 소진합니다."
     }
   }
 }
