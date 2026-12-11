@@ -6,6 +6,9 @@ html {
 body {
   margin: 0;
   padding: 0;
+  /* Same face as #app: what is teleported to body (focus stages, overlays) sits outside
+     #app and would otherwise fall back to the browser's default font. */
+  font-family: "Noto Sans", Avenir, Helvetica, Arial, sans-serif;
   color: var(--neutral-extra-dark);
   min-height: 100vh;
   background: var(--background);
