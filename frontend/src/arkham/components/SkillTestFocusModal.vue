@@ -615,6 +615,8 @@ const committedBoxEl = ref<HTMLElement | null>(null)
 // The duel's playback: "continue" waits for it, and the stamp shows when it has played.
 const duelPlaying = ref(false)
 const duelVerdict = ref<'success' | 'failure' | null>(null)
+// A reel is turning: the drawn face isn't told yet (its effect row waits for the landing).
+const duelReeling = ref(false)
 const skillNamesLabel = computed(() => skills.value.map(skillNameLabel).join(' / '))
 
 const revealedFaceSet = computed(() => {
@@ -991,6 +993,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         @choose="choose"
         @playing="duelPlaying = $event"
         @verdict="duelVerdict = $event"
+        @reeling="duelReeling = $event"
       >
         <template #skill-label>
           <span
@@ -1112,7 +1115,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
       <!-- Below the commit row: what comes and goes during the test. It only grows downward. -->
       <!-- The effects of the symbol tokens drawn. -->
-      <div v-if="tokenEffects.length > 0" class="st-token-effects">
+      <div v-if="tokenEffects.length > 0 && !duelReeling" class="st-token-effects">
         <div
           v-for="effect in tokenEffects"
           :key="effect.face"
