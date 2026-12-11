@@ -247,8 +247,6 @@ watch(
     // Undone before it was played: it did not happen.
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seq > kept) queue.splice(i, 1)
     lastSigs = sigs
-    // A state fetched whole (a reconnect, a refetch) is history, as after a reload.
-    if (playback.snapshot.value) return
     for (const entry of fresh) {
       const a = toAnnouncement(entry, entries)
       trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
