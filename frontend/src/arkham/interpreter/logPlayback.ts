@@ -5,7 +5,9 @@ import type { LogEntry } from '@/arkham/types/GameLog'
  *
  * - marker: the game moving on (a round, a turn, a phase). Played big, so the
  *   player knows the game moved on without them.
- * - scene: a turn in the story -- an act or agenda advancing, an enemy defeated. Played
+ * - scene: a turn in the story -- an act or agenda advancing, an enemy defeated, an
+ *   investigator out of the scenario (the engine logs a defeated investigator as
+ *   eliminated). Played
  *   as a scene, big in the middle over a dimmed board, as a reveal is.
  * - shown: something happening on the board or someone doing something, whatever
  *   caused it.
@@ -133,7 +135,7 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.mustPlaceMoreConcealed': 'hidden',
   'log.choosingSpawnLocation': 'hidden',
   // Investigators out, and memories taken.
-  'log.eliminated': 'shown',
+  'log.eliminated': 'scene',
   'log.resigns': 'shown',
   'log.agnesCollectsMemory': 'shown',
   'log.agnesStealsMemory': 'shown',
