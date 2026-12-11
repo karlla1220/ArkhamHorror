@@ -2,7 +2,10 @@
 /* A target / trigger choice drawn like a HUD tile: the card art crop on the
  * left (same 1.9 box as HudCardTile), the translated name and a status line on
  * the right. Shared by every "pick a target" surface. */
-withDefaults(
+import { computed } from 'vue'
+import { artCrop } from '@/arkham/cardImages'
+
+const props = withDefaults(
   defineProps<{
     title: string
     image?: string | null
@@ -30,6 +33,13 @@ withDefaults(
     descHtml: null,
   },
 )
+
+// Every tile shares one stain texture; shifting it by the title keeps neighbours from showing the same blots.
+const paperStyle = computed(() => {
+  let h = 0
+  for (const c of props.title) h = (h * 31 + c.charCodeAt(0)) | 0
+  return { '--paper-x': `${h & 0x1ff}px`, '--paper-y': `${(h >>> 9) & 0x9f}px` }
+})
 </script>
 
 <template>
@@ -41,9 +51,10 @@ withDefaults(
     :data-sideways="sideways ? 'true' : undefined"
     :data-card-overlay-above="overlayId ? 'true' : undefined"
     data-delay="600"
+    :style="paperStyle"
   >
     <span class="wide-tile__art">
-      <img v-if="image" :src="image" alt="" draggable="false" />
+      <img v-if="image" :src="image" alt="" draggable="false" :style="{ objectPosition: artCrop(kind) }" />
     </span>
     <span class="wide-tile__body">
       <span v-if="badge || note" class="wide-tile__badges">
@@ -65,10 +76,16 @@ withDefaults(
   align-items: stretch;
   min-width: 0;
   padding: 0;
-  border-radius: 7px;
-  border: 1px solid rgba(196, 169, 118, 0.45);
-  background: linear-gradient(90deg, #141924, #1b2130);
-  color: #f2e8d2;
+  border-radius: 5px;
+  border: 1px solid rgba(60, 32, 10, 0.6);
+  background:
+    var(--paper-candle-light),
+    var(--paper-candle-dark),
+    var(--paper-grain) var(--paper-x, 0) var(--paper-y, 0),
+    var(--paper-stains) var(--paper-x, 0) var(--paper-y, 0),
+    var(--paper-base);
+  box-shadow: inset 0 0 14px rgba(50, 24, 6, 0.7), 0 3px 10px rgba(0, 0, 0, 0.8);
+  color: var(--paper-ink);
   text-align: left;
   overflow: hidden;
   cursor: pointer;
@@ -78,32 +95,32 @@ withDefaults(
 .wide-tile:hover,
 .wide-tile:focus-visible {
   border-color: var(--usable);
-  box-shadow: 0 0 12px color-mix(in oklch, var(--usable) 30%, transparent);
+  box-shadow: inset 0 0 14px rgba(50, 24, 6, 0.7), 0 0 14px color-mix(in oklch, var(--usable) 45%, transparent);
 }
 
 .wide-tile--enemy {
-  border-color: rgba(214, 104, 96, 0.6);
+  border-color: rgba(180, 60, 50, 0.75);
 }
 
 .wide-tile--tone-forced {
-  border-color: rgba(235, 102, 84, 0.72);
+  border-color: rgba(190, 70, 52, 0.85);
 }
 
 .wide-tile--tone-reaction {
-  border-color: rgba(186, 134, 252, 0.72);
+  border-color: rgba(120, 78, 190, 0.8);
 }
 
 .wide-tile--tone-fast {
-  border-color: rgba(102, 194, 164, 0.65);
+  border-color: rgba(44, 130, 104, 0.8);
 }
 
 .wide-tile--tone-objective {
-  border-color: rgba(242, 204, 102, 0.85);
+  border-color: rgba(176, 132, 34, 0.9);
 }
 
 .wide-tile--dashed {
   border-style: dashed;
-  border-color: rgba(242, 178, 92, 0.75);
+  border-color: rgba(150, 90, 20, 0.85);
 }
 
 /* No aspect-ratio here: with a tall text column it would widen the art past its
@@ -113,7 +130,9 @@ withDefaults(
   min-width: 0;
   min-height: 57px;
   overflow: hidden;
-  background: #0e121a;
+  /* the art fades into the paper instead of ending at a hard edge */
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 55%, transparent 100%);
 }
 
 .wide-tile__art img {
@@ -122,18 +141,6 @@ withDefaults(
   width: 114%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
-}
-
-.wide-tile--enemy .wide-tile__art img {
-  object-position: center 84%;
-}
-
-.wide-tile__art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(20, 25, 36, 0) 60%, #141924);
 }
 
 .wide-tile__body {
@@ -146,9 +153,11 @@ withDefaults(
 }
 
 .wide-tile__title {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 700;
   line-height: 1.2;
+  color: var(--paper-ink);
+  text-shadow: var(--paper-press);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -163,35 +172,37 @@ withDefaults(
 .wide-tile__badge {
   padding: 0 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(36, 20, 6, 0.78);
+  color: #f6e3b8;
   font-size: 0.6rem;
   font-weight: 800;
   line-height: 1.5;
 }
 
 .wide-tile--tone-forced .wide-tile__badge {
-  background: rgba(235, 86, 68, 0.4);
-  color: #ffd3cc;
+  background: rgba(150, 40, 28, 0.88);
+  color: #ffe6e0;
 }
 
 .wide-tile--tone-reaction .wide-tile__badge {
-  background: rgba(186, 134, 252, 0.36);
-  color: #ebd9ff;
+  background: rgba(96, 58, 160, 0.88);
+  color: #f1e6ff;
 }
 
 .wide-tile--tone-fast .wide-tile__badge {
-  background: rgba(102, 194, 164, 0.32);
-  color: #c8f7e6;
+  background: rgba(30, 104, 82, 0.88);
+  color: #e0fbf1;
 }
 
 .wide-tile--tone-objective .wide-tile__badge {
-  background: rgba(242, 204, 102, 0.34);
-  color: #fff0c2;
+  background: rgba(140, 100, 20, 0.9);
+  color: #fff4d6;
 }
 
 .wide-tile__note {
   font-size: 0.6rem;
-  color: rgba(240, 220, 175, 0.78);
+  font-weight: 600;
+  color: #5a4020;
 }
 
 .wide-tile__desc {
@@ -199,15 +210,17 @@ withDefaults(
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
+  font-weight: 500;
   line-height: 1.3;
-  color: rgba(234, 226, 208, 0.86);
+  color: var(--paper-ink-soft);
   word-break: keep-all;
 }
 
 .wide-tile__meta {
-  font-size: 0.68rem;
-  color: #d8c8a2;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--paper-ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
