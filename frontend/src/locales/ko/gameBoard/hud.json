@@ -375,7 +375,6 @@
       "phase": "단계"
     },
     "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
-    "waiting": "대기 {count}",
     "cause": {
       "actionPassed": "{verb} 성공으로",
       "actionFailed": "{verb} 실패로",
