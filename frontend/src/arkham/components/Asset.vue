@@ -510,7 +510,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :data-is-spirit="isSpirit || undefined"
             :src="displayedImage"
             class="card"
-            :class="{ exhausted, 'ability-target': isHighlighted || isAttackTarget, 'source-highlight': highlighter.sourceHighlighted.value === asset.id, 'card--flipping': flipping }"
+            :class="{ exhausted, 'ability-target': isHighlighted || isAttackTarget, 'source-highlight': highlighter.sourceHighlighted.value === asset.id, 'playback-anchor': boardHighlight.isPlayingPrimary(asset.id, asset.cardId), 'card--flipping': flipping }"
             :style="{ '--ui-rotation': `${uiRotation}deg` }"
             :data-rotation="uiRotation || undefined"
             :draggable="debug.active || canTuck"
