@@ -148,7 +148,7 @@ function onError() {
   /* The app's Unquiet Spirits face (the user's pick for enemy discs). */
   font: 400 calc(var(--disc) * 0.53) / 1 'Unquiet Spirits', 'Times New Roman', serif;
   color: #fbf3e2;
-  -webkit-text-stroke: 1cqw var(--ink);
+  -webkit-text-stroke: 1.5cqw var(--ink);
   paint-order: stroke fill;
 }
 
