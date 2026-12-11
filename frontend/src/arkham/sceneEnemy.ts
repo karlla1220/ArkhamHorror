@@ -1,21 +1,15 @@
-/* Where an enemy's baked scene card lives, and whether to use it.
- *
- * The scene cards are local Korean assets (public/img/arkham/ko/scene/enemy/<art>.webp, gitignored,
- * baked outside this repo): only used in Korean, served from this app's own origin (never the asset
- * host), and possibly absent for any one enemy. The first <img> that fails to load one marks it
- * missing here, so every place showing that enemy (focus card, board, engaged token) falls back to
- * its ordinary picture together instead of each failing on its own. */
-import { reactive } from 'vue'
+/* The enemy scene card is composed, not baked: the body is the bar frame (765x655, open below its bar)
+ * over the art cut from the card's own image (SceneEnemyArt); the diamonds (690x348) with
+ * fight/health/evade in them sit above it and rise past its top (SceneEnemyStats), and the attack
+ * hangs as discs (SceneEnemyDiscs). The body owns the card's rings (usable, attacking, hovered), so
+ * they follow its rectangle, and the diamonds cover the ring's top edge. No name: the scene card is a
+ * token, and where the card's words matter the whole card shows instead. Both frames are this app's
+ * own images (public/img/arkham/scene/), with no words on them, so every language uses them. */
 
-const missing = reactive(new Set<string>())
+const dir = `${import.meta.env.BASE_URL}img/arkham/scene/`
 
-/** The scene card's URL for this art id, or null when it is not to be used (not Korean, or missing). */
-export function sceneEnemySrc(artId: string | null | undefined): string | null {
-  if (!artId || missing.has(artId)) return null
-  if ((localStorage.getItem('language') || 'en') !== 'ko') return null
-  return `${import.meta.env.BASE_URL}img/arkham/ko/scene/enemy/${artId}.webp`
-}
+/** The body frame. */
+export const sceneEnemyFrame = `${dir}enemy-frame-bar.webp`
 
-export function markSceneEnemyMissing(artId: string) {
-  missing.add(artId)
-}
+/** The fight/health/evade diamonds. */
+export const sceneEnemyGems = `${dir}enemy-frame-gems.webp`

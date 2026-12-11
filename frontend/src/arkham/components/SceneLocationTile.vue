@@ -2,10 +2,13 @@
 /* A location on the board as the top of its card, cut just above its type label, so the location
  * symbol shows whole. A revealed one gets hand-inked discs hanging off its bottom corners,
  * carrying the values of the game (the engine's shroud, the clue tokens there now) and covering what
- * is left of the printed ones; the unrevealed side prints no discs and gets none. The card's own
+ * is left of the printed ones; the unrevealed side prints no discs and gets none. Clues there show
+ * as a clue token, the empty disc only when there are none (the user's pick): the token is drawn,
+ * not the 57px raster, so it stays sharp at any zoom. The card's own
  * title, icon and location symbol stay as printed. Sizes are in tile widths (cqw). */
 import { computed, ref } from 'vue'
 import { sceneDiscSvg } from '@/arkham/sceneDisc'
+import { imgsrc } from '@/arkham/helpers'
 
 const props = defineProps<{
   /** The card image the board would show (already localized, the unrevealed side when unrevealed). */
@@ -31,6 +34,7 @@ function onLoad(e: Event) {
 
 const shroudDisc = computed(() => sceneDiscSvg(props.seed, true))
 const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
+const clueEmblem = `url(${imgsrc('icons/clue-token.png')})`
 </script>
 
 <template>
@@ -45,7 +49,8 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
       <b>{{ shroud }}</b>
     </span>
     <span v-if="!unrevealed" class="scene-location__disc scene-location__disc--clues" v-bind="clueAttrs">
-      <span class="scene-location__ink" v-html="clueDisc" />
+      <span v-if="clues > 0" class="scene-location__token" :style="{ '--emblem': clueEmblem }" />
+      <span v-else class="scene-location__ink" v-html="clueDisc" />
       <b>{{ clues }}</b>
     </span>
   </div>
@@ -97,12 +102,39 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
   height: 100%;
 }
 
+/* The clue token: a green disc the size of the inked ones (r 47 of 100), an ink rim with a thin paper
+   line inside it, and the clue emblem (the app's 2000px silhouette) in paper over it. */
+.scene-location__token {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%,
+    color-mix(in oklch, var(--spooky-green) 85%, white),
+    color-mix(in oklch, var(--spooky-green-dark) 80%, var(--spooky-green)) 75%);
+  box-shadow:
+    inset 0 0 0 0.8cqw var(--gothic-parchment-ink),
+    inset 0 0 0 1.15cqw color-mix(in oklch, #efe7d6 55%, transparent);
+}
+
+.scene-location__token::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  background: #efe7d6;
+  opacity: 0.9;
+  mask: var(--emblem) center / contain no-repeat;
+  /* the emblem's drawing sits left and low in its image: measured on screen, then nudged right by eye */
+  translate: 3.8% -3%;
+}
+
 /* White with an ink outline, in the app's Teutonic face (the user's pick for location discs). */
 .scene-location__disc b {
   position: relative;
   font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic sets its figures high in the line: measured 4.6% of the size above centre */
-  top: 0.046em;
+  /* Teutonic draws its figures high in the line box: measured on screen, 0-9 sit 0.03-0.16em above
+     centre; 0.131em centres the full-height figures (0 1 2 4 6 8) within 0.03em, the tailed ones (3 5
+     7 9) dip up to 0.05em below */
+  top: 0.131em;
   color: #fbf3e2;
   -webkit-text-stroke: 1.1cqw var(--gothic-parchment-ink);
   paint-order: stroke fill;
