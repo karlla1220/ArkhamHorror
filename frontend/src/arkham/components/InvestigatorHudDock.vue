@@ -1145,6 +1145,8 @@ onBeforeUnmount(() => {
       :class="{
         'hud-identity--actionable': hasChoices(investigator.id),
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
+        'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !highlight.isPlayingThreat(investigator.id),
+        'hud-identity--playing-threat': highlight.isPlayingThreat(investigator.id),
       }"
       :data-id="investigator.id"
       :data-image="fullCardImageUrl"
@@ -1627,6 +1629,19 @@ onBeforeUnmount(() => {
 
 .hud-identity--eliminated {
   border-color: rgba(212, 72, 66, 0.6);
+}
+
+/* The ring goes on this frame, not the art: the art is painted wider than its box and
+   cropped by .hud-art, as a HUD tile rings its cell, not its art. */
+.hud-identity--highlighted {
+  border-color: var(--hovered);
+  box-shadow: var(--hovered-glow), 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+/* A threat row playing back on them (재생): damage, horror, an attack. */
+.hud-identity--playing-threat {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow-strong), 0 6px 16px rgba(0, 0, 0, 0.6);
 }
 
 .hud-art {
