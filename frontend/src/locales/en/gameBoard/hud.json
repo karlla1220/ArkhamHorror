@@ -356,7 +356,13 @@
       "investigatorDefeated": "Investigator defeated"
     },
     "drewCards": "Drew {count} card | Drew {count} cards",
-    "waiting": "{count} more"
+    "waiting": "{count} more",
+    "cause": {
+      "actionPassed": "{verb}: passed",
+      "actionFailed": "{verb}: failed",
+      "testPassed": "Test passed",
+      "testFailed": "Test failed"
+    }
   },
   "advanceSpotlight": {
     "agendaTitle": "Agenda Advances",

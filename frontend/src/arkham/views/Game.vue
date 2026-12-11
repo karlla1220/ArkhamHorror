@@ -1387,7 +1387,7 @@ watch(
           // Engage the Epic event this game belongs to even when the URL lacks
           // ?event (e.g. entered via the join / take-a-seat path).
           gamePayloadEventId.value = eventId
-          updateGameLog(newGame.log, newGame.scenarioSteps)
+          updateGameLogFromSnapshot(newGame.log, newGame.scenarioSteps)
           /* Not awaited: it only gates the undo controls in the log panel, and
              blocking the board on it would make a cold load slower for
              everyone. Until it lands the panel behaves as it did before, and
@@ -1632,7 +1632,7 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
         .then(({ game: refetched }) => {
           if (liveUpdates !== seen) return
           applyGameUpdate(refetched, uiLock.value)
-          updateGameLog(refetched.log, refetched.scenarioSteps)
+          updateGameLogFromSnapshot(refetched.log, refetched.scenarioSteps)
         })
         .catch(() => {
           socketError.value = true
@@ -1843,7 +1843,7 @@ async function resyncGame() {
     // An update that arrived over the reconnected socket meanwhile is the newer state.
     if (liveUpdates === seen) {
       applyGameUpdate(refetched, uiLock.value)
-      updateGameLog(refetched.log, refetched.scenarioSteps)
+      updateGameLogFromSnapshot(refetched.log, refetched.scenarioSteps)
     }
     // Anything published while the socket was down is gone, this included.
     canRedo.value = redoAvailable
@@ -3030,6 +3030,15 @@ provide('uiLock', uiLock)
 provide('backendQuestion', backendQuestion)
 provide('gameLog', gameLog)
 const logPlayback = provideLogPlayback()
+/* A whole state fetched over REST: its log is history, as after a reload (see useLogPlayback). */
+function updateGameLogFromSnapshot(nextLog: readonly LogRow[], scenarioSteps: number | null) {
+  logPlayback.snapshot.value = true
+  try {
+    updateGameLog(nextLog, scenarioSteps)
+  } finally {
+    logPlayback.snapshot.value = false
+  }
+}
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
 provide('skipAllTriggers', skipAllTriggers)

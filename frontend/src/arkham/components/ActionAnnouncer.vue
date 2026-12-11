@@ -5,12 +5,12 @@ import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logNews, logOwner, logRef } from '@/arkham/logNews'
-import { logPlayback } from '@/arkham/interpreter/logPlayback'
+import { logPlayback, testResultOf } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
-import { entityRects } from '@/arkham/boardAnchor'
+import { drawnRect, entityElements, mapFirst } from '@/arkham/boardAnchor'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -59,6 +59,8 @@ interface Announcement {
   portrait: string | null
   verb: string
   sentence: string
+  // What set it off, when its block says: the skill test whose results it is.
+  cause: string | null
   image: string | null
   /* Where the row's cards were drawn when it arrived, measured before its update reached
    * the board: a defeated enemy is gone from the state by the time the row plays. */
@@ -142,6 +144,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     sentence: draw
       ? t('hud.announce.drewCards', { count: 1 }, 1)
       : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
+    cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
     anchors: anchorsOf(vars),
@@ -150,18 +153,26 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
   }
 }
 
+/* A row the results of a skill test set off says so: "Investigate passed". The result
+ * row itself is the test, so it has no cause; a row with no test has none either. */
+function causeOf(entry: LogEntry, log: readonly LogEntry[]): string | null {
+  const result = testResultOf(entry, log)
+  if (!result || result.seq === entry.seq) return null
+  const [key, vars] = logHead(result)!.contents
+  const passed = key.startsWith('log.skillTestPassed')
+  const action = vars.verb ? renderLogPart(vars.verb, { t, dbCards, playerId: props.playerId }) : null
+  return action
+    ? t(passed ? 'hud.announce.cause.actionPassed' : 'hud.announce.cause.actionFailed', { verb: action })
+    : t(passed ? 'hud.announce.cause.testPassed' : 'hud.announce.cause.testFailed')
+}
+
 /* The places a row's cards are drawn. The card sits under the first: what the row is
- * about before who did it, and the map before the HUD -- the map is the same on every
- * seat, the HUD shows only the seat being viewed (another investigator's engaged enemy
- * is on the map alone). */
+ * about before who did it, and for each the map before the HUD (see mapFirst). */
 function anchorsOf(vars: Record<string, LogPart>): Anchor[] {
-  const map = document.querySelector('.location-cards-container')?.getBoundingClientRect()
-  const onMap = (r: Anchor) =>
-    !!map && r.left + r.width / 2 >= map.left && r.left + r.width / 2 <= map.right && r.top + r.height / 2 >= map.top && r.top + r.height / 2 <= map.bottom
   return Object.entries(vars)
     .sort(([a], [b]) => Number(a === 'investigator') - Number(b === 'investigator'))
-    .flatMap(([, part]) => entityRects(logRef(part)?.entityId).map(({ left, top, width, height }) => ({ left, top, width, height })))
-    .sort((a, b) => Number(onMap(b)) - Number(onMap(a)))
+    .flatMap(([, part]) => mapFirst(entityElements(logRef(part)?.entityId)).map(drawnRect))
+    .map(({ left, top, width, height }) => ({ left, top, width, height }))
 }
 
 /* shortcut: the card sits under the first place its row names and the places get a
@@ -236,6 +247,8 @@ watch(
     // Undone before it was played: it did not happen.
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seq > kept) queue.splice(i, 1)
     lastSigs = sigs
+    // A state fetched whole (a reconnect, a refetch) is history, as after a reload.
+    if (playback.snapshot.value) return
     for (const entry of fresh) {
       const a = toAnnouncement(entry, entries)
       trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
@@ -311,6 +324,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="shownVerb" class="action-announcer__verb">{{ shownVerb }}</div>
           <div class="action-announcer__sentence">{{ current.sentence }}</div>
+          <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
         </div>
         <span v-if="waiting > 0" class="action-announcer__queue">{{ t('hud.announce.waiting', { count: waiting }) }}</span>
       </div>
@@ -484,6 +498,12 @@ onBeforeUnmount(() => {
   font-size: 1.6rem;
   font-weight: 900;
   white-space: nowrap;
+}
+
+.action-announcer__cause {
+  margin-top: 3px;
+  font-size: 0.8rem;
+  color: color-mix(in oklch, var(--usable) 80%, white);
 }
 
 /* The game moving on (a round, a phase, a turn): the line itself is the headline. */
