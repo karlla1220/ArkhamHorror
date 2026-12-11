@@ -1516,8 +1516,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   background: #e6c97a;
 }
 
-/* On the shell's root, which carries no scope id of this file. */
-:global(.st-intro-pending) {
+/* On the shell's root, which carries no scope id of this file. The shell's fade-in
+   animation outranks a plain opacity, so it is stopped too, or the hidden screen shows
+   for 0.2s and blinks out; it plays when the class goes. Three classes to outrank
+   FocusStage's scoped `.fs--scene`. */
+:global(.fs.skill-test-focus-wrapper.st-intro-pending) {
+  animation: none;
   opacity: 0;
   pointer-events: none;
 }
