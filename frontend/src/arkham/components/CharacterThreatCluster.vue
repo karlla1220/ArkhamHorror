@@ -179,7 +179,10 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 <style scoped>
 /* One red plate holds the engagement; each enemy in it wears only the state rings (usable, hovered,
  * threat), as on the map. Enemies stack downward, so the location's investigator column grows by one
- * token's width, not by one per enemy (Location.vue sizes that column to this). */
+ * token's width, not by one per enemy (Location.vue sizes that column to this). They overlap to save
+ * room (the user's call): each later token covers the lower part of the one before and leaves its
+ * top showing (a scene card's diamonds with the health, a fallback's health bar); hovering one
+ * brings it to the top whole. */
 .character-threat-cluster {
   --bar-room: calc(var(--scene-enemy-width) * 0.3);
   display: flex;
@@ -203,6 +206,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   border: 2px solid transparent;
   background: transparent;
   cursor: default;
+  /* its own stack, so its tokens and discs stay with it under the next token */
+  z-index: 0;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
@@ -244,17 +249,34 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   --disc-bottom: calc(var(--disc) * -0.46);
 }
 
-/* Room above each token for its health bar, below the scene ones for the discs hanging off them
-   (46% of a 30%-wide disc), and beside them for the discs (9%) and the token rail. */
+/* Room above the first token for its health bar, below the last scene one for the discs hanging off
+   it (46% of a 30%-wide disc), and beside them for the discs (9%) and the token rail. Between tokens
+   the next one rides up over the one before: a fallback's bar lands on the upper half of the token
+   above; a scene card (body 655/765 of its width high, diamonds rising 166/765 past its top) has its
+   diamonds over the lower 45% of the body above. */
 .character-threat-cluster {
-  row-gap: var(--bar-room);
+  row-gap: 0;
   padding-top: var(--bar-room);
 }
 
+.engaged-enemy-thumb + .engaged-enemy-thumb {
+  margin-top: -20px;
+}
+
 .character-threat-cluster:has(.engaged-enemy-thumb--scene) {
-  row-gap: calc(var(--scene-enemy-width) * 0.14 + var(--bar-room));
+  padding-top: 2px;
   padding-bottom: calc(var(--scene-enemy-width) * 0.14);
   padding-inline: calc(var(--scene-enemy-width) * 0.16);
+}
+
+.engaged-enemy-thumb--scene + .engaged-enemy-thumb--scene {
+  margin-top: calc(var(--scene-enemy-width) * -0.168);
+}
+
+/* Hovered (here or anywhere that hovers this enemy): on top of its neighbours, whole. */
+.engaged-enemy-thumb:hover,
+.engaged-enemy-thumb:focus-visible {
+  z-index: 10;
 }
 
 .engaged-enemy-thumb--exhausted {
