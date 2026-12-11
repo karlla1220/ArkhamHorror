@@ -155,6 +155,9 @@ const paperStyle = computed(() => {
   position: absolute;
   inset: 0 0 0 -14%;
   width: 114%;
+  /* the global img reset caps it at 100%, which left the art ending at 86% of its column,
+     before the fade reached zero: a hard edge */
+  max-width: none;
   height: 100%;
   object-fit: cover;
 }
