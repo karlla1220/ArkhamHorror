@@ -145,7 +145,7 @@ async function setDayTime(row: number, col: number) {
   letter-spacing: 0.18em;
   font-weight: 600;
   font-size: 0.95em;
-  font-family: serif;
+  font-family: "GyeonggiBatang", serif;
   text-align: center;
   padding-bottom: 10px;
   margin-bottom: 12px;

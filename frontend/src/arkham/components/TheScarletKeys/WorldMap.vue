@@ -933,7 +933,7 @@ use {
   border-top-right-radius: 0.5rem;
   box-shadow: 0 -6px 20px rgba(0,0,0,0.5);
   font-size: 1rem;
-  font-family: "Georgia", serif;
+  font-family: "GyeonggiBatang", "Georgia", serif;
   display: flex;
   flex-direction: column;
   overflow: hidden;

@@ -537,7 +537,7 @@ input[type='radio']:checked + label {
   text-align: center;
   font-size: 12px;
   letter-spacing: 0.08em;
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   text-transform: uppercase;
   font-weight: 700;
   color: white;
