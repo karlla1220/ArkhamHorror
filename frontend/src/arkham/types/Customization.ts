@@ -1,6 +1,6 @@
 import * as JsonDecoder from 'ts.data.json';
 
-type CustomizationOption =
+export type CustomizationOption =
   {tag: "ChosenCard", contents: string}
   | {tag: "ChosenSkill", contents: string}
   | {tag: "ChosenTrait", contents: string}

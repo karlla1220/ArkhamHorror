@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
+import { translateTrait } from '@/arkham/cardDetails'
 import { encounterBack } from '@/arkham/cardArt'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -490,6 +492,18 @@ function cardTextOf(code: string): Pick<HudTile, 'traits' | 'text'> {
   return { traits: rec?.traits ?? null, text: rec?.text ? replaceArkhamDbText(rec.text) : null }
 }
 
+/* A customizable asset's text carries the upgrades it has taken (upgrades.ts), so the tile reads
+   as the card now plays rather than as printed. */
+function upgradedTextOf(asset: Asset): string | null {
+  const base = cardTextOf(asset.cardCode).text
+  const code = asset.cardCode.replace(/^c/, '')
+  const defs = cardStore.cards.find((d) => d.cardCode === asset.cardCode)?.customizations
+  const lines = takenUpgradeLines(dbCards.getDbCard(code)?.customization_text, defs, asset.customizations, (c) =>
+    upgradeChoiceText(c, translateTrait, (title) => dbCards.getDbCardByRealName(title)?.name ?? title))
+  if (!lines?.length) return base ?? null
+  return [base, ...lines.map((l) => replaceArkhamDbText(l))].filter(Boolean).join('<br>')
+}
+
 function tile(
   entity: { id: string; cardId?: string; cardCode: string },
   tag: string,
@@ -545,6 +559,7 @@ function assetTile(
   })
   return tile(asset, slot.label, {
     name,
+    text: upgradedTextOf(asset),
     tagIcon: slot.icon,
     tagIconWide: slot.isDoubleIcon,
     title: slot.label ? `${name} (${slot.label})` : name,
