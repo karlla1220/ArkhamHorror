@@ -427,10 +427,14 @@ onBeforeUnmount(() => {
   align-self: normal;
 }
 
+/* The card in the shape it lies in, its image's own: an agenda or act on its side, most
+   cards upright. No crop and no rule by card type; the height is fixed so nothing jumps
+   when the image loads. */
 .action-announcer__art {
-  width: 120px;
+  width: auto;
   height: 168px;
-  object-fit: cover;
+  max-width: 240px;
+  object-fit: contain;
   border-radius: 7px;
   flex: none;
 }
@@ -521,11 +525,9 @@ onBeforeUnmount(() => {
 }
 
 .action-announcer--scene .action-announcer__art {
-  width: auto;
   height: auto;
   max-width: 380px;
   max-height: 280px;
-  object-fit: contain;
 }
 
 .action-announcer--scene .action-announcer__verb {
