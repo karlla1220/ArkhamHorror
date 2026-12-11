@@ -6,22 +6,9 @@ import { type Card, cardImage, toCardContents, asCardCode } from '@/arkham/types
 import { resolvedSideArt } from '@/arkham/cardImages'
 import { cardImg, imgsrc } from '@/arkham/helpers'
 import StackPopoverCard from '@/arkham/components/StackPopoverCard.vue'
+import type { StackIndicatorGroup } from '@/arkham/agendaActStack'
 
-type PipState = 'completed' | 'current' | 'remaining'
-
-export type StackIndicatorGroup = {
-  label: string
-  state: PipState
-  images: {
-    src: string
-    // The side this card was resolved on. Completed cards default to it, because
-    // side A is the face you already looked at for a whole phase and side B is
-    // the one that flashed past on advance.
-    back?: string
-    current?: boolean
-    passed?: boolean
-  }[]
-}
+type PipState = StackIndicatorGroup['state']
 
 const { t } = useI18n()
 const props = defineProps<{
@@ -102,18 +89,21 @@ const tooltip = computed(() => {
     :triggers="['click']"
     theme="stack-indicator-popover"
   >
-    <div
-      class="stack-indicator"
-      :class="{ 'is-expandable': expandable }"
-      v-tooltip="tooltip"
-    >
-      <span
-        v-for="(state, i) in pips"
-        :key="i"
-        class="pip"
-        :class="`pip--${state}`"
-      />
-    </div>
+    <!-- A caller may draw its own trigger (the top bar's banner track); the popover is the same. -->
+    <slot name="trigger" :expandable="expandable" :tooltip="tooltip">
+      <div
+        class="stack-indicator"
+        :class="{ 'is-expandable': expandable }"
+        v-tooltip="tooltip"
+      >
+        <span
+          v-for="(state, i) in pips"
+          :key="i"
+          class="pip"
+          :class="`pip--${state}`"
+        />
+      </div>
+    </slot>
     <template #popper>
       <div class="stack-popover" :class="{ 'stack-popover--grouped': hasCardGroups }">
         <div

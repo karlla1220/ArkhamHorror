@@ -12,15 +12,14 @@ import Story from '@/arkham/components/Story.vue'
 import Treachery from '@/arkham/components/Treachery.vue'
 import { type HangGroup, hangCount, hangEntityIds, revealFacedownCard } from '@/arkham/agendaActHangers'
 import { cardImage } from '@/arkham/cardImages'
-import { useActionHub } from '@/arkham/composables/useActionHub'
+import { choicePicksKey, isInertChoice, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { type Card, toCardContents } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
-import { keysMatch, keyToId } from '@/arkham/types/Key'
-import { MessageType } from '@/arkham/types/Message'
+import { keyToId } from '@/arkham/types/Key'
 import type { InterpretedChoice } from '@/arkham/interpreter/types'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -74,13 +73,9 @@ function art(group: HangGroup): string | null {
 }
 
 /* Whether a choice is about something in this group, read from the action hub: its highlight ids
- * carry the entity ids and the card ids (a card lying in a pile is asked about by card id). A key
- * has no entity ref, so a KeyLabel is matched on the key itself, as Key.vue does. */
+ * carry the entity ids and the card ids (a card lying in a pile is asked about by card id). */
 function choiceInGroup(c: InterpretedChoice, group: HangGroup): boolean {
-  if (group.kind === 'key') {
-    const message = c.message
-    return message.tag === MessageType.KEY_LABEL && group.keys.some((k) => keysMatch(message.key, k))
-  }
+  if (group.kind === 'key') return choicePicksKey(c, group.keys)
   const ids = hangEntityIds(group)
   return c.highlightIds.some((id) => ids.includes(id))
 }
@@ -117,13 +112,10 @@ function groupHasChoice(group: HangGroup): boolean {
 
 const open = ref<Record<string, boolean>>({})
 
-// Read-only rows of a question (flavour, a greyed-out option, a tooltip) are not things to do.
-const INERT = new Set<string>([MessageType.INFO, MessageType.INVALID_LABEL, MessageType.TOOLTIP_LABEL])
-
 /* Every choice the seat has left is on something in these groups: open them, since the board shows
  * nothing else to click (a forced story ability next to the act is the case that matters). */
 function onlyChoicesIn(groups: HangGroup[]): boolean {
-  const actionable = hubChoices.value.filter((c) => !INERT.has(c.message.tag))
+  const actionable = hubChoices.value.filter((c) => !isInertChoice(c))
   return actionable.length > 0 && actionable.every((c) => groups.some((g) => choiceInGroup(c, g)))
 }
 
