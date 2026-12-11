@@ -1,0 +1,77 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+const projectRoot = fileURLToPath(new URL('..', import.meta.url))
+const library = resolve(projectRoot, '../backend/arkham-api/library/Arkham')
+
+const haskellFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? haskellFiles(resolve(dir, e.name)) : e.name.endsWith('.hs') ? [resolve(dir, e.name)] : [],
+  )
+
+async function load(t) {
+  const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  return server.ssrLoadModule('/src/arkham/interpreter/logPlayback.ts')
+}
+
+test('log playback: every log key the engine writes has a place', async (t) => {
+  const { LOG_PLAY_KINDS, isLogPartKey } = await load(t)
+  const keys = new Set()
+  for (const file of haskellFiles(library)) {
+    for (const [, key] of readFileSync(file, 'utf8').matchAll(/"(log\.[A-Za-z][A-Za-z0-9.]*)"/g)) {
+      if (!isLogPartKey(key) && !key.endsWith('.')) keys.add(key)
+    }
+  }
+  assert.ok(keys.size > 100, `found only ${keys.size} engine log keys`)
+  const unplaced = [...keys].filter((k) => !(k in LOG_PLAY_KINDS)).sort()
+  assert.deepEqual(unplaced, [], 'engine log keys missing from LOG_PLAY_KINDS')
+})
+
+test('log playback: a test is decided on its screen, its result and what follows play', async (t) => {
+  const { logPlayback } = await load(t)
+  // The Ghoul Priest attacked and defeated, as the live engine wrote it.
+  const test = 'skillTest:7c8b0654'
+  const row = (seq, key, role = null, group = test) => ({
+    seq,
+    step: seq,
+    body: [{ tag: 'LogI18n', contents: [key, {}] }],
+    group: role ? { id: group, role } : null,
+  })
+  const log = [
+    row(21, 'log.enemySpawnedAt'),
+    row(22, 'log.testOpensAgainst', 'GroupHeader'),
+    row(23, 'log.movesTo', 'GroupMember'), // a fast card played into the test
+    row(26, 'log.drawsChaosTokens', 'GroupMember'),
+    row(27, 'log.testBreakdown', 'GroupMember'),
+    row(28, 'log.skillTestPassedAgainst', 'GroupSummary'),
+    row(29, 'log.takesDamageFrom', 'GroupMember'),
+    row(30, 'log.defeatedBy', 'GroupMember'),
+    row(31, 'log.triggersForcedAbility', 'GroupMember'),
+    row(32, 'log.actAdvances', 'GroupMember'),
+    row(33, 'log.turn'),
+  ]
+  const played = log.map((e) => [e.seq, logPlayback(e, log)]).filter(([, k]) => k)
+  assert.deepEqual(played, [
+    [21, 'shown'],
+    [28, 'shown'],
+    [29, 'shown'],
+    [30, 'shown'],
+    [31, 'shown'],
+    [32, 'shown'],
+    [33, 'marker'],
+  ])
+  // Still being decided: no result row yet, so the fast card's move stays on the test screen.
+  assert.equal(logPlayback(log[2], log.slice(0, 5)), null)
+  // A test nested in a card's block is still found by its own segment.
+  const nested = [
+    row(40, 'log.testOpens', 'GroupHeader', `cardPlay:x/${test}2`),
+    row(41, 'log.skillTestPassed', 'GroupSummary', `cardPlay:x/${test}2`),
+    row(42, 'log.discoveredCluesAt', 'GroupMember', `cardPlay:x/${test}2`),
+  ]
+  assert.deepEqual(nested.map((e) => logPlayback(e, nested)), [null, 'shown', 'shown'])
+})

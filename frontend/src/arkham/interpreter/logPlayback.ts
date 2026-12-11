@@ -1,0 +1,201 @@
+import type { LogEntry } from '@/arkham/types/GameLog'
+
+/* Which engine log rows are played back as they arrive (see AGENTS.md: playback
+ * explains why the next question was asked).
+ *
+ * - marker: the game moving on (a round, a turn, a phase). Played big, so the
+ *   player knows the game moved on without them.
+ * - shown: something happening on the board or someone doing something, whatever
+ *   caused it.
+ * - testScreen: a skill test being decided. The test screen shows these.
+ * - hidden: structure, bookkeeping, campaign records, and "cannot" notices (left out
+ *   until we know how many there are).
+ *
+ * Keyed by the engine's i18n keys (Arkham/Log/Narrator.hs and the few cards that
+ * narrate themselves); tests/logPlayback.test.mjs fails when the engine grows a key
+ * this table doesn't place. */
+export type LogPlayKind = 'marker' | 'shown' | 'testScreen' | 'hidden'
+
+export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
+  // The game moving on.
+  'log.round': 'marker',
+  'log.turn': 'marker',
+  'log.phase.mythos': 'marker',
+  'log.phase.investigation': 'marker',
+  'log.phase.enemy': 'marker',
+  'log.phase.upkeep': 'marker',
+  'log.phase.campaign': 'hidden',
+  'log.phase.resolution': 'hidden',
+  'log.scenarioBegins': 'hidden',
+  'log.resolution': 'hidden',
+  'log.noResolution': 'hidden',
+
+  // A skill test being decided (ST.1-6), on the test screen.
+  'log.testOpens': 'testScreen',
+  'log.testOpensAgainst': 'testScreen',
+  'log.testOpensVs': 'testScreen',
+  'log.commits': 'testScreen',
+  'log.drawsChaosTokens': 'testScreen',
+  'log.chaosTokenCancelled': 'testScreen',
+  'log.chaosTokenCancelledBy': 'testScreen',
+  'log.testBreakdown': 'testScreen',
+  'log.testArithmetic': 'testScreen',
+  'log.baseValue': 'testScreen',
+  // Its result opens the results being applied (ST.7), which play on the board.
+  'log.skillTestPassed': 'shown',
+  'log.skillTestPassedAgainst': 'shown',
+  'log.skillTestPassedVs': 'shown',
+  'log.skillTestFailed': 'shown',
+  'log.skillTestFailedAgainst': 'shown',
+  'log.skillTestFailedVs': 'shown',
+
+  // Moving.
+  'log.movesTo': 'shown',
+  'log.isMovedTo': 'shown',
+  'log.enemyMovesTo': 'shown',
+  'log.locationRevealed': 'shown',
+  // Clues and doom.
+  'log.discoveredCluesAt': 'shown',
+  'log.placesClues': 'shown',
+  'log.placesCluesOnLocation': 'shown',
+  'log.removesClues': 'shown',
+  'log.spendsClues': 'shown',
+  'log.placesDoom': 'shown',
+  'log.removesDoom': 'shown',
+  // Resources.
+  'log.gainsResources': 'shown',
+  'log.spendsResources': 'shown',
+  // Damage, horror, healing.
+  'log.takesDamage': 'shown',
+  'log.takesDamageFrom': 'shown',
+  'log.takesHorror': 'shown',
+  'log.takesHorrorFrom': 'shown',
+  'log.takesDamageAndHorror': 'shown',
+  'log.takesDamageAndHorrorFrom': 'shown',
+  'log.healsDamage': 'shown',
+  'log.healsHorror': 'shown',
+  // Enemies.
+  'log.enemySpawned': 'shown',
+  'log.enemySpawnedAt': 'shown',
+  'log.engages': 'shown',
+  'log.disengages': 'shown',
+  'log.enemyAttacks': 'shown',
+  'log.retaliate': 'shown',
+  'log.evades': 'shown',
+  'log.defeated': 'shown',
+  'log.defeatedBy': 'shown',
+  // Something cancelled.
+  'log.damageCancelled': 'shown',
+  'log.horrorCancelled': 'shown',
+  'log.attackCancelled': 'shown',
+  'log.attackCancelledBy': 'shown',
+  'log.revelationCancelled': 'shown',
+  'log.revelationCancelledBy': 'shown',
+  'log.attackOfOpportunityIgnored': 'shown',
+  'log.attackOfOpportunityIgnoredBy': 'shown',
+  // Acts and agendas.
+  'log.actAdvances': 'shown',
+  'log.agendaAdvances': 'shown',
+  // Abilities.
+  'log.activatesAbility': 'shown',
+  'log.triggersAbility': 'shown',
+  'log.triggersForcedAbility': 'shown',
+  'log.triggersHauntedAbility': 'shown',
+  // Cards.
+  'log.playsCard': 'shown',
+  'log.drawsCard': 'shown',
+  'log.drawsCardFrom': 'shown',
+  'log.drawsEncounter': 'shown',
+  'log.drawsTreachery': 'shown',
+  'log.drawsPeril': 'shown',
+  'log.discarded': 'shown',
+  'log.discardedBy': 'shown',
+  'log.discardsCards': 'shown',
+  'log.attachesTo': 'shown',
+  'log.takesControlOf': 'shown',
+  'log.removedFromGame': 'shown',
+  'log.exiled': 'shown',
+  'log.surge': 'shown',
+  'log.surgeFrom': 'shown',
+  'log.searchFound': 'shown',
+  'log.returnsCardsFromDiscardToHand': 'shown',
+  'log.shufflesCardsIntoDeck': 'hidden',
+  'log.shufflesDiscardBackIn': 'hidden',
+  // Concealed cards.
+  'log.exposes': 'shown',
+  'log.exposesAt': 'shown',
+  'log.placesConcealed': 'shown',
+  'log.placesConcealedAt': 'shown',
+  'log.placedConcealed': 'shown',
+  'log.mustPlaceConcealed': 'hidden',
+  'log.mustPlaceMoreConcealed': 'hidden',
+  'log.choosingSpawnLocation': 'hidden',
+  // Investigators out, and memories taken.
+  'log.eliminated': 'shown',
+  'log.resigns': 'shown',
+  'log.agnesCollectsMemory': 'shown',
+  'log.agnesStealsMemory': 'shown',
+  'log.elspethCollectsMemory': 'shown',
+
+  // Costs folded into the line they paid for, and the campaign's records.
+  'log.actionSurcharge': 'hidden',
+  'log.resourceSurcharge': 'hidden',
+  'log.resources': 'hidden',
+  'log.recorded': 'hidden',
+  'log.recordedCount': 'hidden',
+  'log.crossedOut': 'hidden',
+  'log.gainsXp': 'hidden',
+  'log.sufferMentalTrauma': 'hidden',
+  'log.sufferPhysicalTrauma': 'hidden',
+  'log.sufferTraumaBoth': 'hidden',
+  // "Cannot": left out until we know how many there are.
+  'log.cannotActivateAbility': 'hidden',
+  'log.cannotTriggerAbility': 'hidden',
+  'log.cannotGainResources': 'hidden',
+  'log.cannotGainResourcesBecause': 'hidden',
+  'log.cannotShuffleCardsIntoDeck': 'hidden',
+  'log.cannotShuffleCardsIntoEmptyDeck': 'hidden',
+  'log.cannotShuffleCardsIntoEncounterDeck': 'hidden',
+  'log.cannotDreamAnotherCard': 'hidden',
+  'log.cannotFlipDreamingCardFaceup': 'hidden',
+  'log.noCardInHandWithDreaming': 'hidden',
+}
+
+/* Parts of another row (`log.action.investigate` inside a test's line) and the
+ * debug pane's own lines. */
+const PART_PREFIXES = ['log.action.', 'log.concealed.', 'log.debug.']
+
+export function logPlayKind(key: string): LogPlayKind {
+  return LOG_PLAY_KINDS[key] ?? 'hidden'
+}
+
+export const isLogPartKey = (key: string) => PART_PREFIXES.some((p) => key.startsWith(p))
+
+const headKey = (e: LogEntry) => {
+  const head = e.body.find((p) => p.tag === 'LogI18n')
+  return head?.tag === 'LogI18n' ? head.contents[0] : null
+}
+
+// The innermost skill test a row was written in, from its block path.
+const testOf = (e: LogEntry) =>
+  e.group?.id.split('/').filter((k) => k.startsWith('skillTest:')).at(-1) ?? null
+
+/* A row written while its skill test was still being decided: before the test's result
+ * row (the block's summary), which the engine writes as the results start applying.
+ * Those rows belong to the test screen; the result row and what follows it play on the
+ * board. `log` is every row held, so the result row is found wherever it sits. */
+export function inTestDecision(entry: LogEntry, log: readonly LogEntry[]): boolean {
+  const test = testOf(entry)
+  if (!test) return false
+  const result = log.find((e) => e.group?.role === 'GroupSummary' && testOf(e) === test)
+  return !result || entry.seq < result.seq
+}
+
+/** Whether a new row is played back, and how. */
+export function logPlayback(entry: LogEntry, log: readonly LogEntry[]): 'marker' | 'shown' | null {
+  const key = headKey(entry)
+  if (!key) return null
+  const kind = logPlayKind(key)
+  if (kind !== 'marker' && kind !== 'shown') return null
+  return inTestDecision(entry, log) ? null : kind
+}
