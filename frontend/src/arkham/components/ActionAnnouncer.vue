@@ -10,6 +10,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
+import { useLockQueue } from '@/arkham/lockQueue'
 import { entityRects } from '@/arkham/boardAnchor'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
@@ -20,9 +21,10 @@ import { entityRects } from '@/arkham/boardAnchor'
  * board moves on underneath, the question waits (Game.vue queues the update and
  * restores it on release). Taken the moment the rows arrive, before the update is
  * applied, so the question never flashes first. If something else holds the lock (a
- * reveal), the rows wait behind it. A skill test's intro waits for the lock too, so it
- * plays after the rows that started the test. Only pacing is timed here; nothing is
- * decided by it. */
+ * reveal), or arrived first and waits for it, the rows wait their turn in Game.vue's
+ * lock queue, which hands the lock over when it comes (lockQueue.ts). A skill test's
+ * intro waits for the lock too, so it plays after the rows that started the test.
+ * Only pacing is timed here; nothing is decided by it. */
 const props = defineProps<{ game: Game; playerId: string }>()
 
 const { t } = useI18n()
@@ -30,6 +32,7 @@ const dbCards = useDbCardStore()
 const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const playback = useLogPlayback()
+const lockQueue = useLockQueue()
 
 const NORMAL_MS = 1300
 const FAST_MS = 500
@@ -72,7 +75,10 @@ const current = ref<Announcement | null>(null)
 const visible = ref(false)
 const fast = ref(false)
 const waiting = ref(0)
-const queue: Announcement[] = []
+type Row = { a: Announcement; header: boolean }
+const queue: Row[] = []
+// Rows waiting for their turn in Game.vue's lock queue (lockQueue.ts).
+const waitingTurns = new Set<Row[]>()
 let burst = false
 // The log as last seen, seq -> row signature.
 let lastSigs = new Map<number, string>()
@@ -83,8 +89,9 @@ let holding = false
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// Only ever called with the lock free or already the playback's (lockQueue.ts).
 function hold() {
-  if (holding || uiLock.value) return
+  if (uiLock.value) return
   holding = true
   playback.holding.value = true
   uiLock.value = true
@@ -145,18 +152,33 @@ const placedStyle = computed(() => {
   return { left: `${r.left + r.width / 2}px`, top: `${top}px` }
 })
 
+/* Their turn: the lock is free, or already the playback's. */
+function play(rows: Row[]) {
+  waitingTurns.delete(rows)
+  if (!alive) return
+  for (const row of rows) {
+    // A card play's own line heads its block but is written after the block's
+    // members (a forced effect it set off): put it back in front of them.
+    const groupId = row.a.groupId
+    const firstOfGroup = row.header
+      ? queue.findIndex(({ a: q }) => q.groupId !== null && (q.groupId === groupId || q.groupId.startsWith(`${groupId}/`)))
+      : -1
+    if (firstOfGroup >= 0) queue.splice(firstOfGroup, 0, row)
+    else queue.push(row)
+  }
+  waiting.value = queue.length
+  if (queue.length === 0) return
+  hold()
+  void pump()
+}
+
 async function pump() {
   if (pumping) return
   pumping = true
   try {
     while (alive && queue.length > 0) {
-      // Behind a reveal: someone else's lock.
-      if (uiLock.value && !holding) {
-        await wait(150)
-        continue
-      }
       hold()
-      const next = queue.shift()!
+      const next = queue.shift()!.a
       // Once a backlog has built up, keep moving fast until it is cleared.
       if (queue.length + 1 >= FAST_AT) burst = true
       fast.value = burst
@@ -190,26 +212,22 @@ watch(
   (entries) => {
     const { sigs, kept, fresh } = logNews(lastSigs, entries)
     // Undone before it was played: it did not happen.
-    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].seq > kept) queue.splice(i, 1)
+    for (const rows of [queue, ...waitingTurns])
+      for (let i = rows.length - 1; i >= 0; i--) if (rows[i].a.seq > kept) rows.splice(i, 1)
     lastSigs = sigs
+    const rows: Row[] = []
     for (const entry of fresh) {
       const a = toAnnouncement(entry, entries)
       trace(a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
-      if (!a) continue
-      // A card play's own line heads its block but is written after the block's
-      // members (a forced effect it set off): put it back in front of them.
-      const firstOfGroup =
-        entry.group?.role === 'GroupHeader'
-          ? queue.findIndex((q) => q.groupId !== null && (q.groupId === a.groupId || q.groupId.startsWith(`${a.groupId}/`)))
-          : -1
-      if (firstOfGroup >= 0) queue.splice(firstOfGroup, 0, a)
-      else queue.push(a)
+      if (a) rows.push({ a, header: entry.group?.role === 'GroupHeader' })
     }
-    waiting.value = queue.length
-    if (queue.length > 0) {
-      hold()
-      void pump()
-    } else if (!pumping) release()
+    if (rows.length === 0) {
+      if (queue.length === 0 && !pumping) release()
+      return
+    }
+    // Behind a reveal (or anything else queued first), these rows wait their turn.
+    if (lockQueue.turn(!uiLock.value, holding && uiLock.value, () => play(rows))) play(rows)
+    else waitingTurns.add(rows)
   },
   { flush: 'sync' },
 )
