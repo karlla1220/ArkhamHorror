@@ -34,6 +34,8 @@ import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import { locationTarget, cardDropHandlers, draggedOff, removeDragAttrs } from '@/arkham/debugCardDrop'
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import PoolItem from '@/arkham/components/PoolItem.vue'
+import SceneLocationTile from '@/arkham/components/SceneLocationTile.vue'
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import * as Arkham from '@/arkham/types/Location'
 import { TokenType } from '@/arkham/types/Token'
@@ -88,6 +90,12 @@ const image = computed(() => {
   return cardImage(cardCode, revealed ? '' : 'b')
 })
 const { displayedImage, flipping } = useCardFlip(image)
+
+// A revealed location shows as its scene tile (SceneLocationTile) while the tile's local assets load;
+// unrevealed, enemy-locations and story-backed locations keep the card.
+const sceneMissing = ref(false)
+const sceneName = computed(() => lookupCardName(dbCards, props.location.cardCode, props.location.label))
+const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
 
 const id = computed(() => props.location.id)
 const isExhausted = computed(() => props.location.enemyLocation && props.location.exhausted)
@@ -507,6 +515,9 @@ const removeAttrs = (token: string, count: number) =>
 /* What the pool shows while one of its tokens is in flight off this location. */
 const inFlight = (token: string, count: number) =>
   draggedOff(locationTarget(props.location.id), token, count)
+const sceneTile = computed(
+  () => props.location.revealed && !props.location.enemyLocation && !locationStory.value && !sceneMissing.value && !flipping.value,
+)
 const displayedClues = computed(() => {
   const count = clues.value ?? 0
   return Math.max(0, count - inFlight('Clue', count))
@@ -712,7 +723,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           <div
             ref="innerFrame"
             class="card-frame-inner"
-            :class="{ highlighted, 'focus-target': boardHighlight.isFocusedTarget(location.id), blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory }"
+            :class="{ highlighted, 'focus-target': boardHighlight.isFocusedTarget(location.id), blocked, 'blocked--selectable': blocked && canInteract && !hasObjective, exhausted: isExhausted, 'card--flipping': flipping && !locationStory, 'card-frame-inner--scene': sceneTile }"
             :style="[{ '--ui-rotation': `${uiRotation}deg` }, cardFlightStyle]"
             :data-rotation="uiRotation || undefined"
             :[CARD_FLIGHT_ATTR]="location.cardId"
@@ -730,7 +741,22 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 v-if="location.floodLevel"
                 :class="{ [location.floodLevel]: true }"
               ></div>
+              <SceneLocationTile
+                v-if="sceneTile"
+                :data-id="id"
+                :image="displayedImage"
+                :name="sceneName"
+                :shroud="location.modifiedShroud"
+                :clues="displayedClues"
+                :seed="sceneSeed"
+                :clueAttrs="removeAttrs('Clue', clues ?? 0)"
+                :class="{ 'location--can-interact': canInteract && !hasObjective && !blocked, 'location--can-interact-cursor': canInteract, 'source-highlight': sourceHighlighted }"
+                :data-modifiers="wireModifiers"
+                :data-stats="wireStats"
+                @missing="sceneMissing = true"
+              />
               <img
+                v-else
                 :data-id="id"
                 class="card card--locations"
                 :src="displayedImage"
@@ -763,10 +789,10 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 
           <div
             class="clues pool location-pool"
-            v-if="!flipping && ((clues ?? 0) > 0 || displayedFloodLevel)"
+            v-if="!flipping && (((clues ?? 0) > 0 && !sceneTile) || displayedFloodLevel)"
           >
             <PoolItem
-              v-if="(clues ?? 0) > 0"
+              v-if="(clues ?? 0) > 0 && !sceneTile"
               type="clue"
               :amount="displayedClues"
               :style="displayedClues > 0 ? undefined : { display: 'none' }"
@@ -1281,6 +1307,16 @@ img.card.source-highlight {
       min-width: calc(var(--card-width) + 4px);
       border-radius: 3px;
       border-width: 1px;
+    }
+    /* The scene tile: as tall as the card it replaces ((card width + 4px) / card aspect), as wide as its
+       art needs (height = 0.7269 x width); its discs hang past the frame, so nothing clips here. */
+    &.card-frame-inner--scene {
+      overflow: visible;
+    }
+    &:deep(.scene-location) {
+      width: calc((var(--card-width) + 4px) / var(--card-aspect) / 0.7269);
+      box-sizing: border-box;
+      border-radius: 3px;
     }
     /* a usable location's ring is as heavy as every other board card's */
     & :deep(.location--can-interact) {
