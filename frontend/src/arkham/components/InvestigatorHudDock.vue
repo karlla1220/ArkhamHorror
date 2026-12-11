@@ -337,10 +337,9 @@ const horrorChoiceIndex = computed(() => findComponentChoice('HorrorToken'))
 const resourceChoiceIndex = computed(() => findComponentChoice('ResourceToken'))
 const clueChoiceIndex = computed(() => findComponentChoice('ClueToken'))
 
+// The interpreter names the effect an EffectActionButton runs as its source.
 function effectActionChoiceIndex(effectId: string): number {
-  return choices.value.findIndex(
-    (c) => c.tag === MessageType.EFFECT_ACTION_BUTTON && c.effectId === effectId,
-  )
+  return choicesForEntity(effectId)[0]?.index ?? -1
 }
 
 // Equipment & Asset unified 2-column grid + compact empty slot chips
