@@ -4,6 +4,7 @@ import type {Game} from '@/arkham/types/Game'
 import { createLaserBeam, COSMIC_EMISSARY_STOPS, type LaserBeamInstance } from '@/arkham/laserBeam'
 import { StrandLayer, type StrandRoute } from '@/arkham/connectionStrands'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import type { InterpretedChoice } from '@/arkham/interpreter'
 import { useSettings } from '@/stores/settings'
 import Treachery from '@/arkham/components/Treachery.vue'
 
@@ -111,10 +112,16 @@ const seatLocationEnds = computed(() => {
   const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
   return withGroups(investigator?.location ? [investigator.location] : [])
 })
+// A move names its destination one of two ways: as the target of a location choice,
+// or -- the basic move in a player window -- as the source of the destination's own
+// Move ability (AbilityLabel from LocationSource). Either way it is a location ref.
+const moveDestination = (c: InterpretedChoice): string | null =>
+  c.targetRef?.kind === 'location' ? c.targetRef.id : c.sourceRef?.kind === 'location' ? c.sourceRef.id : null
 const moveDestinationEnds = computed(() => withGroups(
   hub.value.allChoices
-    .filter(c => c.actionCategory === 'move' && c.targetRef?.kind === 'location')
-    .map(c => c.targetRef!.id)
+    .filter(c => c.actionCategory === 'move')
+    .map(moveDestination)
+    .filter((id): id is string => id !== null)
 ))
 const leadsToMove = (fromId: string | undefined, toId: string | undefined): boolean =>
   !!fromId && !!toId && seatLocationEnds.value.has(fromId) && moveDestinationEnds.value.has(toId)
