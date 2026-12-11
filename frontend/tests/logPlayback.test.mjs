@@ -197,3 +197,42 @@ test('board highlight: a gunshot row marks its places with the damage, and clear
   assert.equal(s.shotOf('enemy-1'), 0)
   assert.equal(s.isHighlighted('enemy-1'), false)
 })
+
+test('log playback: the row that only repeats this seat\'s click is found, nothing else', async (t) => {
+  const { echoedRow, LOG_ECHOES, LOG_PLAY_KINDS } = await load(t)
+  for (const key of Object.keys(LOG_ECHOES)) assert.equal(LOG_PLAY_KINDS[key], 'shown', `${key} is not a played row`)
+  const ref = (kind, entityId, cardId = null) => ({ tag: 'LogRefPart', contents: { kind, name: '', cardCode: null, cardId, entityId, faceDown: false } })
+  const roland = ref('RefInvestigator', 'roland')
+  const row = (seq, key, vars) => ({ seq, step: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }], group: null })
+  const choice = (o) => ({ kind: 'action', actionCategory: null, triggerKind: null, ability: null, highlightIds: [], ...o })
+  const resource = choice({ actionCategory: 'resource' })
+  const toHallway = choice({ actionCategory: 'move', highlightIds: ['hallway'] })
+  const cache = choice({ actionCategory: 'playCard', highlightIds: ['cache-card'] })
+
+  // The resource action: the attack of opportunity plays, the gain it says back does not.
+  const resourceRows = [
+    row(1, 'log.enemyAttacks', { enemy: ref('RefEnemy', 'ghoul') }),
+    row(2, 'log.takesDamageFrom', { target: roland, count: { tag: 'LogNumber', contents: 1 } }),
+    row(3, 'log.gainsResources', { investigator: roland, count: { tag: 'LogNumber', contents: 1 } }),
+  ]
+  assert.equal(echoedRow(resourceRows, [resource, toHallway], 'roland'), 3)
+  // Another investigator's gain, or a gain with no resource action on offer (upkeep), plays.
+  assert.equal(echoedRow(resourceRows, [toHallway], 'roland'), null)
+  assert.equal(echoedRow(resourceRows, [resource], 'daisy'), null)
+  // One click says back one row: upkeep's gain after the resource action still plays.
+  assert.equal(echoedRow([...resourceRows, row(4, 'log.gainsResources', { investigator: roland })], [resource], 'roland'), 3)
+
+  // A move to the place picked, not to another.
+  assert.equal(echoedRow([row(5, 'log.movesTo', { investigator: roland, location: ref('RefLocation', 'hallway') })], [toHallway], 'roland'), 5)
+  assert.equal(echoedRow([row(6, 'log.movesTo', { investigator: roland, location: ref('RefLocation', 'attic') })], [toHallway], 'roland'), null)
+  // A card played: its play is the click, what it does is news.
+  const cacheRows = [
+    row(7, 'log.gainsResources', { investigator: roland, count: { tag: 'LogNumber', contents: 3 } }),
+    row(8, 'log.playsCard', { investigator: roland, card: ref('RefCard', null, 'cache-card') }),
+  ]
+  assert.equal(echoedRow(cacheRows, [cache], 'roland'), 8)
+  // A forced ability was nobody's click.
+  const dog = choice({ kind: 'trigger', triggerKind: 'reaction', ability: {}, highlightIds: ['dog'] })
+  assert.equal(echoedRow([row(9, 'log.triggersForcedAbility', { investigator: roland, source: ref('RefAsset', 'dog') })], [dog], 'roland'), null)
+  assert.equal(echoedRow([row(10, 'log.triggersAbility', { investigator: roland, source: ref('RefAsset', 'dog') })], [dog], 'roland'), 10)
+})
