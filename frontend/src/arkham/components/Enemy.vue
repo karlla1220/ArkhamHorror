@@ -16,6 +16,7 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
@@ -115,7 +116,7 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const { hub, openEnemyPicker } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker, choicesForEnemy } = useActionHub(() => props.game, () => props.playerId)
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 // A threat row playing back on this enemy wears the threat ring instead of the hovered one.
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
@@ -419,6 +420,11 @@ async function clicked() {
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
     showAbilities.value = false
+  } else if (abilities.value.length > 0 && isBoardSurface(hub.value.surface) && choicesForEnemy(props.enemy.id).length > 0) {
+    // The board's action list, as for a location and an engaged enemy: each row says
+    // what it does, and the enemy's attacks are listed with it.
+    showAbilities.value = false
+    openEnemyPicker(props.enemy.id)
   } else if (abilities.value.length > 0) {
     showAbilities.value = !showAbilities.value
   } else {

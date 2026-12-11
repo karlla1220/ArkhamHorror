@@ -540,8 +540,24 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown, true))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
+// A click outside the list cancels it, as the old ability menu did; nothing is paid
+// before a pick. Not while minimised: the pill and the board are then what you use.
+const minimized = ref(false)
+watch(isOpen, (open) => { if (!open) minimized.value = false })
+function onPointerDownOutside(e: PointerEvent) {
+  if (!isOpen.value || minimized.value) return
+  if (e.target instanceof Element && e.target.closest('.action-picker-backdrop .fs-stage')) return
+  closePicker()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('pointerdown', onPointerDownOutside, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('pointerdown', onPointerDownOutside, true)
+})
 </script>
 
 <template>
@@ -556,6 +572,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     :title="modalTitle"
     :eyebrow="modalSubtitle"
     :pill-badge="enemyStats ?? ''"
+    v-model:minimized="minimized"
   >
     <template v-if="spotlightImage" #card>
       <img

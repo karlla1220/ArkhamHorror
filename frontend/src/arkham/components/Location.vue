@@ -11,6 +11,8 @@ import { keyToId } from '@/arkham/types/Key'
 import { useGameChoices, useStickyChoicesSource } from '@/arkham/composables/useGameChoices'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useGameIndexes } from '@/arkham/composables/useGameIndexes'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import CharacterThreatCluster from '@/arkham/components/CharacterThreatCluster.vue'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
 import DebugLocation from '@/arkham/components/debug/Location.vue'
@@ -97,6 +99,7 @@ const sceneArt = computed(() => cardArt(props.location.cardCode, props.location.
 const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
 
 const id = computed(() => props.location.id)
+const { hub, choicesForEntity, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
 const isExhausted = computed(() => props.location.enemyLocation && props.location.exhausted)
 const choices = useGameChoices(
   () => props.game,
@@ -176,6 +179,10 @@ async function clicked(e: MouseEvent) {
     if (clickCount === 1) {
       if (cardAction.value !== -1) {
         choose(cardAction.value)
+      } else if (abilities.value.length > 0 && isBoardSurface(hub.value.surface) && choicesForEntity(id.value).length > 0) {
+        // The board's action list (as an enemy's): every row says what it does, so a
+        // pick there is the action, not a second step after a button menu.
+        openEntityPicker(id.value)
       } else if (abilities.value.length > 0) {
         showAbilities.value = !showAbilities.value
         await nextTick()
