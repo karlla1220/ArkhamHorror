@@ -114,9 +114,9 @@ function activate() {
           'hud-slot-cell--pending': tile.pending,
           'hud-slot-cell--exhausted': tile.exhausted,
           'hud-slot-cell--usable': tile.actionable,
-          'hud-slot-cell--hub-highlighted': highlight.isHighlighted(tile.id) && !highlight.isPlayingThreat(tile.id),
+          'hud-slot-cell--hub-highlighted': highlight.isHighlighted(tile.id, tile.cardId) && !highlight.isPlayingThreat(tile.id, tile.cardId),
           'hud-threat-card--resolving': tile.resolving,
-          'hud-threat-card--playing-threat': highlight.isPlayingThreat(tile.id),
+          'hud-threat-card--playing-threat': highlight.isPlayingThreat(tile.id, tile.cardId),
         },
       ]"
       :data-image-id="tile.artId"
