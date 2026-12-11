@@ -17,6 +17,30 @@ The frontend is an interpreter of backend messages. The Haskell backend implemen
 - Components render `ActionHubViewModel` (`useActionHub`); they don't re-classify raw `game.question` or Message tags. Which surface owns a question is `hub.surface`; what a choice is, its `kind`.
 - Prefer one display path explained in its code over a new rule here: when a case needs special handling, unify the path and comment the why where it lives.
 
+## Terms
+Use these words in code comments, threads and review requests. Code names stay as they are.
+
+From backend state (reproducible):
+
+| Term | Meaning | Code |
+|---|---|---|
+| 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
+| 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
+| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). The drawer closes it with 계속; other seats' copy closes itself after a fixed time | `CardRevealFocusModal.vue` |
+| 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
+| 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
+| 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
+| 판정 기록 (test feed) | The log rows inside the skill-test screen | `SkillTestFocusModal.vue` |
+
+Transient, not reproduced on reload (the two exceptions above):
+
+| Term | Meaning | Code |
+|---|---|---|
+| 재생 (playback) | New log rows played as the big centre card and map effects | `useLogPlayback.ts`, `ActionAnnouncer.vue`, `logNews.ts` |
+| 시선 (peer focus) | What another seat is hovering now | `useSharedFocus.ts`, `PeerFocusMarks.vue` |
+
+Reserved: 공지 (announcement) is the admin-written notice (`AnnouncementCard.vue`, `AnnouncementFeed.vue`). Don't use 공지/알림/announcement for anything in a game.
+
 ## Working rules
 - Frontend-only unless the user asks for a backend change.
 - Keep existing CSS class names (many files are shared with upstream; the harness selects on `--can-interact`). Use the tokens in `frontend/src/styles/tokens.css` (`--usable`, `--hovered`, `--threat`) instead of colour literals.
