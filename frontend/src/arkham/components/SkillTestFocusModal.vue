@@ -13,7 +13,7 @@ import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { artCrop, cardArt, portraitImage, sourceCardCode } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitImage, sourceCardCode } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -725,6 +725,11 @@ const skillMods = computed(() => {
     return [{ key: `mod-${i}`, code, value, mod }]
   })
 })
+// A modifier chip's crop: the card's art, as the cause's thumbnail crops it.
+const modArtStyle = (code: string) => {
+  const at = artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code)
+  return { objectPosition: at, transformOrigin: at }
+}
 const chipModifiers = computed(() => modifiers.value.filter((m) => !skillMods.value.some((s) => s.mod === m)))
 
 /* Where the playback starts the number so each source above can fire its own value into
@@ -992,22 +997,34 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- What goes into the skill, one row: the modifiers adding to it (skillMods, each with its
-           value), the committed cards (raised and checked), then the hand cards that can go in
-           (lowered). The duel fires a shot from each source: a .st-source-mod with its value, then
-           each committed .card-row-card. -->
+      <!-- What goes into the skill, one row: the modifiers adding to it (skillMods), the committed
+           cards (raised and checked), then the hand cards that can go in (lowered). A modifier is
+           a round chip of its card's art, not a card, so it can't be read as a card committed from
+           the hand when the same card is also in a hand. The duel fires a shot from each source:
+           a .st-source-mod with its value, then each committed .card-row-card. -->
       <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box">
         <div class="st-commit-hand-list">
-          <div
-            v-for="m in skillMods"
-            :key="m.key"
-            class="st-commit-slot st-commit-slot--in st-commit-slot--fixed st-source-mod"
-            :data-value="m.value"
-          >
-            <HybridCard :code="m.code" :tabindex="-1" />
-            <span class="st-source-mod__value" :class="{ 'st-source-mod__value--neg': m.value < 0 }">
-              {{ signedValue(m.value) }}
-            </span>
+          <div v-if="skillMods.length > 0" class="st-source-mods">
+            <div
+              v-for="m in skillMods"
+              :key="m.key"
+              class="st-source-mod"
+              :data-value="m.value"
+              :title="`${lookupCardName(dbCards, m.code, m.code)} ${signedValue(m.value)}`"
+            >
+              <span class="st-source-mod__frame">
+                <img
+                  :src="cardImage(m.code)"
+                  alt=""
+                  class="st-source-mod__art"
+                  :style="modArtStyle(m.code)"
+                  draggable="false"
+                />
+              </span>
+              <span class="st-source-mod__value" :class="{ 'st-source-mod__value--neg': m.value < 0 }">
+                {{ signedValue(m.value) }}
+              </span>
+            </div>
           </div>
           <div
             v-for="slot in commitSlots"
@@ -1848,14 +1865,59 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   margin-left: 14px;
 }
 
-/* A modifier's value where a committed card has its check: what it adds, in the skill's
-   colour; a penalty in the threat colour. */
+/* The modifiers: round chips of their cards' art, in their own group before the cards,
+   parted from them by a solid rule. */
+.st-source-mods {
+  flex: none;
+  align-self: center;
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 0 2px;
+  margin-right: 6px;
+}
+
+.st-source-mods:not(:last-child) {
+  border-right: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 30%, transparent);
+}
+
+.st-source-mod {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+}
+
+/* The art only: the card fills the circle's width, zoomed in on where its art sits. */
+.st-source-mod__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--usable) 70%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.st-source-mod__art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transform: scale(1.35);
+}
+
+.st-source-mod.st-duel-armed,
+.st-source-mod.st-duel-lit {
+  border-radius: 50%;
+}
+
+/* What the modifier adds, in the skill's colour; a penalty in the threat colour. */
 .st-source-mod__value {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  bottom: -6px;
+  right: -8px;
   min-width: 28px;
-  height: 24px;
+  height: 22px;
   padding: 0 6px;
   display: grid;
   place-items: center;
