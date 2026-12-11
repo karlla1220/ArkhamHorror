@@ -156,7 +156,11 @@
     },
     "causeLine": "{name} · {skills} test",
     "feedTitle": "During this test",
-    "pumpTitle": "Boost this test"
+    "pumpTitle": "Boost this test",
+    "noteSkill": "skill",
+    "noteWithCommits": "skill + committed",
+    "noteFinal": "final",
+    "emptyToken": "Chaos token"
   },
   "investigatorHud": {
     "extraAction": "{source}: additional action",
