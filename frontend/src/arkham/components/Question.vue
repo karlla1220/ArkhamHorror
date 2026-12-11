@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useDbCardStore } from '@/stores/dbCards'
+import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
 import { chaosTokenImage, type ChaosToken } from '@/arkham/types/ChaosToken';
 import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -594,7 +595,9 @@ function targetLabelHandledElsewhere(choice: TargetLabel) {
 const isRead = computed(() => question.value?.tag === QuestionType.READ)
 
 const showChoices = computed(() => {
-  if (props.game.skillTest && !props.isSkillTest && !isRead.value) {
+  // Only the test's own questions belong to the skill test screen; any other (Eureka!'s
+  // search after the test) is shown here while that screen folds to a pill.
+  if (props.game.skillTest && !props.isSkillTest && !isRead.value && interpretSeatOf(props.game, props.playerId).surface === 'skillTest') {
     return false
   }
   if (choices.value.some(choiceRequiresModal)) {
