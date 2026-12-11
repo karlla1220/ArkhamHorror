@@ -125,7 +125,7 @@ const title = computed(() => {
   gap: 0.25em;
   min-width: 0;
   color: var(--chip-ink);
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   line-height: 1;
   user-select: none;
 }

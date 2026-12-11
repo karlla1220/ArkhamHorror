@@ -108,7 +108,7 @@ const groups = computed(() =>
 }
 
 .disabled-badge {
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 0.7em;
   text-transform: none;
   letter-spacing: normal;
