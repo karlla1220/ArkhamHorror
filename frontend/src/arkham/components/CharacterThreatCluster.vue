@@ -3,10 +3,9 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
-import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
-import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
+import SceneEnemyFace from '@/arkham/components/SceneEnemyFace.vue'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
-import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
+import { cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { enemyTarget } from '@/arkham/debugCardDrop'
@@ -44,10 +43,6 @@ const engagedEnemies = computed<Enemy[]>(() => {
   )
 })
 
-// The token is the enemy's small scene card when one is baked (sceneEnemy.ts): the whole card,
-// uncropped, with its attack as discs; otherwise the zoomed art as before.
-const sceneSrc = (enemy: Enemy) => sceneEnemySrc(cardArt(enemy.cardCode))
-
 function enemyActions(enemy: Enemy) {
   return choicesForEnemy(enemy.id)
 }
@@ -56,18 +51,10 @@ function canEngage(enemy: Enemy): boolean {
   return enemyActions(enemy).some((c) => c.actionCategory === 'engage')
 }
 
-// Damage is shown as remaining health, as Enemy.vue does.
+// Damage is the health ring, as on the map; the other tokens ride the left edge.
 function enemyTokens(enemy: Enemy) {
   const { Damage: _damage, ...rest } = enemy.tokens ?? {}
   return rest
-}
-
-function remainingHealth(enemy: Enemy): string | null {
-  const dmg = (enemy.tokens?.Damage ?? 0) + (enemy.assignedDamage ?? 0)
-  if (enemy.modifiedHealth !== null) {
-    return `${Math.max(0, enemy.modifiedHealth - dmg)}`
-  }
-  return dmg > 0 ? `-${dmg}` : null
 }
 
 function enemyTooltip(enemy: Enemy): string {
@@ -115,7 +102,6 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
         'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
         'focus-target': highlight.isFocusedTarget(enemy.id),
-        'engaged-enemy-thumb--scene': !!sceneSrc(enemy),
       }"
       :data-engaged-enemy-id="enemy.id"
       :data-image-id="pickerOpen ? undefined : cardArt(enemy.cardCode)"
@@ -130,184 +116,87 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       @mouseleave="highlight.clearHover()"
       @click.stop="onClickEnemy(enemy, $event)"
     >
-      <img
-        v-if="sceneSrc(enemy)"
-        :src="sceneSrc(enemy)!"
-        alt=""
-        class="engaged-enemy-thumb__scene"
+      <!-- the same face as on the map (SceneEnemyFace); the button keeps the click and the classes -->
+      <SceneEnemyFace
+        :image="cardImage(enemy.cardCode)"
+        :enemy="enemy"
+        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
+        :exhausted="enemy.exhausted"
+        :playingThreat="highlight.isPlayingThreat(enemy.id, enemy.cardId)"
+        :hovered="highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId)"
+        :attacking="hub.attackingEnemyIds.includes(enemy.id)"
+        :usable="enemyActions(enemy).length > 0"
         draggable="false"
-        data-fallback-chain=""
-        @error="markSceneEnemyMissing(cardArt(enemy.cardCode))"
-      />
-      <img
-        v-else
-        :src="cardImage(enemy.cardCode)"
-        alt=""
-        class="engaged-enemy-thumb__img card-token-art"
-        :style="{ '--art-crop': artCrop('enemy') }"
-        draggable="false"
-      />
-      <SceneEnemyDiscs
-        v-if="sceneSrc(enemy)"
-        class="engaged-enemy-thumb__discs"
-        :damage="enemy.healthDamage"
-        :horror="enemy.sanityDamage"
-        :threat="hub.attackingEnemyIds.includes(enemy.id)"
-      />
-      <span v-if="remainingHealth(enemy) !== null" class="engaged-enemy-thumb__hp">
-        {{ remainingHealth(enemy) }}
-      </span>
-      <div class="engaged-enemy-thumb__tokens">
-        <TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" />
-      </div>
-      <span v-if="canEngage(enemy)" class="engaged-enemy-thumb__engage-pip">
-        {{ t('Engage') }}
-      </span>
+      >
+        <template #tokens><TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" /></template>
+      </SceneEnemyFace>
       <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
     </button>
   </div>
 </template>
 
 <style scoped>
+/* One red plate holds the engagement; each enemy in it is its scene card (SceneEnemyFace), which
+ * draws its own state rings and exhaustion, as on the map. Enemies stack downward, so the location's
+ * investigator column grows by one token's width, not by one per enemy (Location.vue sizes that
+ * column to this). They overlap to save room (the user's call): each later card covers the lower part
+ * of the one before and leaves its diamonds with the health showing; hovering one brings it to the
+ * top whole. */
 .character-threat-cluster {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 3px;
   margin-left: 2px;
-  padding: 2px;
-  border-radius: 5px;
-  background: rgba(110, 20, 24, 0.45);
-  border: 1px solid rgba(226, 86, 86, 0.55);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  /* below the last card for the discs hanging off it (46% of a 30%-wide disc), beside them for the
+     discs (9%) and the token rail */
+  padding: 2px calc(var(--scene-enemy-width) * 0.16) calc(var(--scene-enemy-width) * 0.14);
+  border-radius: 8px;
+  /* fades in from the open side toward the portrait it tucks behind */
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--threat) 18%, transparent),
+    color-mix(in oklch, var(--threat) 52%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--threat) 55%, transparent),
+    inset 0 0 14px color-mix(in oklch, var(--threat) 35%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+/* The button is only the face's box: the face sizes and rings itself. Its diamonds rise 166/765 of
+   its width past its top: room for them above. */
 .engaged-enemy-thumb {
   position: relative;
-  width: 48px;
-  height: 62px;
   padding: 0;
-  border-radius: 5px;
-  border: 2px solid #d44646;
-  background: #140c0c;
-  overflow: hidden;
+  border: 0;
+  background: transparent;
   cursor: default;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  margin-top: calc(var(--scene-enemy-width) * 0.217);
+  /* its own stack, so its tokens and discs stay with it under the next card; under the portrait it
+     tucks behind (Location.vue, z-index 3) until hovered */
+  z-index: 2;
+  transition: transform 0.14s ease;
 }
 
-.engaged-enemy-thumb--scene {
-  width: var(--scene-enemy-width);
-  height: auto;
-  /* the whole card shows (nothing to crop), and its discs hang off its corners */
-  overflow: visible;
+/* The next card rides up over the one before (body 655/765 of its width high, diamonds rising
+   166/765 past its top): its diamonds over the lower 45% of the body above. */
+.engaged-enemy-thumb + .engaged-enemy-thumb {
+  margin-top: calc(var(--scene-enemy-width) * -0.168);
 }
 
-.engaged-enemy-thumb__scene {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 3px;
+/* Hovered (here or anywhere that hovers this enemy): on top of its neighbours, whole. */
+.engaged-enemy-thumb:hover,
+.engaged-enemy-thumb:focus-visible {
+  z-index: 10;
 }
 
-.engaged-enemy-thumb__discs {
-  --disc: 30cqw;
-  --disc-inset: -9cqw;
-  --disc-bottom: calc(var(--disc) * -0.46);
-}
-
-/* room below and beside each scene token for the discs hanging off it (46% of a 30%-wide disc below,
-   9% of the card past each side) */
-.character-threat-cluster:has(.engaged-enemy-thumb--scene) {
-  row-gap: calc(var(--scene-enemy-width) * 0.14);
-  padding-bottom: calc(var(--scene-enemy-width) * 0.14);
-  padding-inline: calc(var(--scene-enemy-width) * 0.1);
-}
-
-.engaged-enemy-thumb--exhausted {
-  opacity: 0.7;
-  transform: rotate(10deg);
-}
-
-/* exhausted = tilted and grey; an actionable one keeps its colour (the filter would grey its ring) */
-.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--actionable) {
-  filter: grayscale(0.85);
+/* Hovered on the board, or a threat row playing back on it (재생): above its neighbours. */
+.engaged-enemy-thumb--highlighted,
+.engaged-enemy-thumb--playing-threat {
+  z-index: 6;
 }
 
 .engaged-enemy-thumb--actionable {
   cursor: pointer;
-  border-color: var(--usable);
-  box-shadow: var(--usable-glow);
-}
-
-.engaged-enemy-thumb--attacking {
-  border-color: var(--threat);
-  box-shadow: var(--threat-glow);
-}
-
-/* On the board: glow, no lift. Hovering the thumb itself sets the hover ids too. */
-.engaged-enemy-thumb--highlighted {
-  border-color: var(--hovered);
-  box-shadow: var(--hovered-glow);
-  z-index: 6;
-}
-
-/* A threat row playing back on this enemy (재생): louder than the attacking ring. */
-.engaged-enemy-thumb--playing-threat {
-  border-color: var(--threat);
-  box-shadow: var(--threat-glow-strong);
-  z-index: 6;
-}
-
-.engaged-enemy-thumb--engageable {
-  border-color: #ff9c42;
-  box-shadow: 0 0 10px rgba(255, 156, 66, 0.88);
-}
-
-.engaged-enemy-thumb__hp {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 3px;
-  border-bottom-left-radius: 5px;
-  background: rgba(154, 24, 24, 0.95);
-  color: #fff6f2;
-  font-size: 0.7rem;
-  font-weight: 800;
-  line-height: 17px;
-  text-align: center;
-}
-
-/* TokenPool is sized for full cards; shrink it into the thumb's top-left corner. */
-.engaged-enemy-thumb__tokens {
-  --pool-token-width: 13px;
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1px;
-  max-width: 30px;
-  font-size: 0.55rem;
-}
-
-.engaged-enemy-thumb__tokens :deep(.token-pool--clumped) {
-  --token-size: 13px !important;
-}
-
-.engaged-enemy-thumb__engage-pip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(196, 98, 18, 0.95);
-  color: #fff8e2;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.25;
-  text-align: center;
-  letter-spacing: -0.01em;
 }
 </style>
