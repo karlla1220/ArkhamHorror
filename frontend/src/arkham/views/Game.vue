@@ -89,6 +89,7 @@ import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
+import { questionBehindReveal } from '@/arkham/composables/useActionHub'
 import {
   choicesByPlayerKey,
   choicesSourceByPlayerKey,
@@ -1459,6 +1460,10 @@ let pendingUpdate: { payload: string; queued: boolean; seq: number } | null = nu
 /* The question map the backend last sent. The board shows another one behind a reveal
  * and while an answer or undo is in flight; whom the table waits on is read off this. */
 const backendQuestion = shallowRef<Record<string, Question> | null>(null)
+// This seat has something to answer behind its open reveal: its 계속 says so.
+const revealHoldsQuestion = computed(
+  () => !!gameCard.value && !!game.value && questionBehindReveal(game.value, backendQuestion.value, playerId.value ?? '', solo.value === true),
+)
 
 function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
   const placementChanged = (
@@ -3698,6 +3703,7 @@ onUnmounted(() => {
           :title="format(gameCard.title)"
           :card="gameCard.card"
           :cardStyle="revelationCardStyle"
+          :questionWaiting="revealHoldsQuestion"
           @continue="continueUI"
         />
         <div

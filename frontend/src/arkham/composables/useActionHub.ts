@@ -204,3 +204,17 @@ export function provideTableStatus(
 export function useTableStatus(game: () => Game, playerId: () => string): ComputedRef<ActionHubViewModel> {
   return inject(tableStatusKey, null) ?? useActionHub(game, playerId).hub
 }
+
+/** Whether this seat has something to answer in the question map the backend last sent
+ *  (the table status' source): what an open reveal holds back. Solo answers every seat. */
+export function questionBehindReveal(
+  game: Game,
+  backendQuestion: Record<string, Question> | null,
+  playerId: string,
+  solo: boolean,
+): boolean {
+  if (!backendQuestion) return false
+  return interpretGameChoices({ ...game, question: backendQuestion }, playerId, { solo }).seatQuestions.some(
+    (s) => s.choiceCount > 0 && (solo || s.playerId === playerId),
+  )
+}
