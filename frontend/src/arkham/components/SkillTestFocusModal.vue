@@ -17,19 +17,17 @@ import { artCrop, cardArt, portraitImage, sourceCardCode } from '@/arkham/cardIm
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useToast } from '@/toasts'
 import { useMenu } from '@/composable/menu'
 import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
 import {
   buildScenarioSymbolTokenReference,
-  findSkillTestResultOrder,
   resolvePromptHeader,
+  skillTestResolving,
   choicesOf,
   reactionStackOf,
   type InterpretedChoice,
-  type SkillTestResultOrderItem,
   type Surface,
 } from '@/arkham/interpreter'
 import {
@@ -161,20 +159,13 @@ const watchingOnly = computed(() => {
   const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
   return Boolean(mine && mine.id !== props.skillTest.investigator && (mine.defeated || mine.resigned) && choices.value.length === 0)
 })
-// The test is decided and another seat is assigning its damage or horror: step aside so
-// the board (and the turn indicator's copy of that assignment) can be seen.
-const othersAssigning = computed(
-  () =>
-    choices.value.length === 0 &&
-    hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.surface === 'damageAssignment'),
-)
 // This seat was asked something that is not the test's (an act's objective, a card's own
 // prompt, a reaction to an enemy defeated): it is answered where it would be outside a
 // test, with the test folded meanwhile.
 const ownElsewhere = computed(
   () => choices.value.length > 0 && hub.value.surface !== 'skillTest' && !yieldedToNestedAction.value,
 )
-const asPill = computed(() => watchingOnly.value || othersAssigning.value || ownElsewhere.value)
+const asPill = computed(() => watchingOnly.value || ownElsewhere.value)
 // Still free to open it and look.
 const watchExpanded = ref(false)
 watch(() => props.skillTest.id, () => { watchExpanded.value = false })
@@ -239,25 +230,12 @@ const committedCards = computed(() => props.skillTest.committedCards)
 const hasStorySpotlight = computed(() =>
   Boolean(findStoryCardRead(props.game, props.playerId) || findStoryCardChoiceRead(props.game, props.playerId)),
 )
-// Once a resolved test has handed over to damage/horror assignment, coming back
-// to it for the moment before it ends is only a flash. Stay away unless this seat
-// still has something to choose in it (an "after the test" reaction).
-const assignedAfterResultFor = ref<string | null>(null)
-watch(
-  () => [hub.value.surface, props.skillTest.id, props.skillTest.result] as const,
-  ([surface, id, result]) => {
-    if (surface === 'damageAssignment' && result) assignedAfterResultFor.value = id
-  },
-)
-const flashAfterAssignment = computed(
-  () => assignedAfterResultFor.value === props.skillTest.id && choices.value.length === 0,
-)
-
-// Folded away (not even a pill) while a surface that is not the test's owns the screen.
+// Folded away (not even a pill) while a surface that is not the test's owns the screen,
+// and once the test is applying its results: what follows plays on the board.
 const SURFACES_OVER_TEST = new Set<Surface>(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
 const modalVisible = computed(
   () =>
-    !flashAfterAssignment.value &&
+    !skillTestResolving(props.game) &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
     !SURFACES_OVER_TEST.has(hub.value.surface),
@@ -440,40 +418,6 @@ const midTestTargetHeader = computed(() =>
     defaultStyle: 'target',
   }),
 )
-
-// ST.7 simultaneous result resolution ordering prompt (e.g. Fight damage + Overpower draw).
-const resultOrderPrompt = computed(() =>
-  findSkillTestResultOrder(props.game, props.playerId, hub.value, dbCards, t),
-)
-
-const toast = useToast()
-
-function chooseResultOrderItem(item: SkillTestResultOrderItem) {
-  const prompt = resultOrderPrompt.value
-  if (prompt) {
-    if (prompt.items.length === 2) {
-      const other = prompt.items.find((entry) => entry.index !== item.index)
-      if (other) {
-        toast.success(
-          `${t('hud.skillTest.resultOrderResolvedTitle')} — ${t('hud.skillTest.resultOrderResolvedDetail', {
-            first: item.title,
-            second: other.title,
-          })}`,
-          { timeout: 4200 },
-        )
-      }
-    } else if (prompt.items.length > 2) {
-      toast.info(
-        `${t('hud.skillTest.resultOrderStepTitle', { remaining: prompt.items.length - 1 })} — ${t(
-          'hud.skillTest.resultOrderStepDetail',
-          { first: item.title },
-        )}`,
-        { timeout: 2800 },
-      )
-    }
-  }
-  choose(item.index)
-}
 
 // Track chaos tokens canceled mid-test (e.g. Wendy Adams cancel & redraw) within the same skillTest.id
 const seenTokensInTest = ref<Map<string, { id: string; face: TokenFace }>>(new Map())
@@ -1237,50 +1181,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- Simultaneous ST.7 Result Resolution Ordering Panel -->
-      <div v-if="resultOrderPrompt" class="st-result-order-box">
-        <div class="st-result-order-box__head">
-          <span class="st-result-order-box__title">{{ resultOrderPrompt.title }}</span>
-          <span class="st-result-order-box__count">
-            {{ t('hud.skillTest.resultOrderCountBadge', { count: resultOrderPrompt.totalCount }) }}
-          </span>
-        </div>
-        <p class="st-result-order-box__hint">{{ resultOrderPrompt.hint }}</p>
-        <div class="st-result-order-list">
-          <button
-            v-for="item in resultOrderPrompt.items"
-            :key="item.index"
-            type="button"
-            class="st-result-order-btn"
-            :class="`st-result-order-btn--${item.kind}`"
-            :data-image-id="item.overlayImageId ?? undefined"
-            data-card-overlay-above="true"
-            @mouseenter="item.highlightIds.length && highlight.setHoverIds(item.highlightIds)"
-            @mouseleave="highlight.clearHover()"
-            @click="chooseResultOrderItem(item)"
-          >
-            <img
-              v-if="item.thumbnailUrl"
-              :src="item.thumbnailUrl"
-              alt=""
-              class="st-result-order-btn__thumb"
-              :class="{ 'st-result-order-btn__thumb--token': item.kind === 'token' }"
-              draggable="false"
-            />
-            <div class="st-result-order-btn__body">
-              <div class="st-result-order-btn__meta">
-                <span class="st-result-order-btn__kind">{{ item.kindLabel }}</span>
-              </div>
-              <span class="st-result-order-btn__title">{{ item.title }}</span>
-              <span v-if="item.subtitle" class="st-result-order-btn__sub">{{ item.subtitle }}</span>
-            </div>
-            <span class="st-result-order-btn__cta">
-              {{ t('hud.skillTest.resultOrderApplyFirst') }} ▸
-            </span>
-          </button>
-        </div>
-      </div>
-
       <!-- Skill test special abilities & embedded Question choices -->
       <div v-if="abilities.length > 0" class="st-abilities-row">
         <AbilityButton
@@ -1293,7 +1193,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </div>
 
-      <div v-if="!resultOrderPrompt" class="st-embedded-question">
+      <div class="st-embedded-question">
         <Question
           v-if="!collectionSearch"
           :game="game"
@@ -2243,162 +2143,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-}
-
-.st-result-order-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 11px 12px;
-  border-radius: 8px;
-  border: 1.5px solid rgba(114, 72, 152, 0.55);
-  background: linear-gradient(180deg, rgba(42, 29, 54, 0.94), rgba(26, 20, 36, 0.96));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: #f6eefc;
-}
-
-.st-result-order-box__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.st-result-order-box__title {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: #f9e6b8;
-  letter-spacing: 0.01em;
-}
-
-.st-result-order-box__count {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(74, 178, 108, 0.24);
-  border: 1px solid rgba(124, 214, 152, 0.65);
-  color: #b4f7c9;
-  font-size: 0.7rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.st-result-order-box__hint {
-  margin: 0;
-  font-size: 0.74rem;
-  line-height: 1.4;
-  color: #ddd2ea;
-}
-
-.st-result-order-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.st-result-order-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 11px;
-  border-radius: 7px;
-  border: 1px solid rgba(212, 184, 118, 0.42);
-  background: linear-gradient(135deg, rgba(66, 42, 90, 0.86), rgba(38, 28, 54, 0.94));
-  color: #fff8ea;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.st-result-order-btn:hover {
-  transform: translateY(-1px);
-  border-color: rgba(246, 218, 146, 0.9);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-}
-
-.st-result-order-btn--fight {
-  border-color: rgba(226, 112, 100, 0.55);
-  background: linear-gradient(135deg, rgba(96, 36, 38, 0.88), rgba(44, 24, 28, 0.95));
-}
-
-.st-result-order-btn--evade {
-  border-color: rgba(98, 186, 146, 0.55);
-  background: linear-gradient(135deg, rgba(32, 74, 60, 0.88), rgba(22, 42, 36, 0.95));
-}
-
-.st-result-order-btn--investigate {
-  border-color: rgba(232, 178, 86, 0.58);
-  background: linear-gradient(135deg, rgba(84, 62, 26, 0.88), rgba(40, 31, 18, 0.95));
-}
-
-.st-result-order-btn__thumb {
-  width: 40px;
-  height: 50px;
-  border-radius: 4px;
-  object-fit: cover;
-  object-position: center 22%;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.st-result-order-btn__thumb--token {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: contain;
-  border: none;
-}
-
-.st-result-order-btn__body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.st-result-order-btn__meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.st-result-order-btn__kind {
-  font-size: 0.64rem;
-  font-weight: 800;
-  color: #f4d996;
-  letter-spacing: 0.02em;
-}
-
-.st-result-order-btn__title {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: #fff8eb;
-  line-height: 1.25;
-}
-
-.st-result-order-btn__sub {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: #dfd6e8;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.st-result-order-btn__cta {
-  flex-shrink: 0;
-  padding: 4px 9px;
-  border-radius: 5px;
-  background: color-mix(in oklch, var(--usable) 16%, transparent);
-  border: 1px solid color-mix(in oklch, var(--usable) 48%, transparent);
-  color: #fbe6b2;
-  font-size: 0.72rem;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 @media (max-width: 1100px) {
