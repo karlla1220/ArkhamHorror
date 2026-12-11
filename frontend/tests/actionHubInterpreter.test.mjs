@@ -132,7 +132,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     unwrapQuestion,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
-  const { resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
+  const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
     await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
 
   await t.test('classifies a full action window without losing a single choice', () => {
@@ -249,6 +249,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     assert.deepEqual(dock(vm, 'draw').map((c) => c.index), [0])
     assert.deepEqual(dock(vm, 'resource').map((c) => c.index), [1])
+    // The HUD's resource chip finds this by its token type.
+    assert.equal(vm.allChoices[1].tokenType, 'ResourceToken')
+    assert.equal(vm.allChoices[0].tokenType, null)
     assert.deepEqual(dock(vm, 'move').map((c) => c.index), [2])
     assert.deepEqual(dock(vm, 'investigate').map((c) => c.index), [3])
     assert.deepEqual(dock(vm, 'fight').map((c) => c.index), [4, 5])
@@ -365,6 +368,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
                 { tag: 'ComponentLabel', component: { tag: 'AssetComponent', assetId: 'asset-bat', tokenType: 'DamageToken' } },
                 { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
                 { tag: 'Done', label: 'Confirm' },
+                { tag: 'AuxiliaryComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
               ],
             },
           },
@@ -382,8 +386,19 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(interpretGameChoices(unsourced, PLAYER_1).promptSourceRef?.id, 'enemy-unengaged')
     assert.equal(vm.damageAssignment?.damage, 2)
     assert.equal(vm.damageAssignment?.horror, 1)
-    assert.deepEqual(choicesOf(vm, 'soak').map((c) => c.index), [0, 1, 2])
+    assert.deepEqual(choicesOf(vm, 'soak').map((c) => c.index), [0, 1, 2, 4])
     assert.equal(vm.allChoices[3].isSkipOrDone, true)
+    // Each soak choice names its recipient and token; the auxiliary label is told apart.
+    assert.deepEqual(
+      choicesOf(vm, 'soak').map((c) => [c.targetRef?.kind, c.targetRef?.id, c.tokenType, c.auxiliary]),
+      [
+        ['investigator', 'inv-1', 'DamageToken', false],
+        ['asset', 'asset-bat', 'DamageToken', false],
+        ['investigator', 'inv-1', 'HorrorToken', false],
+        ['investigator', 'inv-1', 'HorrorToken', true],
+      ],
+    )
+    assert.equal(vm.allChoices[3].tokenType, null)
   })
 
   await t.test('an attacking enemy is the same for every seat: enemyAttackTargets, then any seat\'s damage assignment', () => {
@@ -455,7 +470,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     const vm = interpretGameChoices(game, PLAYER_1)
     assert.equal(vm.surface, 'skillTest')
     assert.equal(vm.conservation.conserved, true)
-    assert.deepEqual(choicesOf(vm, 'testControl').map((c) => c.index), [0])
+    assert.deepEqual(choicesOf(vm, 'startTest').map((c) => c.index), [0])
+    assert.equal(vm.allChoices[0].sourceRef?.id, 'inv-1')
+    assert.deepEqual(choicesOf(vm, 'applyResults'), [])
     assert.deepEqual(choicesOf(vm, 'commit').map((c) => c.index), [1])
     assert.equal(vm.allChoices[1].kind, 'commit')
     assert.deepEqual(reactionStackOf(vm).fasts.map((c) => c.index), [2])
@@ -1199,6 +1216,22 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       { choices: choicesOf(vmAoo, 'target'), defaultStyle: 'target' },
     )
     assert.equal(aooHeader, 'hud.prompts.enemyAttackOrder')
+  })
+
+  await t.test('choiceForm gives every message tag the form the generic choice screen draws it in', async () => {
+    const { MessageType } = await server.ssrLoadModule('/src/arkham/types/Message.ts')
+    const own = {
+      Info: 'info', CardLabel: 'card', PortraitLabel: 'portrait', ChaosTokenLabel: 'chaosToken',
+      TarotLabel: 'tarot', ConnectionLabel: 'connection', Done: 'done', Label: 'label',
+      TooltipLabel: 'tooltip', CostLabel: 'cost', InvalidLabel: 'invalid', SkillLabel: 'skill',
+      SkillLabelWithLabel: 'skillWithLabel', AbilityLabel: 'ability',
+    }
+    for (const tag of Object.values(MessageType)) {
+      const shown = choiceForm({ tag })
+      assert.equal(shown.form, own[tag] ?? 'entity', tag)
+      // A form of its own hands the message back, typed to its variant.
+      if (own[tag]) assert.equal(shown.message.tag, tag)
+    }
   })
 
   await t.test('an EffectActionButton names its effect, so a component finds its button by the effect id', () => {
