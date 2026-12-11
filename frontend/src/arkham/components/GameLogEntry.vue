@@ -341,6 +341,9 @@ function requestUndo() {
   padding: 7px 12px 7px 13px;
   border-left: 3px solid var(--tone);
   background: color-mix(in srgb, var(--tone) 45%, transparent);
+  /* A chapter heading, not a log line: Hangul in 경기천년바탕 (the title face)
+     instead of the log's 본명조. Latin stays on the log's Noto Sans. */
+  font-family: "GyeonggiBatang", "Noto Sans", Avenir, Helvetica, Arial, sans-serif;
   font-size: 0.72em;
   font-weight: 700;
   letter-spacing: 0.16em;
