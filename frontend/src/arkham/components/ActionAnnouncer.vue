@@ -9,7 +9,8 @@ import { killingShot, logBoardEffect, logDamageAmount, logPlayback, testResultOf
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import { revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
-import type { LogEntry } from '@/arkham/types/GameLog'
+import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
+import LogPartView from '@/arkham/components/LogPart.vue'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -76,6 +77,8 @@ interface Announcement {
   portrait: string | null
   verb: string
   sentence: string
+  // The row's own parts, drawn by LogPart as the log panel draws them (icons, tokens); none for a draw.
+  parts: LogPart[] | null
   // What set it off, when its block says: the skill test whose results it is.
   cause: string | null
   image: string | null
@@ -106,7 +109,6 @@ const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
 const current = ref<Announcement | null>(null)
 const visible = ref(false)
 const fast = ref(false)
-const waiting = ref(0)
 type Row = { a: Announcement; header: boolean; seq: number }
 const queue: Row[] = []
 // Rows waiting for their turn in Game.vue's lock queue (lockQueue.ts).
@@ -174,6 +176,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[], fresh: readon
     sentence: draw
       ? t('hud.announce.drewCards', { count: 1 }, 1)
       : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
+    parts: draw ? null : entry.body,
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
@@ -226,7 +229,6 @@ function play(rows: Row[]) {
   waitingTurns.delete(rows)
   if (!alive) return
   for (const row of rows) enqueue(queue, row)
-  waiting.value = queue.length
   if (queue.length === 0) return
   // The log panel marks what this playback brought; a new playback starts a new mark.
   playback.fresh.value = new Set([...(pumping ? playback.fresh.value : []), ...queue.map((q) => q.a.seq)])
@@ -246,7 +248,6 @@ async function pump() {
       fast.value = burst
       current.value = next
       playback.playing.value = next.seq
-      waiting.value = queue.length
       highlight.setPlaying(next)
       // Its place off the map's view: the map scrolls to it first, then the 재생 모달 shows
       // beside it (laid out with its place off the view, it would stay in the middle).
@@ -264,7 +265,6 @@ async function pump() {
     highlight.clearPlaying()
     current.value = null
     playback.playing.value = null
-    waiting.value = 0
     pumping = false
     burst = false
     release()
@@ -353,7 +353,7 @@ onBeforeUnmount(() => {
              agenda/act screen's heading type (FocusStage's fs-eyebrow / fs-title). -->
         <div v-if="current.scene && !current.image" class="action-announcer__text">
           <span v-if="shownVerb" class="fs-eyebrow">{{ shownVerb }}</span>
-          <h2 class="fs-title">{{ current.sentence }}</h2>
+          <h2 class="fs-title"><LogPartView v-for="(part, i) in current.parts ?? []" :key="i" :part="part" /><template v-if="!current.parts">{{ current.sentence }}</template></h2>
           <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
         </div>
         <div v-else class="action-announcer__text">
@@ -362,10 +362,9 @@ onBeforeUnmount(() => {
             <span>{{ current.actor }}</span>
           </div>
           <div v-if="shownVerb" class="action-announcer__verb">{{ shownVerb }}</div>
-          <div class="action-announcer__sentence">{{ current.sentence }}</div>
+          <div class="action-announcer__sentence"><LogPartView v-for="(part, i) in current.parts ?? []" :key="i" :part="part" /><template v-if="!current.parts">{{ current.sentence }}</template></div>
           <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
         </div>
-        <span v-if="waiting > 0" class="action-announcer__queue">{{ t('hud.announce.waiting', { count: waiting }) }}</span>
       </div>
     </transition>
   </Teleport>
@@ -474,18 +473,6 @@ onBeforeUnmount(() => {
   margin-top: 4px;
   font-size: 0.95rem;
   color: #d8ccb0;
-}
-
-.action-announcer__queue {
-  position: absolute;
-  top: -10px;
-  right: 12px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #1d1608;
-  background: var(--gothic-gold-bright);
 }
 
 .action-announcer__art-wrap {
@@ -648,11 +635,7 @@ onBeforeUnmount(() => {
   color: var(--gothic-gold-bright);
 }
 
-.action-announcer--fast .action-announcer__queue {
-  background: #ffb36b;
-}
-
-.announce-enter-active,
+.action-announcer--fast .announce-enter-active,
 .announce-leave-active {
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
