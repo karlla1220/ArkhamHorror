@@ -375,7 +375,6 @@
       "phase": "Phase"
     },
     "drewCards": "Drew {count} card | Drew {count} cards",
-    "waiting": "{count} more",
     "cause": {
       "actionPassed": "{verb}: passed",
       "actionFailed": "{verb}: failed",
