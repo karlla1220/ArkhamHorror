@@ -30,6 +30,16 @@ export async function setup({ engine, debug }) {
 // too; any one of them is the same commit).
 const commitTile = (seat) => (p) => p.locator(`.skill-test-focus-wrapper .st-commit-hand-list .hybrid-card:has(img[src*="${CARD[seat].code}"])`).first()
 
+// Where the fixed parts of the test screen sit in one window: the title, the verdict's
+// slot and the commit row. What comes and goes during the test must not move them.
+const FIXED = ['.fs-title', '.st-verdict-slot', '.st-committed-box']
+const layoutOf = (c, seat) =>
+  c.page(seat).evaluate((sels) => Object.fromEntries(sels.map((s) => {
+    const r = document.querySelector(`.skill-test-focus-wrapper ${s}`)?.getBoundingClientRect()
+    return [s, r ? [Math.round(r.left), Math.round(r.top)] : null]
+  })), FIXED)
+let layoutAtCommit = null
+
 export const steps = [
   {
     name: "Roland's turn: every window names Roland",
@@ -70,7 +80,7 @@ export const steps = [
     run: async (c) => {
       await c.answer('wendy', commitTile('wendy'))
       await committedEverywhere(c, ['01090', '01039', '01093'])
-      await c.answer('wendy', '.skill-test-focus-wrapper .st-uncommit-btn')
+      await c.answer('wendy', '.skill-test-focus-wrapper .st-commit-slot--removable .hybrid-card')
       await committedEverywhere(c, ['01090', '01039'])
       // The skill value counts what is committed: 3 + 2 (Perception) + 1 (Deduction).
       await c.until('skill value 6 in every window', async () => {
@@ -82,6 +92,22 @@ export const steps = [
     },
   },
   {
+    name: "The test shows no bag, only the odds on request; Roland asks → the chance shows in his window only",
+    run: async (c) => {
+      const bags = await Promise.all(c.names.map((n) => c.page(n).locator('.skill-test-focus-wrapper .token-preview').count()))
+      if (bags.some(Boolean)) throw new Error(`the bag's tokens show in the test: ${JSON.stringify(bags)}`)
+      const chip = (n) => c.page(n).locator('.skill-test-focus-wrapper .st-odds-chip')
+      await chip('roland').click()
+      await c.until("the odds in Roland's window only", async () => {
+        const texts = await Promise.all(c.names.map((n) => chip(n).innerText()))
+        const shown = texts.map((x) => /성공 확률 \d+%/.test(x))
+        return shown.every((v, i) => v === (c.names[i] === 'roland')) || JSON.stringify(texts)
+      })
+      layoutAtCommit = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, await layoutOf(c, n)])))
+      return (await chip('roland').innerText()).trim()
+    },
+  },
+  {
     name: 'Roland starts the test (forced −2): 3 + 2 + 1 − 2 = 4 vs 2 → success stamp by 2 in every window',
     shot: 'result',
     run: async (c) => {
@@ -89,7 +115,14 @@ export const steps = [
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
       const margins = await Promise.all(c.names.map((n) => c.page(n).locator('.st-result-stamp__margin').innerText()))
       if (margins.some((m) => !m.includes('2'))) throw new Error(`the stamp's margin does not say 2 everywhere: ${JSON.stringify(margins)}`)
-      return `margin: ${margins[0].replace(/\s+/g, ' ')}`
+      // The commit window closed (hand cards gone), the token and the verdict came: the
+      // title, the verdict's slot and the commit row stay where they were.
+      for (const n of c.names) {
+        const now = await layoutOf(c, n)
+        const moved = FIXED.filter((s) => JSON.stringify(now[s]) !== JSON.stringify(layoutAtCommit[n][s]))
+        if (moved.length) throw new Error(`${n}: moved ${moved.map((s) => `${s} ${JSON.stringify(layoutAtCommit[n][s])} → ${JSON.stringify(now[s])}`).join(', ')}`)
+      }
+      return `margin: ${margins[0].replace(/\s+/g, ' ')}; title, verdict slot and commit row unmoved in every window`
     },
   },
   {

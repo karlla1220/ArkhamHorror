@@ -120,6 +120,11 @@ const tokenImageNames: Record<typeof tokenOrder[number], string> = {
   BloodToken: 'blood',
 }
 
+/** The file name a standard face's art goes by (`ct-<name>.png`); null for a homebrew face. */
+export function chaosTokenImageName(face: TokenFace): string | null {
+  return tokenImageNames[face as typeof tokenOrder[number]] ?? null
+}
+
 /** The `{blood}`-style format tag for a face, homebrew faces included. */
 export function chaosTokenTag(face: TokenFace): string {
   const name = tokenImageNames[face as typeof tokenOrder[number]]

@@ -12,7 +12,9 @@ const props = withDefaults(defineProps<{
   cancelled?: boolean
   selected?: boolean
   scrutinized?: boolean
-}>(), { cancelled: false, selected: false, scrutinized: false })
+  // No flip on arrival: the skill test's slot reel (SkillTestDuel) is its arrival.
+  still?: boolean
+}>(), { cancelled: false, selected: false, scrutinized: false, still: false })
 const emit = defineEmits(['choose'])
 
 const image = computed(() => chaosTokenImage(props.token.face))
@@ -67,7 +69,7 @@ const classObject = computed(() => ({
 </script>
 
 <template>
-  <div class="token-container">
+  <div class="token-container" :class="{ 'token-container--still': still }">
     <img
       class="token front"
       :class="classObject"
@@ -75,6 +77,7 @@ const classObject = computed(() => ({
       @click="choose(revealedTokenAction)"
     />
     <img
+      v-if="!still"
       class="token back"
       :src="imgsrc('chaos-tokens/ct-blank.png')"
     />
@@ -172,6 +175,11 @@ const classObject = computed(() => ({
 .token-container {
   width: min(100px, 30vw);
   position: relative;
+}
+
+.token-container--still .front {
+  opacity: 1;
+  animation: none;
 }
 
 .treated-as {
