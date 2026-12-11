@@ -209,8 +209,10 @@ const paymentAmountsLabel = computed(() => {
   return null
 })
 
+// The skill test screen's own buttons; ChoiceModal is their fallback when that screen does not own them.
+const isSkillTestButton = (c: { tag: string }) => c.tag === 'StartSkillTestButton' || c.tag === 'SkillTestApplyResultsButton'
 const choicesRequireModal = computed(() =>
-  choices.value.some((c) => choiceRequiresModal(c) || abilityNeedsGhostModal(props.game, c))
+  choices.value.some((c) => choiceRequiresModal(c) || abilityNeedsGhostModal(props.game, c) || isSkillTestButton(c))
 )
 
 const tokenChoices = computed(() => props.game.scenario?.chaosBag.choice)
