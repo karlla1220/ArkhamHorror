@@ -188,18 +188,19 @@ export const steps = [
     run: (c) => encounterDraw(c, 'roland', '구울 하수인', { reload: true }),
   },
   {
-    name: 'Daisy draws Swarm of Rats: same',
+    name: 'Daisy draws Swarm of Rats: same; the 계속 cue only where a choice waits',
     run: async (c) => {
       await c.decides('daisy', 30000)
-      await encounterDraw(c, 'daisy', '들끓는 쥐 떼')
+      return encounterDraw(c, 'daisy', '들끓는 쥐 떼')
     },
   },
   {
     name: 'Wendy draws Grasping Hands: same; her agility test shows in every window',
     run: async (c) => {
       await c.decides('wendy', 30000)
-      await encounterDraw(c, 'wendy', '움켜쥐는 손')
+      const note = await encounterDraw(c, 'wendy', '움켜쥐는 손')
       await everyWindow(c, 'the agility test', (s) => surface(s, 'skillTest'))
+      return note
     },
   },
   {
