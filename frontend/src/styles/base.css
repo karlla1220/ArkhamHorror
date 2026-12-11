@@ -42,7 +42,7 @@ button {
   padding: 1px 11px;
   /* The platform UI face renders crisper at this size than the body font: none of
      the bundled faces is a UI sans, they are all display/flavour faces. */
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "GyeonggiBatang", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: min(12px, 2vw);
   font-weight: 500;
   line-height: 1.4;
@@ -187,4 +187,10 @@ footer {
      strength until the group disappears, even after the window has faded. */
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+/* Tooltips are teleported out of #app and keep the browser's default serif for
+ * Latin; Hangul in them reads in 본명조, the small-reading-text face. */
+.v-popper__popper {
+  font-family: "BonMyeongjo", serif;
 }
