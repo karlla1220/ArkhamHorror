@@ -89,3 +89,32 @@ test('behind a reveal or an answer in flight the table-status hub still has this
   assert.match(await render(game.question), /Wendy/)
   assert.equal(status.value.seatQuestions.length, 0)
 })
+
+test('an open reveal says a question waits behind it only when this seat has one', async t => {
+  const server = await viteServer(t)
+  const { questionBehindReveal } = await server.ssrLoadModule('/src/arkham/composables/useActionHub.ts')
+  const investigator = (id, playerId, title) => ({
+    id, playerId, cardCode: id, name: { title }, remainingActions: 3, modifiers: [], tokens: {}, hand: [], assets: [], events: [], skills: [], treacheries: [], engagedEnemies: [],
+  })
+  const roland = 'player-roland'
+  const daisy = 'player-daisy'
+  const choose = {
+    tag: 'QuestionLabel', label: '$label.choosePlayerToTakeTurn', labelCards: [],
+    question: { tag: 'ChooseOne', choices: ['c01001', 'c01002'].map((investigatorId) => ({ tag: 'PortraitLabel', investigatorId, messages: [] })) },
+  }
+  const game = {
+    id: 'g', phase: 'InvestigationPhase', scenarioSteps: 1, activeInvestigatorId: 'c01001', activePlayerId: roland, leadInvestigatorId: 'c01001',
+    playerOrder: ['c01001', 'c01002'], investigators: { c01001: investigator('c01001', roland, 'Roland Banks'), c01002: investigator('c01002', daisy, 'Daisy Walker') },
+    enemies: {}, assets: {}, locations: {}, acts: {}, agendas: {}, treacheries: {}, events: {}, skills: {}, stories: {}, cards: {}, modifiers: [], focusedCards: [], foundCards: {},
+    // The board's question, blanked behind the reveal.
+    question: {},
+  }
+  // Daisy's commit window waits behind the reveal she left open.
+  assert.equal(questionBehindReveal(game, { [daisy]: choose }, daisy, false), true)
+  // Only Roland is asked: nothing waits behind Daisy's reveal.
+  assert.equal(questionBehindReveal(game, { [roland]: choose }, daisy, false), false)
+  assert.equal(questionBehindReveal(game, {}, daisy, false), false)
+  assert.equal(questionBehindReveal(game, null, daisy, false), false)
+  // Solo answers every seat.
+  assert.equal(questionBehindReveal(game, { [roland]: choose }, daisy, true), true)
+})

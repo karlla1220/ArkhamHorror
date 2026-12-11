@@ -919,6 +919,8 @@ function onStagePointerDown(event: PointerEvent) {
   // element that hasn't handled the pointerdown itself. We only capture once a
   // real drag begins (see onStagePointerMove), so a stationary click always
   // reaches whatever it lands on.
+  // The playback leaves the map alone while it is held (boardAnchor.ts's revealPlaybackAnchor).
+  scroller.dataset.panning = ''
   stagePan = {
     pointerId: event.pointerId,
     startX: event.clientX,
@@ -952,6 +954,7 @@ function onStagePointerUp(event: PointerEvent) {
   if (!stagePan || stagePan.pointerId !== event.pointerId) return
   const scroller = scrollerRef.value
   if (scroller?.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId)
+  if (scroller) delete scroller.dataset.panning
   suppressNextStageClick = stagePan.moved
   stagePan = null
 }

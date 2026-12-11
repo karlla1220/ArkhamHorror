@@ -16,6 +16,12 @@ export const logRefId = (part: LogPart | undefined): string | null => {
   return ref?.entityId ?? ref?.cardId ?? null
 }
 
+// The cards a row names, by card id: a reveal or draw is placed after its row by these (lockQueue.ts).
+export const logCardIds = (e: LogEntry): string[] =>
+  Object.values(logHead(e)?.contents[1] ?? {})
+    .flatMap((part) => (part.tag === 'LogList' ? part.contents : [part]))
+    .flatMap((part) => logRef(part)?.cardId ?? [])
+
 /* The one place a row is about, which the 재생 모달 sits beside (ActionAnnouncer): what it
  * is done to, then where it happens (a move's destination), then who; else the first place
  * the row names. Read by var name: the engine's vars carry no order to go by. */

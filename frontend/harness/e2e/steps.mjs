@@ -84,3 +84,26 @@ export async function committedEverywhere(c, codes) {
     return bad.length === 0 || JSON.stringify(got)
   })
 }
+
+/* What a window showed, in order: each 재생 row's sentence as it comes up, and `spotlight`
+ * or `reveal` when one opens. Started before the moves that bring them; read with shown(). */
+export async function recordShown(c) {
+  for (const n of c.names)
+    await c.page(n).evaluate(() => {
+      const seen = (window.__shown = [])
+      let last = null
+      const tick = () => {
+        const row = document.querySelector('.action-announcer')
+        const now = document.querySelector('.spotlight')
+          ? 'spotlight'
+          : document.querySelector('.crf-backdrop')
+            ? 'reveal'
+            : row ? (row.querySelector('.action-announcer__sentence, .fs-title')?.textContent ?? '').trim() : null
+        if (now && now !== last) seen.push(now)
+        last = now
+        requestAnimationFrame(tick)
+      }
+      tick()
+    })
+}
+export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? [])

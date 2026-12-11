@@ -89,13 +89,14 @@ import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
+import { questionBehindReveal } from '@/arkham/composables/useActionHub'
 import {
   choicesByPlayerKey,
   choicesSourceByPlayerKey,
   choicesTooltipByPlayerKey,
 } from '@/arkham/composables/useGameChoices'
 import { buildGameIndexes, gameIndexesKey } from '@/arkham/composables/useGameIndexes'
-import { Card, asCardCode, cardDecoder, toCardContents } from '@/arkham/types/Card'
+import { Card, asCardCode, cardDecoder, toCardContents, cardId } from '@/arkham/types/Card'
 import { isDevBuild } from '@/arkham/displayRules'
 import {
   CARD_FLIGHT_ATTR,
@@ -162,9 +163,9 @@ type ServerResult =
   | { tag: 'GameMessage'; contents: string }
   | { tag: 'GameTarot'; contents: string }
   | { tag: 'GameAchievement'; contents: string }
-  | { tag: 'GameCard'; contents: string }
-  | { tag: 'GameCardOnly'; contents: string }
-  | { tag: 'GameDrewCards'; contents: string }
+  | ({ tag: 'GameCard' } & GameCard)
+  | ({ tag: 'GameCardOnly'; player: string } & GameCard)
+  | ({ tag: 'GameDrewCards' } & GameDrewCards)
   | { tag: 'GameUpdate'; contents: string }
   | { tag: 'PhaseChanged'; contents: Phase }
   | { tag: 'GameShowDiscard'; contents: string }
@@ -1442,7 +1443,7 @@ const onMessage = (_ws: WebSocket, event: MessageEvent) => {
 }
 
 // What waits for uiLock, the log's playback included: see lockQueue.ts.
-const lockQueue = createLockQueue<any>()
+const lockQueue = createLockQueue<any>((r) => handleResult(r), () => uiLock.value)
 const qPush = (x: any) => lockQueue.push(x)
 let decoding = false
 /* Socket updates applied so far. A REST snapshot that comes back after one of these
@@ -1459,6 +1460,10 @@ let pendingUpdate: { payload: string; queued: boolean; seq: number } | null = nu
 /* The question map the backend last sent. The board shows another one behind a reveal
  * and while an answer or undo is in flight; whom the table waits on is read off this. */
 const backendQuestion = shallowRef<Record<string, Question> | null>(null)
+// This seat has something to answer behind its open reveal: its 계속 says so.
+const revealHoldsQuestion = computed(
+  () => !!gameCard.value && !!game.value && questionBehindReveal(game.value, backendQuestion.value, playerId.value ?? '', solo.value === true),
+)
 
 function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
   const placementChanged = (
@@ -1973,6 +1978,8 @@ const handleResult = (result: ServerResult) => {
     case 'GameCard':
     case 'GameCardOnly':
       if (props.spectate) return
+      // Waits for the rows that drew it, to play after them (lockQueue.ts).
+      if (holdForRows(result, [result.card])) return
       if (uiLock.value) {
         qPush(result)
         return
@@ -1995,6 +2002,7 @@ const handleResult = (result: ServerResult) => {
        * draw nobody asked to see must not stall this client's queue even for the
        * length of a decode. */
       if (settings.drawSpotlight === 'off') return
+      if (holdForRows(result, result.cards)) return
       if (uiLock.value) {
         qPush(result)
         return
@@ -2072,11 +2080,18 @@ const handleResult = (result: ServerResult) => {
   }
 }
 
+/* A reveal or draw as it arrives is held for its rows; once placed it comes back here
+ * marked, and plays. */
+function holdForRows(result: any, cards: Card[]): boolean {
+  if (result.placed) return false
+  return lockQueue.hold({ ...result, placed: true }, cards.map(cardId), arrivedUpdates)
+}
+
 function drainLock() {
   if (uiLock.value) return
   // Drain queued revelation/effect results first. Phase notifications start only
   // after the last blocking result has finished, so they cannot race the overlay.
-  lockQueue.drain(() => uiLock.value, handleResult)
+  lockQueue.drain()
   if (!uiLock.value) void drainPhaseNotificationQueue()
 }
 watch(uiLock, drainLock)
@@ -3688,6 +3703,7 @@ onUnmounted(() => {
           :title="format(gameCard.title)"
           :card="gameCard.card"
           :cardStyle="revelationCardStyle"
+          :questionWaiting="revealHoldsQuestion"
           @continue="continueUI"
         />
         <div
