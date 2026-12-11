@@ -122,6 +122,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     findAgendaActAdvance,
     findSkillTestResultOrder,
     interpretGameChoices,
+    choicesOf,
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
     parseScenarioReferenceLines,
@@ -239,8 +240,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
 
     const vm = interpretGameChoices(game, PLAYER_1)
-    assert.equal(vm.windowKind, 'action')
-    assert.equal(vm.focusMode, 'none')
+    assert.equal(vm.surface, 'actions')
     assert.equal(vm.conservation.conserved, true)
     assert.equal(vm.conservation.interpretedCount, choices.length)
     assert.deepEqual(vm.conservation.missingIndices, [])
@@ -253,7 +253,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.deepEqual(vm.actionDock.engage.map((c) => c.index), [6])
     assert.deepEqual(vm.actionDock.evade.map((c) => c.index), [7])
     assert.deepEqual(vm.actionDock.playCard.map((c) => c.index), [8])
-    assert.deepEqual(vm.handChoices.map((c) => c.index), [8])
+    assert.equal(vm.allChoices[8].kind, 'action')
     assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [9])
     assert.deepEqual(vm.reactionStack.objectives.map((c) => c.index), [10])
     assert.deepEqual(vm.actionDock.cardAbility.map((c) => c.index), [11])
@@ -313,14 +313,15 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
 
     const vm = interpretGameChoices(game, PLAYER_1)
-    assert.equal(vm.windowKind, 'forced')
+    assert.equal(vm.surface, 'triggers')
     assert.equal(vm.conservation.conserved, true)
     assert.deepEqual(vm.reactionStack.forced.map((c) => c.index), [0])
     assert.equal(vm.reactionStack.forced[0].sourceRef?.isGhost, true)
     assert.equal(vm.reactionStack.forced[0].sourceRef?.cardCode, 'c05123')
     assert.deepEqual(vm.reactionStack.reactions.map((c) => c.index), [1])
     assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [2])
-    assert.deepEqual(vm.handChoices.map((c) => c.index), [2])
+    assert.equal(vm.allChoices[2].kind, 'trigger')
+    assert.equal(vm.allChoices[3].kind, 'skip')
     assert.equal(vm.reactionStack.skipChoice?.index, 3)
     assert.deepEqual(vm.reactionStack.windowTags, ['EnemySpawns'])
   })
@@ -370,8 +371,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
 
     const vm = interpretGameChoices(game, PLAYER_1)
-    assert.equal(vm.windowKind, 'damageAssignment')
-    assert.equal(vm.focusMode, 'damageAssignment')
+    assert.equal(vm.surface, 'damageAssignment')
     assert.equal(vm.conservation.conserved, true)
     assert.equal(vm.promptSourceRef?.kind, 'enemy')
     assert.equal(vm.promptSourceRef?.id, 'enemy-unengaged')
@@ -380,8 +380,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(interpretGameChoices(unsourced, PLAYER_1).promptSourceRef?.id, 'enemy-unengaged')
     assert.equal(vm.damageAssignment?.damage, 2)
     assert.equal(vm.damageAssignment?.horror, 1)
-    assert.deepEqual(vm.damageAssignment?.choices.map((c) => c.index), [0, 1, 2])
-    assert.equal(vm.damageAssignment?.doneChoice?.index, 3)
+    assert.deepEqual(choicesOf(vm, 'soak').map((c) => c.index), [0, 1, 2])
+    assert.equal(vm.allChoices[3].isSkipOrDone, true)
   })
 
   await t.test('an attacking enemy is the same for every seat: enemyAttackTargets, then any seat\'s damage assignment', () => {
@@ -451,12 +451,11 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
 
     const vm = interpretGameChoices(game, PLAYER_1)
-    assert.equal(vm.focusMode, 'skillTest')
-    assert.equal(vm.activeFocusSurface, 'skillTest')
+    assert.equal(vm.surface, 'skillTest')
     assert.equal(vm.conservation.conserved, true)
     assert.deepEqual(vm.skillTestControls.map((c) => c.index), [0])
     assert.deepEqual(vm.skillTestCommitChoices.map((c) => c.index), [1])
-    assert.deepEqual(vm.handChoices.map((c) => c.index), [1])
+    assert.equal(vm.allChoices[1].kind, 'commit')
     assert.deepEqual(vm.reactionStack.fasts.map((c) => c.index), [2])
   })
 
@@ -517,7 +516,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(vm.reactionStack.skipChoice?.index, 1)
   })
 
-  await t.test('gives DamageSoak exclusive activeFocusSurface even while skillTest is still present, and resolves EncounterDeckTarget cleanly', () => {
+  await t.test('gives DamageSoak the damageAssignment surface even while skillTest is still present, and resolves EncounterDeckTarget cleanly', () => {
     const damageDuringSkillTest = makeBaseGame({
       skillTest: {
         id: 'st-3',
@@ -539,7 +538,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const vmDamage = interpretGameChoices(damageDuringSkillTest, PLAYER_1)
-    assert.equal(vmDamage.activeFocusSurface, 'damageAssignment')
+    assert.equal(vmDamage.surface, 'damageAssignment')
     assert.equal(vmDamage.damageAssignment?.damage, 1)
 
     const encounterDraw = makeBaseGame({
@@ -676,7 +675,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
 
     const vm = interpretGameChoices(game, PLAYER_1)
-    assert.equal(vm.activeFocusSurface, 'damageAssignment')
+    assert.equal(vm.surface, 'damageAssignment')
     assert.equal(vm.promptSourceRef?.kind, 'enemy')
     assert.equal(vm.promptSourceRef?.id, '54dc45cc-7075-48f1-b8d1-e3e51ff530f6')
     assert.equal(vm.promptSourceRef?.cardCode, 'c01159')
@@ -707,7 +706,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     const vm = interpretGameChoices(game, PLAYER_1)
     assert.equal(vm.conservation.conserved, true)
-    assert.equal(vm.activeFocusSurface, 'targetPrompt')
+    assert.equal(vm.surface, 'targetPrompt')
     assert.equal(vm.envelope?.leafTag, 'ChooseOneAtATime')
     assert.equal(vm.targetChoices.length, 2)
     assert.equal(vm.targetChoices.every((c) => c.targetRef?.kind === 'enemy'), true)
@@ -734,7 +733,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     const vm = interpretGameChoices(game, PLAYER_1)
     assert.equal(vm.conservation.conserved, true)
-    assert.equal(vm.activeFocusSurface, 'targetPrompt')
+    assert.equal(vm.surface, 'targetPrompt')
     assert.equal(vm.targetChoices.length, 2)
     assert.equal(vm.actionDock.fight.length, 0)
     assert.equal(vm.targetChoices.every((c) => c.isBasic === false && c.actionCategory === 'fight'), true)
@@ -817,7 +816,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const mulliganVm = interpretGameChoices(mulliganGame, PLAYER_1)
-    assert.equal(mulliganVm.activeFocusSurface, 'targetPrompt')
+    assert.equal(mulliganVm.surface, 'targetPrompt')
     assert.equal(isGenericChoiceModalQuestion(mulliganGame, PLAYER_1, mulliganVm), false)
     assert.equal(isTargetPromptHandledByHud(mulliganGame, PLAYER_1, mulliganVm), true)
 
@@ -1090,7 +1089,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
     const stOrderHub = interpretGameChoices(stOrderGame, PLAYER_1)
     // Runner.hs asks this header-less; the wrapped SkillTestResultOptions_ alone puts it on the test screen.
-    assert.equal(stOrderHub.focusMode, 'skillTest')
+    assert.equal(stOrderHub.surface, 'skillTest')
     const stOrder = findSkillTestResultOrder(stOrderGame, PLAYER_1, stOrderHub, stOrderDb, stOrderT)
     assert.ok(stOrder, 'findSkillTestResultOrder should detect ST.7 simultaneous result options')
     assert.equal(stOrder.totalCount, 2)
@@ -1150,12 +1149,10 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     const vm = interpretGameChoices(nestedInvestigateGame, PLAYER_1)
     assert.equal(vm.conservation.conserved, true)
-    assert.equal(vm.windowKind, 'action')
-    assert.equal(vm.focusMode, 'none')
-    assert.equal(vm.activeFocusSurface, 'none')
+    assert.equal(vm.surface, 'actions')
     assert.deepEqual(vm.actionDock.investigate.map((c) => c.index), [0])
     assert.deepEqual(vm.actionDock.playCard.map((c) => c.index), [1])
-    assert.deepEqual(vm.handChoices.map((c) => c.index), [1])
+    assert.equal(vm.allChoices[1].kind, 'action')
     assert.deepEqual(vm.reactionStack.fasts, [])
 
     const promptKey = resolvePromptHeader(
@@ -1191,7 +1188,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       },
     })
     const vmAoo = interpretGameChoices(aooDuringTest, PLAYER_1)
-    assert.equal(vmAoo.activeFocusSurface, 'targetPrompt')
+    assert.equal(vmAoo.surface, 'targetPrompt')
     const aooHeader = resolvePromptHeader(
       vmAoo,
       aooDuringTest,

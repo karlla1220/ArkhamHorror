@@ -36,7 +36,7 @@ const intro = useSkillTestIntro()
 // This seat has something to answer that is not its own action turn (an encounter draw, a
 // damage split): another seat's news would sit on top of it. Held until it is answered.
 const { hub } = useActionHub(() => props.game, () => props.playerId)
-const ownPrompt = computed(() => hub.value.windowKind !== 'action' && hub.value.allChoices.length > 0)
+const ownPrompt = computed(() => hub.value.surface !== 'actions' && hub.value.allChoices.length > 0)
 // Cut off by this seat's own question: told again once it is answered, not lost -- once.
 let cutByPrompt = false
 // Pacing only: questions often come one after another (a damage split, then the next),
@@ -53,7 +53,7 @@ watch(ownPrompt, (on) => {
   visible.value = false
 })
 // An agenda or act on its spotlight (a seat is asked to resolve it) is read first, as a reveal is.
-const advanceShowing = computed(() => hub.value.activeFocusSurface === 'agendaAct')
+const advanceShowing = computed(() => hub.value.surface === 'agendaAct')
 
 const NORMAL_MS = 1500
 const FAST_MS = 500

@@ -10,7 +10,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
 import type { SeatQuestionSummary } from '@/arkham/interpreter'
-import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
+import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { portraitImage } from '@/arkham/cardImages'
 import { sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -37,7 +37,7 @@ const activeSeat = computed<SeatQuestionSummary | null>(() => {
 // Waiting is someone else deciding something; their ordinary action turn is just their turn.
 const waitingOn = computed<SeatQuestionSummary | null>(() => {
   const seat = activeSeat.value
-  return seat && !seat.isCurrentPlayer && seat.windowKind !== 'action' ? seat : null
+  return seat && !seat.isCurrentPlayer && seat.surface !== 'actions' ? seat : null
 })
 
 const turnInvestigator = computed(() =>
@@ -49,10 +49,10 @@ const subject = computed(() => {
   // A test is the tested investigator's, whoever else may commit to it; a player window
   // open to every seat is still the turn investigator's turn. A trigger within the test
   // is the triggering seat's to decide, and the line says so.
-  if (seat?.windowKind === 'skillTest' && props.game.skillTest && !(seat.hasReaction || seat.hasForced || seat.hasFast)) {
+  if (seat && onTestStep(seat) && props.game.skillTest) {
     return props.game.investigators[props.game.skillTest.investigator] ?? null
   }
-  if (seat?.windowKind === 'action' && turnInvestigator.value) return turnInvestigator.value
+  if (seat?.surface === 'actions' && turnInvestigator.value) return turnInvestigator.value
   const inv = seat?.investigatorId ? props.game.investigators[seat.investigatorId] : turnInvestigator.value
   return inv ?? null
 })
@@ -62,7 +62,7 @@ const mine = computed(() => subject.value?.playerId === props.playerId)
 
 const line = computed(() => {
   const seat = activeSeat.value
-  if (seat && seat.windowKind !== 'action') return seatDoing(seat, t)
+  if (seat && seat.surface !== 'actions') return seatDoing(seat, t)
   const inv = subject.value
   return inv ? t('hud.turn.actionsLeft', { count: inv.remainingActions }) : ''
 })
@@ -73,7 +73,7 @@ const name = computed(() => (subject.value ? localizedInvestigatorName(subject.v
 // is shared), not an agenda or act being resolved (the spotlight shows it).
 const mirror = computed(() => {
   const seat = waitingOn.value
-  if (!seat || seat.windowKind === 'action' || seat.windowKind === 'skillTest') return []
+  if (!seat || seat.surface === 'actions' || onTestStep(seat)) return []
   // Shown in full by the agenda/act spotlight or the lead's shared choice modal.
   if (hub.value.agendaAct?.resolver === seat.playerId || sharedLeadChoice(props.game, props.playerId) === seat.playerId) return []
   return seatMirrorRows(props.game, seat.playerId, t, dbCards)

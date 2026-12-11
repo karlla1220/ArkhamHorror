@@ -224,7 +224,7 @@ const requiresModal = computed(() => {
     return false
   }
   // Agenda/Act spotlight and damage/horror assignment (DamageSoakModal) own their questions.
-  if (hub.value.activeFocusSurface === 'agendaAct' || hub.value.damageAssignment !== null) {
+  if (hub.value.surface === 'agendaAct' || hub.value.surface === 'damageAssignment') {
     return false
   }
   // Standard generic choices (Label / SkillLabel / CardLabel<=10 / PortraitLabel / Done / etc.)

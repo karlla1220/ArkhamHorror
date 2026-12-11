@@ -27,6 +27,7 @@ import {
   resolvePromptHeader,
   type InterpretedChoice,
   type SkillTestResultOrderItem,
+  type Surface,
 } from '@/arkham/interpreter'
 import {
   formatChoiceDescriptionHtml,
@@ -66,7 +67,7 @@ import { cardImage } from '@/arkham/cardImages'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logOwner, logRef } from '@/arkham/logNews'
 import type { LogEntry } from '@/arkham/types/GameLog'
-import { seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
+import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
 import { formatCost } from '@/arkham/cost'
 import type { Ability } from '@/arkham/types/Ability'
@@ -163,13 +164,13 @@ const watchingOnly = computed(() => {
 const othersAssigning = computed(
   () =>
     choices.value.length === 0 &&
-    hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.windowKind === 'damageAssignment'),
+    hub.value.seatQuestions.some((s) => !s.isCurrentPlayer && s.surface === 'damageAssignment'),
 )
 // This seat was asked something that is not the test's (an act's objective, a card's own
 // prompt, a reaction to an enemy defeated): it is answered where it would be outside a
 // test, with the test folded meanwhile.
 const ownElsewhere = computed(
-  () => choices.value.length > 0 && hub.value.activeFocusSurface !== 'skillTest' && !yieldedToNestedAction.value,
+  () => choices.value.length > 0 && hub.value.surface !== 'skillTest' && !yieldedToNestedAction.value,
 )
 const asPill = computed(() => watchingOnly.value || othersAssigning.value || ownElsewhere.value)
 // Still free to open it and look.
@@ -246,7 +247,7 @@ const hasStorySpotlight = computed(() =>
 // still has something to choose in it (an "after the test" reaction).
 const assignedAfterResultFor = ref<string | null>(null)
 watch(
-  () => [hub.value.activeFocusSurface, props.skillTest.id, props.skillTest.result] as const,
+  () => [hub.value.surface, props.skillTest.id, props.skillTest.result] as const,
   ([surface, id, result]) => {
     if (surface === 'damageAssignment' && result) assignedAfterResultFor.value = id
   },
@@ -256,20 +257,20 @@ const flashAfterAssignment = computed(
 )
 
 // Folded away (not even a pill) while a surface that is not the test's owns the screen.
-const SURFACES_OVER_TEST = new Set(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
+const SURFACES_OVER_TEST = new Set<Surface>(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
 const modalVisible = computed(
   () =>
     !flashAfterAssignment.value &&
     !uiLock.value &&
     !hasStorySpotlight.value &&
-    !SURFACES_OVER_TEST.has(hub.value.activeFocusSurface),
+    !SURFACES_OVER_TEST.has(hub.value.surface),
 )
 
 // When a mid-test reaction triggers a nested action (e.g. Ursula Downs free Investigate),
 // collapse the outer SkillTest modal into a non-blocking status pill so the map,
 // ActionCommandDock, HandFan, and TargetPromptBar are unobstructed.
 const yieldedToNestedAction = computed(
-  () => hub.value.activeFocusSurface === 'none' && hub.value.windowKind === 'action',
+  () => hub.value.surface === 'actions',
 )
 
 /* "Spend 1 resource: +2 combat for this test (limit 3)" and the like: fast
@@ -377,7 +378,7 @@ const waitingSeats = computed(() =>
       (s) =>
         !s.isCurrentPlayer &&
         s.choiceCount > 0 &&
-        (s.hasReaction || s.hasForced || s.hasFast || s.windowKind !== 'skillTest'),
+        !onTestStep(s),
     )
     .flatMap((s) => {
       const inv = s.investigatorId ? props.game.investigators[s.investigatorId] : null

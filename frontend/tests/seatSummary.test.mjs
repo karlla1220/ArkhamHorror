@@ -32,7 +32,7 @@ test('a seat summary is that seat\'s own interpretation', async t => {
   for (const [name, g] of Object.entries(cases)) {
     const summary = interpretGameChoices(g, 'p1').seatQuestions.find((s) => s.playerId === 'p2')
     const own = interpretGameChoices(g, 'p2')
-    assert.equal(summary.windowKind, own.windowKind, name)
+    assert.equal(summary.surface, own.surface, name)
     assert.equal(summary.hasForced, own.reactionStack.forced.length > 0, name)
   }
 })

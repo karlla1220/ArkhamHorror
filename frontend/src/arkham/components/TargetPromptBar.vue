@@ -12,7 +12,7 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import {
-  actionDockChoices,
+  choicesOf,
   isTargetPromptHandledByHud,
   isTriggeredActionPrompt,
   resolvePromptHeader,
@@ -68,7 +68,7 @@ const isTriggeredActionMode = computed(() => !isMoveFocusMode.value && isTrigger
 const triggeredActionChoices = computed<InterpretedChoice[]>(() => {
   const byIdx = new Map<number, InterpretedChoice>()
   const combined = [
-    ...actionDockChoices(hub.value.actionDock),
+    ...choicesOf(hub.value, 'action'),
     ...hub.value.targetChoices,
     ...hub.value.fallbackChoices,
   ]
@@ -86,7 +86,7 @@ const displayChoices = computed<InterpretedChoice[]>(() => {
 
 const doneChoice = computed(() => {
   if (isMoveFocusMode.value) return null
-  if (hub.value.activeFocusSurface !== 'targetPrompt' && !isTriggeredActionMode.value) return null
+  if (hub.value.surface !== 'targetPrompt' && !isTriggeredActionMode.value) return null
   return hub.value.focusChoices.find((c) => c.isSkipOrDone) ?? null
 })
 

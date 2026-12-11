@@ -233,7 +233,7 @@ export function resolvePromptHeader(
 
   const effectiveSourceRef =
     hub.promptSourceRef ??
-    (hub.windowKind !== 'action' ? options.fallbackSourceRef ?? null : null)
+    (hub.surface !== 'actions' && !hub.envelope?.isPlayerWindow ? options.fallbackSourceRef ?? null : null)
   const sourceName = effectiveSourceRef
     ? resolveEntityDisplayName(game, dbCards, effectiveSourceRef, t)
     : ''

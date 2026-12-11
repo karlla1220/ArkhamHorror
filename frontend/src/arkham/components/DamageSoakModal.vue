@@ -13,6 +13,7 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
+import { choicesOf } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { MessageType } from '@/arkham/types/Message'
@@ -39,7 +40,7 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 const damageSummary = computed(() => hub.value.damageAssignment)
 const visible = computed(
-  () => !uiLock.value && hub.value.activeFocusSurface === 'damageAssignment' && damageSummary.value !== null,
+  () => !uiLock.value && hub.value.surface === 'damageAssignment' && damageSummary.value !== null,
 )
 
 interface SoakRecipient {
@@ -64,7 +65,7 @@ const recipients = computed<SoakRecipient[]>(() => {
 
   const map = new Map<string, SoakRecipient>()
 
-  for (const item of summary.choices) {
+  for (const item of choicesOf(hub.value, 'soak')) {
     if (
       item.message.tag !== MessageType.COMPONENT_LABEL &&
       item.message.tag !== MessageType.AUXILIARY_COMPONENT_LABEL
@@ -153,7 +154,7 @@ const modalHeading = computed(() => {
   return t('hud.damage.defaultTitle')
 })
 
-const doneChoice = computed(() => damageSummary.value?.doneChoice ?? null)
+const doneChoice = computed(() => (damageSummary.value ? hub.value.allChoices.find((c) => c.isSkipOrDone) ?? null : null))
 
 function pick(index: number) {
   highlight.clearHover()
