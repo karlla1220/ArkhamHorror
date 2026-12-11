@@ -21,6 +21,7 @@ import { useMenu } from '@/composable/menu'
 import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
+import { signedValue } from '@/arkham/skillTestPlayback'
 import { chanceOfSuccess } from '@/arkham/chaosBagOdds'
 import {
   buildScenarioSymbolTokenReference,
@@ -705,6 +706,44 @@ const modifiers = computed(() => [
   ),
 ])
 
+/* The modifiers that add a number to the tested skill. They stand at the head of the
+ * commit row as sources -- their card and their value -- like the committed cards, and
+ * leave the chip row. Each states its own value; nothing is worked out here. */
+const skillMods = computed(() => {
+  const tested = new Set<string>(props.skillTest.skills)
+  return modifiers.value.flatMap((mod, i) => {
+    const ty = mod.type
+    if (!('tag' in ty)) return []
+    const value =
+      ty.tag === 'SkillModifier' && tested.has(ty.skillType) ? ty.value
+      : ty.tag === 'AnySkillValue' ? ty.contents
+      : ty.tag === 'ActionSkillModifier' && ty.action === props.skillTest.action && tested.has(ty.skillType) ? ty.value
+      : null
+    if (!value) return []
+    const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
+    if (!code) return []
+    return [{ key: `mod-${i}`, code, value, mod }]
+  })
+})
+const chipModifiers = computed(() => modifiers.value.filter((m) => !skillMods.value.some((s) => s.mod === m)))
+
+/* Where the playback starts the number so each source above can fire its own value into
+ * it: the investigator's printed skill, but only when printed + the sources' values is
+ * exactly the backend's skill value. Anything else (another base value, two skills, a
+ * modifier not listed) gives null, and the playback starts from the backend's value as
+ * it stands -- no split is made up. */
+const printedSkill = computed<number | null>(() => {
+  const r = skillTestResults.value
+  if (!r || skillMods.value.length === 0) return null
+  if (props.skillTest.baseValue.tag !== 'SkillBaseValue' || skills.value.length !== 1) return null
+  const field = skills.value[0]
+  if (field !== 'willpower' && field !== 'intellect' && field !== 'combat' && field !== 'agility') return null
+  const printed = props.game.investigators[props.skillTest.investigator]?.[field]
+  if (typeof printed !== 'number') return null
+  const added = skillMods.value.reduce((n, s) => n + s.value, 0)
+  return printed + added === r.skillTestResultsSkillValue ? printed : null
+})
+
 function modifierSource(mod: Modifier) {
   if (mod.card) return cardArt(Cards.toCardContents(mod.card).cardCode)
   return sourceCardCode(mod.source, props.game)
@@ -893,6 +932,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         :playerId="playerId"
         :tokens="duelTokens"
         :committedRoot="committedBoxEl"
+        :printedSkill="printedSkill"
         :drawIndex="startSkillTestAction"
         @choose="choose"
         @playing="duelPlaying = $event"
@@ -952,17 +992,30 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- The commit, one row (commitSlots): committed cards raised and checked, then the hand
-           cards that can go in, lowered. Each committed card is a .card-row-card: the duel fires a
-           shot from each. -->
-      <div v-if="commitSlots.length > 0" ref="committedBoxEl" class="st-committed-box">
+      <!-- What goes into the skill, one row: the modifiers adding to it (skillMods, each with its
+           value), the committed cards (raised and checked), then the hand cards that can go in
+           (lowered). The duel fires a shot from each source: a .st-source-mod with its value, then
+           each committed .card-row-card. -->
+      <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box">
         <div class="st-commit-hand-list">
+          <div
+            v-for="m in skillMods"
+            :key="m.key"
+            class="st-commit-slot st-commit-slot--in st-commit-slot--fixed st-source-mod"
+            :data-value="m.value"
+          >
+            <HybridCard :code="m.code" :tabindex="-1" />
+            <span class="st-source-mod__value" :class="{ 'st-source-mod__value--neg': m.value < 0 }">
+              {{ signedValue(m.value) }}
+            </span>
+          </div>
           <div
             v-for="slot in commitSlots"
             :key="slot.key"
             class="st-commit-slot"
             :class="{
               'card-row-card': slot.committed,
+              'st-commit-slot--in': slot.committed,
               'st-commit-slot--removable': slot.committed && slot.item,
               'st-commit-slot--fixed': slot.committed && !slot.item,
             }"
@@ -1129,9 +1182,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       </div>
 
       <!-- Active Modifiers -->
-      <div v-if="modifiers.length > 0" class="st-modifiers-row">
+      <div v-if="chipModifiers.length > 0" class="st-modifiers-row">
         <div
-          v-for="(modifier, idx) in modifiers"
+          v-for="(modifier, idx) in chipModifiers"
           :key="idx"
           class="st-modifier-pill"
           :data-image-id="modifierSource(modifier)"
@@ -1777,25 +1830,49 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
-.st-commit-slot.card-row-card {
+.st-commit-slot--in {
   transform: translateY(-12px);
   filter: drop-shadow(0 8px 14px color-mix(in oklch, var(--usable) 38%, transparent));
 }
 
-.st-commit-slot:not(.card-row-card) {
+.st-commit-slot:not(.st-commit-slot--in) {
   filter: brightness(0.6) saturate(0.7);
 }
 
-.st-commit-slot:not(.card-row-card):hover {
+.st-commit-slot:not(.st-commit-slot--in):hover {
   filter: none;
   transform: translateY(-6px);
 }
 
-.st-commit-slot.card-row-card + .st-commit-slot:not(.card-row-card) {
+.st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in) {
   margin-left: 14px;
 }
 
-.st-commit-slot.card-row-card + .st-commit-slot:not(.card-row-card)::before {
+/* A modifier's value where a committed card has its check: what it adds, in the skill's
+   colour; a penalty in the threat colour. */
+.st-source-mod__value {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--usable);
+  color: #1d1608;
+  font: 900 0.9rem/1 Georgia, serif;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.st-source-mod__value--neg {
+  background: var(--threat);
+  color: #fff;
+}
+
+.st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in)::before {
   content: '';
   position: absolute;
   left: -11px;

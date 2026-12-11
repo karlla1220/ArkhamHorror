@@ -71,12 +71,39 @@ export const steps = [
     },
   },
   {
-    name: 'Roland draws (0): 4 vs 2 → success; nothing fixed moves',
+    name: "Milan's +1 stands at the head of the source row with its value, not among the modifier chips",
+    run: async (c) => {
+      const p = c.page('roland')
+      const mod = p.locator('.skill-test-focus-wrapper .st-source-mod:has(img[src*="01033"])')
+      if ((await mod.count()) !== 1) throw new Error('no Milan source in the commit row')
+      const value = (await mod.locator('.st-source-mod__value').innerText()).trim()
+      if (value !== '+1') throw new Error(`Milan's source says ${value}`)
+      const chips = await p.locator('.skill-test-focus-wrapper .st-modifiers-row').count()
+      if (chips) throw new Error('a modifier chip row still shows')
+      return `source: Milan ${value}`
+    },
+  },
+  {
+    name: 'Roland draws (0): the number goes 4 → 3 (printed intellect) → 4 (Milan fires +1) → 4 + 0; success; nothing fixed moves',
     shot: 'result',
     run: async (c) => {
+      const p = c.page('roland')
+      // Every value the skill number shows while it plays.
+      await p.evaluate(() => {
+        const seen = []
+        window.__stNumbers = seen
+        const read = () => {
+          const t = document.querySelector('.skill-test-focus-wrapper .st-stat-number--skill')?.textContent?.trim()
+          if (t && seen.at(-1) !== t) seen.push(t)
+        }
+        read()
+        new MutationObserver(read).observe(document.body, { subtree: true, childList: true, characterData: true })
+      })
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
-      return holdsStill(c, 'success')
+      const seen = await p.evaluate(() => window.__stNumbers)
+      if (seen.join(' ') !== '4 3 4') throw new Error(`the number showed ${seen.join(' → ')}`)
+      return `number: ${seen.join(' → ')}; ${await holdsStill(c, 'success')}`
     },
   },
   {
