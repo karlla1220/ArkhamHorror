@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { entityElements } from '@/arkham/boardAnchor'
 /* What the other seats are looking at (shared focus). Each seat's card stands right above
  * its own tab as a low HUD tile (the HUD's own component, called compact), so several can
  * be shown at once and each always in the same place; the tab's colour and a small
@@ -39,21 +40,12 @@ const box = (el: Element): Box => {
   return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), scale }
 }
 
-// The same places a test's cause is looked for: its HUD tile, a hand, then the board.
+// Where the card is drawn (entityElements), the first one seen.
 function onScreen(entityId: string | null): Box | null {
-  if (!entityId) return null
-  const id = CSS.escape(entityId)
-  const el = [
-    ...document.querySelectorAll(`.hud-tile[data-entity-id="${id}"]`),
-    ...document.querySelectorAll(`.card-container[data-index="${id}"]`),
-    ...document.querySelectorAll(`[data-enemy-id="${id}"], [data-engaged-enemy-id="${id}"]`),
-    ...document.querySelectorAll(`img.card--locations[data-id="${id}"]`),
-    ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
-  ].find((e) => {
+  const el = entityElements(entityId).find((e) => {
     // Seen, not merely laid out: a location zoomed out under the HUD or past the board's
     // edge is not on this screen.
     const r = e.getBoundingClientRect()
-    if (r.width === 0 || r.height === 0) return false
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
     return !!hit && (hit === e || e.contains(hit))
   })

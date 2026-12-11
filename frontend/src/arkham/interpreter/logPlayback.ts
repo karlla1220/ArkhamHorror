@@ -189,10 +189,18 @@ const testOf = (e: LogEntry) =>
  * Those rows belong to the test screen; the result row and what follows it play on the
  * board. `log` is every row held, so the result row is found wherever it sits. */
 export function inTestDecision(entry: LogEntry, log: readonly LogEntry[]): boolean {
-  const test = testOf(entry)
-  if (!test) return false
-  const result = log.find((e) => e.group?.role === 'GroupSummary' && testOf(e) === test)
+  if (!testOf(entry)) return false
+  const result = testResultOf(entry, log)
   return !result || entry.seq < result.seq
+}
+
+/* The result row of the skill test a row was written in, if the log holds it: the
+ * cause of what the test's results set off ("1 clue discovered" after an investigation
+ * passed). Null outside a test, or before its result. */
+export function testResultOf(entry: LogEntry, log: readonly LogEntry[]): LogEntry | null {
+  const test = testOf(entry)
+  if (!test) return null
+  return log.find((e) => e.group?.role === 'GroupSummary' && testOf(e) === test) ?? null
 }
 
 /** Whether a new row is played back, and how. */
