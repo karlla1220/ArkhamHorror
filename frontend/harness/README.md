@@ -134,9 +134,6 @@ harness/
   any rerender (timestamps, animations, anti-aliasing) shows up as `differs`.
   Adding `pixelmatch` + `pngjs` would give a threshold-based comparison and
   emit a third "diff highlight" PNG.
-- **More e2e scenarios.** `harness/e2e` (below) runs one multi-seat flow; add
-  flows (commit cards, act advance, a defeated investigator) as more files in
-  `harness/e2e/scenarios/`.
 - **Pre-baked fixture for the mega-components.** Save snapshots of game state
   that exercise Scenario.vue / Question.vue / Location.vue so verifying their
   refactors becomes a one-liner.
@@ -158,12 +155,27 @@ npm install --no-save --prefix harness playwright@1.65.2
 (cd <checkout>/frontend && npx vite --config <this checkout>/frontend/harness/e2e/vite.config.mjs --port 8301)
 
 node harness/e2e/run.mjs gathering-regression --base http://127.0.0.1:8301 [--headed] [--until <n>]
+node harness/e2e/run.mjs all --base http://127.0.0.1:8301          # every scenario, one after another
+node harness/e2e/run.mjs act-advance card-commit --base …           # a list
 ```
 
-Exit code 0 means every step passed. Each run writes
-`harness/e2e/out/<scenario>-<time>/report.md` (steps, pass/fail, time, notes)
-with screenshots of every window for key steps and failures, and each
-window's recorder trace. A run of `gathering-regression` takes about 70 s.
+Exit code 0 means every step of every scenario passed. Each scenario writes
+`harness/e2e/out/<scenario>-<time>/report.md` (steps, pass/fail, time, notes,
+reload checks, product bugs flagged) with screenshots of every window for key
+steps and failures, each window's recorder trace and each reload check's
+before/after view. A run of more than one scenario also writes
+`out/run-<time>.md`, one line per scenario.
+
+| scenario | what it plays | time |
+|---|---|---|
+| `gathering-regression` | the round 41–46 review flow (23 steps) | ~100 s |
+| `failed-skill-test` | Grasping Hands with a forced auto-fail: failure in every window, then its 3 damage | ~20 s |
+| `act-advance` | 2 clues each, Daisy spends them on Trapped from her window, the act spotlight, Roland resolves it | ~45 s |
+| `investigator-defeat` | an attack of opportunity defeats Roland; new lead, the enemy re-engages, play goes on | ~25 s |
+| `card-commit` | Roland, Daisy and Wendy commit to Roland's test (Wendy takes hers back); the result counts them | ~25 s |
+
+Times are on a loaded machine; a scenario whose name starts with `_` is skipped
+by `all` (for probes while writing one).
 
 **How a run is made repeatable**
 - **Start state:** `fixtures/gathering-3p.json` is a game export (The
@@ -173,8 +185,10 @@ window's recorder trace. A run of `gathering-regression` takes about 70 s.
   engine's RNG seed, and the engine seeds every answer from the stored seed, so
   the same answers in the same order give the same shuffles and draws.
 - **Setup:** the scenario's `setup` sends debug messages through the API, the
-  same ones the in-game debug tools send: put a card into play, place doom,
-  stack the encounter deck, force the next chaos tokens (a queue).
+  same ones the in-game debug tools send (`engine.mjs` `debug`): make a card,
+  put it into play (an enemy spawns, a treachery reveals), put it in a hand or
+  on top of the encounter deck, place doom on the agenda or clues/damage on an
+  investigator, force the next chaos tokens (a queue).
 - **Moves** click what the player would click in that seat's window and wait
   until the engine took the answer. The API is used only for setup and to read
   what the engine holds.
@@ -186,7 +200,22 @@ window's recorder trace. A run of `gathering-regression` takes about 70 s.
   stops the old export importing.
 
 **What every step checks:** at most one focus screen per window and no console
-errors or page errors. **What the recorder checks:** each window is sampled
+errors or page errors.
+
+**Reload reproduction** (`c.reloadSame(seat)`): reloads one window and checks
+it shows what it showed before (AGENTS.md: the same backend state gives the
+same screen). Both sides are read once playback is over and two reads a second
+apart agree: focus screens and their buttons, what the seat can click (the
+`--can-interact` hook), turn indicator, busy tabs, threat ring, test stamp, the
+board's text (HUD, top bar, locations, player area, phases) and the log tail.
+Peer hover is outside what is read. `{ transient: ['cardReveal'] }` leaves out
+a focus screen that presents an event rather than a question: the drawer's
+reveal is a GameCard message, so a reload drops it like playback, and the step
+checks the log tail names the card instead.
+
+**Product bugs** (`c.flag(message)`): a bug a scenario found but this branch
+does not fix is flagged rather than thrown: it is listed in the report and
+fails the scenario, while the later steps still run. **What the recorder checks:** each window is sampled
 every 200 ms in the page; a turn indicator / busy-tab state that comes back
 within 1 s of being replaced is reported as the screen going back to an older
 state.
@@ -204,6 +233,7 @@ run sets the UI language to Korean.
 harness/e2e/
 ├── run.mjs               # the runner: import, setup, open seats, steps, report
 ├── scenarios/            # one file per flow: fixture, setup(), steps[]
+├── steps.mjs             # what scenarios share: screen checks, damage, reveals, commits
 ├── fixture.mjs           # build a fixture / import one into three seats
 ├── build-fixture.mjs     # rebuild fixtures/gathering-3p.json
 ├── engine.mjs            # API reads and the debug messages
