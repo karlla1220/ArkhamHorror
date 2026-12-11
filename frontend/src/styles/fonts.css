@@ -177,7 +177,9 @@
  *     --unicodes=U+1100-11FF,U+3130-318F,U+AC00-D7A3
  * except NanumABba-2350, cut to the 2,350 KS X 1001 syllables (all 11,172 are
  * 2.8 MB; a rarer syllable falls back to the device font), and
- * GyeonggiBatang-400-slant, the 400 cut with every outline skewed 11 degrees. */
+ * GyeonggiBatang-400-slant, the 400 cut with every outline skewed 11 degrees
+ * (its CFF charstring widths must be stored relative to nominalWidthX, as in
+ * the source: Windows Chrome lays out by them, not hmtx). */
 @font-face {
   font-family: "GyeonggiBatang";
   src: url("../assets/fonts/GyeonggiBatang-400.woff2") format("woff2");
