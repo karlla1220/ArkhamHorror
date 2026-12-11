@@ -5,7 +5,7 @@ import { cardImage, portraitImage } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
-import { logBoardEffect, logPlayback, testResultOf, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { logBoardEffect, logDamageAmount, logPlayback, testResultOf, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -79,6 +79,8 @@ interface Announcement {
   primary: string | null
   // What it does on the board (LOG_BOARD_EFFECTS); a scene with a threat takes its tone.
   effect: LogBoardEffect
+  // The damage a gunshot deals (its bullet holes and number).
+  amount: number
   // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
   scene: boolean
   /* A defeat's scene is stamped: an enemy going down is the point (gold), one of ours
@@ -168,6 +170,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     ids: Object.values(vars).flatMap((part) => logRefId(part) ?? []),
     primary: logPrimaryId(vars),
     effect,
+    amount: logDamageAmount(entry),
     defeat,
     outId,
   }
@@ -232,7 +235,7 @@ async function pump() {
       playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
-      highlight.setPlaying(next.ids, next.effect, next.primary)
+      highlight.setPlaying(next)
       await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
