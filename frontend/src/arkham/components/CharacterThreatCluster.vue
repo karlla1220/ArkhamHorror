@@ -199,17 +199,29 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 .engaged-enemy-thumb--scene {
   width: var(--scene-enemy-width);
   height: auto;
+  /* the whole card shows (nothing to crop), and its discs hang off its corners */
+  overflow: visible;
 }
 
 .engaged-enemy-thumb__scene {
   display: block;
   width: 100%;
   height: auto;
+  border-radius: 3px;
 }
 
 .engaged-enemy-thumb__discs {
-  --disc: 25cqw;
-  --disc-inset: 1.5cqw;
+  --disc: 30cqw;
+  --disc-inset: -9cqw;
+  --disc-bottom: calc(var(--disc) * -0.46);
+}
+
+/* room below and beside each scene token for the discs hanging off it (46% of a 30%-wide disc below,
+   9% of the card past each side) */
+.character-threat-cluster:has(.engaged-enemy-thumb--scene) {
+  row-gap: calc(var(--scene-enemy-width) * 0.14);
+  padding-bottom: calc(var(--scene-enemy-width) * 0.14);
+  padding-inline: calc(var(--scene-enemy-width) * 0.1);
 }
 
 .engaged-enemy-thumb--exhausted {
