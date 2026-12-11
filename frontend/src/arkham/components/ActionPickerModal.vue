@@ -24,6 +24,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 
 const props = defineProps<{
   game: Game
@@ -345,14 +346,9 @@ const enemyStats = computed<string | null>(() => {
     if (spotlightEnemy.value.modifiedFight !== null) {
       parts.push(t('hud.picker.enemyFight', { value: spotlightEnemy.value.modifiedFight }))
     }
-    if (spotlightEnemy.value.modifiedHealth !== null) {
-      const dmg = spotlightEnemy.value.tokens?.Damage ?? 0
-      parts.push(
-        t('hud.picker.enemyHealth', {
-          current: Math.max(0, spotlightEnemy.value.modifiedHealth - dmg),
-          max: spotlightEnemy.value.modifiedHealth,
-        }),
-      )
+    const health = enemyHealthReading(spotlightEnemy.value)
+    if (health.max !== null) {
+      parts.push(t('hud.picker.enemyHealth', { current: health.left, max: health.max }))
     }
     if (spotlightEnemy.value.modifiedEvade !== null) {
       parts.push(t('hud.picker.enemyEvade', { value: spotlightEnemy.value.modifiedEvade }))

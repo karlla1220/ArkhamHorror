@@ -2514,10 +2514,19 @@ const hasEncounterDeckExtras = computed<boolean>(() =>
     || forcedShowDiscard.value
   ),
 )
+// Enemies, stories and assets placed beside or on the agenda or act are drawn only by Agenda.vue /
+// Act.vue, which live in the shelf: without them here an enemy next to the agenda shows nowhere.
+const BESIDE_AGENDA_ACT = new Set(['NextToAgenda', 'NextToAct', 'AttachedToAgenda'])
+const anythingBesideAgendaOrAct = computed<boolean>(() =>
+  [props.game.enemies, props.game.stories, props.game.assets].some((group) =>
+    Object.values(group ?? {}).some((e) => BESIDE_AGENDA_ACT.has(e.placement.tag)),
+  ),
+)
 const hasAgendaActExtras = computed<boolean>(() => {
   const agendas = Object.values(props.game.agendas ?? {})
   const acts = Object.values(props.game.acts ?? {})
   return Boolean(
+    anythingBesideAgendaOrAct.value ||
     cardsUnderAgenda.value.length > 0
     || cardsNextToAgenda.value.length > 0
     || cardsUnderAct.value.length > 0

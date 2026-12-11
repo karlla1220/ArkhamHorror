@@ -1167,6 +1167,27 @@ img.card.source-highlight {
   gap: 3px;
 }
 
+/* Enemies engaged with them (CharacterThreatCluster) close in on the portrait: the stack slides a
+   little way under it, plate and cards behind the portrait (never over the
+   investigator: the user's call), the portrait level with the first card. A hovered card still
+   rises over it whole (CharacterThreatCluster). */
+.investigator-mini-mover:has(> .character-threat-cluster) {
+  align-items: flex-start;
+  gap: 0;
+}
+
+/* flat, not nested: a nested :deep() compiles to a descendant of the scope attribute, which misses */
+.investigator-mini-mover:has(> .character-threat-cluster) > :deep(.portrait-container) {
+  z-index: 3;
+  margin-top: calc(var(--scene-enemy-width) * 0.3);
+}
+
+/* past the plate's side padding (16% of a scene card), so the cards' edges tuck 4px behind it: no
+   more, or the portrait would hide their evade diamonds (to 9% of the card from its right edge) */
+.investigator-mini-mover > :deep(.character-threat-cluster) {
+  margin-right: calc(var(--scene-enemy-width) * -0.16 - 4px);
+}
+
 .location-investigator-column {
   grid-area: investigators;
   justify-self: end;
@@ -1207,15 +1228,35 @@ img.card.source-highlight {
     align-items: center;
     justify-content: center;
   }
-  /* On a scene card the top is its fight/health/evade, the bottom corners its attack discs and the
-     bottom centre a gunshot's number (PlaybackFx): its pools hang on the left edge, mid-height. */
-  &:deep(.card-frame:has(.card--scene) > .pool) {
-    top: 28%;
-    left: -9px;
+  /* An enemy's top is its fight/health/evade (and its health bar above), the bottom corners its attack
+     discs and the bottom centre a gunshot's number (PlaybackFx): its tokens hang on the left edge,
+     upper half, scene card or ordinary card alike. */
+  &:deep(.enemy--outer .card-frame > .pool) {
+    /* from just under the fight diamond's left corner, so two tokens clear the damage disc below */
+    top: 16%;
+    left: calc(var(--scene-enemy-token) * -0.55);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
     justify-content: flex-start;
   }
   &:deep(.poolItem) {
     width: calc(var(--card-width) * 0.4) !important;
+  }
+  /* sized like the attack discs, not like a full card's tokens (four times the disc) */
+  /* --width too: a clue's picture sizes itself by it (PoolItem), not by the item's width */
+  &:deep(.enemy--outer .card-frame > .pool .poolItem) {
+    --width: var(--scene-enemy-token);
+    width: var(--scene-enemy-token) !important;
+    font-size: calc(var(--scene-enemy-token) * 0.62);
+  }
+  /* TokenPool lays exactly two tokens in a row: on the rail they stack like the rest */
+  &:deep(.enemy--outer .card-frame > .pool .token-pool--row) {
+    flex-direction: column;
+    gap: 2px;
+  }
+  &:deep(.enemy--outer .card-frame > .pool .token-pool--clumped) {
+    --token-size: var(--scene-enemy-token) !important;
   }
   &:hover,
   &.abilities-hovering {
@@ -1234,9 +1275,21 @@ img.card.source-highlight {
   > div:not(:last-child) {
     margin-top: -40px;
   }
-  /* scene cards are shorter than cards: overlap by a share of them, so the one above keeps its top half */
-  > div:not(:last-child):where(:has(.card--scene)) {
-    margin-top: calc(var(--scene-enemy-width) * -0.4);
+  /* Enemies do not overlap: each keeps its health bar above it (EnemyHealthBar) and a scene card's
+     discs hanging below in view, so the gap is the discs' drop (14% of a scene card) plus the bar. */
+  > .enemy--outer:not(:last-child),
+  &:hover > .enemy--outer:not(:last-child),
+  &.abilities-hovering > .enemy--outer:not(:last-child) {
+    margin-top: calc(var(--scene-enemy-width) * 0.14 + 14px);
+  }
+  /* Two scene cards: no bar (the health is on the diamond), and the lower card's diamonds rise
+     between the upper card's discs (corners, 30% wide) rather than under them: the side diamonds'
+     top corners sit 29% in from the sides, so they clear the discs down to 1% above the body's
+     bottom edge (measured on the images). */
+  > .enemy--outer:has(.card--scene):not(:last-child),
+  &:hover > .enemy--outer:has(.card--scene):not(:last-child),
+  &.abilities-hovering > .enemy--outer:has(.card--scene):not(:last-child) {
+    margin-top: calc(var(--scene-enemy-width) * 0.2);
   }
 }
 
@@ -1501,15 +1554,17 @@ img.card.source-highlight {
   grid-template-areas:
     'investigators location    assetsAndEnemies'
     'investigators attachments assetsAndEnemies';
-  /* the enemy column widens for enemies' scene cards (--scene-enemy-width) */
-  grid-template-columns: 60px 1fr minmax(60px, max-content);
+  /* the enemy column widens for enemies' scene cards (--scene-enemy-width), and the investigator column
+     for the enemies engaged with them (CharacterThreatCluster, beside the portrait): both take room
+     in the cell, so they never spill over the gap onto the next location or off the map's edge */
+  grid-template-columns: minmax(60px, max-content) 1fr minmax(60px, max-content);
   grid-column-gap: 10px;
 
   &.location-container--has-vehicle-column {
     grid-template-areas:
       'investigators vehicleAssets location    assetsAndEnemies'
       'investigators vehicleAssets attachments assetsAndEnemies';
-    grid-template-columns: 60px 60px 1fr minmax(60px, max-content);
+    grid-template-columns: minmax(60px, max-content) 60px 1fr minmax(60px, max-content);
   }
 
   @media (max-width: 800px) and (orientation: portrait) {
