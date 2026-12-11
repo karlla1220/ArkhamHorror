@@ -118,6 +118,7 @@
     "failedBy": "{margin} 차이로 실패",
     "uncommit": "소모 취소",
     "commitFromHand": "손패에서 소모할 카드 선택",
+    "commitCaption": "소모 {count}장 · 카드를 눌러 넣고 빼기",
     "drawToken": "혼돈 토큰 뽑기",
     "continue": "계속 (결과 적용)",
     "minimize": "최소화 (보드 보기)",

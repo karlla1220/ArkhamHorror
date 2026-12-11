@@ -367,6 +367,7 @@ function makeSkillTest(overrides = {}) {
     modifiedDifficulty: 2,
     modifiedSkillValue: 2,
     committedCards: [],
+    committedBy: {},
     revealedChaosTokens: [],
     resolvedChaosTokens: [],
     setAsideChaosTokens: [],
@@ -809,7 +810,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
       const { teleportHtml } = await mountAndRender(game, PLAYER_1)
       assert.ok(teleportHtml.includes('st-footer'), 'SkillTestFocusModal should render st-footer')
-      assert.ok(teleportHtml.includes('st-commit-hand-box'), 'SkillTestFocusModal should render commit tray')
+      assert.ok(teleportHtml.includes('st-commit-hand-list'), 'SkillTestFocusModal should render commit tray')
       // P2-1 regression: Daisy has no question in game.question, so no dead teammate switch button
       assert.equal(
         teleportHtml.includes('st-support-btn'),
@@ -836,7 +837,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must not repeat the test\'s fallback choice')
     })
 
-    await t.test('P2-2: Already-committed card moves to uncommit row instead of duplicating in hand commit list', async () => {
+    await t.test('P2-2: Committed and hand cards share one commit grid; a committed card is its own uncommit, never duplicated', async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
           investigator: 'inv-1',
@@ -866,13 +867,18 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
 
       const { teleportHtml } = await mountAndRender(game, PLAYER_1)
-      assert.ok(teleportHtml.includes('st-uncommit-btn'), 'Committed card should render explicit uncommit button')
-      assert.ok(teleportHtml.includes('st-commit-hand-box'), 'Uncommitted hand card should remain in commit tray')
+      // Each slot's class list, whatever order the renderer writes it in.
+      const slots = [...teleportHtml.matchAll(/class="([^"]*)"/g)]
+        .map((m) => m[1].split(' '))
+        .filter((classes) => classes.includes('st-commit-slot'))
+      assert.equal(slots.length, 2, `one committed slot and one hand slot, no duplicate: ${JSON.stringify(slots)}`)
       assert.equal(
-        teleportHtml.includes('st-commit-card-btn__name">배짱'),
-        false,
-        'Already-committed card must not duplicate inside the hand commit list',
+        slots.filter((c) => c.includes('st-commit-slot--removable') && c.includes('card-row-card')).length,
+        1,
+        'The committed card is checked and is itself the uncommit button',
       )
+      assert.equal(slots.filter((c) => c.length === 1).length, 1, 'The hand card stays in the same grid, unchecked')
+      assert.equal(teleportHtml.includes('st-commit-hand-box'), false, 'No separate hand box')
     })
 
     await t.test('SkillTest apply-results button (asked while the result is decided, ST.6)', async () => {
