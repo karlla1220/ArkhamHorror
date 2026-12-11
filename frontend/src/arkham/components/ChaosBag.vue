@@ -22,6 +22,8 @@ const props = defineProps<{
   skillTest: SkillTest | null
   chaosBag: ChaosBag
   playerId: string
+  // The revealed tokens and the draw are shown by the skill test's own row (SkillTestDuel).
+  revealedElsewhere?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -166,9 +168,11 @@ const choose = (idx: number) => emit('choose', idx)
 <template>
   <div class="chaos-bag">
     <div class="chaos-bag-contents">
-      <Token v-for="revealedToken in revealedChaosTokens" :key="revealedToken.id" :token="revealedToken" :playerId="playerId" :game="game" @choose="choose" />
+      <template v-if="!revealedElsewhere">
+        <Token v-for="revealedToken in revealedChaosTokens" :key="revealedToken.id" :token="revealedToken" :playerId="playerId" :game="game" @choose="choose" />
+      </template>
       <img
-        v-if="tokenAction !== -1"
+        v-if="tokenAction !== -1 && !revealedElsewhere"
         class="token token--can-draw"
         :src="imgsrc('chaos-tokens/ct-blank.png')"
         @click="choose(tokenAction)"

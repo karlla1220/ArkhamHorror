@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Card from '@/arkham/components/Card.vue'
 import ChaosBagView from '@/arkham/components/ChaosBag.vue'
+import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import CommittedSkills from '@/arkham/components/CommittedSkills.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
@@ -594,6 +595,19 @@ const focusedChaosTokens = computed(() => {
 const focusedInMedallion = computed(
   () => focusedChaosTokens.value.length > 0 && props.game.skillTestChaosTokens.length === 0,
 )
+// The tokens the duel row shows: the test's, or the one drawn and still in its window.
+const duelTokens = computed(() =>
+  props.game.skillTestChaosTokens.length > 0
+    ? props.game.skillTestChaosTokens
+    : focusedInMedallion.value
+      ? focusedChaosTokens.value
+      : [],
+)
+const committedBoxEl = ref<HTMLElement | null>(null)
+// The duel's playback: "continue" waits for it, and the stamp shows when it has played.
+const duelPlaying = ref(false)
+const duelVerdict = ref<'success' | 'failure' | null>(null)
+const skillNamesLabel = computed(() => skills.value.map(skillNameLabel).join(' / '))
 
 const revealedFaceSet = computed(() => {
   const tokens =
@@ -872,81 +886,81 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <span :class="{ active: skillTest.step === 'SkillTestEndsStep' }">ST.8</span>
       </div>
 
-      <!-- Core Comparison: YOUR SKILL vs CHAOS BAG vs DIFFICULTY -->
-      <div class="st-comparison" :class="{ 'st-comparison--focused': focusedInMedallion }">
-        <div class="st-stat-block st-stat-block--skill">
-          <span class="st-stat-label">
-            {{
-              skillTestResults
-                ? t('hud.skillTest.finalSkill')
-                : isSupportingOther
-                  ? t('hud.skillTest.theirSkill')
-                  : t('hud.skillTest.yourSkill')
-            }}
+      <!-- Skill · chaos tokens · difficulty, and the playback of a reveal (SkillTestDuel). -->
+      <SkillTestDuel
+        :game="game"
+        :skillTest="skillTest"
+        :chaosBag="chaosBag"
+        :playerId="playerId"
+        :tokens="duelTokens"
+        :committedRoot="committedBoxEl"
+        :drawIndex="startSkillTestAction"
+        @choose="choose"
+        @playing="duelPlaying = $event"
+        @verdict="duelVerdict = $event"
+      >
+        <template #skill-label>
+          <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
+          <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
+            <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
           </span>
-          <div class="st-stat-value-row">
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="adjustDebugSkillValue($event, -1)"
-            >−</button>
-            <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph`" />
-            <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
-              <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
-            </span>
-            <span class="st-stat-times">×</span>
-            <span class="st-stat-number st-stat-number--skill">{{ skillValue }}</span>
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="adjustDebugSkillValue($event, 1)"
-            >+</button>
-          </div>
-        </div>
+          <span>{{ skillNamesLabel || (isSupportingOther ? t('hud.skillTest.theirSkill') : t('hud.skillTest.yourSkill')) }}</span>
+        </template>
+        <template v-if="debug.active" #skill-before>
+          <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, -1)">−</button>
+        </template>
+        <template v-if="debug.active" #skill-after>
+          <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, 1)">+</button>
+        </template>
+        <template #diff-label>{{ t('hud.skillTest.difficulty') }}</template>
+        <template v-if="debug.active" #diff-before>
+          <button
+            type="button"
+            class="debug-stepper-button"
+            @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
+          >−</button>
+        </template>
+        <template v-if="debug.active" #diff-after>
+          <button
+            type="button"
+            class="debug-stepper-button"
+            @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
+          >+</button>
+        </template>
+      </SkillTestDuel>
 
-        <div class="st-chaos-center">
-          <ChaosBagView
-            :game="game"
-            :chaosBag="chaosBag"
-            :skillTest="skillTest"
-            :playerId="playerId"
-            @choose="choose"
-          />
-        </div>
+      <!-- Result stamp (SUCCESS / FAILURE), once the playback has shown it -->
+      <div
+        v-if="skillTestResults && duelVerdict"
+        class="st-result-stamp"
+        :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
+      >
+        <span class="st-result-stamp__word">
+          {{
+            skillTestResults.skillTestResultsSuccess
+              ? t('hud.skillTest.success')
+              : t('hud.skillTest.failure')
+          }}
+        </span>
+        <span class="st-result-stamp__margin">
+          {{
+            skillTestResults.skillTestResultsSuccess
+              ? t('hud.skillTest.succeededBy', { margin: resultMargin })
+              : t('hud.skillTest.failedBy', { margin: resultMargin })
+          }}
+        </span>
+      </div>
 
-        <div v-if="focusedInMedallion" class="st-medallion-tokens">
-          <Token
-            v-for="focusedToken in focusedChaosTokens"
-            :key="focusedToken.id"
-            :token="focusedToken"
-            :playerId="playerId"
-            :game="game"
-            @choose="choose"
-          />
-        </div>
-
-        <div class="st-stat-block st-stat-block--diff">
-          <span class="st-stat-label st-stat-label--diff">{{ t('hud.skillTest.difficulty') }}</span>
-          <div class="st-stat-value-row">
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: -1 })"
-            >−</button>
-            <span v-for="(sk, idx) in skills" :key="idx" :class="`${sk}-icon st-skill-glyph st-skill-glyph--diff`" />
-            <span v-if="skills.length > 0" class="st-stat-times">×</span>
-            <span class="st-stat-number st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</span>
-            <button
-              v-if="debug.active"
-              type="button"
-              class="debug-stepper-button"
-              @click="createModifier({ tag: 'SkillTestTarget', contents: skillTest.id }, { tag: 'Difficulty', contents: 1 })"
-            >+</button>
-          </div>
-        </div>
+      <!-- The bag: its contents, odds, and a RevealAndChoose tree; the tokens drawn are the row's above. -->
+      <div class="st-chaos-center">
+        <ChaosBagView
+          :game="game"
+          :chaosBag="chaosBag"
+          :skillTest="skillTest"
+          :playerId="playerId"
+          revealedElsewhere
+          @choose="choose"
+        />
       </div>
 
       <!-- Canceled chaos tokens history (e.g. Wendy Adams cancel & redraw) -->
@@ -1094,30 +1108,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- Result stamp (SUCCESS / FAILURE) -->
-      <div
-        v-if="skillTestResults"
-        class="st-result-stamp"
-        :class="skillTestResults.skillTestResultsSuccess ? 'st-result-stamp--success' : 'st-result-stamp--failure'"
-      >
-        <span class="st-result-stamp__word">
-          {{
-            skillTestResults.skillTestResultsSuccess
-              ? t('hud.skillTest.success')
-              : t('hud.skillTest.failure')
-          }}
-        </span>
-        <span class="st-result-stamp__margin">
-          {{
-            skillTestResults.skillTestResultsSuccess
-              ? t('hud.skillTest.succeededBy', { margin: resultMargin })
-              : t('hud.skillTest.failedBy', { margin: resultMargin })
-          }}
-        </span>
-      </div>
-
       <!-- Committed Cards -->
-      <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" class="st-committed-box">
+      <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" ref="committedBoxEl" class="st-committed-box">
         <div class="st-section-caption">
           {{
             skillTest.step === 'CommitCardsFromHandToSkillTestStep'
@@ -1268,8 +1260,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           >
             {{ t('hud.skillTest.drawToken') }}
           </button>
+          <!-- The playback explains the result, so "continue" waits for it (AGENTS.md). -->
           <button
-            v-else-if="applyResultsAction !== -1"
+            v-else-if="applyResultsAction !== -1 && !duelPlaying"
             type="button"
             class="fs-primary st-primary-btn"
             @click="choose(applyResultsAction)"
