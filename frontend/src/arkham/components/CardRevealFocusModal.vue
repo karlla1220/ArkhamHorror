@@ -13,6 +13,7 @@ import { asCardCode, cardId, toCardContents, type Card } from '@/arkham/types/Ca
 import type { Game } from '@/arkham/types/Game'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 
 const props = defineProps<{
   game: Game
@@ -98,14 +99,9 @@ const liveStatsLine = computed<string | null>(() => {
     if (enemy.modifiedFight !== null && enemy.modifiedFight !== undefined) {
       parts.push(t('hud.picker.enemyFight', { value: enemy.modifiedFight }))
     }
-    if (enemy.modifiedHealth !== null && enemy.modifiedHealth !== undefined) {
-      const dmg = (enemy.tokens?.[TokenType.Damage] ?? 0) + (enemy.assignedDamage ?? 0)
-      parts.push(
-        t('hud.picker.enemyHealth', {
-          current: Math.max(0, enemy.modifiedHealth - dmg),
-          max: enemy.modifiedHealth,
-        }),
-      )
+    const health = enemyHealthReading(enemy)
+    if (health.max !== null) {
+      parts.push(t('hud.picker.enemyHealth', { current: health.left, max: health.max }))
     }
     if (enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined) {
       parts.push(t('hud.picker.enemyEvade', { value: enemy.modifiedEvade }))

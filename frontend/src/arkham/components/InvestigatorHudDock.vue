@@ -47,6 +47,7 @@ import { useMenu } from '@/composable/menu'
 import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 
 const props = defineProps<{
   game: Game
@@ -821,8 +822,7 @@ function facedownThreatImage(cId: string): string {
 }
 
 function enemyTile(enemy: Enemy): HudTile {
-  const hp = enemy.modifiedHealth
-  const dmg = (enemy.tokens?.[TokenType.Damage] ?? 0) + (enemy.assignedDamage ?? 0)
+  const health = enemyHealthReading(enemy)
   const { Damage: _damage, ...tokens } = enemy.tokens ?? {}
   const exhausted = enemy.exhausted ? ` · ${t('hud.investigatorHud.exhaustedShort')}` : ''
   // No cardId: CharacterThreatCluster on the map is this enemy's card-flight target.
@@ -833,7 +833,7 @@ function enemyTile(enemy: Enemy): HudTile {
       .flatMap(([icon, key, value]) => (value === null || value === undefined ? [] : [{ icon, label: t(key), value }])),
     tokens,
     tokenTarget: enemyTarget(enemy.id),
-    meters: hp !== null && hp !== undefined ? [{ kind: 'health', value: `${Math.max(0, hp - dmg)}/${hp}` }] : [],
+    meters: health.max !== null ? [{ kind: 'health', value: `${health.left}/${health.max}` }] : [],
     attack:
       (enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0
         ? `${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`

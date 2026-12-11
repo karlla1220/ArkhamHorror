@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
+import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
+import { enemyHealthReading } from '@/arkham/enemyHealth'
 import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
@@ -56,18 +58,10 @@ function canEngage(enemy: Enemy): boolean {
   return enemyActions(enemy).some((c) => c.actionCategory === 'engage')
 }
 
-// Damage is shown as remaining health, as Enemy.vue does.
+// Damage is the health bar (EnemyHealthBar), as on the map; the other tokens ride the left edge.
 function enemyTokens(enemy: Enemy) {
   const { Damage: _damage, ...rest } = enemy.tokens ?? {}
   return rest
-}
-
-function remainingHealth(enemy: Enemy): string | null {
-  const dmg = (enemy.tokens?.Damage ?? 0) + (enemy.assignedDamage ?? 0)
-  if (enemy.modifiedHealth !== null) {
-    return `${Math.max(0, enemy.modifiedHealth - dmg)}`
-  }
-  return dmg > 0 ? `-${dmg}` : null
 }
 
 function enemyTooltip(enemy: Enemy): string {
@@ -139,14 +133,15 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         data-fallback-chain=""
         @error="markSceneEnemyMissing(cardArt(enemy.cardCode))"
       />
-      <img
-        v-else
-        :src="cardImage(enemy.cardCode)"
-        alt=""
-        class="engaged-enemy-thumb__img card-token-art"
-        :style="{ '--art-crop': artCrop('enemy') }"
-        draggable="false"
-      />
+      <span v-else class="engaged-enemy-thumb__crop">
+        <img
+          :src="cardImage(enemy.cardCode)"
+          alt=""
+          class="engaged-enemy-thumb__img card-token-art"
+          :style="{ '--art-crop': artCrop('enemy') }"
+          draggable="false"
+        />
+      </span>
       <SceneEnemyDiscs
         v-if="sceneSrc(enemy)"
         class="engaged-enemy-thumb__discs"
@@ -154,32 +149,34 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         :horror="enemy.sanityDamage"
         :threat="hub.attackingEnemyIds.includes(enemy.id)"
       />
-      <span v-if="remainingHealth(enemy) !== null" class="engaged-enemy-thumb__hp">
-        {{ remainingHealth(enemy) }}
-      </span>
+      <EnemyHealthBar
+        class="engaged-enemy-thumb__hp"
+        :reading="enemyHealthReading(enemy)"
+        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
+      />
       <div class="engaged-enemy-thumb__tokens">
         <TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" />
       </div>
-      <span v-if="canEngage(enemy)" class="engaged-enemy-thumb__engage-pip">
-        {{ t('Engage') }}
-      </span>
       <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
     </button>
   </div>
 </template>
 
 <style scoped>
+/* One red plate holds the engagement; each enemy in it wears only the state rings (usable, hovered,
+ * threat), as on the map. Enemies stack downward, so the location's investigator column grows by one
+ * token's width, not by one per enemy (Location.vue sizes that column to this). */
 .character-threat-cluster {
+  --bar-room: calc(var(--scene-enemy-width) * 0.3);
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
   gap: 3px;
   margin-left: 2px;
   padding: 2px;
   border-radius: 5px;
-  background: rgba(110, 20, 24, 0.45);
-  border: 1px solid rgba(226, 86, 86, 0.55);
+  background: color-mix(in oklch, var(--threat) 45%, transparent);
+  border: 1px solid color-mix(in oklch, var(--threat) 70%, white 10%);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
@@ -189,18 +186,25 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   height: 62px;
   padding: 0;
   border-radius: 5px;
-  border: 2px solid #d44646;
-  background: #140c0c;
-  overflow: hidden;
+  border: 2px solid transparent;
+  background: transparent;
   cursor: default;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+/* The fallback picture is a zoomed crop of the card: clipped in its own box, so the health bar and
+   the tokens can sit past the token's edges. */
+.engaged-enemy-thumb__crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--threat) 15%, black);
 }
 
 .engaged-enemy-thumb--scene {
   width: var(--scene-enemy-width);
   height: auto;
-  /* the whole card shows (nothing to crop), and its discs hang off its corners */
-  overflow: visible;
 }
 
 .engaged-enemy-thumb__scene {
@@ -216,12 +220,17 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   --disc-bottom: calc(var(--disc) * -0.46);
 }
 
-/* room below and beside each scene token for the discs hanging off it (46% of a 30%-wide disc below,
-   9% of the card past each side) */
+/* Room above each token for its health bar, below the scene ones for the discs hanging off them
+   (46% of a 30%-wide disc), and beside them for the discs (9%) and the token rail. */
+.character-threat-cluster {
+  row-gap: var(--bar-room);
+  padding-top: var(--bar-room);
+}
+
 .character-threat-cluster:has(.engaged-enemy-thumb--scene) {
-  row-gap: calc(var(--scene-enemy-width) * 0.14);
+  row-gap: calc(var(--scene-enemy-width) * 0.14 + var(--bar-room));
   padding-bottom: calc(var(--scene-enemy-width) * 0.14);
-  padding-inline: calc(var(--scene-enemy-width) * 0.1);
+  padding-inline: calc(var(--scene-enemy-width) * 0.16);
 }
 
 .engaged-enemy-thumb--exhausted {
@@ -234,6 +243,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   filter: grayscale(0.85);
 }
 
+/* Something to do with it (fight, evade, engage…): the usable ring, as on the map. */
 .engaged-enemy-thumb--actionable {
   cursor: pointer;
   border-color: var(--usable);
@@ -259,55 +269,25 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   z-index: 6;
 }
 
-.engaged-enemy-thumb--engageable {
-  border-color: #ff9c42;
-  box-shadow: 0 0 10px rgba(255, 156, 66, 0.88);
-}
-
-.engaged-enemy-thumb__hp {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 3px;
-  border-bottom-left-radius: 5px;
-  background: rgba(154, 24, 24, 0.95);
-  color: #fff6f2;
-  font-size: 0.7rem;
-  font-weight: 800;
-  line-height: 17px;
-  text-align: center;
-}
-
-/* TokenPool is sized for full cards; shrink it into the thumb's top-left corner. */
+/* Doom, clues and the like hang on the left edge, mid-height, at the discs' size, as on the map. */
 .engaged-enemy-thumb__tokens {
-  --pool-token-width: 13px;
   position: absolute;
-  top: 1px;
-  left: 1px;
+  top: 28%;
+  left: calc(var(--scene-enemy-token) * -0.55);
+  z-index: 7;
   display: flex;
-  flex-wrap: wrap;
-  gap: 1px;
-  max-width: 30px;
-  font-size: 0.55rem;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.engaged-enemy-thumb__tokens :deep(.poolItem) {
+  width: var(--scene-enemy-token);
+  font-size: calc(var(--scene-enemy-token) * 0.62);
 }
 
 .engaged-enemy-thumb__tokens :deep(.token-pool--clumped) {
-  --token-size: 13px !important;
-}
-
-.engaged-enemy-thumb__engage-pip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(196, 98, 18, 0.95);
-  color: #fff8e2;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.25;
-  text-align: center;
-  letter-spacing: -0.01em;
+  --token-size: var(--scene-enemy-token) !important;
+  pointer-events: auto;
 }
 </style>
