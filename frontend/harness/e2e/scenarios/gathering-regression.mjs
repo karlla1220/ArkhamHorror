@@ -174,7 +174,7 @@ export const steps = [
     },
   },
   {
-    name: "Roland draws Ghoul Minion: his reveal waits for 계속, the others see a copy that closes itself; his reload drops the reveal but the log tail names the card",
+    name: "Roland draws Ghoul Minion: every window shows the reveal and closes it with 계속; his reload drops the reveal but the log tail names the card",
     shot: 'reveal-roland',
     run: (c) => encounterDraw(c, 'roland', '구울 하수인', { reload: true }),
   },

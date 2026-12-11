@@ -20,7 +20,7 @@ import { provideLogPlayback } from '@/arkham/composables/useLogPlayback'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
 import { provideSharedFocus, type FocusMessage } from '@/arkham/composables/useSharedFocus'
-import { withDefault } from '@/arkham/parser'
+import { createLockQueue, provideLockQueue } from '@/arkham/lockQueue'
 import { MenuItem } from '@headlessui/vue'
 import {
   AdjustmentsHorizontalIcon,
@@ -145,8 +145,6 @@ import Prompt from '@/components/Prompt.vue'
 interface GameCard {
   title: string
   card: Card
-  // The drawer's seat, when the engine names it (a revelation).
-  player: string | null
 }
 
 interface GameDrewCards {
@@ -498,7 +496,6 @@ const gameLog = shallowRef<readonly LogEntry[]>(Object.freeze([]))
 const playerId = ref<string | null>(null)
 const loadError = ref<'notSeated' | 'failed' | null>(null)
 const ready = ref(false)
-const resultQueue = ref<any>([])
 const showLog = ref(false)
 const showExportLog = ref(false)
 /* Spectators on this game right now, as the server last said. Zero until the
@@ -841,35 +838,6 @@ const FIXED_CARD_TITLES: Record<string, string> = {
 // The engine still spells one enemy draw out in English (Game/Runner.hs):
 // "Roland Banks drew Enemy". Read the name back out and say it in the locale.
 const DREW_ENEMY = /^(.+) drew Enemy$/
-
-// Who drew the revealed card: the seat a revelation names, or the investigator an
-// enemy draw names in its title ("Roland Banks drew Enemy").
-const revealDrawer = computed(() => {
-  const shown = gameCard.value
-  if (!shown || !game.value) return null
-  const investigators = Object.values(game.value.investigators)
-  if (shown.player) return investigators.find((i) => i.playerId === shown.player) ?? null
-  const drew = DREW_ENEMY.exec(shown.title)
-  return drew ? investigators.find((i) => i.name.title === drew[1]) ?? null : null
-})
-const revealDrawerId = computed(() => revealDrawer.value?.id ?? null)
-
-/* Another seat's draw is shown here too, but only the drawer presses 계속: this
- * copy closes itself after PEER_REVEAL_MS. This seat's question waits behind it. */
-// The player can't dismiss it, so it stays just long enough to read (the announcer's pace).
-const PEER_REVEAL_MS = 1500
-const peerReveal = computed(
-  () => !solo.value && revealDrawer.value !== null && revealDrawer.value.playerId !== playerId.value,
-)
-let peerRevealTimer: number | undefined
-watch([gameCard, peerReveal], () => {
-  window.clearTimeout(peerRevealTimer)
-  const shown = gameCard.value
-  if (!shown || !peerReveal.value) return
-  peerRevealTimer = window.setTimeout(() => {
-    if (gameCard.value === shown) continueUI()
-  }, PEER_REVEAL_MS)
-})
 
 const format = (str: string) => {
   const fixed = FIXED_CARD_TITLES[str]
@@ -1420,7 +1388,6 @@ const gameCardDecoder = JsonDecoder.object<GameCard>(
   {
     title: JsonDecoder.string(),
     card: cardDecoder,
-    player: withDefault<string | null>(null, JsonDecoder.nullable(JsonDecoder.string())),
   },
   'GameCard',
 )
@@ -1474,18 +1441,9 @@ const onMessage = (_ws: WebSocket, event: MessageEvent) => {
   oldQuestion.value = null
 }
 
-let qHead = 0
-const qPush = (x: any) => {
-  resultQueue.value.push(x)
-}
-const qPop = () => {
-  if (qHead >= resultQueue.value.length) {
-    resultQueue.value = []
-    qHead = 0
-    return undefined
-  }
-  return resultQueue.value[qHead++]
-}
+// What waits for uiLock, the log's playback included: see lockQueue.ts.
+const lockQueue = createLockQueue<any>()
+const qPush = (x: any) => lockQueue.push(x)
 let decoding = false
 /* Socket updates applied so far. A REST snapshot that comes back after one of these
  * landed is older than the board already shows -- applying it would roll the seat back
@@ -1572,9 +1530,9 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
       if (seq < boardUpdate) return
       boardUpdate = seq
       /* The log first: new rows that play back (ActionAnnouncer) take uiLock as they
-       * arrive, so the question this update brings waits for them like it waits for
-       * a reveal. */
-      updateGameLog(updatedGame.log, updatedGame.scenarioSteps)
+       * arrive, or wait their turn in front of this update, so the question it brings
+       * waits for them like it waits for a reveal. */
+      lockQueue.applying(seq, () => updateGameLog(updatedGame.log, updatedGame.scenarioSteps))
       const locked = uiLock.value
       // The lock was taken after this arrived: queue it, so the unlock restores the question.
       if (locked && !queued) qPush({ tag: 'GameUpdate', contents: payload, seq })
@@ -2010,8 +1968,8 @@ const handleResult = (result: ServerResult) => {
       return
     }
 
-    // A revelation names its drawer (GameCardOnly) but goes to every seat: the
-    // table sees the card, and each seat's own question waits behind it.
+    // Every seat shows every reveal and closes its own with 계속; its question waits
+    // behind it. Who drew it does not matter here (GameCardOnly names a seat).
     case 'GameCard':
     case 'GameCardOnly':
       if (props.spectate) return
@@ -2114,18 +2072,14 @@ const handleResult = (result: ServerResult) => {
   }
 }
 
-watch(uiLock, async () => {
+function drainLock() {
   if (uiLock.value) return
   // Drain queued revelation/effect results first. Phase notifications start only
   // after the last blocking result has finished, so they cannot race the overlay.
-  for (;;) {
-    const r = qPop()
-    if (!r) break
-    handleResult(r)
-    if (uiLock.value) break
-  }
+  lockQueue.drain(() => uiLock.value, handleResult)
   if (!uiLock.value) void drainPhaseNotificationQueue()
-})
+}
+watch(uiLock, drainLock)
 
 const confirmingUndoScenario = ref(false)
 
@@ -2442,9 +2396,8 @@ const handleKeyPress = (event: KeyboardEvent) => {
       return
     }
 
-    // Another seat's reveal closes on its own; only the drawer dismisses theirs.
     if (gameCard.value || tarotCards.value.length > 0) {
-      if (!peerReveal.value) continueUI()
+      continueUI()
       return
     }
 
@@ -2592,12 +2545,13 @@ async function requestUnarchive() {
 
 /* An undo takes back the reveals and the queued results of the steps it undid. */
 function dropUndoneTimeline() {
-  resultQueue.value = []
-  qHead = 0
+  lockQueue.dropResults()
   gameCard.value = null
   tarotCards.value = []
   clearDrawSpotlight()
   uiLock.value = false
+  // The playback's turns that survived wait for a free lock; it may have been free already.
+  drainLock()
 }
 
 /*
@@ -3023,6 +2977,7 @@ provide('processing', processing)
 provide('chooseOrdered', chooseOrdered)
 provide('storyAnswerPending', storyAnswerPending)
 provide('uiLock', uiLock)
+provideLockQueue(lockQueue)
 provide('backendQuestion', backendQuestion)
 provide('gameLog', gameLog)
 const logPlayback = provideLogPlayback()
@@ -3733,8 +3688,6 @@ onUnmounted(() => {
           :title="format(gameCard.title)"
           :card="gameCard.card"
           :cardStyle="revelationCardStyle"
-          :drawerId="revealDrawerId"
-          :peer="peerReveal"
           @continue="continueUI"
         />
         <div

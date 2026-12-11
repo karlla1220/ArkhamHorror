@@ -40,26 +40,18 @@ export async function soak(c, seat, picks) {
   }
 }
 
-// A revealed encounter card: every window shows it. The drawer's copy waits
-// for 계속; the others' copy closes by itself. `since` is when the draw began.
-// With `reload`, the drawer's window is reloaded on the reveal instead of
+// A revealed encounter card: every window shows it, and each closes its own with
+// 계속. With `reload`, the drawer's window is reloaded on the reveal instead of
 // pressing 계속 (see below).
-export async function revealSeen(c, drawer, title, since, { reload = false } = {}) {
-  await c.until(`${drawer}'s reveal of ${title} with 계속`, async () => {
-    const s = await c.read(drawer)
-    return (surface(s, 'cardReveal')?.label.includes(title) && s.revealContinue === 1) || JSON.stringify(s.surfaces)
-  }, 30000)
-  for (const peer of c.names.filter((n) => n !== drawer)) {
-    await c.until(`${peer}'s copy of ${title}, without 계속, closing by itself`, async () => {
-      const seen = (await c.trace(peer, since)).filter((e) => surface(e.s, 'cardReveal')?.label.includes(title))
-      if (seen.length === 0) return 'not shown yet'
-      if (seen.some((e) => e.s.revealContinue > 0)) return 'the copy has 계속'
-      return !surface(await c.read(peer), 'cardReveal') || 'still open'
+export async function revealSeen(c, drawer, title, { reload = false } = {}) {
+  for (const n of c.names) {
+    await c.until(`${n}'s reveal of ${title} with 계속`, async () => {
+      const s = await c.read(n)
+      return (surface(s, 'cardReveal')?.label.includes(title) && s.revealContinue === 1) || JSON.stringify(s.surfaces)
     }, 30000)
   }
-  // The drawer's copy is still waiting: only the drawer closes it.
-  if (!surface(await c.read(drawer), 'cardReveal')) throw new Error(`${drawer}'s reveal closed without 계속`)
-  if (!reload) return c.page(drawer).click('.crf-backdrop .crf-continue-btn')
+  for (const n of c.names.filter((n) => !(reload && n === drawer))) await c.page(n).click('.crf-backdrop .crf-continue-btn')
+  if (!reload) return
   // The reveal is the presentation of a GameCard event, not a question the
   // engine keeps (it already waits on the next seat), so a reload drops it like
   // playback; what it told must still be in the log tail.
@@ -71,9 +63,8 @@ export async function revealSeen(c, drawer, title, since, { reload = false } = {
 
 // An encounter draw from the mythos prompt: the drawer clicks it, then the reveal.
 export async function encounterDraw(c, drawer, title, opts) {
-  const t0 = Date.now()
   await c.answer(drawer, '.target-prompt-bar .wide-tile')
-  return revealSeen(c, drawer, title, t0, opts)
+  return revealSeen(c, drawer, title, opts)
 }
 
 // The cards committed to the current skill test, as one window shows them

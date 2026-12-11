@@ -111,6 +111,8 @@ export async function openTable({ base, gameId, seats, headed = false, onError }
     await ctx.addCookies([{ name: 'arkham-token', value: s.token, url: base }])
     await ctx.addInitScript(() => localStorage.setItem('language', 'ko'))
     const page = await ctx.newPage()
+    // CPU_THROTTLE=<n>: each window's main thread n times slower, as on a busy machine.
+    if (process.env.CPU_THROTTLE) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) })
     page.on('console', (m) => m.type() === 'error' && onError?.(s.name, `console.error: ${m.text()}`))
     page.on('pageerror', (e) => onError?.(s.name, `pageerror: ${e.message}`))
     // The recorder: every 200 ms (the reviewers' logger pace) note the screen
