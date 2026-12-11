@@ -378,7 +378,9 @@
       "triggersHauntedAbility": "Haunted",
       "damage": "Damage & horror",
       "drawsCard": "Draw",
-      "drawsTreachery": "Draws treachery"
+      "drawsTreachery": "Draws treachery",
+      "defeated": "Defeated",
+      "defeatedBy": "Defeated"
     },
     "drewCards": "Drew {count} card | Drew {count} cards",
     "waiting": "{count} more"
