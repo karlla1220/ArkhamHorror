@@ -891,11 +891,12 @@ function proxyClippedLocationClick(event: MouseEvent) {
   }))
 }
 
-/* The map can always be dragged a third of the view past its edges, even when it fits: a list or
- * pill over the board may cover a place, and the player moves the map out from under it. A third,
- * not more, so the map stays in sight and the scroll area stays small. The room is padding on the
- * scroller (scrollbars hidden), so panning, wheel scrolling and every scroll-based helper keep
- * working as before.
+/* The map can always be dragged, even when it fits, until it covers only a third of the view, on
+ * either axis: a list or pill over the board may cover a place, and the player moves the map out
+ * from under it. The room is a margin around the map stage of two thirds of the view per axis, so the
+ * travel is the same in both directions whatever the map's shape (a room tied to the map would
+ * let a short map in a wide view barely move up or down). Scrollbars hidden; panning, wheel
+ * scrolling and every scroll-based helper keep working as before.
  * When the map or the view changes size, the map's centre keeps its offset from the view's centre
  * (0 at first = centred), as the flex centring used to keep it centred. The offset is read from
  * the sizes cached at the last placement and the scroll position now, so a scroll itself costs
@@ -908,7 +909,7 @@ function keepMapPlace() {
   const offset = mapPlaced
     ? { x: mapPlaced.sw / 2 - s.scrollLeft - mapPlaced.cw / 2, y: mapPlaced.sh / 2 - s.scrollTop - mapPlaced.ch / 2 }
     : { x: 0, y: 0 }
-  const slack = { x: Math.round(s.clientWidth / 3), y: Math.round(s.clientHeight / 3) }
+  const slack = { x: Math.round((s.clientWidth * 2) / 3), y: Math.round((s.clientHeight * 2) / 3) }
   if (slack.x !== mapSlack.x || slack.y !== mapSlack.y) {
     mapSlack = slack
     s.style.setProperty('--map-slack-x', `${slack.x}px`)
@@ -3788,7 +3789,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   /* keepMapPlace places the map; the browser's scroll anchoring must not move it too. */
   overflow-anchor: none;
   scroll-padding: 30%;
-  padding: max(24px, var(--map-slack-y, 0px)) max(24px, var(--map-slack-x, 0px));
+  padding: 24px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -3846,6 +3847,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 }
 
 .location-cards-stage {
+  /* Room to drag the map past its edges (keepMapPlace sets it). A margin, not the scroller's
+     padding: a box is never narrower than its padding, so room past half the view would grow the
+     scroller off the screen; a margin only adds scroll area. */
+  margin: var(--map-slack-y, 0px) var(--map-slack-x, 0px);
   /* Leave room at the map edges for cards rotated beyond their layout boxes. */
   padding-inline: calc(var(--card-width) / 2);
   /* An engagement cluster of scene cards hangs out of a location's left column (it is right-aligned
