@@ -125,6 +125,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     reactionStackOf,
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
+    targetsOnMap,
     parseScenarioReferenceLines,
     questionConcernsSkillTest,
     resolvePromptHeader,
@@ -819,6 +820,26 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     })
     assert.equal(isGenericChoiceModalQuestion(invTargetGame, PLAYER_1), false)
     assert.equal(isTargetPromptHandledByHud(invTargetGame, PLAYER_1), true)
+
+    assert.equal(targetsOnMap(invTargetGame, interpretGameChoices(invTargetGame, PLAYER_1)), false, 'investigators are drawn in the HUD')
+
+    // 4b. Targets all drawn on the map (locations, an enemy at one): picked on the map.
+    const onMapGame = (targets, extra = []) => makeBaseGame({
+      question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [
+        ...targets.map(([tag, id]) => ({ tag: 'TargetLabel', target: { tag, contents: id }, messages: [] })),
+        ...extra,
+      ] } },
+    })
+    const mapOf = (targets) => {
+      const g = onMapGame(targets)
+      const vm = interpretGameChoices(g, PLAYER_1)
+      return vm.surface === 'targetPrompt' && targetsOnMap(g, vm)
+    }
+    assert.equal(mapOf([['LocationTarget', 'loc-1'], ['LocationTarget', 'loc-2']]), true, 'locations')
+    assert.equal(mapOf([['LocationTarget', 'loc-1'], ['EnemyTarget', 'enemy-unengaged']]), true, 'an enemy at a location')
+    assert.equal(mapOf([['LocationTarget', 'loc-1'], ['EnemyTarget', 'enemy-on-teammate']]), false, 'an engaged enemy is in the HUD')
+    const labelled = onMapGame([['LocationTarget', 'loc-1']], [{ tag: 'Label', label: '$some.option', messages: [] }])
+    assert.equal(targetsOnMap(labelled, interpretGameChoices(labelled, PLAYER_1)), false, 'a labelled option keeps the list in front')
 
     // 5. Mulligan (doneWithMulligan + in-hand TargetLabels) -> non-blocking TargetPromptBar (NOT blocking modal)
     const mulliganGame = makeBaseGame({

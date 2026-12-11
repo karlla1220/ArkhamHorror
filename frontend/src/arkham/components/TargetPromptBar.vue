@@ -2,6 +2,7 @@
 import { encounterBack } from '@/arkham/cardArt'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -17,6 +18,7 @@ import {
   isTargetPromptHandledByHud,
   isTriggeredActionPrompt,
   resolvePromptHeader,
+  targetsOnMap,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
@@ -115,6 +117,43 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 // interpreter gives it (ChoiceModal steps aside on the same predicate).
 const visible = computed(
   () => !uiLock.value && (focusMode.value !== null || isTargetPromptHandledByHud(props.game, props.playerId, hub.value)),
+)
+
+/* Targets all drawn on the map (targetsOnMap): the map is where they are picked, so the
+ * list stands aside in the board's top-right stack and the map's other cards dim (the
+ * board-focus look, through the same focused-target set). Elsewhere the list stays in front. */
+const onMap = computed(
+  () => focusMode.value === null && !isTriggeredActionMode.value && targetsOnMap(props.game, hub.value),
+)
+const onMapIds = computed(() =>
+  visible.value && onMap.value ? displayChoices.value.flatMap((c) => (c.targetRef ? [c.targetRef.id] : [])) : [],
+)
+// Only what this bar focused is cleared by it: a move or fight focus is the dock's.
+let focusedHere = false
+watch(
+  () => onMapIds.value.join(','),
+  () => {
+    if (onMapIds.value.length > 0) {
+      highlight.setFocusedTargets(null, onMapIds.value)
+      focusedHere = true
+    } else if (focusedHere) {
+      highlight.clearFocusedTargets()
+      focusedHere = false
+    }
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  if (focusedHere) highlight.clearFocusedTargets()
+})
+
+// Minimised to look at the board, as a focus stage is; a new question opens it again.
+const minimized = ref(false)
+watch(
+  () => JSON.stringify(props.game.question?.[props.playerId] ?? null),
+  () => {
+    minimized.value = false
+  },
 )
 
 // "Draw from the encounter deck": the deck has no card of its own to show, so it read
@@ -286,9 +325,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       <button type="button" class="target-prompt-bar__cancel" @click="cancelMoveMode">{{ t('cancel') }}</button>
     </div>
   </template>
+  <template v-else-if="visible">
+  <MinimizedPill
+    v-if="minimized"
+    :title="headerText"
+    :expand-label="t('hud.genericChoice.expand')"
+    :order="1000"
+    @expand="minimized = false"
+  />
+  <Teleport v-else defer to="#focus-pill-stack" :disabled="!onMap">
   <div
-    v-else-if="visible"
     class="target-prompt-bar"
+    :class="{ 'target-prompt-bar--stacked': onMap }"
     data-game-actionable="true"
     role="region"
     :aria-label="headerText"
@@ -307,6 +355,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         @click="cancelMoveMode"
       >
         {{ t('cancel') }}
+      </button>
+      <button
+        type="button"
+        class="target-prompt-bar__minimize"
+        :title="t('hud.genericChoice.minimize')"
+        :aria-label="t('hud.genericChoice.minimize')"
+        @click="minimized = true"
+      >
+        —
       </button>
     </div>
 
@@ -336,6 +393,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       </button>
     </div>
   </div>
+  </Teleport>
+  </template>
 </template>
 
 <style scoped>
@@ -396,6 +455,44 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   );
   box-shadow: var(--gothic-frame-shadow);
   backdrop-filter: blur(8px);
+}
+
+.target-prompt-bar--stacked {
+  position: static;
+  transform: none;
+  order: 1000;
+  width: 100%;
+  max-width: none;
+  max-height: min(60vh, 440px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 8px 10px;
+  pointer-events: auto;
+}
+
+.target-prompt-bar--stacked .target-prompt-bar__chips {
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+
+/* One line a target: the list only names what the map shows. */
+.target-prompt-bar--stacked :deep(.wide-tile) {
+  grid-template-columns: 64px 1fr;
+}
+
+.target-prompt-bar--stacked :deep(.wide-tile__art) {
+  min-height: 34px;
+}
+
+.target-prompt-bar__minimize {
+  margin-left: auto;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #e6dac2;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .target-prompt-bar__header {
