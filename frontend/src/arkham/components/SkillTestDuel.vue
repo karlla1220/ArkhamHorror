@@ -8,10 +8,12 @@
  *  - a slot reel for each token that appears, stopping left to right; a token
  *    revealed later in the same test (a bless's extra draw, a redraw) spins briefly;
  *  - when the results arrive: the number slides from skill-plus-committed down to
- *    the skill alone, each committed card fires a shot into it, then each token does,
- *    and the count moves by the backend's own sums (`IconValue`, `ChaosTokensValue`)
- *    from the first hit to the last -- there is no per-card or per-token value to
- *    split it by, so none is made up;
+ *    the skill alone -- or to the printed skill when the modifiers on the source row
+ *    account for the rest, and then each modifier fires its own stated value into it --
+ *    then each committed card fires a shot into it, then each token does, and the count
+ *    moves by the backend's own sums (`IconValue`, `ChaosTokensValue`) from the first hit
+ *    to the last -- there is no per-card or per-token value to split it by, so none is
+ *    made up;
  *  - the verdict.
  * A reload, or a seat that arrives late, sees the end state at once: nothing here
  * decides what the test is, only how fast its end state is shown (AGENTS.md). */
@@ -39,8 +41,12 @@ const props = defineProps<{
   playerId: string
   // The tokens in the test, or the drawn one still in its reveal window.
   tokens: ChaosToken[]
-  // Where the committed cards are drawn; each `.card-row-card` in it fires a shot.
+  // Where the sources are drawn: each `.st-source-mod` in it (a modifier, its value in
+  // `data-value`) fires a shot, then each committed `.card-row-card`.
   committedRoot: HTMLElement | null
+  // The skill before the modifiers, when they account for all of it (see the modal's
+  // printedSkill); null when they don't, and the modifiers fire no shots.
+  printedSkill: number | null
   // The question's "draw a token" choice, -1 when this seat has none.
   drawIndex: number
 }>()
@@ -337,7 +343,7 @@ async function volley(els: Element[], a: number, b: number, label: (i: number) =
  * number -- and give it back when they fire. */
 async function settle(to: number) {
   const from = shown.value ?? to
-  const cards = committedCards()
+  const cards = [...modSources(), ...committedCards()]
   if (from === to) {
     shownNote.value = noteSkill.value
     return
@@ -354,6 +360,7 @@ async function settle(to: number) {
 }
 
 const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.card-row-card') ?? [])]
+const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
 const liveDiscs = () => liveTokens.value.flatMap((tk) => discEls.get(tk.id) ?? [])
 
 async function verdictFx(success: boolean) {
@@ -385,8 +392,18 @@ async function play(r: SkillTestResults, g: number) {
     shownNote.value = noteFinal.value
     await volley(autoFail, shown.value ?? end, end, () => '×', () => true)
   } else {
-    await settle(skill)
+    const mods = props.printedSkill === null ? [] : modSources()
+    await settle(mods.length > 0 ? props.printedSkill! : skill)
     if (g !== gen) return
+    // Each modifier in turn, by its own value: they sum to `skill` (the modal checked).
+    let at = props.printedSkill ?? skill
+    for (const el of mods) {
+      const v = Number(el.dataset.value ?? 0)
+      await volley([el], at, at + v, () => signedValue(v), () => v < 0)
+      if (g !== gen) return
+      at += v
+    }
+    if (mods.length > 0) await wait(160)
     const cards = committedCards()
     if (cards.length > 0) {
       await volley(cards, skill, withIcons, () => '', () => false, () => {
@@ -437,7 +454,7 @@ watch(results, (r, prev) => {
 onBeforeUnmount(() => {
   gen++
   for (const e of [...fxEls]) drop(e)
-  for (const c of committedCards()) c.classList.remove('st-duel-armed', 'st-duel-lit')
+  for (const c of [...modSources(), ...committedCards()]) c.classList.remove('st-duel-armed', 'st-duel-lit')
   if (playing.value) emit('playing', false)
 })
 </script>
