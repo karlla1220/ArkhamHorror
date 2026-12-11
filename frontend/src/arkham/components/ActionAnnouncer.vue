@@ -170,6 +170,7 @@ async function pump() {
       if (queue.length + 1 >= FAST_AT) burst = true
       fast.value = burst
       current.value = next
+      playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
       await wait(fast.value ? FAST_MS : NORMAL_MS)
@@ -178,6 +179,7 @@ async function pump() {
     }
   } finally {
     current.value = null
+    playback.playing.value = null
     waiting.value = 0
     pumping = false
     burst = false
@@ -216,6 +218,8 @@ watch(
     }
     waiting.value = queue.length
     if (queue.length > 0) {
+      // The log panel marks what this playback brought; a new playback starts a new mark.
+      playback.fresh.value = new Set([...(pumping ? playback.fresh.value : []), ...queue.map((q) => q.seq)])
       hold()
       void pump()
     } else if (!pumping) release()
