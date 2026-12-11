@@ -15,10 +15,11 @@ const state = (p) => p.evaluate(() => {
 })
 export const steps = [
   {
-    name: 'zoomed and scrolled away, a row about Roland pans the map to him',
+    name: "zoomed and scrolled away, a row about Roland pans Daisy's map to him",
     run: async (c) => {
       await c.decides('roland')
-      const film = await c.window('roland', { video: !!process.env.FILM })
+      // Another seat's window: Roland's own leaves out the gain he clicked (LOG_ECHOES).
+      const film = await c.window('daisy', { video: !!process.env.FILM })
       const p = film.page
       await c.sleep(1500)
       await p.locator('.zoom-slider').fill('3.5')
@@ -47,7 +48,7 @@ export const steps = [
     name: 'a map held in a drag does not pan to the playing row',
     run: async (c) => {
       await c.decides('roland')
-      const w = await c.window('roland')
+      const w = await c.window('daisy')
       const p = w.page
       await c.sleep(1500)
       await p.locator('.zoom-slider').fill('3.5')
