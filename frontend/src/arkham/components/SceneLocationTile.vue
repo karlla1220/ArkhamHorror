@@ -1,15 +1,18 @@
 <script lang="ts" setup>
-/* A revealed location on the board as a wide scene tile, composed in HTML (nothing is baked):
- * the card image itself shows the art (cropped by CSS), with the title strip from the ACT frame and
- * the user's arch piece laid over it, the name as text, and the shroud and clue discs. Strip and arch
- * are local-only assets (public/img/arkham/ko/scene/location, gitignored); when either is missing the
- * parent keeps showing the card. Sizes are in tile widths (cqw); values from the tuning bench. */
+/* A location on the board as a wide scene tile, composed in HTML (nothing is baked): the card image
+ * itself shows the art (cropped by CSS) with the title strip from the ACT frame laid over it and the
+ * name as text; a revealed one adds its shroud and clue discs. There is no bottom band: the card's
+ * own location symbol stays visible. The strips are local-only assets (public/img/arkham/ko/scene/
+ * location, gitignored); when one is missing the parent keeps showing the card. Sizes are in tile
+ * widths (cqw); values from the tuning bench. */
 import { computed, ref } from 'vue'
 import { sceneDiscSvg } from '@/arkham/sceneDisc'
 
 const props = defineProps<{
-  /** The card image the board would show (already localized). */
+  /** The card image the board would show (already localized, the unrevealed side when unrevealed). */
   image: string
+  /** The unrevealed side: green strip, and no discs (that side prints no shroud or clues). */
+  unrevealed?: boolean
   name: string
   /** Shroud as the engine uses it; null draws no shroud disc. */
   shroud: number | null
@@ -39,15 +42,20 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
   <div v-if="!failed" class="scene-location">
     <div class="scene-location__face">
       <img class="scene-location__card" :src="image" alt="" draggable="false" />
-      <img class="scene-location__arch" :src="`${base}/arch.webp`" alt="" draggable="false" @error="onError" />
-      <img class="scene-location__strip" :src="`${base}/strip.webp`" alt="" draggable="false" @error="onError" />
+      <img
+        class="scene-location__strip"
+        :src="`${base}/${unrevealed ? 'strip-unrevealed' : 'strip'}.webp`"
+        alt=""
+        draggable="false"
+        @error="onError"
+      />
       <span class="scene-location__name">{{ name }}</span>
     </div>
-    <span v-if="shroud !== null" class="scene-location__disc scene-location__disc--shroud">
+    <span v-if="!unrevealed && shroud !== null" class="scene-location__disc scene-location__disc--shroud">
       <span class="scene-location__ink" v-html="shroudDisc" />
       <b>{{ shroud }}</b>
     </span>
-    <span class="scene-location__disc scene-location__disc--clues" v-bind="clueAttrs">
+    <span v-if="!unrevealed" class="scene-location__disc scene-location__disc--clues" v-bind="clueAttrs">
       <span class="scene-location__ink" v-html="clueDisc" />
       <b>{{ clues }}</b>
     </span>
@@ -86,17 +94,6 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
   pointer-events: none;
 }
 
-/* Clipped by the face's bottom edge: lowering it only hides more of it. */
-.scene-location__arch {
-  position: absolute;
-  left: 50%;
-  bottom: calc(88cqw * 206 / 1434 * -0.53);
-  width: 88cqw;
-  max-width: none;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
 /* Centred on the strip's parchment band (strip y 0..8.2% of its width). */
 .scene-location__name {
   position: absolute;
@@ -116,7 +113,8 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 .scene-location__disc {
   position: absolute;
   top: calc(100% - 19.5cqw * 0.54);
-  left: -6cqw;
+  /* -2.5%: the disc covers the one printed on the card image below it */
+  left: -2.5cqw;
   display: grid;
   place-items: center;
   width: 19.5cqw;
@@ -126,7 +124,7 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 
 .scene-location__disc--clues {
   left: auto;
-  right: -6cqw;
+  right: -2.5cqw;
 }
 
 .scene-location__ink,
