@@ -142,8 +142,11 @@ function onError() {
 /* Like the card's own fight/health/evade numbers: white with an ink outline. */
 .scene-enemy__disc b {
   grid-area: 1 / 1;
-  /* The HUD's number face: a heavy serif survives the outline (Arno ships regular only and thins out). */
-  font: 800 calc(var(--disc) * 0.53) / 1 'Times New Roman', 'Noto Serif KR', serif;
+  /* The stamp's opacity and mask make it a stacking context, painted after in-flow content: without
+     a position of its own the number would sit under the stamp. */
+  position: relative;
+  /* The app's Unquiet Spirits face (the user's pick for enemy discs). */
+  font: 400 calc(var(--disc) * 0.53) / 1 'Unquiet Spirits', 'Times New Roman', serif;
   color: #fbf3e2;
   -webkit-text-stroke: 1cqw var(--ink);
   paint-order: stroke fill;
