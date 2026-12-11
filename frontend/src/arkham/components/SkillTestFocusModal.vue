@@ -629,6 +629,8 @@ const revealedFaceSet = computed(() => {
     const faces = displayed.modifiedFaces?.length ? displayed.modifiedFaces : [token.face]
     for (const f of faces) set.add(f)
   }
+  // The token in its reveal window (Wendy's reaction) is drawn too: its effect shows while she decides.
+  if (focusedInMedallion.value) for (const tk of focusedChaosTokens.value) set.add(tk.face)
   return set
 })
 
