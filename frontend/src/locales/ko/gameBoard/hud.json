@@ -224,6 +224,7 @@
     "advanceReady": "진행 가능",
     "encounterDiscard": "조우 버림",
     "encounterDiscardPile": "조우 버림 더미",
+    "spectralDiscardPile": "혼령 조우 버림 더미",
     "victory": "승점",
     "showCards": "시나리오 카드",
     "hideCards": "카드 접기"
@@ -379,6 +380,8 @@
     "chaosBagOpen": "혼돈 주머니 · 시나리오 토큰 효과 보기",
     "discardEmpty": "버림",
     "encounterDiscardEmpty": "조우 버림",
+    "spectralDiscardEmpty": "혼령 버림",
+    "spectralPair": "혼령",
     "handCount": "손패 {count}/{max}"
   },
   "revealModal": {

@@ -8,7 +8,7 @@ import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
-import { actIsBack, agendaIsBack, buildScenarioSymbolTokenReference, stepLabel, type TriggerKind } from '@/arkham/interpreter'
+import { actIsBack, agendaIsBack, stepLabel, type TriggerKind } from '@/arkham/interpreter'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
   agendaThresholdReading,
@@ -41,9 +41,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [index: number]
   toggleShelf: []
-  openEncounterDiscard: []
-  openVictory: []
-  openChaosBag: []
 }>()
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
@@ -222,22 +219,6 @@ const actEntries = computed(() =>
   }),
 )
 
-// Encounter Deck & Victory Display
-const encounterDeckCount = computed(() => props.scenario.encounterDeck?.length ?? 0)
-const encounterDiscardCount = computed(() => props.scenario.discard?.length ?? 0)
-const victoryCount = computed(() => props.scenario.victoryDisplay?.length ?? 0)
-
-const encounterDeckChoiceIndex = computed(
-  () => actionHub.choicesForEntity('EncounterDeck')[0]?.index ?? -1,
-)
-
-// Always-accessible strategic symbol token reference (hover any symbol for full effect, click for Chaos Bag)
-const symbolTokenReference = computed(() =>
-  buildScenarioSymbolTokenReference(props.game, props.scenario, dbCards, t, te),
-)
-const activeSymbolTokens = computed(() =>
-  symbolTokenReference.value.filter((entry) => entry.count > 0 || entry.effectHtml),
-)
 </script>
 
 <template>
@@ -451,60 +432,9 @@ const activeSymbolTokens = computed(() =>
       </div>
     </div>
 
-    <!-- Right: Encounter Deck / Discard / Victory / Shelf Toggle -->
+    <!-- Right: the encounter piles, chaos symbols and victory display live in the hand's deck dock
+         (BottomDeckDock). Only the drawer toggle stays here until the drawer itself goes. -->
     <div class="stb-right">
-      <div
-        v-if="activeSymbolTokens.length > 0"
-        class="stb-symbol-strip"
-        :aria-label="t('gameBar.chaosBag')"
-      >
-        <button
-          v-for="sym in activeSymbolTokens"
-          :key="sym.face"
-          type="button"
-          class="stb-symbol-chip"
-          v-tooltip="sym.effectHtml ? { content: sym.effectHtml, html: true } : t('gameBar.chaosBag')"
-          @click="emit('openChaosBag')"
-        >
-          <img :src="sym.image" :alt="sym.face" class="stb-symbol-chip__img" draggable="false" />
-          <span v-if="sym.count > 0" class="stb-symbol-chip__count">×{{ sym.count }}</span>
-        </button>
-      </div>
-
-      <div
-        v-if="scenario.hasEncounterDeck"
-        :role="encounterDeckChoiceIndex !== -1 ? 'button' : undefined"
-        :tabindex="encounterDeckChoiceIndex !== -1 ? 0 : undefined"
-        class="stb-util-btn"
-        :class="{ 'stb-util-btn--actionable': encounterDeckChoiceIndex !== -1, 'stb-util-btn--passive': encounterDeckChoiceIndex === -1 }"
-        :title="t('gameUi.encounterDeck')"
-        @click="encounterDeckChoiceIndex !== -1 && emit('choose', encounterDeckChoiceIndex)"
-        @keydown.enter.prevent="encounterDeckChoiceIndex !== -1 && emit('choose', encounterDeckChoiceIndex)"
-      >
-        <span>{{ t('gameUi.encounterDeck') }}</span>
-        <strong>{{ encounterDeckCount }}</strong>
-      </div>
-
-      <button
-        type="button"
-        class="stb-util-btn"
-        :disabled="encounterDiscardCount === 0"
-        @click="emit('openEncounterDiscard')"
-      >
-        <span>{{ t('hud.scenarioBar.encounterDiscard') }}</span>
-        <strong>{{ encounterDiscardCount }}</strong>
-      </button>
-
-      <button
-        v-if="victoryCount > 0"
-        type="button"
-        class="stb-util-btn"
-        @click="emit('openVictory')"
-      >
-        <span>{{ t('hud.scenarioBar.victory') }}</span>
-        <strong>{{ victoryCount }}</strong>
-      </button>
-
       <button
         type="button"
         class="stb-util-btn stb-util-btn--toggle"
@@ -899,21 +829,9 @@ const activeSymbolTokens = computed(() =>
   cursor: pointer;
 }
 
-.stb-util-btn--passive {
-  cursor: default;
-  opacity: 0.9;
-}
-
 .stb-util-btn:disabled {
   opacity: 0.55;
   cursor: default;
-}
-
-.stb-util-btn--actionable {
-  border-color: #ffe28a;
-  background: rgba(74, 58, 24, 0.92);
-  color: #fff3c4;
-  box-shadow: 0 0 10px rgba(255, 226, 138, 0.45);
 }
 
 .stb-util-btn--toggle:hover:not(:disabled) {
@@ -925,43 +843,4 @@ const activeSymbolTokens = computed(() =>
   background: rgba(46, 42, 30, 0.9);
 }
 
-.stb-symbol-strip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: rgba(18, 23, 34, 0.88);
-  border: 1px solid rgba(196, 169, 118, 0.3);
-}
-
-.stb-symbol-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #f0e4c8;
-  font-size: 0.68rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.stb-symbol-chip:hover {
-  border-color: color-mix(in oklch, var(--usable) 65%, transparent);
-  background: rgba(68, 56, 30, 0.55);
-}
-
-.stb-symbol-chip__img {
-  width: 19px;
-  height: 19px;
-  display: block;
-}
-
-.stb-symbol-chip__count {
-  font-size: 0.65rem;
-  color: rgba(243, 234, 214, 0.85);
-}
 </style>
