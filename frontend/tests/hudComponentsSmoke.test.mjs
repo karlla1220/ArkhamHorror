@@ -1246,7 +1246,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
       const { html, teleportHtml } = await mountAndRender(mulliganGame, PLAYER_1)
       assert.ok(html.includes('target-prompt-bar'), 'Mulligan should render non-blocking TargetPromptBar')
-      assert.ok(html.includes('멀리건 — 다시 뽑을 카드를 손패에서 선택하세요'), 'Mulligan bar should show contextual header')
+      assert.ok(html.includes('멀리건 — 다시 뽑을 카드를 손에서 선택하세요'), 'Mulligan bar should show contextual header')
       assert.equal(
         html.includes('다시 뽑을 카드 1장'),
         false,
@@ -1932,7 +1932,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'TargetPromptBar should render direct 1-click Investigate chip for the location',
       )
       assert.ok(
-        html.includes('장막 2 · 단서 2'),
+        html.includes('장막값 2 · 단서 2'),
         'TargetPromptBar Investigate chip should show location shroud and clues metadata',
       )
     })
