@@ -198,41 +198,48 @@ test('board highlight: a gunshot row marks its places with the damage, and clear
   assert.equal(s.isHighlighted('enemy-1'), false)
 })
 
-test('log playback: the row that only repeats this seat\'s click is found, nothing else', async (t) => {
-  const { echoedRow, LOG_ECHOES, LOG_PLAY_KINDS } = await load(t)
+test('log playback: the rows that only repeat this seat\'s click are found, nothing else', async (t) => {
+  const { echoRows, LOG_ECHOES, LOG_PLAY_KINDS } = await load(t)
   for (const key of Object.keys(LOG_ECHOES)) assert.equal(LOG_PLAY_KINDS[key], 'shown', `${key} is not a played row`)
   const ref = (kind, entityId, cardId = null) => ({ tag: 'LogRefPart', contents: { kind, name: '', cardCode: null, cardId, entityId, faceDown: false } })
   const roland = ref('RefInvestigator', 'roland')
-  const row = (seq, key, vars) => ({ seq, step: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }], group: null })
-  const choice = (o) => ({ kind: 'action', actionCategory: null, triggerKind: null, ability: null, highlightIds: [], ...o })
-  const resource = choice({ actionCategory: 'resource' })
-  const toHallway = choice({ actionCategory: 'move', highlightIds: ['hallway'] })
-  const cache = choice({ actionCategory: 'playCard', highlightIds: ['cache-card'] })
+  const daisy = ref('RefInvestigator', 'daisy')
+  const n = (k) => ({ tag: 'LogNumber', contents: k })
+  const row = (seq, key, vars, group = null) => ({ seq, step: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }], group })
+  const echoes = (rows, choices = []) => [...echoRows(rows, 'roland', choices)]
+  const resource = { kind: 'action', actionCategory: 'resource', highlightIds: [] }
 
-  // The resource action: the attack of opportunity plays, the gain it says back does not.
+  // The resource action: the attack of opportunity plays, the gain it says back does not --
+  // but only with the resource action on screen (else it is upkeep, or a card's).
   const resourceRows = [
     row(1, 'log.enemyAttacks', { enemy: ref('RefEnemy', 'ghoul') }),
-    row(2, 'log.takesDamageFrom', { target: roland, count: { tag: 'LogNumber', contents: 1 } }),
-    row(3, 'log.gainsResources', { investigator: roland, count: { tag: 'LogNumber', contents: 1 } }),
+    row(2, 'log.takesDamageFrom', { target: roland, count: n(1) }),
+    row(3, 'log.gainsResources', { investigator: roland, count: n(1) }),
   ]
-  assert.equal(echoedRow(resourceRows, [resource, toHallway], 'roland'), 3)
-  // Another investigator's gain, or a gain with no resource action on offer (upkeep), plays.
-  assert.equal(echoedRow(resourceRows, [toHallway], 'roland'), null)
-  assert.equal(echoedRow(resourceRows, [resource], 'daisy'), null)
-  // One click says back one row: upkeep's gain after the resource action still plays.
-  assert.equal(echoedRow([...resourceRows, row(4, 'log.gainsResources', { investigator: roland })], [resource], 'roland'), 3)
+  assert.deepEqual(echoes(resourceRows, [resource]), [3])
+  assert.deepEqual(echoes(resourceRows), [])
+  assert.deepEqual([...echoRows(resourceRows, 'daisy', [resource])], [])
+  // Ending the turn with the resource action still on screen: upkeep's gain is news.
+  assert.deepEqual(echoes([row(4, 'log.turn', { investigator: daisy }), row(5, 'log.phase.upkeep', {}), row(6, 'log.gainsResources', { investigator: roland, count: n(1) })], [resource]), [])
 
-  // A move to the place picked, not to another.
-  assert.equal(echoedRow([row(5, 'log.movesTo', { investigator: roland, location: ref('RefLocation', 'hallway') })], [toHallway], 'roland'), 5)
-  assert.equal(echoedRow([row(6, 'log.movesTo', { investigator: roland, location: ref('RefLocation', 'attic') })], [toHallway], 'roland'), null)
-  // A card played: its play is the click, what it does is news.
-  const cacheRows = [
-    row(7, 'log.gainsResources', { investigator: roland, count: { tag: 'LogNumber', contents: 3 } }),
-    row(8, 'log.playsCard', { investigator: roland, card: ref('RefCard', null, 'cache-card') }),
-  ]
-  assert.equal(echoedRow(cacheRows, [cache], 'roland'), 8)
-  // A forced ability was nobody's click.
-  const dog = choice({ kind: 'trigger', triggerKind: 'reaction', ability: {}, highlightIds: ['dog'] })
-  assert.equal(echoedRow([row(9, 'log.triggersForcedAbility', { investigator: roland, source: ref('RefAsset', 'dog') })], [dog], 'roland'), null)
-  assert.equal(echoedRow([row(10, 'log.triggersAbility', { investigator: roland, source: ref('RefAsset', 'dog') })], [dog], 'roland'), 10)
+  // A card played is the player's own by the rules, whatever was on screen; what it did is news.
+  const cache = { id: 'cardPlay:cache', role: 'GroupMember' }
+  assert.deepEqual(echoes([
+    row(7, 'log.gainsResources', { investigator: roland, count: n(3) }, cache),
+    row(8, 'log.playsCard', { investigator: roland, card: ref('RefCard', null, 'cache') }, { ...cache, role: 'GroupHeader' }),
+  ], [resource]), [8])
+  // A move to the place he picked; not one the game made, nor Daisy's Shortcut moving him.
+  const toHallway = { kind: 'action', actionCategory: 'move', highlightIds: ['hallway'] }
+  const hallway = ref('RefLocation', 'hallway')
+  assert.deepEqual(echoes([row(9, 'log.movesTo', { investigator: roland, location: hallway })], [toHallway]), [9])
+  assert.deepEqual(echoes([row(9, 'log.movesTo', { investigator: roland, location: hallway })]), [])
+  assert.deepEqual(echoes([row(10, 'log.movesTo', { investigator: roland, location: hallway }, { id: 'cardPlay:shortcut', role: 'GroupMember' })], [toHallway]), [])
+  // A reaction in a skill test is his click; a forced ability was nobody's.
+  const test = { id: 'skillTest:1', role: 'GroupMember' }
+  assert.deepEqual(echoes([row(11, 'log.triggersAbility', { investigator: roland, source: ref('RefAsset', 'dog') }, test)]), [11])
+  assert.deepEqual(echoes([row(12, 'log.triggersForcedAbility', { investigator: roland, source: ref('RefAsset', 'dog') })]), [])
+  // Engaging the enemy he picked, not one that engages him.
+  const engage = { kind: 'action', actionCategory: 'engage', highlightIds: ['ghoul'] }
+  assert.deepEqual(echoes([row(13, 'log.engages', { enemy: ref('RefEnemy', 'ghoul'), investigator: roland })], [engage]), [13])
+  assert.deepEqual(echoes([row(14, 'log.engages', { enemy: ref('RefEnemy', 'rat'), investigator: roland })], [engage]), [])
 })
