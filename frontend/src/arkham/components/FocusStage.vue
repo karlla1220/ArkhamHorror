@@ -152,8 +152,21 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--fs-accent) 24%, transparent))
-    drop-shadow(0 18px 36px rgba(0, 0, 0, 0.8));
+  position: relative;
+  isolation: isolate;
+}
+/* A static halo, not filter: drop-shadow, so a flipping or animating card never re-rasterizes it. */
+.fs-card::before {
+  content: '';
+  position: absolute;
+  inset: -28px -32px;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--fs-accent) 22%, rgba(0, 0, 0, 0.72)) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
 }
 
 .fs-column {

@@ -547,10 +547,10 @@ h2.title {
 .fs-backdrop {
   background: radial-gradient(
     ellipse 75% 70% at 50% 50%,
-    color-mix(in srgb, var(--fs-accent, var(--usable)) 12%, rgba(10, 10, 16, 0.8)) 0%,
+    color-mix(in srgb, var(--fs-accent, var(--usable)) 12%, rgba(10, 10, 16, 0.84)) 0%,
     rgba(5, 7, 11, 0.94) 100%
   );
-  backdrop-filter: blur(3px);
+  /* No backdrop-filter: a full-screen blur re-runs every frame anything moves above it. */
 }
 
 /* A focus stage's heading type (FocusStage.vue), shared with the 재생 장면 that has no card
