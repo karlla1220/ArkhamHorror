@@ -89,7 +89,17 @@ export const steps = [
     },
   },
   {
-    name: 'Roland draws (0): the number goes 4 → 3 (printed intellect) → 4 (Milan fires +1) → 4 + 0; success; nothing fixed moves',
+    name: 'Roland commits Deduction → it stands raised after the Milan chip; nothing fixed moves',
+    shot: 'committed',
+    run: async (c) => {
+      const slot = (p) => p.locator('.skill-test-focus-wrapper .st-commit-slot:has(img[src*="01039"])')
+      await c.answer('roland', (p) => slot(p).locator('.hybrid-card'))
+      await c.until('Deduction committed in Roland\'s window', async () => (await slot(c.page('roland')).first().getAttribute('class'))?.includes('st-commit-slot--in'))
+      return holdsStill(c, 'Deduction committed')
+    },
+  },
+  {
+    name: 'Roland draws (0): the number goes 5 → 3 (printed intellect) → 4 (Milan fires +1) → 5 (Deduction fires +1) → 5 + 0; success; nothing fixed moves',
     shot: 'result',
     run: async (c) => {
       const p = c.page('roland')
@@ -105,9 +115,14 @@ export const steps = [
         new MutationObserver(read).observe(document.body, { subtree: true, childList: true, characterData: true })
       })
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
+      // Each source as its beam fires, in Roland's window.
+      await p.waitForSelector('.skill-test-focus-wrapper .st-source-mod.st-duel-lit')
+      await c.shot('beam-milan', ['roland'])
+      await p.waitForSelector('.skill-test-focus-wrapper .card-row-card.st-duel-lit')
+      await c.shot('beam-deduction', ['roland'])
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
       const seen = await p.evaluate(() => window.__stNumbers)
-      if (seen.join(' ') !== '4 3 4') throw new Error(`the number showed ${seen.join(' → ')}`)
+      if (seen.join(' ') !== '5 3 4 5') throw new Error(`the number showed ${seen.join(' → ')}`)
       return `number: ${seen.join(' → ')}; ${await holdsStill(c, 'success')}`
     },
   },
