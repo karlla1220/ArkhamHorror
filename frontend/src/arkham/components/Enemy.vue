@@ -29,6 +29,8 @@ import Asset from '@/arkham/components/Asset.vue'
 import Event from '@/arkham/components/Event.vue'
 import Skill from '@/arkham/components/Skill.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
+import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
+import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -126,6 +128,15 @@ const isSourceHighlighted = computed(() => {
 })
 const isHighlighted = computed(() => isHovered.value || isSourceHighlighted.value)
 const isAttacking = computed(() => hub.value.attackingEnemyIds.includes(props.enemy.id))
+
+// On a location an enemy shows as its small scene card (sceneEnemy.ts) on the same <img>, so every
+// class, data attribute and handler stays where boardAnchor and the overlay look for them; its attack
+// rides on SceneEnemyDiscs. Story sides, player backs, the flip and the True Form keep the card.
+const sceneSrc = computed(() =>
+  props.atLocation && !props.attached && !isTrueForm.value && !showsPlayerBack.value && !enemyStory.value && !flipping.value
+    ? sceneEnemySrc(imageId.value)
+    : null,
+)
 const { t } = useI18n()
 const choicesTooltip = useGameChoicesTooltip(() => props.game, () => props.playerId)
 const sourceTooltip = computed<string | false>(() => {
@@ -505,10 +516,12 @@ function onDrop(event: DragEvent) {
             <img v-else
               :draggable="debug.active"
               @dragstart="startDrag($event, enemy)"
-              :src="showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage"
+              :src="sceneSrc ?? (showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage)"
+              :data-fallback-chain="sceneSrc ? '' : undefined"
+              @error="sceneSrc && markSceneEnemyMissing(imageId)"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping, 'card--scene': !!sceneSrc }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -521,6 +534,13 @@ function onDrop(event: DragEvent) {
               @click="clicked"
             />
             <PlaybackFx v-if="shot" kind="gunshot" :amount="shot" />
+            <SceneEnemyDiscs
+              v-if="sceneSrc"
+              class="enemy-scene-discs"
+              :damage="enemy.healthDamage"
+              :horror="enemy.sanityDamage"
+              :threat="isAttacking"
+            />
           </div>
 
           <div class="pool">
@@ -735,6 +755,19 @@ img.card.enemy--highlighted,
   width: var(--card-width);
   max-width: var(--card-width);
   border-radius: 5px;
+}
+
+/* The small scene card: wide, at the size its attack numbers still read. Its discs take a larger
+   share of it than on the focus card, which is three to four times wider. */
+.card.card--scene {
+  width: var(--scene-enemy-width);
+  max-width: none;
+  border-radius: 4px;
+}
+
+.enemy-scene-discs {
+  --disc: 25cqw;
+  --disc-inset: 1.5cqw;
 }
 
 .pool {
