@@ -550,6 +550,9 @@ function onDrop(event: DragEvent) {
               :evade="enemy.modifiedEvade"
               :printedFight="enemy.printedFight"
               :printedEvade="enemy.printedEvade"
+              :reading="healthReading"
+              :shot="shot"
+              :locked="isCannotBeDamaged"
             />
             <SceneEnemyDiscs
               v-if="sceneSrc"
@@ -558,9 +561,11 @@ function onDrop(event: DragEvent) {
               :horror="enemy.sanityDamage"
               :threat="isAttacking"
             />
-            <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies -->
+            <!-- health replaces the damage pool: a bar over the card, its length shared by all enemies.
+                 A scene card has it on its health diamond instead (SceneEnemyStats); it keeps the bar
+                 only for damage on an enemy with no health value, which the diamond cannot show. -->
             <EnemyHealthBar
-              v-if="!omnipotent && !attached && showDamage"
+              v-if="!omnipotent && !attached && showDamage && (!sceneSrc || healthReading.max === null)"
               :reading="healthReading"
               :shot="shot"
               :locked="isCannotBeDamaged"

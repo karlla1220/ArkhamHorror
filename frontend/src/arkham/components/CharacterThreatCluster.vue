@@ -152,6 +152,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         :evade="enemy.modifiedEvade"
         :printedFight="enemy.printedFight"
         :printedEvade="enemy.printedEvade"
+        :reading="enemyHealthReading(enemy)"
+        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
       />
       <SceneEnemyDiscs
         v-if="sceneSrc(enemy)"
@@ -161,6 +163,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         :threat="hub.attackingEnemyIds.includes(enemy.id)"
       />
       <EnemyHealthBar
+        v-if="!sceneSrc(enemy) || enemy.modifiedHealth === null"
         class="engaged-enemy-thumb__hp"
         :reading="enemyHealthReading(enemy)"
         :shot="highlight.shotOf(enemy.id, enemy.cardId)"
