@@ -78,6 +78,12 @@
   --sanity: #2c7fc0;
   /* An enemy health bar's cells a played damage row just took, draining away (EnemyHealthBar.vue). */
   --health-drain: #f3e3c4;
+  /* An enemy's health cells (health ring on the scene card, EnemyHealthBar elsewhere): a dark
+     blood red, not a lit one, so the cells don't read as LEDs at map size. Made from --health
+     (about #82190f, #32120d, #1d0b07). */
+  --health-cell: oklch(from var(--health) calc(l * 0.75) c h);
+  --health-cell-empty: oklch(from var(--health) calc(l * 0.44) calc(c * 0.37) h);
+  --health-trough: oklch(from var(--health) calc(l * 0.34) calc(c * 0.23) h);
 
   --blessed: #6a5720;
   --cursed: #270F31;
