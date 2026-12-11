@@ -3,7 +3,8 @@
 // Unexpected Courage and takes it back. Every window shows the same committed
 // cards, and the result counts them: 3 + 2 + 1 − 2 (forced token) = 4 against
 // shroud 2, where 3 − 2 alone would fail; on success Deduction adds a clue and
-// Perception draws a card, so Roland orders the investigation and Perception.
+// Perception draws a card, so Roland orders the investigation and Perception (on the
+// choice screen: the test screen steps aside once its results apply).
 // (Perception and Unexpected Courage are "max 1 committed per skill test", so
 // each seat commits a different card.)
 import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere } from '../steps.mjs'
@@ -92,12 +93,17 @@ export const steps = [
     },
   },
   {
-    name: 'Roland applies it → he orders the investigation before Perception\'s draw on the test screen',
+    // Ordering what the results set off is asked once they apply (ST.7), where the test
+    // screen has stepped aside: on the plain choice screen, as outside a test.
+    name: 'Roland applies it → the test screen steps aside and he orders the investigation before Perception\'s draw on the choice screen',
     run: async (c) => {
       const hand = (await c.engine.get()).investigators.c01001.hand.length
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
-      await c.until("the result order in Roland's test screen", async () => (await c.page('roland').locator('.st-result-order-btn--investigate').count()) === 1 || 'not offered')
-      await c.answer('roland', '.skill-test-focus-wrapper .st-result-order-btn--investigate')
+      const option = (p) => p.locator('.fs button', { hasText: '단서 발견' })
+      await c.until("the result order on Roland's choice screen", async () => (await option(c.page('roland')).count()) === 1 || 'not offered')
+      const shown = await c.read('roland')
+      if (surface(shown, 'skillTest')) throw new Error('the test screen is still up while its results apply')
+      await c.answer('roland', option)
       return `Roland's hand before: ${hand}`
     },
   },
