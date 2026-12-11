@@ -1589,8 +1589,7 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
       await fetchGame(props.gameId, props.spectate)
         .then(({ game: refetched }) => {
           if (liveUpdates !== seen) return
-          applyGameUpdate(refetched, uiLock.value)
-          updateGameLog(refetched.log, refetched.scenarioSteps)
+          applyFetchedGame(refetched)
         })
         .catch(() => {
           socketError.value = true
@@ -1799,10 +1798,7 @@ async function resyncGame() {
     const seen = liveUpdates
     const { game: refetched, redoAvailable } = await fetchGame(props.gameId, props.spectate)
     // An update that arrived over the reconnected socket meanwhile is the newer state.
-    if (liveUpdates === seen) {
-      applyGameUpdate(refetched, uiLock.value)
-      updateGameLog(refetched.log, refetched.scenarioSteps)
-    }
+    if (liveUpdates === seen) applyFetchedGame(refetched)
     // Anything published while the socket was down is gone, this included.
     canRedo.value = redoAvailable
     processing.value = false
@@ -2985,6 +2981,22 @@ provideLockQueue(lockQueue)
 provide('backendQuestion', backendQuestion)
 provide('gameLog', gameLog)
 const logPlayback = provideLogPlayback()
+/* A whole state fetched over REST (a reconnect, a refetch after an update failed to
+ * decode) goes on the board as a socket update does: the log first, so the new rows it
+ * brings play and hold the question; the board at once; the question once the lock is
+ * let go -- unless a newer update has landed by then. */
+function applyFetchedGame(g: Arkham.Game) {
+  updateGameLog(g.log, g.scenarioSteps)
+  const locked = uiLock.value
+  applyGameUpdate(g, locked)
+  if (!locked) return
+  const at = liveUpdates
+  const stop = watch(uiLock, (on) => {
+    if (on) return
+    stop()
+    if (liveUpdates === at) applyGameUpdate(g, false)
+  })
+}
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
 provide('skipAllTriggers', skipAllTriggers)

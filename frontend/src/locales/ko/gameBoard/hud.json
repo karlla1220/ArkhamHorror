@@ -356,7 +356,13 @@
       "investigatorDefeated": "조사자 쓰러짐"
     },
     "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
-    "waiting": "대기 {count}"
+    "waiting": "대기 {count}",
+    "cause": {
+      "actionPassed": "{verb} 성공으로",
+      "actionFailed": "{verb} 실패로",
+      "testPassed": "테스트 성공으로",
+      "testFailed": "테스트 실패로"
+    }
   },
   "advanceSpotlight": {
     "agendaTitle": "주요사건 진행",
