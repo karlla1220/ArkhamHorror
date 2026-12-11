@@ -20,10 +20,6 @@ const props = defineProps<{
   title: string
   card: Card
   cardStyle?: CSSProperties
-  /** Who drew it, when the caller can tell (an enemy draw names them in its title). */
-  drawerId?: string | null
-  /** Another seat's draw: only the drawer dismisses it, and this copy closes itself. */
-  peer?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -35,12 +31,9 @@ const dbCards = useDbCardStore()
 
 const currentCardId = computed(() => cardId(props.card))
 
-// Who drew it: named by the caller, or the treachery's own drawnBy in the state.
+// Who drew it: the treachery's own drawnBy in the state.
 const drawer = computed(() => {
-  const id =
-    props.drawerId ??
-    Object.values(props.game.treacheries ?? {}).find((tr) => tr.cardId === currentCardId.value)?.drawnBy ??
-    null
+  const id = Object.values(props.game.treacheries ?? {}).find((tr) => tr.cardId === currentCardId.value)?.drawnBy ?? null
   return id ? props.game.investigators[id] ?? null : null
 })
 const drawerName = computed(() => (drawer.value ? localizedInvestigatorName(drawer.value.name.title) : ''))
@@ -209,13 +202,13 @@ const isTreacheryCard = computed(
 
     <blockquote v-if="cardFlavor" class="crf-flavor">{{ cardFlavor }}</blockquote>
 
-    <template v-if="!peer" #actions>
+    <template #actions>
       <button type="button" class="fs-primary crf-continue-btn" @click="emit('continue')">
         {{ t('hud.revealModal.continue') }} →
       </button>
     </template>
 
-    <template v-if="!peer" #pill>
+    <template #pill>
       <button type="button" @click="emit('continue')">{{ t('hud.revealModal.continue') }}</button>
     </template>
   </FocusStage>

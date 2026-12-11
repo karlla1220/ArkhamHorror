@@ -1840,6 +1840,20 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('fs-dismiss'), 'CardRevealFocusModal should offer board-peek minimize button')
     })
 
+    await t.test("CardRevealFocusModal shows another seat's revelation (GameCardOnly) with 계속 too", async () => {
+      // Grasping Hands drawn by inv-2 (player-2), seen from player-1's seat.
+      const revGame = makeRichGame()
+      revGame.treacheries = {
+        'tr-other': {
+          id: 'tr-other', cardId: 'card-tr-other', cardCode: 'c01162', tokens: {}, drawnBy: 'inv-2', peril: false,
+          placement: { tag: 'InThreatArea', contents: 'inv-2' }, sealedChaosTokens: [], exhausted: false, treacheries: [], modifiers: [],
+        },
+      }
+      const card = { tag: 'EncounterCard', contents: { id: 'card-tr-other', cardCode: 'c01162', owner: null, mutated: null, flipped: false } }
+      const { teleportHtml: html } = await mountAndRender(revGame, PLAYER_1, { revealCard: { title: 'Revelation', card } })
+      assert.ok(html.includes('crf-continue-btn') && html.includes('계속'), "every seat closes its own copy of a reveal with 계속")
+    })
+
     await t.test('Mid-test triggered Investigate action collapses SkillTestFocusModal to paused pill and surfaces ActionCommandDock + TargetPromptBar', async () => {
       const midTestGame = makeRichGame({
         inAction: true,

@@ -20,7 +20,6 @@ import { provideLogPlayback } from '@/arkham/composables/useLogPlayback'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
 import { provideSharedFocus, type FocusMessage } from '@/arkham/composables/useSharedFocus'
-import { withDefault } from '@/arkham/parser'
 import { createLockQueue, provideLockQueue } from '@/arkham/lockQueue'
 import { MenuItem } from '@headlessui/vue'
 import {
@@ -146,8 +145,6 @@ import Prompt from '@/components/Prompt.vue'
 interface GameCard {
   title: string
   card: Card
-  // The drawer's seat, when the engine names it (a revelation).
-  player: string | null
 }
 
 interface GameDrewCards {
@@ -842,43 +839,6 @@ const FIXED_CARD_TITLES: Record<string, string> = {
 // "Roland Banks drew Enemy". Read the name back out and say it in the locale.
 const DREW_ENEMY = /^(.+) drew Enemy$/
 
-// Who drew the revealed card: the seat a revelation names, or the investigator an
-// enemy draw names in its title ("Roland Banks drew Enemy").
-const revealDrawer = computed(() => {
-  const shown = gameCard.value
-  if (!shown || !game.value) return null
-  const investigators = Object.values(game.value.investigators)
-  if (shown.player) return investigators.find((i) => i.playerId === shown.player) ?? null
-  const drew = DREW_ENEMY.exec(shown.title)
-  return drew ? investigators.find((i) => i.name.title === drew[1]) ?? null : null
-})
-const revealDrawerId = computed(() => revealDrawer.value?.id ?? null)
-
-/* Another seat's draw is shown here too, but only the drawer presses 계속: this
- * copy closes itself after PEER_REVEAL_MS. This seat's question waits behind it. */
-// The player can't dismiss it, so it stays just long enough to read (the announcer's pace).
-const PEER_REVEAL_MS = 1500
-const peerReveal = computed(
-  () => !solo.value && revealDrawer.value !== null && revealDrawer.value.playerId !== playerId.value,
-)
-let peerRevealTimer: number | undefined
-watch([gameCard, peerReveal], async () => {
-  window.clearTimeout(peerRevealTimer)
-  const shown = gameCard.value
-  if (!shown || !peerReveal.value) return
-  /* Counted from when its stage has finished coming in, not from when it arrived: on a
-   * busy client the fade-in can start over a second late, and the copy closed unseen.
-   * With reduced motion there is no animation to wait for. */
-  await nextTick()
-  const stage = document.querySelector('.crf-backdrop')
-  await Promise.allSettled(stage?.getAnimations().map((a) => a.finished) ?? [])
-  if (gameCard.value !== shown || !peerReveal.value) return
-  window.clearTimeout(peerRevealTimer)
-  peerRevealTimer = window.setTimeout(() => {
-    if (gameCard.value === shown) continueUI()
-  }, PEER_REVEAL_MS)
-})
-
 const format = (str: string) => {
   const fixed = FIXED_CARD_TITLES[str]
   if (fixed) return t(fixed)
@@ -1428,7 +1388,6 @@ const gameCardDecoder = JsonDecoder.object<GameCard>(
   {
     title: JsonDecoder.string(),
     card: cardDecoder,
-    player: withDefault<string | null>(null, JsonDecoder.nullable(JsonDecoder.string())),
   },
   'GameCard',
 )
@@ -2013,8 +1972,8 @@ const handleResult = (result: ServerResult) => {
       return
     }
 
-    // A revelation names its drawer (GameCardOnly) but goes to every seat: the
-    // table sees the card, and each seat's own question waits behind it.
+    // Every seat shows every reveal and closes its own with 계속; its question waits
+    // behind it. Who drew it does not matter here (GameCardOnly names a seat).
     case 'GameCard':
     case 'GameCardOnly':
       if (props.spectate) return
@@ -2441,9 +2400,8 @@ const handleKeyPress = (event: KeyboardEvent) => {
       return
     }
 
-    // Another seat's reveal closes on its own; only the drawer dismisses theirs.
     if (gameCard.value || tarotCards.value.length > 0) {
-      if (!peerReveal.value) continueUI()
+      continueUI()
       return
     }
 
@@ -3718,8 +3676,6 @@ onUnmounted(() => {
           :title="format(gameCard.title)"
           :card="gameCard.card"
           :cardStyle="revelationCardStyle"
-          :drawerId="revealDrawerId"
-          :peer="peerReveal"
           @continue="continueUI"
         />
         <div
