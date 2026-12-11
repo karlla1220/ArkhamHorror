@@ -602,18 +602,20 @@ const actEntries = computed(() =>
 </template>
 
 <style scoped>
+/* Three columns with equal sides, so the banners sit in the middle of the whole bar rather than of
+   whatever the sides leave; a side gives up its share only when its content needs more. Top-aligned:
+   the bar grows downward by whatever hangs under the banners. */
 .scenario-top-bar {
-  display: flex;
-  /* Top-aligned: the bar grows downward by whatever hangs under the banners. */
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  /* The left (scenario chip, totals) never truncates; the off-map side on the right may wrap. */
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(min-content, 1fr);
+  align-items: start;
+  column-gap: 12px;
   padding: 6px 12px;
   min-height: 66px;
   background: linear-gradient(180deg, rgba(16, 21, 30, 0.97), rgba(10, 14, 21, 0.95));
   border-bottom: 1px solid rgba(196, 169, 118, 0.36);
   color: #f3ead6;
-  flex-wrap: wrap;
 }
 
 .stb-left,
@@ -640,8 +642,6 @@ const actEntries = computed(() =>
 .stb-offmap {
   --card-width: 52px;
   --scene-enemy-width: 60px;
-  flex: 0 1 auto;
-  max-width: 38%;
   padding-top: 8px;
 }
 
@@ -652,7 +652,6 @@ const actEntries = computed(() =>
 /* Banners shrink (down to a floor) rather than wrap: a wrapped act would jump to a second row
    whenever anything beside it changes width by a pixel. */
 .stb-center {
-  flex: 1;
   align-items: flex-start;
   justify-content: center;
   gap: 10px;
@@ -749,10 +748,12 @@ const actEntries = computed(() =>
   white-space: nowrap;
 }
 
+/* Doom over clues; bless, curse and the like add columns to the right. */
 .stb-totals {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  gap: 3px 4px;
 }
 
 .stb-total-pill {

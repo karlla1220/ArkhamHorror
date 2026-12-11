@@ -167,15 +167,19 @@ const isTreacheryCard = computed(
           />
         </div>
         <div v-else class="crf-card-flip" :style="cardStyle">
-          <CardView
-            :game="game"
-            :card="card"
-            :playerId="playerId"
-            :allowAbilityButtons="false"
-            :allowInteractions="false"
-            noOverlay
-          />
-          <img class="card back no-overlay" :src="cardBackSrc" alt="" />
+          <div class="crf-card-lift">
+            <div class="crf-card-turn">
+              <CardView
+                :game="game"
+                :card="card"
+                :playerId="playerId"
+                :allowAbilityButtons="false"
+                :allowInteractions="false"
+                noOverlay
+              />
+              <img class="card back no-overlay" :src="cardBackSrc" alt="" />
+            </div>
+          </div>
         </div>
       </div>
     </template>
@@ -275,29 +279,39 @@ const isTreacheryCard = computed(
   z-index: 1;
   width: 280px;
   aspect-ratio: var(--card-aspect, 0.705);
-  perspective: 1000px;
+  perspective: 900px;
 }
 
-.crf-card-flip .card.back {
+/* One card turned whole, back to front. It waits out the stage's 0.2s fade-in
+   (FocusStage) so the back is seen before it turns, eases out with a small
+   overshoot, and lifts a little on the way. Only transform is animated. */
+.crf-card-lift {
+  position: absolute;
+  inset: 0;
+  animation: crf-lift 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) 0.18s both;
+}
+
+.crf-card-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: crf-turn 0.55s cubic-bezier(0.25, 1.25, 0.45, 1) 0.18s both;
+}
+
+.crf-card-turn .card.back {
   width: 280px;
   border-radius: 14px;
-  transform-style: preserve-3d;
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  will-change: transform, opacity;
-  animation: crf-flip-back 0.3s linear forwards;
+  transform: rotateY(180deg);
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
 }
 
-.crf-card-flip :deep(.card-container) {
-  transform: rotateY(-180deg);
-  transform-style: preserve-3d;
+.crf-card-turn :deep(.card-container) {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  will-change: transform, opacity;
-  animation: crf-flip-front 0.3s linear forwards;
 }
 
 .crf-card-flip :deep(.card) {
@@ -390,31 +404,19 @@ const isTreacheryCard = computed(
   }
 }
 
-@keyframes crf-flip-back {
-  0% { opacity: 1; transform: rotateY(0deg); }
-  49% { opacity: 1; }
-  50% { opacity: 0; }
-  100% { transform: rotateY(-180deg); opacity: 0; }
+@keyframes crf-turn {
+  from { transform: rotateY(-180deg); }
+  to { transform: rotateY(0deg); }
 }
 
-@keyframes crf-flip-front {
-  0% { transform: rotateY(180deg); opacity: 0; }
-  49% { opacity: 0; }
-  50% { opacity: 1; }
-  100% { opacity: 1; transform: rotateY(0deg); }
+@keyframes crf-lift {
+  40% { transform: translateY(-10px) scale(1.07); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .crf-card-flip .card.back,
-  .crf-card-flip :deep(.card-container) {
+  .crf-card-lift,
+  .crf-card-turn {
     animation: none;
-  }
-  .crf-card-flip .card.back {
-    display: none;
-  }
-  .crf-card-flip :deep(.card-container) {
-    transform: none;
-    opacity: 1;
   }
 }
 
