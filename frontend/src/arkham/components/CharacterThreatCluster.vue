@@ -213,8 +213,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   border: 2px solid transparent;
   background: transparent;
   cursor: default;
-  /* its own stack, so its tokens and discs stay with it under the next token; above the portrait
-     it slides over (Location.vue, z-index 1), the plate under it */
+  /* its own stack, so its tokens and discs stay with it under the next token; under the portrait
+     it tucks behind (Location.vue, z-index 3) until hovered */
   z-index: 2;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -287,14 +287,14 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   z-index: 10;
 }
 
+/* Exhausted: tilted 10° and grey, not see-through (the agreed look). The grey is on the card's
+   parts, not the button, so a usable ring keeps its colour; doom, clues and the like keep theirs. */
 .engaged-enemy-thumb--exhausted {
-  opacity: 0.7;
   transform: rotate(10deg);
 }
 
-/* exhausted = tilted and grey; an actionable one keeps its colour (the filter would grey its ring) */
-.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--actionable) {
-  filter: grayscale(0.85);
+.engaged-enemy-thumb--exhausted > :not(.engaged-enemy-thumb__tokens) {
+  filter: grayscale(1) brightness(0.85);
 }
 
 /* Something to do with it (fight, evade, engage…): the usable ring, as on the map. */
@@ -323,10 +323,11 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   z-index: 6;
 }
 
-/* Doom, clues and the like hang on the left edge, mid-height, at the discs' size, as on the map. */
+/* Doom, clues and the like hang on the left edge at the discs' size, as on the map: from just under
+   the fight diamond's left corner (16%), so two of them clear the damage disc below. */
 .engaged-enemy-thumb__tokens {
   position: absolute;
-  top: 28%;
+  top: 16%;
   left: calc(var(--scene-enemy-token) * -0.55);
   z-index: 7;
   display: flex;
@@ -335,9 +336,17 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   pointer-events: none;
 }
 
+/* --width too: a clue's picture sizes itself by it (PoolItem), not by the item's width */
 .engaged-enemy-thumb__tokens :deep(.poolItem) {
+  --width: var(--scene-enemy-token);
   width: var(--scene-enemy-token);
   font-size: calc(var(--scene-enemy-token) * 0.62);
+}
+
+/* TokenPool lays exactly two tokens in a row: on the rail they stack like the rest */
+.engaged-enemy-thumb__tokens :deep(.token-pool--row) {
+  flex-direction: column;
+  gap: 2px;
 }
 
 .engaged-enemy-thumb__tokens :deep(.token-pool--clumped) {

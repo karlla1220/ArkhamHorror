@@ -1168,9 +1168,9 @@ img.card.source-highlight {
 }
 
 /* Enemies engaged with them (CharacterThreatCluster) close in on the portrait: the stack slides a
-   third of the portrait's width over it, its plate tucked behind the portrait and its cards in
-   front (the cards stack above the portrait, CharacterThreatCluster), the portrait level with the
-   first card. */
+   little way under it, plate and cards behind the portrait (never over the
+   investigator: the user's call), the portrait level with the first card. A hovered card still
+   rises over it whole (CharacterThreatCluster). */
 .investigator-mini-mover:has(> .character-threat-cluster) {
   align-items: flex-start;
   gap: 0;
@@ -1178,14 +1178,14 @@ img.card.source-highlight {
 
 /* flat, not nested: a nested :deep() compiles to a descendant of the scope attribute, which misses */
 .investigator-mini-mover:has(> .character-threat-cluster) > :deep(.portrait-container) {
-  z-index: 1;
+  z-index: 3;
   margin-top: calc(var(--scene-enemy-width) * 0.3);
 }
 
-/* past the plate's side padding (16% of a scene card), so the cards themselves cover the portrait's
-   left third (the portrait is 0.6 card widths wide) */
+/* past the plate's side padding (16% of a scene card), so the cards' edges tuck 4px behind it: no
+   more, or the portrait would hide their evade diamonds (to 9% of the card from its right edge) */
 .investigator-mini-mover > :deep(.character-threat-cluster) {
-  margin-right: calc(var(--scene-enemy-width) * -0.16 - var(--card-width) * 0.2);
+  margin-right: calc(var(--scene-enemy-width) * -0.16 - 4px);
 }
 
 .location-investigator-column {
@@ -1230,9 +1230,10 @@ img.card.source-highlight {
   }
   /* An enemy's top is its fight/health/evade (and its health bar above), the bottom corners its attack
      discs and the bottom centre a gunshot's number (PlaybackFx): its tokens hang on the left edge,
-     mid-height, scene card or ordinary card alike. */
+     upper half, scene card or ordinary card alike. */
   &:deep(.enemy--outer .card-frame > .pool) {
-    top: 28%;
+    /* from just under the fight diamond's left corner, so two tokens clear the damage disc below */
+    top: 16%;
     left: calc(var(--scene-enemy-token) * -0.55);
     flex-direction: column;
     flex-wrap: nowrap;
@@ -1243,9 +1244,16 @@ img.card.source-highlight {
     width: calc(var(--card-width) * 0.4) !important;
   }
   /* sized like the attack discs, not like a full card's tokens (four times the disc) */
+  /* --width too: a clue's picture sizes itself by it (PoolItem), not by the item's width */
   &:deep(.enemy--outer .card-frame > .pool .poolItem) {
+    --width: var(--scene-enemy-token);
     width: var(--scene-enemy-token) !important;
     font-size: calc(var(--scene-enemy-token) * 0.62);
+  }
+  /* TokenPool lays exactly two tokens in a row: on the rail they stack like the rest */
+  &:deep(.enemy--outer .card-frame > .pool .token-pool--row) {
+    flex-direction: column;
+    gap: 2px;
   }
   &:deep(.enemy--outer .card-frame > .pool .token-pool--clumped) {
     --token-size: var(--scene-enemy-token) !important;
