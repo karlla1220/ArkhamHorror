@@ -1,7 +1,7 @@
 import { API_BASE } from './config.mjs'
 import { getState } from './state.mjs'
 
-async function request(method, path, { token, body, query } = {}) {
+export async function request(method, path, { token, body, query } = {}) {
   const url = new URL(`${API_BASE}/${path.replace(/^\//, '')}`)
   if (query) {
     for (const [k, v] of Object.entries(query)) {
