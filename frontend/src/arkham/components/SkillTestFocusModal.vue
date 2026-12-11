@@ -1923,8 +1923,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   padding-top: 30px; /* room for the raised committed cards and the committer above them */
 }
 
-/* Committed: raised, lit and checked. In the hand: lowered and dimmed until hovered.
-   A dashed rule parts the two. */
+/* Committed: raised, lit and checked. In the hand: at full light, so it reads as playable,
+   and still on hover (the border and the + say a click commits it). A dashed rule parts the two. */
 .st-commit-slot {
   position: relative;
   flex: 0 1 92px;
@@ -1937,13 +1937,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   filter: drop-shadow(0 8px 14px color-mix(in oklch, var(--usable) 38%, transparent));
 }
 
-.st-commit-slot:not(.st-commit-slot--in) {
-  filter: brightness(0.6) saturate(0.7);
-}
-
-.st-commit-slot:not(.st-commit-slot--in):hover {
-  filter: none;
-  transform: translateY(-6px);
+.st-commit-slot :deep(.hybrid-card:hover) {
+  transform: none;
 }
 
 .st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in) {
