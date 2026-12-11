@@ -1027,6 +1027,28 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.match(html, /stb-action-btn--forced[\s\S]*강제 격발/)
     })
 
+    await t.test('ScenarioTopBar hangs an attached treachery under the agenda and rings it when asked about', async () => {
+      const base = makeRichGame()
+      const treachery = { id: 'tr-1', cardCode: 'c01163', placement: { tag: 'AttachedToAgenda', contents: 'c01105' }, tokens: {}, modifiers: [], sealedChaosTokens: [], cardsUnderneath: [], keys: [] }
+      const game = makeRichGame({
+        agendas: { c01105: { ...base.agendas.c01105, treacheries: ['tr-1'] } },
+        treacheries: { 'tr-1': treachery },
+        question: {
+          [PLAYER_1]: {
+            tag: 'ChooseOne',
+            choices: [
+              { tag: 'TargetLabel', target: { tag: 'TreacheryTarget', contents: 'tr-1' }, messages: [] },
+              { tag: 'Label', label: 'Something else', messages: [] },
+            ],
+          },
+        },
+      })
+      const { html } = await mountAndRender(game, PLAYER_1)
+      assert.match(html, /class="banner-hanger[^"]*banner-hanger--can-interact/, 'a strip whose card a question names should ring')
+      assert.ok(html.includes('부착'), 'the strip says how the card hangs')
+      assert.equal(html.includes('stb-meta-badge--warn'), false, 'no count badge for hanging cards')
+    })
+
     await t.test('Phase 3-2B: ScenarioTopBar renders crisp art crops, icon doom meter, action arrow buttons, and Encounter counts', async () => {
       const game = makeRichGame({
         question: {

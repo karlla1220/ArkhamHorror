@@ -22,6 +22,7 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, type Message } from '@/arkham/types/Message'
 import { MessageType } from '@/arkham/types/Message'
 import { keyToId } from '@/arkham/types/Key'
+import { revealFacedownCard } from '@/arkham/agendaActHangers'
 import { cardImg, imgsrc } from '@/arkham/helpers'
 import { actCode, cardArt, resolvedSideArt, sourceCardCode } from '@/arkham/cardImages'
 import * as Arkham from '@/arkham/types/Act'
@@ -135,20 +136,6 @@ const blockedObjectiveCardCode = computed<string | null>(() => {
   return sourceCardCode(m.source, props.game)
 })
 
-function revealFacedownCard(card: Card): Card {
-  switch (card.tag) {
-    case 'PlayerCard':
-    case 'EncounterCard':
-      return { ...card, contents: { ...card.contents, facedown: false } }
-    case 'VengeanceCard': {
-      const contents = card.contents
-      return {
-        ...card,
-        contents: { ...contents, contents: { ...contents.contents, facedown: false } },
-      }
-    }
-  }
-}
 
 // Two separate piles end up under the act: the scenario's cards under the act *deck*,
 // and cards placed under the act card itself (PlaceUnderneath on the act, e.g. The

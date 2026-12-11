@@ -3,7 +3,11 @@ import { computed } from 'vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
+import BannerHangers from '@/arkham/components/BannerHangers.vue'
+import Enemy from '@/arkham/components/Enemy.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import { actHangers, agendaHangers } from '@/arkham/agendaActHangers'
+import { useDebug } from '@/arkham/debug'
 import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
@@ -47,6 +51,7 @@ const emit = defineEmits<{
 const actionHub = useActionHub(() => props.game, () => props.playerId)
 // A log row playing back (재생) that names this agenda or act rings it, as a hovered choice would.
 const highlight = useBoardHighlight()
+const debug = useDebug()
 function pick(index: number) {
   if (index === -1) return
   if (actionHub.confirmAction(index)) return
@@ -119,7 +124,7 @@ function extractCardActions(entityId: string, hasAdvanceCost: boolean): CardActi
 }
 
 const agendaEntries = computed(() =>
-  Object.values(props.game.agendas ?? {}).map((agenda) => {
+  Object.values(props.game.agendas ?? {}).map((agenda, idx) => {
     const wire = toWireModifiers(presentableModifiers(agenda.modifiers), props.game)
     const threshold = agenda.modifiedDoomThreshold ?? agenda.printedDoomThreshold
     const currentDoom = agenda.doom ?? agenda.tokens?.[TokenType.Doom] ?? 0
@@ -132,9 +137,6 @@ const agendaEntries = computed(() =>
     const thresholdReading = agendaThresholdReading(agenda)
     const remaining = (props.scenario.agendaStack?.[agenda.deckId] ?? []).length
     const completed = (props.scenario.completedAgendaStack?.[agenda.deckId] ?? []).length
-    const underCount =
-      (props.scenario.cardsUnderAgendaDeck?.length ?? 0) +
-      (props.scenario.cardsNextToAgendaDeck?.length ?? 0)
     const extraTokens = Object.entries(agenda.tokens ?? {})
       .filter(([k, v]) => k !== TokenType.Doom && typeof v === 'number' && v > 0)
       .map(([k, v]) => ({ key: k, count: v as number }))
@@ -152,6 +154,7 @@ const agendaEntries = computed(() =>
       name,
       rot,
       doomNear,
+      hangers: agendaHangers(props.game, agenda, idx === 0, debug.active),
       doomText: threshold !== null ? `${effectiveDoom} / ${threshold}` : `${effectiveDoom}`,
       stepLabel: step,
       ariaLabel: `${t('gameUi.agenda')} ${step} — ${name}`,
@@ -164,8 +167,6 @@ const agendaEntries = computed(() =>
       thresholdDrift,
       actions,
       primaryChoiceIndex,
-      treacheryCount: agenda.treacheries?.length ?? 0,
-      underCount,
       remaining,
       completed,
       extraTokens,
@@ -178,7 +179,7 @@ const agendaEntries = computed(() =>
 
 // Acts
 const actEntries = computed(() =>
-  Object.values(props.game.acts ?? {}).map((act) => {
+  Object.values(props.game.acts ?? {}).map((act, idx) => {
     const wire = toWireModifiers(presentableModifiers(act.modifiers), props.game)
     const code = actCode(act)
     const hasAdvanceCost = act.advanceCost !== undefined && act.advanceCost !== null
@@ -188,10 +189,6 @@ const actEntries = computed(() =>
     const resources = act.tokens?.[TokenType.Resource] ?? 0
     const remaining = (props.scenario.actStack?.[act.deckId] ?? []).length
     const completed = (props.scenario.completedActStack?.[act.deckId] ?? []).length
-    const underCount =
-      (props.scenario.cardsUnderActDeck?.length ?? 0) +
-      (act.cardsUnderneath?.length ?? 0) +
-      (props.scenario.cardsNextToActDeck?.length ?? 0)
     const name = lookupCardName(dbCards, act.id, act.id)
     const step = stepLabel(act)
 
@@ -203,12 +200,10 @@ const actEntries = computed(() =>
       artId: cardArt(code),
       imageUrl: cardImage(code),
       artCrop: actIsBack(act) ? 'full' : 'right',
+      hangers: actHangers(props.game, act, idx === 0),
       clues,
       resources,
       breaches: act.breaches ?? 0,
-      keysCount: act.keys?.length ?? 0,
-      treacheryCount: act.treacheries?.length ?? 0,
-      underCount,
       remaining,
       completed,
       hasAdvanceCost,
@@ -275,9 +270,9 @@ const actEntries = computed(() =>
          banner, the doom or clue seal sits bottom-left and the deck's progress bottom-right. The
          agenda's art reddens from its edges as total doom nears the threshold (잠식). -->
     <div class="stb-center" :class="{ 'stb-center--narrow': agendaEntries.length + actEntries.length > 2 }">
+      <div v-for="item in agendaEntries" :key="item.agenda.id" class="stb-banner-unit">
+      <div class="stb-banner-col">
       <div
-        v-for="item in agendaEntries"
-        :key="item.agenda.id"
         :role="item.primaryChoiceIndex !== -1 ? 'button' : undefined"
         :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
         :aria-label="item.ariaLabel"
@@ -320,12 +315,6 @@ const actEntries = computed(() =>
           <span v-for="tk in item.extraTokens" :key="tk.key" class="stb-meta-badge">
             {{ tk.key }} {{ tk.count }}
           </span>
-          <span v-if="item.treacheryCount > 0" class="stb-meta-badge stb-meta-badge--warn">
-            {{ t('hud.scenarioBar.treacheriesCount', { count: item.treacheryCount }) }}
-          </span>
-          <span v-if="item.underCount > 0" class="stb-meta-badge">
-            {{ t('hud.scenarioBar.underCount', { count: item.underCount }) }}
-          </span>
           <span v-if="item.actions.length > 0" class="stb-card-pill__actions">
             <button
               v-for="act in item.actions"
@@ -356,10 +345,28 @@ const actEntries = computed(() =>
           class="stb-mod-pip"
         />
       </div>
+      <!-- Cards attached to, next to or under this card hang below it as name strips, in the
+           banner's own column so an enemy's height beside it never pushes them down. -->
+      <BannerHangers :game="game" :playerId="playerId" :groups="item.hangers.groups" class="stb-banner-hangers" @choose="emit('choose', $event)" />
+      </div>
+      <!-- An enemy attached to or next to this card stands beside it as the scene enemy the map
+           draws (Enemy.vue with atLocation), so its rings, discs and debug window come with it. -->
+      <div v-if="item.hangers.besideEnemies.length > 0" class="stb-banner-enemies">
+        <Enemy
+          v-for="enemyId in item.hangers.besideEnemies"
+          :key="enemyId"
+          :enemy="game.enemies[enemyId]"
+          :game="game"
+          :playerId="playerId"
+          :atLocation="true"
+          @choose="emit('choose', $event)"
+        />
+      </div>
+      </div>
 
+      <div v-for="item in actEntries" :key="item.act.id" class="stb-banner-unit">
+      <div class="stb-banner-col">
       <div
-        v-for="item in actEntries"
-        :key="item.act.id"
         :role="item.primaryChoiceIndex !== -1 ? 'button' : undefined"
         :tabindex="item.primaryChoiceIndex !== -1 ? 0 : undefined"
         :aria-label="item.ariaLabel"
@@ -399,15 +406,6 @@ const actEntries = computed(() =>
           <span v-if="item.breaches > 0" class="stb-meta-badge stb-meta-badge--warn">
             {{ t('hud.scenarioBar.breachesCount', { count: item.breaches }) }}
           </span>
-          <span v-if="item.keysCount > 0" class="stb-meta-badge">
-            {{ t('hud.scenarioBar.keysCount', { count: item.keysCount }) }}
-          </span>
-          <span v-if="item.treacheryCount > 0" class="stb-meta-badge stb-meta-badge--warn">
-            {{ t('hud.scenarioBar.treacheriesCount', { count: item.treacheryCount }) }}
-          </span>
-          <span v-if="item.underCount > 0" class="stb-meta-badge">
-            {{ t('hud.scenarioBar.underCount', { count: item.underCount }) }}
-          </span>
           <span v-if="item.actions.length > 0" class="stb-card-pill__actions">
             <button
               v-for="act in item.actions"
@@ -438,6 +436,24 @@ const actEntries = computed(() =>
           class="stb-mod-pip"
         />
       </div>
+      <!-- Cards attached to, next to or under this card hang below it as name strips, in the
+           banner's own column so an enemy's height beside it never pushes them down. -->
+      <BannerHangers :game="game" :playerId="playerId" :groups="item.hangers.groups" class="stb-banner-hangers" @choose="emit('choose', $event)" />
+      </div>
+      <!-- An enemy attached to or next to this card stands beside it as the scene enemy the map
+           draws (Enemy.vue with atLocation), so its rings, discs and debug window come with it. -->
+      <div v-if="item.hangers.besideEnemies.length > 0" class="stb-banner-enemies">
+        <Enemy
+          v-for="enemyId in item.hangers.besideEnemies"
+          :key="enemyId"
+          :enemy="game.enemies[enemyId]"
+          :game="game"
+          :playerId="playerId"
+          :atLocation="true"
+          @choose="emit('choose', $event)"
+        />
+      </div>
+      </div>
     </div>
 
     <!-- Right: the encounter piles, chaos symbols and victory display live in the hand's deck dock
@@ -462,7 +478,8 @@ const actEntries = computed(() =>
 <style scoped>
 .scenario-top-bar {
   display: flex;
-  align-items: center;
+  /* Top-aligned: the bar grows downward by whatever hangs under the banners. */
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 12px;
@@ -478,12 +495,14 @@ const actEntries = computed(() =>
 .stb-right {
   display: flex;
   align-items: center;
+  min-height: 64px;
   gap: 8px;
   min-width: 0;
 }
 
 .stb-center {
   flex: 1;
+  align-items: flex-start;
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
@@ -550,6 +569,28 @@ const actEntries = computed(() =>
   width: 15px;
   height: 15px;
   object-fit: contain;
+}
+
+.stb-banner-unit {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.stb-banner-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.stb-banner-enemies {
+  --scene-enemy-width: 60px;
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.stb-banner-hangers {
+  width: calc(var(--stb-banner-width, 270px) - 20px);
 }
 
 .stb-center--narrow {
