@@ -3,12 +3,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
-import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
 import EnemyHealthBar from '@/arkham/components/EnemyHealthBar.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
-import SceneEnemyArt from '@/arkham/components/SceneEnemyArt.vue'
-import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
-import { markSceneEnemyFrameMissing, sceneEnemyFrame } from '@/arkham/sceneEnemy'
+import SceneEnemyFace from '@/arkham/components/SceneEnemyFace.vue'
+import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -48,8 +46,8 @@ const engagedEnemies = computed<Enemy[]>(() => {
   )
 })
 
-// The token is the enemy's small scene card (sceneEnemy.ts): the frame over the card's art, its
-// name, stats and attack drawn on; without the frame, the zoomed art as before.
+// The token is the enemy's small scene card, the same face as on the map (SceneEnemyFace); without
+// the frame images, the zoomed art with the health bar.
 const sceneSrc = (_enemy: Enemy) => sceneEnemyFrame()
 
 function enemyActions(enemy: Enemy) {
@@ -60,7 +58,7 @@ function canEngage(enemy: Enemy): boolean {
   return enemyActions(enemy).some((c) => c.actionCategory === 'engage')
 }
 
-// Damage is the health bar (EnemyHealthBar), as on the map; the other tokens ride the left edge.
+// Damage is the health (ring or bar), as on the map; the other tokens ride the left edge.
 function enemyTokens(enemy: Enemy) {
   const { Damage: _damage, ...rest } = enemy.tokens ?? {}
   return rest
@@ -126,51 +124,41 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       @mouseleave="highlight.clearHover()"
       @click.stop="onClickEnemy(enemy, $event)"
     >
-      <SceneEnemyArt v-if="sceneSrc(enemy)" class="engaged-enemy-thumb__art" :image="cardImage(enemy.cardCode)" />
-      <img
+      <!-- the same face as on the map (SceneEnemyFace); the button keeps the click and the classes -->
+      <SceneEnemyFace
         v-if="sceneSrc(enemy)"
-        :src="sceneSrc(enemy)!"
-        alt=""
-        class="engaged-enemy-thumb__scene"
+        :frame="sceneSrc(enemy)!"
+        :image="cardImage(enemy.cardCode)"
+        :enemy="enemy"
+        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
+        :exhausted="enemy.exhausted"
+        :playingThreat="highlight.isPlayingThreat(enemy.id, enemy.cardId)"
+        :hovered="highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId)"
+        :attacking="hub.attackingEnemyIds.includes(enemy.id)"
+        :usable="enemyActions(enemy).length > 0"
         draggable="false"
-        data-fallback-chain=""
-        @error="markSceneEnemyFrameMissing()"
-      />
-      <span v-else class="engaged-enemy-thumb__crop">
-        <img
-          :src="cardImage(enemy.cardCode)"
-          alt=""
-          class="engaged-enemy-thumb__img card-token-art"
-          :style="{ '--art-crop': artCrop('enemy') }"
-          draggable="false"
+      >
+        <template #tokens><TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" /></template>
+      </SceneEnemyFace>
+      <template v-else>
+        <span class="engaged-enemy-thumb__crop">
+          <img
+            :src="cardImage(enemy.cardCode)"
+            alt=""
+            class="engaged-enemy-thumb__img card-token-art"
+            :style="{ '--art-crop': artCrop('enemy') }"
+            draggable="false"
+          />
+        </span>
+        <EnemyHealthBar
+          class="engaged-enemy-thumb__hp"
+          :reading="enemyHealthReading(enemy)"
+          :shot="highlight.shotOf(enemy.id, enemy.cardId)"
         />
-      </span>
-      <SceneEnemyStats
-        v-if="sceneSrc(enemy)"
-        :fight="enemy.modifiedFight"
-        :health="enemy.modifiedHealth"
-        :evade="enemy.modifiedEvade"
-        :printedFight="enemy.printedFight"
-        :printedEvade="enemy.printedEvade"
-        :reading="enemyHealthReading(enemy)"
-        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
-      />
-      <SceneEnemyDiscs
-        v-if="sceneSrc(enemy)"
-        class="engaged-enemy-thumb__discs"
-        :damage="enemy.healthDamage"
-        :horror="enemy.sanityDamage"
-        :threat="hub.attackingEnemyIds.includes(enemy.id)"
-      />
-      <EnemyHealthBar
-        v-if="!sceneSrc(enemy) || enemy.modifiedHealth === null"
-        class="engaged-enemy-thumb__hp"
-        :reading="enemyHealthReading(enemy)"
-        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
-      />
-      <div class="engaged-enemy-thumb__tokens">
-        <TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" />
-      </div>
+        <div class="engaged-enemy-thumb__tokens">
+          <TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" />
+        </div>
+      </template>
       <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
     </button>
   </div>
@@ -229,32 +217,14 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   background: color-mix(in oklch, var(--threat) 15%, black);
 }
 
+/* The scene face (SceneEnemyFace) sizes and rings itself: the button is only its box. Its diamonds
+   rise 166/765 of its width past its top: room for them above. */
 .engaged-enemy-thumb--scene {
-  width: var(--scene-enemy-width);
+  width: auto;
   height: auto;
-  /* the whole card shows (nothing to crop), its discs hang off its corners and its diamonds rise
-     166/765 of its width past its top: room for them above */
+  border: 0;
   overflow: visible;
   margin-top: calc(var(--scene-enemy-width) * 0.217);
-}
-
-.engaged-enemy-thumb__art {
-  border-radius: 3px;
-}
-
-/* the frame: in flow (it gives the token its height) and positioned, so it paints over the art */
-.engaged-enemy-thumb__scene {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 3px;
-}
-
-.engaged-enemy-thumb__discs {
-  --disc: 30cqw;
-  --disc-inset: -9cqw;
-  --disc-bottom: calc(var(--disc) * -0.46);
 }
 
 /* Room above the first token for its health bar, below the last scene one for the discs hanging off
@@ -287,44 +257,49 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   z-index: 10;
 }
 
-/* Exhausted: tilted 10° and grey, not see-through (the agreed look). The grey is on the card's
-   parts, not the button, so a usable ring keeps its colour; doom, clues and the like keep theirs. */
-.engaged-enemy-thumb--exhausted {
+/* Hovered on the board, or a threat row playing back on it (재생): above its neighbours. */
+.engaged-enemy-thumb--highlighted,
+.engaged-enemy-thumb--playing-threat {
+  z-index: 6;
+}
+
+.engaged-enemy-thumb--actionable {
+  cursor: pointer;
+}
+
+/* The fallback token (no scene images) draws its own state on the button; the scene face draws its
+   own (SceneEnemyFace), the same as on the map. Exhausted: tilted 10° and grey; the grey is on the
+   picture, so a ring and the tokens keep their colour. */
+.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--scene) {
   transform: rotate(10deg);
 }
 
-.engaged-enemy-thumb--exhausted > :not(.engaged-enemy-thumb__tokens) {
+.engaged-enemy-thumb--exhausted:not(.engaged-enemy-thumb--scene) > .engaged-enemy-thumb__crop {
   filter: grayscale(1) brightness(0.85);
 }
 
-/* Something to do with it (fight, evade, engage…): the usable ring, as on the map. */
-.engaged-enemy-thumb--actionable {
-  cursor: pointer;
+.engaged-enemy-thumb--actionable:not(.engaged-enemy-thumb--scene) {
   border-color: var(--usable);
   box-shadow: var(--usable-glow);
 }
 
-.engaged-enemy-thumb--attacking {
+.engaged-enemy-thumb--attacking:not(.engaged-enemy-thumb--scene) {
   border-color: var(--threat);
   box-shadow: var(--threat-glow);
 }
 
-/* On the board: glow, no lift. Hovering the thumb itself sets the hover ids too. */
-.engaged-enemy-thumb--highlighted {
+.engaged-enemy-thumb--highlighted:not(.engaged-enemy-thumb--scene) {
   border-color: var(--hovered);
   box-shadow: var(--hovered-glow);
-  z-index: 6;
 }
 
-/* A threat row playing back on this enemy (재생): louder than the attacking ring. */
-.engaged-enemy-thumb--playing-threat {
+.engaged-enemy-thumb--playing-threat:not(.engaged-enemy-thumb--scene) {
   border-color: var(--threat);
   box-shadow: var(--threat-glow-strong);
-  z-index: 6;
 }
 
-/* Doom, clues and the like hang on the left edge at the discs' size, as on the map: from just under
-   the fight diamond's left corner (16%), so two of them clear the damage disc below. */
+/* The fallback token's doom, clues and the like: on the left edge at the discs' size, as the scene
+   face carries them. */
 .engaged-enemy-thumb__tokens {
   position: absolute;
   top: 16%;
