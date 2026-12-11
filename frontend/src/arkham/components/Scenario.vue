@@ -97,7 +97,6 @@ import GenericChoiceModal from '@/arkham/components/GenericChoiceModal.vue';
 import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
 import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight';
 import { provideSkillTestIntro } from '@/arkham/composables/useSkillTestIntro';
-import { provideLogPlayback } from '@/arkham/composables/useLogPlayback';
 import SkillTestIntro from '@/arkham/components/SkillTestIntro.vue';
 import TurnIndicator from '@/arkham/components/TurnIndicator.vue'
 import ActionAnnouncer from '@/arkham/components/ActionAnnouncer.vue'
@@ -176,7 +175,6 @@ const choose = async (idx: number) => {
 }
 provideEnemyFirstFight(() => props.game, () => props.playerId, choose)
 provideSkillTestIntro()
-provideLogPlayback()
 const update = async (game: Game) => emit('update', game)
 
 // Seat shown by InvestigatorHudDock; written only by PlayerTabs' selected tab

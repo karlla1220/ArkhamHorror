@@ -234,7 +234,8 @@ export function formatChoiceTitle(
     if (sourceName) return sourceName
   }
 
-  if (message.tag === MessageType.TARGET_LABEL) {
+  // A portrait names the investigator it shows, like a target label does.
+  if (message.tag === MessageType.TARGET_LABEL || message.tag === MessageType.PORTRAIT_LABEL) {
     const targetName = resolveEntityDisplayName(game, dbCards, choice.targetRef, t)
     if (targetName) return targetName
     if (choice.labelHint) return choice.labelHint

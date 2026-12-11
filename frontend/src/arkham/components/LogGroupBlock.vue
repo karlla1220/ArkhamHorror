@@ -12,6 +12,7 @@
  * members; that has to render, not crash.
  */
 import { computed } from 'vue'
+import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { ArrowUturnLeftIcon } from '@heroicons/vue/20/solid'
 import LogPart from '@/arkham/components/LogPart.vue'
 import GameLogEntry from '@/arkham/components/GameLogEntry.vue'
@@ -57,6 +58,20 @@ const bandStats = computed(() =>
 )
 
 const hasDetail = computed(() => props.group.members.length > 0)
+// Lit while the board plays one of its rows, folded or not; marked if the last playback brought one.
+const playback = useLogPlayback()
+const seqsOf = (g: LogGroupItem): number[] => [
+  ...[g.header, g.summary].flatMap((e) => (e ? [e.seq] : [])),
+  ...g.members.flatMap((m) => (m.kind === 'entry' ? [m.entry.seq] : seqsOf(m))),
+]
+const seqs = computed(() => seqsOf(props.group))
+const playClass = computed(() =>
+  seqs.value.includes(playback.playing.value ?? NaN)
+    ? 'log-group--playing'
+    : seqs.value.some((q) => playback.fresh.value.has(q))
+      ? 'log-group--fresh'
+      : null,
+)
 const open = computed(() => hasDetail.value && props.isOpen(props.path))
 
 /* As in GameLogEntry: a block from an earlier scenario offers no undo (#6079). */
@@ -90,7 +105,7 @@ function requestUndo() {
 </script>
 
 <template>
-  <li class="log-group" :class="[`log-group--${tone}`, { 'log-entry--tail': isTail(path) }]">
+  <li class="log-group" :class="[`log-group--${tone}`, { 'log-entry--tail': isTail(path) }, playClass]">
     <component
       :is="hasDetail ? 'button' : 'div'"
       v-if="header"
@@ -354,5 +369,12 @@ button.log-group__band:focus-visible {
   .log-undo {
     transition: none;
   }
+}
+.log-group--playing {
+  box-shadow: 0 0 0 1px var(--usable), 0 0 12px color-mix(in oklch, var(--usable) 35%, transparent);
+}
+
+.log-group--fresh {
+  border-left: 3px solid var(--usable);
 }
 </style>
