@@ -41,13 +41,14 @@ function causeRect(entityId: string | null): DOMRect | null {
     ...document.querySelectorAll(`.hud-tile[data-entity-id="${id}"]`),
     ...document.querySelectorAll(`.card-container[data-index="${id}"]`),
     ...document.querySelectorAll(`[data-enemy-id="${id}"], [data-engaged-enemy-id="${id}"]`),
-    ...document.querySelectorAll(`img.card--locations[data-id="${id}"]`),
+    ...document.querySelectorAll(`.card--locations[data-id="${id}"]`),
     ...document.querySelectorAll(`[data-entity-id="${id}"], [data-id="${id}"]`),
   ].find((e) => {
     const r = e.getBoundingClientRect()
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
   })
-  return el ? (el.querySelector('img') ?? el).getBoundingClientRect() : null
+  // a location's scene tile holds the whole card image, cropped: its own box is what shows
+  return el ? (el.matches('.card--locations') ? el : el.querySelector('img') ?? el).getBoundingClientRect() : null
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

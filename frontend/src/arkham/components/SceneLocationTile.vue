@@ -34,7 +34,9 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 </script>
 
 <template>
-  <div class="scene-location" :style="{ '--card-ratio': aspect }">
+  <!-- card--locations: the board location element, as the card <img> was (overlay, action picker,
+       peer focus marks and the test intro find it by that class and data-id) -->
+  <div class="scene-location card--locations" :style="{ '--card-ratio': aspect }">
     <div class="scene-location__face">
       <img class="scene-location__card" :src="image" alt="" draggable="false" @load="onLoad" />
     </div>

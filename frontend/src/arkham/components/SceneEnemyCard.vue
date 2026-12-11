@@ -50,7 +50,16 @@ function onError() {
 </script>
 
 <template>
-  <div v-if="usable" class="scene-enemy" :class="{ 'scene-enemy--threat': threat }" :style="stamps">
+  <!-- data-image-id: hovering opens the card overlay with the whole card; it shows above the focus
+       screen this sits in (data-card-overlay-above), as the thumbnail it replaces did -->
+  <div
+    v-if="usable"
+    class="scene-enemy"
+    :class="{ 'scene-enemy--threat': threat }"
+    :style="stamps"
+    :data-image-id="artId"
+    data-card-overlay-above="true"
+  >
     <!-- data-fallback-chain: this image handles its own failure (the parent falls back to the card),
          so the global localized-image fallback must not swap in an English path that does not exist. -->
     <img class="scene-enemy__art" :src="src" :alt="dbCard?.name ?? ''" data-fallback-chain="" @error="onError" />

@@ -92,6 +92,8 @@ const { displayedImage, flipping } = useCardFlip(image)
 
 // A location shows as the top of its card with live discs (SceneLocationTile);
 // enemy-locations and story-backed locations keep the whole card.
+// the face the tile crops, for the card overlay (as `image` above, by art id)
+const sceneArt = computed(() => cardArt(props.location.cardCode, props.location.revealed ? '' : 'b'))
 const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
 
 const id = computed(() => props.location.id)
@@ -743,6 +745,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
               <SceneLocationTile
                 v-if="sceneTile"
                 :data-id="id"
+                :data-image-id="sceneArt"
                 :image="displayedImage"
                 :unrevealed="!location.revealed"
                 :shroud="location.modifiedShroud"
