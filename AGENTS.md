@@ -38,8 +38,8 @@ Transient, not reproduced on reload (the two exceptions above):
 |---|---|---|
 | 재생 (playback) | New log rows played as the big centre card and map effects | `useLogPlayback.ts`, `ActionAnnouncer.vue`, `logNews.ts` |
 | 재생 모달 (playback modal) | One played row as a small panel (who, verb, sentence, card art) beside the row's ring | `shown` rows in `LOG_PLAY_KINDS`, `ActionAnnouncer.vue` |
-| 재생 단계진행 (playback phase marker) | A round, turn or phase starting, as a big title | `marker` rows |
-| 재생 장면 (playback scene) | A played row that covers the board (act/agenda advance, a defeat); future full-screen playback goes here | `scene` rows |
+| 재생 단계진행 (playback phase marker) | A round or turn starting, as a big title | `marker` rows |
+| 재생 장면 (playback scene) | A played row that covers the board (a phase starting, act/agenda advance, a defeat); future full-screen playback goes here | `scene` rows |
 | 시선 (peer focus) | What another seat is hovering now | `useSharedFocus.ts`, `PeerFocusMarks.vue` |
 
 Reserved: 공지 (announcement) is the admin-written notice (`AnnouncementCard.vue`, `AnnouncementFeed.vue`). Don't use 공지/알림/announcement for anything in a game.

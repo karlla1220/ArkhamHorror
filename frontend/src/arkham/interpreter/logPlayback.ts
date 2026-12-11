@@ -3,11 +3,11 @@ import type { LogEntry, LogRefKind } from '@/arkham/types/GameLog'
 /* Which engine log rows are played back as they arrive (see AGENTS.md: playback
  * explains why the next question was asked).
  *
- * - marker: the game moving on (a round, a turn, a phase). Played big, so the
- *   player knows the game moved on without them.
- * - scene: a turn in the story -- an act or agenda advancing, an enemy defeated, an
- *   investigator out of the scenario (the engine logs a defeated investigator as
- *   eliminated). Played
+ * - marker (재생 단계진행): a round or a turn starting. Played big, so the player
+ *   knows the game moved on without them.
+ * - scene (재생 장면): a phase starting, or a turn in the story -- an act or agenda
+ *   advancing, an enemy defeated, an investigator out of the scenario (the engine
+ *   logs a defeated investigator as eliminated). Played
  *   as a scene, big in the middle over a dimmed board, as a reveal is.
  * - shown: something happening on the board or someone doing something, whatever
  *   caused it.
@@ -24,10 +24,10 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   // The game moving on.
   'log.round': 'marker',
   'log.turn': 'marker',
-  'log.phase.mythos': 'marker',
-  'log.phase.investigation': 'marker',
-  'log.phase.enemy': 'marker',
-  'log.phase.upkeep': 'marker',
+  'log.phase.mythos': 'scene',
+  'log.phase.investigation': 'scene',
+  'log.phase.enemy': 'scene',
+  'log.phase.upkeep': 'scene',
   'log.phase.campaign': 'hidden',
   'log.phase.resolution': 'hidden',
   'log.scenarioBegins': 'hidden',
