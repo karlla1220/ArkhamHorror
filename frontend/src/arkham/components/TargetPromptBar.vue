@@ -39,17 +39,18 @@ const {
   activePickerCategory,
   activePickerEnemyId,
   activePickerEntityId,
+  choicesForCategory,
 } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const isMoveFocusMode = computed(
-  () => highlight.activeCategory.value === 'move' && hub.value.actionDock.move.length > 0,
+  () => highlight.activeCategory.value === 'move' && choicesForCategory('move').length > 0,
 )
 const isFightFocusMode = computed(
-  () => highlight.activeCategory.value === 'fight' && hub.value.actionDock.fight.length > 0,
+  () => highlight.activeCategory.value === 'fight' && choicesForCategory('fight').length > 0,
 )
 const isEvadeFocusMode = computed(
-  () => highlight.activeCategory.value === 'evade' && hub.value.actionDock.evade.length > 0,
+  () => highlight.activeCategory.value === 'evade' && choicesForCategory('evade').length > 0,
 )
 const pickerOpen = computed(
   () => activePickerCategory.value !== null || activePickerEnemyId.value !== null || activePickerEntityId.value !== null,
@@ -65,29 +66,19 @@ const focusMode = computed<'move' | 'fight' | 'evade' | null>(() =>
 // action chips with map hover highlights right above the hand fan.
 const isTriggeredActionMode = computed(() => !isMoveFocusMode.value && isTriggeredActionPrompt(hub.value))
 
-const triggeredActionChoices = computed<InterpretedChoice[]>(() => {
-  const byIdx = new Map<number, InterpretedChoice>()
-  const combined = [
-    ...choicesOf(hub.value, 'action'),
-    ...hub.value.targetChoices,
-    ...hub.value.fallbackChoices,
-  ]
-  for (const item of combined) {
-    if (!byIdx.has(item.index)) byIdx.set(item.index, item)
-  }
-  return Array.from(byIdx.values()).sort((a, b) => a.index - b.index)
-})
+const triggeredActionChoices = computed(() => choicesOf(hub.value, 'action', 'target', 'fallback'))
+const targetChoices = computed(() => choicesOf(hub.value, 'target'))
 
 const displayChoices = computed<InterpretedChoice[]>(() => {
-  if (isMoveFocusMode.value) return hub.value.actionDock.move
+  if (isMoveFocusMode.value) return choicesForCategory('move')
   if (isTriggeredActionMode.value) return triggeredActionChoices.value
-  return [...hub.value.targetChoices, ...hub.value.fallbackChoices]
+  return choicesOf(hub.value, 'target', 'fallback')
 })
 
 const doneChoice = computed(() => {
   if (isMoveFocusMode.value) return null
   if (hub.value.surface !== 'targetPrompt' && !isTriggeredActionMode.value) return null
-  return hub.value.focusChoices.find((c) => c.isSkipOrDone) ?? null
+  return hub.value.allChoices.find((c) => c.kind === 'option' && c.isSkipOrDone) ?? null
 })
 
 const isMulliganPrompt = computed(() => doneChoice.value?.finishesMulligan ?? false)
@@ -96,7 +87,7 @@ const isMulliganPrompt = computed(() => doneChoice.value?.finishesMulligan ?? fa
 // (e.g. Daisy's discard pile before mulligan) are never miscounted as redraws.
 const mulliganBaseline = ref<{ playerId: string; initialTargetCount: number } | null>(null)
 watch(
-  () => [isMulliganPrompt.value, props.playerId, hub.value.targetChoices.length] as const,
+  () => [isMulliganPrompt.value, props.playerId, targetChoices.value.length] as const,
   ([active, pid, targetCount]) => {
     if (!active) {
       mulliganBaseline.value = null
@@ -115,7 +106,7 @@ watch(
 
 const mulliganRedrawCount = computed(() => {
   if (!isMulliganPrompt.value || !mulliganBaseline.value) return 0
-  return Math.max(0, mulliganBaseline.value.initialTargetCount - hub.value.targetChoices.length)
+  return Math.max(0, mulliganBaseline.value.initialTargetCount - targetChoices.value.length)
 })
 
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
@@ -142,7 +133,7 @@ const headerText = computed(() => {
   if (isMulliganPrompt.value) {
     return t('hud.target.mulliganHeader')
   }
-  if (hub.value.fallbackChoices.length > 0 && hub.value.targetChoices.length === 0 && !hub.value.promptTitle) {
+  if (targetChoices.value.length === 0 && choicesOf(hub.value, 'fallback').length > 0 && !hub.value.promptTitle) {
     return t('hud.target.availableHeader')
   }
   return resolvePromptHeader(hub.value, props.game, dbCards, t, {

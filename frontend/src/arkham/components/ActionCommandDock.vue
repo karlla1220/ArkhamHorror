@@ -52,7 +52,8 @@ const portrait = computed(() =>
   investigator.value ? investigatorPortrait(props.game, investigator.value.id) : null,
 )
 
-const dock = computed(() => hub.value.actionDock)
+const cardAbilities = computed(() => choicesForCategory('cardAbility'))
+const endTurn = computed(() => choicesForCategory('endTurn')[0] ?? null)
 
 const hasAnyAction = computed(() => choicesOf(hub.value, 'action').length > 0)
 
@@ -82,7 +83,7 @@ const CONTEXTUAL_BUTTONS = [
 ] as const
 
 const contextualButtons = computed(() =>
-  CONTEXTUAL_BUTTONS.map((b) => ({ ...b, count: dock.value[b.cat].length })).filter((b) => b.count > 0),
+  CONTEXTUAL_BUTTONS.map((b) => ({ ...b, count: choicesForCategory(b.cat).length })).filter((b) => b.count > 0),
 )
 
 function onHoverCategory(category: ActionCategory) {
@@ -262,7 +263,7 @@ function choiceTitle(item: InterpretedChoice): string {
       </div>
 
       <!-- Direct card/scenario abilities: open ActionPickerModal for preview-before-commit -->
-      <div v-if="dock.cardAbility.length > 0" class="ability-stack">
+      <div v-if="cardAbilities.length > 0" class="ability-stack">
         <button
           type="button"
           class="cmd-btn cmd-btn--wide cmd-btn--card-ability"
@@ -272,28 +273,28 @@ function choiceTitle(item: InterpretedChoice): string {
           @click="openCategoryPicker('cardAbility')"
         >
           <img
-            v-if="dock.cardAbility.length === 1 && choiceThumb(dock.cardAbility[0])"
-            :src="choiceThumb(dock.cardAbility[0])!"
+            v-if="cardAbilities.length === 1 && choiceThumb(cardAbilities[0])"
+            :src="choiceThumb(cardAbilities[0])!"
             alt=""
             class="cmd-btn__thumb"
             draggable="false"
           />
           <span class="cmd-btn__label">
             {{
-              dock.cardAbility.length === 1
-                ? choiceTitle(dock.cardAbility[0])
+              cardAbilities.length === 1
+                ? choiceTitle(cardAbilities[0])
                 : actionCategoryLabel('cardAbility', t)
             }}
           </span>
-          <span class="cmd-btn__count">{{ dock.cardAbility.length }}</span>
+          <span class="cmd-btn__count">{{ cardAbilities.length }}</span>
         </button>
       </div>
 
       <button
         type="button"
         class="cmd-btn cmd-btn--wide cmd-btn--end-turn"
-        :disabled="!dock.endTurn"
-        @click="dock.endTurn && onClickSingleChoice(dock.endTurn)"
+        :disabled="!endTurn"
+        @click="endTurn && onClickSingleChoice(endTurn)"
       >
         {{
           investigatorName
