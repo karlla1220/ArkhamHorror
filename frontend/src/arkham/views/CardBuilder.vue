@@ -3442,7 +3442,7 @@ async function onImport(event: Event) {
    depends on whether the branch before it ends in an element or in text, which
    is not a thing a space should depend on. */
 .in-set {
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 0.6em;
   margin-left: 0.5em;
   opacity: 0.6;
@@ -4018,7 +4018,7 @@ button.change-head:hover {
   align-items: center;
   color: var(--important);
   display: inline-flex;
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   font-size: 0.55em;
   gap: 0.35em;
   letter-spacing: 0.04em;

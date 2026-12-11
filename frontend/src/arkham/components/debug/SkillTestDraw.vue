@@ -189,7 +189,7 @@ const applyRevealRule = () => {
 .draw-debug {
   --draw-debug-line: rgba(255, 255, 255, 0.14);
   flex-shrink: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "GyeonggiBatang", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: min(12px, 2vw);
 }
 
@@ -242,7 +242,7 @@ const applyRevealRule = () => {
   width: min(360px, 85vw);
   max-height: 65vh;
   overflow-y: auto;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "GyeonggiBatang", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 12px;
   display: flex;
   flex-direction: column;

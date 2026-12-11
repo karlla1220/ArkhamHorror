@@ -1667,7 +1667,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-stat-label {
   padding-bottom: 3px;
   border-bottom: 1px solid rgba(83, 70, 52, 0.4);
-  font-family: Georgia, serif;
+  font-family: "GyeonggiBatang", Georgia, serif;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -1909,7 +1909,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-result-stamp__word {
-  font-family: Georgia, serif;
+  font-family: "GyeonggiBatang", Georgia, serif;
   font-size: 1.35rem;
   font-weight: 900;
   letter-spacing: 0.12em;
