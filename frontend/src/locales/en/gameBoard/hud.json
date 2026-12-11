@@ -29,6 +29,8 @@
     "discardThis": "Discard this card",
     "attackChecking": "Checking whether it can hit this enemy",
     "attackUnknown": "Asks for a choice first, then attacks this enemy",
+    "investigateChecking": "Checking whether it can investigate here",
+    "investigateUnknown": "Asks for a choice first, then investigates",
     "attackBlocked": "Cannot attack this enemy",
     "title": "Choose Action",
     "subtitle": "Choose an action. Costs are not paid until you select it.",
