@@ -15,7 +15,7 @@ Components rendered only inside the drawer (lose their last mount point): `Agend
 
 1. **Dock takes the encounter piles and the victory display; the top bar's right side goes.** Done in the
    first commit. The drawer keeps its encounter-deck and victory sections for mobile only.
-2. Slim agenda/act banners (잠식 doom, name top-left, seals bottom-left, track bottom-right), replacing
+2. **Done.** Slim agenda/act banners (잠식 doom, name top-left, seals bottom-left, track bottom-right), replacing
    the top-bar pills. Keep `data-anchor-id`, the highlight/playback classes (update `harness/e2e/scenarios/playback.mjs`),
    action badges, `pick()`, modifier pip, `data-image-id`/`data-sideways`.
 3. Attached / next-to / under cards hang below the banner and the bar grows by them; enemies next to the
@@ -53,9 +53,9 @@ EncounterDeck has no keyboard activation.
 - [ ] [choice] Act card click: `TargetLabel` on the act, else toggles an AbilitiesMenu below the card — `Act.vue:283-298, 483-497, 539-546`. Kept by top-bar act buttons (`ScenarioTopBar.vue:436-450`) until they go.
 - [ ] [choice] Act objective ring (`act--objective`, `objective-ring`) when an `Objective` ability is offered — `Act.vue:103-107, 467-473`. Top bar: `advance` badge + `stb-card-pill--advance` (`ScenarioTopBar.vue:110-111, 216, 382`).
 - [ ] [choice] Act "objective blocked" lock badge (CannotTriggerFastAbilities in a player window; tooltip, `data-image-id` of the blocking card) — `Act.vue:113-136, 475-482`. NOT kept.
-- [ ] [choice] Top-bar action badge kinds (advance/target/action/forced/fast/reaction) with icon and HTML ability tooltip — `ScenarioTopBar.vue:89-122, 355-369, 436-450`. Must move to the new banner.
-- [ ] [choice] Top-bar `pick()` routes an ActionAbility through `actionHub.confirmAction` (opens ActionPickerModal anchored on `data-anchor-id`) — `ScenarioTopBar.vue:49-57`, `src/arkham/composables/useActionHub.ts:126-137`. Must move.
-- [ ] [choice] Pill is a button only with exactly one choice (`primaryChoiceIndex`; `role=button`, `tabindex=0`, Enter key) — `ScenarioTopBar.vue:149, 187, 295-306, 375-391`. Must move.
+- [x] [choice] Top-bar action badge kinds (advance/target/action/forced/fast/reaction) with icon and HTML ability tooltip — `ScenarioTopBar.vue:89-122, 355-369, 436-450`. Must move to the new banner. **Done (stage 2):** → kept in the banner's foot.
+- [x] [choice] Top-bar `pick()` routes an ActionAbility through `actionHub.confirmAction` (opens ActionPickerModal anchored on `data-anchor-id`) — `ScenarioTopBar.vue:49-57`, `src/arkham/composables/useActionHub.ts:126-137`. Must move. **Done (stage 2):** → unchanged in the banner.
+- [x] [choice] Pill is a button only with exactly one choice (`primaryChoiceIndex`; `role=button`, `tabindex=0`, Enter key) — `ScenarioTopBar.vue:149, 187, 295-306, 375-391`. Must move. **Done (stage 2):** → unchanged in the banner.
 - [ ] [choice] Drawer auto-opens when an agenda or act has more than one choice (`hasMultiChoiceAgendaOrAct`) — `Scenario.vue:2483-2487, 2535`. NOT kept.
 - [x] [choice] Encounter-discard choice (`TargetLabel` on a `CardIdTarget` in the discard, or an `EnemyTarget` whose card is there) auto-opens the drawer, rings the discard popover (`highlighted`) and forces it open, and closes any CardRow — `Scenario.vue:1869-1879, 2016-2026, 2511-2512, 2949, 2956`. NOT kept (BottomDeckDock slot has no highlight and no auto-open). **Done:** → dock slot rings `bdd-slot--can-interact`; desktop opens the discard card row (Scenario.vue watcher). Not yet seen live with a real question.
 - [x] [choice] Victory-display choice (`TargetLabel` / `CardPile` naming a victory card) shows VictoryDisplay with its popover ringed — `Scenario.vue:2470-2482, 2574, 2594, 2921`, `CardsUnderIndicator.vue:105-106`. NOT kept (BottomDeckDock victory pill has no highlight). **Done:** → victory popover `highlighted` + `autoShowWhenOnlyChoice`.
@@ -98,15 +98,15 @@ EncounterDeck has no keyboard activation.
 
 ## Display
 
-- [ ] [view] Agenda doom meter: shows max(agenda doom, total doom) / threshold with fill %, raised/lowered threshold colouring, open meter when no threshold — `ScenarioTopBar.vue:124-139, 327-343`. Must move to the new banner.
+- [x] [view] Agenda doom meter: shows max(agenda doom, total doom) / threshold with fill %, raised/lowered threshold colouring, open meter when no threshold — `ScenarioTopBar.vue:124-139, 327-343`. Must move to the new banner. **Done (stage 2):** → doom seal bottom-left (`stb-doom-meter`, raised/lowered/open) plus 잠식 (`--stb-rot`, `stb-card-pill--doom-near`).
 - [ ] [view] Agenda doom pool on the card (hidden on a flipped agenda unless it still has doom), eclipse and ward tokens — `Agenda.vue:300-301, 388-399`. NOT kept.
-- [ ] [view] Agenda extra token badges (any non-doom token) — `ScenarioTopBar.vue:145-147, 344-346`. Must move.
-- [ ] [view] Act clue / resource / breach pools — `Act.vue:311-317, 501-507`; top-bar badges `ScenarioTopBar.vue:188-189, 209, 415-424`. Must move.
+- [x] [view] Agenda extra token badges (any non-doom token) — `ScenarioTopBar.vue:145-147, 344-346`. Must move. **Done (stage 2):** → banner foot.
+- [x] [view] Act clue / resource / breach pools — `Act.vue:311-317, 501-507`; top-bar badges `ScenarioTopBar.vue:188-189, 209, 415-424`. Must move. **Done (stage 2):** → banner foot (clue seal, resource/breach badges).
 - [ ] [view] Treachery / under / keys / breaches count badges on the pills — `ScenarioTopBar.vue:347-352, 422-433`. Must move or be replaced by the hanging cards.
-- [ ] [view] Agenda/act title (localized via `lookupCardName`), step label, aria-label "Agenda N — name" — `ScenarioTopBar.vue:150-157, 196-203`. Must move.
-- [ ] [view] Thumbnail crop: agenda front crops left, act front crops right, backs full — `ScenarioTopBar.vue:160, 206, 308-317, 393-402`. Must move (smoke-tested).
-- [ ] [view] Modifier pip + `data-modifiers` / `data-stats` (threshold reading) for the magnifier — `Agenda.vue:303-315, 381-384`, `Act.vue:450-458, 495-498`, `ScenarioTopBar.vue:173-175, 219-220, 302-304, 318-322`. Must move.
-- [ ] [view] `data-image-id` + `data-sideways="true"` on pills so CardOverlay magnifies the card sideways — `ScenarioTopBar.vue:301-302, 387-388`, `CardOverlay.vue:233`. Must move.
+- [x] [view] Agenda/act title (localized via `lookupCardName`), step label, aria-label "Agenda N — name" — `ScenarioTopBar.vue:150-157, 196-203`. Must move. **Done (stage 2):** → name from the top-left, step after the short kind label (`agendaShort`/`actShort`).
+- [x] [view] Thumbnail crop: agenda front crops left, act front crops right, backs full — `ScenarioTopBar.vue:160, 206, 308-317, 393-402`. Must move (smoke-tested). **Done (stage 2):** → `stb-card-pill__thumb--left/--right/--full` as background crops.
+- [x] [view] Modifier pip + `data-modifiers` / `data-stats` (threshold reading) for the magnifier — `Agenda.vue:303-315, 381-384`, `Act.vue:450-458, 495-498`, `ScenarioTopBar.vue:173-175, 219-220, 302-304, 318-322`. Must move. **Done (stage 2):** → pip top-right of the banner; attributes unchanged.
+- [x] [view] `data-image-id` + `data-sideways="true"` on pills so CardOverlay magnifies the card sideways — `ScenarioTopBar.vue:301-302, 387-388`, `CardOverlay.vue:233`. Must move. **Done (stage 2).**
 - [ ] [view] Flipped agenda back errata (Doom of Arkham Pt II c11691b `data-errata`) — `Agenda.vue:59-73, 380`. NOT kept.
 - [ ] [view] Flip animation on agenda/act image change (`useCardFlip`, `card--flipping`, diagonal) — `Agenda.vue:57, 375`, `Act.vue:61, 488-489`. NOT kept.
 - [ ] [view] Portrait backs detected from the loaded image (act/agenda flipping to an enemy/location) — `Agenda.vue:289-298`, `Act.vue:300-309`. NOT kept.
@@ -128,7 +128,7 @@ EncounterDeck has no keyboard activation.
 
 ## Playback
 
-- [ ] [playback] Agenda/act pill rings: `stb-card-pill--highlighted` (hovered choice, not while threat), `stb-card-pill--playing-threat` (a played log row naming it), `playback-anchor` (where the 재생 모달 sits) — `ScenarioTopBar.vue:52, 300, 380-386`. Must move to the new banner (harness asserts on them).
+- [x] [playback] Agenda/act pill rings: `stb-card-pill--highlighted` (hovered choice, not while threat), `stb-card-pill--playing-threat` (a played log row naming it), `playback-anchor` (where the 재생 모달 sits) — `ScenarioTopBar.vue:52, 300, 380-386`. Must move to the new banner (harness asserts on them). **Done (stage 2):** → same classes on the banner.
 - [ ] [playback] Agenda.vue and Act.vue carry no ring at all; only the top-bar pills do. The new banner is the only agenda/act ring once the pills go.
 - [ ] [playback] Entities drawn in the drawer ring themselves (`enemy--playing-threat`, `treachery--playing-threat`, `playback-anchor` in Enemy/Treachery/Asset) — `Enemy.vue:500, 536, 556`, `Treachery.vue:188`, `Asset.vue:513`. Kept only if those components are mounted in the new home.
 - [ ] [playback] `.playback-anchor` outside the map gets the CSS anchor name only when the map has none — `src/styles/components.css:535-540`. The banner copy must be the one visible copy.
@@ -142,10 +142,10 @@ EncounterDeck has no keyboard activation.
 - [ ] [harness] `[class*="can-interact"]` "offered" list (catches `act--can-interact`, `key--can-interact`, `enemy--can-interact`, `can-interact` on decks/tarot; not `agenda--can-progress`) — `frontend/harness/e2e/table.mjs:87`, `run.mjs:169-172`, `checks/dom.mjs:43`. Banner clickables should keep a `--can-interact` class.
 - [ ] [harness] Smoke test mounts ScenarioTopBar with `shelfOpen`/`shelfAutoOpen` props — `frontend/tests/hudComponentsSmoke.test.mjs:475-482`.
 - [ ] [harness] Smoke asserts `stb-action-btn--forced` + "강제 격발" — `frontend/tests/hudComponentsSmoke.test.mjs:1002-1027`.
-- [ ] [harness] Smoke asserts `scenario-top-bar`, agenda/act names, "1 / 3", `stb-doom-icon`, `stb-card-pill__thumb--left/--right`, `stb-action-btn--action`, `action-icon`, "탐사", `data-image-id="01105"/"01108"`, `data-sideways="true"`, `stb-util-btn--actionable`, `stb-card-pill--actionable` — `frontend/tests/hudComponentsSmoke.test.mjs:1029-1077`.
+- [x] [harness] Smoke asserts `scenario-top-bar`, agenda/act names, "1 / 3", `stb-doom-icon`, `stb-card-pill__thumb--left/--right`, `stb-action-btn--action`, `action-icon`, "탐사", `data-image-id="01105"/"01108"`, `data-sideways="true"`, `stb-util-btn--actionable`, `stb-card-pill--actionable` — `frontend/tests/hudComponentsSmoke.test.mjs:1029-1077`. **Done (stage 2):** → passes against the banner (only the encounter-deck assertion moved, see stage 1).
 - [x] [harness] Smoke asserts `stb-symbol-strip` and "×2" in the top bar — `frontend/tests/hudComponentsSmoke.test.mjs:1200-1223`. **Done:** → now asserts `bdd-symbol-strip`.
 - [ ] [harness] Smoke asserts BottomDeckDock: `bottom-deck-dock`, `bdd-chaos-medallion`, `bdd-symbol-strip`, `bdd-victory-pill`, `encounter-deck` + `can-interact`, `bdd-slot--empty` — `frontend/tests/hudComponentsSmoke.test.mjs:1652-1691`. Survives; extend if discard gains a ring/drop.
-- [ ] [harness] `data-anchor-id` on agenda/act pills is the first lookup of `entityElements` (peer focus marks, ActionPickerModal anchor, skill-test cause) — `src/arkham/boardAnchor.ts:9-18`, `ScenarioTopBar.vue:299, 379`. New banner must carry it.
+- [x] [harness] `data-anchor-id` on agenda/act pills is the first lookup of `entityElements` (peer focus marks, ActionPickerModal anchor, skill-test cause) — `src/arkham/boardAnchor.ts:9-18`, `ScenarioTopBar.vue:299, 379`. New banner must carry it. **Done (stage 2):** → same attribute on the banner.
 
 ## Scenario-specific
 
