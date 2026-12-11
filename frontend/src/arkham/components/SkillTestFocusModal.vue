@@ -61,6 +61,7 @@ import {
   type SkillTest,
 } from '@/arkham/types/SkillTest'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useCardStore } from '@/stores/cards'
 import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
@@ -240,6 +241,7 @@ const commitSlots = computed(() => {
     uncommitByCard.delete(contents.id)
     return {
       key: `in-${contents.id}`,
+      cardId: contents.id as string | null,
       code: contents.cardCode,
       committed: true,
       item: uncommit,
@@ -247,12 +249,39 @@ const commitSlots = computed(() => {
     }
   })
   for (const item of uncommitByCard.values()) {
-    slots.push({ key: `in-${item.index}`, code: item.targetRef?.cardCode ?? '', committed: true, item, portrait: null })
+    slots.push({ key: `in-${item.index}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: true, item, portrait: null })
   }
   for (const item of availableCommitChoices.value) {
-    slots.push({ key: `hand-${item.index}`, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
+    slots.push({ key: `hand-${item.index}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
   }
   return slots
+})
+
+/* Each committed card's own share of the icons, for the playback to step the number by:
+ * its printed icons that match the test (a wild counts, a wild-minus takes one). Only when
+ * those add up to the backend's icon value exactly; otherwise (an icon an effect added or
+ * took away) no card gets a share, and the playback moves the number evenly. */
+const cardStore = useCardStore()
+const committedIconValues = computed<Map<string, number> | null>(() => {
+  const r = skillTestResults.value
+  if (!r) return null
+  const tested = new Set<string>(props.skillTest.skills)
+  const values = new Map<string, number>()
+  for (const card of committedCards.value) {
+    const { id, cardCode } = Cards.toCardContents(card)
+    const def = cardStore.cards.find((d) => d.cardCode === cardCode)
+    if (!def) return null
+    values.set(
+      id,
+      def.skills.reduce(
+        (n, icon) =>
+          n + (icon.tag === 'WildIcon' ? 1 : icon.tag === 'WildMinusIcon' ? -1 : tested.has(icon.contents) ? 1 : 0),
+        0,
+      ),
+    )
+  }
+  const sum = [...values.values()].reduce((a, b) => a + b, 0)
+  return sum === r.skillTestResultsIconValue ? values : null
 })
 
 // Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
@@ -938,6 +967,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         :tokens="duelTokens"
         :committedRoot="committedBoxEl"
         :printedSkill="printedSkill"
+        :boosted="skillMods.length > 0 || skillTest.committedCards.length > 0"
         :drawIndex="startSkillTestAction"
         @choose="choose"
         @playing="duelPlaying = $event"
@@ -1030,6 +1060,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             v-for="slot in commitSlots"
             :key="slot.key"
             class="st-commit-slot"
+            :data-value="slot.cardId ? committedIconValues?.get(slot.cardId) : undefined"
             :class="{
               'card-row-card': slot.committed,
               'st-commit-slot--in': slot.committed,

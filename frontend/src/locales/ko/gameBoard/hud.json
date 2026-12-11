@@ -157,7 +157,7 @@
     "causeLine": "{name} · {skills} 판정",
     "pumpTitle": "판정에 힘 더하기",
     "noteSkill": "능력치",
-    "noteWithCommits": "능력치 + 투입",
+    "noteWithCommits": "능력치 + 보정",
     "noteFinal": "최종",
     "emptyToken": "혼돈 토큰",
     "oddsChip": "성공 확률 {percent}%",

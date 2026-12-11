@@ -157,7 +157,7 @@
     "causeLine": "{name} · {skills} test",
     "pumpTitle": "Boost this test",
     "noteSkill": "skill",
-    "noteWithCommits": "skill + committed",
+    "noteWithCommits": "skill + bonuses",
     "noteFinal": "final",
     "emptyToken": "Chaos token",
     "oddsChip": "Success {percent}%",

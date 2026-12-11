@@ -7,13 +7,15 @@
  * for whoever is watching when the backend's update lands:
  *  - a slot reel for each token that appears, stopping left to right; a token
  *    revealed later in the same test (a bless's extra draw, a redraw) spins briefly;
- *  - when the results arrive: the number slides from skill-plus-committed down to
- *    the skill alone -- or to the printed skill when the modifiers on the source row
- *    account for the rest, and then each modifier fires its own stated value into it --
- *    then each committed card fires a shot into it, then each token does, and the count
- *    moves by the backend's own sums (`IconValue`, `ChaosTokensValue`) from the first hit
- *    to the last -- there is no per-card or per-token value to split it by, so none is
- *    made up;
+ *  - when the results arrive and the reels have stopped: the number slides from
+ *    skill-plus-what-adds down to the skill alone -- or to the printed skill when the
+ *    modifiers on the source row account for the rest -- then each source fires a beam
+ *    into it (skillTestBeam.ts), 0.24s apart: the modifiers, the committed cards, then
+ *    the tokens. The number turns as each beam lands, by that source's own value when
+ *    something says it (a modifier's stated value; a card's printed icons, which the modal
+ *    gives only when they add up to the backend's IconValue; the token faces when they
+ *    add up to ChaosTokensValue), else evenly across the landings by the backend's sum --
+ *    no share is made up beyond that;
  *  - the verdict.
  * A reload, or a seat that arrives late, sees the end state at once: nothing here
  * decides what the test is, only how fast its end state is shown (AGENTS.md). */
@@ -25,14 +27,13 @@ import type { SkillTest, SkillTestResults } from '@/arkham/types/SkillTest'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
 import { chaosTokenImage, type ChaosToken, type TokenFace } from '@/arkham/types/ChaosToken'
 import {
-  countSteps,
   duelTotal,
   motionTokenImage,
   newlyRevealed,
   reelFaces,
-  signedValue,
   type BagFace,
 } from '@/arkham/skillTestPlayback'
+import { createBeamLayer, STEP } from '@/arkham/skillTestBeam'
 
 const props = defineProps<{
   game: Game
@@ -47,6 +48,9 @@ const props = defineProps<{
   // The skill before the modifiers, when they account for all of it (see the modal's
   // printedSkill); null when they don't, and the modifiers fire no shots.
   printedSkill: number | null
+  // Something adds to the skill before the tokens (a modifier on the source row, a
+  // committed card): the number's note says so.
+  boosted: boolean
   // The question's "draw a token" choice, -1 when this seat has none.
   drawIndex: number
 }>()
@@ -76,7 +80,7 @@ const noteSkill = computed(() => t('hud.skillTest.noteSkill'))
 const noteWithCommits = computed(() => t('hud.skillTest.noteWithCommits'))
 const noteFinal = computed(() => t('hud.skillTest.noteFinal'))
 const naturalNote = computed(() =>
-  results.value ? noteFinal.value : props.skillTest.committedCards.length > 0 ? noteWithCommits.value : noteSkill.value,
+  results.value ? noteFinal.value : props.boosted ? noteWithCommits.value : noteSkill.value,
 )
 // While the playback runs, the number and its note are its own; null otherwise.
 const shown = ref<number | null>(null)
@@ -123,7 +127,6 @@ function setDisc(id: string, el: unknown) {
 
 const numberEl = ref<HTMLElement | null>(null)
 const noteEl = ref<HTMLElement | null>(null)
-const flashEl = ref<HTMLElement | null>(null)
 const diffEl = ref<HTMLElement | null>(null)
 const bandEl = ref<HTMLElement | null>(null)
 
@@ -152,16 +155,17 @@ const anim = (el: Element, frames: Keyframe[], ms: number, o: { easing?: string;
 
 watch(
   () => props.tokens.map((tk) => tk.id),
-  async (ids) => {
+  (ids) => {
     const fresh = newlyRevealed(seen, ids)
     // A token after the test's first reveal (an extra draw, a redraw) spins briefly.
     const again = seen.size > 0
     for (const id of ids) seen.add(id)
     if (fresh.length === 0 || reduce) return
     for (const id of fresh) spinning.add(id)
-    await nextTick()
     const g = gen
-    pendingReveal = Promise.all([pendingReveal, ...fresh.map((id, i) => spin(id, i, again, g))])
+    // Set before the reels mount: the results watcher runs in the same flush, right after
+    // this one, and its playback must wait for these reels to stop.
+    pendingReveal = Promise.all([pendingReveal, nextTick().then(() => Promise.all(fresh.map((id, i) => spin(id, i, again, g))))])
   },
 )
 
@@ -209,6 +213,22 @@ async function spin(id: string, order: number, again: boolean, g: number) {
   await stopFx(el)
 }
 
+// The reel's stop sparks fly over the page.
+const fxEls = new Set<HTMLElement>()
+function fx(cls: string, x: number, y: number): HTMLElement {
+  const e = document.createElement('div')
+  e.className = cls
+  e.style.left = `${x}px`
+  e.style.top = `${y}px`
+  document.body.appendChild(e)
+  fxEls.add(e)
+  return e
+}
+function drop(e: HTMLElement) {
+  fxEls.delete(e)
+  e.remove()
+}
+
 // The stop: the token lands (1.14 -> 0.96 -> 1), a ring spreads, sparks fly.
 async function stopFx(el: HTMLElement) {
   const r = el.getBoundingClientRect()
@@ -232,123 +252,81 @@ async function stopFx(el: HTMLElement) {
   await wait(380)
 }
 
-/* ---- the shots ---- */
-const fxEls = new Set<HTMLElement>()
-function fx(cls: string, x: number, y: number, tone?: 'neg', text?: string): HTMLElement {
-  const e = document.createElement('div')
-  e.className = `${cls}${tone ? ` ${cls}--neg` : ''}`
-  e.style.left = `${x}px`
-  e.style.top = `${y}px`
-  if (text) e.textContent = text
-  document.body.appendChild(e)
-  fxEls.add(e)
-  return e
-}
-function drop(e: HTMLElement) {
-  fxEls.delete(e)
-  e.remove()
-}
-const centre = (el: Element) => {
-  const r = el.getBoundingClientRect()
-  return [r.left + r.width / 2, r.top + r.height / 2] as const
-}
+/* ---- the beams ---- */
+const beams = createBeamLayer()
 
-// Light gathers at the source into an orb, which flies straight into the number.
-const CHARGE = 260
-const FLY = 170
-const SHOT = CHARGE + FLY
-const STAGGER = 240
-function shoot(from: Element, to: Element, label: string, neg: boolean): Promise<unknown> {
-  const [x0, y0] = centre(from)
-  const [x1, y1] = centre(to)
-  const dx = x1 - x0
-  const dy = y1 - y0
-  const ang = (Math.atan2(dy, dx) * 180) / Math.PI
-  const tone = neg ? 'neg' : undefined
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + 0.3
-    const rr = 46 + (i % 3) * 12
-    const sp = fx('st-fx-spark', x0, y0, tone)
-    anim(sp, [
-      { transform: `translate(${Math.cos(a) * rr}px,${Math.sin(a) * rr}px) scale(.6)`, opacity: 0 },
-      { opacity: 1, offset: 0.3 },
-      { transform: 'translate(0,0) scale(1)', opacity: 1 },
-    ], CHARGE, { delay: i * 12, easing: 'ease-in' }).then(() => drop(sp))
-  }
-  const orb = fx('st-fx-orb', x0, y0, tone)
-  const tx = label ? fx('st-fx-orbtxt', x0, y0, tone, label) : null
-  const beam = fx('st-fx-beam', x0, y0, tone)
-  beam.style.width = `${Math.hypot(dx, dy)}px`
-  beam.style.transform = `rotate(${ang}deg)`
-  if (tx) anim(tx, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], CHARGE)
-  return anim(orb, [{ transform: 'scale(.2)', opacity: 0.4 }, { transform: 'scale(1.5)', opacity: 1 }], CHARGE, { easing: 'ease-in' }).then(() => {
-    anim(beam, [
-      { transform: `rotate(${ang}deg) scaleX(0)`, opacity: 1 },
-      { transform: `rotate(${ang}deg) scaleX(1)`, opacity: 1, offset: 0.55 },
-      { transform: `rotate(${ang}deg) scaleX(1)`, opacity: 0 },
-    ], FLY * 2, { easing: 'ease-out' }).then(() => drop(beam))
-    if (tx) anim(tx, [{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px)`, opacity: 0.9 }], FLY, { easing: 'cubic-bezier(.6,0,.9,.6)' }).then(() => drop(tx))
-    return anim(orb, [{ transform: 'scale(1.5)' }, { transform: `translate(${dx}px,${dy}px) scale(1)` }], FLY, { easing: 'cubic-bezier(.6,0,.9,.6)' }).then(() => drop(orb))
-  })
-}
-
-function flash(neg: boolean) {
-  if (!flashEl.value) return
-  anim(flashEl.value, [{ opacity: 1, transform: 'scale(.5)', borderColor: neg ? 'var(--st-neg)' : 'var(--hovered)' }, { opacity: 0, transform: 'scale(1.6)' }], 420)
-}
-async function land(v: number, neg: boolean) {
+/* The number turns as a stream lands: the new value comes in a little large and bright
+ * and settles while the old one lifts away over it (a ~130ms crossfade, not a cut), so
+ * each source reads as one step. */
+const ghost = ref('')
+const ghostEl = ref<HTMLElement | null>(null)
+async function turn(v: number, note?: string) {
+  const before = displayNumber.value
   shown.value = Math.max(0, v)
-  flash(neg)
-  if (numberEl.value) await anim(numberEl.value, [{ transform: 'scale(1.3)' }, { transform: 'none' }], 260)
+  if (note !== undefined) shownNote.value = note
+  ghost.value = String(before)
+  await nextTick()
+  if (ghostEl.value)
+    anim(ghostEl.value, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.94)' }], 150, {
+      easing: 'ease-out',
+      fill: 'none',
+    })
+  if (numberEl.value)
+    anim(
+      numberEl.value,
+      [
+        { opacity: 0, transform: 'scale(1.22)', filter: 'brightness(1.6)' },
+        { opacity: 1, offset: 0.35 },
+        { opacity: 1, transform: 'none', filter: 'none' },
+      ],
+      260,
+      { easing: 'ease-out', fill: 'none' },
+    )
 }
 
-/* One volley: `els` fire in turn, STAGGER apart; the number moves from `a` to `b`
- * evenly from the first hit to the last. A label rides a shot only when the backend
- * gives that shot's own value (one token: its value is the tokens' sum). */
-async function volley(els: Element[], a: number, b: number, label: (i: number) => string, neg: (i: number) => boolean, onFirstHit?: () => void) {
-  const to = numberEl.value
-  if (!to || els.length === 0) {
-    shown.value = Math.max(0, b)
-    return
-  }
-  const shots = els.map((el, i) =>
-    wait(i * STAGGER)
-      .then(() => {
-        el.classList.remove('st-duel-armed')
-        el.classList.add('st-duel-lit')
-        return shoot(el, to, label(i), neg(i))
-      })
-      .then(() => {
-        el.classList.remove('st-duel-lit')
-        flash(neg(i))
+// A source, what the number turns to when its stream lands, and how it fires.
+interface Source {
+  el: HTMLElement
+  to: number
+  // From the source row: a gentle curve, and the source greys once spent. A token: straight.
+  row: boolean
+  note?: string
+  // Red whatever the step (an automatic failure striking a number already at 0).
+  red?: boolean
+}
+
+/* The sources fire STEP apart, the next charging while the previous stream is still in
+ * flight; the number turns on each landing. A step down is red, with the laser. */
+async function fireAll(list: Source[], from: number, g: number) {
+  const target = numberEl.value
+  if (!target) return
+  await Promise.all(
+    list.map((s, i) =>
+      wait(i * STEP).then(() => {
+        if (g !== gen) return
+        const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
+        const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
+        return shot.hit.then(() => {
+          if (g === gen) void turn(s.to, s.note)
+        })
       }),
+    ),
   )
-  await wait(SHOT)
-  onFirstHit?.()
-  const span = (els.length - 1) * STAGGER
-  const steps = countSteps(a, b)
-  if (span > 0 && steps.length > 1) {
-    for (const v of steps.slice(0, -1)) {
-      shown.value = Math.max(0, v)
-      if (numberEl.value) anim(numberEl.value, [{ transform: 'scale(1.18)' }, { transform: 'none' }], 140)
-      await wait(span / steps.length)
-    }
-  }
-  await Promise.all([land(b, b < a), ...shots])
 }
 
-/* The number slides from skill-plus-committed down to the skill alone: out
- * downwards, in from above, never fully faded, so it reads as a move and not a
- * blink. The committed cards take a soft glow meanwhile -- they hold what left the
- * number -- and give it back when they fire. */
+/* `n` parts of `total`, as running sums from `a`, when nothing says what each part is:
+ * the number then moves evenly from the first landing to the last. */
+const evenly = (a: number, total: number, n: number) => Array.from({ length: n }, (_, i) => a + Math.round((total * (i + 1)) / n))
+const sums = (a: number, parts: number[]) => parts.map((p) => (a += p))
+
+/* The number slides from skill-plus-what-adds down to where the sources start: out
+ * downwards, in from above, never fully faded, so it reads as a move and not a blink. */
 async function settle(to: number) {
   const from = shown.value ?? to
-  const cards = [...modSources(), ...committedCards()]
   if (from === to) {
     shownNote.value = noteSkill.value
     return
   }
-  for (const c of cards) c.classList.add('st-duel-armed')
   const num = numberEl.value
   const note = noteEl.value
   if (note) anim(note, [{ opacity: 1 }, { opacity: 0.3 }], 170, { easing: 'ease-in' })
@@ -361,11 +339,10 @@ async function settle(to: number) {
 
 const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.card-row-card') ?? [])]
 const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
-const liveDiscs = () => liveTokens.value.flatMap((tk) => discEls.get(tk.id) ?? [])
 
-async function verdictFx(success: boolean) {
+async function verdictFx(success: boolean, discs: HTMLElement[]) {
   if (success) {
-    for (const el of liveDiscs()) {
+    for (const el of discs) {
       const b = document.createElement('div')
       b.className = 'st-disc__burst'
       el.appendChild(b)
@@ -380,53 +357,72 @@ async function verdictFx(success: boolean) {
 
 async function play(r: SkillTestResults, g: number) {
   playing.value = true
-  await pendingReveal
+  // The token of this update reaches here through the parent, possibly later in the same
+  // flush than the results: let the flush end, then wait until every reel has stopped.
+  await nextTick()
+  for (let p = null as Promise<unknown> | null; p !== pendingReveal && g === gen; ) {
+    p = pendingReveal
+    await p
+  }
   if (g !== gen) return
-  const live = liveDiscs()
-  const autoFail = liveTokens.value.filter((tk) => tk.face === 'AutoFail').flatMap((tk) => discEls.get(tk.id) ?? [])
+  const discs = liveTokens.value.flatMap((tk) => {
+    const el = discEls.get(tk.id)
+    return el ? [{ tk, el }] : []
+  })
   const skill = r.skillTestResultsSkillValue
-  const withIcons = skill + r.skillTestResultsIconValue
-  const end = duelTotal(skill, r.skillTestResultsIconValue, r.skillTestResultsChaosTokensValue)
+  const icons = r.skillTestResultsIconValue
+  const tokensValue = r.skillTestResultsChaosTokensValue
+  const withIcons = skill + icons
+  const end = duelTotal(skill, icons, tokensValue)
+  const autoFail = discs.filter((d) => d.tk.face === 'AutoFail')
   if (autoFail.length > 0) {
     // Nothing adds up on an automatic failure: the token strikes the number to 0.
-    shownNote.value = noteFinal.value
-    await volley(autoFail, shown.value ?? end, end, () => '×', () => true)
+    await fireAll(autoFail.map((d) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value })), shown.value ?? end, g)
   } else {
     const mods = props.printedSkill === null ? [] : modSources()
-    await settle(mods.length > 0 ? props.printedSkill! : skill)
+    const start = mods.length > 0 ? props.printedSkill! : skill
+    await settle(start)
     if (g !== gen) return
-    // Each modifier in turn, by its own value: they sum to `skill` (the modal checked).
-    let at = props.printedSkill ?? skill
-    for (const el of mods) {
-      const v = Number(el.dataset.value ?? 0)
-      await volley([el], at, at + v, () => signedValue(v), () => v < 0)
-      if (g !== gen) return
-      at += v
-    }
-    if (mods.length > 0) await wait(160)
+    // The modifiers by their own values (they sum to `skill`: the modal checked), then the
+    // committed cards by theirs when the modal could tell them (`data-value`), else evenly.
+    const modTo = sums(start, mods.map((el) => Number(el.dataset.value ?? 0)))
     const cards = committedCards()
-    if (cards.length > 0) {
-      await volley(cards, skill, withIcons, () => '', () => false, () => {
-        shownNote.value = noteWithCommits.value
-      })
-      if (g !== gen) return
-      await wait(220)
-    }
-    const one = live.length === 1
-    await volley(
-      live,
+    const own = cards.map((el) => el.dataset.value)
+    const cardTo = own.every((v) => v !== undefined)
+      ? sums(skill, own.map(Number))
+      : evenly(skill, icons, cards.length)
+    const rowSources: Source[] = [
+      ...mods.map((el, i) => ({ el, to: modTo[i], row: true, note: '' })),
+      ...cards.map((el, i) => ({ el, to: cardTo[i], row: true, note: '' })),
+    ]
+    await fireAll(rowSources, start, g)
+    if (g !== gen) return
+    if (rowSources.length > 0) await wait(300)
+    // The tokens: one token is the tokens' sum; several, by their faces when those add up.
+    const faces = discs.map((d) => faceValue(d.tk.face))
+    const tokenTo =
+      discs.length === 1
+        ? [end]
+        : faces.reduce((a, b) => a + b, 0) === tokensValue
+          ? sums(withIcons, faces)
+          : evenly(withIcons, tokensValue, discs.length)
+    await fireAll(
+      discs.map((d, i) => ({
+        el: d.el,
+        to: i === discs.length - 1 ? end : tokenTo[i],
+        row: false,
+        note: i === discs.length - 1 ? noteFinal.value : '',
+      })),
       withIcons,
-      end,
-      () => (one ? signedValue(r.skillTestResultsChaosTokensValue) : ''),
-      (i) => (one ? r.skillTestResultsChaosTokensValue < 0 : faceValue(liveTokens.value[i]?.face ?? '') < 0),
-      () => {
-        shownNote.value = noteFinal.value
-      },
+      g,
     )
   }
   if (g !== gen) return
-  await verdictFx(r.skillTestResultsSuccess)
+  await wait(220)
   if (g !== gen) return
+  await verdictFx(r.skillTestResultsSuccess, discs.map((d) => d.el))
+  if (g !== gen) return
+  beams.restore()
   shown.value = null
   shownNote.value = null
   verdictReady.value = true
@@ -447,14 +443,14 @@ watch(results, (r, prev) => {
     return
   }
   shown.value = Math.max(0, props.skillTest.modifiedSkillValue)
-  shownNote.value = props.skillTest.committedCards.length > 0 ? noteWithCommits.value : noteSkill.value
+  shownNote.value = props.boosted ? noteWithCommits.value : noteSkill.value
   void play(r, gen)
 })
 
 onBeforeUnmount(() => {
   gen++
+  beams.clear()
   for (const e of [...fxEls]) drop(e)
-  for (const c of [...modSources(), ...committedCards()]) c.classList.remove('st-duel-armed', 'st-duel-lit')
   if (playing.value) emit('playing', false)
 })
 </script>
@@ -469,11 +465,14 @@ onBeforeUnmount(() => {
       <span class="st-duel__label"><slot name="skill-label" /></span>
       <div class="st-duel__value-row">
         <slot name="skill-before" />
-        <strong ref="numberEl" class="st-duel__number st-stat-number--skill">{{ displayNumber }}</strong>
+        <span class="st-duel__num-wrap">
+          <strong ref="numberEl" class="st-duel__number st-stat-number--skill">{{ displayNumber }}</strong>
+          <!-- The value a step leaves, lifting away over the new one (turn). -->
+          <strong ref="ghostEl" class="st-duel__number st-duel__ghost" aria-hidden="true">{{ ghost }}</strong>
+        </span>
         <slot name="skill-after" />
       </div>
       <span ref="noteEl" class="st-duel__note">{{ displayNote }}</span>
-      <div ref="flashEl" class="st-duel__flash" />
     </div>
 
     <div class="st-duel__center">
@@ -580,16 +579,15 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--usable) 65%, #999);
   min-height: 1.2em;
 }
-.st-duel__flash {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 110px;
-  height: 110px;
-  margin: -55px 0 0 -55px;
-  border-radius: 50%;
-  border: 3px solid var(--hovered);
-  box-shadow: 0 0 30px 8px color-mix(in srgb, var(--usable) 55%, transparent);
+/* The number and, over it, the value a step leaves as it fades (turn). */
+.st-duel__num-wrap {
+  display: inline-grid;
+  place-items: center;
+}
+.st-duel__num-wrap > * {
+  grid-area: 1 / 1;
+}
+.st-duel__ghost {
   opacity: 0;
   pointer-events: none;
 }
@@ -673,65 +671,98 @@ onBeforeUnmount(() => {
 }
 </style>
 
-<!-- The shots fly over the whole page and the committed cards are another
-     component's, so these classes are global. -->
+<!-- The beams fly over the whole page and the sources are another component's, so these
+     classes are global (skillTestBeam.ts). -->
 <style>
-.st-fx-spark,
-.st-fx-orb,
-.st-fx-beam,
-.st-fx-orbtxt {
-  --st-fx: var(--usable);
+.st-fx-spark {
   position: fixed;
   z-index: 2000;
   pointer-events: none;
-}
-.st-fx-spark--neg,
-.st-fx-orb--neg,
-.st-fx-beam--neg,
-.st-fx-orbtxt--neg {
-  --st-fx: color-mix(in srgb, var(--threat) 45%, white);
-}
-.st-fx-spark {
   width: 8px;
   height: 8px;
   margin: -4px 0 0 -4px;
   border-radius: 50%;
-  background: var(--st-fx);
+  background: var(--usable);
 }
-.st-fx-orb {
-  width: 26px;
-  height: 26px;
-  margin: -13px 0 0 -13px;
+
+.st-beam-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  overflow: visible;
+}
+.st-beam-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle, #fffbe8 0 25%, var(--st-fx) 45%, transparent 72%);
-  box-shadow: 0 0 22px 8px color-mix(in srgb, var(--st-fx) 60%, transparent);
-}
-.st-fx-beam {
-  height: 6px;
-  margin-top: -3px;
-  transform-origin: 0 50%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, transparent, var(--st-fx) 40%, #fffbe8);
-  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--st-fx) 55%, transparent);
+  offset-anchor: center;
+  mix-blend-mode: plus-lighter;
   opacity: 0;
 }
-.st-fx-orbtxt {
-  margin: -44px 0 0 -20px;
-  font: 700 26px Georgia, serif;
-  color: var(--st-fx);
-  text-shadow: 0 0 12px rgba(0, 0, 0, 0.9);
+.st-beam-head--gold {
+  background: #fff3d1;
+  box-shadow: 0 0 6px 2px #fff3d1, 0 0 16px 6px rgba(245, 197, 66, 0.6);
 }
-.st-duel-armed {
-  outline: 2px solid color-mix(in srgb, var(--usable) 75%, transparent);
-  outline-offset: 2px;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--usable) 40%, transparent);
-  border-radius: 6px;
-  transition: box-shadow 0.3s, outline-color 0.3s;
+.st-beam-head--red {
+  background: #f0644c;
+  box-shadow: 0 0 6px 2px #f0644c, 0 0 16px 6px rgba(179, 48, 47, 0.7);
+  mix-blend-mode: normal;
 }
-.st-duel-lit {
-  outline: 2px solid var(--hovered);
-  outline-offset: 2px;
-  box-shadow: 0 0 18px color-mix(in srgb, var(--usable) 60%, transparent);
+.st-beam-tuft,
+.st-beam-rtuft {
+  position: absolute;
+  width: 48px;
+  height: 24px;
+  background-size: 100% 100%;
+  mix-blend-mode: plus-lighter;
+  opacity: 0;
+}
+.st-beam-tuft {
+  left: 0;
+  top: 0;
+  offset-anchor: center;
+  offset-rotate: auto;
+}
+/* Dark reds add next to nothing under plus-lighter on the dark stage: they blend normally. */
+.st-beam-tuft.st-beam-tuft--red,
+.st-beam-rtuft.st-beam-tuft--red {
+  mix-blend-mode: normal;
+}
+.st-beam-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.st-beam-laser {
+  position: absolute;
+  height: 6px;
+  transform-origin: 0 50%;
+}
+.st-beam-laser__bar {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  background: #8c1713;
+  box-shadow: 0 0 14px 3px rgba(176, 32, 28, 0.85), inset 0 0 3px 1px rgba(255, 140, 120, 0.5);
+  opacity: 0;
+}
+
+/* A source charging: the hovered look's halo without its ring, no brightening. Spent:
+   greyed until the verdict. Playback classes on another component's elements, whose own
+   scoped filter and transition would otherwise win, hence !important. */
+.st-duel-charge {
+  box-shadow: var(--hovered-halo) !important;
+  transition: box-shadow 0.12s ease-out, filter 0.24s ease !important;
+}
+.card-row-card.st-duel-charge {
   border-radius: 6px;
+}
+.st-duel-spent {
+  filter: brightness(0.5) saturate(0.5) !important;
+  transition: box-shadow 0.24s ease, filter 0.24s ease !important;
 }
 </style>
