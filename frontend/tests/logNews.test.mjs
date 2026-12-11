@@ -27,3 +27,20 @@ test('log news: rows past the last unchanged row, renumbered after an undo', asy
   assert.equal(logNews(sigs, [row(10, 'x'), row(11, 'y')]).rewound, true)
   assert.deepEqual(seqs(logNews(sigs, [row(10, 'x'), row(11, 'y')])), [])
 })
+
+test('log news: the place a row is about, for the 재생 모달 to sit beside', async t => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { logPrimaryId } = await server.ssrLoadModule('/src/arkham/logNews.ts')
+  const ref = (entityId, cardId = null) => ({ tag: 'LogRefPart', contents: { kind: 'RefInvestigator', entityId, cardId } })
+  const count = { tag: 'LogText', contents: '1' }
+  // A move: its destination, not who moved.
+  assert.equal(logPrimaryId({ investigator: ref('roland'), location: ref('hallway') }), 'hallway')
+  // Damage: who took it, not its source.
+  assert.equal(logPrimaryId({ count, source: ref('rats'), target: ref('roland') }), 'roland')
+  // A drawn card: who drew it.
+  assert.equal(logPrimaryId({ card: ref(null, 'card1'), investigator: ref('roland') }), 'roland')
+  // No named role: the first place named; none at all: nothing.
+  assert.equal(logPrimaryId({ count, card: ref(null, 'card1') }), 'card1')
+  assert.equal(logPrimaryId({ count }), null)
+})

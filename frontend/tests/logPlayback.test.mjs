@@ -113,6 +113,9 @@ test('log playback: an enemy taking damage is shot, one of ours taking it is a t
     assert.equal(logBoardEffect(row(key, { target: ref('RefInvestigator', 'i1') })), 'threat', key)
     assert.equal(logBoardEffect(row(key, { target: ref('RefAsset', 'a1') })), 'threat', key)
   }
+  // The attack's FX is picked by its source (ATTACK_FX_BY_SOURCE); none listed is a gunshot.
+  const weapon = { tag: 'LogRefPart', contents: { kind: 'RefAsset', entityId: 'a1', cardCode: 'c01016', cardId: null, faceDown: false } }
+  assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: weapon })), 'gunshot')
   // The amount is the row's own: `count` for damage only, `damage` beside horror.
   assert.equal(logDamageAmount(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), count: num(2) })), 2)
   assert.equal(logDamageAmount(row('log.takesDamageAndHorror', { target: ref('RefEnemy', 'e1'), damage: num(3), horror: num(1) })), 3)
@@ -137,13 +140,13 @@ test('board highlight: a playing row lights its places alongside hover, apart fr
   const { createBoardHighlightStore } = await server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts')
   const s = createBoardHighlightStore()
   s.setHoverIds(['hovered'])
-  s.setPlaying(['moved-to'], 'ring')
+  s.setPlaying({ ids: ['moved-to'], effect: 'ring' })
   assert.equal(s.isHighlighted('hovered'), true)
   assert.equal(s.isHighlighted('moved-to'), true)
   assert.equal(s.isHovered('moved-to'), false)
   assert.equal(s.isPlayingThreat('moved-to'), false)
   // The next row is a threat: its places are threat ones, the last row's are gone.
-  s.setPlaying(['attacker'], 'threat')
+  s.setPlaying({ ids: ['attacker'], effect: 'threat' })
   assert.equal(s.isHighlighted('moved-to'), false)
   assert.equal(s.isPlayingThreat('attacker'), true)
   assert.equal(s.isHighlighted('attacker'), true)
@@ -159,16 +162,19 @@ test('board highlight: a gunshot row marks its places with the damage, and clear
   t.after(() => server.close())
   const { createBoardHighlightStore } = await server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts')
   const s = createBoardHighlightStore()
-  s.setPlaying(['enemy-1', 'roland'], 'gunshot', 2)
+  s.setPlaying({ ids: ['enemy-1', 'roland'], effect: 'gunshot', primary: 'enemy-1', amount: 2 })
   // An enemy is known by its entity id or its card id.
   assert.equal(s.shotOf('enemy-1', 'card-1'), 2)
   assert.equal(s.shotOf(null, 'enemy-1'), 2)
-  assert.equal(s.shotOf('other'), 0)
-  assert.equal(s.isPlayingThreat('enemy-1'), false)
+  // Only the one hit is shot; the attacker rings.
+  assert.equal(s.shotOf('roland'), 0)
   assert.equal(s.isHighlighted('roland'), true)
-  s.setPlaying(['loc'], 'ring')
+  assert.equal(s.isPlayingThreat('enemy-1'), false)
+  assert.equal(s.isPlayingPrimary('enemy-1'), true)
+  s.setPlaying({ ids: ['loc'], effect: 'ring' })
   assert.equal(s.shotOf('enemy-1'), 0)
-  s.setPlaying(['enemy-1'], 'gunshot', 1)
+  s.setPlaying({ ids: ['enemy-1'], effect: 'gunshot', primary: 'enemy-1', amount: 1 })
+  assert.equal(s.shotOf('enemy-1'), 1)
   s.clearPlaying()
   assert.equal(s.shotOf('enemy-1'), 0)
   assert.equal(s.isHighlighted('enemy-1'), false)
