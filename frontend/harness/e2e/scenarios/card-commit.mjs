@@ -70,7 +70,7 @@ export const steps = [
     run: async (c) => {
       await c.answer('wendy', commitTile('wendy'))
       await committedEverywhere(c, ['01090', '01039', '01093'])
-      await c.answer('wendy', '.skill-test-focus-wrapper .st-uncommit-btn')
+      await c.answer('wendy', '.skill-test-focus-wrapper .st-commit-slot--removable .hybrid-card')
       await committedEverywhere(c, ['01090', '01039'])
       // The skill value counts what is committed: 3 + 2 (Perception) + 1 (Deduction).
       await c.until('skill value 6 in every window', async () => {

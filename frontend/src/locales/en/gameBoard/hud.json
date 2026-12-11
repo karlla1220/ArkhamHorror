@@ -118,6 +118,7 @@
     "failedBy": "Failed by {margin}",
     "uncommit": "Uncommit",
     "commitFromHand": "Commit cards from your hand",
+    "commitCaption": "{count} committed · click a card to put it in or take it back",
     "drawToken": "Draw Token",
     "continue": "Continue",
     "minimize": "Minimize (peek board)",

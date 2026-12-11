@@ -10,7 +10,6 @@ import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Card from '@/arkham/components/Card.vue'
 import ChaosBagView from '@/arkham/components/ChaosBag.vue'
 import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
-import CommittedSkills from '@/arkham/components/CommittedSkills.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
@@ -222,6 +221,38 @@ const startSkillTestAction = computed(() => startSkillTestChoice.value?.index ??
 const availableCommitChoices = computed(() => choicesOf(hub.value, 'commit'))
 const uncommitChoices = computed(() => choicesOf(hub.value, 'uncommit'))
 const committedCards = computed(() => props.skillTest.committedCards)
+
+/* The commit as one grid: the cards committed (checked, every seat's, in commit order),
+ * then the hand cards this seat can put in. A committed card is a button only when the
+ * engine offers to take it back (uncommit); an uncommit whose card the test does not list
+ * still gets a slot, so no choice is lost. */
+const commitSlots = computed(() => {
+  const uncommitByCard = new Map(uncommitChoices.value.map((c) => [c.targetRef?.cardId ?? c.targetRef?.id, c]))
+  // Another seat's commit carries its committer's portrait: two copies of one card read apart.
+  const committerPortrait = (cardId: string) => {
+    const committer = props.game.investigators[props.skillTest.committedBy[cardId] ?? '']
+    return committer && committer.playerId !== props.playerId ? portraitImage(committer.cardCode) : null
+  }
+  const slots = committedCards.value.map((card) => {
+    const contents = Cards.toCardContents(card)
+    const uncommit = uncommitByCard.get(contents.id) ?? null
+    uncommitByCard.delete(contents.id)
+    return {
+      key: `in-${contents.id}`,
+      code: contents.cardCode,
+      committed: true,
+      item: uncommit,
+      portrait: committerPortrait(contents.id),
+    }
+  })
+  for (const item of uncommitByCard.values()) {
+    slots.push({ key: `in-${item.index}`, code: item.targetRef?.cardCode ?? '', committed: true, item, portrait: null })
+  }
+  for (const item of availableCommitChoices.value) {
+    slots.push({ key: `hand-${item.index}`, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
+  }
+  return slots
+})
 
 // Single Focus Surface rule: hide SkillTest modal while Revelation/DrawSpotlight (`uiLock`),
 // StorySpotlight, DamageSoakModal, card reveal, or a dedicated screen owns focus.
@@ -1057,52 +1088,38 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </div>
       </div>
 
-      <!-- Committed Cards -->
-      <div v-if="committedCards.length > 0 || uncommitChoices.length > 0" ref="committedBoxEl" class="st-committed-box">
+      <!-- The commit, one grid (commitSlots): committed cards checked, then the hand cards that can go in.
+           Each committed card is a .card-row-card: the duel fires a shot from each. -->
+      <div v-if="commitSlots.length > 0" ref="committedBoxEl" class="st-committed-box">
         <div class="st-section-caption">
           {{
-            skillTest.step === 'CommitCardsFromHandToSkillTestStep'
-              ? t('toBeCommitted')
+            availableCommitChoices.length > 0 || uncommitChoices.length > 0
+              ? t('hud.skillTest.commitCaption', { count: committedCards.length })
               : t('committedCards')
           }}
         </div>
-        <CommittedSkills
-          v-if="committedCards.length > 0"
-          :game="game"
-          :cards="committedCards"
-          :playerId="playerId"
-          @choose="choose"
-        />
-        <div v-if="uncommitChoices.length > 0" class="st-uncommit-row">
-          <button
-            v-for="item in uncommitChoices"
-            :key="item.index"
-            type="button"
-            class="st-uncommit-btn"
-            :data-image-id="resolveEntityOverlayImageId(game, item.targetRef)"
-            data-card-overlay-above="true"
-            @click="choose(item.index)"
-          >
-            <span class="st-uncommit-btn__x">✕</span>
-            <span>{{ t('hud.skillTest.uncommit') }}: {{ formatChoiceTitle(item, game, dbCards, t) }}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Committable Hand Cards right inside the modal (excluding already-committed cards) -->
-      <div v-if="availableCommitChoices.length > 0" class="st-commit-hand-box">
-        <div class="st-section-caption">
-          {{ t('hud.skillTest.commitFromHand') }}
-        </div>
         <div class="st-commit-hand-list">
-          <HybridCard
-            v-for="item in availableCommitChoices"
-            :key="item.index"
-            :code="item.targetRef?.cardCode ?? ''"
-            :name="formatChoiceTitle(item, game, dbCards, t)"
-            :image="resolveEntityThumbnailUrl(game, item.targetRef) ?? undefined"
-            @click="choose(item.index)"
-          />
+          <div
+            v-for="slot in commitSlots"
+            :key="slot.key"
+            class="st-commit-slot"
+            :class="{
+              'card-row-card': slot.committed,
+              'st-commit-slot--removable': slot.committed && slot.item,
+              'st-commit-slot--fixed': slot.committed && !slot.item,
+            }"
+          >
+            <HybridCard
+              :code="slot.code"
+              :name="slot.item && !slot.committed ? formatChoiceTitle(slot.item, game, dbCards, t) : undefined"
+              :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef) ?? undefined : undefined"
+              :selected="slot.committed"
+              :title="slot.committed && slot.item ? t('hud.skillTest.uncommit') : undefined"
+              :tabindex="slot.item ? undefined : -1"
+              @click="slot.item && choose(slot.item.index)"
+            />
+            <img v-if="slot.portrait" :src="slot.portrait" alt="" class="st-commit-slot__by" />
+          </div>
         </div>
       </div>
 
@@ -1733,8 +1750,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   .st-result-stamp { animation: none; }
 }
 
-.st-committed-box,
-.st-commit-hand-box {
+.st-committed-box {
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(10, 12, 18, 0.55);
@@ -1758,35 +1774,51 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 8px;
 }
 
-.st-uncommit-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
+/* Committed: checked in the usable colour. One this seat cannot take back (another seat's,
+   or the window is over) does not lift on hover; one it can turns to the threat colour. */
+.st-commit-slot {
+  position: relative;
 }
 
-.st-uncommit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--threat) 55%, transparent);
-  background: color-mix(in srgb, var(--threat) 16%, rgba(10, 12, 18, 0.7));
-  color: #f3cfc6;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
+.st-commit-slot__by {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 1.5px solid var(--usable);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
 }
 
-.st-uncommit-btn:hover {
-  background: color-mix(in srgb, var(--threat) 28%, rgba(10, 12, 18, 0.7));
+.st-commit-slot :deep(.hybrid-card--selected) {
+  outline-color: var(--usable);
+}
+
+.st-commit-slot :deep(.hybrid-card__check) {
+  background: var(--usable);
+  color: #1d1608;
+}
+
+.st-commit-slot--fixed :deep(.hybrid-card) {
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+  border-color: rgba(196, 169, 118, 0.35);
+}
+
+.st-commit-slot--removable :deep(.hybrid-card:hover) {
   border-color: var(--threat);
+  outline-color: var(--threat);
+  box-shadow: 0 4px 14px color-mix(in oklch, var(--threat) 30%, transparent);
 }
 
-.st-uncommit-btn__x {
-  font-size: 0.72rem;
+.st-commit-slot--removable :deep(.hybrid-card:hover .hybrid-card__check) {
+  background: var(--threat);
+  color: #fff;
 }
 
 .st-modifiers-row {
