@@ -349,7 +349,9 @@
       "drawsCard": "Draw",
       "drawsTreachery": "Draws treachery",
       "defeated": "Defeated",
-      "defeatedBy": "Defeated"
+      "defeatedBy": "Defeated",
+      "actAdvances": "Act advances",
+      "agendaAdvances": "Agenda advances"
     },
     "drewCards": "Drew {count} card | Drew {count} cards",
     "waiting": "{count} more"

@@ -60,9 +60,9 @@ test('log playback: a test is decided on its screen, its result and what follows
     [21, 'shown'],
     [28, 'shown'],
     [29, 'shown'],
-    [30, 'shown'],
+    [30, 'scene'],
     [31, 'shown'],
-    [32, 'shown'],
+    [32, 'scene'],
     [33, 'marker'],
   ])
   // Still being decided: no result row yet, so the fast card's move stays on the test screen.
