@@ -1,0 +1,119 @@
+// Committing cards to a skill test from several seats: Roland investigates the
+// Study and commits Perception, Daisy helps with Deduction, Wendy commits
+// Unexpected Courage and takes it back. Every window shows the same committed
+// cards, and the result counts them: 3 + 2 + 1 − 2 (forced token) = 4 against
+// shroud 2, where 3 − 2 alone would fail; on success Deduction adds a clue and
+// Perception draws a card, so Roland orders the investigation and Perception.
+// (Perception and Unexpected Courage are "max 1 committed per skill test", so
+// each seat commits a different card.)
+import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere } from '../steps.mjs'
+
+export const fixture = 'gathering-3p.json'
+
+// The card each seat commits, made in setup and put into that seat's hand.
+const CARD = {
+  roland: { id: id(41), code: '01090', inv: 'c01001' }, // Perception: 2 intellect
+  daisy: { id: id(42), code: '01039', inv: 'c01002' }, // Deduction: 1 intellect, +1 clue on success
+  wendy: { id: id(43), code: '01093', inv: 'c01005' }, // Unexpected Courage: 2 wild
+}
+
+export async function setup({ engine, debug }) {
+  for (const { id: cardId, code, inv } of Object.values(CARD)) {
+    await engine.raw(debug.createCard(cardId, code))
+    await engine.raw(debug.toHand(cardId, inv))
+  }
+  await engine.raw(debug.forceTokens(['MinusTwo']))
+}
+
+// The seat's own card on its commit list (Daisy's starting hand holds Deductions
+// too; any one of them is the same commit).
+const commitTile = (seat) => (p) => p.locator(`.skill-test-focus-wrapper .st-commit-hand-list .hybrid-card:has(img[src*="${CARD[seat].code}"])`).first()
+
+export const steps = [
+  {
+    name: "Roland's turn: every window names Roland",
+    run: (c) => c.decides('roland'),
+  },
+  {
+    name: 'Roland: Investigate → basic investigation of the Study; the intellect test in every window, each seat offered its card',
+    run: async (c) => {
+      await c.page('roland').click('[data-dock-category="investigate"]')
+      await c.answer('roland', (p) => p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 조사' }))
+      await everyWindow(c, 'the intellect test', (s) => surface(s, 'skillTest'))
+      await agreeEverywhere(c)
+      await c.until("each seat's card on its commit list", async () => {
+        const counts = await Promise.all(c.names.map((n) => commitTile(n)(c.page(n)).count()))
+        return counts.every((k) => k === 1) || JSON.stringify(counts)
+      })
+    },
+  },
+  {
+    name: 'Roland commits Perception → every window shows it committed',
+    run: async (c) => {
+      await c.answer('roland', commitTile('roland'))
+      await committedEverywhere(c, ['01090'])
+    },
+  },
+  {
+    name: "Daisy commits Deduction to Roland's test → both in every window; Daisy's reload keeps both",
+    shot: 'two-committed',
+    run: async (c) => {
+      await c.answer('daisy', commitTile('daisy'))
+      await committedEverywhere(c, ['01090', '01039'])
+      await c.reloadSame('daisy')
+      await committedEverywhere(c, ['01090', '01039'])
+    },
+  },
+  {
+    name: 'Wendy commits Unexpected Courage → three everywhere; she takes it back → two everywhere, skill value 6 (3 + 2 + 1) in every window',
+    run: async (c) => {
+      await c.answer('wendy', commitTile('wendy'))
+      await committedEverywhere(c, ['01090', '01039', '01093'])
+      await c.answer('wendy', '.skill-test-focus-wrapper .st-uncommit-btn')
+      await committedEverywhere(c, ['01090', '01039'])
+      // The skill value counts what is committed: 3 + 2 (Perception) + 1 (Deduction).
+      await c.until('skill value 6 in every window', async () => {
+        const v = await Promise.all(c.names.map((n) => c.page(n).locator('.skill-test-focus-wrapper .st-stat-number--skill').innerText()))
+        return v.every((x) => x.trim() === '6') || JSON.stringify(v)
+      })
+      const wendy = (await c.engine.get()).investigators.c01005
+      return expectEngine(c, 'Unexpected Courage back in Wendy\'s hand', wendy.hand.some((h) => (h.contents?.id ?? h.id) === CARD.wendy.id), true)
+    },
+  },
+  {
+    name: 'Roland starts the test (forced −2): 3 + 2 + 1 − 2 = 4 vs 2 → success stamp by 2 in every window',
+    shot: 'result',
+    run: async (c) => {
+      await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
+      await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
+      const margins = await Promise.all(c.names.map((n) => c.page(n).locator('.st-result-stamp__margin').innerText()))
+      if (margins.some((m) => !m.includes('2'))) throw new Error(`the stamp's margin does not say 2 everywhere: ${JSON.stringify(margins)}`)
+      return `margin: ${margins[0].replace(/\s+/g, ' ')}`
+    },
+  },
+  {
+    name: 'Roland applies it → he orders the investigation before Perception\'s draw on the test screen',
+    run: async (c) => {
+      const hand = (await c.engine.get()).investigators.c01001.hand.length
+      await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
+      await c.until("the result order in Roland's test screen", async () => (await c.page('roland').locator('.st-result-order-btn--investigate').count()) === 1 || 'not offered')
+      await c.answer('roland', '.skill-test-focus-wrapper .st-result-order-btn--investigate')
+      return `Roland's hand before: ${hand}`
+    },
+  },
+  {
+    name: 'Roland has 2 clues (Deduction adds one) and drew a card (Perception); the committed cards are discarded; every window is back on his turn',
+    shot: 'after',
+    run: async (c) => {
+      const g = await c.until('the engine to finish the test', async () => {
+        const g = await c.engine.get()
+        return g.skillTest == null ? g : `test still on; asked: ${JSON.stringify(g.question).slice(0, 300)}`
+      }, 30000)
+      await c.decides('roland', 30000)
+      for (const n of c.names) await c.until(`${n} to settle with no focus screen`, async () => (await c.settled(n)).surfaces.length === 0 || 'a focus screen is up', 30000)
+      const discarded = (seat) => g.investigators[CARD[seat].inv].discard.some((d) => d.cardCode === `c${CARD[seat].code}`)
+      return expectEngine(c, 'Roland clues, hand / discarded: Perception, Deduction, Unexpected Courage',
+        `${tokens(g.investigators.c01001, 'Clue')}, ${g.investigators.c01001.hand.length} / ${discarded('roland')}, ${discarded('daisy')}, ${discarded('wendy')}`, '2, 6 / true, true, false')
+    },
+  },
+]

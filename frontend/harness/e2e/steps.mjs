@@ -1,0 +1,95 @@
+// What the scenarios share: reading the screens, waiting on every window, and
+// the moves more than one scenario makes.
+
+// Fixed ids so a card made in setup is the same card on every run.
+export const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+export const surface = (screen, kind) => screen.surfaces.find((s) => s.kind === kind)
+export const tokens = (entity, name) => entity.tokens.find(([k]) => k === name)?.[1] ?? 0
+export const enemy = async (c, code) => Object.values((await c.engine.get()).enemies).find((e) => e.cardCode === `c${code}`)
+export const thumb = (enemyId) => `.engaged-enemy-thumb[data-engaged-enemy-id="${enemyId}"]`
+
+export async function everyWindow(c, what, test, timeout) {
+  return c.until(`${what} in every window`, async () => {
+    const all = await c.readAll()
+    const bad = c.names.filter((n) => !test(all[n], n))
+    return bad.length === 0 || `not in ${bad.join(', ')}: ${JSON.stringify(Object.fromEntries(bad.map((n) => [n, all[n]])))}`
+  }, timeout)
+}
+
+// Every window names the same seat in the turn indicator and lights the same
+// tabs, whoever that is (a commit window asks several seats at once).
+export const agreeEverywhere = (c) =>
+  c.until('every window to agree on the turn indicator and busy tabs', async () => {
+    const all = await c.readAll()
+    const sigs = c.names.map((n) => JSON.stringify([all[n].turn?.code, [...all[n].busyTabs].sort()]))
+    return sigs.every((x) => x === sigs[0]) ? all : c.names.map((n, k) => `${n}: ${sigs[k]}`).join('; ')
+  })
+
+export const ringEverywhere = (c) => everyWindow(c, "the attacker's threat ring", (s) => s.attacking === 1)
+
+export async function expectEngine(c, label, actual, expected) {
+  if (actual !== expected) throw new Error(`engine: ${label} is ${actual}, expected ${expected}`)
+  return `engine: ${label} ${actual}`
+}
+
+// Assign one point at a time in the damage modal, as the player clicks.
+export async function soak(c, seat, picks) {
+  for (const [who, kind] of picks) {
+    await c.answer(seat, `.damage-soak-backdrop .recipient-card--${who} .assign-btn--${kind}`)
+  }
+}
+
+// A revealed encounter card: every window shows it. The drawer's copy waits
+// for 계속; the others' copy closes by itself. `since` is when the draw began.
+// With `reload`, the drawer's window is reloaded on the reveal instead of
+// pressing 계속 (see below).
+export async function revealSeen(c, drawer, title, since, { reload = false } = {}) {
+  await c.until(`${drawer}'s reveal of ${title} with 계속`, async () => {
+    const s = await c.read(drawer)
+    return (surface(s, 'cardReveal')?.label.includes(title) && s.revealContinue === 1) || JSON.stringify(s.surfaces)
+  }, 30000)
+  for (const peer of c.names.filter((n) => n !== drawer)) {
+    await c.until(`${peer}'s copy of ${title}, without 계속, closing by itself`, async () => {
+      const seen = (await c.trace(peer, since)).filter((e) => surface(e.s, 'cardReveal')?.label.includes(title))
+      if (seen.length === 0) return 'not shown yet'
+      if (seen.some((e) => e.s.revealContinue > 0)) return 'the copy has 계속'
+      return !surface(await c.read(peer), 'cardReveal') || 'still open'
+    }, 30000)
+  }
+  // The drawer's copy is still waiting: only the drawer closes it.
+  if (!surface(await c.read(drawer), 'cardReveal')) throw new Error(`${drawer}'s reveal closed without 계속`)
+  if (!reload) return c.page(drawer).click('.crf-backdrop .crf-continue-btn')
+  // The reveal is the presentation of a GameCard event, not a question the
+  // engine keeps (it already waits on the next seat), so a reload drops it like
+  // playback; what it told must still be in the log tail.
+  const after = await c.reloadSame(drawer, { transient: ['cardReveal'] })
+  if (!after.log.some((l) => l.includes(title))) throw new Error(`after the reload, ${drawer}'s log tail does not name ${title}: ${JSON.stringify(after.log)}`)
+  if (surface(await c.read(drawer), 'cardReveal')) await c.page(drawer).click('.crf-backdrop .crf-continue-btn')
+  return `the reveal is gone after ${drawer}'s reload (GameCard is an event, not state); the log tail names ${title}`
+}
+
+// An encounter draw from the mythos prompt: the drawer clicks it, then the reveal.
+export async function encounterDraw(c, drawer, title, opts) {
+  const t0 = Date.now()
+  await c.answer(drawer, '.target-prompt-bar .wide-tile')
+  return revealSeen(c, drawer, title, t0, opts)
+}
+
+// The cards committed to the current skill test, as one window shows them
+// (card codes from their images, sorted).
+export const committed = (c, seat) =>
+  c.page(seat).evaluate(() =>
+    [...document.querySelectorAll('.skill-test-focus-wrapper .st-committed-box .card-row-card')]
+      .map((el) => [...el.querySelectorAll('img')].map((i) => i.getAttribute('src') ?? '').join(' ').match(/(\d{5})/)?.[1] ?? '?')
+      .sort(),
+  )
+
+export async function committedEverywhere(c, codes) {
+  const want = [...codes].sort().join()
+  return c.until(`committed cards ${want || 'none'} in every window`, async () => {
+    const got = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, (await committed(c, n)).join()])))
+    const bad = c.names.filter((n) => got[n] !== want)
+    return bad.length === 0 || JSON.stringify(got)
+  })
+}
