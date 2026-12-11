@@ -113,16 +113,16 @@ const ring = computed(() => {
 
 .scene-hp-ring__trough,
 .scene-hp-ring__tick {
-  stroke: color-mix(in oklch, var(--health) 18%, black);
+  stroke: var(--health-trough);
 }
 
 .scene-hp-ring__full,
 .scene-hp-ring__pending {
-  stroke: oklch(from var(--health) calc(l + 0.1) calc(c * 1.15) h);
+  stroke: var(--health-cell);
 }
 
 .scene-hp-ring__empty {
-  stroke: color-mix(in oklch, var(--health) 22%, black);
+  stroke: var(--health-cell-empty);
 }
 
 /* About to go: the engine has dealt it but not placed it yet. */
@@ -131,7 +131,7 @@ const ring = computed(() => {
 }
 
 @keyframes scene-hp-ring-pending {
-  50% { stroke: color-mix(in oklch, var(--health) 22%, black); }
+  50% { stroke: var(--health-cell-empty); }
 }
 
 /* A played damage row: the cells it took, pale, draining back toward what is left. */

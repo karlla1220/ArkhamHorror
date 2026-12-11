@@ -103,7 +103,7 @@ const label = computed(() =>
   gap: var(--cell-gap);
   padding: 1px;
   border-radius: 2px;
-  background: color-mix(in oklch, var(--health) 18%, black);
+  background: var(--health-trough);
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--gothic-parchment-ink) 60%, black),
     0 1px 3px rgba(0, 0, 0, 0.6);
@@ -118,16 +118,11 @@ const label = computed(() =>
 .enemy-hb__cell--full,
 .enemy-hb__cell--pending,
 .enemy-hb__fill {
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--health) 80%, white),
-    var(--health) 55%,
-    color-mix(in oklch, var(--health) 70%, black)
-  );
+  background: var(--health-cell);
 }
 
 .enemy-hb__cell--empty {
-  background: color-mix(in oklch, var(--health) 22%, black);
+  background: var(--health-cell-empty);
 }
 
 /* About to go: the engine has dealt it but not placed it yet. */
@@ -138,9 +133,8 @@ const label = computed(() =>
 
 @keyframes enemy-hb-pending {
   50% {
-    background: color-mix(in oklch, var(--health) 22%, black);
-    box-shadow: 0 0 3px color-mix(in oklch, var(--health) 60%, white);
-  }
+    background: var(--health-cell-empty);
+      }
 }
 
 .enemy-hb__fill {
@@ -157,7 +151,7 @@ const label = computed(() =>
   background: repeating-linear-gradient(
     90deg,
     transparent 0 calc(var(--tick) - 1px),
-    rgba(0, 0, 0, 0.6) calc(var(--tick) - 1px) var(--tick)
+    var(--health-trough) calc(var(--tick) - 1px) var(--tick)
   );
 }
 
@@ -177,7 +171,7 @@ const label = computed(() =>
   to { transform: scaleX(0); opacity: 0.6; }
 }
 
-/* The health left, in the attack discs' figure: a small red seal past the bar's right end. */
+/* The health left, in the attack discs' figure: a small dark-red seal past the bar's right end. */
 .enemy-hb__num {
   position: absolute;
   top: 50%;
@@ -190,11 +184,11 @@ const label = computed(() =>
   padding: 0 2px;
   box-sizing: border-box;
   border-radius: calc(var(--hb-num) / 2);
-  background: radial-gradient(circle at 40% 35%, color-mix(in oklch, var(--health) 80%, white), color-mix(in oklch, var(--health) 65%, black));
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--health) 30%, black), 0 1px 3px rgba(0, 0, 0, 0.6);
+  background: radial-gradient(circle at 40% 35%, oklch(from var(--health-cell) calc(l + 0.05) c h), var(--health-cell));
+  box-shadow: 0 0 0 1px var(--health-trough), 0 1px 3px rgba(0, 0, 0, 0.6);
   font: 400 calc(var(--hb-num) * 0.72) / 1 'Unquiet Spirits', 'Times New Roman', serif;
   color: #fbf3e2;
-  -webkit-text-stroke: calc(var(--hb-num) * 0.09) color-mix(in oklch, var(--health) 25%, black);
+  -webkit-text-stroke: calc(var(--hb-num) * 0.09) var(--health-trough);
   paint-order: stroke fill;
 }
 
@@ -219,7 +213,7 @@ const label = computed(() =>
   .enemy-hb__cell--pending,
   .enemy-hb__fill--pending {
     animation: none;
-    background: repeating-linear-gradient(135deg, var(--health-drain) 0 2px, var(--health) 2px 4px);
+    background: repeating-linear-gradient(135deg, var(--health-drain) 0 2px, var(--health-cell) 2px 4px);
   }
   .enemy-hb__drain { display: none; }
   .enemy-hb--hit .enemy-hb__num { animation: none; }
