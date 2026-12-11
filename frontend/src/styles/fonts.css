@@ -158,3 +158,95 @@
   src: url("../assets/fonts/ArnoPro-ItalicCaption.woff2") format("woff2");
   font-display: swap;
 }
+
+/* Hangul. None of the faces above has any, so Korean used to fall back to each
+ * device's own font (Malgun Gothic on Windows, which cannot be shipped).
+ *
+ * Each Korean face joins an existing family through unicode-range: Latin stays
+ * on the original face and only Hangul goes here, so the ~60 stacks that name
+ * Teutonic, Typewriter and the rest need no change. A face that joins a family
+ * must keep that family's weight and style descriptors, or the browser would
+ * pick it instead of the Latin face rather than beside it.
+ *
+ * Roles: 경기천년바탕 for the UI, titles (Bold, closest to Teutonic) and story
+ * text; 본명조 for small reading text (log, tooltips, card text); 가비아 널 for
+ * typewriter and ledger faces; 나눔손글씨 아빠의 연애편지 for handwriting.
+ *
+ * Sources are not in fonts-src/ (40 MB of TTF). Each file was cut with
+ *   pyftsubset SRC --flavor=woff2 --layout-features='*' \
+ *     --unicodes=U+1100-11FF,U+3130-318F,U+AC00-D7A3
+ * except NanumABba-2350, cut to the 2,350 KS X 1001 syllables (all 11,172 are
+ * 2.8 MB; a rarer syllable falls back to the device font), and
+ * GyeonggiBatang-400-slant, the 400 cut with every outline skewed 11 degrees. */
+@font-face {
+  font-family: "GyeonggiBatang";
+  src: url("../assets/fonts/GyeonggiBatang-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+}
+
+@font-face {
+  font-family: "GyeonggiBatang";
+  src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+}
+
+@font-face {
+  font-family: "BonMyeongjo";
+  src: url("../assets/fonts/NotoSerifKR-500.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+}
+
+@font-face {
+  font-family: "BonMyeongjo";
+  src: url("../assets/fonts/NotoSerifKR-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  src: url("../assets/fonts/GyeonggiBatang-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+}
+
+/* Titles and display faces: 경기천년바탕 Bold, at the families' own normal weight. */
+@font-face { font-family: "Teutonic"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Albertus"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "AboutDead"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Unquiet Spirits"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Arno"; src: url("../assets/fonts/GyeonggiBatang-400.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+
+/* Story text leans like the Arno italic it follows. Hangul has no italic, and
+ * asking the story paragraphs for one would also slant the icons inside them,
+ * so the lean is drawn into this file instead. */
+@font-face { font-family: "ArkhamFlavor"; src: url("../assets/fonts/GyeonggiBatang-400-slant.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+
+/* Typewriter and ledger faces. */
+@font-face { font-family: "Typewriter"; src: url("../assets/fonts/GabiaNull.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "MapTypewriter"; src: url("../assets/fonts/GabiaNull.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Accountant"; src: url("../assets/fonts/GabiaNull.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+
+/* Handwriting. Korean stays upright here; these Latin scripts lean by design. */
+@font-face { font-family: "ArkhamCursive"; src: url("../assets/fonts/NanumABba-2350.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Wolgast"; src: url("../assets/fonts/NanumABba-2350.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Billenia"; src: url("../assets/fonts/NanumABba-2350.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+@font-face { font-family: "Anke"; src: url("../assets/fonts/NanumABba-2350.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
