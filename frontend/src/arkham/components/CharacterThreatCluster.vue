@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import SceneEnemyDiscs from '@/arkham/components/SceneEnemyDiscs.vue'
-import { markSceneEnemyMissing, sceneEnemySrc } from '@/arkham/sceneEnemy'
+import SceneEnemyArt from '@/arkham/components/SceneEnemyArt.vue'
+import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
+import { markSceneEnemyFrameMissing, sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { artCrop, cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -44,9 +46,9 @@ const engagedEnemies = computed<Enemy[]>(() => {
   )
 })
 
-// The token is the enemy's small scene card when one is baked (sceneEnemy.ts): the whole card,
-// uncropped, with its attack as discs; otherwise the zoomed art as before.
-const sceneSrc = (enemy: Enemy) => sceneEnemySrc(cardArt(enemy.cardCode))
+// The token is the enemy's small scene card (sceneEnemy.ts): the frame over the card's art, its
+// name, stats and attack drawn on; without the frame, the zoomed art as before.
+const sceneSrc = (_enemy: Enemy) => sceneEnemyFrame()
 
 function enemyActions(enemy: Enemy) {
   return choicesForEnemy(enemy.id)
@@ -130,6 +132,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       @mouseleave="highlight.clearHover()"
       @click.stop="onClickEnemy(enemy, $event)"
     >
+      <SceneEnemyArt v-if="sceneSrc(enemy)" class="engaged-enemy-thumb__art" :image="cardImage(enemy.cardCode)" />
       <img
         v-if="sceneSrc(enemy)"
         :src="sceneSrc(enemy)!"
@@ -137,7 +140,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         class="engaged-enemy-thumb__scene"
         draggable="false"
         data-fallback-chain=""
-        @error="markSceneEnemyMissing(cardArt(enemy.cardCode))"
+        @error="markSceneEnemyFrameMissing()"
       />
       <img
         v-else
@@ -146,6 +149,14 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         class="engaged-enemy-thumb__img card-token-art"
         :style="{ '--art-crop': artCrop('enemy') }"
         draggable="false"
+      />
+      <SceneEnemyStats
+        v-if="sceneSrc(enemy)"
+        :fight="enemy.modifiedFight"
+        :health="enemy.modifiedHealth"
+        :evade="enemy.modifiedEvade"
+        :printedFight="enemy.printedFight"
+        :printedEvade="enemy.printedEvade"
       />
       <SceneEnemyDiscs
         v-if="sceneSrc(enemy)"
@@ -201,9 +212,17 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   height: auto;
   /* the whole card shows (nothing to crop), and its discs hang off its corners */
   overflow: visible;
+  /* the frame is open beside its diamonds: the cluster shows through, not a dark box */
+  background: transparent;
 }
 
+.engaged-enemy-thumb__art {
+  border-radius: 3px;
+}
+
+/* the frame: in flow (it gives the token its height) and positioned, so it paints over the art */
 .engaged-enemy-thumb__scene {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
