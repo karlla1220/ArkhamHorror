@@ -58,6 +58,7 @@ const emit = defineEmits<{
   choose: [index: number]
   playing: [busy: boolean]
   verdict: [verdict: 'success' | 'failure' | null]
+  reeling: [busy: boolean]
 }>()
 const { t } = useI18n()
 
@@ -117,6 +118,8 @@ const faceValue = (face: TokenFace) =>
 let seen = new Set<string>(props.tokens.map((tk) => tk.id))
 const spinning = reactive(new Set<string>())
 let pendingReveal: Promise<unknown> = Promise.resolve()
+// Sync, so the screen hears it in the same flush the token arrives: nothing names the face before its reel lands.
+watch(() => spinning.size > 0, (v) => emit('reeling', v), { flush: 'sync' })
 // Bumped when the test changes or this goes away: older async steps stop.
 let gen = 0
 const discEls = new Map<string, HTMLElement>()
