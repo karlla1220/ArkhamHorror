@@ -70,7 +70,7 @@ const anchored = computed(() => Boolean(props.anchor?.left))
     <div
       v-bind="$attrs"
       class="fs"
-      :class="[`fs--${anchored ? 'anchored' : variant}`, `fs--${tone}`]"
+      :class="[`fs--${anchored ? 'anchored' : variant}`, `fs--${tone}`, { 'fs-backdrop': !anchored && variant === 'scene' }]"
       :style="{ zIndex: z }"
       role="dialog"
       :aria-modal="variant === 'scene'"
@@ -132,12 +132,7 @@ const anchored = computed(() => Boolean(props.anchor?.left))
 .fs--scene {
   /* Clear of the game bar, which stays above overlays. */
   padding: 74px 24px 28px;
-  background: radial-gradient(
-    ellipse 75% 70% at 50% 50%,
-    color-mix(in srgb, var(--fs-accent) 12%, rgba(10, 10, 16, 0.8)) 0%,
-    rgba(5, 7, 11, 0.94) 100%
-  );
-  backdrop-filter: blur(3px);
+  /* Its backdrop is .fs-backdrop (components.css). */
   animation: fs-fade-in 0.2s ease-out;
 }
 
@@ -206,24 +201,7 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   gap: 4px;
 }
 
-.fs-eyebrow {
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  /* Lifted toward white so a dark tone still reads as text on the dark scene. */
-  color: color-mix(in oklch, var(--fs-accent) 75%, white);
-}
-
-.fs-title {
-  margin: 0;
-  font-family: var(--gothic-serif);
-  font-size: 1.9rem;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: 0.05em;
-  color: var(--gothic-gold-bright);
-}
+/* .fs-eyebrow and .fs-title are in components.css: the playback scene shares them. */
 
 .fs-tools {
   display: flex;

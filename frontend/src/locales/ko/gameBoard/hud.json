@@ -353,7 +353,8 @@
       "actAdvances": "막 진행",
       "agendaAdvances": "의제 진행",
       "enemyDefeated": "적 쓰러뜨림",
-      "investigatorDefeated": "조사자 쓰러짐"
+      "investigatorDefeated": "조사자 쓰러짐",
+      "phase": "단계"
     },
     "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
     "waiting": "대기 {count}",

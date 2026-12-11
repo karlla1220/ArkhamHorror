@@ -541,3 +541,35 @@ h2.title {
     anchor-name: --playback-target;
   }
 }
+
+/* A scene's backdrop (FocusStage.vue's scene variant), shared with the 재생 장면 that has
+   no card (ActionAnnouncer.vue): the board steps back behind a dark vignette in the tone. */
+.fs-backdrop {
+  background: radial-gradient(
+    ellipse 75% 70% at 50% 50%,
+    color-mix(in srgb, var(--fs-accent, var(--usable)) 12%, rgba(10, 10, 16, 0.8)) 0%,
+    rgba(5, 7, 11, 0.94) 100%
+  );
+  backdrop-filter: blur(3px);
+}
+
+/* A focus stage's heading type (FocusStage.vue), shared with the 재생 장면 that has no card
+   (ActionAnnouncer.vue): a small eyebrow in the tone over a big serif title. */
+.fs-eyebrow {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  /* Lifted toward white so a dark tone still reads as text on the dark scene. */
+  color: color-mix(in oklch, var(--fs-accent, var(--usable)) 75%, white);
+}
+
+.fs-title {
+  margin: 0;
+  font-family: var(--gothic-serif);
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.05em;
+  color: var(--gothic-gold-bright);
+}

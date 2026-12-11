@@ -353,7 +353,8 @@
       "actAdvances": "Act advances",
       "agendaAdvances": "Agenda advances",
       "enemyDefeated": "Enemy defeated",
-      "investigatorDefeated": "Investigator defeated"
+      "investigatorDefeated": "Investigator defeated",
+      "phase": "Phase"
     },
     "drewCards": "Drew {count} card | Drew {count} cards",
     "waiting": "{count} more",
