@@ -173,7 +173,7 @@ const derivedNames = (): DerivedNames => {
 /* `traitNames` in the locale wins (traits no printed card carries, and any the
  * card data gets wrong), then the card data's own usage. */
 let traitTable: { source: unknown; map: Map<string, string> } | null = null
-const translateTrait = (trait: string): string => {
+export const translateTrait = (trait: string): string => {
   const table = localMessage('traitNames')
   if (!traitTable || traitTable.source !== table) {
     const map = new Map<string, string>()

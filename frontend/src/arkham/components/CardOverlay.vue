@@ -30,6 +30,10 @@ import {
   type WireModifier,
 } from '@/arkham/modifierDisplay'
 import { useDbCardStore, ArkhamDBCard } from '@/stores/dbCards'
+import { useCardStore } from '@/stores/cards'
+import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
+import type { Customization } from '@/arkham/types/Customization'
+import { translateTrait } from '@/arkham/cardDetails'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 
 /* =============================================================================
@@ -692,7 +696,7 @@ const getPosition = (el: HTMLElement): { top: number; left: number } => {
   const height = cardHeight.value
 
   const gap = 2
-  const hasCust = !!customizationsCard.value
+  const hasCust = showSheet.value || hasUpgradePanel.value
   /* A customizable card draws its customization sheet beside itself, and the
      modifier panel is a third column after both. All of it has to be in the
      width, or the right-edge clamp below puts the tail off-screen -- it was
@@ -1010,6 +1014,21 @@ const customizationsCard = computed<string | null>(() => {
   if (chained) return imgsrc(`customizations/${cardCode.value}_${chained}.avif`)
   return imgsrc(`customizations/${cardCode.value}${customizationSheetVariant.value}.jpg`)
 })
+
+/* The upgrades this copy has taken, in the card text's own language, replace the printed sheet
+ * with check marks drawn on it. Null when the translated sheet and the engine's def don't line
+ * up (or there is no sheet text): then the printed sheet is the fallback. */
+const cardDefs = useCardStore()
+const upgradeLines = computed<string[] | null>(() => {
+  if (!cardCode.value || !customizationsCard.value) return null
+  const sheet = store.getDbCard(cardCode.value)?.customization_text
+  const defs = cardDefs.cards.find((d) => d.cardCode === `c${cardCode.value}`)?.customizations
+  const lines = takenUpgradeLines(sheet, defs, customizations.value as Customization[] | null, (c) =>
+    upgradeChoiceText(c, translateTrait, (title) => store.getDbCardByRealName(title)?.name ?? title))
+  return lines?.map((l) => replaceArkhamDbText(l)) ?? null
+})
+const showSheet = computed(() => !!customizationsCard.value && upgradeLines.value === null)
+const hasUpgradePanel = computed(() => !!upgradeLines.value?.length)
 
 /* =============================================================================
  * Customizations: parsing & geometry (ticks, labels, circles)
@@ -1591,8 +1610,17 @@ watchEffect(() => {
         </g>
       </svg>
 
+      <div
+        v-if="hasUpgradePanel"
+        class="card-upgrades"
+        :style="`width:${svgWidth}px;height:${svgHeight}px`"
+      >
+        <p class="card-upgrades__title">{{ $t('gameUi.upgrades') }}</p>
+        <p v-for="(line, i) in upgradeLines" :key="i" class="card-upgrades__line" v-html="line" />
+      </div>
+
       <svg
-        v-if="customizationsCard"
+        v-if="showSheet"
         class="card-svg customizations-svg"
         :width="svgWidth"
         :height="svgHeight"
@@ -1602,7 +1630,7 @@ watchEffect(() => {
       >
         <g :transform="groupTransform">
           <image
-            :href="customizationsCard"
+            :href="customizationsCard ?? undefined"
             x="0" y="0"
             :width="sideways ? viewH : VIEW_W"
             :height="sideways ? VIEW_W : viewH"
@@ -2106,4 +2134,32 @@ watchEffect(() => {
 .check-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .check-name { word-break: break-word; }
 .check-detail { font-style: italic; color: #ffb74d; word-break: break-word; }
+
+/* The taken upgrades, set like the card's own rules text on the aged paper the wide tiles use. */
+.card-upgrades {
+  /* sits beside the card where the printed sheet (an inline svg) used to */
+  display: inline-block;
+  vertical-align: top;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  background: var(--paper-candle-light), var(--paper-candle-dark), var(--paper-grain), var(--paper-stains), var(--paper-base);
+  box-shadow: inset 0 0 18px rgba(50, 24, 6, 0.7), 0 6px 18px rgba(0, 0, 0, 0.6);
+  color: var(--paper-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.card-upgrades__title {
+  margin: 0 0 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: var(--paper-press);
+}
+
+.card-upgrades__line {
+  margin: 0 0 7px;
+  color: var(--paper-ink-soft);
+}
 </style>
