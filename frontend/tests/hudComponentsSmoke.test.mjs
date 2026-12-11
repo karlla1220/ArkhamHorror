@@ -1492,6 +1492,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
           target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
         }),
+        // The drawn token is only focused while its reveal window is open.
+        focusedChaosTokens: [{ id: 'tok-w', face: 'Skull', cancelled: false, ignored: false }],
         question: {
           [PLAYER_1]: {
             tag: 'ChooseOne',
@@ -1526,6 +1528,10 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(
         wendyReaction.teleportHtml.includes('st-skip-btn'),
         'SkipTriggersButton should render directly inside SkillTestFocusModal reaction panel',
+      )
+      assert.ok(
+        wendyReaction.teleportHtml.includes('st-token-effects'),
+        "The token in Wendy's reveal window shows its symbol effect while she decides",
       )
 
       // 3. Wendy Adams HandDiscardCost 1 #any after activating reaction (actual engine payload: ChooseN + PayCost)
