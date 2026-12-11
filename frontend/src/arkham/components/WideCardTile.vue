@@ -46,7 +46,11 @@ const paperStyle = computed(() => {
   <button
     type="button"
     class="wide-tile"
-    :class="[kind && `wide-tile--${kind}`, tone && `wide-tile--tone-${tone}`, { 'wide-tile--dashed': dashed }]"
+    :class="[
+      kind && `wide-tile--${kind}`,
+      tone && `wide-tile--tone-${tone}`,
+      { 'wide-tile--dashed': dashed, 'wide-tile--desc': descHtml, 'wide-tile--meta': meta },
+    ]"
     :data-image-id="overlayId"
     :data-sideways="sideways ? 'true' : undefined"
     :data-card-overlay-above="overlayId ? 'true' : undefined"
@@ -90,6 +94,18 @@ const paperStyle = computed(() => {
   overflow: hidden;
   cursor: pointer;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  /* A few fixed heights, not the content's: the target list and the action picker can be
+     open together (a target question while an engaged enemy's picker is open), and their
+     rows must line up. A longer description is cut; the hover overlay shows the card. */
+  height: 3.9rem;
+}
+
+.wide-tile--desc {
+  height: 5rem;
+}
+
+.wide-tile--desc.wide-tile--meta {
+  height: 6rem;
 }
 
 .wide-tile:hover,
@@ -149,7 +165,7 @@ const paperStyle = computed(() => {
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  padding: 5px 10px 5px 6px;
+  padding: 5px 10px 5px 26px;
 }
 
 .wide-tile__title {
@@ -207,7 +223,7 @@ const paperStyle = computed(() => {
 
 .wide-tile__desc {
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 0.7rem;
