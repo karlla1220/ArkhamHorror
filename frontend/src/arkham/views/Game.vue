@@ -866,10 +866,12 @@ watch([gameCard, peerReveal], async () => {
   window.clearTimeout(peerRevealTimer)
   const shown = gameCard.value
   if (!shown || !peerReveal.value) return
-  /* Counted from the frame that shows it, not from when it arrived: on a busy client
-   * the first paint can come later than 1.5 s, and the copy closed unseen. */
+  /* Counted from when its stage has finished coming in, not from when it arrived: on a
+   * busy client the fade-in can start over a second late, and the copy closed unseen.
+   * With reduced motion there is no animation to wait for. */
   await nextTick()
-  await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)))
+  const stage = document.querySelector('.crf-backdrop')
+  await Promise.allSettled(stage?.getAnimations().map((a) => a.finished) ?? [])
   if (gameCard.value !== shown || !peerReveal.value) return
   window.clearTimeout(peerRevealTimer)
   peerRevealTimer = window.setTimeout(() => {
