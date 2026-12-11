@@ -150,11 +150,11 @@ const enemyBox = (where, enemyId) => where === 'map' ? `.card-wrapper:has(> img.
 
 // Playwright's own ffmpeg (VP9 in and out): trim the film to the moment, and crop a zoom on the card.
 const FFMPEG = ['ffmpeg-1013', 'ffmpeg-1011'].map((d) => `${homedir()}/.cache/ms-playwright/${d}/ffmpeg-linux`).find(existsSync)
-function cut(src, at, rect, dst, zoom) {
+function cut(src, at, rect, dst, zoom, seconds = 2.4) {
   if (!FFMPEG) return null
   const even = (n) => Math.max(2, Math.round(n / 2) * 2)
   const crop = rect && `crop=${even(rect.width)}:${even(rect.height)}:${even(rect.x)}:${even(rect.y)},scale=iw*${zoom}:ih*${zoom}`
-  execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, at - 0.5)), '-t', '2.4', '-i', src,
+  execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, at - 0.5)), '-t', String(seconds), '-i', src,
     ...(crop ? ['-vf', crop] : []), '-c:v', 'libvpx-vp9', '-b:v', '3M', dst])
   return dst
 }
@@ -170,14 +170,14 @@ async function gunshot(c, where, enemyId, amount, label) {
   await Promise.all([film, lens].map((w) => w.page.waitForSelector(box, { timeout: 30000 })))
   await c.sleep(800) // the new windows settled
   // The frames: the moment the FX mounts, stop every animation in the box and step
-  // through them (the row's own clock keeps running: ~1.3 s to shoot in).
+  // through them (the row's own clock keeps running: ~1.5 s to shoot in).
   const frames = lens.page.waitForSelector(fx, { timeout: 30000 }).then(async () => {
     const p = lens.page
     await p.evaluate((sel) => document.querySelector(sel).getAnimations({ subtree: true }).forEach((a) => a.pause()), box)
     const r = await p.locator(box).boundingBox()
     const clip = { x: r.x - 40, y: r.y - 30, width: r.width + 80, height: r.height + 60 }
     const paths = []
-    for (const ms of [60, 125, 245, 560]) {
+    for (const ms of [120, 270, 460, 1000]) {
       await p.evaluate(([sel, t]) => document.querySelector(sel).getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t }), [box, ms])
       const path = `${c.outDir}/${label}-${ms}ms.png`
       await p.screenshot({ path, clip })
@@ -202,6 +202,50 @@ async function gunshot(c, where, enemyId, amount, label) {
   const zoomRect = filmRect && { x: filmRect.x - pad, y: filmRect.y - pad, width: filmRect.width + pad * 2, height: filmRect.height + pad * 2 }
   const videos = [cut(raw, fired, null, `${c.outDir}/${label}.webm`, 1), cut(raw, fired, zoomRect, `${c.outDir}/${label}-zoom.webm`, 3)]
   return [...shots, ...videos.filter(Boolean)]
+}
+
+/* Shoot an enemy dead: the damage row plays as a 재생 모달 (the enemy already off the board),
+ * then the defeat scene plays the killing shot on its big card -- the row's amount in holes
+ * and number -- and only then the stamp. Filmed (<label>.webm, <label>-zoom.webm). */
+async function killingShot(c, enemyId, amount, label) {
+  const art = '.action-announcer--scene .action-announcer__art-wrap'
+  const fx = `${art} .playback-fx--gunshot`
+  const film = await c.window('roland', { video: true })
+  await film.page.waitForSelector(enemyBox('thumb', enemyId), { timeout: 30000 }).catch(() => film.page.waitForSelector(enemyBox('map', enemyId), { timeout: 30000 }))
+  await c.sleep(800)
+  // In each window: when the FX mounted, and when the stamp showed with the FX still on the card.
+  const watch = (n) => c.page(n).evaluate(([fxSel, artSel, holes]) => new Promise((done, fail) => {
+    let fxAt = null
+    const stop = setTimeout(() => fail(new Error(`no kill scene (fx at ${fxAt})`)), 30000)
+    const tick = setInterval(() => {
+      const f = document.querySelector(fxSel)
+      if (f && fxAt === null) {
+        if (f.querySelectorAll('.playback-fx__hole').length !== holes) return fail(new Error(`fx with ${f.querySelectorAll('.playback-fx__hole').length} holes, not ${holes}`))
+        fxAt = performance.now()
+      }
+      const stamp = document.querySelector(`${artSel} .action-announcer__stamp`)
+      if (fxAt !== null && stamp && Number(getComputedStyle(stamp).opacity) > 0.95) {
+        clearInterval(tick); clearTimeout(stop)
+        done({ stampAfterMs: Math.round(performance.now() - fxAt), fxStill: !!document.querySelector(fxSel), text: f?.textContent ?? document.querySelector(fxSel)?.textContent ?? '' })
+      }
+    }, 20)
+  }), [fx, art, Math.min(amount, 5)])
+  const watched = Promise.all(c.names.map(watch))
+  const sceneAt = film.page.waitForSelector(fx, { timeout: 30000 }).then(async () => ({ at: film.ms() / 1000, rect: await film.page.locator(art).boundingBox() }))
+  await c.engine.raw(dealDamage(enemyId, amount))
+  const seen = await watched
+  const bad = c.names.filter((n, k) => seen[k].stampAfterMs < 800 || !seen[k].fxStill || !seen[k].text.includes(String(amount)))
+  if (bad.length) throw new Error(`the stamp did not follow the killing shot in ${bad}: ${JSON.stringify(seen)}`)
+  const { at, rect } = await sceneAt
+  await film.page.waitForSelector('.action-announcer--scene', { state: 'detached', timeout: 30000 })
+  await c.sleep(400)
+  const raw = await film.stop(`${label}-full`)
+  const pad = 60
+  const zoomRect = rect && { x: rect.x - pad, y: rect.y - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }
+  // From the damage row's 재생 모달 before the scene to the scene's end.
+  const from = Math.max(0, at - 1.6)
+  const videos = [cut(raw, from + 0.5, null, `${c.outDir}/${label}.webm`, 1, 4.6), cut(raw, at, zoomRect, `${c.outDir}/${label}-zoom.webm`, 2, 3.2)]
+  return [`stamp after the shot by ${seen.map((s) => s.stampAfterMs).join('/')} ms`, ...videos.filter(Boolean)]
 }
 
 export const steps = [
@@ -317,6 +361,13 @@ export const steps = [
         ...await gunshot(c, 'map', priest.id, 2, 'gunshot-map-2'),
       ]
       return `shots ${shots.join(' ')}`
+    },
+  },
+  {
+    name: 'The Swarm of Rats engaged with Daisy is shot dead for 2 → every window plays the killing shot on the defeat scene card, then the stamp',
+    run: async (c) => {
+      const rats = await c.until('the Swarm of Rats', async () => (await enemyByCard(c, SWARM_OF_RATS)) ?? 'not yet')
+      return (await killingShot(c, rats.id, 2, 'kill-scene')).join(' ')
     },
   },
   {
