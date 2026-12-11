@@ -197,3 +197,12 @@ footer {
 .v-popper__popper {
   font-family: "BonMyeongjo", serif;
 }
+
+/* Korean story text: Hangul is denser than the Latin italic these paragraphs
+ * were sized for, so it gets more leading, a little tracking, and breaks only
+ * between words (keep-all) instead of mid-word. */
+:lang(ko) .intro-text p {
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  word-break: keep-all;
+}
