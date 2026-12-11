@@ -55,14 +55,21 @@ const isFightFocusMode = computed(
 const isEvadeFocusMode = computed(
   () => highlight.activeCategory.value === 'evade' && choicesForCategory('evade').length > 0,
 )
+const isInvestigateFocusMode = computed(
+  () => highlight.activeCategory.value === 'investigate' && choicesForCategory('investigate').length > 0,
+)
 const pickerOpen = computed(
   () => activePickerCategory.value !== null || activePickerEnemyId.value !== null || activePickerEntityId.value !== null,
 )
 // Board-focus modes (A): no list, the lit targets are the choices, a tab on the board edge says what to do.
 // A picked target's picker replaces the tab: one surface at a time.
-const focusMode = computed<'move' | 'fight' | 'evade' | null>(() =>
-  pickerOpen.value ? null : isMoveFocusMode.value ? 'move' : isFightFocusMode.value ? 'fight' : isEvadeFocusMode.value ? 'evade' : null,
-)
+const focusMode = computed<'move' | 'fight' | 'evade' | 'investigate' | null>(() => {
+  if (pickerOpen.value) return null
+  if (isMoveFocusMode.value) return 'move'
+  if (isFightFocusMode.value) return 'fight'
+  if (isEvadeFocusMode.value) return 'evade'
+  return isInvestigateFocusMode.value ? 'investigate' : null
+})
 
 // Triggered / nested action prompt (e.g. Ursula Downs reaction "Take an investigate action"
 // during or outside a skill test): not a regular turn PlayerWindow, so surface direct 1-click

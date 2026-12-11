@@ -78,6 +78,20 @@ function fightTargets(q: Json): Set<string> | null {
   return ids.length > 0 && ids.length === choices.length ? new Set(ids) : null
 }
 
+// What an answer leads to: the targets its next question offers, or, when the engine
+// asked nothing and started the test at once (Flashlight, a weapon with one enemy in
+// reach), that test's target.
+function reachedTargets(run: PreviewRun | undefined): Set<string> | null {
+  if (run?.status !== 'ok') return null
+  const fromQuestion = fightTargets(run.question)
+  if (fromQuestion) return fromQuestion
+  const target = isObject(run.skillTest) && isObject(run.skillTest.target) ? run.skillTest.target : null
+  const TEST_TARGETS = ['EnemyTarget', 'LocationTarget']
+  return target && typeof target.tag === 'string' && TEST_TARGETS.includes(target.tag) && typeof target.contents === 'string'
+    ? new Set([target.contents])
+    : null
+}
+
 function optionLabel(choice: Json): string | null {
   if (!isObject(choice)) return null
   return typeof choice.label === 'string' ? choice.label : null
@@ -112,7 +126,7 @@ export function provideEnemyFirstFight(
       const next = new Map<number, AttackPreview>()
       choices.forEach((choice, i) => {
         const run = first[i]
-        const targets = run?.status === 'ok' ? fightTargets(run.question) : null
+        const targets = reachedTargets(run)
         if (targets) {
           next.set(choice.index, { choice, modes: [{ optionIndex: null, label: null, enemyIds: targets }] })
           return
@@ -126,7 +140,7 @@ export function provideEnemyFirstFight(
       if (second.length > 0) {
         const runs = await previewAnswers(g.id, second.map((s) => [answer(s.choice.index, true), answer(s.option, false)]))
         second.forEach((s, i) => {
-          const targets = runs[i]?.status === 'ok' ? fightTargets(runs[i].question) : null
+          const targets = reachedTargets(runs[i])
           if (!targets) return
           const entry = next.get(s.choice.index)!
           entry.modes = [...(entry.modes ?? []), { optionIndex: s.option, label: s.label, enemyIds: targets }]

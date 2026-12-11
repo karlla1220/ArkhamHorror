@@ -76,6 +76,8 @@
     "fightHint": "빛나는 적을 누르세요 · Esc로 취소",
     "evadeHeader": "회피할 적을 고르세요",
     "evadeHint": "빛나는 적을 누르세요 · Esc로 취소",
+    "investigateHeader": "조사할 장소를 고르세요",
+    "investigateHint": "빛나는 장소를 누르세요 · Esc로 취소",
     "moveHint": "빛나는 장소를 누르세요 · Esc로 취소",
     "movingBadge": "이동 중",
     "availableHeader": "선택 가능한 항목",

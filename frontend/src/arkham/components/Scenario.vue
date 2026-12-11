@@ -159,6 +159,7 @@ const focusKind = computed<'move' | 'fight' | null>(() => {
   const category = boardHighlight.activeCategory.value
   if (category === 'move' || category === 'fight') return category
   if (category === 'evade') return 'fight' // enemies are the choices, lit the same way
+  if (category === 'investigate') return 'move' // locations are the choices, lit the same way
   // A picker's enemy, or a target prompt picked on the map (TargetPromptBar): the focused
   // cards are the choices, every other card on the map dims.
   return actionHub.activePickerEnemyId.value || boardHighlight.focusedTargetIds.value.size > 0 ? 'fight' : null
