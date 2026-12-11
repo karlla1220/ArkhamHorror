@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-/* The diamonds of an enemy's scene card with fight/health/evade drawn in them (seen centres 186/408/631
- * by 172/196/172 of a 765x821 box whose bottom 655 is the body; health larger, the side two smaller
- * and inside their diamonds, clear of the fist and boot: the user's picks). The values
+/* The diamonds of an enemy's scene card with fight/health/evade drawn in them (centres 184/406/628 by
+ * 176/200/176 of a 765x821 box whose bottom 655 is the body: the middle of each diamond's visible part,
+ * health under its emblem; health larger, the side two smaller, clear of the fist and boot: the
+ * user's picks). The values
  * are the engine's (Enemy.modifiedFight/Health/Evade); one it cannot give (X, none) shows "—". A
  * fight or evade the game has changed from the card's glows: up like the scenario acting on you
  * (--threat), down like a choice you have (--usable). Health is not marked (the user's call: per-
@@ -56,20 +57,21 @@ const evadeDrift = computed(() => drift(props.evade, props.printedEvade))
   max-width: none;
 }
 
-/* white with an ink outline in Unquiet Spirits, like the attack discs */
+/* white with an ink outline in Teutonic, like the attack discs (the user's pick, for legibility) */
 .scene-stats__n {
   --fs: 12.5cqw;
   position: absolute;
-  transform: translate(-50%, -50%);
-  font: 400 var(--fs) / 1 'Unquiet Spirits', 'Times New Roman', serif;
+  /* Teutonic sets its figures high in the line: measured 4.6% of the size above centre */
+  transform: translate(-50%, calc(-50% + 0.046em));
+  font: 400 var(--fs) / 1 Teutonic, 'Times New Roman', serif;
   color: #fbf3e2;
   -webkit-text-stroke: calc(var(--fs) * 0.16) var(--gothic-parchment-ink);
   paint-order: stroke fill;
 }
 
-.scene-stats__n--fight { left: 24.31cqw; top: 22.48cqw; }
-.scene-stats__n--health { left: 53.33cqw; top: 25.62cqw; --fs: 20cqw; }
-.scene-stats__n--evade { left: 82.48cqw; top: 22.48cqw; }
+.scene-stats__n--fight { left: 24.05cqw; top: 23.01cqw; }
+.scene-stats__n--health { left: 53.07cqw; top: 26.14cqw; --fs: 20cqw; }
+.scene-stats__n--evade { left: 82.09cqw; top: 23.01cqw; }
 
 /* filter, not text-shadow: Chrome paints no text-shadow under paint-order: stroke fill */
 .scene-stats__n--up {
