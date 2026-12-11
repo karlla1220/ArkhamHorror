@@ -765,9 +765,14 @@ img.card.enemy--highlighted,
   border-radius: 4px;
 }
 
+/* As on the location tile (B): discs hanging half off the bottom corners and a little past the sides
+   (30% wide, 9% out: the user's picks). */
 .enemy-scene-discs {
-  --disc: 25cqw;
-  --disc-inset: 1.5cqw;
+  --disc: 30cqw;
+  --disc-inset: -9cqw;
+  --disc-bottom: calc(var(--disc) * -0.46);
+  /* the <img> is .enemy too, so it takes .enemy's z-index: match it to stay on top (later in order) */
+  z-index: var(--z-index-5);
 }
 
 .pool {
