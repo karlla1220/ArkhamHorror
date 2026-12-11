@@ -13,8 +13,9 @@ const props = defineProps<{ kind: 'gunshot'; amount: number }>()
 
 // The log doesn't say how many rounds were fired: one hole per damage, capped.
 const MAX_HOLES = 5
-// Where the holes land, in % of the card: around the middle, the first one on the reticle.
-const HOLE_AT = [[50, 46], [61, 58], [39, 60], [60, 33], [44, 72]]
+// Where the holes land, in % of the card: around the reticle, the first one on it. Above
+// the number, which sits low so a card's own tokens (the map's damage pool) don't cover it.
+const HOLE_AT = [[50, 52], [61, 62], [39, 60], [59, 42], [42, 44]]
 const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES)))
 </script>
 
@@ -46,7 +47,7 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
 .playback-fx__reticle {
   position: absolute;
   left: 50%;
-  top: 46%;
+  top: 52%;
   width: 46%;
   aspect-ratio: 1;
   translate: -50% -50%;
@@ -101,10 +102,10 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
 .playback-fx__hole::after { width: 140%; rotate: -55deg; }
 
 .playback-fx__number {
-  --pool-token-width: 52%;
+  --pool-token-width: 46%;
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 80%;
   translate: -50% -50%;
   opacity: 0;
   animation: fx-pop 160ms var(--number-at) ease-out forwards;

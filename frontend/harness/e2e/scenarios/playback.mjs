@@ -4,14 +4,22 @@
 // investigator's card and HUD portrait in the threat ring), a move (the hovered ring),
 // doom placed on the agenda (the threat ring in the top bar), an investigator resigning
 // (a scene), and the agenda advancing (a scene in the threat tone, then its spotlight).
-// The damage and the move sit their 재생 모달 beside the place on the map.
+// The damage and the move sit their 재생 모달 beside the place on the map. An enemy taking
+// damage is shot on its own card (PlaybackFx), on the map and as an engaged thumb, one
+// hole per damage: shot frame by frame (<label>-<ms>ms.png) and filmed (<label>.webm, and
+// <label>-zoom.webm cropped to the card).
 // Every window must play each row; a reload never replays one. The moments the rings
 // show are shot from one window as they play (<step>-<label>-<seat>.png).
-import { id, surface, everyWindow, revealSeen, soak } from '../steps.mjs'
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { id, surface, everyWindow, revealSeen, soak, thumb } from '../steps.mjs'
 
 const FROZEN_IN_FEAR = id(901)
 const SWARM_OF_RATS = id(902)
 const HALLWAY = id(903)
+const PRIEST_ENGAGED = id(904)
+const PRIEST_ON_MAP = id(905)
 
 export const fixture = 'gathering-3p.json'
 
@@ -123,6 +131,79 @@ async function placed(c, seat, cardId, code, marks, label, title) {
   return path
 }
 
+
+// An attack on an enemy, as the engine deals it.
+const dealDamage = (enemyId, n) => ({
+  tag: 'DamageMessage',
+  contents: {
+    tag: 'DealDamage_',
+    contents: [{ tag: 'EnemyTarget', contents: enemyId }, {
+      damageAssignmentSource: { tag: 'InvestigatorSource', contents: 'c01001' }, damageAssignmentAmount: n,
+      damageAssignmentDamageEffect: 'AttackDamageEffect', damageAssignmentDirect: false, damageAssignmentDelayed: false,
+    }],
+  },
+})
+
+const enemyByCard = async (c, cardId) => Object.values((await c.engine.get()).enemies).find((e) => e.cardId === cardId)
+// The box an enemy is drawn in: its card on the map, or its thumb beside the one it engages.
+const enemyBox = (where, enemyId) => where === 'map' ? `.card-wrapper:has(> img.enemy[data-id="${enemyId}"])` : thumb(enemyId)
+
+// Playwright's own ffmpeg (VP9 in and out): trim the film to the moment, and crop a zoom on the card.
+const FFMPEG = ['ffmpeg-1013', 'ffmpeg-1011'].map((d) => `${homedir()}/.cache/ms-playwright/${d}/ffmpeg-linux`).find(existsSync)
+function cut(src, at, rect, dst, zoom) {
+  if (!FFMPEG) return null
+  const even = (n) => Math.max(2, Math.round(n / 2) * 2)
+  const crop = rect && `crop=${even(rect.width)}:${even(rect.height)}:${even(rect.x)}:${even(rect.y)},scale=iw*${zoom}:ih*${zoom}`
+  execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, at - 0.5)), '-t', '2.4', '-i', src,
+    ...(crop ? ['-vf', crop] : []), '-c:v', 'libvpx-vp9', '-b:v', '3M', dst])
+  return dst
+}
+
+/* Shoot an enemy for `amount`: every window draws the gunshot on its box with one hole per
+ * damage. A fresh window films it; another, at 4x pixels, stops the FX and steps through it
+ * for frames. */
+async function gunshot(c, where, enemyId, amount, label) {
+  const box = enemyBox(where, enemyId)
+  const fx = `${box} .playback-fx--gunshot`
+  const film = await c.window('roland', { video: true })
+  const lens = await c.window('daisy', { scale: 4 })
+  await Promise.all([film, lens].map((w) => w.page.waitForSelector(box, { timeout: 30000 })))
+  await c.sleep(800) // the new windows settled
+  // The frames: the moment the FX mounts, stop every animation in the box and step
+  // through them (the row's own clock keeps running: ~1.3 s to shoot in).
+  const frames = lens.page.waitForSelector(fx, { timeout: 30000 }).then(async () => {
+    const p = lens.page
+    await p.evaluate((sel) => document.querySelector(sel).getAnimations({ subtree: true }).forEach((a) => a.pause()), box)
+    const r = await p.locator(box).boundingBox()
+    const clip = { x: r.x - 40, y: r.y - 30, width: r.width + 80, height: r.height + 60 }
+    const paths = []
+    for (const ms of [60, 125, 245, 560]) {
+      await p.evaluate(([sel, t]) => document.querySelector(sel).getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t }), [box, ms])
+      const path = `${c.outDir}/${label}-${ms}ms.png`
+      await p.screenshot({ path, clip })
+      paths.push(path)
+    }
+    return paths
+  })
+  const fired = film.ms() / 1000
+  const filmRect = await film.page.locator(box).boundingBox()
+  await c.engine.raw(dealDamage(enemyId, amount))
+  const holes = Math.min(amount, 5)
+  await Promise.all(c.names.map((n) => c.page(n).waitForFunction(([sel, n]) => {
+    const el = document.querySelector(sel)
+    return el && el.querySelectorAll('.playback-fx__hole').length === n && el.textContent.includes(String(n)) || null
+  }, [fx, holes], { timeout: 30000, polling: 30 }).catch(() => { throw new Error(`${n}: no gunshot with ${holes} holes on ${box}`) })))
+  await film.page.waitForSelector(fx, { state: 'detached', timeout: 30000 })
+  await c.sleep(600)
+  const shots = await frames
+  await lens.stop()
+  const raw = await film.stop(`${label}-full`)
+  const pad = 70
+  const zoomRect = filmRect && { x: filmRect.x - pad, y: filmRect.y - pad, width: filmRect.width + pad * 2, height: filmRect.height + pad * 2 }
+  const videos = [cut(raw, fired, null, `${c.outDir}/${label}.webm`, 1), cut(raw, fired, zoomRect, `${c.outDir}/${label}-zoom.webm`, 3)]
+  return [...shots, ...videos.filter(Boolean)]
+}
+
 export const steps = [
   {
     name: "Roland investigates the Study (forced +1) → every window plays the clue found, caused by the investigation, with rings",
@@ -209,6 +290,33 @@ export const steps = [
       await markedEverywhere(c, 'the move in the hovered ring', marks)
       await besideOnMap(c, 'the move', marks)
       return `shot ${path}`
+    },
+  },
+  {
+    name: 'A Ghoul Priest engaged with Daisy is shot for 1, then 2 → every window draws the gunshot on its thumb, one hole per damage',
+    run: async (c) => {
+      await placed(c, 'daisy', PRIEST_ENGAGED, '01116', ['.enemy--playing-threat, .engaged-enemy-thumb--playing-threat'], 'priest-engaged', '')
+      const priest = await c.until('the engaged Ghoul Priest', async () => (await enemyByCard(c, PRIEST_ENGAGED)) ?? 'not yet')
+      await c.page('daisy').waitForSelector(thumb(priest.id))
+      const shots = [
+        ...await gunshot(c, 'thumb', priest.id, 1, 'gunshot-thumb-1'),
+        ...await gunshot(c, 'thumb', priest.id, 2, 'gunshot-thumb-2'),
+      ]
+      return `shots ${shots.join(' ')}`
+    },
+  },
+  {
+    name: 'A Ghoul Priest on the map (not engaged) is shot for 1, then 2 → every window draws the gunshot on its card',
+    run: async (c) => {
+      await placed(c, 'wendy', PRIEST_ON_MAP, '01116', ['.enemy--playing-threat, .engaged-enemy-thumb--playing-threat'], 'priest-map', '')
+      const priest = await c.until('the second Ghoul Priest', async () => (await enemyByCard(c, PRIEST_ON_MAP)) ?? 'not yet')
+      await c.engine.raw({ tag: 'EngageMessage', contents: { tag: 'DisengageEnemy_', contents: ['c01005', priest.id] } })
+      await c.page('daisy').waitForSelector(enemyBox('map', priest.id), { timeout: 30000 })
+      const shots = [
+        ...await gunshot(c, 'map', priest.id, 1, 'gunshot-map-1'),
+        ...await gunshot(c, 'map', priest.id, 2, 'gunshot-map-2'),
+      ]
+      return `shots ${shots.join(' ')}`
     },
   },
   {
