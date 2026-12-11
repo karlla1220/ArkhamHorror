@@ -21,5 +21,17 @@
       "doom": "‘포식자의 사도’에 파멸을 1개 놓습니다.",
       "clue": "그 적이 위치한 장소에 당신이 가진 단서를 1개 올려놓습니다."
     }
+  },
+  "settings": {
+    "yourHouse": "당신의 집",
+    "takeLita": "리타 챈들러가 조사자에게 합류했다",
+    "cultists": {
+      "wolfManDrew": "“늑대인간” 드류",
+      "hermanCollins": "헤르만 콜린스",
+      "peterWarren": "피터 워렌",
+      "victoriaDevereux": "빅토리아 데버루",
+      "ruthTurner": "루스 터너",
+      "theMaskedHunter": "가면 쓴 사냥꾼"
+    }
   }
 }
