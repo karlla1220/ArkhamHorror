@@ -229,11 +229,11 @@ function anchorElement(a: Anchor): Element | null {
   }
   const all = (selector: string) => [...document.querySelectorAll(selector)]
   if (a.kind === 'dock') return all(`[data-dock-category="${a.category}"]`).find(visible) ?? null
-  if (a.kind === 'location') return all(`img.card--locations[data-id="${a.id}"]`).find(visible) ?? null
+  if (a.kind === 'location') return all(`.card--locations[data-id="${a.id}"]`).find(visible) ?? null
   if (a.kind === 'entity') {
     return [
       ...all(`[data-anchor-id="${a.id}"]`),
-      ...all(`img.card--locations[data-id="${a.id}"]`),
+      ...all(`.card--locations[data-id="${a.id}"]`),
       ...all(`[data-entity-id="${a.id}"]`),
       ...all(`[data-id="${a.id}"]`),
     ].find(visible) ?? null
