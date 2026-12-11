@@ -160,7 +160,7 @@
     "noteWithCommits": "skill + committed",
     "noteFinal": "final",
     "emptyToken": "Chaos token",
-    "bagChip": "Bag {count}",
+    "oddsChip": "Success {percent}%",
     "effectsChip": "Symbol effects",
     "skipChip": "Skipping triggers"
   },

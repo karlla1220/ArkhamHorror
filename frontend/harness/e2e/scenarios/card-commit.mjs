@@ -82,16 +82,18 @@ export const steps = [
     },
   },
   {
-    name: "The bag is folded beside the title; Roland opens it → its tokens show in his window only (left open for the result)",
+    name: "The test shows no bag, only the odds on request; Roland asks → the chance shows in his window only",
     run: async (c) => {
-      const preview = (n) => c.page(n).locator('.skill-test-focus-wrapper .st-chaos-center .token-preview')
-      const folded = await Promise.all(c.names.map((n) => preview(n).isVisible()))
-      if (folded.some(Boolean)) throw new Error(`the bag shows before it is opened: ${JSON.stringify(folded)}`)
-      await c.page('roland').locator('.skill-test-focus-wrapper .st-tool-chip', { hasText: '주머니' }).click()
-      await c.until("the bag open in Roland's window only", async () => {
-        const open = await Promise.all(c.names.map((n) => preview(n).isVisible()))
-        return open.every((v, i) => v === (c.names[i] === 'roland')) || JSON.stringify(open)
+      const bags = await Promise.all(c.names.map((n) => c.page(n).locator('.skill-test-focus-wrapper .token-preview').count()))
+      if (bags.some(Boolean)) throw new Error(`the bag's tokens show in the test: ${JSON.stringify(bags)}`)
+      const chip = (n) => c.page(n).locator('.skill-test-focus-wrapper .st-odds-chip')
+      await chip('roland').click()
+      await c.until("the odds in Roland's window only", async () => {
+        const texts = await Promise.all(c.names.map((n) => chip(n).innerText()))
+        const shown = texts.map((x) => /성공 확률 \d+%/.test(x))
+        return shown.every((v, i) => v === (c.names[i] === 'roland')) || JSON.stringify(texts)
       })
+      return (await chip('roland').innerText()).trim()
     },
   },
   {

@@ -22,6 +22,7 @@ import { useMenu } from '@/composable/menu'
 import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
+import { chanceOfSuccess } from '@/arkham/chaosBagOdds'
 import {
   buildScenarioSymbolTokenReference,
   resolvePromptHeader,
@@ -625,8 +626,15 @@ const shownTokenEffects = computed(() =>
     : tokenEffects.value,
 )
 
-// The bag's contents and odds, folded beside the title; a RevealAndChoose stays in the body.
-const bagOpen = ref(false)
+// The chance this test succeeds, until a token is drawn. Opt-in per test, as in the game
+// bar's bag: seeing the odds should be a deliberate act.
+const showOdds = ref(false)
+watch(() => props.skillTest.id, () => { showOdds.value = false })
+const oddsPercent = computed(() => {
+  const b = props.skillTest.valueBreakdown
+  if (!b || revealedFaceSet.value.size > 0 || props.game.skillTestResults) return null
+  return Math.round(chanceOfSuccess(b, b.skillValue, b.difficulty) * 100)
+})
 
 // Modifiers
 const shouldRender = (mod: Modifier) => {
@@ -796,15 +804,16 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <span>{{ seat.name }}</span>
         </button>
 
-        <!-- Folded beside the title: the bag's contents, the symbol effects not drawn, the skip setting. -->
+        <!-- Beside the title: the odds, the symbol effects not drawn, the skip setting. The bag
+             itself is the game bar's. -->
         <button
+          v-if="oddsPercent !== null"
           type="button"
-          class="st-tool-chip"
-          :class="{ 'st-tool-chip--open': bagOpen }"
-          :aria-expanded="bagOpen"
-          @click="bagOpen = !bagOpen"
+          class="st-tool-chip st-odds-chip"
+          :class="{ 'st-tool-chip--open': showOdds }"
+          @click="showOdds = true"
         >
-          {{ t('hud.skillTest.bagChip', { count: chaosBag.chaosTokens.length }) }}
+          {{ showOdds ? t('hud.skillTest.oddsChip', { percent: oddsPercent }) : t('gameBar.chaosBagStats.showOdds') }}
         </button>
         <button
           v-if="effectsFolded || effectsOpen"
@@ -933,7 +942,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       </div>
 
       <!-- The bag: its contents, odds, and a RevealAndChoose tree; the tokens drawn are the row's above. -->
-      <div class="st-chaos-center" :class="{ 'st-chaos-center--folded': !bagOpen }">
+      <div class="st-chaos-center">
         <ChaosBagView
           :game="game"
           :chaosBag="chaosBag"
@@ -1573,9 +1582,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-size: 1.1rem;
 }
 
-/* The bag, unfolded from the chip beside the title: its contents and the odds. A
-   RevealAndChoose tree (in .chaos-bag-contents) shows folded or not: it is a question.
-   Its parts sit straight in the body's column, so a folded or empty part leaves no gap. */
+/* What is left of the bag here: a RevealAndChoose tree (a question) and the debug draw.
+   Its parts sit straight in the body's column, so an empty part leaves no gap. */
 .st-chaos-center,
 .st-chaos-center :deep(.chaos-bag) {
   display: contents;
@@ -1585,25 +1593,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   display: none;
 }
 
-.st-chaos-center--folded :deep(.token-preview),
-.st-chaos-center--folded :deep(.bag-toolbar) {
-  display: none;
-}
-
-.st-chaos-center :deep(.token-preview) {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
-  background: rgba(10, 12, 18, 0.6);
-}
-
-.st-chaos-center :deep(.token-preview img) {
-  width: 26px;
-  margin: 0;
-}
-
 .st-chaos-center :deep(.bag-toolbar) {
-  margin: -8px 0 0;
+  margin: 0;
   border-radius: 6px;
   background: rgba(10, 12, 18, 0.72);
 }
