@@ -20,6 +20,8 @@ const props = defineProps<{
   title: string
   card: Card
   cardStyle?: CSSProperties
+  // This seat has a question waiting behind the reveal (Game.vue, from the backend's last question).
+  questionWaiting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -203,13 +205,21 @@ const isTreacheryCard = computed(
     <blockquote v-if="cardFlavor" class="crf-flavor">{{ cardFlavor }}</blockquote>
 
     <template #actions>
-      <button type="button" class="fs-primary crf-continue-btn" @click="emit('continue')">
+      <button
+        type="button"
+        class="fs-primary crf-continue-btn"
+        :class="{ 'crf-continue-btn--waiting': questionWaiting }"
+        @click="emit('continue')"
+      >
+        <span v-if="questionWaiting" class="crf-waiting">{{ t('hud.revealModal.questionWaiting') }} ·</span>
         {{ t('hud.revealModal.continue') }} →
       </button>
     </template>
 
     <template #pill>
-      <button type="button" @click="emit('continue')">{{ t('hud.revealModal.continue') }}</button>
+      <button type="button" @click="emit('continue')">
+        <template v-if="questionWaiting">{{ t('hud.revealModal.questionWaiting') }} · </template>{{ t('hud.revealModal.continue') }}
+      </button>
     </template>
   </FocusStage>
 </template>
@@ -365,6 +375,24 @@ const isTreacheryCard = computed(
 
 .crf-continue-btn {
   min-width: 170px;
+}
+
+/* A question of this seat's waits behind the reveal: the button says so and calls for the click. */
+.crf-continue-btn--waiting {
+  animation: crf-waiting-pulse 1.6s ease-in-out infinite;
+}
+.crf-waiting {
+  font-weight: 600;
+}
+@keyframes crf-waiting-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--usable) 70%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in oklch, var(--usable) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crf-continue-btn--waiting {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--usable);
+  }
 }
 
 @keyframes crf-flip-back {

@@ -389,6 +389,7 @@
   },
   "revealModal": {
     "continue": "계속",
+    "questionWaiting": "지금 고를 것이 있음",
     "minimize": "잠시 보드 보기",
     "restore": "카드 다시 보기",
     "shroud": "장막 {value}",
