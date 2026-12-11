@@ -2,10 +2,12 @@
 /* A location on the board as the top of its card, cut just above its type label, so the location
  * symbol shows whole. A revealed one gets hand-inked discs hanging off its bottom corners,
  * carrying the values of the game (the engine's shroud, the clue tokens there now) and covering what
- * is left of the printed ones; the unrevealed side prints no discs and gets none. The card's own
+ * is left of the printed ones; the unrevealed side prints no discs and gets none. Clues there show
+ * as the clue token itself, the empty disc only when there are none (the user's pick). The card's own
  * title, icon and location symbol stay as printed. Sizes are in tile widths (cqw). */
 import { computed, ref } from 'vue'
 import { sceneDiscSvg } from '@/arkham/sceneDisc'
+import { imgsrc } from '@/arkham/helpers'
 
 const props = defineProps<{
   /** The card image the board would show (already localized, the unrevealed side when unrevealed). */
@@ -31,6 +33,7 @@ function onLoad(e: Event) {
 
 const shroudDisc = computed(() => sceneDiscSvg(props.seed, true))
 const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
+const clueToken = imgsrc('tokens/clue.png')
 </script>
 
 <template>
@@ -45,7 +48,8 @@ const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
       <b>{{ shroud }}</b>
     </span>
     <span v-if="!unrevealed" class="scene-location__disc scene-location__disc--clues" v-bind="clueAttrs">
-      <span class="scene-location__ink" v-html="clueDisc" />
+      <img v-if="clues > 0" class="scene-location__ink" :src="clueToken" alt="" draggable="false" />
+      <span v-else class="scene-location__ink" v-html="clueDisc" />
       <b>{{ clues }}</b>
     </span>
   </div>
