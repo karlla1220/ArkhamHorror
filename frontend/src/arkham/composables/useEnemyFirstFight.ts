@@ -65,6 +65,9 @@ export function fightTargetOf(choice: Json): string | null {
   if (typeof choice.tag === 'string' && ENEMY_TARGETS.includes(choice.tag) && typeof choice.enemyId === 'string') {
     return choice.enemyId
   }
+  // The same flow for investigating: Local Map asks which location after it is paid for.
+  const target = choice.tag === 'TargetLabel' && isObject(choice.target) ? choice.target : null
+  if (target?.tag === 'LocationTarget' && typeof target.contents === 'string') return target.contents
   return null
 }
 
