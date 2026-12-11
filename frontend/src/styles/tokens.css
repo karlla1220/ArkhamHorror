@@ -156,6 +156,18 @@
 
   --highlight: #2dd4bf;
 
+  /* Map connections (Connections.vue, connectionStrands.ts): spectral threads between
+     connected locations. --connection is every line's cool thread; the -open
+     pair is the mint thread added to a line the engine offers as a move right now.
+     Mint, so it stays clear of --usable's gold, --highlight's teal and the encounter
+     reveal's indigo, yet still reads against the cool threads. */
+  --connection: #d8e8ff;
+  --connection-glow: #8fbfff;
+  --connection-orb: #f4f9ff;
+  --connection-open: #c6eedb;
+  --connection-open-glow: #86cbad;
+  --connection-open-orb: #effaf5;
+
   --bullet-red: #391714;
 
   --pool-token-width: min(30px, 4vw);
