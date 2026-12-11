@@ -1872,7 +1872,7 @@ watchEffect(() => {
 
 .card-data-header {
   font-size: 1.0em;
-  font-family: sans-serif;
+  font-family: "GyeonggiBatang", sans-serif;
   background-color: var(--panel-color);
   padding: 3% 15px;
   border-top-left-radius: 12px;
@@ -1881,7 +1881,8 @@ watchEffect(() => {
 
 .card-data-body {
   font-size: 0.9em;
-  font-family: serif;
+  /* Hangul in small reading text: 본명조. Latin is unchanged. */
+  font-family: "BonMyeongjo", serif;
   flex: 1;
   padding: 15px;
   background-color: rgba(212, 212, 212, 0.96);
