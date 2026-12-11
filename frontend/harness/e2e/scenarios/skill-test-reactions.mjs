@@ -11,11 +11,13 @@ export const fixture = 'gathering-3p.json'
 
 const DRAWING_THIN = id(51)
 const MILAN = id(52)
+const MILAN_IN_HAND = id(53) // a second copy in hand: the in-play one must not read as committed
 
 export async function setup({ engine, debug }) {
   for (const m of [
     debug.createCard(DRAWING_THIN, '05159'), debug.placeCard('c01001', DRAWING_THIN),
     debug.createCard(MILAN, '01033'), debug.placeCard('c01001', MILAN),
+    debug.createCard(MILAN_IN_HAND, '01033'), debug.toHand(MILAN_IN_HAND, 'c01001'),
     debug.forceTokens(['Zero']), // 3 + 1 (Milan) vs shroud 2: a success by 2
   ]) await engine.raw(m)
 }
@@ -71,7 +73,8 @@ export const steps = [
     },
   },
   {
-    name: "Milan's +1 stands at the head of the source row with its value, not among the modifier chips",
+    name: "Milan's +1 is a round chip ahead of the cards, not a modifier chip; his copy in hand is a hand card",
+    shot: 'sources',
     run: async (c) => {
       const p = c.page('roland')
       const mod = p.locator('.skill-test-focus-wrapper .st-source-mod:has(img[src*="01033"])')
@@ -80,7 +83,9 @@ export const steps = [
       if (value !== '+1') throw new Error(`Milan's source says ${value}`)
       const chips = await p.locator('.skill-test-focus-wrapper .st-modifiers-row').count()
       if (chips) throw new Error('a modifier chip row still shows')
-      return `source: Milan ${value}`
+      const inHand = p.locator('.skill-test-focus-wrapper .st-commit-slot:not(.st-commit-slot--in):has(img[src*="01033"])')
+      if ((await inHand.count()) !== 1) throw new Error("Milan's copy in hand isn't offered as a hand card")
+      return `source: Milan ${value}; his copy in hand offered apart`
     },
   },
   {
