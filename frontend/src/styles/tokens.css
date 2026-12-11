@@ -188,6 +188,16 @@
   --gothic-parchment-rule: rgba(46, 36, 24, 0.4);
   --gothic-frame-shadow: 0 20px 50px rgba(0, 0, 0, 0.82), inset 0 0 0 1px color-mix(in oklch, var(--usable) 14%, transparent);
   --gothic-parchment-shadow: 0 20px 50px rgba(0, 0, 0, 0.82), inset 0 0 0 1px rgba(255, 250, 236, 0.45);
+  /* Aged paper in a room lit by one candle (wide tiles). The noise layers are stitched so they repeat
+     without a seam; a tile offsets them with --paper-x / --paper-y so neighbours don't show the same stains. */
+  --paper-candle-light: radial-gradient(ellipse 60% 130% at 70% 45%, rgba(255, 226, 170, 0.42) 0%, rgba(255, 214, 150, 0.13) 45%, rgba(255, 200, 120, 0) 65%);
+  --paper-candle-dark: radial-gradient(ellipse 95% 170% at 68% 45%, rgba(0, 0, 0, 0) 45%, rgba(45, 22, 6, 0.45) 82%, rgba(22, 10, 2, 0.8) 100%);
+  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' seed='14' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.7 -0.28'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --paper-stains: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='480' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.0125 0.0375' numOctaves='4' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.25  0 0 0 0 0.08  0 0 0 1.3 -0.55'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --paper-base: linear-gradient(170deg, #cba36b 0%, #d6b079 45%, #b5884c 100%);
+  --paper-ink: #170d04;
+  --paper-ink-soft: #24170a;
+  --paper-press: 0 1px 0 rgba(255, 236, 200, 0.55);
   --gothic-btn-bg: linear-gradient(180deg, #32394a 0%, #1d222e 100%);
   --gothic-btn-hover: linear-gradient(180deg, #3e475c 0%, #262c3b 100%);
 }
