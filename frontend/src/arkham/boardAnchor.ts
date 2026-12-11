@@ -53,11 +53,17 @@ export function mapFirst<T extends Element>(els: T[]): T[] {
  * its view as the row starts: at an edge, the modal beside it would hang over the sidebar.
  * Never zooms, never scrolls back, and leaves alone a map being dragged (Scenario.vue
  * marks it) and a place drawn only in the HUD. Scrolled by
- * hand: scrollIntoView would scroll every scrolling ancestor, the page too. */
-export function revealPlaybackAnchor() {
+ * hand: scrollIntoView would scroll every scrolling ancestor, the page too.
+ *
+ * Resolves once the map is there, so the caller shows the modal only then: a modal laid out
+ * while its place is still off the view takes the middle, and Chrome keeps a position that
+ * still fits (the middle always does) after the place scrolls in. Capped, so a scroll the
+ * browser never ends cannot hold the row. */
+const REVEAL_SCROLL_MAX_MS = 1000
+export function revealPlaybackAnchor(): Promise<void> {
   const anchor = document.querySelector('.location-cards-container .playback-anchor')
   const scroller = anchor?.closest<HTMLElement>('.location-cards-scroller')
-  if (!anchor || !scroller || scroller.dataset.panning !== undefined) return
+  if (!anchor || !scroller || scroller.dataset.panning !== undefined) return Promise.resolve()
   const a = anchor.getBoundingClientRect()
   const s = scroller.getBoundingClientRect()
   const left = s.left + scroller.clientLeft
@@ -65,10 +71,19 @@ export function revealPlaybackAnchor() {
   const w = scroller.clientWidth
   const h = scroller.clientHeight
   // Shown whole already: the map stays where the player left it.
-  if (a.left >= left && a.right <= left + w && a.top >= top && a.bottom <= top + h) return
-  scroller.scrollBy({
-    left: (a.left + a.right) / 2 - (left + w / 2),
-    top: (a.top + a.bottom) / 2 - (top + h / 2),
-    behavior: 'smooth',
+  if (a.left >= left && a.right <= left + w && a.top >= top && a.bottom <= top + h) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(cap)
+      scroller.removeEventListener('scrollend', done)
+      resolve()
+    }
+    const cap = setTimeout(done, REVEAL_SCROLL_MAX_MS)
+    scroller.addEventListener('scrollend', done)
+    scroller.scrollBy({
+      left: (a.left + a.right) / 2 - (left + w / 2),
+      top: (a.top + a.bottom) / 2 - (top + h / 2),
+      behavior: 'smooth',
+    })
   })
 }

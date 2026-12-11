@@ -247,10 +247,13 @@ async function pump() {
       current.value = next
       playback.playing.value = next.seq
       waiting.value = queue.length
-      visible.value = true
       highlight.setPlaying(next)
-      // Its place off the map's view: the map scrolls to it, so the 재생 모달 sits beside it.
-      void nextTick(revealPlaybackAnchor)
+      // Its place off the map's view: the map scrolls to it first, then the 재생 모달 shows
+      // beside it (laid out with its place off the view, it would stay in the middle).
+      await nextTick()
+      await revealPlaybackAnchor()
+      if (!alive) break
+      visible.value = true
       await wait(next.kill ? KILL_SCENE_MS : next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.

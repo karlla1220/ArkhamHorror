@@ -891,6 +891,46 @@ function proxyClippedLocationClick(event: MouseEvent) {
   }))
 }
 
+/* The map can always be dragged until an edge reaches the middle of the view, even when it fits:
+ * a list or pill over the board may cover a place, and the player moves the map out from under
+ * it. The room is padding on the scroller (half its view on each side; scrollbars hidden), so
+ * panning, wheel scrolling and every scroll-based helper keep working as before. The map's
+ * centre keeps its offset from the view's centre (`mapOffset`, 0 = centred) across size
+ * changes, as the flex centring used to keep it centred. */
+const mapOffset = { x: 0, y: 0 }
+let mapSlack = { x: 0, y: 0 }
+function rememberMapOffset() {
+  const s = scrollerRef.value
+  if (!s || !mapSlack.x) return
+  mapOffset.x = s.scrollWidth / 2 - s.scrollLeft - s.clientWidth / 2
+  mapOffset.y = s.scrollHeight / 2 - s.scrollTop - s.clientHeight / 2
+}
+function keepMapPlace() {
+  const s = scrollerRef.value
+  if (!s) return
+  const slack = { x: Math.round(s.clientWidth / 2), y: Math.round(s.clientHeight / 2) }
+  if (slack.x !== mapSlack.x || slack.y !== mapSlack.y) {
+    mapSlack = slack
+    s.style.setProperty('--map-slack-x', `${slack.x}px`)
+    s.style.setProperty('--map-slack-y', `${slack.y}px`)
+  }
+  // Only when the place moved: setting the scroll cancels a smooth scroll under way (a playback
+  // bringing its row into view), and a size change that keeps the place needs nothing.
+  const left = s.scrollWidth / 2 - s.clientWidth / 2 - mapOffset.x
+  const top = s.scrollHeight / 2 - s.clientHeight / 2 - mapOffset.y
+  if (Math.abs(left - s.scrollLeft) > 1) s.scrollLeft = left
+  if (Math.abs(top - s.scrollTop) > 1) s.scrollTop = top
+}
+let mapPlaceObserver: ResizeObserver | null = null
+watch(scrollerRef, (s) => {
+  mapPlaceObserver?.disconnect()
+  if (!s) return
+  mapPlaceObserver ??= new ResizeObserver(keepMapPlace)
+  mapPlaceObserver.observe(s)
+  const stage = s.querySelector('.location-cards-stage')
+  if (stage) mapPlaceObserver.observe(stage, { box: 'border-box' })
+}, { flush: 'post' })
+
 function onStagePointerDown(event: PointerEvent) {
   if (event.button !== 0) return
   const scroller = scrollerRef.value
@@ -910,7 +950,6 @@ function onStagePointerDown(event: PointerEvent) {
     '.swarm-button-wrap',
     '.v-popper__popper',
   ].join(', '))) return
-  if (scroller.scrollWidth <= scroller.clientWidth && scroller.scrollHeight <= scroller.clientHeight) return
 
   // Do NOT capture the pointer here. Capturing on pointerdown retargets the
   // browser-synthesized click to the scroller, swallowing clicks on any board
@@ -1147,6 +1186,8 @@ onBeforeUnmount(() => {
   hiddenLocationActionObserver = null
   hiddenLocationActionResizeObserver?.disconnect()
   hiddenLocationActionResizeObserver = null
+  mapPlaceObserver?.disconnect()
+  mapPlaceObserver = null
   offmapResizeObserver?.disconnect()
   offmapResizeObserver = null
   if (hiddenLocationActionRaf !== null) cancelAnimationFrame(hiddenLocationActionRaf)
@@ -1546,6 +1587,7 @@ async function updateScrollMargins() {
   // band of empty space.
   grid.style.marginRight  = `${grid.offsetWidth  * (z - 1)}px`
   grid.style.marginBottom = `${grid.offsetHeight * (z - 1)}px`
+  keepMapPlace()
 }
 
 const scenarioDeckStyles = computed(() => {
@@ -3297,6 +3339,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @pointerup="onStagePointerUp"
           @pointercancel="onStagePointerUp"
           @click.capture="onStageClick"
+          @scroll.passive="rememberMapOffset"
         >
         <div class="location-cards-stage">
         <Connections
@@ -3740,15 +3783,22 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   min-width: 0;
   overflow: auto;
   touch-action: manipulation;
-  scrollbar-gutter: stable both-edges;
+  /* Room to drag the map past its edges (keepMapPlace sets it); dragging is the way to move it. */
+  scrollbar-width: none;
+  /* keepMapPlace places the map; the browser's scroll anchoring must not move it too. */
+  overflow-anchor: none;
   scroll-padding: 30%;
-  padding: 24px;
+  padding: max(24px, var(--map-slack-y, 0px)) max(24px, var(--map-slack-x, 0px));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
   align-items: safe center;
   justify-content: safe center;
+}
+
+.location-cards-scroller::-webkit-scrollbar {
+  display: none;
 }
 
 .player-location-zones {
