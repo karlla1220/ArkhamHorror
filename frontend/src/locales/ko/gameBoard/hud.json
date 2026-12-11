@@ -349,7 +349,11 @@
       "drawsCard": "카드 뽑기",
       "drawsTreachery": "음모 카드",
       "defeated": "쓰러짐",
-      "defeatedBy": "쓰러짐"
+      "defeatedBy": "쓰러짐",
+      "actAdvances": "막 진행",
+      "agendaAdvances": "의제 진행",
+      "enemyDefeated": "적 쓰러뜨림",
+      "investigatorDefeated": "조사자 쓰러짐"
     },
     "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
     "waiting": "대기 {count}"

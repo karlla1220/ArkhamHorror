@@ -36,6 +36,8 @@ const lockQueue = useLockQueue()
 
 const NORMAL_MS = 1300
 const FAST_MS = 500
+// A scene is a turn in the story: never hurried by a backlog.
+const SCENE_MS = 1800
 const FAST_AT = 3
 const FADE_MS = 220
 
@@ -64,8 +66,16 @@ interface Announcement {
   /* Where the row's cards were drawn when it arrived, measured before its update reached
    * the board: a defeated enemy is gone from the state by the time the row plays. */
   anchors: Anchor[]
-  // A defeat is told big in the middle, whatever else is on the board.
-  defeat: boolean
+  // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
+  scene: boolean
+  /* A defeat's scene is stamped: an enemy going down is the point (gold), one of ours
+   * -- an investigator, an ally -- is a loss (red). The engine writes both with one key;
+   * what was defeated is the row's target. */
+  defeat: 'enemy' | 'ours' | null
+  /* An investigator out of the scenario. A defeated one is logged as eliminated, as one who
+   * resigned is; which it was their state says -- read as the row shows, since the row is
+   * taken in before its update reaches the board. */
+  outId: string | null
 }
 interface Anchor { left: number; top: number; width: number; height: number }
 
@@ -115,11 +125,22 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
   const actorId = DAMAGE_KEYS.has(key) ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
   const actor = actorId ? props.game.investigators[actorId] : undefined
   const art = logArt(vars) ?? entry.source?.cardCode ?? null
-  const verbKey = `hud.announce.verb.${draw ? 'drawsCard' : DAMAGE_KEYS.has(key) ? 'damage' : key.replace(/^log\./, '')}`
+  const defeated = DEFEAT_KEYS.has(key) ? logRef(vars.target)?.kind ?? null : null
+  const defeat = defeated === null ? null : defeated === 'RefEnemy' ? 'enemy' : 'ours'
+  const outId = key === 'log.eliminated' ? logRef(vars.investigator)?.entityId ?? null : null
+  const out = outId ? props.game.investigators[outId] : undefined
+  const verbKey = `hud.announce.verb.${
+    draw ? 'drawsCard'
+    : DAMAGE_KEYS.has(key) ? 'damage'
+    : defeated === 'RefEnemy' ? 'enemyDefeated'
+    : defeated === 'RefInvestigator' ? 'investigatorDefeated'
+    : key.replace(/^log\./, '')
+  }`
   const verb = t(verbKey)
   return {
     key,
     marker: kind === 'marker',
+    scene: kind === 'scene',
     seq: entry.seq,
     groupId: entry.group?.id ?? null,
     actor: actor ? localizedInvestigatorName(actor.name.title) : null,
@@ -128,9 +149,11 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[]): Announcement
     sentence: draw
       ? t('hud.announce.drewCards', { count: 1 }, 1)
       : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
-    image: art && !draw ? cardImage(art) : null,
+    // An investigator out of the scenario is shown by their own card.
+    image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
     anchors: anchorsOf(vars),
-    defeat: DEFEAT_KEYS.has(key),
+    defeat,
+    outId,
   }
 }
 
@@ -152,7 +175,17 @@ function anchorsOf(vars: Record<string, LogPart>): Anchor[] {
  * plain ring; the real effects (a token flying, the defeated card cut down) come later. */
 const placed = computed(() => {
   const a = current.value
-  return a && !a.marker && !a.defeat && a.anchors.length > 0 ? a.anchors[0] : null
+  return a && !a.marker && !a.scene && a.anchors.length > 0 ? a.anchors[0] : null
+})
+const shownDefeat = computed(() => {
+  const a = current.value
+  if (!a) return null
+  return a.outId && props.game.investigators[a.outId]?.defeated ? 'ours' : a.defeat
+})
+const shownVerb = computed(() => {
+  const a = current.value
+  if (a?.outId && props.game.investigators[a.outId]?.defeated) return t('hud.announce.verb.investigatorDefeated')
+  return a?.verb ?? ''
 })
 const placedStyle = computed(() => {
   const r = placed.value
@@ -197,7 +230,7 @@ async function pump() {
       playback.playing.value = next.seq
       waiting.value = queue.length
       visible.value = true
-      await wait(fast.value ? FAST_MS : NORMAL_MS)
+      await wait(next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
     }
@@ -258,6 +291,11 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <template v-if="current && visible">
       <div
+        v-if="current.scene"
+        class="action-announcer__dim"
+        :class="{ 'action-announcer__dim--loss': shownDefeat === 'ours' }"
+      />
+      <div
         v-for="(r, i) in current.anchors"
         :key="`${current.seq}-${i}`"
         class="action-announcer__place"
@@ -272,7 +310,9 @@ onBeforeUnmount(() => {
           'action-announcer--fast': fast,
           'action-announcer--marker': current.marker,
           'action-announcer--placed': placed,
-          'action-announcer--defeat': current.defeat,
+          'action-announcer--scene': current.scene,
+          'action-announcer--defeat': shownDefeat,
+          'action-announcer--defeat-ours': shownDefeat === 'ours',
         }"
         :style="placedStyle"
         role="status"
@@ -280,14 +320,14 @@ onBeforeUnmount(() => {
       >
         <div v-if="current.image" class="action-announcer__art-wrap">
           <img :src="current.image" alt="" class="action-announcer__art" />
-          <span v-if="current.defeat" class="action-announcer__stamp">{{ current.verb || current.sentence }}</span>
+          <span v-if="shownDefeat" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>
         <div class="action-announcer__text">
           <div v-if="current.actor" class="action-announcer__who">
             <img v-if="current.portrait" :src="current.portrait" alt="" class="action-announcer__portrait" />
             <span>{{ current.actor }}</span>
           </div>
-          <div v-if="current.verb" class="action-announcer__verb">{{ current.verb }}</div>
+          <div v-if="shownVerb" class="action-announcer__verb">{{ shownVerb }}</div>
           <div class="action-announcer__sentence">{{ current.sentence }}</div>
         </div>
         <span v-if="waiting > 0" class="action-announcer__queue">{{ t('hud.announce.waiting', { count: waiting }) }}</span>
@@ -397,11 +437,55 @@ onBeforeUnmount(() => {
   flex: none;
 }
 
-/* A defeat: the card big in the middle, stamped. */
+/* A scene: the card big in the middle over a dimmed board. An act or agenda is a
+   landscape card, an enemy a portrait one: fit either. A defeat is also stamped. */
+.action-announcer__dim {
+  position: fixed;
+  inset: 0;
+  z-index: 1098;
+  background: rgba(5, 8, 12, 0.55);
+  pointer-events: none;
+}
+
+.action-announcer--scene .action-announcer__art {
+  width: auto;
+  height: auto;
+  max-width: 380px;
+  max-height: 280px;
+  object-fit: contain;
+}
+
+.action-announcer--scene .action-announcer__verb {
+  font-size: 2.2rem;
+}
+
 .action-announcer--defeat .action-announcer__art {
-  width: 190px;
-  height: 266px;
   filter: grayscale(0.6);
+}
+
+/* An enemy defeated is the point: the stamp is gold. One of ours is a loss: red. */
+.action-announcer--defeat .action-announcer__stamp {
+  border-color: var(--usable);
+  color: var(--usable);
+  background: rgba(30, 22, 0, 0.55);
+}
+
+.action-announcer--defeat-ours .action-announcer__stamp {
+  border-color: var(--threat);
+  color: var(--threat);
+  background: rgba(30, 0, 0, 0.6);
+}
+
+.action-announcer--defeat-ours {
+  border-color: var(--threat);
+}
+
+.action-announcer--defeat-ours .action-announcer__verb {
+  color: var(--threat);
+}
+
+.action-announcer__dim--loss {
+  background: radial-gradient(ellipse at center, rgba(60, 0, 0, 0.45), rgba(5, 8, 12, 0.7));
 }
 
 .action-announcer__stamp {
