@@ -2284,6 +2284,8 @@ function beforeLeave(e: Element) {
   el.style.top = `${el.offsetTop - parseFloat(marginTop)}px`
   el.style.width = width
   el.style.height = height
+  // A leaving location must give up its tokens' view-transition names: the place they move to takes the same names, and a duplicate aborts the move's transition.
+  el.querySelectorAll<HTMLElement>('[style*=view-transition-name]').forEach((n) => { n.style.viewTransitionName = '' })
 }
 
 async function toggleZoom(e: MouseEvent) {
