@@ -60,6 +60,22 @@ CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nw
 
 한국어 카드 이미지를 새로 구웠다면 `frontend/src/digests/ko.json`을 다시 만들어 커밋하고 private에 올린 뒤 위 순서를 밟습니다. 프론트는 이 목록에 있는 카드만 `/img/arkham/ko/`에서 찾으므로, 이미지만 늘려서는 화면이 바뀌지 않습니다.
 
+## 덱 향상 AI 추천 (advisor, 선택)
+
+`advisor`(저장소 `advisor/`)는 compose 프로필로만 뜹니다. 끄면 덱 향상 화면의 AI 부분만 숨고 나머지는 그대로입니다.
+`.env`에 더합니다 (모델은 `제공자:모델`, 키는 그 제공자 것만 있으면 됩니다):
+
+```
+COMPOSE_PROFILES=advisor
+ADVISOR_MODEL=anthropic:claude-haiku-5-5        # 또는 google:gemini-4-hydrogen
+ANTHROPIC_API_KEY=<키>                          # Gemini면 GOOGLE_GENERATIVE_AI_API_KEY=<키>
+# 선택: ADVISOR_MAX_CALLS=5 (향상 한 번에 조사자당 요청 수), OPENAI_API_KEY, DEEPSEEK_API_KEY,
+#       ADVISOR_BASE_URL + ADVISOR_API_KEY (ADVISOR_MODEL=compatible:<모델>)
+```
+
+빌드와 실행은 `docker compose build web advisor && docker compose up -d`. 모델만 바꿀 때는 `.env`를 고치고 `docker compose up -d advisor`.
+브라우저는 web의 nginx를 거쳐 `/advisor/`로 닿고, advisor는 그 사람의 토큰으로 `GET /api/v1/arkham/games/:id`를 읽어 좌석과 덱을 확인합니다(백엔드 코드는 바꾸지 않음).
+
 ## WSL DB 옮기기
 
 WSL에서 `pg_dump ... | gzip > arkham.sql.gz`로 덤프를 받아 맥미니로 옮긴 뒤(`tailscale file cp`):
