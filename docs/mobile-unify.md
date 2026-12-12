@@ -72,9 +72,18 @@ None. Everything here is drawn from state and questions the backend already send
 Nothing was found that the screen would have to compute or guess. The investigate and fight previews
 were the only server additions, and they predate this work.
 
-## Not done yet (front end)
+## Where the card view is used
 
-- The desktop hover overlay does not show `choicesForEntity` buttons yet (the card view does).
-- Tapping a map location or enemy opens its action list (ActionPickerModal), not the card view.
+On touch, a tap opens the card view (CardSheet) for: hand cards (paging through the hand),
+commit cards and in-play modifiers in the skill test, the skill test's target card, and every
+HUD tile (threat area, assets, in-play cards). Its buttons are `choicesForEntity`.
+
+## Not done (front end), and why
+
+- The desktop hover overlay does not list `choicesForEntity`: it takes no pointer events and
+  closes as the pointer leaves the card, so it cannot hold buttons; on a mouse the card itself
+  answers on click, as before.
+- A tap on a map location or enemy opens its action list (ActionPickerModal), not the card view:
+  that list carries the server's investigate and fight previews, which the card view does not.
 - The threat strip shows the HUD's threat tiles in one scrolling line, not the log's card chips.
 - Draw / resource / end turn are the docked action row, not chips inside the investigator row.

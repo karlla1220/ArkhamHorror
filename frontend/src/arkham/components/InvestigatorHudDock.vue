@@ -11,6 +11,8 @@ import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
 import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpretGameChoices'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
@@ -1126,6 +1128,12 @@ onBeforeUnmount(() => {
 
 // The phone row's toggle (CSS shows it only at --layout-compact-max).
 const phoneOpen = ref(false)
+
+/* The card view of a HUD tile (a tap on touch): its face and this seat's choices on it. */
+const tileView = ref<HudTile | null>(null)
+const tileViewChoices = computed(() =>
+  tileView.value ? choicesOnCard(hub.value, tileView.value.id, tileView.value.cardId) : [],
+)
 </script>
 
 <template>
@@ -1387,6 +1395,7 @@ const phoneOpen = ref(false)
             :game="game"
             :playerId="playerId"
             @activate="activate"
+          @view="(tile) => (tileView = tile)"
             @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
             @choose="(idx) => emit('choose', idx)"
           />
@@ -1436,6 +1445,7 @@ const phoneOpen = ref(false)
           :game="game"
           :playerId="playerId"
           @activate="activate"
+          @view="(tile) => (tileView = tile)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1556,6 +1566,7 @@ const phoneOpen = ref(false)
           :game="game"
           :playerId="playerId"
           @activate="activate"
+          @view="(tile) => (tileView = tile)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1594,6 +1605,15 @@ const phoneOpen = ref(false)
       :sealedTokens="investigator.sealedChaosTokens ?? []"
       :target="{ tag: 'InvestigatorTarget', contents: investigator.id }"
       @close="debugging = false"
+    />
+    <CardSheet
+      v-if="tileView && tileView.artId"
+      :game="game"
+      :code="tileView.artId"
+      :eyebrow="investigatorName"
+      :choices="tileViewChoices"
+      @choose="(idx) => emit('choose', idx)"
+      @close="tileView = null"
     />
   </section>
 </template>
@@ -2273,8 +2293,14 @@ button.hud-act--extra.hud-act--on {
   .hud-threats-section .hud-threats-list > * {
     flex: 0 0 auto;
     width: 120px;
-    max-height: 44px;
+    height: 44px;
     overflow: hidden;
+  }
+  /* The card cell fills the strip's tile, so a tap anywhere on it reaches the card. */
+  .hud-threats-section .hud-threats-list :deep(.hud-slot-cell) {
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
   }
   .investigator-hud-dock:not(.hud--phone-open) :is(.hud-special-tokens, .hud-slots-section, .hud-specials-section, .hud-piles-row, .hud-spectating-banner) {
     display: none;

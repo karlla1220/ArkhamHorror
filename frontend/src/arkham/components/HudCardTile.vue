@@ -7,6 +7,7 @@ import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 import type { RemoveTarget } from '@/arkham/debugCardDrop'
 import type { Card } from '@/arkham/types/Card'
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
@@ -82,6 +83,8 @@ const props = defineProps<{ tile: HudTile; game: Game; playerId: string; compact
 
 const emit = defineEmits<{
   activate: [entityId: string]
+  /** A tap on touch: open the card view of this tile (InvestigatorHudDock). */
+  view: [tile: HudTile]
   openPile: [pile: HudPile]
   choose: [index: number]
 }>()
@@ -95,13 +98,18 @@ const hasTokens = computed(
 )
 const meterIcon = { health: imgsrc('health.png'), sanity: imgsrc('horror.png') }
 
+// A finger has no hover overlay to read the card by: a tap opens the card view, whose
+// buttons are this card's choices. A mouse answers on click, as before.
+const finePointer = useFinePointer()
 function activate() {
+  if (!finePointer.value && props.tile.artId) return // the tile's own click opens the card view
   if (props.tile.id && props.tile.actionable) emit('activate', props.tile.id)
 }
 </script>
 
 <template>
-  <div class="hud-tile" :class="{ 'hud-tile--span2': tile.span2, 'hud-tile--focus': highlight.isFocusedTarget(tile.id), 'hud-tile--compact': compact }" :data-entity-id="tile.id">
+  <!-- On touch the whole tile opens the card view (a strip may squeeze the cell inside it). -->
+  <div class="hud-tile" :class="{ 'hud-tile--span2': tile.span2, 'hud-tile--focus': highlight.isFocusedTarget(tile.id), 'hud-tile--compact': compact }" :data-entity-id="tile.id" @click="!finePointer && tile.artId && emit('view', tile)">
     <div
       :role="tile.actionable ? 'button' : undefined"
       :tabindex="tile.actionable ? 0 : undefined"
