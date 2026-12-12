@@ -79,13 +79,13 @@ const realityAcid = ref<'89005' | '89005b'>('89005')
 const showDebugSlotMenu = ref(false)
 type DebugSlotType = 'HandSlot' | 'ArcaneSlot' | 'AllySlot' | 'BodySlot' | 'AccessorySlot' | 'TarotSlot' | 'HeadSlot'
 const debugSlotTypes: Array<{ type: DebugSlotType; label: string; icon: string }> = [
-  { type: 'HandSlot', label: 'Hand', icon: 'slots/hand.png' },
-  { type: 'ArcaneSlot', label: 'Arcane', icon: 'slots/arcane.png' },
-  { type: 'AllySlot', label: 'Ally', icon: 'slots/ally.png' },
-  { type: 'BodySlot', label: 'Body', icon: 'slots/body.png' },
-  { type: 'AccessorySlot', label: 'Accessory', icon: 'slots/accessory.png' },
-  { type: 'TarotSlot', label: 'Tarot', icon: 'slots/tarot.png' },
-  { type: 'HeadSlot', label: 'Head', icon: 'slots/head.png' },
+  { type: 'HandSlot', label: 'Hand', icon: 'web/slots/hand.webp' },
+  { type: 'ArcaneSlot', label: 'Arcane', icon: 'web/slots/arcane.webp' },
+  { type: 'AllySlot', label: 'Ally', icon: 'web/slots/ally.webp' },
+  { type: 'BodySlot', label: 'Body', icon: 'web/slots/body.webp' },
+  { type: 'AccessorySlot', label: 'Accessory', icon: 'web/slots/accessory.webp' },
+  { type: 'TarotSlot', label: 'Tarot', icon: 'web/slots/tarot.webp' },
+  { type: 'HeadSlot', label: 'Head', icon: 'web/slots/head.webp' },
 ]
 function debugAddSlot(slotType: DebugSlotType) {
   const inv = investigator.value
@@ -343,13 +343,13 @@ function effectActionChoiceIndex(effectId: string): number {
 
 // Equipment & Asset unified 2-column grid + compact empty slot chips
 const SLOT_META: Record<string, { key: string; icon: string }> = {
-  HandSlot: { key: 'slot.hand', icon: 'slots/hand.png' },
-  ArcaneSlot: { key: 'slot.arcane', icon: 'slots/arcane.png' },
-  AccessorySlot: { key: 'slot.accessory', icon: 'slots/accessory.png' },
-  BodySlot: { key: 'slot.body', icon: 'slots/body.png' },
-  AllySlot: { key: 'slot.ally', icon: 'slots/ally.png' },
-  TarotSlot: { key: 'slot.tarot', icon: 'slots/tarot.png' },
-  HeadSlot: { key: 'slot.head', icon: 'slots/head.png' },
+  HandSlot: { key: 'slot.hand', icon: 'web/slots/hand.webp' },
+  ArcaneSlot: { key: 'slot.arcane', icon: 'web/slots/arcane.webp' },
+  AccessorySlot: { key: 'slot.accessory', icon: 'web/slots/accessory.webp' },
+  BodySlot: { key: 'slot.body', icon: 'web/slots/body.webp' },
+  AllySlot: { key: 'slot.ally', icon: 'web/slots/ally.webp' },
+  TarotSlot: { key: 'slot.tarot', icon: 'web/slots/tarot.webp' },
+  HeadSlot: { key: 'slot.head', icon: 'web/slots/head.webp' },
 }
 
 function slotLabel(slotTag: string): string {
@@ -358,7 +358,7 @@ function slotLabel(slotTag: string): string {
 }
 
 function slotIcon(slotTag: string): string {
-  return imgsrc(SLOT_META[slotTag]?.icon ?? 'slots/hand.png')
+  return imgsrc(SLOT_META[slotTag]?.icon ?? 'web/slots/hand.webp')
 }
 
 function describeSlotOccupancy(slotTags: string[]): {
@@ -379,14 +379,14 @@ function describeSlotOccupancy(slotTags: string[]): {
     if (slotTags.length === 2 && tag === 'HandSlot') {
       return {
         label: t('hud.investigatorHud.doubleHand'),
-        icon: imgsrc('slots/double-hand.png'),
+        icon: imgsrc('web/slots/double-hand.webp'),
         isDoubleIcon: true,
       }
     }
     if (slotTags.length === 2 && tag === 'ArcaneSlot') {
       return {
         label: t('hud.investigatorHud.doubleArcane'),
-        icon: imgsrc('slots/double-arcane.png'),
+        icon: imgsrc('web/slots/double-arcane.webp'),
         isDoubleIcon: true,
       }
     }
@@ -394,9 +394,9 @@ function describeSlotOccupancy(slotTags: string[]): {
       const isDoubleIcon = tag === 'HandSlot' || tag === 'ArcaneSlot'
       const icon =
         tag === 'HandSlot'
-          ? imgsrc('slots/double-hand.png')
+          ? imgsrc('web/slots/double-hand.webp')
           : tag === 'ArcaneSlot'
-            ? imgsrc('slots/double-arcane.png')
+            ? imgsrc('web/slots/double-arcane.webp')
             : slotIcon(tag)
       return {
         label: `${slotLabel(tag)} ×${slotTags.length}`,

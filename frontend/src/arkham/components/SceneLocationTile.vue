@@ -34,7 +34,7 @@ function onLoad(e: Event) {
 
 const shroudDisc = computed(() => sceneDiscSvg(props.seed, true))
 const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
-const clueEmblem = `url(${imgsrc('icons/clue-token.png')})`
+const clueEmblem = `url(${imgsrc('web/icons/clue-token.webp')})`
 </script>
 
 <template>

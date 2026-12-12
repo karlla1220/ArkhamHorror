@@ -18,8 +18,8 @@ defineProps<{
 
 const { t } = useI18n()
 const stamps = {
-  '--stamp-damage': `url(${imgsrc('icons/health-icon.png')})`,
-  '--stamp-horror': `url(${imgsrc('icons/horror-icon.png')})`,
+  '--stamp-damage': `url(${imgsrc('web/icons/health-icon.webp')})`,
+  '--stamp-horror': `url(${imgsrc('web/icons/horror-icon.webp')})`,
 }
 </script>
 
