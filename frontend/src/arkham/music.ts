@@ -6,11 +6,15 @@
  * (StoryEntry) plays the story track; otherwise how far the scenario has gone (musicMood).
  * Under every track, far-off rain (rain.ogg low-passed by the build) -- the low strings,
  * the rain and the paper-and-pen effects are one palette.
+ * A scenario with its own soundtrack on YouTube (scenarioMusic.ts) plays that instead,
+ * chapter by chapter as the board moves (youtubeMusic.ts); the local tracks are for the rest.
  * Its own switch, "Music", in this browser.
  */
 import type { Game } from '@/arkham/types/Game'
 import { audioContext } from '@/arkham/sfx'
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
+import { scenarioCue, type BoardForMusic, type YoutubeCue } from '@/arkham/scenarioMusic'
+import { playCue } from '@/arkham/youtubeMusic'
 
 export type Mood = 'explore' | 'tense' | 'dire'
 export type Track = Mood | 'story'
@@ -35,6 +39,9 @@ let rain: RainAudioInstance | null = null
 let mood: Mood | null = null
 let stories = 0
 let ducked = false
+let board: Omit<BoardForMusic, 'story'> = { scenario: null, location: [], enemies: [] }
+let cue: YoutubeCue | null = null
+const YOUTUBE_VOLUME = 35 // of 100
 
 function musicDisabled(): boolean {
   try {
@@ -45,7 +52,10 @@ function musicDisabled(): boolean {
 }
 
 function update() {
-  const track: Track | null = mood === null || musicDisabled() ? null : stories > 0 ? 'story' : mood
+  const off = mood === null || musicDisabled()
+  cue = off ? null : scenarioCue({ ...board, story: stories > 0 }, cue)
+  void playCue(cue, ducked ? YOUTUBE_VOLUME * 0.35 : YOUTUBE_VOLUME)
+  const track: Track | null = off || cue ? null : stories > 0 ? 'story' : mood
   for (const [name, loop] of tracks) if (name !== track) loop.stop()
   if (!track) return rain?.stop()
   rain ??= createRainAudio({ src: '/audio/music/rain-distant.m4a', volume: 0.1, fade: 4, context: audioContext() })
@@ -64,6 +74,13 @@ function update() {
 export function setMusicMood(next: Mood | null) {
   if (next === mood) return
   mood = next
+  update()
+}
+
+/** What on the board picks a scenario soundtrack's chapter (scenarioCue). */
+export function setMusicBoard(next: Omit<BoardForMusic, 'story'>) {
+  if (JSON.stringify(next) === JSON.stringify(board)) return
+  board = next
   update()
 }
 
