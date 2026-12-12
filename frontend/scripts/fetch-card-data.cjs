@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /*
- * Downloads ArkhamDB card metadata exports into frontend/public/cards_*.json.
+ * Downloads ArkhamDB card metadata exports into frontend/public/cards_*.json,
+ * and the taboo lists into frontend/public/taboos.json (deck-upgrade XP reads them).
  *
  * English lives at arkhamdb.com; translations use the language subdomain
  * (for example zh.arkhamdb.com). After refreshing, pass --slim or run
@@ -134,10 +135,27 @@ async function fetchJson(lang) {
   console.log(`${lang}: ${data.length} cards -> ${path.relative(root, out)}`)
 }
 
+/* Every taboo list, as ArkhamDB's API gives it: `id` is the decklist's taboo_id, and
+ * `cards` is a JSON string of per-card changes (`xp` is the taboo's XP change). */
+async function fetchTaboos() {
+  const url = 'https://arkhamdb.com/api/public/taboos/'
+  const data = await getArray(url)
+  const out = path.join(publicDir, 'taboos.json')
+  fs.writeFileSync(`${out}.tmp`, `${JSON.stringify(data, null, 2)}\n`)
+  fs.renameSync(`${out}.tmp`, out)
+  console.log(`taboos: ${data.length} lists -> ${path.relative(root, out)}`)
+}
+
 async function main() {
   fs.mkdirSync(publicDir, { recursive: true })
 
   const failures = []
+  try {
+    await fetchTaboos()
+  } catch (error) {
+    failures.push(['taboos', error])
+    console.error(`failed: ${error.message}`)
+  }
   for (const lang of langs) {
     try {
       await fetchJson(lang)
@@ -148,7 +166,7 @@ async function main() {
   }
 
   if (failures.length > 0) {
-    console.error('\nFailed languages:')
+    console.error('\nFailed:')
     for (const [lang, error] of failures) console.error(`  ${lang}: ${error.message}`)
     process.exitCode = 1
     return

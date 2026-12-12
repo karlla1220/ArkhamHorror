@@ -37,11 +37,12 @@ Déjà Vu, 맞춤형 체크박스, 추가 덱, 덱 한도를 무시하는 카드
 - 1단계 (끝남): 로직만 따로 — `frontend/src/arkham/deckUpgrade/` (`xpCost.ts`, `resolve.ts`, `cardUtils.ts`, `types.ts`).
   테스트 `frontend/tests/deckUpgradeXp.test.mjs`: arkham.build 케이스 57개(덱 픽스처 + 카드 데이터를 arkham.build 스텁에서 잘라
   `tests/fixtures/deckUpgrade/`에 둠) + 우리 케이스 7개(시안의 교체 숫자). ArkhamDB에는 테스트가 없다.
-- 2단계: 우리 json을 쓰게 바꾼다 (`UpgradeCardSource`를 `cards_<lang>.json`으로). 확인한 빈 곳:
-  - 테이보 데이터(`taboo_xp`, 테이보로 바뀌는 `exceptional`/`customization_options`/`deck_requirements`)가 우리 json에 없다.
-  - Versatile·Ancestral Knowledge·Underworld Market의 `deck_requirements.size`가 없다 (조사자 카드에만 있음).
-  - `customization_options`(xp, real_traits)는 있다.
-  2단계는 같은 테스트를 우리 데이터로 돌려 통과하는지로 확인한다.
+- 2단계 (끝남): 우리 데이터로 — `arkhamDbSource.ts`가 `cards_<lang>.json`과 `public/taboos.json`을 XP 계산에 연결한다.
+  - 테이보: `fetch-card-data.cjs`가 ArkhamDB `/api/public/taboos/`를 `public/taboos.json`으로 받는다 (`id` = 덱의 `taboo_id`).
+    카드 위에 얹는 필드는 arkham.build와 같다: `xp`(테이보 XP), `exceptional`, `customization_options`.
+  - 덱 장수를 늘리는 카드(Versatile 5, Ancestral Knowledge 5, Underworld Market 10)는 ArkhamDB 데이터에 없어서 표로 둔다.
+  - 브라우저가 받는 줄인 카드 파일(`slim-cards.cjs`)에 `exceptional`, `myriad`, `permanent`, `deck_limit`, `customization_options`를 더했다 (gzip 기준 약 1% 증가).
+  - 같은 arkham.build 케이스 52개가 우리 데이터로도 통과한다. 테이보 XP나 덱 장수 표를 빼면 관련 5개가 실패한다.
 
 ## 넣을 수 있는 카드
 
@@ -74,7 +75,7 @@ Déjà Vu, 맞춤형 체크박스, 추가 덱, 덱 한도를 무시하는 카드
 ## 단계
 
 1. XP 계산 로직 + 테스트 (끝남)
-1b. 우리 카드 json + 테이보 데이터로 바꾸기
+1b. 우리 카드 json + 테이보 데이터로 바꾸기 (끝남)
 2. 후보 카드 거르기 + 직접 교체 UI (프론트만) — 여기까지로도 AI 없이 앱 안 향상이 된다
 3. 백엔드: `xpSpent` 받기
 4. 백엔드: AI 대리 호출 엔드포인트
