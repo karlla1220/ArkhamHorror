@@ -1,0 +1,17 @@
+{
+ "investigator_code": "60301",
+ "meta": "{}",
+ "slots": {
+  "60302": 1,
+  "60303": 1,
+  "60305": 2,
+  "01000": 1
+ },
+ "sideSlots": {},
+ "ignoreDeckLimitSlots": {},
+ "exile_string": null,
+ "taboo_id": 9,
+ "xp": null,
+ "xp_adjustment": null,
+ "xp_spent": null
+}

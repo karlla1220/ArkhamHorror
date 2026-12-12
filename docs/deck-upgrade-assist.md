@@ -26,27 +26,22 @@
 - 멀티 흐름은 그대로: 대표가 "덱 향상"을 열고, 각 좌석이 자기 조사자를 향상한다.
 - ArkhamDB·arkham.build·JSON 경로는 지금 그대로 둔다.
 
-## XP 계산: 우리 코드로 새로 쓴다
+## XP 계산: arkham.build 로직을 옮긴다
 
-ArkhamDB의 향상 XP 계산은 브라우저 JS(`app.deck_history.js` `all_changes()`)에 있지만
-저장소에 라이선스가 없고 `composer.json`이 `"license": "proprietary"`다. **코드를 옮기면 안 된다.**
-arkham.build(`frontend/src/store/lib/deck-upgrades.ts`)는 AGPL-3.0이라 옮기면 그 코드가 AGPL이 된다.
-그래서 규칙을 보고 직접 쓴다. ArkhamDB의 동작은 "같은 덱이면 같은 숫자가 나와야 한다"는 기준으로만 쓴다.
+결정 (2026-12-13): AGPL을 받아들이고 arkham.build(`frontend/src/store/lib/deck-upgrades.ts`, AGPL-3.0)의 로직을
+우리 타입에 맞게 옮긴다. ArkhamDB(`app.deck_history.js`)는 라이선스가 없어(`"license": "proprietary"`) 코드를 쓰지 않는다.
+규칙은 전부 구현한다: 0레벨 최소 1, 예외, 무수, 테이보, 이름별 업그레이드, 같은 레벨 교체, 0레벨 무료 교체
+(Adaptable, 덱 장수를 늘리는 카드, 추방, 영구 카드로 업그레이드, 덱 한도 감소), Arcane Research, Down the Rabbit Hole,
+Déjà Vu, 맞춤형 체크박스, 추가 덱, 덱 한도를 무시하는 카드.
 
-1단계 규칙 (`frontend/src/arkham/deckUpgrade/xpCost.ts`, 테스트 포함):
-
-| 경우 | 비용 |
-|---|---|
-| 새 카드 | 레벨, 최소 1 (0레벨도 1) |
-| 예외(Exceptional) 새 카드 | 레벨 × 2 |
-| 같은 이름 상위 레벨로 교체 | 레벨 차이 × 장수 (최소 1 없음) |
-| 무수(Myriad) | 이름당 한 번만 |
-| 테이보 `taboo_xp` | 레벨에 더함 |
-| 서명·약점·스토리 카드 | 0 (교체 대상에서 뺌) |
-
-2단계에서 더할 것: 0레벨 무료 교체 한도(Adaptable 2, Versatile 5, Ancestral Knowledge 5, Underworld Market 10,
-추방 1장당 1, 더 못 넣게 된 카드), Arcane Research, Down the Rabbit Hole, Déjà Vu, 맞춤형 카드 체크박스.
-1단계에서는 덱에 이 카드가 있으면 "이 덱은 XP를 정확히 계산할 수 없어요. ArkhamDB 탭을 쓰세요"를 띄우고 AI 탭을 막는다.
+- 1단계 (끝남): 로직만 따로 — `frontend/src/arkham/deckUpgrade/` (`xpCost.ts`, `resolve.ts`, `cardUtils.ts`, `types.ts`).
+  테스트 `frontend/tests/deckUpgradeXp.test.mjs`: arkham.build 케이스 57개(덱 픽스처 + 카드 데이터를 arkham.build 스텁에서 잘라
+  `tests/fixtures/deckUpgrade/`에 둠) + 우리 케이스 7개(시안의 교체 숫자). ArkhamDB에는 테스트가 없다.
+- 2단계: 우리 json을 쓰게 바꾼다 (`UpgradeCardSource`를 `cards_<lang>.json`으로). 확인한 빈 곳:
+  - 테이보 데이터(`taboo_xp`, 테이보로 바뀌는 `exceptional`/`customization_options`/`deck_requirements`)가 우리 json에 없다.
+  - Versatile·Ancestral Knowledge·Underworld Market의 `deck_requirements.size`가 없다 (조사자 카드에만 있음).
+  - `customization_options`(xp, real_traits)는 있다.
+  2단계는 같은 테스트를 우리 데이터로 돌려 통과하는지로 확인한다.
 
 ## 넣을 수 있는 카드
 
@@ -78,12 +73,12 @@ arkham.build(`frontend/src/store/lib/deck-upgrades.ts`)는 AGPL-3.0이라 옮기
 
 ## 단계
 
-1. XP 계산기 + 테스트 (프론트만)
+1. XP 계산 로직 + 테스트 (끝남)
+1b. 우리 카드 json + 테이보 데이터로 바꾸기
 2. 후보 카드 거르기 + 직접 교체 UI (프론트만) — 여기까지로도 AI 없이 앱 안 향상이 된다
 3. 백엔드: `xpSpent` 받기
 4. 백엔드: AI 대리 호출 엔드포인트
 5. AI 추천 탭 UI (시안대로)
-6. 2단계 XP 규칙
 
 ## 아직 정할 것
 
