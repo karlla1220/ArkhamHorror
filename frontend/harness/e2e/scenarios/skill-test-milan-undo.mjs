@@ -4,7 +4,7 @@
 // turn), Milan still stands there. Then he fights: a combat test, where Milan adds nothing,
 // so he is no source; his +1 intellect stays a chip, large enough to read. In every test the skill number,
 // the token (or its empty ring) and the difficulty sit on one line.
-import { id, surface, enemy, thumb, everyWindow } from '../steps.mjs'
+import { id, surface, enemy, thumb, everyWindow, investigate } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -46,8 +46,7 @@ export const steps = [
     name: 'Roland investigates → Milan stands in the source row; skill, token ring and difficulty on one line',
     shot: 'investigate',
     run: async (c) => {
-      await c.page('roland').click('[data-dock-category="investigate"]')
-      await c.answer('roland', (p) => p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 조사' }))
+      await investigate(c, 'roland')
       await everyWindow(c, 'the intellect test', (s) => surface(s, 'skillTest'))
       await c.until("Milan in Roland's source row", async () => (await milanSource(c.page('roland')).count()) === 1)
       return onOneLine(c, 'commit window')
@@ -77,8 +76,7 @@ export const steps = [
       let how = 'the undo left the test open'
       if (!surface(await c.read('roland'), 'skillTest')) {
         how = 'the undo went back to his turn; he investigated again'
-        await p.click('[data-dock-category="investigate"]')
-        await c.answer('roland', (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 조사' }))
+        await investigate(c, 'roland')
         await everyWindow(c, 'the intellect test', (s) => surface(s, 'skillTest'))
       }
       await c.until("Milan in Roland's source row after the undo", async () => (await milanSource(p).count()) === 1 || 'no Milan')

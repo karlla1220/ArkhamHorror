@@ -114,3 +114,12 @@ export async function recordShown(c) {
     })
 }
 export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? [])
+
+// Investigate: the dock's button lights every location some investigate reaches; the lit
+// location opens its ways to investigate it, and the tile picks one.
+export async function investigate(c, seat, tile = '기본 조사') {
+  const p = c.page(seat)
+  await p.click('[data-dock-category="investigate"]')
+  await p.click('.card-frame-inner.focus-target')
+  await c.answer(seat, (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: tile }))
+}

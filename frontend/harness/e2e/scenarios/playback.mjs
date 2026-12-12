@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { id, surface, everyWindow, revealSeen, soak, thumb } from '../steps.mjs'
+import { id, surface, everyWindow, revealSeen, soak, thumb, investigate } from '../steps.mjs'
 
 const FROZEN_IN_FEAR = id(901)
 const SWARM_OF_RATS = id(902)
@@ -256,8 +256,7 @@ export const steps = [
       await c.decides('roland')
       await record(c)
       const p = c.page('roland')
-      await p.click('[data-dock-category="investigate"]')
-      await p.locator('.action-picker-backdrop .wide-tile').first().click()
+      await investigate(c, 'roland')
       await everyWindow(c, 'the skill test', (s) => surface(s, 'skillTest'))
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn') // start: 4 vs 2
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
