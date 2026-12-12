@@ -573,25 +573,3 @@ h2.title {
   letter-spacing: 0.05em;
   color: var(--gothic-gold-bright);
 }
-
-/* The YouTube music dock (arkham/youtubeMusic.ts): the embedded player on the map's
-   bottom-left corner (inside .location-cards-container), shown at the size YouTube's
-   embed rules ask for, with the chapter and the artist's credit. */
-.yt-music-dock {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: var(--z-index-25);
-  width: 212px; /* the 200px player and its padding */
-  padding: 6px;
-  border-radius: 8px;
-  background: var(--background-dark);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
-  font-size: 0.75rem;
-  color: var(--title);
-  opacity: 0.85;
-}
-.yt-music-dock:hover { opacity: 1; }
-.yt-music-dock iframe { display: block; width: 200px; height: 200px; border: 0; border-radius: 4px; }
-.yt-music-dock__caption { margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yt-music-dock__credit { color: var(--title); opacity: 0.7; text-decoration: none; }

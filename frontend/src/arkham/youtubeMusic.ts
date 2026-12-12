@@ -3,11 +3,13 @@
  * embedded player, through the IFrame Player API, that plays a chapter of a video,
  * loops it, and fades between chapters. Nothing is downloaded or stored.
  *
- * The player sits on the map itself, in its bottom-left corner (setSlot: Scenario.vue's
- * map container), with the chapter's name and the artist's credit: YouTube's embed rules
- * want the player shown, at least 200x200. It is made inside the map and never moved
- * (moving an iframe reloads it); with no map on screen there is no player.
+ * The player lives in MapMusicPlayer.vue, on the map's corner, shown 16:9 at 200px high
+ * (YouTube's embed rules want it seen, at least 200x200). The iframe is made inside that
+ * component's host and never moved (moving an iframe reloads it); the component going
+ * away ends the player. Where it was in a chapter, and the viewer's pause and volume,
+ * are kept in this browser, so a reload or a new map picks the chapter up where it was.
  */
+import { reactive } from 'vue'
 import type { YoutubeCue } from '@/arkham/scenarioMusic'
 
 interface YTPlayer {
@@ -18,24 +20,53 @@ interface YTPlayer {
   setVolume(v: number): void
   getCurrentTime(): number
   getPlayerState(): number
+  destroy(): void
 }
 type YTNamespace = { Player: new (el: HTMLElement, o: object) => YTPlayer }
 type WindowWithYT = Window & { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void }
 
 const FADE_MS = 1500
 const PLAYING = 1
+const PAUSED_KEY = 'arkhamMusicPaused'
+const VOLUME_KEY = 'arkhamMusicVolume'
+const AT_KEY = 'arkhamMusicAt'
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* private window: kept for this page only */
+  }
+}
+
+/** What the player shows (MapMusicPlayer.vue). */
+export const nowPlaying = reactive({
+  cue: null as YoutubeCue | null,
+  paused: read(PAUSED_KEY) === 'true',
+  /** The viewer's own level, 0-100, on top of music.ts's. */
+  volume: Number(read(VOLUME_KEY) ?? 100),
+})
 
 let api: Promise<YTNamespace> | null = null
 let player: Promise<YTPlayer> | null = null
-let ready: YTPlayer | null = null // the player once made, for the timers and the click retry
-let slot: HTMLElement | null = null
-let dock: HTMLElement | null = null
-let caption: HTMLElement | null = null
-let cue: YoutubeCue | null = null
-let volume = 0 // what the player is at now, 0-100
+let ready: YTPlayer | null = null
+let host: HTMLElement | null = null
+let level = 0 // music.ts's level, 0-100 (lower under the narration)
+let volume = 0 // what the player is at now
 let target = 0
 let fader: ReturnType<typeof setInterval> | null = null
-let looper: ReturnType<typeof setInterval> | null = null
+let ticker: ReturnType<typeof setInterval> | null = null
+
+// One chapter whatever object carries it (music.ts makes a new one on every board change).
+const same = (a: YoutubeCue | null, b: YoutubeCue | null) => !!a && !!b && a.video === b.video && a.start === b.start
+const audible = () => Math.round((level * nowPlaying.volume) / 100)
 
 function loadApi(): Promise<YTNamespace> {
   const w = window as WindowWithYT
@@ -49,34 +80,46 @@ function loadApi(): Promise<YTNamespace> {
   return api
 }
 
-function makeDock() {
-  dock = document.createElement('div')
-  dock.className = 'yt-music-dock'
-  dock.innerHTML =
-    '<div class="yt-music-dock__player"></div><div class="yt-music-dock__caption"></div>' +
-    '<a class="yt-music-dock__credit" href="https://www.youtube.com/@niamornorac" target="_blank" rel="noopener">♪ Romain Giovanni</a>'
-  caption = dock.querySelector('.yt-music-dock__caption')
-  slot!.appendChild(dock)
-  return dock.querySelector<HTMLElement>('.yt-music-dock__player')!
+// Where the chapter was last heard in this browser, if it is this chapter.
+function resumeAt(cue: YoutubeCue): number {
+  try {
+    const at = JSON.parse(read(AT_KEY) ?? 'null') as { video: string; start: number; t: number } | null
+    if (at && at.video === cue.video && at.start === cue.start && at.t >= cue.start && at.t < cue.end - 2) return at.t
+  } catch {
+    /* unreadable: from the chapter's start */
+  }
+  return cue.start
 }
 
 function getPlayer(first: YoutubeCue): Promise<YTPlayer> {
   player ??= loadApi().then(
     (YT) =>
       new Promise<YTPlayer>((resolve) => {
-        const p = new YT.Player(makeDock(), {
-          width: 200,
+        // YT swaps this inner element for its iframe; the component's own host stays as Vue made it.
+        const mount = document.createElement('div')
+        host!.replaceChildren(mount)
+        const p = new YT.Player(mount, {
+          width: 356,
           height: 200,
           videoId: first.video,
-          playerVars: { start: first.start, autoplay: 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1 },
-          events: { onReady: () => (p.setVolume(0), p.playVideo(), (ready = p), resolve(p)) },
+          playerVars: { start: Math.floor(resumeAt(first)), autoplay: nowPlaying.paused ? 0 : 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, iv_load_policy: 3 },
+          events: {
+            onReady: () => {
+              p.setVolume(0)
+              volume = 0
+              ready = p
+              ticker ??= setInterval(tick, 500)
+              wakeOnGesture()
+              resolve(p)
+            },
+          },
         })
       }),
   )
   return player
 }
 
-// Volume toward `target` over FADE_MS; `then` runs once it is there.
+// Volume toward `to` over FADE_MS; `then` runs once it is there.
 function fadeTo(p: YTPlayer, to: number, then?: () => void) {
   target = to
   if (fader) clearInterval(fader)
@@ -92,77 +135,100 @@ function fadeTo(p: YTPlayer, to: number, then?: () => void) {
   }, 50)
 }
 
-// The chapter loops: near its end, back to its start.
-function watchLoop() {
-  looper ??= setInterval(() => {
-    if (cue && ready?.getPlayerState() === PLAYING && ready.getCurrentTime() >= cue.end - 0.5) ready.seekTo(cue.start, true)
-  }, 500)
+// Twice a second: loop the chapter at its end, and note where it is for a reload.
+function tick() {
+  const cue = nowPlaying.cue
+  if (!cue || !ready || ready.getPlayerState() !== PLAYING) return
+  // YouTube can take the volume back when a video starts: hold it to ours once no fade runs.
+  if (!fader) ready.setVolume(Math.round(volume))
+  const t = ready.getCurrentTime()
+  if (t >= cue.end - 0.5) ready.seekTo(cue.start, true)
+  else write(AT_KEY, JSON.stringify({ video: cue.video, start: cue.start, t }))
 }
 
-// Autoplay with sound waits for a click on the page: retry on the next one.
+function play(p: YTPlayer) {
+  if (nowPlaying.paused) return p.pauseVideo()
+  p.playVideo()
+  fadeTo(p, audible())
+}
+
+function teardown() {
+  if (fader) clearInterval(fader)
+  if (ticker) clearInterval(ticker)
+  fader = ticker = null
+  try {
+    ready?.destroy()
+  } catch {
+    /* already gone with its iframe */
+  }
+  host?.replaceChildren()
+  player = null
+  ready = null
+  volume = 0
+}
+
+// Autoplay with sound waits for a click on the page: the next one starts it.
 let waking = false
 function wakeOnGesture() {
   if (waking) return
   waking = true
   const wake = () => {
-    if (cue && ready && ready.getPlayerState() !== PLAYING) ready.playVideo()
+    if (nowPlaying.cue && !nowPlaying.paused && ready && ready.getPlayerState() !== PLAYING) play(ready)
   }
   window.addEventListener('pointerdown', wake, { capture: true })
   window.addEventListener('keydown', wake, { capture: true })
 }
 
-function teardown() {
-  if (fader) clearInterval(fader)
-  if (looper) clearInterval(looper)
-  fader = looper = null
-  dock?.remove()
-  dock = caption = null
-  player = null
-  ready = null
-  cue = null
-  volume = 0
-}
-
-/** The map the player lives on; null when it leaves the screen, which ends the player. */
-export function setSlot(el: HTMLElement | null) {
-  if (el === slot) return
+/** The element the player is made in (MapMusicPlayer.vue); null when it leaves, which ends the player. */
+export function setHost(el: HTMLElement | null) {
+  if (el === host) return
   teardown()
-  slot = el
+  host = el
 }
 
-export const hasSlot = () => slot !== null
+export const hasHost = () => host !== null
 
-/** Plays `next` at `level` (0-100), fading from what plays now; null fades out and stops. */
-export async function playCue(next: YoutubeCue | null, level: number) {
-  const before = cue
-  cue = next
-  if (!next) {
-    if (!player) return
-    const p = await player
-    fadeTo(p, 0, () => {
-      if (!cue) {
-        p.pauseVideo()
-        teardown() // the dock and its iframe go: a new player next time
-      }
-    })
+/** Plays `next` at `to` (0-100, before the viewer's own volume), fading from what plays now; null fades out and stops. */
+export async function playCue(next: YoutubeCue | null, to: number) {
+  const before = nowPlaying.cue
+  nowPlaying.cue = next
+  level = to
+  if (!next || !host) {
+    if (ready) {
+      const p = ready
+      fadeTo(p, 0, () => nowPlaying.cue === null && p.pauseVideo())
+    }
     return
   }
-  if (!slot) return
   const fresh = !player
   const p = await getPlayer(next)
-  if (cue !== next) return
-  if (caption) caption.textContent = next.title
-  if (fresh) {
-    watchLoop()
-    wakeOnGesture()
-    return fadeTo(p, level)
+  if (!same(nowPlaying.cue, next)) return
+  if (fresh) return play(p)
+  if (same(before, next)) {
+    if (!nowPlaying.paused) fadeTo(p, audible())
+    return
   }
-  if (before && before.video === next.video && before.start === next.start) return fadeTo(p, level)
   fadeTo(p, 0, () => {
-    if (cue !== next) return
-    if (before?.video === next.video) p.seekTo(next.start, true)
-    else p.loadVideoById({ videoId: next.video, startSeconds: next.start })
-    p.playVideo()
-    fadeTo(p, level)
+    if (!same(nowPlaying.cue, next)) return
+    if (before?.video === next.video) p.seekTo(resumeAt(next), true)
+    else p.loadVideoById({ videoId: next.video, startSeconds: resumeAt(next) })
+    play(p)
   })
+}
+
+/** The viewer pauses or resumes; kept in this browser. */
+export function togglePause() {
+  nowPlaying.paused = !nowPlaying.paused
+  write(PAUSED_KEY, String(nowPlaying.paused))
+  const p = ready
+  if (!p) return
+  if (nowPlaying.paused) fadeTo(p, 0, () => nowPlaying.paused && p.pauseVideo())
+  else play(p)
+}
+
+/** The viewer's own volume, 0-100; kept in this browser. */
+export function setUserVolume(v: number) {
+  nowPlaying.volume = Math.max(0, Math.min(100, v))
+  write(VOLUME_KEY, String(nowPlaying.volume))
+  if (ready && !nowPlaying.paused) fadeTo(ready, audible())
 }

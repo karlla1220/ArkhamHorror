@@ -61,7 +61,7 @@ import RainOverlay from '@/arkham/components/RainOverlay.vue';
 import SmokePuffLayer from '@/arkham/components/SmokePuffLayer.vue';
 import { supportsHtmlInCanvas } from '@/arkham/droplets';
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio';
-import { setMusicSlot } from '@/arkham/music';
+import MapMusicPlayer from '@/arkham/components/MapMusicPlayer.vue';
 import { useSoundsDisabled } from '@/composable/useSoundsDisabled';
 import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
@@ -266,9 +266,6 @@ const realityAcidLightAnchor = ref<HTMLElement | null>(null)
 const realityAcidLightRect = reactive({ left: 0, top: 0, width: 0, height: 0 })
 const locationMap = ref<Element | null>(null)
 const locationCardsContainer = ref<HTMLElement | null>(null)
-// The YouTube soundtrack's player sits on the map itself (music.ts, youtubeMusic.ts).
-watch(locationCardsContainer, (el) => setMusicSlot(el))
-onBeforeUnmount(() => setMusicSlot(null))
 const scrollerRef = ref<HTMLElement | null>(null)
 const hiddenLocationActionEdges = ref({ top: false, right: false, bottom: false, left: false })
 const hasHiddenLocationActionEdge = computed(() => Object.values(hiddenLocationActionEdges.value).some(Boolean))
@@ -3290,6 +3287,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
         <TurnIndicator :game="game" :playerId="playerId" />
+        <MapMusicPlayer />
         <div
           v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
           class="map-scenario-tray"
@@ -3934,6 +3932,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: visible;
 }
 
+/* The scenario tray rises above the music player when both are in the corner (MapMusicPlayer:
+   its card is 272px high). */
+.location-cards-container:has(.map-music--shown) .map-scenario-tray {
+  bottom: calc(12px + 272px + 10px);
+  max-height: calc(100% - 12px - 272px - 22px);
+}
+
 .location-cards-container--fullscreen {
   position: fixed;
   inset: 0;
@@ -3945,6 +3950,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   position: absolute;
   right: 12px;
   bottom: 12px;
+
   z-index: 25;
   display: flex;
   flex-direction: column;
