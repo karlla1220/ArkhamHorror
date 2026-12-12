@@ -44,10 +44,16 @@ Déjà Vu, 맞춤형 체크박스, 추가 덱, 덱 한도를 무시하는 카드
   - 브라우저가 받는 줄인 카드 파일(`slim-cards.cjs`)에 `exceptional`, `myriad`, `permanent`, `deck_limit`, `customization_options`를 더했다 (gzip 기준 약 1% 증가).
   - 같은 arkham.build 케이스 52개가 우리 데이터로도 통과한다. 테이보 XP나 덱 장수 표를 빼면 관련 5개가 실패한다.
 
-## 넣을 수 있는 카드
+## 넣을 수 있는 카드와 덱 규칙
 
-`public/cards_*.json`에 이미 `deck_options`, `deck_limit`, `xp`, `exceptional`, `myriad`가 있다 (지금은 `ArkhamDBCard` 타입에 선언만 안 됨).
-여기에 이 앱에 구현된 카드(백엔드 `Api.fetchCards`, `useCardStore`)와 교차하고, 기존 `deckRestrictionError`로 시나리오 제한을 한 번 더 건다.
+arkham.build의 카드 필터와 덱 규칙 검사를 buildql만 빼고 옮겼다 (`deckAccess.ts`, `deckValidation.ts`, AGPL).
+- `canIncludeCard(deck)`: 카드 한 장을 이 조사자가 넣을 수 있나 (교체 후보 목록용, 장수 집계 없음).
+- `validateDeck(deck, source)`: 덱 전체 — 덱 크기, deck_options의 `limit`/`atleast`/`not`, 이름별 장수, 서명 카드, 약점, 금지 카드, 추가 덱.
+- 테스트 `frontend/tests/deckValidation.test.mjs`: arkham.build 케이스 105개(두 데이터 모두), 우리 케이스 4개(롤랜드, 제니의 "다른 클래스 0레벨 5장").
+- 우리 데이터 결함으로 보류(todo) 7개: 프로모 마리 99002/99003(`duplicate_of_code` 없음), 평행 짐의 별도 덱 규칙 없음, 조 다이아몬드의 Insight 11장 옵션 없음.
+- ArkhamDB 데이터에 없는 덱 옵션·덱 크기(다재다능, 수집가, 선조의 지혜, 홀로 서기, 강요된 학습, 지하 지원)는 `arkhamDbSource.ts`에 표로 둔다.
+- 빠진 것: 제한 카드 풀(실드), 팬메이드, 맞춤형 카드의 "가능한 구성 중 하나라도" 판정.
+- 구현된 카드인지는 따로 걸러야 한다: 백엔드 `Api.fetchCards`(`useCardStore`). 시나리오 제한은 기존 `deckRestrictionError`.
 
 ## AI 호출
 
@@ -76,8 +82,8 @@ Déjà Vu, 맞춤형 체크박스, 추가 덱, 덱 한도를 무시하는 카드
 
 1. XP 계산 로직 + 테스트 (끝남)
 1b. 우리 카드 json + 테이보 데이터로 바꾸기 (끝남)
-2. 후보 카드 거르기 + 직접 교체 UI (프론트만) — 여기까지로도 AI 없이 앱 안 향상이 된다
-3. 백엔드: `xpSpent` 받기
+2. 후보 카드 거르기 (규칙 로직 끝남, 화면은 아직) + 직접 교체 UI (프론트만) — 여기까지로도 AI 없이 앱 안 향상이 된다
+3. 백엔드: `xpSpent` 받기 (끝남, `55b65ae17c` — Docker 빌드 확인, 실제 게임에서는 아직)
 4. 백엔드: AI 대리 호출 엔드포인트
 5. AI 추천 탭 UI (시안대로)
 
