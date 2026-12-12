@@ -1,12 +1,13 @@
 <script lang="ts" setup>
-/* The scenario soundtrack's player, on the map's bottom-right corner as a card of its own,
- * the way a location sits on the map: the YouTube player is the card (16:9, 200px high, as
- * YouTube's embed rules ask it to be seen), with the chapter's name laid over its top and
- * the viewer's play/pause, volume and the artist's credit over its bottom.
+/* The scenario soundtrack's player, a cell of the map grid like a location (Scenario.vue
+ * places it a column past the last, on the last row): the YouTube player is the card (16:9,
+ * 200px high at zoom 1, as YouTube's embed rules ask it to be seen), with the chapter's
+ * name laid over its top and the viewer's play/pause, volume and the artist's credit over
+ * its bottom.
  *
  * It is always rendered while the map is (hidden when nothing plays) so the iframe made
  * in `host` is never moved or remade by a re-render; what it plays comes from music.ts.
- * Scenario.vue keeps the map's cards and its scenario tray clear of this corner. */
+ */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { setMusicHost } from '@/arkham/music'
@@ -62,12 +63,14 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
 </template>
 
 <style scoped>
-/* 356x200: the player itself is the card; Scenario.vue's tray and map padding clear it. */
+/* 356x200: the player itself is the card. In the map grid: one column past the explicit
+   ones, on the last explicit row, at its bottom. */
 .map-music {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 25;
+  position: relative;
+  grid-column: -1 / span 1;
+  grid-row: -2 / span 1;
+  align-self: end;
+  justify-self: start;
   width: 356px;
   height: 200px;
   border-radius: 6px;

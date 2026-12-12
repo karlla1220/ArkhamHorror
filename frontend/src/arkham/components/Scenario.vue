@@ -3287,8 +3287,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
         <TurnIndicator :game="game" :playerId="playerId" />
-        <!-- A phone's map has no corner to spare: the local tracks play there (music.ts). -->
-        <MapMusicPlayer v-if="!isMobile" />
         <div
           v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
           class="map-scenario-tray"
@@ -3485,6 +3483,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
                 >
               </div>
           </GroupItem>
+
+          <!-- The soundtrack's player is a cell of the map like a location: a column past the
+               last, on the last row, so it moves and zooms with the map and no card is laid out
+               under it. Last in the group and always rendered, so the list's diffs never move it
+               (moving its iframe would reload the video). A phone's map has no room: the local
+               tracks play there (music.ts). -->
+          <MapMusicPlayer v-if="!isMobile" key="map-music" />
         </transition-group>
         <div v-if="playerLocationZones.length > 0" class="player-location-zones">
           <section
@@ -3931,18 +3936,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 
 .location-cards-container--unlocked .location-cards-stage {
   overflow: visible;
-}
-
-/* The music player (MapMusicPlayer: 356x200, 12px from the corner) gets a rail of its own on
-   the map's right: the map's view stops 24px short of it, so no card -- an enemy spawning,
-   a location revealed at the edge -- is ever drawn under the player, however the map is
-   zoomed or dragged. The scenario tray sits in the same rail, above the player. */
-.location-cards-container:has(.map-music--shown) .location-cards-scroller {
-  margin-right: calc(12px + 356px + 24px);
-}
-.location-cards-container:has(.map-music--shown) .map-scenario-tray {
-  bottom: calc(12px + 202px + 12px);
-  max-height: calc(100% - 12px - 202px - 24px);
 }
 
 .location-cards-container--fullscreen {
