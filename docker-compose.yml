@@ -84,7 +84,7 @@ services:
       - ./frontend-3ed/public/img:/opt/arkham/src/frontend-3ed/dist/img
   # Deck-upgrade AI recommendations. Opt in with COMPOSE_PROFILES=advisor. The
   # browser reaches it through web's nginx at /advisor/; no published port. It
-  # checks the caller by reading the game from web with the caller's token.
+  # checks the caller's login token with JWT_SECRET, the backend's own secret.
   advisor:
     profiles: ["advisor"]
     build:
@@ -94,7 +94,7 @@ services:
     environment:
       - ADVISOR_MODEL=${ADVISOR_MODEL:-}  # e.g. anthropic:claude-haiku-5-5
       - ADVISOR_MAX_CALLS=${ADVISOR_MAX_CALLS:-5}
-      - ADVISOR_BACKEND_URL=${ADVISOR_BACKEND_URL:-http://web:3000}
+      - JWT_SECRET=${JWT_SECRET:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - GOOGLE_GENERATIVE_AI_API_KEY=${GOOGLE_GENERATIVE_AI_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}

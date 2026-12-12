@@ -104,41 +104,24 @@ test('ADVISOR_MODEL picks the provider and model', () => {
   assert.throws(() => resolveModel('nope:x', {}), /Unknown provider/)
 })
 
-test('the seat, deck and XP come from the backend game read', async (t) => {
-  const { createServer } = await import('node:http')
-  const { seatFor } = await import('../src/auth')
-  let reply: { status: number; body: unknown } = { status: 200, body: {} }
-  let seenAuth: string | undefined
-  const server = createServer((req, res) => {
-    seenAuth = req.headers.authorization
-    res.writeHead(reply.status, { 'content-type': 'application/json' })
-    res.end(JSON.stringify(reply.body))
-  }).listen(0)
-  t.after(() => server.close())
-  await new Promise((r) => server.once('listening', r))
-  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`
-  const game = (question: unknown, mode = 'WithFriends', playerId = 'p1') => ({
-    playerId, multiplayerMode: mode,
-    game: {
-      investigators: { c01001: { playerId: 'p1', cardCode: 'c01001', xp: 7, spentXp: 3, name: { title: 'Roland Banks' } } },
-      question: { p1: question },
-      campaign: { decks: { c01001: [{ cardCode: 'c01016' }, { cardCode: 'c01016' }, { cardCode: 'c01006' }] } },
-    },
-  })
-
-  reply = { status: 200, body: game({ tag: 'QuestionLabel', question: { tag: 'ChooseUpgradeDeck' } }) }
-  assert.deepEqual(await seatFor(url, 'Token t', 'g1', 'c01001'), {
-    slots: { '01016': 2, '01006': 1 }, xp: 4, investigator: { code: '01001', name: 'Roland Banks' }, window: '7:3',
-  })
-  assert.equal(seenAuth, 'Token t')
-
-  reply = { status: 401, body: {} }
-  assert.equal((await seatFor(url, 'Token bad', 'g1', 'c01001') as { status: number }).status, 401)
-  reply = { status: 200, body: game({ tag: 'ChooseUpgradeDeck' }, 'WithFriends', 'p2') }
-  assert.equal((await seatFor(url, 'Token t', 'g1', 'c01001') as { status: number }).status, 403)
-  reply = { status: 200, body: game({ tag: 'ChooseUpgradeDeck' }, 'Solo', 'p2') }
-  assert.equal((await seatFor(url, 'Token t', 'g1', 'c01001') as { xp: number }).xp, 4)
-  reply = { status: 200, body: game({ tag: 'ChooseOne' }) }
-  assert.equal((await seatFor(url, 'Token t', 'g1', 'c01001') as { status: number }).status, 409)
-  assert.equal((await seatFor(url, 'Token t', 'g1', 'c09999') as { status: number }).status, 404)
+test('the login token is checked as the backend signs it', async () => {
+  const { createHmac } = await import('node:crypto')
+  const { userFromAuthorization } = await import('../src/auth')
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  // As Auth/JWT.hs: HS256 over the secret's bytes, { iss, iat, jwt: user id }.
+  const sign = (claims: unknown, secret = 's3cret', header: unknown = { alg: 'HS256' }) => {
+    const body = `${b64(header)}.${b64(claims)}`
+    return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`
+  }
+  const token = sign({ iss: 'arkham', iat: 1765600000, jwt: 42 })
+  assert.equal(userFromAuthorization(`Token ${token}`, 's3cret'), '42')
+  assert.equal(userFromAuthorization(`token  ${token}`, 's3cret'), '42')
+  assert.equal(userFromAuthorization(`Bearer ${token}`, 's3cret'), null)
+  assert.equal(userFromAuthorization(undefined, 's3cret'), null)
+  assert.equal(userFromAuthorization(`Token ${token}`, 'other'), null)
+  const [h, , sig] = token.split('.')
+  assert.equal(userFromAuthorization(`Token ${h}.${b64({ iss: 'arkham', jwt: 1 })}.${sig}`, 's3cret'), null)
+  assert.equal(userFromAuthorization(`Token ${sign({ jwt: 42 }, 's3cret', { alg: 'none' })}`, 's3cret'), null)
+  assert.equal(userFromAuthorization(`Token ${sign({ jwt: 42, exp: 1 })}`, 's3cret'), null)
+  assert.equal(userFromAuthorization('Token not.a.jwt', 's3cret'), null)
 })
