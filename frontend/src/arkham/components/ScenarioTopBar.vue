@@ -347,7 +347,7 @@ const actEntries = computed(() =>
         </span>
         <img
           v-else
-          :src="thumbOf(referenceImageUrl)"
+          :src="thumbOf(referenceImageUrl, 42)"
           alt=""
           class="stb-ref-thumb"
           draggable="false"

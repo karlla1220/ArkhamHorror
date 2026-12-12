@@ -22,6 +22,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Token from '@/arkham/components/Token.vue'
+import { playSfx } from '@/arkham/sfx'
 import type { Game } from '@/arkham/types/Game'
 import type { SkillTest, SkillTestResults } from '@/arkham/types/SkillTest'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
@@ -209,7 +210,13 @@ async function spin(id: string, order: number, again: boolean, g: number) {
     { offset: 0.95, transform: `translateY(${-dist - cell * 0.08}px)` },
     { offset: 1, transform: `translateY(${-dist}px)` },
   )
-  await anim(strip, frames, again ? 1000 : 2100 + order * STOP_GAP, { easing: 'linear' })
+  const ms = again ? 1000 : 2100 + order * STOP_GAP
+  /* A tick as each cell passes the window, on the strip's own curve: cell k is passed at
+   * 1 - (1 - u)^4 = k / (n - 1), over the first 90% of the run.
+   * shortcut: ticks already scheduled still sound if the screen closes mid-spin (~2 s),
+   * cancel them by `gen` if that is ever noticed. */
+  for (let k = 1; k < n; k++) playSfx('reelTick', { delay: (1 - Math.pow(1 - k / (n - 1), 0.25)) * 0.9 * ms / 1000 })
+  await anim(strip, frames, ms, { easing: 'linear' })
   if (g !== gen) return
   spinning.delete(id)
   await nextTick()
@@ -234,6 +241,7 @@ function drop(e: HTMLElement) {
 
 // The stop: the token lands (1.14 -> 0.96 -> 1), a ring spreads, sparks fly.
 async function stopFx(el: HTMLElement) {
+  playSfx('reelStop')
   const r = el.getBoundingClientRect()
   const cx = r.left + r.width / 2
   const cy = r.top + r.height / 2
@@ -308,6 +316,7 @@ async function fireAll(list: Source[], from: number, g: number) {
       wait(i * STEP).then(() => {
         if (g !== gen) return
         const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
+        playSfx(down ? 'beamDown' : 'beam')
         const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
         return shot.hit.then(() => {
           if (g === gen) void turn(s.to, s.note)
@@ -344,6 +353,7 @@ const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElem
 const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
 
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
+  playSfx(success ? 'pass' : 'fail')
   if (success) {
     for (const el of discs) {
       const b = document.createElement('div')

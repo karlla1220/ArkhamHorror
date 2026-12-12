@@ -186,6 +186,13 @@
 
   --bullet-red: #391714;
 
+  /* The four round phases' tones (재생 장면 of a phase starting): faded, never bright,
+     and the enemy phase's dried blood stays clear of --threat. */
+  --phase-mythos: #4b3a5c;
+  --phase-investigation: #6b5534;
+  --phase-enemy: #5a2422;
+  --phase-upkeep: #2f4250;
+
   --pool-token-width: min(30px, 4vw);
   @media (max-width: 800px) and (orientation: portrait) {
     --pool-token-width: 24px;

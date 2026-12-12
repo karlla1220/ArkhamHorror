@@ -425,8 +425,8 @@ const modalSubtitle = computed(() => enemyStats.value ?? t('hud.picker.subtitle'
 
 function itemThumb(item: InterpretedChoice): string | null {
   return (
-    resolveEntityThumbnailUrl(props.game, item.sourceRef) ??
-    resolveEntityThumbnailUrl(props.game, item.targetRef)
+    resolveEntityThumbnailUrl(props.game, item.sourceRef, 130) ??
+    resolveEntityThumbnailUrl(props.game, item.targetRef, 130)
   )
 }
 
