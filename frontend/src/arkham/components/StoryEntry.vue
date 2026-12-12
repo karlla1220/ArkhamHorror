@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n';
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue';
 import CardImage from '@/arkham/components/CardImage.vue';
 import { storyMusic } from '@/arkham/music';
+import { playSfx } from '@/arkham/sfx';
 import { NARRATION_KEY, narrationEnabled, speak, stopSpeaking } from '@/arkham/narration';
 
 export interface Props {
@@ -30,6 +31,8 @@ const emit = defineEmits(['choose'])
 const answerPending = inject<Ref<boolean>>('storyAnswerPending', ref(false))
 const choose = (idx: number) => {
   if (answerPending.value) return
+  // A choice in the story is written into the campaign log: the pen, over the answer's click.
+  playSfx('pen')
   emit('choose', idx)
 }
 const { t, locale } = useI18n()
@@ -127,6 +130,7 @@ function onSettingChange(event: Event) {
 }
 watch(() => props.question.flavorText, () => void narrate())
 onMounted(() => {
+  playSfx('page')
   storyMusic(true)
   void narrate()
   window.addEventListener('arkham-setting-change', onSettingChange)

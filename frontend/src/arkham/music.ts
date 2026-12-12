@@ -4,6 +4,8 @@
  *
  * The track follows the state of the scenario, never the phase: a story passage open
  * (StoryEntry) plays the story track; otherwise how far the scenario has gone (musicMood).
+ * Under every track, far-off rain (rain.ogg low-passed by the build) -- the low strings,
+ * the rain and the paper-and-pen effects are one palette.
  * Its own switch, "Music", in this browser.
  */
 import type { Game } from '@/arkham/types/Game'
@@ -29,6 +31,7 @@ export function musicMood(game: Pick<Game, 'agendas' | 'acts' | 'totalDoom'>): M
 }
 
 const tracks = new Map<Track, RainAudioInstance>()
+let rain: RainAudioInstance | null = null
 let mood: Mood | null = null
 let stories = 0
 let ducked = false
@@ -44,7 +47,9 @@ function musicDisabled(): boolean {
 function update() {
   const track: Track | null = mood === null || musicDisabled() ? null : stories > 0 ? 'story' : mood
   for (const [name, loop] of tracks) if (name !== track) loop.stop()
-  if (!track) return
+  if (!track) return rain?.stop()
+  rain ??= createRainAudio({ src: '/audio/music/rain-distant.m4a', volume: 0.1, fade: 4, context: audioContext() })
+  void rain?.start()
   let loop = tracks.get(track)
   if (!loop) {
     loop = createRainAudio({ src: `/audio/music/${track}.m4a`, volume: VOLUME, fade: 2.5, context: audioContext() }) ?? undefined

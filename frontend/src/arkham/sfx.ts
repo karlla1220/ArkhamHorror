@@ -13,7 +13,9 @@
 
 /** Each effect and how many variants it has (name.m4a, name-2.m4a, ...). */
 const VARIANTS = {
-  select: 1,
+  select: 3,
+  pen: 3,
+  page: 1,
   cardDraw: 4,
   cardPlay: 3,
   cardFlip: 1,
@@ -62,7 +64,8 @@ export const SFX_NAMES = Object.keys(VARIANTS) as Sfx[]
 /* Every file peaks at -3 dBFS (the build normalises them); how loud each sits in the
  * mix is here. 1 when not listed. */
 const GAIN: Partial<Record<Sfx, number>> = {
-  select: 0.35,
+  select: 0.45,
+  pen: 0.7,
   reelTick: 0.25,
   reelStop: 0.6,
   beam: 0.5,

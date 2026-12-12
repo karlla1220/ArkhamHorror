@@ -336,7 +336,7 @@ export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = 
   'log.isMovedTo': 'step',
   'log.enemyMovesTo': 'enemyStep',
   'log.locationRevealed': 'door',
-  'log.discoveredCluesAt': 'clue',
+  'log.discoveredCluesAt': 'pen', // a clue is written into the investigator's notes
   'log.placesClues': 'token',
   'log.placesCluesOnLocation': 'token',
   'log.removesClues': 'token',
