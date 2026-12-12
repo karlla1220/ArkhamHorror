@@ -2528,7 +2528,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   </div>
   <div v-else-if="!gameOver" id="scenario" class="scenario" :class="focusKind && ['scenario--focus', `scenario--focus-${focusKind}`]" :data-scenario="scenario.id">
     <SmokePuffLayer />
-    <aside v-if="!isMobile" class="left-hud-column">
+    <aside class="left-hud-column">
       <div class="left-hud-column__top">
         <FocusSurfaceBoundary name="InvestigatorHudDock" :resetKey="game.scenarioSteps">
           <InvestigatorHudDock :game="game" :playerId="playerId" @choose="choose" />
@@ -2538,9 +2538,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         <ActionCommandDock :game="game" :playerId="playerId" :docked="true" @choose="choose" />
       </FocusSurfaceBoundary>
     </aside>
-    <FocusSurfaceBoundary v-else name="ActionCommandDock" :resetKey="game.scenarioSteps">
-      <ActionCommandDock :game="game" :playerId="playerId" @choose="choose" />
-    </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="ActionPickerModal" :resetKey="game.scenarioSteps">
       <ActionPickerModal :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
@@ -3687,6 +3684,26 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   border-right: 1px solid rgba(196, 169, 118, 0.34);
   z-index: 860;
   overflow: hidden;
+}
+
+/* Phone (--layout-compact-max): the same column, laid flat above the hand fan (which
+   takes the foot of the screen, Player.vue): the investigator row, the threat strip,
+   one row of actions. Investigate, move, fight and evade are on the map (a tap on a
+   location or enemy opens its actions). */
+@media (max-width: 800px) {
+  .left-hud-column {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 132px;
+    width: auto;
+    height: auto;
+    max-height: 60vh;
+    z-index: 880;
+    border-right: 0;
+    border-top: 2px solid var(--gothic-brass-strong);
+    overflow: visible;
+  }
 }
 
 .left-hud-column__top {

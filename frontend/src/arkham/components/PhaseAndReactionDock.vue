@@ -655,10 +655,18 @@ function triggerChoice(index: number) {
   font-weight: 700;
 }
 
+/* Phone: no column of its own; it floats at the map's top right, as big as what it
+   holds (the phase list is hidden in portrait above), so the investigator row and the
+   hand below keep the full width. */
 @media (max-width: 800px) {
   .phase-reaction-dock {
-    top: 48px;
+    position: fixed;
+    top: 166px;
     right: 6px;
+    width: auto;
+    height: auto;
+    background: none;
+    border-left: 0;
   }
   .reaction-stack-panel {
     width: 220px;

@@ -4,7 +4,7 @@
 // turn), Milan still stands there. Then he fights: a combat test, where Milan adds nothing,
 // so he is no source; his +1 intellect stays a chip, large enough to read. In every test the skill number,
 // the token (or its empty ring) and the difficulty sit on one line.
-import { id, surface, enemy, thumb, everyWindow, investigate } from '../steps.mjs'
+import { id, surface, enemy, thumb, everyWindow, investigate, fight } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -105,9 +105,7 @@ export const steps = [
         await go.waitFor({ timeout: 5000 }).then(() => go.click()).catch(() => {})
       }
       await c.sleep(800)
-      await p.click('[data-dock-category="fight"]')
-      await p.click(thumb((await enemy(c, '01116')).id))
-      await p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 공격' }).click()
+      await fight(c, 'roland', (await enemy(c, '01116')).id)
       await everyWindow(c, 'the combat test', (s) => surface(s, 'skillTest'))
       await c.sleep(500)
       if (await milanSource(p).count()) throw new Error('Milan stands as a source in a combat test')

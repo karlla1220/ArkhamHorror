@@ -1123,6 +1123,9 @@ onBeforeUnmount(() => {
   // The entry is only ever added under our own playerId, whichever seat is viewed now.
   removeEntry(`viewBonded-${props.playerId}`)
 })
+
+// The phone row's toggle (CSS shows it only at --layout-compact-max).
+const phoneOpen = ref(false)
 </script>
 
 <template>
@@ -1134,10 +1137,22 @@ onBeforeUnmount(() => {
       {
         'hud--attack-target': isAttackTarget,
         'hud--ended-turn': investigator.endedTurn,
+        'hud--phone-open': phoneOpen,
       },
     ]"
     :aria-label="t('hud.investigatorHud.ariaLabel')"
   >
+    <!-- Phone only (CSS): the row shows the investigator; this opens the rest (slots,
+         in-play cards, piles) above it. Screen state, nothing asked. -->
+    <button
+      type="button"
+      class="hud-phone-toggle"
+      :aria-expanded="phoneOpen"
+      :aria-label="phoneOpen ? t('hud.turn.collapse') : t('hud.turn.expand')"
+      @click="phoneOpen = !phoneOpen"
+    >
+      {{ phoneOpen ? '▼' : '▲' }}
+    </button>
     <!-- Investigator card: art crop of the investigator card, name/actions/skills
          ribbon, and health/sanity/resources/clues along the bottom edge. -->
     <div
@@ -2172,5 +2187,101 @@ button.hud-act--extra.hud-act--on {
 
 .hud-debug-slot-btn:hover {
   border-color: var(--usable);
+}
+
+.hud-phone-toggle {
+  display: none;
+}
+
+/* Phone (--layout-compact-max): the investigator card is one row (art and name, then
+   health, sanity, resources and clues); the threats run as a strip under it; slots,
+   in-play cards and piles open above it with the toggle. */
+@media (max-width: 800px) {
+  .investigator-hud-dock {
+    position: relative;
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .hud-phone-toggle {
+    display: block;
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--gothic-brass);
+    background: rgba(10, 12, 18, 0.85);
+    color: var(--gothic-gold-bright);
+    font-size: 11px;
+  }
+  .hud-identity {
+    aspect-ratio: auto;
+    flex-direction: row;
+    height: 58px;
+    margin-right: 36px;
+    border-radius: 8px;
+  }
+  .hud-art__badges,
+  .hud-modifier-pip {
+    display: none;
+  }
+  .hud-ribbon {
+    padding: 4px 8px;
+    align-items: center;
+  }
+  .hud-ribbon__name b {
+    font-size: 14px;
+  }
+  .hud-skills .hud-num {
+    font-size: 13px;
+  }
+  .hud-skill__icon {
+    font-size: 12px;
+  }
+  .hud-acts {
+    top: 3px;
+    right: 6px;
+  }
+  .hud-foot {
+    flex: none;
+    gap: 2px;
+    padding: 0 4px;
+    border-top: 0;
+    border-left: 1px solid rgba(214, 184, 122, 0.45);
+  }
+  .hud-foot .hud-num {
+    font-size: 15px;
+  }
+  .hud-foot__item small {
+    display: none;
+  }
+  .hud-foot__item img {
+    width: 16px;
+  }
+  /* The threat strip: one line that scrolls sideways. */
+  .hud-threats-section .hud-section-head {
+    display: none;
+  }
+  .hud-threats-section .hud-threats-list {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .hud-threats-section .hud-threats-list > * {
+    flex: 0 0 auto;
+    width: 120px;
+    max-height: 44px;
+    overflow: hidden;
+  }
+  .investigator-hud-dock:not(.hud--phone-open) :is(.hud-special-tokens, .hud-slots-section, .hud-specials-section, .hud-piles-row, .hud-spectating-banner) {
+    display: none;
+  }
+  .hud--phone-open {
+    max-height: 60vh;
+    overflow-y: auto;
+  }
 }
 </style>

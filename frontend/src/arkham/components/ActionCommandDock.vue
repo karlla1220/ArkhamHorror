@@ -571,12 +571,36 @@ function choiceTitle(item: InterpretedChoice): string {
   flex-shrink: 0;
 }
 
+/* Phone: the docked bar is one row under the investigator row. Investigate, move,
+   fight and evade are reached on the map, card abilities on their card (the card view),
+   a hand card in the hand; what is left is draw, resource and ending the turn. */
 @media (max-width: 800px) {
-  /* Above the hand fan, which takes the foot of a phone screen (Player.vue). */
-  .action-command-dock {
-    left: 6px;
-    bottom: 138px;
-    width: 210px;
+  .action-command-dock--docked {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .action-command-dock--docked .dock-header,
+  .action-command-dock--docked [data-dock-category='investigate'],
+  .action-command-dock--docked [data-dock-category='fight'],
+  .action-command-dock--docked [data-dock-category='move'],
+  .action-command-dock--docked [data-dock-category='evade'],
+  .action-command-dock--docked [data-dock-category='playCard'],
+  .action-command-dock--docked .ability-stack {
+    display: none;
+  }
+  .action-command-dock--docked .core-grid,
+  .action-command-dock--docked .contextual-stack {
+    display: contents;
+  }
+  .action-command-dock--docked .cmd-btn {
+    flex: 1 1 0;
+    min-height: 40px;
+  }
+  .action-command-dock--docked .cmd-btn--end-turn {
+    flex: 1.6 1 0;
   }
 }
 </style>
