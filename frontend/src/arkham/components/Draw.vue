@@ -52,7 +52,7 @@ const topOfDeckCard = computed(() =>
 
 const topOfDeck = computed(() => {
   const topCard = topOfDeckCard.value
-  if (!topCard) return imgsrc("backs/back_player.jpg")
+  if (!topCard) return imgsrc("web/backs/back_player.jpg") // a deck stack: drawn small
   return cardImage(topCard.cardCode, topCard.mutated ? `_${topCard.mutated}` : '')
 })
 

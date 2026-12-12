@@ -7,7 +7,7 @@ import { entityElements } from '@/arkham/boardAnchor'
  * says where. Both fade in and out. My own hover dims the tiles meanwhile. */
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
-import { portraitImage } from '@/arkham/cardImages'
+import { portraitThumb } from '@/arkham/cardImages'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import HudCardTile from '@/arkham/components/HudCardTile.vue'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -61,7 +61,7 @@ function measure() {
     return [{
       playerId,
       color: `var(--${inv.class.toLowerCase()})`,
-      portrait: portraitImage(inv.cardCode),
+      portrait: portraitThumb(inv.cardCode),
       image: target.image,
       art: target.art ?? target.code,
       name: target.code ? lookupCardName(dbCards, target.code) : '',

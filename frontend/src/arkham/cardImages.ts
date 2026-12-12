@@ -115,6 +115,13 @@ export function portraitImage(cardCode: string, suffix: string = ''): string {
   return imgsrc(`portraits/${cardArt(cardCode, suffix)}.jpg`)
 }
 
+/* A portrait drawn small (turn indicator, the map's minis, peer marks): the web-sized copy
+ * scripts/web-assets.mjs makes of every printed portrait. */
+export function portraitThumb(cardCode: string, suffix: string = ''): string {
+  if (isCustomCardCode(cardCode)) return portraitImage(cardCode, suffix)
+  return imgsrc(`web/portraits/${cardArt(cardCode, suffix)}.jpg`)
+}
+
 // YithianForm, HomunculusForm, and ShatteredForm portraits use the
 // investigator's own id (so each player keeps a distinct portrait), while every
 // other form uses the underlying card code.
