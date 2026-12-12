@@ -2336,4 +2336,51 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     width: 150px !important;
   }
 }
+
+/* Phone: the shell stacks the card above the column. The column's fixed height plus the
+   card ran past the screen's foot and hid the buttons, and 92vw plus the padding ran past
+   its sides. Here the stage fills the screen, the card shrinks to a strip, and the column
+   takes what is left, so the body scrolls between the heading and the buttons. Three
+   classes to outrank FocusStage's scoped rules. */
+@media (max-width: 760px) {
+  :global(.fs.skill-test-focus-wrapper.fs--scene) {
+    padding: 86px 8px 8px;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-stage) {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    align-items: stretch;
+    gap: 10px;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-column) {
+    width: auto;
+    height: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+  }
+  /* The tool chips drop under the title instead of pushing past the edge. */
+  :global(.fs.skill-test-focus-wrapper .fs-heading) {
+    flex-wrap: wrap;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-titles) {
+    min-width: 140px;
+  }
+  .st-card-pane {
+    flex: none;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+  }
+  .st-target-card :deep(.card),
+  .st-target-card--concealed {
+    width: 84px !important;
+    border-radius: 6px;
+  }
+  .st-source-subcard :deep(.card) {
+    width: 60px !important;
+  }
+}
 </style>
