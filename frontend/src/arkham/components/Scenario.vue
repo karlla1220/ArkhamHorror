@@ -3933,15 +3933,16 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: visible;
 }
 
-/* The music player's corner (MapMusicPlayer: 356x200 at 12px from the edges): the scenario
-   tray rises above it, and the map's cards keep a column's width clear of it -- an enemy
-   spawning or a location revealed at the map's edge never lands under the player. */
+/* The music player (MapMusicPlayer: 356x200, 12px from the corner) gets a rail of its own on
+   the map's right: the map's view stops 24px short of it, so no card -- an enemy spawning,
+   a location revealed at the edge -- is ever drawn under the player, however the map is
+   zoomed or dragged. The scenario tray sits in the same rail, above the player. */
+.location-cards-container:has(.map-music--shown) .location-cards-scroller {
+  margin-right: calc(12px + 356px + 24px);
+}
 .location-cards-container:has(.map-music--shown) .map-scenario-tray {
   bottom: calc(12px + 202px + 12px);
   max-height: calc(100% - 12px - 202px - 24px);
-}
-.location-cards-container:has(.map-music--shown) .location-cards-scroller {
-  padding-right: calc(12px + 356px + 48px);
 }
 
 .location-cards-container--fullscreen {
