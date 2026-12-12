@@ -32,8 +32,10 @@ const jobs = [
 
 // The paper of wide tiles (tokens.css --paper-grain / --paper-stains): baked at 2x, served with
 // image-set(… 2x) so it keeps its CSS size.
+// The filter region is the tile itself: by default it reaches 10% past each edge, and
+// stitchTiles then repeats at that larger size, so the tiles met at a visible seam.
 const turbulence = (w, h, freq, seed, matrix) =>
-  `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='4' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='${matrix}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='4' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='${matrix}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`
 const papers = [
   ['paper/grain.webp', turbulence(160, 160, '0.85', 14, '0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.7 -0.28'), 160, 160],
   ['paper/stains.webp', turbulence(480, 160, '0.0125 0.0375', 3, '0 0 0 0 0.42  0 0 0 0 0.25  0 0 0 0 0.08  0 0 0 1.3 -0.55'), 480, 160],
