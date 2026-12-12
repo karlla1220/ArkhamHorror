@@ -434,5 +434,11 @@
     "close": "닫기",
     "prev": "이전 카드",
     "next": "다음 카드"
+  },
+  "music": {
+    "play": "음악 재생",
+    "pause": "음악 일시정지",
+    "volume": "음악 음량",
+    "credit": "{artist}의 YouTube 음악"
   }
 }

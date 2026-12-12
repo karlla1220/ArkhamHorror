@@ -44,7 +44,7 @@ Each step passes the e2e scenarios on both devices (`node harness/e2e/run.mjs <s
 | 4 | 15/15 | 11/15: investigator row, one action row, threat strip; fight and investigate from the map; the log read through its toggle (reveal-before-question) | `7111202ada` |
 | 5 | 15/15 | 15/15: the drawer, the phone investigator card, the in-play row and isMobile.ts are gone | `c565d423be` |
 | + | 15/15 | 15/15 on `f0590c575f` (HUD tiles open the card view): `run.mjs all --device both`, 30/30 | `f0590c575f` |
-| merge | 15/15 | 15/15 after merging `frontend-ux-redesign` (`31d862892e`), with music off in the e2e browsers (`arkhamMusicDisabled`): the YouTube soundtrack player is still being placed; while it is, its iframe sat over the action dock and logged a permissions-policy error. Turn the music back on in `harness/e2e/table.mjs` once the player is settled | merge + harness |
+| merge | 15/15 | 15/15 after merging `frontend-ux-redesign` (`788cff1b4d`, the soundtrack player as a map cell), music on. The map player is left out on a compact layout (`useCompactLayout`, in place of the removed `isMobile`) | merge |
 
 Steps 1–4 were committed with phone scenarios still failing; each failure is listed below with the step that owned it, and every one passes from step 5 on.
 

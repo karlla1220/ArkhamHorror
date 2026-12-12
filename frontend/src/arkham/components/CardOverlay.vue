@@ -36,13 +36,13 @@ import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
 import type { Customization } from '@/arkham/types/Customization'
 import { translateTrait } from '@/arkham/cardDetails'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
+import { useSettings, CARD_OVERLAY_SIZES } from '@/stores/settings'
 
 /* =============================================================================
  * Constants, basic helpers, and caches
  * ========================================================================== */
 
 const CARD_RATIO = 0.705        // width / height (portrait)
-const OVERLAY_W = 300           // base width (portrait) or height (sideways)
 /* Must match `.card-modifiers` in this file's styles. The panel is a flex
    sibling of the card, so its width is part of the overlay's real width. */
 const MODIFIER_PANEL_W = 236
@@ -208,13 +208,28 @@ watch(hoveredElement, (el) => {
 })
 
 
+/* Base width (portrait) or height (sideways), from the size setting. Never
+   taller than the window, nor wider than it with the text panel (as wide as
+   overlayW) beside the card, so the larger sizes still fit a small screen. */
+const settings = useSettings()
+const overlayW = computed(() => {
+  if (isMobile.value) return CARD_OVERLAY_SIZES.normal
+  const fitH = (viewportH.value - 20) * (sideways.value ? 1 : CARD_RATIO)
+  const fitW = (viewportW.value - 40) / (sideways.value ? 1 / CARD_RATIO + 1 : 2)
+  return Math.round(Math.max(CARD_OVERLAY_SIZES.normal, Math.min(CARD_OVERLAY_SIZES[settings.cardOverlaySize], fitH, fitW)))
+})
+
 /* Both of these decide how much of the overlay fits, so they have to be
    reactive rather than read off `window` inside a computed. */
 const panelStacked = ref(window.matchMedia(PANEL_STACKS_BELOW_CARD).matches)
 const stackMq = window.matchMedia(PANEL_STACKS_BELOW_CARD)
 const updatePanelStacked = () => (panelStacked.value = stackMq.matches)
 const viewportH = ref(window.innerHeight)
-const updateViewportH = () => (viewportH.value = window.innerHeight)
+const viewportW = ref(window.innerWidth)
+const updateViewportH = () => {
+  viewportH.value = window.innerHeight
+  viewportW.value = window.innerWidth
+}
 onMounted(() => {
   stackMq.addEventListener?.('change', updatePanelStacked)
   window.addEventListener('resize', updateViewportH)
@@ -668,7 +683,7 @@ const offPanelScale = ref(1)
 const MIN_OFF_PANEL_SCALE = 0.55
 let posRAF: number | null = null
 
-const cardHeight = computed(() => (sideways.value ? OVERLAY_W : Math.round(OVERLAY_W / CARD_RATIO)))
+const cardHeight = computed(() => (sideways.value ? overlayW.value : Math.round(overlayW.value / CARD_RATIO)))
 
 const getPosition = (el: HTMLElement): { top: number; left: number } => {
   const rect = el.getBoundingClientRect()
@@ -680,13 +695,13 @@ const getPosition = (el: HTMLElement): { top: number; left: number } => {
     const maxTop = window.scrollY + window.innerHeight - cardHeight.value - viewportPad
     const top = Math.max(window.scrollY + viewportPad, Math.min(rect.top + window.scrollY, maxTop))
     const rightSide = rect.right + window.scrollX + 10
-    const left = rightSide + OVERLAY_W + viewportPad < window.scrollX + window.innerWidth
+    const left = rightSide + overlayW.value + viewportPad < window.scrollX + window.innerWidth
       ? rightSide
-      : Math.max(window.scrollX + viewportPad, rect.left + window.scrollX - OVERLAY_W - 10)
+      : Math.max(window.scrollX + viewportPad, rect.left + window.scrollX - overlayW.value - 10)
     return { top, left }
   }
 
-  const width = sideways.value ? OVERLAY_W / CARD_RATIO : OVERLAY_W
+  const width = sideways.value ? overlayW.value / CARD_RATIO : overlayW.value
   /* The CARD's height, not the overlay's. The magnified card is the thing
      being looked at, and it belongs beside the card it came from -- so a
      modifier panel too long to fit cuts itself off against this placement
@@ -771,7 +786,8 @@ function keepOffFocusPanel(el: HTMLElement) {
   const pad = 10
   const room = Math.min(...panels.map((p) => p.left)) - 2 * pad
   const scale = Math.min(1, room / width)
-  if (scale >= MIN_OFF_PANEL_SCALE) {
+  // Readable is judged against the normal size, so a larger setting never hides what normal would show.
+  if (scale >= MIN_OFF_PANEL_SCALE * CARD_OVERLAY_SIZES.normal / overlayW.value) {
     offPanelScale.value = scale
     overlayPosition.value = { ...overlayPosition.value, left: window.scrollX + pad }
     return
@@ -801,9 +817,9 @@ function clampToViewport(el: HTMLElement) {
  * ========================================================================== */
 
 const svgWidth = computed(() => (tarot.value ? Math.round(TAROT_H * CARD_RATIO)
-  : (sideways.value ? Math.round(OVERLAY_W / CARD_RATIO) : OVERLAY_W)))
+  : (sideways.value ? Math.round(overlayW.value / CARD_RATIO) : overlayW.value)))
 const svgHeight = computed(() => (tarot.value ? TAROT_H
-  : (sideways.value ? OVERLAY_W : Math.round(OVERLAY_W / CARD_RATIO))))
+  : (sideways.value ? overlayW.value : Math.round(overlayW.value / CARD_RATIO))))
 
 const viewH = computed(() => Math.round(VIEW_W / CARD_RATIO))
 const viewBox = computed(() => (sideways.value ? `0 0 ${viewH.value} ${VIEW_W}` : `0 0 ${VIEW_W} ${viewH.value}`))
@@ -1502,6 +1518,8 @@ watchEffect(() => {
       :style="{
         top: overlayPosition.top + 'px',
         left: overlayPosition.left + 'px',
+        '--overlay-w': overlayW + 'px',
+        '--overlay-scale': overlayW / CARD_OVERLAY_SIZES.normal,
         ...(offPanelScale < 1 ? { transform: `scale(${offPanelScale})`, transformOrigin: 'top left' } : {}),
       }"
       :class="{ sideways, tarot, isMobile, overPopover, overModal, textOnly, 'card-overlay--off-panel': offPanelBlocked }"
@@ -1823,7 +1841,9 @@ watchEffect(() => {
 
 .card-data {
   position: relative;
-  width: 300px;
+  width: var(--overlay-w, 300px);
+  /* The text grows with the card, so a larger size is easier to read. */
+  font-size: calc(var(--overlay-scale, 1) * 1em);
   min-height: inherit;
   overflow-y: visible;
   margin-left: 2px;
@@ -2021,7 +2041,7 @@ watchEffect(() => {
 .card-svg {
   filter: drop-shadow(1px 1px 6px rgba(0, 0, 0, 0.75));
   border-radius: 15px;
-  width: 300px;
+  width: var(--overlay-w, 300px);
   height: fit-content;
   aspect-ratio: var(--card-aspect);
   overflow: hidden;
@@ -2032,7 +2052,7 @@ watchEffect(() => {
 .card-image { position: relative; }
 
 .card-errata {
-  width: 300px;
+  width: var(--overlay-w, 300px);
   margin: 8px 0 0;
   padding: 10px 12px;
   border-radius: 8px;
