@@ -43,7 +43,6 @@
         "upgradesHint": "higher levels of cards in your deck, for the level difference",
         "noUpgrades": "No card in this deck can be upgraded now.",
         "aiTitle": "AI recommendations",
-        "aiNotConnected": "AI recommendations are not connected yet. You can build swaps on the Edit swaps tab.",
         "apply": "Apply",
         "applied": "Applied",
         "swapsTitle": "This upgrade",
@@ -83,6 +82,29 @@
             "requirements": "A required card is missing",
             "forbidden": "Forbidden: {cards}",
             "investigator": "The investigator's deck rules could not be checked"
+        },
+        "ai": {
+            "off": "AI recommendations are not available on this server. You can build swaps on the Edit swaps tab.",
+            "preset": "Direction",
+            "note": "One-line request (optional), e.g. keep my Machetes",
+            "ask": "Get recommendations",
+            "asking": "Making recommendations… (checking the rules)",
+            "failed": "Could not get AI recommendations.",
+            "how": "How to play {card}:",
+            "alternatives": "Remove a different card ({n})",
+            "hideAlternatives": "Hide alternatives",
+            "presets": {
+                "balanced": "Balanced",
+                "combat": "Fight",
+                "clues": "Clues",
+                "survive": "Survive",
+                "economy": "Resources & draw",
+                "guide": "Follow the deck guide"
+            },
+            "groups": {
+                "core": "Core picks",
+                "scenario": "For the next scenario"
+            }
         }
     }
 }

@@ -1679,6 +1679,30 @@ export const deckErrorMessage = (e: unknown): string | null => {
   return typeof msg === 'string' && msg.length > 0 ? msg : null
 }
 
+export type UpgradeAdviceRequest = {
+  gameId: string
+  investigatorId: string
+  lang: string
+  /** Meta, taboo and side slots; the advisor takes the cards and XP from the game itself. */
+  deck: { meta?: string | Record<string, unknown> | null; taboo_id?: number | null; sideSlots?: Record<string, number> }
+  preset: 'balanced' | 'combat' | 'clues' | 'survive' | 'economy' | 'guide'
+  note?: string
+  guide?: string
+  candidates: string[]
+}
+
+export type UpgradeAdvice = {
+  swaps: { group: 'core' | 'scenario'; in: string; out: string; reason: string; how: string; alternatives: { out: string; note: string; reason: string }[] }[]
+  model: string
+  calls: number
+}
+
+/* The deck-upgrade advisor (advisor/), served beside the API at /advisor/. It
+ * checks the caller with the same token, so it goes through the same client. */
+export const fetchUpgradeAdvice = (body: UpgradeAdviceRequest): Promise<UpgradeAdvice> =>
+  api.post('advise', body, { baseURL: (api.defaults.baseURL ?? '').replace(/\/api\/v1$/, '/advisor'), timeout: 200_000 })
+    .then((r) => r.data)
+
 /* `xpSpent` only from the in-app upgrade, which prices the swaps itself: the
  * server then keeps the unspent rest. Without it the upgrade spends all XP. */
 export const upgradeDeck = (gameId: string, investigatorId: string, deckUrl?: string, deckList?: ArkhamDbDecklist | null, xpSpent?: number): Promise<void> =>

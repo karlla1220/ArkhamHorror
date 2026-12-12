@@ -1,11 +1,11 @@
 <script lang="ts" setup>
 /* Upgrading a deck inside the app, as one-for-one swaps over the campaign deck.
- * Two tabs share one swap list: 추천 교체안 (upgrades of the deck's own cards; AI
- * recommendations later) and 직접 고치기 (edit either side of any swap). Prices
- * and rules come from deckUpgrade/, never from a recommendation. */
+ * Two tabs share one swap list: 추천 교체안 (upgrades of the deck's own cards, and
+ * AI recommendations from advisor/) and 직접 고치기 (edit either side of any swap;
+ * no AI). Prices and rules come from deckUpgrade/, never from a recommendation. */
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { fetchDecks, upgradeDeck } from '@/arkham/api'
+import { fetchDecks, fetchUpgradeAdvice, upgradeDeck, type UpgradeAdviceRequest } from '@/arkham/api'
 import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { tabooListToId } from '@/arkham/taboo'
@@ -22,10 +22,67 @@ import {
 const props = defineProps<{ game: Game; investigator: Investigator }>()
 const tab = defineModel<'rec' | 'edit'>('tab', { required: true })
 const emit = defineEmits<{ submitted: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
-// shortcut: no AI endpoint yet, so the recommendation list is empty; fill it when the endpoint lands.
-const recommendations: Recommendation[] = []
+const recommendations = ref<Recommendation[]>([])
+const presets = ['balanced', 'combat', 'clues', 'survive', 'economy', 'guide'] as const
+const preset = ref<UpgradeAdviceRequest['preset']>('balanced')
+const note = ref('')
+const asking = ref(false)
+// 'off': no advisor behind /advisor/ (or it is not configured), so the AI part hides.
+const aiState = ref<'idle' | 'off' | 'error'>('idle')
+const aiError = ref<string | null>(null)
+
+/* The deck guide its author wrote on ArkhamDB / arkham.build, when the deck came from there. */
+async function deckGuide(): Promise<string | undefined> {
+  const url = props.investigator.deckUrl
+  if (!url || !/^https:\/\/([a-z0-9-]+\.)?(arkhamdb\.com|api\.arkham\.build)\//.test(url)) return undefined
+  try {
+    const guide = (await (await fetch(url)).json())?.description_md
+    return typeof guide === 'string' && guide.trim() ? guide : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function askAdvice() {
+  const s = session.value
+  if (!s || asking.value) return
+  asking.value = true
+  aiError.value = null
+  try {
+    const list = savedDeck.value?.list
+    const advice = await fetchUpgradeAdvice({
+      gameId: props.game.id,
+      investigatorId: props.investigator.id,
+      lang: locale.value,
+      deck: { meta: s.prev.meta, taboo_id: s.prev.taboo_id, sideSlots: list?.sideSlots },
+      preset: preset.value,
+      note: note.value.trim() || undefined,
+      guide: await deckGuide(),
+      candidates: s.pool,
+    })
+    recommendations.value = advice.swaps.map((r) => ({
+      in: r.in,
+      group: r.group,
+      how: r.how,
+      outs: [{ out: r.out, reason: r.reason }, ...r.alternatives],
+    }))
+    aiState.value = 'idle'
+  } catch (e) {
+    const status = (e as { response?: { status?: number } })?.response?.status
+    if (!status || status === 404 || status === 502 || status === 503) aiState.value = 'off'
+    else {
+      aiState.value = 'error'
+      aiError.value = (e as { response?: { data?: { errorMsg?: string } } })?.response?.data?.errorMsg ?? t('upgrade.inApp.ai.failed')
+    }
+  } finally {
+    asking.value = false
+  }
+}
+const recGroups = computed(() => (['core', 'scenario'] as const)
+  .map((group) => ({ group, items: recommendations.value.filter((r) => r.group === group) }))
+  .filter((g) => g.items.length > 0))
 
 const dbCards = useDbCardStore()
 const cardStore = useCardStore()
@@ -109,6 +166,8 @@ const errors = computed(() => session.value ? newErrors(session.value, swaps.val
 const rowCost = (s: Swap) => session.value && s.out && s.in ? xpSpent(session.value, [s]) : null
 
 const upgrades = computed(() => session.value ? upgradePairs(session.value) : [])
+const pairCost = (p: Swap) => (session.value ? xpSpent(session.value, [p]) : 0)
+const openRec = ref<string | null>(null)
 const isApplied = (p: Swap) => swaps.value.some((s) => s.out === p.out && s.in === p.in)
 const pairBlocked = (p: Swap) => {
   const s = session.value
@@ -135,7 +194,7 @@ function setSlot(code: string) {
 }
 
 // Cards the recommendations named come first when picking a card to put in.
-const recommendedIns = computed(() => [...new Set([...recommendations.map((r) => r.in), ...upgrades.value.map((p) => p.in)])])
+const recommendedIns = computed(() => [...new Set([...recommendations.value.map((r) => r.in), ...upgrades.value.map((p) => p.in)])])
 const inPicks = computed(() => session.value && edit.value?.side === 'in'
   ? inOptions(session.value, swaps.value, edit.value.i, recommendedIns.value)
   : [])
@@ -234,7 +293,40 @@ async function submit() {
             </section>
             <section class="in-app-section">
               <h3>{{ t('upgrade.inApp.aiTitle') }}</h3>
-              <p class="hint">{{ t('upgrade.inApp.aiNotConnected') }}</p>
+              <p v-if="aiState === 'off'" class="hint">{{ t('upgrade.inApp.ai.off') }}</p>
+              <template v-else>
+                <div class="presets" role="group" :aria-label="t('upgrade.inApp.ai.preset')">
+                  <span class="hint">{{ t('upgrade.inApp.ai.preset') }}</span>
+                  <button v-for="p in presets" :key="p" class="chip" :aria-pressed="preset === p" @click="preset = p">{{ t(`upgrade.inApp.ai.presets.${p}`) }}</button>
+                </div>
+                <div class="ask-row">
+                  <input v-model="note" class="search" maxlength="200" :placeholder="t('upgrade.inApp.ai.note')" :aria-label="t('upgrade.inApp.ai.note')" />
+                  <button class="primary ask" :disabled="asking" @click="askAdvice">{{ asking ? t('upgrade.inApp.ai.asking') : t('upgrade.inApp.ai.ask') }}</button>
+                </div>
+                <p v-if="aiError" class="error">{{ aiError }}</p>
+                <section v-for="g in recGroups" :key="g.group" class="in-app-section">
+                  <h4>{{ t(`upgrade.inApp.ai.groups.${g.group}`) }}</h4>
+                  <div v-for="r in g.items" :key="`${r.outs[0].out}>${r.in}`" class="rec-row">
+                    <template v-for="(o, k) in r.outs" :key="o.out">
+                      <div v-if="k === 0 || openRec === r.in" class="pair-row" :class="{ alt: k > 0 }">
+                        <span v-if="k > 0" class="hint">{{ o.note }}</span>
+                        <span class="card-chip out" :style="factionStyle(o.out)">{{ cardName(o.out) }}</span>
+                        <span aria-hidden="true">→</span>
+                        <span class="card-chip" :style="factionStyle(r.in)">{{ cardName(r.in) }}</span>
+                        <span class="xp">{{ t('upgrade.inApp.xp', { n: pairCost({ out: o.out, in: r.in }) }) }}</span>
+                        <button class="apply" :disabled="isApplied({ out: o.out, in: r.in }) || pairBlocked({ out: o.out, in: r.in })" @click="addPair({ out: o.out, in: r.in })">
+                          {{ isApplied({ out: o.out, in: r.in }) ? t('upgrade.inApp.applied') : t('upgrade.inApp.apply') }}
+                        </button>
+                        <p class="reason">{{ o.reason }}</p>
+                      </div>
+                    </template>
+                    <p v-if="r.how" class="hint">{{ t('upgrade.inApp.ai.how', { card: cardName(r.in) }) }} {{ r.how }}</p>
+                    <button v-if="r.outs.length > 1" class="link" @click="openRec = openRec === r.in ? null : r.in">
+                      {{ openRec === r.in ? t('upgrade.inApp.ai.hideAlternatives') : t('upgrade.inApp.ai.alternatives', { n: r.outs.length - 1 }) }}
+                    </button>
+                  </div>
+                </section>
+              </template>
             </section>
           </template>
 
@@ -356,6 +448,53 @@ h3, h4 {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.presets, .ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ask-row .search {
+  flex: 1 1 220px;
+}
+.chip {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--background-mid);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--button-1);
+  background: var(--button-1);
+}
+.rec-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pair-row.alt {
+  margin-left: 16px;
+}
+.reason {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.9em;
+}
+.link {
+  align-self: flex-start;
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--title);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.primary.ask {
+  margin-left: 0;
 }
 .pair-row, .swap-row {
   background: var(--box-background);
