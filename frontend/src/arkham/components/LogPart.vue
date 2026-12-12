@@ -8,7 +8,7 @@
  * lines were hardcoded English.
  */
 import { computed } from 'vue'
-import { artCrop, cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitImage, thumbOf } from '@/arkham/cardImages'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
 import { useDbCardStore } from '@/stores/dbCards'
 import { logRefName as sharedRefName } from '@/arkham/logRefName'
@@ -120,7 +120,7 @@ const plural = computed(() => {
       :class="{ 'card-chip-thumb--round': refThumb(part.contents)?.round }"
       aria-hidden="true"
       ><img
-        :src="refThumb(part.contents)?.src"
+        :src="thumbOf(refThumb(part.contents)?.src ?? '') || undefined"
         alt=""
         :class="{ 'card-token-art': !refThumb(part.contents)?.round }"
         :style="{ '--art-crop': refThumb(part.contents)?.crop }"

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardImage, portraitImage } from '@/arkham/cardImages'
+import { cardImage, portraitImage, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
           :class="{ 'action-announcer__art-wrap--shot': current.kill }"
           :style="{ '--stamp-at': `${KILL_FX_MS}ms` }"
         >
-          <img :src="current.image" alt="" class="action-announcer__art" />
+          <img :src="thumbOf(current.image)" alt="" class="action-announcer__art" />
           <PlaybackFx v-if="current.kill" :kind="current.kill.fx" :amount="current.kill.amount" />
           <span v-if="shownDefeat" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>

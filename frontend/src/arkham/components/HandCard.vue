@@ -5,7 +5,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message'
 import { MessageType } from '@/arkham/types/Message'
 import { imgsrc } from '@/arkham/helpers'
-import { cardImage } from '@/arkham/cardImages'
+import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { cardProhibition, isProhibited } from '@/arkham/cardProhibitions'
 import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
@@ -314,7 +314,7 @@ function oilPaintEffect(canvas, radius, intensity) {
       ref="cardFrame"
       :class="classObject"
       class="card in-hand"
-      :src="image"
+      :src="thumbOf(image)"
       :data-customizations="JSON.stringify(cardContents.customizations)"
       :data-chained="cardContents.chained || undefined"
       :data-playability-game-id="cardAction === -1 ? game.id : undefined"

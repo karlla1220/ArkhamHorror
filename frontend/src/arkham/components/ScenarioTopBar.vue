@@ -14,7 +14,7 @@ import { LockClosedIcon } from '@heroicons/vue/20/solid'
 import { useCardStore } from '@/stores/cards'
 import { actHangers, agendaHangers } from '@/arkham/agendaActHangers'
 import { agendaDoomMessage, useDebug } from '@/arkham/debug'
-import { actCode, agendaCode, cardArt, cardImage } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage, thumbOf } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
@@ -347,7 +347,7 @@ const actEntries = computed(() =>
         </span>
         <img
           v-else
-          :src="referenceImageUrl"
+          :src="thumbOf(referenceImageUrl)"
           alt=""
           class="stb-ref-thumb"
           draggable="false"

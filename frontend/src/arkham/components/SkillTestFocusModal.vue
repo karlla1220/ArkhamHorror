@@ -13,7 +13,7 @@ import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { artCrop, cardArt, cardImage, portraitImage, sourceCardCode } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitImage, sourceCardCode, thumbOf } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -951,7 +951,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       <div v-if="cause.image || cause.name" class="st-cause">
         <span v-if="cause.image" class="st-cause-slot" :class="{ 'st-cause-slot--sideways': cause.sideways }">
           <img
-            :src="cause.image"
+            :src="thumbOf(cause.image)"
             alt=""
             :class="{ 'card-token-art': !cause.sideways }"
             :style="{ '--art-crop': causeCrop }"

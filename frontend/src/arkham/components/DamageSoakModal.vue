@@ -2,7 +2,7 @@
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardArt, cardImage, portraitImage } from '@/arkham/cardImages'
+import { cardArt, cardImage, portraitImage, thumbOf } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { imgsrc } from '@/arkham/helpers'
@@ -200,7 +200,7 @@ function pick(index: number) {
         </div>
         <img
           v-if="rec.image"
-          :src="rec.image"
+          :src="thumbOf(rec.image)"
           :data-image-id="rec.overlayId"
           data-card-overlay-above="true"
           alt=""
