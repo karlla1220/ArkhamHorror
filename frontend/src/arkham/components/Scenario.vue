@@ -61,6 +61,7 @@ import RainOverlay from '@/arkham/components/RainOverlay.vue';
 import SmokePuffLayer from '@/arkham/components/SmokePuffLayer.vue';
 import { supportsHtmlInCanvas } from '@/arkham/droplets';
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio';
+import MapMusicPlayer from '@/arkham/components/MapMusicPlayer.vue';
 import { useSoundsDisabled } from '@/composable/useSoundsDisabled';
 import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
@@ -87,6 +88,7 @@ import type { InterpretedChoice } from '@/arkham/interpreter/types';
 import { enemiesInVictoryDisplay } from '@/arkham/victoryDisplay';
 import type { Question } from '@/arkham/types/Question';
 import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
+import { useCompactLayout } from '@/arkham/composables/useLayout';
 import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
 import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
 import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
@@ -211,6 +213,7 @@ const showRain = computed(() => rainAvailable.value && rainEnabled.value)
 // preference. Built lazily so no AudioContext exists for anyone who never sees
 // the effect.
 const { soundsDisabled } = useSoundsDisabled()
+const compactLayout = useCompactLayout()
 const rainAudioWanted = computed(() => showRain.value && !soundsDisabled.value)
 let rainAudio: RainAudioInstance | null = null
 let rainAudioUnavailable = false
@@ -3409,6 +3412,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
                 >
               </div>
           </GroupItem>
+
+          <!-- The soundtrack's player is a cell of the map like a location: a column past the
+               last, on the last row, so it moves and zooms with the map and no card is laid out
+               under it. Last in the group and always rendered, so the list's diffs never move it
+               (moving its iframe would reload the video). A phone's map has no room: the local
+               tracks play there (music.ts). -->
+          <MapMusicPlayer v-if="!compactLayout" key="map-music" />
         </transition-group>
         <div v-if="playerLocationZones.length > 0" class="player-location-zones">
           <section
@@ -3894,6 +3904,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   position: absolute;
   right: 12px;
   bottom: 12px;
+
   z-index: 25;
   display: flex;
   flex-direction: column;

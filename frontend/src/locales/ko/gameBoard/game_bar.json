@@ -86,6 +86,9 @@
     "drawSpotlightEvery": "매번",
     "customCardsTitle": "커스텀 카드",
     "autoScaleCardsTitle": "화면에 맞춰 카드 키우기",
+    "cardOverlaySizeTitle": "카드 확대 크기",
+    "cardOverlaySize": "카드에 마우스를 올렸을 때 크게 보여 주는 카드와 번역 텍스트의 크기입니다. 창 높이보다 크게 그리지는 않습니다.",
+    "cardOverlaySizes": {"normal": "보통", "large": "크게", "huge": "아주 크게"},
     "autoScaleCards": "화면에 여유가 있으면 카드를 평소보다 크게 그립니다. 평소보다 작게 그리지는 않으므로, 폭이 약 1600px보다 좁은 화면에서는 달라지는 것이 없습니다."
   },
   "viewChaosBag": "혼돈 주머니 보기",
