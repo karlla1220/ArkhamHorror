@@ -42,7 +42,10 @@ Each step passes the e2e scenarios on both devices (`node harness/e2e/run.mjs <s
 | 2 | 15/15 | 8/15: every skill-test scenario passes; the rest wait on steps 3–5 (below) | `adb2f73d01` |
 | 3 | 15/15 | 10/15: hand cards play from the fan (own-echo, multi-draw) | `08021211b3` |
 | 4 | 15/15 | 11/15: investigator row, one action row, threat strip; fight and investigate from the map; the log read through its toggle (reveal-before-question) | `7111202ada` |
-| 5 | 15/15 | 15/15: the drawer, the phone investigator card, the in-play row and isMobile.ts are gone | step 5 |
+| 5 | 15/15 | 15/15: the drawer, the phone investigator card, the in-play row and isMobile.ts are gone | `c565d423be` |
+| + | 15/15 | 15/15 on `f0590c575f` (HUD tiles open the card view): `run.mjs all --device both`, 30/30 | `f0590c575f` |
+
+Steps 1–4 were committed with phone scenarios still failing; each failure is listed below with the step that owned it, and every one passes from step 5 on.
 
 Phone failures left after step 2, and the step that owns each:
 - ~~hand cards cannot be tapped (multi-draw, own-echo)~~ → fixed in step 3
