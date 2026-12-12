@@ -7,4 +7,5 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const { default: config } = await import(pathToFileURL(resolve(process.cwd(), 'vite.config.js')).href)
-export default { ...config, cacheDir: process.env.VITE_E2E_CACHE ?? resolve(process.cwd(), '.vite-e2e') }
+// Without Vue DevTools: its overlay would sit on the screen the steps read and click.
+export default { ...config, plugins: config.plugins.flat(Infinity).filter((p) => !/^vite-plugin-(vue-devtools|vue-inspector|inspect)/.test(p?.name ?? '')), cacheDir: process.env.VITE_E2E_CACHE ?? resolve(process.cwd(), '.vite-e2e') }
