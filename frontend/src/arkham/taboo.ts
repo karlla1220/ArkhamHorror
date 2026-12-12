@@ -47,6 +47,11 @@ function tabooListIdToTabooList(tabooId: number): TabooList | null {
   }
 }
 
+/* ArkhamDB's taboo_id for a list, as a decklist carries it. */
+export function tabooListToId(taboo: TabooList): number {
+  return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((id) => tabooListIdToTabooList(id) === taboo) ?? 0
+}
+
 export function displayTabooId(tabooId: number): string {
   const taboo = tabooListIdToTabooList(tabooId)
   return taboo ? displayTabooList(taboo) : "Unknown Taboo List"
