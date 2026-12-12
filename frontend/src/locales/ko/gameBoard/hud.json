@@ -120,6 +120,7 @@
     "failure": "실패",
     "succeededBy": "{margin} 차이로 성공",
     "failedBy": "{margin} 차이로 실패",
+    "commit": "소모",
     "uncommit": "소모 취소",
     "commitFromHand": "손에서 소모할 카드 선택",
     "drawToken": "혼돈 토큰 뽑기",
@@ -428,5 +429,8 @@
       "fast": "신속 격발을 고르는 중",
       "choosing": "고르는 중"
     }
+  },
+  "cardSheet": {
+    "close": "닫기"
   }
 }

@@ -120,6 +120,7 @@
     "failure": "FAILURE",
     "succeededBy": "Succeeded by {margin}",
     "failedBy": "Failed by {margin}",
+    "commit": "Commit",
     "uncommit": "Uncommit",
     "commitFromHand": "Commit cards from your hand",
     "drawToken": "Draw Token",
@@ -428,5 +429,8 @@
       "fast": "choosing a fast ability",
       "choosing": "choosing"
     }
+  },
+  "cardSheet": {
+    "close": "Close"
   }
 }

@@ -34,6 +34,19 @@ Each step passes the e2e scenarios on both devices (`node harness/e2e/run.mjs <s
 4. The investigator row and the threat area.
 5. Remove the scenario drawer and the phone-only hand code.
 
+## Status
+
+| Step | Desktop e2e | Phone e2e | Commit |
+|---|---|---|---|
+| 1 | 15/15 | 3/5 skill-test scenarios (the test screen jumped when a chip came or went) | `5d01041b3a` |
+| 2 | 15/15 | 8/15: every skill-test scenario passes; the rest wait on steps 3–5 (below) | step 2 |
+
+Phone failures left after step 2, and the step that owns each:
+- hand cards cannot be tapped (multi-draw, own-echo, reveal-before-question): the phone-only hand hides them → step 3
+- "act 2 is up" never seen (act-advance, spawn-on-map): the top bar is not drawn on the phone → step 5
+- the threat-area ring (playback) → step 4
+- the log tail after a reload (gathering-regression) → step 5
+
 ## Backend changes this would need
 
 None so far. (Investigate and fight previews already come from the server; everything else is drawn from existing state and questions.)

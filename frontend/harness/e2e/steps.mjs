@@ -123,3 +123,11 @@ export async function investigate(c, seat, tile = '기본 조사') {
   await c.press(p.locator('.card-frame-inner.focus-target').first())
   await c.answer(seat, (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: tile }))
 }
+
+// Answer the one choice a card offers (a commit, an uncommit): a mouse clicks the card;
+// a finger taps it, which opens the card view, and presses the view's button.
+export async function answerCard(c, seat, card) {
+  if (!c.touch) return c.answer(seat, card)
+  await c.press(card(c.page(seat)))
+  await c.answer(seat, (p) => p.locator('[data-card-sheet] .card-sheet__action').first())
+}

@@ -5,7 +5,7 @@
 // starts, Milan's reaction after the success. The reaction boxes, the commit row and the
 // verdict come and go in the body; the title, the verdict's slot and the buttons at the
 // foot stay where they were in every window.
-import { id, surface, tokens, everyWindow, expectEngine, agreeEverywhere, investigate } from '../steps.mjs'
+import { id, surface, tokens, everyWindow, expectEngine, agreeEverywhere, investigate, answerCard } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -92,7 +92,7 @@ export const steps = [
     shot: 'committed',
     run: async (c) => {
       const slot = (p) => p.locator('.skill-test-focus-wrapper .st-commit-slot:has(img[src*="01039"])')
-      await c.answer('roland', (p) => slot(p).locator('.hybrid-card'))
+      await answerCard(c, 'roland', (p) => slot(p).locator('.hybrid-card').first())
       await c.until('Deduction committed in Roland\'s window', async () => (await slot(c.page('roland')).first().getAttribute('class'))?.includes('st-commit-slot--in'))
       return holdsStill(c, 'Deduction committed')
     },

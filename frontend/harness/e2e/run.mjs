@@ -56,7 +56,9 @@ function viewDiff(a, b, path = '') {
 }
 
 async function runScenario(name, device) {
-  const scenario = await import(`./scenarios/${name}.mjs`)
+  // A fresh module per run: a scenario keeps state between its steps (a first layout), and
+  // a second device must not start from the first one's.
+  const scenario = await import(`./scenarios/${name}.mjs?${device}`)
   const outDir = resolve(here, 'out', `${name}-${device}-${stamp()}`)
   mkdirSync(outDir, { recursive: true })
 

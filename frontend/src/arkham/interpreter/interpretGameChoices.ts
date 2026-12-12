@@ -774,6 +774,16 @@ export function choicesOf(hub: { allChoices: InterpretedChoice[] }, ...kinds: Ch
   return hub.allChoices.filter((c) => kinds.includes(c.kind))
 }
 
+/** Every choice this card or entity is part of, as its source or its target, in backend
+ *  order: the buttons of the card view (a tap on touch) and of the hover overlay. `ids`
+ *  are the entity's id and its card id; a choice matches on either side's id or card id. */
+export function choicesForEntity(hub: { allChoices: InterpretedChoice[] }, ...ids: (string | null | undefined)[]): InterpretedChoice[] {
+  const want = new Set(ids.filter((x): x is string => Boolean(x)))
+  if (want.size === 0) return []
+  const hits = (r: EntityRef | null) => r !== null && (want.has(r.id) || (r.cardId !== null && want.has(r.cardId)))
+  return hub.allChoices.filter((c) => !c.isSkipOrDone && (hits(c.sourceRef) || hits(c.targetRef)))
+}
+
 /* Which surface owns a seat's question: the README's surface table, row by row. The
  * question's own tag decides first; past row 7 the backend asks a triggered action, a
  * target pick and a menu all as ChooseOne, so the kinds it holds (each read off a message

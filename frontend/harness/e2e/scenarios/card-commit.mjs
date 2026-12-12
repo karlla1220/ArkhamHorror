@@ -7,7 +7,7 @@
 // choice screen: the test screen steps aside once its results apply).
 // (Perception and Unexpected Courage are "max 1 committed per skill test", so
 // each seat commits a different card.)
-import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere, investigate } from '../steps.mjs'
+import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere, investigate, answerCard } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -60,7 +60,7 @@ export const steps = [
   {
     name: 'Roland commits Perception → every window shows it committed',
     run: async (c) => {
-      await c.answer('roland', commitTile('roland'))
+      await answerCard(c, 'roland', commitTile('roland'))
       await committedEverywhere(c, ['01090'])
     },
   },
@@ -68,7 +68,7 @@ export const steps = [
     name: "Daisy commits Deduction to Roland's test → both in every window; Daisy's reload keeps both",
     shot: 'two-committed',
     run: async (c) => {
-      await c.answer('daisy', commitTile('daisy'))
+      await answerCard(c, 'daisy', commitTile('daisy'))
       await committedEverywhere(c, ['01090', '01039'])
       await c.reloadSame('daisy')
       await committedEverywhere(c, ['01090', '01039'])
@@ -77,9 +77,9 @@ export const steps = [
   {
     name: 'Wendy commits Unexpected Courage → three everywhere; she takes it back → two everywhere, skill value 6 (3 + 2 + 1) in every window',
     run: async (c) => {
-      await c.answer('wendy', commitTile('wendy'))
+      await answerCard(c, 'wendy', commitTile('wendy'))
       await committedEverywhere(c, ['01090', '01039', '01093'])
-      await c.answer('wendy', '.skill-test-focus-wrapper .st-commit-slot--removable .hybrid-card')
+      await answerCard(c, 'wendy', (p) => p.locator('.skill-test-focus-wrapper .st-commit-slot--removable .hybrid-card').first())
       await committedEverywhere(c, ['01090', '01039'])
       // The skill value counts what is committed: 3 + 2 (Perception) + 1 (Deduction).
       await c.until('skill value 6 in every window', async () => {

@@ -7,12 +7,10 @@ import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
 import SceneEnemyCard from '@/arkham/components/SceneEnemyCard.vue'
-import { replaceArkhamDbText } from '@/arkham/helpers'
-import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { useCardText } from '@/arkham/composables/useCardText'
 import { asCardCode, cardId, toCardContents, type Card } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
 import { TokenType } from '@/arkham/types/Token'
-import { useDbCardStore } from '@/stores/dbCards'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
 
 const props = defineProps<{
@@ -30,7 +28,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const dbCards = useDbCardStore()
 
 const currentCardId = computed(() => cardId(props.card))
 
@@ -46,49 +43,12 @@ const eyebrow = computed(() =>
 )
 
 const rawCode = computed(() => asCardCode(props.card))
-const cleanCode = computed(() => rawCode.value.replace(/^c/, ''))
 const contents = computed(() => toCardContents(props.card))
 const isFlipped = computed(() => Boolean(contents.value.isFlipped))
 
-const dbCard = computed(
-  () =>
-    dbCards.getDbCard(isFlipped.value ? `${cleanCode.value}b` : cleanCode.value) ??
-    dbCards.getDbCard(cleanCode.value) ??
-    null,
-)
-
-const cardTitle = computed(() => {
-  if (isFlipped.value && dbCard.value?.back_name) return dbCard.value.back_name
-  if (dbCard.value?.name) return dbCard.value.name
-  return lookupCardName(dbCards, rawCode.value, props.title)
-})
-
-const cardSubname = computed(() => dbCard.value?.subname ?? null)
-
-const cardTypeLabel = computed(() => dbCard.value?.type_name ?? null)
-
-const cardTraits = computed(() => {
-  if (isFlipped.value && dbCard.value?.back_traits) return dbCard.value.back_traits
-  return dbCard.value?.traits ?? dbCard.value?.real_traits ?? null
-})
-
-const cardTextHtml = computed<string | null>(() => {
-  const raw =
-    (isFlipped.value ? dbCard.value?.back_text : undefined) ??
-    dbCard.value?.text ??
-    dbCard.value?.real_text ??
-    null
-  if (!raw || !raw.trim()) return null
-  return replaceArkhamDbText(raw).replace(/\n/g, '<br />')
-})
-
-const cardFlavor = computed<string | null>(() => {
-  const raw =
-    (isFlipped.value ? dbCard.value?.back_flavor : undefined) ??
-    dbCard.value?.flavor ??
-    null
-  return raw && raw.trim() ? raw.trim() : null
-})
+// The printed face, shared with the card view (CardSheet.vue).
+const { cleanCode, dbCard, title: cardTitle, subname: cardSubname, typeLabel: cardTypeLabel, traits: cardTraits, textHtml: cardTextHtml, flavor: cardFlavor } =
+  useCardText(rawCode, isFlipped, computed(() => props.title))
 
 // Live stat line if this card corresponds to an Enemy or Location on the board
 const liveStatsLine = computed<string | null>(() => {
