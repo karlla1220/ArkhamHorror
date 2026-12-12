@@ -1,13 +1,14 @@
 /* The deck-upgrade advisor: POST /advise -> rule-checked swaps. The browser
- * reaches it at /advisor/ (nginx, Vite dev proxy); the caller is checked
- * against the backend's own game read (auth.ts). */
+ * reaches it at /advisor/ (nginx, Vite dev proxy). The caller must hold a login
+ * token the backend issued (auth.ts); the deck and XP are the browser's word,
+ * which is fine for advice: the backend's upgrade endpoint is the real gate. */
 
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
 import { join } from 'node:path'
 import { arkhamDbCardSource } from '../../frontend/src/arkham/deckUpgrade/arkhamDbSource'
 import { advise, PRESETS, type AdviseRequest } from './advise'
-import { seatFor } from './auth'
+import { userFromAuthorization } from './auth'
 import { resolveModel } from './models'
 
 const env = process.env
@@ -16,7 +17,8 @@ const model = resolveModel(modelName)
 const cardDir = env.ADVISOR_CARD_DIR ?? join(import.meta.dirname, '..', '..', 'frontend', 'public')
 const maxRequests = Number(env.ADVISOR_MAX_CALLS ?? 5)
 const port = Number(env.PORT ?? 8790)
-const backendUrl = (env.ADVISOR_BACKEND_URL ?? 'http://127.0.0.1:3002').replace(/\/$/, '')
+// The backend's settings.yml falls back to this same constant when JWT_SECRET is unset; match it.
+const jwtSecret = env.JWT_SECRET || 'arkhamhorrorlcgarkhamhorrorlcgarkhamhorrorlcg'
 
 const readJson = (file: string) => JSON.parse(readFileSync(join(cardDir, file), 'utf8'))
 const source = arkhamDbCardSource(readJson('cards_en.json'), readJson('taboos.json'))
@@ -33,9 +35,9 @@ function names(lang: string): Map<string, string> {
   return names
 }
 
-/* Requests per upgrade window (auth.ts: the investigator's XP, so it changes once
- * an upgrade is spent or new XP is earned).
- * shortcut: per-process counts, reset on restart; move to the backend's DB if the advisor runs on several replicas. */
+/* Requests per user, game and investigator.
+ * shortcut: per-process counts that only a restart resets, so a long campaign can run out;
+ * key it by upgrade too (e.g. the campaign step) if that bites. */
 const requests = new Map<string, number>()
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -50,16 +52,18 @@ function readBody(req: IncomingMessage): Promise<string> {
   })
 }
 
-/* The browser built this request; check the shape before trusting it. The deck,
- * XP and investigator are replaced from the backend's game read. */
-function parseRequest(raw: unknown): Omit<AdviseRequest, 'xpAvailable' | 'investigator'> | string {
+/* The browser built this request; check the shape before using it. */
+function parseRequest(raw: unknown): AdviseRequest | string {
   const r = raw as AdviseRequest
   if (!r || typeof r !== 'object') return 'body must be an object'
   if (typeof r.gameId !== 'string' || typeof r.investigatorId !== 'string') return 'gameId and investigatorId are required'
-  if (!r.deck || typeof r.deck !== 'object') return 'deck is required'
+  if (!r.deck || typeof r.deck.slots !== 'object' || r.deck.slots === null) return 'deck.slots is required'
+  if (!Object.values(r.deck.slots).every((n) => Number.isInteger(n) && n >= 0 && n <= 10)) return 'deck.slots must be card counts'
+  if (typeof r.xpAvailable !== 'number' || !Number.isInteger(r.xpAvailable) || r.xpAvailable < 0 || r.xpAvailable > 500) return 'xpAvailable must be a whole number'
+  if (!r.investigator || typeof r.investigator.code !== 'string') return 'investigator.code is required'
   if (!Array.isArray(r.candidates) || !r.candidates.every((c) => typeof c === 'string')) return 'candidates must be card codes'
   if (!PRESETS.includes(r.preset)) return `preset must be one of ${PRESETS.join(', ')}`
-  return { ...r, lang: typeof r.lang === 'string' ? r.lang : 'en' }
+  return { ...r, lang: typeof r.lang === 'string' ? r.lang : 'en', investigator: { code: r.investigator.code, name: String(r.investigator.name ?? r.investigator.code) } }
 }
 
 const send = (res: import('node:http').ServerResponse, status: number, body: unknown) => {
@@ -71,18 +75,22 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { model: modelName })
   if (req.method !== 'POST' || req.url !== '/advise') return send(res, 404, { errorMsg: 'not found' })
   try {
-    const authorization = req.headers.authorization
-    if (!authorization) return send(res, 401, { errorMsg: 'Sign in to get AI recommendations' })
-    const parsed = parseRequest(JSON.parse(await readBody(req)))
+    const user = userFromAuthorization(req.headers.authorization, jwtSecret)
+    if (!user) return send(res, 401, { errorMsg: 'Sign in to get AI recommendations' })
+    let body: unknown
+    try {
+      body = JSON.parse(await readBody(req))
+    } catch {
+      return send(res, 400, { errorMsg: 'body must be JSON' })
+    }
+    const parsed = parseRequest(body)
     if (typeof parsed === 'string') return send(res, 400, { errorMsg: parsed })
-    const seat = await seatFor(backendUrl, authorization, parsed.gameId, parsed.investigatorId)
-    if ('status' in seat) return send(res, seat.status, { errorMsg: seat.errorMsg })
-    const key = `${parsed.gameId}:${parsed.investigatorId}:${seat.window}`
+    const key = `${user}:${parsed.gameId}:${parsed.investigatorId}`
     const used = requests.get(key) ?? 0
     if (used >= maxRequests) return send(res, 429, { errorMsg: `AI recommendations are limited to ${maxRequests} per upgrade` })
     requests.set(key, used + 1)
     const lang = names(parsed.lang)
-    const request = { ...parsed, deck: { ...parsed.deck, investigator_code: seat.investigator.code, slots: seat.slots }, xpAvailable: seat.xp, investigator: seat.investigator }
+    const request = { ...parsed, deck: { ...parsed.deck, investigator_code: parsed.deck.investigator_code ?? parsed.investigator.code } }
     send(res, 200, await advise(request, { model, modelName, source, name: (code) => lang.get(code) }))
   } catch (e) {
     console.error(e)

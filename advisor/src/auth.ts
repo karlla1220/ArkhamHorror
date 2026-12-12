@@ -1,40 +1,33 @@
-/* Who may ask, and what the deck really is, from the backend's own game read.
- * The advisor touches no backend code: it passes the caller's Authorization to
- * GET /api/v1/arkham/games/:id, which answers only to a player of that game. */
+/* Who is asking: the login token the backend issued, checked with the same
+ * secret (JWT_SECRET) and nothing else. The backend (Auth/JWT.hs) signs HS256
+ * with the secret's UTF-8 bytes as the key, claims { iss: "arkham", iat,
+ * jwt: <user id> }, no expiry, and reads it from `Authorization: Token <jwt>`.
+ * The swaps are advice only: the backend's own upgrade endpoint is the gate. */
 
-import { slotsOf } from '../../frontend/src/arkham/deckUpgrade/swapSession'
-import type { Slots } from '../../frontend/src/arkham/deckUpgrade/types'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 
-export type Seat = {
-  slots: Slots
-  xp: number
-  investigator: { code: string; name: string }
-  /** Changes once an upgrade is spent or new XP is earned: the rate-limit window. */
-  window: string
-}
+const json = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'))
 
-export type Refusal = { status: number; errorMsg: string }
-
-type RawQuestion = { tag?: string; question?: RawQuestion } | null | undefined
-const isUpgradeAsk = (q: RawQuestion): boolean =>
-  q?.tag === 'ChooseUpgradeDeck' || (q?.tag === 'QuestionLabel' && isUpgradeAsk(q.question))
-
-export async function seatFor(backendUrl: string, authorization: string, gameId: string, investigatorId: string): Promise<Seat | Refusal> {
-  const res = await fetch(`${backendUrl}/api/v1/arkham/games/${encodeURIComponent(gameId)}?_=${Date.now()}`, { headers: { Authorization: authorization } })
-  if (!res.ok) return { status: res.status, errorMsg: `The game could not be read (${res.status})` }
-  const data = await res.json()
-  const game = data.game ?? {}
-  const inv = game.investigators?.[investigatorId]
-  if (!inv) return { status: 404, errorMsg: 'That investigator is not in this game' }
-  // A solo game is one player at every seat; otherwise the caller's own seat only.
-  if (data.multiplayerMode !== 'Solo' && data.playerId !== inv.playerId) return { status: 403, errorMsg: 'That investigator is not yours' }
-  if (!isUpgradeAsk(game.question?.[inv.playerId])) return { status: 409, errorMsg: 'That investigator is not upgrading their deck now' }
-  const cards: { cardCode: string }[] = game.campaign?.decks?.[investigatorId] ?? []
-  const spent = inv.spentXp ?? 0
-  return {
-    slots: slotsOf(cards.map((c) => c.cardCode)),
-    xp: inv.xp - spent,
-    investigator: { code: String(inv.cardCode ?? investigatorId).replace(/^c/, ''), name: inv.name?.title ?? String(inv.cardCode) },
-    window: `${inv.xp}:${spent}`,
+/** The user id in a valid token, or null. */
+export function userFromAuthorization(authorization: string | undefined, secret: string): string | null {
+  const m = /^token\s+(\S+)$/i.exec(authorization?.trim() ?? '')
+  if (!m) return null
+  const parts = m[1].split('.')
+  if (parts.length !== 3) return null
+  const [header, payload, signature] = parts
+  try {
+    if (json(header).alg !== 'HS256') return null
+    const expected = createHmac('sha256', Buffer.from(secret, 'utf8')).update(`${header}.${payload}`).digest()
+    const given = Buffer.from(signature, 'base64url')
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
+    const claims = json(payload)
+    // The backend issues none, but its verifier would refuse these, so do the same.
+    const now = Date.now() / 1000
+    if (typeof claims.exp === 'number' && now >= claims.exp) return null
+    if (typeof claims.nbf === 'number' && now < claims.nbf) return null
+    const user = claims.jwt
+    return typeof user === 'number' || typeof user === 'string' ? String(user) : null
+  } catch {
+    return null
   }
 }

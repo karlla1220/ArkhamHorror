@@ -1683,8 +1683,10 @@ export type UpgradeAdviceRequest = {
   gameId: string
   investigatorId: string
   lang: string
-  /** Meta, taboo and side slots; the advisor takes the cards and XP from the game itself. */
-  deck: { meta?: string | Record<string, unknown> | null; taboo_id?: number | null; sideSlots?: Record<string, number> }
+  investigator: { code: string; name: string }
+  /** The campaign deck now: the advice is checked against it and this XP. */
+  deck: { investigator_code?: string; slots: Record<string, number>; meta?: string | Record<string, unknown> | null; taboo_id?: number | null; sideSlots?: Record<string, number> }
+  xpAvailable: number
   preset: 'balanced' | 'combat' | 'clues' | 'survive' | 'economy' | 'guide'
   note?: string
   guide?: string

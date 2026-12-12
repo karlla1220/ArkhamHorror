@@ -60,13 +60,13 @@ arkham.build의 카드 필터와 덱 규칙 검사를 buildql만 빼고 옮겼�
 - **advisor 서비스 (`advisor/`, Node + Vercel AI SDK)**: 앞서 생각한 pydantic-ai(Python)·백엔드 대리 호출 대신.
   같은 TypeScript라 프론트의 규칙 코드(`deckUpgrade/`)를 그대로 묶어 서버에서 검사·재시도까지 끝낸다. 백엔드 코드는 바꾸지 않는다.
   - 브라우저 → 같은 도메인 `/advisor/` (prod.nginxconf가 요청마다 Docker DNS로 찾음, Vite dev 프록시) → advisor → 모델.
-  - advisor는 브라우저의 Authorization을 그대로 붙여 기존 `GET /api/v1/arkham/games/:id`를 읽는다. 그 좌석이 이 사람 것인지
-    (`playerId`, 솔로면 모든 좌석), 그 좌석이 지금 ChooseUpgradeDeck을 들고 있는지 확인하고, **덱 카드와 XP는 이 읽기에서 가져온다**
-    (브라우저가 보낸 값을 믿지 않음). 브라우저는 meta·테이보·덱 설명서·추천 방향·한 줄 요청·후보 카드·언어만 보낸다.
-  - 요청 상한: 조사자당 향상 한 번(XP 값이 같은 동안)에 `ADVISOR_MAX_CALLS`번 (advisor 메모리, 기본 5).
+  - advisor는 로그인 토큰(`Authorization: Token <jwt>`)의 서명만 백엔드와 같은 `JWT_SECRET`으로 확인한다 (HS256, 사용자 id는
+    `jwt` 클레임). 백엔드에는 묻지 않는다. 덱·meta·테이보·XP는 브라우저가 보낸 값을 쓴다: 추천은 조언일 뿐이고,
+    화면이 `upgradeStats`로 다시 매기며, 진짜 관문은 백엔드의 덱 향상 엔드포인트다.
+  - 요청 상한: 사용자 + 게임 + 조사자마다 `ADVISOR_MAX_CALLS`번 (advisor 메모리, 기본 5, 재시작해야 초기화).
   - 환경 변수: `ADVISOR_MODEL=제공자:모델` (`anthropic:claude-haiku-5-5`, `google:gemini-4-hydrogen`, `openai:…`, `deepseek:…`,
     `compatible:<모델>` + `ADVISOR_BASE_URL`·`ADVISOR_API_KEY`), 제공자 키 `ANTHROPIC_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` /
-    `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`, `ADVISOR_BACKEND_URL`(compose 기본 `http://web:3000`). 켜는 법은 `ko/macmini/README.md`.
+    `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`, `JWT_SECRET`(web과 같은 값). 켜는 법은 `ko/macmini/README.md`.
   - advisor가 없거나 502/503/404면 화면은 AI 부분만 숨긴다.
 - **응답 형식**: 교체안 목록. 한 교체안 = 넣는 카드 코드, 빼는 카드 코드, 이유 한 문단(빼는 이유와 넣는 이유를 함께),
   사용법(넣는 카드), 그리고 같은 카드를 넣을 때 대신 뺄 수 있는 후보(빼는 카드 코드 + 짧은 메모)들.
