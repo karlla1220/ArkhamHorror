@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { cardImg, imgsrc } from '@/arkham/helpers'
 import {
   cardArtReference,
@@ -113,6 +114,26 @@ export function portraitImage(cardCode: string, suffix: string = ''): string {
   }
 
   return imgsrc(`portraits/${cardArt(cardCode, suffix)}.jpg`)
+}
+
+/* A card drawn small (a HUD tile): its thumbnail from scripts/card-thumbs.mjs, which decodes
+ * several times faster than the avif. Thumbnails are not in git; thumbs/index.json lists the cards
+ * that have one, and until it loads, or where none is served, the full image is used. */
+const thumbIndex = shallowRef<Record<string, Set<string>>>({})
+let thumbIndexAsked = false
+export function thumbOf(url: string): string {
+  if (!thumbIndexAsked) {
+    thumbIndexAsked = true
+    fetch(imgsrc('thumbs/index.json'))
+      .then((r) => r.json())
+      .then((j: Record<string, string[]>) => {
+        thumbIndex.value = Object.fromEntries(Object.entries(j).map(([k, v]) => [k, new Set(v)]))
+      })
+      .catch(() => {}) // no thumbnails served here
+  }
+  const m = url.match(/^(.*\/img\/arkham\/)((?:ko\/)?cards)\/([^/?]+)\.avif$/)
+  if (!m || !thumbIndex.value[m[2]]?.has(m[3])) return url
+  return `${m[1]}thumbs/${m[2]}/${m[3]}.jpg`
 }
 
 /* A portrait drawn small (turn indicator, the map's minis, peer marks): the web-sized copy

@@ -11,7 +11,10 @@
 ~/arkham-deploy/src/config/postgres_password.txt   DB 비밀번호 (gitignore)
 ~/arkham-deploy/img        영어 카드 이미지 + 커스텀 카드 아트/리포트 (web이 씀)
 ~/arkham-ko-cards/out_nwm/ko   한국어 카드 이미지. 읽기 전용으로 dist/img/arkham/ko 에 마운트
+~/arkham-deploy/thumbs     카드 썸네일(scripts/card-thumbs.mjs가 만듦). dist/img/arkham/thumbs 에 마운트
 ```
+
+`frontend/public/img/arkham/web`(커밋된 웹용 축소본)은 IMG_DIR이 빌드의 img/를 가리므로 클론에서 따로 마운트합니다.
 
 `.env` 예:
 
@@ -20,6 +23,7 @@ COMPOSE_PROJECT_NAME=arkham
 COMPOSE_FILE=docker-compose.yml:ko/macmini/compose.yml
 IMG_DIR=/Users/karlla/arkham-deploy/img
 KO_IMG_DIR=/Users/karlla/arkham-ko-cards/out_nwm/ko
+THUMBS_DIR=/Users/karlla/arkham-deploy/thumbs
 JWT_SECRET=<openssl rand -hex 32>
 FORGEJO_TOKEN=<pull용 토큰>
 ```
@@ -45,6 +49,14 @@ docker compose build web && docker compose up -d
 ```
 
 `up`은 migrate를 먼저 끝내고 web을 바꿉니다. web은 컨테이너를 바꾸는 동안만 멈춥니다.
+
+카드 이미지(영어나 한국어)가 늘거나 바뀌었으면 썸네일을 다시 만듭니다. 바뀐 카드만 새로 만들고, 웹 재시작은 필요 없습니다:
+
+```sh
+cd ~/ArkhamHorror/frontend   # harness의 playwright를 씁니다
+CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nwm/ko/cards \
+  THUMBS_DIR=~/arkham-deploy/thumbs node scripts/card-thumbs.mjs
+```
 
 한국어 카드 이미지를 새로 구웠다면 `frontend/src/digests/ko.json`을 다시 만들어 커밋하고 private에 올린 뒤 위 순서를 밟습니다. 프론트는 이 목록에 있는 카드만 `/img/arkham/ko/`에서 찾으므로, 이미지만 늘려서는 화면이 바뀌지 않습니다.
 
