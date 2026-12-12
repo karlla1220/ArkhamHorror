@@ -14,6 +14,8 @@ import { useSettings, type DrawSpotlightMode, type CardOverlaySize } from '@/sto
 import { keybindingProfile, setKeybindingProfile, type KeybindingProfile } from '@/arkham/keybindings'
 import CardOptionsSettings from '@/arkham/components/CardOptionsSettings.vue'
 import ScopedSetting from '@/arkham/components/ScopedSetting.vue'
+import { MUSIC_KEY } from '@/arkham/music'
+import { NARRATION_KEY } from '@/arkham/narration'
 
 const props = defineProps<{
   game: Game
@@ -87,7 +89,23 @@ const onOffOptions = computed(() => [
   { value: 'off', label: t('Off') },
 ])
 
-const soundsDisabled = ref(localStorage.getItem('arkhamSoundsDisabled') === 'true')
+/* The sound switches, kept in this browser and announced on `arkham-setting-change`
+ * for their readers (sfx.ts, music.ts, narration.ts, Game.vue). The first two store
+ * 'true' for off, narration 'true' for on (it starts off). */
+const audioSwitches = [
+  { key: 'arkhamSoundsDisabled', name: 'sounds', storedOff: true },
+  { key: MUSIC_KEY, name: 'music', storedOff: true },
+  { key: NARRATION_KEY, name: 'narration', storedOff: false },
+]
+const audioOn = ref<Record<string, boolean>>(
+  Object.fromEntries(audioSwitches.map((s) => [s.key, (localStorage.getItem(s.key) === 'true') !== s.storedOff])),
+)
+function setAudio(s: (typeof audioSwitches)[number], on: boolean) {
+  audioOn.value = { ...audioOn.value, [s.key]: on }
+  const value = String(on !== s.storedOff)
+  localStorage.setItem(s.key, value)
+  window.dispatchEvent(new CustomEvent('arkham-setting-change', { detail: { key: s.key, value } }))
+}
 
 const inlineModals = computed({
   get: () => settings.inlineModals,
@@ -99,12 +117,6 @@ const keybindings = computed<KeybindingProfile>({
   set: (value) => setKeybindingProfile(value),
 })
 
-watch(soundsDisabled, (value) => {
-  localStorage.setItem('arkhamSoundsDisabled', value ? 'true' : 'false')
-  window.dispatchEvent(new CustomEvent('arkham-setting-change', {
-    detail: { key: 'arkhamSoundsDisabled', value: value ? 'true' : 'false' }
-  }))
-})
 
 const canShowOtherHands = computed(() => !props.solo && props.game.playerCount > 1)
 
@@ -466,17 +478,17 @@ onBeforeUnmount(() => {
         v-show="activeTab === 'soundMotion'"
       >
         <div class="toggle-list">
-          <div class="toggle-row">
+          <div v-for="s in audioSwitches" :key="s.key" class="toggle-row">
             <div class="toggle-text">
-              <div class="toggle-name">{{$t('gameBar.settings.soundsTitle')}}</div>
-              <div class="toggle-desc">{{$t('gameBar.settings.sounds')}}</div>
+              <div class="toggle-name">{{$t(`gameBar.settings.${s.name}Title`)}}</div>
+              <div class="toggle-desc">{{$t(`gameBar.settings.${s.name}`)}}</div>
               <div class="toggle-scope">{{$t('gameBar.settings.scope.browser')}}</div>
             </div>
             <div class="segmented toggle-control">
-              <input type="radio" id="opt-sounds-on" name="opt-sounds" :checked="!soundsDisabled" @change="soundsDisabled = false" />
-              <label for="opt-sounds-on">{{ $t('On') }}</label>
-              <input type="radio" id="opt-sounds-off" name="opt-sounds" :checked="soundsDisabled" @change="soundsDisabled = true" />
-              <label for="opt-sounds-off">{{ $t('Off') }}</label>
+              <input type="radio" :id="`opt-${s.name}-on`" :name="`opt-${s.name}`" :checked="audioOn[s.key]" @change="setAudio(s, true)" />
+              <label :for="`opt-${s.name}-on`">{{ $t('On') }}</label>
+              <input type="radio" :id="`opt-${s.name}-off`" :name="`opt-${s.name}`" :checked="!audioOn[s.key]" @change="setAudio(s, false)" />
+              <label :for="`opt-${s.name}-off`">{{ $t('Off') }}</label>
             </div>
           </div>
 

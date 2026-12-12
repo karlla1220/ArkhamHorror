@@ -339,7 +339,10 @@ setup-sql-check:
 install-hooks:
 	cp scripts/hooks-pre-commit.sh .git/hooks/pre-commit
 	chmod +x .git/hooks/pre-commit
+	cp scripts/hooks-post-checkout.sh .git/hooks/post-checkout
+	chmod +x .git/hooks/post-checkout
 	@echo "Pre-commit hook installed (image manifest + setup.sql checks)."
+	@echo "Post-checkout hook installed (new worktrees get frontend assets symlinked)."
 .PHONY: install-hooks
 
 ## Start the local dev stack: arkham-api + vite, images served from frontend/public

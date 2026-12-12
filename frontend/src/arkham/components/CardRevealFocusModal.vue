@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { encounterBack, playerBack } from '@/arkham/cardArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import { portraitImage } from '@/arkham/cardImages'
+import { portraitThumb } from '@/arkham/cardImages'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +14,7 @@ import type { Game } from '@/arkham/types/Game'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
+import { playSfx } from '@/arkham/sfx'
 
 const props = defineProps<{
   game: Game
@@ -33,6 +34,8 @@ const { t } = useI18n()
 const dbCards = useDbCardStore()
 
 const currentCardId = computed(() => cardId(props.card))
+// Each card revealed turns over with a sound (sfx.ts).
+watch(currentCardId, () => playSfx('cardFlip'), { immediate: true })
 
 // Who drew it: the treachery's own drawnBy in the state.
 const drawer = computed(() => {
@@ -185,7 +188,7 @@ const isTreacheryCard = computed(
     </template>
 
     <template v-if="drawer" #lead>
-      <img :src="portraitImage(drawer.cardCode)" alt="" class="crf-portrait" />
+      <img :src="portraitThumb(drawer.cardCode, '', 70)" alt="" class="crf-portrait" />
     </template>
     <template v-if="cardSubname" #heading>
       <div class="crf-subname">{{ cardSubname }}</div>

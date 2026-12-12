@@ -7,8 +7,9 @@ import { execSync } from 'node:child_process'
 
 const img = new URL('../public/img/arkham/', import.meta.url)
 
-test('every portrait has a web-sized copy', () => {
-  const missing = readdirSync(new URL('portraits/', img)).filter((f) => f.endsWith('.jpg') && !existsSync(new URL(`web/portraits/${f}`, img)))
+test('every portrait has a web-sized copy at each height portraitThumb picks', () => {
+  const missing = readdirSync(new URL('portraits/', img)).filter((f) => f.endsWith('.jpg'))
+    .flatMap((f) => [60, 120, 240].map((h) => `${h}/${f}`)).filter((f) => !existsSync(new URL(`web/portraits/${f}`, img)))
   assert.deepEqual(missing, [], 'run node scripts/web-assets.mjs')
 })
 

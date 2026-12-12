@@ -8,7 +8,7 @@
  * lines were hardcoded English.
  */
 import { computed } from 'vue'
-import { artCrop, cardArt, cardImage, portraitImage, thumbOf } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
 import { useDbCardStore } from '@/stores/dbCards'
 import { logRefName as sharedRefName } from '@/arkham/logRefName'
@@ -57,7 +57,7 @@ function refImageId(ref: LogRef): string | undefined {
 /* A card ref reads as a chip: a tiny art token (a round portrait for an investigator) before its name. */
 function refThumb(ref: LogRef): { src: string; round: boolean; crop: string } | null {
   if (!ref.cardCode) return null
-  if (ref.kind === 'RefInvestigator') return { src: portraitImage(ref.cardCode), round: true, crop: '' }
+  if (ref.kind === 'RefInvestigator') return { src: portraitThumb(ref.cardCode, '', 30), round: true, crop: '' }
   return { src: cardImage(ref.cardCode, ref.faceDown ? 'b' : ''), round: false, crop: artCrop(ref.kind.slice(3).toLowerCase()) }
 }
 
@@ -120,7 +120,7 @@ const plural = computed(() => {
       :class="{ 'card-chip-thumb--round': refThumb(part.contents)?.round }"
       aria-hidden="true"
       ><img
-        :src="thumbOf(refThumb(part.contents)?.src ?? '') || undefined"
+        :src="thumbOf(refThumb(part.contents)?.src ?? '', 48) || undefined"
         alt=""
         :class="{ 'card-token-art': !refThumb(part.contents)?.round }"
         :style="{ '--art-crop': refThumb(part.contents)?.crop }"

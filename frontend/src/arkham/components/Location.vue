@@ -524,9 +524,9 @@ const removeAttrs = (token: string, count: number) =>
 /* What the pool shows while one of its tokens is in flight off this location. */
 const inFlight = (token: string, count: number) =>
   draggedOff(locationTarget(props.location.id), token, count)
-const sceneTile = computed(
-  () => !props.location.enemyLocation && !locationStory.value && !flipping.value,
-)
+// The tile flips like the card did (the frame carries card--flipping): swapping in the whole card
+// for the 450 ms of a flip drew a reveal as a plain card, a different shape, for a moment.
+const sceneTile = computed(() => !props.location.enemyLocation && !locationStory.value)
 // Only a revealed tile carries the clue disc; clues on an unrevealed one stay in the pool.
 const sceneClueDisc = computed(() => sceneTile.value && props.location.revealed)
 const displayedClues = computed(() => {
@@ -757,7 +757,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 :data-id="id"
                 :data-image-id="sceneArt"
                 :image="displayedImage"
-                :unrevealed="!location.revealed"
+                :unrevealed="!location.revealed || displayedImage !== image"
                 :shroud="location.modifiedShroud"
                 :clues="displayedClues"
                 :seed="sceneSeed"
@@ -1058,6 +1058,7 @@ img.card.source-highlight {
      the card: the column takes its content's width, never less than the card's. */
   width: max-content;
   min-width: calc(var(--card-width) + 4px);
+  z-index: 1;
 }
 
 .location-pool {
@@ -1485,8 +1486,32 @@ img.card.source-highlight {
   z-index: var(--z-index-10);
 }
 
+/* Centred under the card. An attached treachery's strip is as wide as the card and tucks under the
+   discs hanging off a scene tile's bottom corners (nothing is printed under them); the location
+   column is lifted over this one so the discs stay on top. */
 .attachments {
   grid-area: attachments;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* takes the card's width, never gives it one (a strip at 100% would size the column by its image) */
+  contain: inline-size;
+
+  & :deep(.treachery.attached) {
+    align-self: stretch;
+    width: auto;
+  }
+  & :deep(.treachery.attached > .treachery-face) {
+    width: 100%;
+  }
+  & :deep(.treachery-face > .card.attached) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    /* the strip's shape as it was at the card's width (--card-width x 0.6) */
+    aspect-ratio: 5 / 3;
+  }
 
   &:deep(.exhausted) {
     padding: 0;
@@ -1564,10 +1589,15 @@ img.card.source-highlight {
   grid-template-areas:
     'investigators location    assetsAndEnemies'
     'investigators attachments assetsAndEnemies';
+  /* The location row is the card's own height: the room the side columns need below it goes to the
+     attachments row, so an attachment hangs right under the card, not halfway down the cell. */
+  grid-template-rows: max-content 1fr;
   /* the enemy column widens for enemies' scene cards (--scene-enemy-width), and the investigator column
      for the enemies engaged with them (CharacterThreatCluster, beside the portrait): both take room
      in the cell, so they never spill over the gap onto the next location or off the map's edge */
-  grid-template-columns: minmax(60px, max-content) 1fr minmax(60px, max-content);
+  /* Equal side columns (1fr each, as wide as the wider side's content), so the card sits in the middle
+     of its cell and the locations of one map column line up whatever stands beside each. */
+  grid-template-columns: minmax(60px, 1fr) max-content minmax(60px, 1fr);
   grid-column-gap: 10px;
 
   &.location-container--has-vehicle-column {

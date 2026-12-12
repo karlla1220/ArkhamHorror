@@ -2,7 +2,7 @@
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardArt, cardImage, portraitImage, thumbOf } from '@/arkham/cardImages'
+import { cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { imgsrc } from '@/arkham/helpers'
@@ -77,7 +77,7 @@ const recipients = computed<SoakRecipient[]>(() => {
         kind: 'investigator',
         entityId: target.id,
         name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : target.id,
-        image: inv ? portraitImage(inv.cardCode) : null,
+        image: inv ? portraitThumb(inv.cardCode, '', 130) : null,
         overlayId: inv ? cardArt(inv.cardCode) : undefined,
         currentDamage: (inv?.tokens?.Damage ?? 0) + (inv?.assignedHealthDamage ?? 0),
         maxHealth: inv?.health ?? null,
@@ -200,7 +200,7 @@ function pick(index: number) {
         </div>
         <img
           v-if="rec.image"
-          :src="thumbOf(rec.image)"
+          :src="thumbOf(rec.image, 120)"
           :data-image-id="rec.overlayId"
           data-card-overlay-above="true"
           alt=""

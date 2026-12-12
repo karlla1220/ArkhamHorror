@@ -1,4 +1,4 @@
-import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, replaceArkhamDbText, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
@@ -141,15 +141,17 @@ export function resolveEntityArtId(
 export function resolveEntityThumbnailUrl(
   game: Game,
   ref: EntityRef | null | undefined,
+  px?: number, // drawn long side in CSS px: a sized copy (thumbOf / portraitThumb) instead of the full image
 ): string | null {
   if (!ref) return null
   if (ref.kind === 'investigator') {
-    if (game.investigators?.[ref.id]) return investigatorPortrait(game, ref.id)
+    if (game.investigators?.[ref.id]) return investigatorPortrait(game, ref.id, '', px)
     const code = game.otherInvestigators?.[ref.id]?.cardCode ?? ref.cardCode
-    if (code) return portraitImage(code)
+    if (code) return px ? portraitThumb(code, '', px) : portraitImage(code)
   }
   const artId = resolveEntityArtId(game, ref)
-  return artId ? cardImage(artId) : null
+  if (!artId) return null
+  return px ? thumbOf(cardImage(artId), px) : cardImage(artId)
 }
 
 export function resolveEntityOverlayImageId(

@@ -143,6 +143,8 @@ import CardRevealFocusModal from '@/arkham/components/CardRevealFocusModal.vue'
 import Draggable from '@/components/Draggable.vue'
 import Menu from '@/components/Menu.vue'
 import Prompt from '@/components/Prompt.vue'
+import { playSfx } from '@/arkham/sfx'
+import { musicMood, setMusicBoard, setMusicMood } from '@/arkham/music'
 
 interface GameCard {
   title: string
@@ -1841,8 +1843,34 @@ function sendAnswer(payload: string) {
     return
   }
   processing.value = true
+  playSfx('select')
   send(payload)
 }
+
+// The background music follows how far the scenario has gone (music.ts); leaving the game stops it.
+watch(() => (game.value ? musicMood(game.value) : null), (mood) => setMusicMood(mood), { immediate: true })
+onUnmounted(() => setMusicMood(null))
+/* A scenario with its own soundtrack picks the chapter from the board (scenarioMusic.ts):
+ * the active investigator's location and the enemies in play, by their English names. */
+watch(
+  () => {
+    const g = game.value
+    if (!g) return null
+    const card = (code: string) => dbCards.getDbCard(code.replace(/^c/, ''))
+    const name = (code: string) => card(code)?.real_name ?? null
+    const at = g.investigators[g.activeInvestigatorId]?.location
+    const place = at ? card(g.locations[at]?.cardCode ?? '') : null
+    return {
+      scenario: g.scenario?.id ?? null,
+      location: place ? [`${place.real_name} ${place.subname ?? ''}`.trim(), place.real_name] : [],
+      enemies: Object.values(g.enemies)
+        .filter((e) => e.placement.tag !== 'OutOfPlay')
+        .flatMap((e) => name(e.cardCode) ?? []),
+    }
+  },
+  (board) => board && setMusicBoard(board),
+  { immediate: true },
+)
 
 const handleResult = (result: ServerResult) => {
   /* Ahead of the reset below: every other tag is the table moving, and clearing
