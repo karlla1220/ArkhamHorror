@@ -61,7 +61,7 @@ function measure() {
     return [{
       playerId,
       color: `var(--${inv.class.toLowerCase()})`,
-      portrait: portraitThumb(inv.cardCode),
+      portrait: portraitThumb(inv.cardCode, '', 37),
       image: target.image,
       art: target.art ?? target.code,
       name: target.code ? lookupCardName(dbCards, target.code) : '',

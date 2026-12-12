@@ -1,4 +1,4 @@
-// thumbOf: a card image becomes its thumbnail only when thumbs/index.json lists it.
+// thumbOf: a card image becomes its thumbnail, at the size it is drawn, only when thumbs/index.json lists it.
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import test from 'node:test'
@@ -9,13 +9,17 @@ test('thumbOf swaps only listed cards, and only card images', async (t) => {
   const server = await createServer({ root: resolve('.'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
   t.after(() => server.close())
   globalThis.localStorage ??= { getItem: () => null, setItem: () => {} }
-  globalThis.fetch = async () => ({ json: async () => ({ cards: ['01001'], 'ko/cards': ['01020'] }) })
+  globalThis.fetch = async () => ({ json: async () => ({ sides: [600, 75, 300, 150], cards: ['01001'], 'ko/cards': ['01020'] }) })
   setActivePinia(createPinia())
   const { thumbOf, thumbIndexLoaded } = await server.ssrLoadModule('/src/arkham/thumbs.ts')
   await thumbIndexLoaded
-  assert.equal(thumbOf('/img/arkham/cards/01001.avif'), '/img/arkham/thumbs/cards/01001.jpg')
-  assert.equal(thumbOf('/img/arkham/ko/cards/01020.avif'), '/img/arkham/thumbs/ko/cards/01020.jpg')
-  assert.equal(thumbOf('https://cdn/img/arkham/ko/cards/01020.avif'), 'https://cdn/img/arkham/ko/cards/01020.avif', 'another host has no thumbs')
-  assert.equal(thumbOf('/img/arkham/cards/09999.avif'), '/img/arkham/cards/09999.avif', 'not listed')
-  assert.equal(thumbOf('/img/arkham/portraits/01001.jpg'), '/img/arkham/portraits/01001.jpg', 'not a card image')
+  assert.equal(thumbOf('/img/arkham/cards/01001.avif', 200), '/img/arkham/thumbs/300/cards/01001.jpg', 'the smallest size that covers it')
+  assert.equal(thumbOf('/img/arkham/ko/cards/01020.avif', 40), '/img/arkham/thumbs/75/ko/cards/01020.jpg')
+  assert.equal(thumbOf('/img/arkham/cards/01001.avif', 900), '/img/arkham/thumbs/600/cards/01001.jpg', 'past the largest: the largest')
+  globalThis.devicePixelRatio = 2
+  assert.equal(thumbOf('/img/arkham/cards/01001.avif', 200), '/img/arkham/thumbs/600/cards/01001.jpg', 'a 2x screen')
+  delete globalThis.devicePixelRatio
+  assert.equal(thumbOf('https://cdn/img/arkham/ko/cards/01020.avif', 40), 'https://cdn/img/arkham/ko/cards/01020.avif', 'another host has no thumbs')
+  assert.equal(thumbOf('/img/arkham/cards/09999.avif', 40), '/img/arkham/cards/09999.avif', 'not listed')
+  assert.equal(thumbOf('/img/arkham/portraits/01001.jpg', 40), '/img/arkham/portraits/01001.jpg', 'not a card image')
 })

@@ -50,10 +50,10 @@ docker compose build web && docker compose up -d
 
 `up`은 migrate를 먼저 끝내고 web을 바꿉니다. web은 컨테이너를 바꾸는 동안만 멈춥니다.
 
-카드 이미지(영어나 한국어)가 늘거나 바뀌었으면 썸네일을 다시 만듭니다. 바뀐 카드만 새로 만들고, 웹 재시작은 필요 없습니다:
+카드 이미지(영어나 한국어)가 늘거나 바뀌었으면 썸네일을 다시 만듭니다. 카드마다 네 크기(긴 변 75·150·300·600)를 `thumbs/<크기>/`에 만들고, 바뀐 카드만 새로 만듭니다. 웹 재시작은 필요 없습니다:
 
 ```sh
-cd ~/ArkhamHorror/frontend   # harness의 playwright를 씁니다
+cd ~/ArkhamHorror/frontend   # sharp를 씁니다(npm install 후)
 CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nwm/ko/cards \
   THUMBS_DIR=~/arkham-deploy/thumbs node scripts/card-thumbs.mjs
 ```

@@ -31,7 +31,7 @@ test('a portrait choice mirrors as the investigator it shows', async t => {
     },
   }
   setActivePinia(createPinia())
-  const rows = seatMirrorRows(game, 'p-daisy', (k) => k, null)
+  const rows = seatMirrorRows(game, 'p-daisy', (k) => k, null, 140)
   assert.deepEqual(rows.map((r) => r.title), ['Daisy Walker', 'Wendy Adams'])
-  assert.deepEqual(rows.map((r) => r.image), [investigatorPortrait(game, 'c01002'), investigatorPortrait(game, 'c01005')])
+  assert.deepEqual(rows.map((r) => r.image), [investigatorPortrait(game, 'c01002', '', 140), investigatorPortrait(game, 'c01005', '', 140)])
 })
