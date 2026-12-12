@@ -3505,8 +3505,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             </div>
           </section>
         </div>
-        <!-- The soundtrack's player: the map's own bottom-right corner, past its cards, whatever
-             the layout (see .location-cards-stage:has(.map-music--shown)). It moves with the map
+        <!-- The soundtrack's player: past the map's right edge at its middle, whatever the
+             layout (see .location-cards-stage:has(.map-music--shown)). It moves with the map
              but keeps its size at any zoom. The stage's last child and always rendered, so no
              diff moves it (moving its iframe would reload the video). A phone's map has no room:
              the local tracks play there (music.ts). -->
@@ -3898,12 +3898,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: hidden;
 }
 
-/* Room for the music player (MapMusicPlayer) past the map's bottom-right corner: a column
-   and a row of the stage's own padding, so it sits outside every card, diagonally past the
-   last, in any layout and at any zoom. The drag slack (--map-slack-*) lies beyond it. */
+/* Room for the music player (MapMusicPlayer) past the map's right edge, at its middle: a
+   column of the stage's own padding, so it sits outside every card in any layout and at any
+   zoom, and clear of the scenario tray floating in the view's bottom-right corner. The drag
+   slack (--map-slack-*) lies beyond it. */
 .location-cards-stage:has(> .map-music--shown) {
   padding-inline-end: calc(var(--card-width) / 2 + 356px + 24px);
-  padding-block-end: calc(var(--modifier-pip-overhang) + 200px + 24px);
+  min-height: calc(200px + 2 * var(--modifier-pip-overhang));
 }
 
 .location-cards {

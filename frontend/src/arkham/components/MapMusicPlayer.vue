@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 /* The scenario soundtrack's player, on the map like a card of its own: Scenario.vue puts it
- * in the stage past the map's bottom-right corner, where it moves with the map and keeps its
+ * in the stage past the map's right edge at its middle, where it moves with the map and keeps its
  * size at any zoom. The YouTube player is the card (16:9, 200px high, as YouTube's embed
  * rules ask it to be seen), with the chapter's name laid over its top and the viewer's
  * play/pause, volume and the artist's credit over its bottom.
@@ -63,11 +63,12 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
 </template>
 
 <style scoped>
-/* 356x200: the player itself is the card, in the map stage's bottom-right padding. */
+/* 356x200: the player itself is the card, in the map stage's right padding, at its middle. */
 .map-music {
   position: absolute;
   right: calc(var(--card-width) / 2);
-  bottom: var(--modifier-pip-overhang);
+  top: 50%;
+  translate: 0 -50%;
   width: 356px;
   height: 200px;
   border-radius: 6px;
