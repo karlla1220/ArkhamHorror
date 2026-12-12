@@ -7,7 +7,7 @@
 // choice screen: the test screen steps aside once its results apply).
 // (Perception and Unexpected Courage are "max 1 committed per skill test", so
 // each seat commits a different card.)
-import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere } from '../steps.mjs'
+import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere, investigate } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -48,8 +48,7 @@ export const steps = [
   {
     name: 'Roland: Investigate → basic investigation of the Study; the intellect test in every window, each seat offered its card',
     run: async (c) => {
-      await c.page('roland').click('[data-dock-category="investigate"]')
-      await c.answer('roland', (p) => p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 조사' }))
+      await investigate(c, 'roland')
       await everyWindow(c, 'the intellect test', (s) => surface(s, 'skillTest'))
       await agreeEverywhere(c)
       await c.until("each seat's card on its commit list", async () => {

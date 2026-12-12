@@ -13,7 +13,7 @@ import { useDebug } from '@/arkham/debug'
 import { PaperClipIcon } from '@heroicons/vue/20/solid'
 import type { Game } from '@/arkham/types/Game'
 import { imgsrc } from '@/arkham/helpers'
-import { cardArt, cardImage, customInvestigatorUsesCardPortrait, portraitImage, sourceCardCode } from '@/arkham/cardImages'
+import { cardArt, cardImage, customInvestigatorUsesCardPortrait, portraitImage, portraitThumb, sourceCardCode } from '@/arkham/cardImages'
 import * as Arkham from '@/arkham/types/Investigator'
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message'
 import { MessageType } from '@/arkham/types/Message'
@@ -202,10 +202,10 @@ const image = computed(() => {
 const investigatorPortraitImage = computed(() => {
   const suffix = props.investigator.endedTurn ? 'b' : ''
   if (props.investigator.form.tag === "YithianForm" || props.investigator.form.tag === "HomunculusForm" || props.investigator.form.tag === "ShatteredForm") {
-    return portraitImage(id.value, suffix)
+    return portraitThumb(id.value, suffix)
   }
 
-  return portraitImage(props.investigator.cardCode, suffix)
+  return portraitThumb(props.investigator.cardCode, suffix)
 })
 
 const investigatorPortraitUsesCardArt = computed(() => {

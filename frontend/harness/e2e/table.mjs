@@ -110,6 +110,8 @@ export async function openTable({ base, gameId, seats, headed = false, onError }
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, locale: 'ko-KR' })
     await ctx.addCookies([{ name: 'arkham-token', value: s.token, url: base }])
     await ctx.addInitScript(() => localStorage.setItem('language', 'ko'))
+    // VUE_PERF=1: src/devRenderProfile.ts tallies renders per step (run.mjs writes perf-<n>.json).
+    if (process.env.VUE_PERF) await ctx.addInitScript(() => localStorage.setItem('vuePerf', '1'))
     const page = await ctx.newPage()
     // CPU_THROTTLE=<n>: each window's main thread n times slower, as on a busy machine.
     if (process.env.CPU_THROTTLE) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) })

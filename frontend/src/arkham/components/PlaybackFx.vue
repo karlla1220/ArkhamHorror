@@ -150,7 +150,9 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
 <style>
 /* The card being shot jolts: the box holding the FX layer, whichever component draws it.
  * `translate`, not `transform`, so an exhausted card keeps its rotation. */
-:has(> .playback-fx--gunshot) {
+/* The hosts named, not a bare `:has()`: a subject-less :has makes every element a :has subject,
+ * so any DOM change anywhere re-checks it up to <html> (seen as style recalcs in a trace). */
+:is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--gunshot) {
   animation: playback-fx-jolt 450ms 250ms linear;
 }
 
@@ -163,6 +165,6 @@ const holes = computed(() => HOLE_AT.slice(0, Math.min(props.amount, MAX_HOLES))
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :has(> .playback-fx--gunshot) { animation: none; }
+  :is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--gunshot) { animation: none; }
 }
 </style>

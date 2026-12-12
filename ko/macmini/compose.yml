@@ -1,0 +1,19 @@
+# Mac mini serving: layered on the repo-root docker-compose.yml, which already
+# builds the image (frontend + backend + nginx from the root Dockerfile) and runs
+# db / migrate / web. Only what differs from it is here. See README.md.
+services:
+  web:
+    # Our own build; never tag it as the upstream image.
+    image: arkham-ko:local
+    restart: unless-stopped
+    environment:
+      # settings.yml falls back to a public constant without it.
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET in .env}
+      - ASSET_HOST=
+    volumes:
+      # English images, plus custom card art and reports written by the app.
+      - ${IMG_DIR:?set IMG_DIR in .env}:/opt/arkham/src/frontend/dist/img
+      # Korean card images from arkham-ko-cards (local only, never committed).
+      # The frontend asks for /img/arkham/ko/<path> only for paths in
+      # frontend/src/digests/ko.json, which is built into the image.
+      - ${KO_IMG_DIR:?set KO_IMG_DIR in .env}:/opt/arkham/src/frontend/dist/img/arkham/ko:ro

@@ -993,7 +993,13 @@ function updateGameLog(nextLog: readonly LogRow[], scenarioSteps: number | null)
      that impossible however the windows moved. Legacy rows carry seq 0 and sort
      before everything, so they are excluded rather than silently pinned to the
      front. */
-  const tail = logRowsToEntries(nextLog, legacyLocations())
+  /* Keep the entry object of a row already shown: the payload parses every row anew, and a
+     fresh object re-renders that row's GameLogEntry and all its LogParts on every update. */
+  const shown = new Map(current.filter((e) => e.seq > 0).map((e) => [`${e.seq}:${e.step}`, e]))
+  const tail = logRowsToEntries(nextLog, legacyLocations()).map((e) => {
+    const was = e.seq > 0 ? shown.get(`${e.seq}:${e.step}`) : undefined
+    return was && JSON.stringify(was) === JSON.stringify(e) ? was : e
+  })
   const oldestTailSeq = tail.find((e) => e.seq > 0)?.seq ?? Infinity
   const older = loadedOlder.value.filter((e) => e.seq > 0 && e.seq < oldestTailSeq)
   if (older.length !== loadedOlder.value.length) loadedOlder.value = Object.freeze(older)
