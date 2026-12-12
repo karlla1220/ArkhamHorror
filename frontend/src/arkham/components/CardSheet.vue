@@ -138,7 +138,8 @@ function choose(index: number) {
 .card-sheet {
   position: fixed;
   inset: 0;
-  z-index: 1300;
+  /* Over everything on the board, playback's raised marks included: it is what the player opened. */
+  z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;
