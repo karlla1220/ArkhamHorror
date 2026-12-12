@@ -3,7 +3,7 @@
  * traits ribbon, with the translated rules text on hover. Shared by every
  * "choose a card" surface so they all look and read the same. */
 import { computed } from 'vue'
-import { cardArt, cardImage } from '@/arkham/cardImages'
+import { cardArt, cardImage, thumbOf } from '@/arkham/cardImages'
 import { replaceArkhamDbText } from '@/arkham/helpers'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -31,7 +31,7 @@ const textHtml = computed(() => (rec.value?.text ? replaceArkhamDbText(rec.value
     data-card-overlay-above="true"
     data-delay="600"
   >
-    <img :src="image ?? cardImage(code)" alt="" class="hybrid-card__img" loading="lazy" draggable="false" />
+    <img :src="thumbOf(image ?? cardImage(code))" alt="" class="hybrid-card__img" loading="lazy" draggable="false" />
     <span class="hybrid-card__ribbon">
       <b>{{ title }}<template v-if="xp"> ({{ xp }})</template></b>
       <span v-if="rec?.traits || rec?.type_name">{{ rec?.traits || rec?.type_name }}</span>

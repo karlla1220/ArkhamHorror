@@ -201,7 +201,7 @@ function activate() {
         @mouseleave="highlight.clearHover()"
         @click.stop="emit('activate', att.entityId)"
       >
-        <span class="card-chip-thumb"><img :src="att.thumbUrl" alt="" class="card-token-art" draggable="false" /></span>
+        <span class="card-chip-thumb"><img :src="thumbOf(att.thumbUrl)" alt="" class="card-token-art" draggable="false" /></span>
         <span>{{ att.name }}</span>
       </button>
       <span v-for="(k, i) in tile.attachments.keys" :key="`key-${i}`" class="hud-attach-chip hud-attach-chip--key">
