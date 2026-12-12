@@ -49,7 +49,7 @@ const investigatorName = computed(() => {
 })
 
 const portrait = computed(() =>
-  investigator.value ? investigatorPortrait(props.game, investigator.value.id) : null,
+  investigator.value ? investigatorPortrait(props.game, investigator.value.id, '', 47) : null,
 )
 
 const cardAbilities = computed(() => choicesForCategory('cardAbility'))
@@ -170,8 +170,8 @@ function onClickSingleChoice(item: InterpretedChoice) {
 
 function choiceThumb(item: InterpretedChoice): string | null {
   return (
-    resolveEntityThumbnailUrl(props.game, item.sourceRef) ??
-    resolveEntityThumbnailUrl(props.game, item.targetRef)
+    resolveEntityThumbnailUrl(props.game, item.sourceRef, 40) ??
+    resolveEntityThumbnailUrl(props.game, item.targetRef, 40)
   )
 }
 

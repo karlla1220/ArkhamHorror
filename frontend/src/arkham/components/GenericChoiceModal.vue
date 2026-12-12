@@ -186,7 +186,7 @@ function skillLabelClass(body: string): string[] {
 }
 
 function portraitSrc(investigatorId: string): string {
-  return investigatorPortrait(props.game, investigatorId)
+  return investigatorPortrait(props.game, investigatorId, '', 70)
 }
 
 function cardChoiceName(cardCode: string): string {
@@ -195,8 +195,8 @@ function cardChoiceName(cardCode: string): string {
 
 function entityThumb(item: InterpretedChoice): string | null {
   return (
-    resolveEntityThumbnailUrl(props.game, item.targetRef) ??
-    resolveEntityThumbnailUrl(props.game, item.sourceRef)
+    resolveEntityThumbnailUrl(props.game, item.targetRef, 54) ??
+    resolveEntityThumbnailUrl(props.game, item.sourceRef, 54)
   )
 }
 

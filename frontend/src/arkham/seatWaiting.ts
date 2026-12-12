@@ -35,13 +35,14 @@ export interface MirrorRow {
 
 /** The seat's options, or [] when any of them points at something hidden. A skip or a
  *  done says nothing about what is being decided, so it is left out. */
-export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: CardLookup | null): MirrorRow[] {
+/*  `px`: the long side its row images are drawn at (resolveEntityThumbnailUrl). */
+export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: CardLookup | null, px: number): MirrorRow[] {
   const choices = interpretSeatOf(game, playerId).allChoices
   if (pointsAtHidden(choices)) return []
   return choices.filter((c) => !c.isSkipOrDone).map((c) => ({
     key: c.index,
     title: formatChoiceTitle(c, game, dbCards, t),
-    image: resolveEntityThumbnailUrl(game, c.sourceRef ?? c.targetRef),
+    image: resolveEntityThumbnailUrl(game, c.sourceRef ?? c.targetRef, px),
     art: resolveEntityOverlayImageId(game, c.sourceRef ?? c.targetRef),
     ids: [...c.highlightIds, c.sourceRef?.id, c.targetRef?.id].filter((id): id is string => !!id),
   }))

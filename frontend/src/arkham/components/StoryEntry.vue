@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, ref, watch, type Ref } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { imgsrc, formatContent } from '@/arkham/helpers';
 import { cardArt, cardImage } from '@/arkham/cardImages';
 import { Game } from '@/arkham/types/Game';
@@ -10,6 +10,9 @@ import Token from '@/arkham/components/Token.vue';
 import { useI18n } from 'vue-i18n';
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue';
 import CardImage from '@/arkham/components/CardImage.vue';
+import { storyMusic } from '@/arkham/music';
+import { playSfx } from '@/arkham/sfx';
+import { NARRATION_KEY, narrationEnabled, speak, stopSpeaking } from '@/arkham/narration';
 
 export interface Props {
   game: Game
@@ -28,9 +31,11 @@ const emit = defineEmits(['choose'])
 const answerPending = inject<Ref<boolean>>('storyAnswerPending', ref(false))
 const choose = (idx: number) => {
   if (answerPending.value) return
+  // A choice in the story is written into the campaign log: the pen, over the answer's click.
+  playSfx('pen')
   emit('choose', idx)
 }
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const maybeFormat = function(body: string) {
   return body.startsWith("$") ? t(tformat(body.split(' ')[0])) : body
@@ -112,6 +117,30 @@ watch(() => props.question, () => {
   selectedTaskChoice.value = null
 })
 
+/* The passage read aloud (narration.ts) as it is shown -- the title and the paragraphs,
+ * as the page renders them -- and the story track while it is open (music.ts). */
+const entryEl = ref<HTMLElement | null>(null)
+async function narrate() {
+  if (!narrationEnabled()) return stopSpeaking()
+  await nextTick()
+  if (entryEl.value) speak(entryEl.value.innerText, locale.value)
+}
+function onSettingChange(event: Event) {
+  if ((event as CustomEvent<{ key?: string }>).detail?.key === NARRATION_KEY) void narrate()
+}
+watch(() => props.question.flavorText, () => void narrate())
+onMounted(() => {
+  playSfx('page')
+  storyMusic(true)
+  void narrate()
+  window.addEventListener('arkham-setting-change', onSettingChange)
+})
+onBeforeUnmount(() => {
+  storyMusic(false)
+  stopSpeaking()
+  window.removeEventListener('arkham-setting-change', onSettingChange)
+})
+
 const readCards = computed(() => props.question.readCards ?? [])
 
 type PickCardChoice = { cardCode: string; flippable: boolean; index: number }
@@ -186,7 +215,7 @@ const flippableCard = (cardCode: string) => {
 <template>
   <div class="intro-text" :class="{ 'answer-pending': answerPending }">
     <div class="entry-row" :class="{ 'task-layout': readChoices.some((choice) => 'label' in choice && !!drownedCityTaskCardCode(choice.label)) }">
-      <div class="entry">
+      <div class="entry" ref="entryEl">
         <h1
           v-if="question.flavorText.title"
           v-html="formatContent(maybeFormat(question.flavorText.title))"

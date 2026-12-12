@@ -142,7 +142,7 @@ function activate() {
       @keydown.enter.prevent="activate"
     >
       <div class="hud-slot-cell__art">
-        <img :src="thumbOf(tile.image)" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" :style="{ objectPosition: artCrop(tile.kind) }" draggable="false" />
+        <img :src="thumbOf(tile.image, 300)" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" :style="{ objectPosition: artCrop(tile.kind) }" draggable="false" />
         <div class="hud-slot-cell__scrim" aria-hidden="true" />
         <span v-if="tile.tag" class="hud-slot-cell__slot-tag" :class="tagTone && `hud-slot-cell__slot-tag--${tagTone}`">
           <img
@@ -209,7 +209,7 @@ function activate() {
         @mouseleave="highlight.clearHover()"
         @click.stop="emit('activate', att.entityId)"
       >
-        <span class="card-chip-thumb"><img :src="thumbOf(att.thumbUrl)" alt="" class="card-token-art" draggable="false" /></span>
+        <span class="card-chip-thumb"><img :src="thumbOf(att.thumbUrl, 44)" alt="" class="card-token-art" draggable="false" /></span>
         <span>{{ att.name }}</span>
       </button>
       <span v-for="(k, i) in tile.attachments.keys" :key="`key-${i}`" class="hud-attach-chip hud-attach-chip--key">

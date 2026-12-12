@@ -2,6 +2,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart, LogRefKind } from '@/arkham/types/GameLog'
 import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
 import type { InterpretedChoice } from '@/arkham/interpreter/types'
+import type { Sfx } from '@/arkham/sfx'
 
 /* Which engine log rows are played back as they arrive (see AGENTS.md: playback
  * explains why the next question was asked).
@@ -305,6 +306,116 @@ export function logBoardEffect(entry: LogEntry): LogBoardEffect {
   const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
   const resolve = (target && effect[target]) || effect.other
   return typeof resolve === 'function' ? resolve(vars) : resolve
+}
+
+/* What a played row sounds like (sfx.ts) as it plays: the one table to edit when a row
+ * kind gets a sound of its own. null: silent -- a test's result (its screen already gave
+ * the verdict), a round or turn (the turn sound is Game.vue's, for the seat whose turn it
+ * is). Split by the row's target kind where the board effect is (a defeat: an enemy down
+ * is a stamp, one of ours a loss). Hitting an enemy sounds as its FX (ATTACK_SOUNDS), so
+ * a later fist or blade FX brings its own sound. Every played key has an entry;
+ * tests/logPlayback.test.mjs fails when one is missing. */
+type SoundByTarget = { readonly [kind in LogRefKind]?: Sfx | null } & { readonly other: Sfx | null }
+
+const ATTACK_SOUNDS: Readonly<Record<AttackFx, Sfx>> = { gunshot: 'gunshot' }
+
+export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = {
+  'log.round': null,
+  'log.turn': null,
+  'log.phase.mythos': 'phase',
+  'log.phase.investigation': 'phase',
+  'log.phase.enemy': 'phase',
+  'log.phase.upkeep': 'phase',
+  'log.skillTestPassed': null,
+  'log.skillTestPassedAgainst': null,
+  'log.skillTestPassedVs': null,
+  'log.skillTestFailed': null,
+  'log.skillTestFailedAgainst': null,
+  'log.skillTestFailedVs': null,
+  'log.movesTo': 'step',
+  'log.isMovedTo': 'step',
+  'log.enemyMovesTo': 'enemyStep',
+  'log.locationRevealed': 'door',
+  'log.discoveredCluesAt': 'pen', // a clue is written into the investigator's notes
+  'log.placesClues': 'token',
+  'log.placesCluesOnLocation': 'token',
+  'log.removesClues': 'token',
+  'log.spendsClues': 'token',
+  'log.placesDoom': 'doom',
+  'log.removesDoom': 'calm',
+  'log.gainsResources': 'coins',
+  'log.spendsResources': 'spend',
+  'log.takesDamage': 'hit',
+  'log.takesDamageFrom': 'hit',
+  'log.takesHorror': 'horror',
+  'log.takesHorrorFrom': 'horror',
+  'log.takesDamageAndHorror': 'hit',
+  'log.takesDamageAndHorrorFrom': 'hit',
+  'log.healsDamage': 'heal',
+  'log.healsHorror': 'calm',
+  'log.enemySpawned': 'spawn',
+  'log.enemySpawnedAt': 'spawn',
+  'log.engages': 'engage',
+  'log.disengages': 'evade',
+  'log.enemyAttacks': 'swing',
+  'log.retaliate': 'swing',
+  'log.evades': 'evade',
+  'log.defeated': { RefEnemy: 'stamp', other: 'loss' },
+  'log.defeatedBy': { RefEnemy: 'stamp', other: 'loss' },
+  'log.damageCancelled': 'cancel',
+  'log.horrorCancelled': 'cancel',
+  'log.attackCancelled': 'cancel',
+  'log.attackCancelledBy': 'cancel',
+  'log.revelationCancelled': 'cancel',
+  'log.revelationCancelledBy': 'cancel',
+  'log.attackOfOpportunityIgnored': 'cancel',
+  'log.attackOfOpportunityIgnoredBy': 'cancel',
+  'log.actAdvances': 'act',
+  'log.agendaAdvances': 'agenda',
+  'log.activatesAbility': 'ability',
+  'log.triggersAbility': 'ability',
+  'log.triggersForcedAbility': 'forced',
+  'log.triggersHauntedAbility': 'haunted',
+  'log.playsCard': 'cardPlay',
+  'log.drawsCard': 'cardDraw',
+  'log.drawsCardFrom': 'cardDraw',
+  'log.drawsEncounter': 'encounter',
+  'log.drawsTreachery': 'treachery',
+  'log.drawsPeril': 'treachery',
+  'log.discarded': 'cardDiscard',
+  'log.discardedBy': 'cardDiscard',
+  'log.discardsCards': 'cardDiscard',
+  'log.attachesTo': 'cardPlay',
+  'log.takesControlOf': 'cardDraw',
+  'log.removedFromGame': 'remove',
+  'log.exiled': 'remove',
+  'log.surge': 'encounter',
+  'log.surgeFrom': 'encounter',
+  'log.searchFound': 'clue',
+  'log.returnsCardsFromDiscardToHand': 'cardDraw',
+  'log.exposes': 'door',
+  'log.exposesAt': 'door',
+  'log.placesConcealed': 'cardPlay',
+  'log.placesConcealedAt': 'cardPlay',
+  'log.placedConcealed': 'cardPlay',
+  'log.eliminated': 'loss',
+  'log.resigns': 'resign',
+  'log.agnesCollectsMemory': 'calm',
+  'log.agnesStealsMemory': 'calm',
+  'log.elspethCollectsMemory': 'calm',
+}
+
+/** What a played row sounds like (LOG_SOUNDS); null for none. */
+export function logSound(entry: LogEntry): Sfx | null {
+  const effect = logBoardEffect(entry)
+  if (effect !== 'ring' && effect !== 'threat') return ATTACK_SOUNDS[effect]
+  const head = entry.body.find((p) => p.tag === 'LogI18n')
+  if (head?.tag !== 'LogI18n') return null
+  const [key, vars] = head.contents
+  const sound = LOG_SOUNDS[key] ?? null
+  if (sound === null || typeof sound === 'string') return sound
+  const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
+  return (target && sound[target]) ?? sound.other
 }
 
 /* The var a damage row keeps its damage in (Narrator.hs renderAssignedDamage): `count`
