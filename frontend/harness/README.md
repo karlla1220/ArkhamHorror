@@ -226,7 +226,8 @@ checks the log tail names the card instead.
 
 **Product bugs** (`c.flag(message)`): a bug a scenario found but this branch
 does not fix is flagged rather than thrown: it is listed in the report and
-fails the scenario, while the later steps still run. **What the recorder checks:** each window is sampled
+fails the scenario, while the later steps still run. `c.flagErrors(/pattern/, message)` does the same for
+console errors a known bug raises, so they don't fail the step's own checks. **What the recorder checks:** each window is sampled
 every 200 ms in the page; a turn indicator / busy-tab state that comes back
 within 1 s of being replaced is reported as the screen going back to an older
 state.

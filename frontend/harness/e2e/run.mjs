@@ -164,6 +164,14 @@ async function runScenario(name) {
       flagged.push({ step: results.length + 1, message })
       console.log(`     PRODUCT BUG: ${message}`)
     },
+    // Console errors that are a flagged product bug: taken out of the step's error
+    // check and flagged instead, so the step's own checks still decide it.
+    flagErrors(pattern, message) {
+      const hit = errors.filter((e) => pattern.test(e.message))
+      if (!hit.length) return
+      errors.splice(0, errors.length, ...errors.filter((e) => !pattern.test(e.message)))
+      this.flag(`${message} (${[...new Set(hit.map((e) => e.seat))].join(', ')}: ${hit[0].message})`)
+    },
     // The recorder's samples of a window since `t`: for screens too brief to poll.
     trace: (seat, since) => table.trace(seat, since),
     // What the seat can click now (the harness hook `--can-interact`), for writing steps.
