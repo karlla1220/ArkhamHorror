@@ -1,22 +1,35 @@
 /*
- * Background music: public/audio/music/<track>.m4a (CC0, see CREDITS.txt there), looped
- * and crossfaded through rainAudio's gapless loop on sfx.ts's shared context.
+ * Background music: public/audio/music/<track>.m4a (see CREDITS.txt there), looped and
+ * crossfaded through rainAudio's gapless loop on sfx.ts's shared context.
  *
- * The track follows what is on screen, which follows the backend's state: a story
- * passage open (StoryEntry), else the phase -- mythos and enemy tense, the rest quiet.
+ * The track follows the state of the scenario, never the phase: a story passage open
+ * (StoryEntry) plays the story track; otherwise how far the scenario has gone (musicMood).
  * Its own switch, "Music", in this browser.
  */
-import type { Phase } from '@/arkham/types/Phase'
+import type { Game } from '@/arkham/types/Game'
 import { audioContext } from '@/arkham/sfx'
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
 
-export type Track = 'explore' | 'tense' | 'story'
+export type Mood = 'explore' | 'tense' | 'dire'
+export type Track = Mood | 'story'
 
 export const MUSIC_KEY = 'arkhamMusicDisabled'
 const VOLUME = 0.22
 
+/* How far the scenario has gone, from the agendas and acts in play: the further of the
+ * two decks (agenda 1 / act 1 explore, 2 tense, 3 on dire), one step darker when the doom
+ * in play is one short of the agenda's threshold. No agenda or act (a campaign interlude):
+ * explore. */
+export function musicMood(game: Pick<Game, 'agendas' | 'acts' | 'totalDoom'>): Mood {
+  const agendas = Object.values(game.agendas)
+  const stage = Math.max(1, ...agendas.map((a) => a.sequence.step), ...Object.values(game.acts).map((a) => a.sequence.number))
+  const nearDoom = agendas.some((a) => a.modifiedDoomThreshold !== null && game.totalDoom >= a.modifiedDoomThreshold - 1)
+  const level = Math.min(2, stage - 1 + (nearDoom ? 1 : 0))
+  return (['explore', 'tense', 'dire'] as const)[level]
+}
+
 const tracks = new Map<Track, RainAudioInstance>()
-let phase: Phase | null = null
+let mood: Mood | null = null
 let stories = 0
 let ducked = false
 
@@ -28,14 +41,8 @@ function musicDisabled(): boolean {
   }
 }
 
-function wanted(): Track | null {
-  if (phase === null || musicDisabled()) return null
-  if (stories > 0) return 'story'
-  return phase === 'MythosPhase' || phase === 'EnemyPhase' ? 'tense' : 'explore'
-}
-
 function update() {
-  const track = wanted()
+  const track: Track | null = mood === null || musicDisabled() ? null : stories > 0 ? 'story' : mood
   for (const [name, loop] of tracks) if (name !== track) loop.stop()
   if (!track) return
   let loop = tracks.get(track)
@@ -48,9 +55,10 @@ function update() {
   loop.setVolume(ducked ? VOLUME * 0.35 : VOLUME)
 }
 
-/** The game's phase; null when the game screen closes, which stops the music. */
-export function setMusicPhase(p: Phase | null) {
-  phase = p
+/** The game's mood (musicMood); null when the game screen closes, which stops the music. */
+export function setMusicMood(next: Mood | null) {
+  if (next === mood) return
+  mood = next
   update()
 }
 
@@ -62,10 +70,12 @@ export function storyMusic(open: boolean) {
 
 /** Quieter under the narration voice. */
 export function duckMusic(on: boolean) {
+  if (on === ducked) return
   ducked = on
   update()
 }
 
-window.addEventListener('arkham-setting-change', (event) => {
-  if ((event as CustomEvent<{ key?: string }>).detail?.key === MUSIC_KEY) update()
-})
+if (typeof window !== 'undefined')
+  window.addEventListener('arkham-setting-change', (event) => {
+    if ((event as CustomEvent<{ key?: string }>).detail?.key === MUSIC_KEY) update()
+  })
