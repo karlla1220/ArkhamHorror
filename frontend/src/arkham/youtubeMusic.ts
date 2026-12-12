@@ -3,9 +3,10 @@
  * embedded player, through the IFrame Player API, that plays a chapter of a video,
  * loops it, and fades between chapters. Nothing is downloaded or stored.
  *
- * The player sits in a small dock at the board's bottom left with the chapter's name
- * and the artist's credit: YouTube's embed rules want the player shown, at least
- * 200x200. It goes away when the music stops.
+ * The player sits on the map itself, in its bottom-left corner (setSlot: Scenario.vue's
+ * map container), with the chapter's name and the artist's credit: YouTube's embed rules
+ * want the player shown, at least 200x200. It is made inside the map and never moved
+ * (moving an iframe reloads it); with no map on screen there is no player.
  */
 import type { YoutubeCue } from '@/arkham/scenarioMusic'
 
@@ -27,6 +28,7 @@ const PLAYING = 1
 let api: Promise<YTNamespace> | null = null
 let player: Promise<YTPlayer> | null = null
 let ready: YTPlayer | null = null // the player once made, for the timers and the click retry
+let slot: HTMLElement | null = null
 let dock: HTMLElement | null = null
 let caption: HTMLElement | null = null
 let cue: YoutubeCue | null = null
@@ -54,7 +56,7 @@ function makeDock() {
     '<div class="yt-music-dock__player"></div><div class="yt-music-dock__caption"></div>' +
     '<a class="yt-music-dock__credit" href="https://www.youtube.com/@niamornorac" target="_blank" rel="noopener">♪ Romain Giovanni</a>'
   caption = dock.querySelector('.yt-music-dock__caption')
-  document.body.appendChild(dock)
+  slot!.appendChild(dock)
   return dock.querySelector<HTMLElement>('.yt-music-dock__player')!
 }
 
@@ -109,6 +111,27 @@ function wakeOnGesture() {
   window.addEventListener('keydown', wake, { capture: true })
 }
 
+function teardown() {
+  if (fader) clearInterval(fader)
+  if (looper) clearInterval(looper)
+  fader = looper = null
+  dock?.remove()
+  dock = caption = null
+  player = null
+  ready = null
+  cue = null
+  volume = 0
+}
+
+/** The map the player lives on; null when it leaves the screen, which ends the player. */
+export function setSlot(el: HTMLElement | null) {
+  if (el === slot) return
+  teardown()
+  slot = el
+}
+
+export const hasSlot = () => slot !== null
+
 /** Plays `next` at `level` (0-100), fading from what plays now; null fades out and stops. */
 export async function playCue(next: YoutubeCue | null, level: number) {
   const before = cue
@@ -119,16 +142,12 @@ export async function playCue(next: YoutubeCue | null, level: number) {
     fadeTo(p, 0, () => {
       if (!cue) {
         p.pauseVideo()
-        dock?.remove()
-        dock = null
-        player = null // the dock and its iframe are gone: a new player next time
-        ready = null
-        if (looper) clearInterval(looper)
-        looper = null
+        teardown() // the dock and its iframe go: a new player next time
       }
     })
     return
   }
+  if (!slot) return
   const fresh = !player
   const p = await getPlayer(next)
   if (cue !== next) return

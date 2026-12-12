@@ -61,6 +61,7 @@ import RainOverlay from '@/arkham/components/RainOverlay.vue';
 import SmokePuffLayer from '@/arkham/components/SmokePuffLayer.vue';
 import { supportsHtmlInCanvas } from '@/arkham/droplets';
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio';
+import { setMusicSlot } from '@/arkham/music';
 import { useSoundsDisabled } from '@/composable/useSoundsDisabled';
 import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
@@ -265,6 +266,9 @@ const realityAcidLightAnchor = ref<HTMLElement | null>(null)
 const realityAcidLightRect = reactive({ left: 0, top: 0, width: 0, height: 0 })
 const locationMap = ref<Element | null>(null)
 const locationCardsContainer = ref<HTMLElement | null>(null)
+// The YouTube soundtrack's player sits on the map itself (music.ts, youtubeMusic.ts).
+watch(locationCardsContainer, (el) => setMusicSlot(el))
+onBeforeUnmount(() => setMusicSlot(null))
 const scrollerRef = ref<HTMLElement | null>(null)
 const hiddenLocationActionEdges = ref({ top: false, right: false, bottom: false, left: false })
 const hasHiddenLocationActionEdge = computed(() => Object.values(hiddenLocationActionEdges.value).some(Boolean))
