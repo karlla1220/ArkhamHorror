@@ -95,14 +95,26 @@ function getPlayer(first: YoutubeCue): Promise<YTPlayer> {
   player ??= loadApi().then(
     (YT) =>
       new Promise<YTPlayer>((resolve) => {
-        // YT swaps this inner element for its iframe; the component's own host stays as Vue made it.
-        const mount = document.createElement('div')
-        host!.replaceChildren(mount)
-        const p = new YT.Player(mount, {
-          width: 356,
-          height: 200,
-          videoId: first.video,
-          playerVars: { start: Math.floor(resumeAt(first)), autoplay: nowPlaying.paused ? 0 : 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, iv_load_policy: 3 },
+        /* Our own iframe, inside the component's host (which stays as Vue made it), that the API
+         * takes over: its `allow` list is ours. The embed asks for compute-pressure, and without
+         * it every page logs a permissions-policy error (which also fails the e2e harness). */
+        const params = new URLSearchParams({
+          enablejsapi: '1',
+          origin: location.origin,
+          start: String(Math.floor(resumeAt(first))),
+          autoplay: nowPlaying.paused ? '0' : '1',
+          controls: '0',
+          playsinline: '1',
+          rel: '0',
+          disablekb: '1',
+          iv_load_policy: '3',
+        })
+        const frame = document.createElement('iframe')
+        frame.src = `https://www.youtube.com/embed/${first.video}?${params}`
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; compute-pressure'
+        frame.title = 'YouTube'
+        host!.replaceChildren(frame)
+        const p = new YT.Player(frame, {
           events: {
             onReady: () => {
               p.setVolume(0)
