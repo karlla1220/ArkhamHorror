@@ -202,6 +202,14 @@ by `all` (for probes while writing one).
   decks from `fixtures/decks`, first choice everywhere) when a backend change
   stops the old export importing.
 
+- `VUE_PERF=1 node harness/e2e/run.mjs …` turns on `src/devRenderProfile.ts` in
+  every window (dev server only): each step writes `perf-<n>.json` with every
+  component's render/patch count and time per seat and what triggered each
+  re-render. By hand: `localStorage.vuePerf = '1'`, reload, then Chrome's
+  Performance panel shows Vue's Timings track.
+- `PERF_TRACE=<file>` (add `PERF_INVALIDATION=1` for which node and change caused each style recalc) records a Chrome timeline trace of the first seat's window
+  over the whole run (open it in DevTools' Performance panel).
+
 **What every step checks:** at most one focus screen per window and no console
 errors or page errors.
 
@@ -218,7 +226,8 @@ checks the log tail names the card instead.
 
 **Product bugs** (`c.flag(message)`): a bug a scenario found but this branch
 does not fix is flagged rather than thrown: it is listed in the report and
-fails the scenario, while the later steps still run. **What the recorder checks:** each window is sampled
+fails the scenario, while the later steps still run. `c.flagErrors(/pattern/, message)` does the same for
+console errors a known bug raises, so they don't fail the step's own checks. **What the recorder checks:** each window is sampled
 every 200 ms in the page; a turn indicator / busy-tab state that comes back
 within 1 s of being replaced is reported as the screen going back to an older
 state.

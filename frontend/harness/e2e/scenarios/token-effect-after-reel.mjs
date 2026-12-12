@@ -1,7 +1,7 @@
 // A drawn symbol token's effect row waits for its reel: the face isn't told before it lands.
 // Roland investigates the Study and draws a skull; while the reel turns the test screen
 // shows no effect row, and once it stops the skull's row is there.
-import { surface, everyWindow } from '../steps.mjs'
+import { surface, everyWindow, investigate } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -15,8 +15,7 @@ export const steps = [
     shot: 'landed',
     run: async (c) => {
       const p = c.page('roland')
-      await p.click('[data-dock-category="investigate"]')
-      await c.answer('roland', (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 조사' }))
+      await investigate(c, 'roland')
       await everyWindow(c, 'the intellect test', (s) => surface(s, 'skillTest'))
       await c.until('draw button', async () => (await p.locator('.skill-test-focus-wrapper .st-primary-btn').count()) === 1)
       // In the page: every mutation, note whether a reel turns and whether the effect row shows.

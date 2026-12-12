@@ -1420,7 +1420,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const batMatches = html.match(/data-image-id="01074"/g) ?? []
       assert.equal(batMatches.length, 1, 'Two-handed asset must not duplicate across two cells')
       assert.ok(html.includes('hud-slot-cell--span2'), 'Two-handed asset should span 2 grid columns')
-      assert.ok(html.includes('slots/double-hand.png'), 'Two-handed asset should use double-hand slot icon')
+      assert.ok(html.includes('slots/double-hand.webp'), 'Two-handed asset should use double-hand slot icon')
       assert.ok(html.includes('양손'), 'Two-handed asset should display localized double-hand tag')
       // Slotless asset uses unified 2-column grid under plain "자산" heading with no "비슬롯" badge
       assert.equal(html.includes('hud-slotless-list'), false, 'Separate slotless list should be removed')
@@ -1433,7 +1433,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('hud-empty-slots'), 'Empty slots should render in compact chip bar')
       assert.ok(html.includes('hud-empty-chip'), 'Each empty slot group should render as a compact chip')
       assert.ok(html.includes('×2'), 'Two empty arcane slots should group into ×2 chip')
-      assert.ok(html.includes('slots/head.png'), 'HeadSlot should use dedicated head.png icon')
+      assert.ok(html.includes('slots/head.webp'), 'HeadSlot should use dedicated head icon')
       // Exact visual order: slotted assets -> compact empty slot chips -> 자산 heading -> slotless assets
       const slottedIdx = html.indexOf('data-image-id="01074"')
       const emptyChipsIdx = html.indexOf('hud-empty-slots')

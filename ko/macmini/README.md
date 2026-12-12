@@ -1,0 +1,67 @@
+# 맥미니에서 Docker로 서빙하기
+
+저장소 루트의 `docker-compose.yml`(db, migrate, web)과 `Dockerfile`(프론트, 백엔드, nginx를 이미지 하나로)을 그대로 쓰고, 다른 점만 `compose.yml`로 덧씌웁니다.
+이미지는 맥미니에서 직접 빌드합니다(arm64). 레지스트리는 쓰지 않고, 이 이미지는 amd64인 TrueNAS에서 돌지 않습니다.
+
+## 폴더
+
+```
+~/arkham-deploy/src        private(Forgejo)의 배포 전용 클론. 개발 체크아웃(~/ArkhamHorror)과 별개
+~/arkham-deploy/src/.env   COMPOSE_FILE, IMG_DIR, KO_IMG_DIR, JWT_SECRET, FORGEJO_TOKEN (gitignore, 600)
+~/arkham-deploy/src/config/postgres_password.txt   DB 비밀번호 (gitignore)
+~/arkham-deploy/img        영어 카드 이미지 + 커스텀 카드 아트/리포트 (web이 씀)
+~/arkham-ko-cards/out_nwm/ko   한국어 카드 이미지. 읽기 전용으로 dist/img/arkham/ko 에 마운트
+```
+
+`.env` 예:
+
+```
+COMPOSE_PROJECT_NAME=arkham
+COMPOSE_FILE=docker-compose.yml:ko/macmini/compose.yml
+IMG_DIR=/Users/karlla/arkham-deploy/img
+KO_IMG_DIR=/Users/karlla/arkham-ko-cards/out_nwm/ko
+JWT_SECRET=<openssl rand -hex 32>
+FORGEJO_TOKEN=<pull용 토큰>
+```
+
+## 처음 한 번
+
+1. colima VM을 빌드할 수 있는 크기로 키웁니다. 기본값(2 CPU, 2GB)으로는 GHC 빌드가 메모리 부족으로 죽습니다.
+   `brew install docker-buildx docker-compose` 후 `~/.docker/config.json`에 `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]`를 넣고,
+   `colima stop && colima start --cpu 8 --memory 16 --disk 120`.
+   buildx가 필요한 이유: Dockerfile의 `RUN --mount=type=cache`와 `TARGETARCH`는 BuildKit에서만 동작합니다(없으면 x86_64 ghcup을 받아 실패).
+2. 클론: `git -c http.extraHeader="Authorization: token $FORGEJO_TOKEN" clone -b frontend-ux-redesign https://forge.duckd.uk/karlla/ArkhamHorror.git ~/arkham-deploy/src`
+3. 영어 이미지: `cp -cR ~/ArkhamHorror/frontend/public/img ~/arkham-deploy/img` (APFS 복제라 디스크를 더 쓰지 않습니다) 후 `img/arkham/ko`는 지웁니다(마운트가 대신합니다).
+4. `config/postgres_password.txt`와 `.env`를 만듭니다.
+5. `docker compose build web` (처음은 오래 걸립니다), `docker compose up -d`.
+
+## 업데이트
+
+```sh
+cd ~/arkham-deploy/src
+set -a && . ./.env && set +a
+git -c credential.helper= -c http.extraHeader="Authorization: token $FORGEJO_TOKEN" pull --ff-only
+docker compose build web && docker compose up -d
+```
+
+`up`은 migrate를 먼저 끝내고 web을 바꿉니다. web은 컨테이너를 바꾸는 동안만 멈춥니다.
+
+한국어 카드 이미지를 새로 구웠다면 `frontend/src/digests/ko.json`을 다시 만들어 커밋하고 private에 올린 뒤 위 순서를 밟습니다. 프론트는 이 목록에 있는 카드만 `/img/arkham/ko/`에서 찾으므로, 이미지만 늘려서는 화면이 바뀌지 않습니다.
+
+## WSL DB 옮기기
+
+WSL에서 `pg_dump ... | gzip > arkham.sql.gz`로 덤프를 받아 맥미니로 옮긴 뒤(`tailscale file cp`):
+
+```sh
+cd ~/arkham-deploy/src
+docker compose stop web
+docker compose exec -T db psql -U arkham_pg_user -d arkham-horror-backend -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+gunzip -c ~/arkham.sql.gz | docker compose exec -T db psql -q -U arkham_pg_user -d arkham-horror-backend
+docker compose up -d     # 덤프 이후의 migration은 migrate가 채웁니다
+```
+
+## 접속
+
+- LAN: `3000`번 포트가 모든 인터페이스에 열립니다. 내부 리버스 프록시는 `<맥미니 LAN IP>:3000`으로 연결합니다(WebSocket 업그레이드 헤더를 넘겨야 합니다).
+- 외부: `tailscale funnel --bg 3000` → `https://duckhyun-macmini.<tailnet>.ts.net`. 끄려면 `tailscale funnel --https=443 off`.
+- 지금 서빙 중인 커밋: `git -C ~/arkham-deploy/src log -1`.

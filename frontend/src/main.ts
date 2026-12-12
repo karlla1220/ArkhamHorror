@@ -20,6 +20,7 @@ import { resolveJosa, resolveJosaNodes } from '@/locales/josa'
 import mitt from 'mitt';
 import { installChunkRecovery, reloadIfStaleChunk } from '@/chunkRecovery'
 import { hideAppLoading } from '@/appLoading'
+import { installRenderProfile } from '@/devRenderProfile'
 
 library.add(faCode, faFilter, faBan, faLocationDot, faCircleExclamation, faGhost, faSearch, faList, faImage, faAngleDown, faExpeditedssl, faDiscord, faUndo, faTrash, faEye, faCopy, faExternalLink, faRefresh, faBook, faChevronLeft, faChevronRight, faBars, faTimes, faShieldHeart, faWrench, faPaperclip, faArrowLeft, faArrowUp, faStore, faTriangleExclamation, faShuffle, faTrophy, faGear, faLayerGroup, faDownload, faUpload, faCheckDouble, faFlask, faBug, faPen, faThumbsUp, faHourglassHalf, faCircleXmark, faCircleCheck, faClipboardCheck, faChartSimple, faRectangleList, faCircleQuestion, faBullhorn, faBoxArchive, faUserGear, faPlus, faLink, faLinkSlash, faUsers, faLock, faUnlock, faLightbulb, faPenToSquare, faMagnifyingGlass, faComment, faDiceD20, faTableColumns, faArrowRightArrowLeft, faEllipsis)
 
@@ -102,6 +103,7 @@ async function bootstrap() {
     component("font-awesome-icon", FontAwesomeIcon)
 
   app.config.globalProperties.emitter = emitter
+  if (import.meta.env.DEV && localStorage.getItem('vuePerf')) installRenderProfile(app)
 
   /* A token the server no longer accepts (an expired session, or a rotated
    * signing secret) fails every call the same way, so it is handled once here

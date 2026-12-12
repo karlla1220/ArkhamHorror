@@ -63,7 +63,7 @@ const deckImage = computed(() => {
     }
   }
 
-  return imgsrc('backs/back_encounter.jpg')
+  return imgsrc('web/backs/back_encounter.jpg') // a deck stack: drawn small
 })
 
 const deckAction = computed(() => {

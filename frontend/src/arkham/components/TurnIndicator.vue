@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
 import type { SeatQuestionSummary } from '@/arkham/interpreter'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
-import { portraitImage } from '@/arkham/cardImages'
+import { portraitThumb } from '@/arkham/cardImages'
 import { sharedLeadChoice } from '@/arkham/leadChoice'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
@@ -102,7 +102,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   <div v-if="multi && subject" class="turn-indicator" :class="{ 'turn-indicator--waiting': waitingOn, 'turn-indicator--mine': mine, 'turn-indicator--mirror': mirror.length > 0 && !collapsed }" role="status">
     <div class="turn-indicator__face">
       <span v-if="waitingOn" class="turn-indicator__ring" aria-hidden="true" />
-      <img :src="portraitImage(subject.cardCode)" alt="" class="turn-indicator__portrait" />
+      <img :src="portraitThumb(subject.cardCode)" alt="" class="turn-indicator__portrait" />
     </div>
     <div class="turn-indicator__body">
       <div class="turn-indicator__head">
