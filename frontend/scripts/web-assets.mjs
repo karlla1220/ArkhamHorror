@@ -5,11 +5,13 @@
 // rasterising an SVG turbulence filter on every repaint. Originals stay as they are (shared
 // with upstream). Run after changing a source or a size below; the output is committed.
 //   node scripts/web-assets.mjs
-// Uses the harness's Playwright Chromium (npm install --no-save --prefix harness playwright@1.65.2).
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+// Resizes with sharp (lanczos3: a print screen in the art does not alias); only the paper is
+// drawn by the harness's Playwright Chromium (npm install --no-save --prefix harness playwright@1.65.2).
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const { chromium } = createRequire(resolve(root, 'harness/package.json'))('playwright')
@@ -17,7 +19,8 @@ const src = (p) => resolve(root, 'public/img/arkham', p)
 const out = (p) => resolve(root, 'public/img/arkham/web', p)
 
 // [source, output, longest side in px, type]. Sizes: about 3x the largest drawn CSS size, so a
-// 2x screen still gets more pixels than it draws.
+// 2x screen still gets more pixels than it draws. Portraits come at the heights portraitThumb
+// picks from (cardImages.ts PORTRAIT_SIDES), so none is shrunk 2x or more where it is drawn.
 const jobs = [
   ['icons/clue-token.png', 'icons/clue-token.webp', 64, 'image/webp'],
   ['icons/health-icon.png', 'icons/health-icon.webp', 144, 'image/webp'],
@@ -26,8 +29,9 @@ const jobs = [
   // deck stacks: drawn up to ~100 px wide
   ['backs/back_player.jpg', 'backs/back_player.jpg', 360, 'image/jpeg'],
   ['backs/back_encounter.jpg', 'backs/back_encounter.jpg', 360, 'image/jpeg'],
-  // portraits in the turn indicator, the map's investigator minis, peer marks: up to ~70 px tall
-  ...readdirSync(src('portraits')).filter((f) => f.endsWith('.jpg')).map((f) => [`portraits/${f}`, `portraits/${f}`, 240, 'image/jpeg']),
+  // portraits in choice chips, the turn indicator, the map's investigator minis, peer marks
+  ...[60, 120, 240].flatMap((h) =>
+    readdirSync(src('portraits')).filter((f) => f.endsWith('.jpg')).map((f) => [`portraits/${f}`, `portraits/${h}/${f}`, h, 'image/jpeg'])),
 ]
 
 // The paper of wide tiles (tokens.css --paper-grain / --paper-stains): baked at 2x, served with
@@ -41,39 +45,17 @@ const papers = [
   ['paper/stains.webp', turbulence(480, 160, '0.0125 0.0375', 3, '0 0 0 0 0.42  0 0 0 0 0.25  0 0 0 0 0.08  0 0 0 1.3 -0.55'), 480, 160],
 ]
 
+for (const [from, to, side, type] of jobs) {
+  mkdirSync(dirname(out(to)), { recursive: true })
+  const resized = sharp(src(from)).resize(side, side, { fit: 'inside', withoutEnlargement: true })
+  await (type === 'image/webp' ? resized.webp({ quality: 86 }) : resized.jpeg({ quality: 86, mozjpeg: true })).toFile(out(to))
+}
+
 const browser = await chromium.launch()
 const page = await browser.newPage()
-const mime = (p) => (p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/jpeg')
 const save = (p, dataUrl) => {
   mkdirSync(dirname(out(p)), { recursive: true })
   writeFileSync(out(p), Buffer.from(dataUrl.split(',')[1], 'base64'))
-}
-
-for (const [from, to, side, type] of jobs) {
-  const url = `data:${mime(from)};base64,${readFileSync(src(from)).toString('base64')}`
-  save(to, await page.evaluate(async ({ url, side, type }) => {
-    const img = new Image()
-    img.src = url
-    await img.decode()
-    const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight))
-    const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale)
-    // Halve step by step: one big downscale in a canvas skips pixels and aliases.
-    let cur = img, cw = img.naturalWidth, ch = img.naturalHeight
-    while (cw / 2 >= w) {
-      const c = new OffscreenCanvas((cw = Math.round(cw / 2)), (ch = Math.round(ch / 2)))
-      const g = c.getContext('2d')
-      g.imageSmoothingQuality = 'high'
-      g.drawImage(cur, 0, 0, cw, ch)
-      cur = c
-    }
-    const c = document.createElement('canvas')
-    c.width = w
-    c.height = h
-    const g = c.getContext('2d')
-    g.imageSmoothingQuality = 'high'
-    g.drawImage(cur, 0, 0, w, h)
-    return c.toDataURL(type, 0.86)
-  }, { url, side, type }))
 }
 
 for (const [to, svg, w, h] of papers) {

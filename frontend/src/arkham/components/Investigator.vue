@@ -202,10 +202,10 @@ const image = computed(() => {
 const investigatorPortraitImage = computed(() => {
   const suffix = props.investigator.endedTurn ? 'b' : ''
   if (props.investigator.form.tag === "YithianForm" || props.investigator.form.tag === "HomunculusForm" || props.investigator.form.tag === "ShatteredForm") {
-    return portraitThumb(id.value, suffix)
+    return portraitThumb(id.value, suffix, 160)
   }
 
-  return portraitThumb(props.investigator.cardCode, suffix)
+  return portraitThumb(props.investigator.cardCode, suffix, 160)
 })
 
 const investigatorPortraitUsesCardArt = computed(() => {

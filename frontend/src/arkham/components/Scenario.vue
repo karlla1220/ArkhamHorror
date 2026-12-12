@@ -61,6 +61,7 @@ import RainOverlay from '@/arkham/components/RainOverlay.vue';
 import SmokePuffLayer from '@/arkham/components/SmokePuffLayer.vue';
 import { supportsHtmlInCanvas } from '@/arkham/droplets';
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio';
+import MapMusicPlayer from '@/arkham/components/MapMusicPlayer.vue';
 import { useSoundsDisabled } from '@/composable/useSoundsDisabled';
 import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
@@ -3286,6 +3287,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
         <TurnIndicator :game="game" :playerId="playerId" />
+        <!-- A phone's map has no corner to spare: the local tracks play there (music.ts). -->
+        <MapMusicPlayer v-if="!isMobile" />
         <div
           v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
           class="map-scenario-tray"
@@ -3930,6 +3933,17 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: visible;
 }
 
+/* The music player's corner (MapMusicPlayer: 356x200 at 12px from the edges): the scenario
+   tray rises above it, and the map's cards keep a column's width clear of it -- an enemy
+   spawning or a location revealed at the map's edge never lands under the player. */
+.location-cards-container:has(.map-music--shown) .map-scenario-tray {
+  bottom: calc(12px + 202px + 12px);
+  max-height: calc(100% - 12px - 202px - 24px);
+}
+.location-cards-container:has(.map-music--shown) .location-cards-scroller {
+  padding-right: calc(12px + 356px + 48px);
+}
+
 .location-cards-container--fullscreen {
   position: fixed;
   inset: 0;
@@ -3941,6 +3955,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   position: absolute;
   right: 12px;
   bottom: 12px;
+
   z-index: 25;
   display: flex;
   flex-direction: column;
