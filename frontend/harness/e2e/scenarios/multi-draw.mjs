@@ -6,7 +6,7 @@
 // other two both show, each after the rows that name its cards.
 // Roland's window has the draw spotlight on for every draw (default: upkeep only).
 // `FILM=1` films Roland's window (multi-draw.webm).
-import { id, surface } from '../steps.mjs'
+import { id, surface, answerCard } from '../steps.mjs'
 
 /* Like steps.mjs recordShown, but one entry per row as it comes up (rows with the same
  * sentence, three "카드 1장 뽑음", stay three), with the card art it shows. */
@@ -90,7 +90,7 @@ export const steps = [
       await c.decides('roland')
       await c.sleep(1500)
       await recordShown(c)
-      await c.answer('roland', sketches)
+      await answerCard(c, 'roland', sketches)
       await c.until("Roland's draw spotlight", async () => !!surface(await c.read('roland'), 'drawSpotlight'), 30000)
       const seen = await shown(c, 'roland')
       placed(seen, 'roland')
@@ -120,7 +120,7 @@ export const steps = [
     shot: 'second',
     run: async (c) => {
       await recordShown(c)
-      await c.answer('roland', sketches)
+      await answerCard(c, 'roland', sketches)
       const notes = []
       // Whichever opens first, each closes with its own button; record until both have been.
       await c.until('the reveal and the spotlight in Roland\'s window', async () => {

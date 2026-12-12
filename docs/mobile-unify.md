@@ -39,10 +39,12 @@ Each step passes the e2e scenarios on both devices (`node harness/e2e/run.mjs <s
 | Step | Desktop e2e | Phone e2e | Commit |
 |---|---|---|---|
 | 1 | 15/15 | 3/5 skill-test scenarios (the test screen jumped when a chip came or went) | `5d01041b3a` |
-| 2 | 15/15 | 8/15: every skill-test scenario passes; the rest wait on steps 3–5 (below) | step 2 |
+| 2 | 15/15 | 8/15: every skill-test scenario passes; the rest wait on steps 3–5 (below) | `adb2f73d01` |
+| 3 | 15/15 | 10/15: hand cards play from the fan (own-echo, multi-draw) | step 3 |
 
 Phone failures left after step 2, and the step that owns each:
-- hand cards cannot be tapped (multi-draw, own-echo, reveal-before-question): the phone-only hand hides them → step 3
+- ~~hand cards cannot be tapped (multi-draw, own-echo)~~ → fixed in step 3
+- reveal-before-question: its hand step passes; the log tail after a reload is not on the page (the log panel starts closed on a phone) → step 5
 - "act 2 is up" never seen (act-advance, spawn-on-map): the top bar is not drawn on the phone → step 5
 - the threat-area ring (playback) → step 4
 - the log tail after a reload (gathering-regression) → step 5

@@ -8,7 +8,7 @@
 //   - a reload of Roland's window drops the reveal (an event) and shows the choice;
 //   - drawing normally resolves Paranoia without a second reveal of it.
 // `FILM=1` films Roland's window (foresight.webm).
-import { id, surface, everyWindow, recordShown, shown } from '../steps.mjs'
+import { id, surface, everyWindow, recordShown, shown, answerCard } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -36,7 +36,7 @@ export const steps = [
       if (process.env.FILM) film = await c.window('roland', { video: true })
       await c.answer('roland', '[data-dock-category="draw"]')
       await c.until('the fast window', async () => !!surface(await c.read('roland'), 'triggers'))
-      await c.answer('roland', 'img.card--can-interact.in-hand')
+      await answerCard(c, 'roland', (p) => p.locator('img.card--can-interact.in-hand').first())
       await c.until('the dropdown', async () => (await c.page('roland').locator('select').count()) > 0)
       await recordShown(c)
       await c.page('roland').locator('select').first().selectOption({ label: 'Paranoia' })

@@ -572,9 +572,10 @@ function choiceTitle(item: InterpretedChoice): string {
 }
 
 @media (max-width: 800px) {
+  /* Above the hand fan, which takes the foot of a phone screen (Player.vue). */
   .action-command-dock {
     left: 6px;
-    bottom: 6px;
+    bottom: 138px;
     width: 210px;
   }
 }

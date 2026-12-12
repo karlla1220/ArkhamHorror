@@ -5,7 +5,7 @@
 //   advance and three encounter reveals → round 2 → an undo from Wendy's seat
 // Moves click what a player would click. The engine is read only to wait for it
 // and to check its side; every screen check reads all three windows.
-import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw, recordShown, shown } from '../steps.mjs'
+import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw, recordShown, shown, fight } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -47,9 +47,7 @@ export const steps = [
     name: 'Roland: Fight → Ghoul Priest → basic attack; the test shows in every window',
     run: async (c) => {
       const p = c.page('roland')
-      await p.click('[data-dock-category="fight"]')
-      await p.click(thumb((await enemy(c, '01116')).id))
-      await p.locator('.action-picker-backdrop .wide-tile', { hasText: '기본 공격' }).click()
+      await fight(c, 'roland', (await enemy(c, '01116')).id)
       await everyWindow(c, 'the skill test', (s) => surface(s, 'skillTest'))
       await c.reloadSame('roland')
     },

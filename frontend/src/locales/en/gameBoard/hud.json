@@ -431,6 +431,8 @@
     }
   },
   "cardSheet": {
-    "close": "Close"
+    "close": "Close",
+    "prev": "Previous card",
+    "next": "Next card"
   }
 }

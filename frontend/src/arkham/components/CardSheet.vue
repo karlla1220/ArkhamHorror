@@ -8,10 +8,11 @@
  * Opening it is screen state only: it asks nothing and shows nothing the backend
  * has not said. Its buttons are the seat's own choices on this card
  * (choicesForEntity), so pressing one is the same answer as pressing the card. */
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardText } from '@/arkham/composables/useCardText'
+import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
 import { formatChoiceTitle } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
@@ -24,10 +25,14 @@ const props = withDefaults(
     eyebrow?: string
     choices?: InterpretedChoice[]
     flipped?: boolean
+    /** Paging through a row of cards (the hand): where this one is, and its neighbours. */
+    pos?: string
+    prevCode?: string | null
+    nextCode?: string | null
   }>(),
-  { eyebrow: '', choices: () => [], flipped: false },
+  { eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
 )
-const emit = defineEmits<{ choose: [index: number]; close: [] }>()
+const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [] }>()
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
@@ -38,6 +43,50 @@ const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boo
 const labelOf = (c: InterpretedChoice) =>
   c.kind === 'commit' ? t('hud.skillTest.commit') : c.kind === 'uncommit' ? t('hud.skillTest.uncommit') : formatChoiceTitle(c, props.game, dbCards, t)
 const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c) })))
+
+/* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
+ * would bring waits underneath; past 70px it flies off that side and the neighbour takes
+ * its place, short of that it springs back. The arrows fly it the same way. */
+const hasNav = computed(() => Boolean(props.prevCode || props.nextCode))
+const flyX = ref(0)
+const animating = ref(false)
+let flying = false
+function fly(dir: 1 | -1) {
+  if (flying || !hasNav.value) return
+  flying = true
+  animating.value = true
+  flyX.value = dir > 0 ? -460 : 460
+  window.setTimeout(() => {
+    if (dir > 0) emit('next')
+    else emit('prev')
+    animating.value = false
+    flyX.value = 0
+    flying = false
+  }, 240)
+}
+const swipe = usePointerSwipe({
+  enabled: () => hasNav.value && !flying,
+  onEnd: (dx) => {
+    if (Math.abs(dx) > 70) fly(dx < 0 ? 1 : -1)
+    else {
+      animating.value = true
+      window.setTimeout(() => (animating.value = false), 240)
+    }
+  },
+})
+const offset = computed(() => (swipe.dragging.value ? swipe.dx.value : flyX.value))
+const underCode = computed(() => (offset.value > 0 ? props.prevCode : props.nextCode))
+const underImage = computed(() => (underCode.value ? cardImage(underCode.value.replace(/^c/, '')) : null))
+const reach = computed(() => Math.min(1, Math.abs(offset.value) / 160))
+const topStyle = computed(() => ({
+  transform: `translateX(${offset.value}px) rotate(${(offset.value / 14).toFixed(1)}deg)`,
+  transition: animating.value ? 'transform 0.24s ease' : 'none',
+}))
+const underStyle = computed(() => ({
+  transform: `scale(${(0.9 + 0.1 * reach.value).toFixed(3)})`,
+  opacity: (0.35 + 0.65 * reach.value).toFixed(2),
+  transition: animating.value ? 'transform 0.24s ease, opacity 0.24s ease' : 'none',
+}))
 
 function choose(index: number) {
   emit('choose', index)
@@ -51,7 +100,13 @@ function choose(index: number) {
       <button type="button" class="card-sheet__backdrop" :aria-label="t('hud.cardSheet.close')" @click="emit('close')" />
       <div class="card-sheet__body">
         <div class="card-sheet__art">
-          <slot name="art"><img :src="image" :alt="text.title.value" class="card-sheet__img" draggable="false" /></slot>
+          <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--prev" :aria-label="t('hud.cardSheet.prev')" :disabled="!prevCode" @click="fly(-1)">‹</button>
+          <div class="card-sheet__stack" :class="{ 'card-sheet__stack--swipe': hasNav }" v-on="swipe.handlers">
+            <img v-if="hasNav && underImage" :src="underImage" alt="" class="card-sheet__img card-sheet__img--under" :style="underStyle" draggable="false" />
+            <slot name="art"><img :src="image" :alt="text.title.value" class="card-sheet__img card-sheet__img--top" :style="hasNav ? topStyle : undefined" draggable="false" /></slot>
+          </div>
+          <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--next" :aria-label="t('hud.cardSheet.next')" :disabled="!nextCode" @click="fly(1)">›</button>
+          <span v-if="pos" class="card-sheet__pos">{{ pos }}</span>
         </div>
         <div class="card-sheet__text">
           <span v-if="eyebrow" class="card-sheet__eyebrow">{{ eyebrow }}</span>
@@ -125,6 +180,53 @@ function choose(index: number) {
   inset: -24px -30px;
   z-index: -1;
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.78) 45%, transparent 100%);
+}
+.card-sheet__art {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: 10px;
+}
+.card-sheet__stack {
+  grid-column: 2;
+  position: relative;
+}
+.card-sheet__stack--swipe {
+  touch-action: none;
+}
+.card-sheet__img--under {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.card-sheet__img--top {
+  position: relative;
+}
+.card-sheet__nav {
+  width: 40px;
+  height: 64px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--usable) 45%, transparent);
+  background: rgba(10, 12, 18, 0.8);
+  color: var(--gothic-gold-bright);
+  font-size: 22px;
+  cursor: pointer;
+}
+.card-sheet__nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.card-sheet__nav--prev {
+  grid-column: 1;
+}
+.card-sheet__nav--next {
+  grid-column: 3;
+}
+.card-sheet__pos {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  opacity: 0.65;
 }
 .card-sheet__img {
   display: block;

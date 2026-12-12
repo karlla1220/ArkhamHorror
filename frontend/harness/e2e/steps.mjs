@@ -119,15 +119,52 @@ export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? 
 // location opens its ways to investigate it, and the tile picks one.
 export async function investigate(c, seat, tile = '기본 조사') {
   const p = c.page(seat)
-  await c.press(p.locator('[data-dock-category="investigate"]').first())
-  await c.press(p.locator('.card-frame-inner.focus-target').first())
+  if (c.touch) {
+    // A phone has no dock buttons for it: tap the location, its action list opens.
+    await c.press(p.locator('.location-cards-container .card-frame-inner').first())
+  } else {
+    await c.press(p.locator('[data-dock-category="investigate"]').first())
+    await c.press(p.locator('.card-frame-inner.focus-target').first())
+  }
   await c.answer(seat, (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: tile }))
+}
+
+// Fight an enemy: the dock's Fight then the enemy with a mouse; on a phone, tap the
+// enemy and its action list opens. `tile` names the row to pick.
+export async function fight(c, seat, enemyId, tile = '기본 공격') {
+  const p = c.page(seat)
+  if (!c.touch) await c.press(p.locator('[data-dock-category="fight"]').first())
+  await c.press(p.locator(thumb(enemyId)).first())
+  await c.press(p.locator('.action-picker-backdrop .wide-tile', { hasText: tile }).first())
 }
 
 // Answer the one choice a card offers (a commit, an uncommit): a mouse clicks the card;
 // a finger taps it, which opens the card view, and presses the view's button.
 export async function answerCard(c, seat, card) {
   if (!c.touch) return c.answer(seat, card)
+  await bringToFanFocus(c.page(seat), card(c.page(seat)))
   await c.press(card(c.page(seat)))
   await c.answer(seat, (p) => p.locator('[data-card-sheet] .card-sheet__action').first())
+}
+
+// A hand card on a phone sits in the fan, mostly under its neighbours until it is in the
+// middle: drag the fan sideways (as a finger would) until it is. Nothing for other cards.
+async function bringToFanFocus(page, card) {
+  for (let i = 0; i < 12; i++) {
+    const at = await card.evaluate((el) => {
+      const fan = el.closest('.hand-fan')
+      if (!fan) return null
+      const r = el.getBoundingClientRect()
+      const f = fan.getBoundingClientRect()
+      return { dx: f.x + f.width / 2 - (r.x + r.width / 2), y: f.y + f.height / 2, x: f.x + f.width / 2 }
+    })
+    if (!at || Math.abs(at.dx) < 20) return
+    const step = Math.sign(at.dx) * 40
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + step / 2, at.y, { steps: 2 })
+    await page.mouse.move(at.x + step, at.y, { steps: 2 })
+    await page.mouse.up()
+    await page.waitForTimeout(260)
+  }
 }
