@@ -112,6 +112,18 @@ test('deck upgrade XP', async (t) => {
     })
   }
 
+  // The same cases on the card data the app ships: cards_en.json + taboos.json.
+  const { arkhamDbCardSource } = await server.ssrLoadModule('/src/arkham/deckUpgrade/arkhamDbSource.ts')
+  const publicFile = (name) => JSON.parse(readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8'))
+  const ourSource = arkhamDbCardSource(publicFile('cards_en.json'), publicFile('taboos.json'))
+  for (const [label, name] of cases) {
+    await t.test(`our card data: ${label}`, () => {
+      const prev = resolveUpgradeDeck(deck(`${name}_1`), ourSource)
+      const next = resolveUpgradeDeck(deck(`${name}_2`), ourSource)
+      assert.equal(upgradeStats(prev, next).xpSpent, next.xp)
+    })
+  }
+
   await t.test('Arcane Research and Down the Rabbit Hole: optimize across customizable and card upgrades', () => {
     const [prev, next] = pair('arcane_research_dtrh_customizable')
     const stats = upgradeStats(prev, next)
