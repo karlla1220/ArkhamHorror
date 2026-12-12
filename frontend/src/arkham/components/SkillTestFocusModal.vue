@@ -3,6 +3,8 @@ import { playerBack } from '@/arkham/cardArt'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -28,6 +30,7 @@ import {
   resolvePromptHeader,
   skillTestResolving,
   choicesOf,
+  choicesForEntity,
   reactionStackOf,
   type InterpretedChoice,
   type Surface,
@@ -467,6 +470,24 @@ function choose(idx: number) {
   emit('choose', idx)
 }
 
+/* Touch has no hover: a tap on a card here opens the card view, whose buttons are this
+ * seat's choices on that card (choicesForEntity), so a commit is one more tap. A mouse
+ * keeps the hover overlay and answers on click, as before. Screen state only. */
+const finePointer = useFinePointer()
+const sheet = ref<{ code: string; ids: (string | null | undefined)[]; eyebrow: string } | null>(null)
+const sheetChoices = computed(() => (sheet.value ? choicesForEntity(hub.value, ...sheet.value.ids) : []))
+function openSheet(code: string | null | undefined, ids: (string | null | undefined)[], eyebrow = '') {
+  if (code) sheet.value = { code, ids, eyebrow }
+}
+/* A commit slot: a click answers with a mouse; a tap opens the card view. */
+function pressSlot(slot: { code: string; cardId: string | null; item: InterpretedChoice | null }) {
+  if (finePointer.value) {
+    if (slot.item) choose(slot.item.index)
+    return
+  }
+  openSheet(slot.code, [slot.cardId, slot.item?.targetRef?.cardId, slot.item?.targetRef?.id])
+}
+
 function switchToSeat(seatPlayerId: string) {
   if (switchInvestigator) switchInvestigator(seatPlayerId)
 }
@@ -857,7 +878,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       :question="game.question?.[playerId]"
     >
       <template v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard" #card>
-        <div class="st-card-pane">
+        <div class="st-card-pane" @click="!finePointer && targetCard && openSheet(Cards.toCardContents(targetCard).cardCode, [targetCardId])">
           <div v-if="swarmEnemy || deckCardEnemy" class="st-target-card st-target-card--swarm">
             <img :src="playerBack()" class="card" />
             <Card
@@ -1068,6 +1089,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               v-for="m in skillMods"
               :key="m.key"
               class="st-source-mod"
+              @click="!finePointer && openSheet(m.code, [])"
               :data-value="m.value"
               :title="`${lookupCardName(dbCards, m.code, m.code)} ${signedValue(m.value)}`"
             >
@@ -1103,8 +1125,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef) ?? undefined : undefined"
               :selected="slot.committed"
               :title="slot.committed && slot.item ? t('hud.skillTest.uncommit') : undefined"
-              :tabindex="slot.item ? undefined : -1"
-              @click="slot.item && choose(slot.item.index)"
+              :tabindex="slot.item || !finePointer ? undefined : -1"
+              @click="pressSlot(slot)"
             />
             <img v-if="slot.portrait" :src="slot.portrait" alt="" class="st-commit-slot__by" />
             <!-- What a click does, on hover: + puts it in, − takes it back. -->
@@ -1372,6 +1394,15 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           </button>
         </div>
       </template>
+      <CardSheet
+        v-if="sheet"
+        :game="game"
+        :code="sheet.code"
+        :eyebrow="sheet.eyebrow"
+        :choices="sheetChoices"
+        @choose="choose"
+        @close="sheet = null"
+      />
     </FocusStage>
   </template>
 </template>
@@ -2337,21 +2368,31 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   }
 }
 
-/* Phone: the shell stacks the card above the column. The column's fixed height plus the
-   card ran past the screen's foot and hid the buttons, and 92vw plus the padding ran past
-   its sides. Here the stage fills the screen, the card shrinks to a strip, and the column
-   takes what is left, so the body scrolls between the heading and the buttons. Three
-   classes to outrank FocusStage's scoped rules. */
+/* Phone (--layout-compact-max): the stage fills the screen under the game bar and the
+   column takes all of it, so the body scrolls between the heading and the buttons. The
+   target card is a thumbnail at the heading's start, one line with the title (a tap opens
+   the card view); the source card is the cause row's. Three classes to outrank
+   FocusStage's scoped rules. */
 @media (max-width: 800px) {
   :global(.fs.skill-test-focus-wrapper.fs--scene) {
     padding: 86px 8px 8px;
   }
   :global(.fs.skill-test-focus-wrapper .fs-stage) {
+    position: relative;
     width: 100%;
     height: 100%;
     max-width: 100%;
     align-items: stretch;
-    gap: 10px;
+    gap: 0;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-card) {
+    position: absolute;
+    left: 0;
+    top: 2px;
+    z-index: 2;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-card::before) {
+    display: none;
   }
   :global(.fs.skill-test-focus-wrapper .fs-column) {
     width: auto;
@@ -2361,8 +2402,18 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     min-height: 0;
     max-height: none;
   }
-  /* The tool chips drop under the title instead of pushing past the edge. */
+  :global(.fs.skill-test-focus-wrapper:has(.st-card-pane) .fs-heading) {
+    padding-left: 44px;
+  }
+  /* The tool chips take a row of their own under the title, always, so a chip that
+     comes or goes during the test never moves what is under the heading. */
   :global(.fs.skill-test-focus-wrapper .fs-heading) {
+    flex-wrap: wrap;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-tools) {
+    flex: 1 0 100%;
+    order: 3;
+    min-height: 30px;
     flex-wrap: wrap;
   }
   :global(.fs.skill-test-focus-wrapper .fs-titles) {
@@ -2370,17 +2421,36 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   }
   .st-card-pane {
     flex: none;
-    flex-direction: row;
-    justify-content: center;
-    align-items: flex-end;
+    cursor: pointer;
   }
   .st-target-card :deep(.card),
   .st-target-card--concealed {
-    width: 84px !important;
-    border-radius: 6px;
+    width: 34px !important;
+    border-radius: 4px;
+    box-shadow: none;
   }
-  .st-source-subcard :deep(.card) {
-    width: 60px !important;
+  .st-target-card--swarm > img.card {
+    display: none;
+  }
+  .st-source-subcard {
+    display: none;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-title) {
+    font-size: 1.35rem;
+    line-height: 1.2;
+  }
+  /* The commit row scrolls sideways at a card's width instead of squeezing every card;
+     the name ribbon goes, a tap opens the card view with the whole card. */
+  .st-commit-hand-list {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .st-commit-slot {
+    flex: 0 0 60px;
+  }
+  .st-commit-slot :deep(.hybrid-card__ribbon),
+  .st-commit-slot :deep(.hybrid-card__text) {
+    display: none;
   }
 }
 </style>
