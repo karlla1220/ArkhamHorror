@@ -74,6 +74,8 @@ import DamageSoakModal from '@/arkham/components/DamageSoakModal.vue';
 import ScenarioDeck from '@/arkham/components/ScenarioDeck.vue';
 import CthulhuBoard from '@/arkham/components/TheDrownedCity/CthulhuBoard.vue';
 import LocationCell from '@/arkham/components/LocationCell.vue';
+import GroupItem from '@/arkham/components/GroupItem.vue'
+import { sameKeys, sameJson } from '@/arkham/components/groupKeys'
 import { isCthulhuBoardEnemyInPlay } from '@/arkham/components/TheDrownedCity/cthulhuBoard';
 import ScenarioDebug from '@/arkham/components/ScenarioDebug.vue';
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue';
@@ -562,6 +564,23 @@ const locationGroupBoxes = computed(() => {
 
 /** Locations the outer grid places directly, i.e. everything not inside a box. */
 const ungroupedLocations = computed(() => locations.value.filter(l => !l.group))
+
+/* What the map's TransitionGroup reads: the key of each child, the same arrays while
+ * unchanged (GroupItem.vue). Each list as the template had it. */
+const mapKeys = computed<Record<string, string[]>>((prev) => {
+  const next: Record<string, string[]> = {
+    boxes: locationGroupBoxes.value.map((b) => b.key),
+    locations: ungroupedLocations.value.map((l) => l.id),
+    enemies: enemiesAsLocations.value.map((e) => e.id),
+    stories: gridStories.value.map((e) => e.story.id),
+    concealed: gridConcealed.value.map((g) => `${g.position.x}-${g.position.y}`),
+    barriers: barriers.value ? Object.keys(barriers.value) : [],
+    unused: props.scenario.usesGrid ? unusedLabels.value : [],
+  }
+  if (!prev) return next
+  const kept = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, sameKeys(prev[k], v)]))
+  return Object.keys(kept).every((k) => kept[k] === prev[k]) ? prev : kept
+})
 
 const hasAnyOffset = computed(() =>
   Object.keys(locationOffsets.value).length > 0
@@ -1559,7 +1578,8 @@ const gridAreas = computed(()=>{
 // transform: scale() is used rather than CSS zoom because it is handled consistently
 // by getBoundingClientRect() in all browsers. The scroll area doesn't follow transform
 // automatically, so we set margins after each render to compensate.
-const locationStyles = computed(() => {
+const locationStyles = computed<Record<string, string | number>>((prev) => sameJson(prev, locationStylesNow()))
+function locationStylesNow(): Record<string, string | number> {
   const pad = layoutPadding.value
   const mobileEdgePadding = isMobile.value ? 140 : 0
   return {
@@ -1577,7 +1597,7 @@ const locationStyles = computed(() => {
     paddingTop: `${pad.top}px`,
     paddingBottom: `${pad.bottom}px`,
   }
-})
+}
 
 async function updateScrollMargins() {
   await nextTick()
@@ -3353,14 +3373,14 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @choose="choose"
         />
         <transition-group name="map" tag="div" ref="locationMap" class="location-cards" :css="props.scenario.id !== 'c10651'" :style="locationStyles" @before-leave="beforeLeave">
+          <!-- The group reads only key lists (mapKeys); each child is drawn in its own GroupItem (why: GroupItem.vue). -->
           <!-- Keyed by id, not label: a location that changes grid label (the
                Great Lift sliding between levels) must stay the same element so
                TransitionGroup FLIP-animates it into its new cell. Keying by
                label made that read as a leave + enter, so it teleported. -->
           <!-- A group's box is its own grid area and lays its members out inside it. -->
+          <GroupItem v-for="boxKey in mapKeys.boxes" :key="`group-${boxKey}`" :get="() => locationGroupBoxes.find((b) => b.key === boxKey)!" v-slot="{ value: box }">
           <div
-            v-for="box in locationGroupBoxes"
-            :key="`group-${box.key}`"
             class="location-group"
             :class="{ 'location-group--dragging': draggingLocationIds.includes(box.members[0].id) }"
             :data-id="box.key"
@@ -3385,9 +3405,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
               @show="doShowCards"
             />
           </div>
+          </GroupItem>
+          <GroupItem v-for="locationId in mapKeys.locations" :key="locationId" :get="() => ungroupedLocations.find((l) => l.id === locationId)!" v-slot="{ value: location }">
           <LocationCell
-            v-for="location in ungroupedLocations"
-            :key="location.id"
             :game="game"
             :playerId="playerId"
             :location="location"
@@ -3404,9 +3424,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             @choose="choose"
             @show="doShowCards"
           />
+          </GroupItem>
+          <GroupItem v-for="enemyId in mapKeys.enemies" :key="enemyId" :get="() => enemiesAsLocations.find((e) => e.id === enemyId)!" v-slot="{ value: enemy }">
           <EnemyView
-            v-for="enemy in enemiesAsLocations"
-            :key="enemy.id"
             :enemy="enemy"
             :game="game"
             :playerId="playerId"
@@ -3418,20 +3438,20 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             ]"
             @choose="choose"
           />
+          </GroupItem>
           <!-- A story in a grid cell of its own, beside the map rather than at a
                location (Red Sunrise's Path Forward). -->
+          <GroupItem v-for="storyId in mapKeys.stories" :key="`grid-story-${storyId}`" :get="() => gridStories.find((e) => e.story.id === storyId)!" v-slot="{ value: entry }">
           <div
-            v-for="entry in gridStories"
-            :key="`grid-story-${entry.story.id}`"
             class="grid-story"
             :data-label="entry.area"
             :style="{ 'grid-area': entry.area, 'justify-self': 'center', 'align-self': 'center' }"
           >
             <Story :story="entry.story" :game="game" :playerId="playerId" @choose="choose" />
           </div>
+          </GroupItem>
+          <GroupItem v-for="concealedKey in mapKeys.concealed" :key="concealedKey" :get="() => gridConcealed.find((g) => `${g.position.x}-${g.position.y}` === concealedKey)!" v-slot="{ value: group }">
           <div
-            v-for="group in gridConcealed"
-            :key="`${group.position.x}-${group.position.y}`"
             class='concealed-card-group'
             :style="{'grid-area': positionToGridArea(group.position)}"
           >
@@ -3441,16 +3461,16 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             </div>
             <ConcealedCardView v-for="card in group.known" :key="card.id" :card="card" :game="game" :playerId="playerId" @choose="choose" />
           </div>
+          </GroupItem>
 
-          <template v-if="barriers">
-            <div v-for="[area, amount] in Object.entries(barriers)" :key="area" class="barrier" :class="{ vertical: isVertical(area) }" :style="{ 'grid-area': `barrier-${area}` }">
+          <GroupItem v-for="area in mapKeys.barriers" :key="area" :get="() => (barriers as Record<string, number> | undefined)?.[area] ?? 0" v-slot="{ value: amount }">
+            <div class="barrier" :class="{ vertical: isVertical(area) }" :style="{ 'grid-area': `barrier-${area}` }">
               <img v-for="n in amount" :key="n" :src="imgsrc('tokens/resource.png')" />
-              <button v-if="debug.active && (amount as number > 0)" @click="debug.send(game.id, {tag: 'ScenarioCountDecrementBy', contents: [{ 'tag': 'Barriers', 'contents': area.split('--') }, 1]})">x</button>
+              <button v-if="debug.active && (amount > 0)" @click="debug.send(game.id, {tag: 'ScenarioCountDecrementBy', contents: [{ 'tag': 'Barriers', 'contents': area.split('--') }, 1]})">x</button>
             </div>
-          </template>
+          </GroupItem>
 
-          <template v-if="scenario.usesGrid">
-            <template v-for="u in unusedLabels" :key="u">
+          <GroupItem v-for="u in mapKeys.unused" :key="u">
               <div
                 v-if="unusedCanInteract(u) !== -1"
                 class="empty-grid-position card"
@@ -3459,8 +3479,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
                 @click="choose(unusedCanInteract(u))"
                 >
               </div>
-            </template>
-          </template>
+          </GroupItem>
         </transition-group>
         <div v-if="playerLocationZones.length > 0" class="player-location-zones">
           <section
