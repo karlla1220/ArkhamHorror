@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
-import { artCrop } from '@/arkham/cardImages'
+import { artCrop, thumbOf } from '@/arkham/cardImages'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
@@ -134,7 +134,7 @@ function activate() {
       @keydown.enter.prevent="activate"
     >
       <div class="hud-slot-cell__art">
-        <img :src="tile.image" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" :style="{ objectPosition: artCrop(tile.kind) }" draggable="false" />
+        <img :src="thumbOf(tile.image)" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" :style="{ objectPosition: artCrop(tile.kind) }" draggable="false" />
         <div class="hud-slot-cell__scrim" aria-hidden="true" />
         <span v-if="tile.tag" class="hud-slot-cell__slot-tag" :class="tagTone && `hud-slot-cell__slot-tag--${tagTone}`">
           <img
