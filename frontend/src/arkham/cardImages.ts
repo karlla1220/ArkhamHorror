@@ -13,6 +13,7 @@ import type { Act } from '@/arkham/types/Act'
 import type { Agenda } from '@/arkham/types/Agenda'
 import type { Source } from '@/arkham/types/Source'
 import { agendaIsBack } from '@/arkham/interpreter/agendaActAdvance'
+import { sideFor } from '@/arkham/thumbs'
 
 export function cardArt(cardCode: string, suffix: string = ''): string {
   return `${cardCode.replace(/^c/, '')}${suffix}`
@@ -117,11 +118,15 @@ export function portraitImage(cardCode: string, suffix: string = ''): string {
 
 export { thumbOf } from '@/arkham/thumbs'
 
-/* A portrait drawn small (turn indicator, the map's minis, peer marks): the web-sized copy
- * scripts/web-assets.mjs makes of every printed portrait. */
-export function portraitThumb(cardCode: string, suffix: string = ''): string {
+// The heights scripts/web-assets.mjs makes every printed portrait at (web/portraits/<h>/).
+const PORTRAIT_SIDES = [60, 120, 240]
+
+/* A portrait drawn small (a choice chip, the turn indicator, the map's minis): a web-sized copy
+ * of the printed portrait, the one nearest above `px`, the portrait's full height as drawn in
+ * CSS px (a 44 px square crop of one is 68 px tall). See sideFor. */
+export function portraitThumb(cardCode: string, suffix: string, px: number): string {
   if (isCustomCardCode(cardCode)) return portraitImage(cardCode, suffix)
-  return imgsrc(`web/portraits/${cardArt(cardCode, suffix)}.jpg`)
+  return imgsrc(`web/portraits/${sideFor(PORTRAIT_SIDES, px)}/${cardArt(cardCode, suffix)}.jpg`)
 }
 
 // YithianForm, HomunculusForm, and ShatteredForm portraits use the
@@ -130,13 +135,14 @@ export function portraitThumb(cardCode: string, suffix: string = ''): string {
 export function investigatorPortrait(
   game: Game,
   investigatorId: string,
-  suffix: string = ''
+  suffix: string = '',
+  px?: number, // drawn height: a web-sized copy (portraitThumb) instead of the printed portrait
 ): string {
   const player = game.investigators?.[investigatorId]
   const code = (player?.form.tag === 'YithianForm' || player?.form.tag === 'HomunculusForm' || player?.form.tag === 'ShatteredForm')
     ? investigatorId
     : (player?.cardCode ?? investigatorId)
-  return portraitImage(code, suffix)
+  return px ? portraitThumb(code, suffix, px) : portraitImage(code, suffix)
 }
 
 // Art code of an agenda. c03276a and c03279a flip to their own `b` side; other

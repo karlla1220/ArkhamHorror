@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { encounterBack, playerBack } from '@/arkham/cardArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import { portraitImage } from '@/arkham/cardImages'
+import { portraitThumb } from '@/arkham/cardImages'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -185,7 +185,7 @@ const isTreacheryCard = computed(
     </template>
 
     <template v-if="drawer" #lead>
-      <img :src="portraitImage(drawer.cardCode)" alt="" class="crf-portrait" />
+      <img :src="portraitThumb(drawer.cardCode, '', 70)" alt="" class="crf-portrait" />
     </template>
     <template v-if="cardSubname" #heading>
       <div class="crf-subname">{{ cardSubname }}</div>
