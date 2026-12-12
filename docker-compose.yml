@@ -82,6 +82,25 @@ services:
     volumes:
       - ./frontend/public/img:/opt/arkham/src/frontend/dist/img
       - ./frontend-3ed/public/img:/opt/arkham/src/frontend-3ed/dist/img
+  # Deck-upgrade AI recommendations. Opt in with COMPOSE_PROFILES=advisor. The
+  # browser reaches it through web's nginx at /advisor/; no published port. It
+  # checks the caller by reading the game from web with the caller's token.
+  advisor:
+    profiles: ["advisor"]
+    build:
+      context: .
+      dockerfile: advisor/Dockerfile
+    restart: unless-stopped
+    environment:
+      - ADVISOR_MODEL=${ADVISOR_MODEL:-}  # e.g. anthropic:claude-haiku-5-5
+      - ADVISOR_MAX_CALLS=${ADVISOR_MAX_CALLS:-5}
+      - ADVISOR_BACKEND_URL=${ADVISOR_BACKEND_URL:-http://web:3000}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GOOGLE_GENERATIVE_AI_API_KEY=${GOOGLE_GENERATIVE_AI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - ADVISOR_BASE_URL=${ADVISOR_BASE_URL:-}
+      - ADVISOR_API_KEY=${ADVISOR_API_KEY:-}
   fetch-images:
     profiles: ["fetch-images"]
     image: amazon/aws-cli
