@@ -191,7 +191,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   border-radius: 12px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
 
-  @media (max-width: 768px) {
+  @media (max-width: 800px) {
     gap: 14px;
     padding: 14px;
   }

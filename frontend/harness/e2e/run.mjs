@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs scenarios against a running frontend, one after another:
-//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--headed] [--until <n>]
+//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|both] [--headed] [--until <n>]
 //   node harness/e2e/run.mjs all --base …            (every file in scenarios/)
 // Exit 0 when every step of every scenario passed. Each scenario writes its
 // report and screenshots to harness/e2e/out/<scenario>-<time>/; a run of more
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { importFixture } from './fixture.mjs'
 import { engine as makeEngine, debug } from './engine.mjs'
 import { openTable } from './table.mjs'
+import { DEVICES, isTouch } from './devices.mjs'
 import { wentBack } from './recorder.mjs'
 import { SEATS } from './seats.mjs'
 
@@ -30,6 +31,13 @@ const scenarioNames = asked.includes('all')
   ? readdirSync(resolve(here, 'scenarios')).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).map((f) => f.replace(/\.mjs$/, '')).sort()
   : asked
 const until = Number(opt('until', Infinity))
+// desktop (1600×900, mouse) by default; phone is 390×844 with touch; both runs each scenario twice.
+const deviceArg = opt('device', 'desktop')
+const devices = deviceArg === 'both' ? Object.keys(DEVICES) : [deviceArg]
+if (!devices.every((d) => DEVICES[d])) {
+  console.error(`--device must be ${Object.keys(DEVICES).join(', ')} or both`)
+  process.exit(2)
+}
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -47,9 +55,9 @@ function viewDiff(a, b, path = '') {
   return [`${path}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`]
 }
 
-async function runScenario(name) {
+async function runScenario(name, device) {
   const scenario = await import(`./scenarios/${name}.mjs`)
-  const outDir = resolve(here, 'out', `${name}-${stamp()}`)
+  const outDir = resolve(here, 'out', `${name}-${device}-${stamp()}`)
   mkdirSync(outDir, { recursive: true })
 
   const started = Date.now()
@@ -64,7 +72,7 @@ async function runScenario(name) {
   const g0 = await engine.get()
   const pidOf = Object.fromEntries(Object.values(g0.investigators).map((i) => [i.id, i.playerId]))
   const table = await openTable({
-    base, gameId, headed: args.includes('--headed'),
+    base, gameId, device, headed: args.includes('--headed'),
     seats: SEATS.map((s) => ({ ...s, token: tokens[s.name] })),
     onError: (seat, message) => errors.push({ seat, message, at: Date.now() }),
   })
@@ -74,6 +82,11 @@ async function runScenario(name) {
 
   // What a step gets. Moves click in one seat's window; checks read every window.
   const ctx = {
+    device,
+    // A finger: no hover, a tap. Helpers branch on this; scenarios do not.
+    touch: isTouch(device),
+    // Press a target the way this device does.
+    press: (locator) => (isTouch(device) ? locator.tap() : locator.click()),
     engine, gameId, names, sleep,
     page: (seat) => table.seats[seat].page,
     read: (seat) => table.read(seat),
@@ -114,8 +127,8 @@ async function runScenario(name) {
       const before = (await engine.get()).scenarioSteps
       if (typeof before !== 'number') throw new Error(`the engine's step counter read as ${before}`)
       const page = table.seats[seat].page
-      await (typeof target === 'string' ? page.locator(target).first() : target(page)).click()
-      await page.mouse.move(2, 898) // off the board, so no hover overlay sits in later screenshots
+      await ctx.press(typeof target === 'string' ? page.locator(target).first() : target(page))
+      if (!ctx.touch) await page.mouse.move(2, 898) // off the board, so no hover overlay sits in later screenshots
       await ctx.until(`${seat}'s answer to reach the engine`, async () => (await engine.get()).scenarioSteps > before)
     },
     // The seat's screen once playback is over and two reads 1 s apart agree.
@@ -292,9 +305,9 @@ async function runScenario(name) {
     ...reloads.map((r) => `- step ${r.step}, ${r.seat} (${r.surfaces}): ${r.ok ? 'same' : `**differs**: ${r.diff.join('; ').replace(/\|/g, '\\|')}`}`),
   ]
   writeFileSync(resolve(outDir, 'report.md'), lines.join('\n') + '\n')
-  console.log(`\n${name}: ${failed ? 'FAIL' : 'PASS'} in ${total}s — ${resolve(outDir, 'report.md')}`)
+  console.log(`\n${name} [${device}]: ${failed ? 'FAIL' : 'PASS'} in ${total}s — ${resolve(outDir, 'report.md')}`)
   return {
-    name, failed, total, report: resolve(outDir, 'report.md'),
+    name, device, failed, total, report: resolve(outDir, 'report.md'),
     steps: `${results.filter((r) => r.ok).length}/${scenario.steps.length}`,
     failedStep: results.find((r) => !r.ok)?.name ?? (found.length ? 'recorder' : flagged.length ? `product bug flagged at step ${flagged.map((f) => f.step).join(', ')}` : ''),
     reloads: `${reloads.filter((r) => r.ok).length}/${reloads.length}`,
@@ -302,13 +315,13 @@ async function runScenario(name) {
 }
 
 const runs = []
-for (const name of scenarioNames) {
+for (const device of devices) for (const name of scenarioNames) {
   try {
-    runs.push(await runScenario(name))
+    runs.push(await runScenario(name, device))
   } catch (e) {
     // Setup or opening the windows failed: no step ran.
-    console.log(`\n${name}: FAIL before the first step — ${e.message.split('\n')[0]}`)
-    runs.push({ name, failed: true, total: '-', report: '', steps: '0', failedStep: `setup: ${e.message.split('\n')[0]}`, reloads: '-' })
+    console.log(`\n${name} [${device}]: FAIL before the first step — ${e.message.split('\n')[0]}`)
+    runs.push({ name, device, failed: true, total: '-', report: '', steps: '0', failedStep: `setup: ${e.message.split('\n')[0]}`, reloads: '-' })
   }
 }
 if (runs.length > 1) {
@@ -318,9 +331,9 @@ if (runs.length > 1) {
     '',
     `- base: ${base}`,
     '',
-    '| scenario | result | steps passed | reload checks same | time | failed at | report |',
-    '|---|---|---|---|---|---|---|',
-    ...runs.map((r) => `| ${r.name} | ${r.failed ? '**FAIL**' : 'pass'} | ${r.steps} | ${r.reloads} | ${r.total}s | ${r.failedStep.replace(/\|/g, '\\|')} | ${r.report ? `[report](${r.report})` : ''} |`),
+    '| scenario | device | result | steps passed | reload checks same | time | failed at | report |',
+    '|---|---|---|---|---|---|---|---|',
+    ...runs.map((r) => `| ${r.name} | ${r.device} | ${r.failed ? '**FAIL**' : 'pass'} | ${r.steps} | ${r.reloads} | ${r.total}s | ${r.failedStep.replace(/\|/g, '\\|')} | ${r.report ? `[report](${r.report})` : ''} |`),
   ].join('\n') + '\n')
   console.log(`\n${runs.filter((r) => !r.failed).length}/${runs.length} scenarios passed — ${file}`)
 }

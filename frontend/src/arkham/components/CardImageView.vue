@@ -290,7 +290,7 @@ const cardName = (card: Arkham.CardDef) => {
   border-radius: 12px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
 
-  @media (max-width: 768px) {
+  @media (max-width: 800px) {
     grid-template-columns: 1fr;
   }
 }

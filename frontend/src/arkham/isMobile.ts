@@ -1,20 +1,9 @@
-import { ref, onMounted, onUnmounted } from 'vue';
+import { useCompactLayout } from '@/arkham/composables/useLayout'
 
+/** The phone layout, kept for the components that still branch on it. Being
+ *  removed: lay out with CSS at `--layout-compact-max`, and ask
+ *  `useFinePointer` when the input (hover vs tap) is what matters. ESLint
+ *  blocks new imports of this file. */
 export function IsMobile() {
-  const isMobile = ref(false);
-
-  function updateIsMobile() {
-    isMobile.value = window.innerWidth <= 800;
-  }
-
-  onMounted(() => {
-    updateIsMobile();
-    window.addEventListener('resize', updateIsMobile);
-  });
-
-  onUnmounted(() => {
-    window.removeEventListener('resize', updateIsMobile);
-  });
-
-  return { isMobile };
+  return { isMobile: useCompactLayout() }
 }

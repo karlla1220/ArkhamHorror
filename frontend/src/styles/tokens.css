@@ -3,6 +3,14 @@
 
   --nav-height: 36px;
 
+  /* The one width boundary of the game layout: at or below it, the phone layout.
+     Media queries cannot read a custom property, so game CSS writes the same
+     number, `@media (max-width: 800px)`; JS reads this token (useLayout.ts). */
+  --layout-compact-max: 800px;
+  /* A narrower desktop: the focus stages shrink their side padding below it
+     (FocusStage.vue, SkillTestFocusModal.vue). Same rule: CSS writes 1100px. */
+  --layout-narrow-max: 1100px;
+
   /* The modifier pip's hit area. It is centred ON a card's corner, so half of
      it hangs outside the card -- any clipping ancestor has to reserve
      --modifier-pip-overhang or the top row of a board loses its pips.

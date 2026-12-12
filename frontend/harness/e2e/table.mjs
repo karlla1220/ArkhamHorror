@@ -1,5 +1,6 @@
 // The browser half: one context per seat, a screen reader that turns each
 // seat's window into plain data, and a recorder that samples it in the page.
+import { DEVICES } from './devices.mjs'
 import { chromium } from 'playwright'
 
 // Every focus screen stands on FocusStage (`.fs`, teleported to body); the
@@ -103,11 +104,11 @@ function readView({ surfaceClasses, readScreenSrc }) {
 }
 
 // One line per screen state, for the recorder's "went back" check.
-export async function openTable({ base, gameId, seats, headed = false, onError }) {
+export async function openTable({ base, gameId, seats, headed = false, onError, device = 'desktop' }) {
   const browser = await chromium.launch({ headless: !headed })
   const table = {}
   for (const s of seats) {
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, locale: 'ko-KR' })
+    const ctx = await browser.newContext({ ...DEVICES[device], locale: 'ko-KR' })
     await ctx.addCookies([{ name: 'arkham-token', value: s.token, url: base }])
     await ctx.addInitScript(() => localStorage.setItem('language', 'ko'))
     // VUE_PERF=1: src/devRenderProfile.ts tallies renders per step (run.mjs writes perf-<n>.json).
