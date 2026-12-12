@@ -2342,7 +2342,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
    its sides. Here the stage fills the screen, the card shrinks to a strip, and the column
    takes what is left, so the body scrolls between the heading and the buttons. Three
    classes to outrank FocusStage's scoped rules. */
-@media (max-width: 760px) {
+@media (max-width: 800px) {
   :global(.fs.skill-test-focus-wrapper.fs--scene) {
     padding: 86px 8px 8px;
   }

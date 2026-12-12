@@ -571,7 +571,7 @@ function choiceTitle(item: InterpretedChoice): string {
   flex-shrink: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 800px) {
   .action-command-dock {
     left: 6px;
     bottom: 6px;

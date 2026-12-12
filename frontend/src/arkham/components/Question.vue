@@ -1335,7 +1335,7 @@ section {
   gap: 10px;
   background-image: v-bind(grunge);
   background-size: cover;
-  @media (max-width: 768px) {
+  @media (max-width: 800px) {
     max-width: 100%;
     font-size: 1.2em;
     text-justify: inter-character;

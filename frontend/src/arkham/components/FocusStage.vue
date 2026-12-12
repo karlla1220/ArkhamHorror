@@ -395,7 +395,7 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   .fs--modal { padding: 54px 16px 80px; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 800px) {
   .fs-stage {
     flex-direction: column;
     gap: 16px;

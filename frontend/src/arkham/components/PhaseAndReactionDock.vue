@@ -337,7 +337,7 @@ function triggerChoice(index: number) {
   height: 100%;
   user-select: none;
 
-  @media (max-width: 768px) and (orientation: portrait) {
+  @media (max-width: 800px) and (orientation: portrait) {
     display: none;
   }
 }
@@ -655,7 +655,7 @@ function triggerChoice(index: number) {
   font-weight: 700;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 800px) {
   .phase-reaction-dock {
     top: 48px;
     right: 6px;

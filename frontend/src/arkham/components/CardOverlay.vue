@@ -10,6 +10,7 @@ import {
   onUnmounted,
   type VNodeRef,
 } from 'vue'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 import { ARKHAMDB_TOKEN_MAP, arkhamDbTokenRE, cardImg, formatContent, imgsrc, isLocalized, replaceArkhamDbText, toCamelCase, withoutLanguageRoot } from '@/arkham/helpers'
 import { useUnwatermarked, warmCards } from '@/arkham/unwatermark'
 import { originalArt } from '@/arkham/artVariants'
@@ -118,7 +119,9 @@ const debug = useDebug()
 
 const cardOverlay = ref<HTMLElement | null>(null)
 const hoveredElement = ref<HTMLElement | null>(null)
-const isMobile = ref(false)
+// Touch input (no hover): the overlay takes the whole window. Input, not width: useLayout.ts.
+const finePointer = useFinePointer()
+const isMobile = computed(() => !finePointer.value)
 const overPopover = computed(() => !!hoveredElement.value?.closest('.v-popper__popper'))
 /* A modal whose whole point is showing cards sits on the modal layer, which
  * outranks the preview. Such a modal marks itself and the preview clears it. */
@@ -204,11 +207,6 @@ watch(hoveredElement, (el) => {
   }, 300)
 })
 
-const mq = window.matchMedia('(hover: none) and (pointer: coarse)')
-const updateIsMobile = () => (isMobile.value = mq.matches)
-updateIsMobile()
-onMounted(() => mq.addEventListener?.('change', updateIsMobile))
-onUnmounted(() => mq.removeEventListener?.('change', updateIsMobile))
 
 /* Both of these decide how much of the overlay fits, so they have to be
    reactive rather than read off `window` inside a computed. */

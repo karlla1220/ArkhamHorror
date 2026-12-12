@@ -57,14 +57,14 @@ export async function revealSeen(c, drawer, title, { reload = false } = {}) {
   const wrong = c.names.filter((n) => (cues[n] === 1) !== waiting.has(n))
   if (wrong.length) throw new Error(`the 계속 cue is in ${JSON.stringify(cues)}, the engine waits on ${[...waiting]}`)
   const cueNote = `cue on ${c.names.filter((n) => cues[n]).join(',') || 'nobody'} (engine waits on ${[...waiting]})`
-  for (const n of c.names.filter((n) => !(reload && n === drawer))) await c.page(n).click('.crf-backdrop .crf-continue-btn')
+  for (const n of c.names.filter((n) => !(reload && n === drawer))) await c.press(c.page(n).locator('.crf-backdrop .crf-continue-btn').first())
   if (!reload) return cueNote
   // The reveal is the presentation of a GameCard event, not a question the
   // engine keeps (it already waits on the next seat), so a reload drops it like
   // playback; what it told must still be in the log tail.
   const after = await c.reloadSame(drawer, { transient: ['cardReveal'] })
   if (!after.log.some((l) => l.includes(title))) throw new Error(`after the reload, ${drawer}'s log tail does not name ${title}: ${JSON.stringify(after.log)}`)
-  if (surface(await c.read(drawer), 'cardReveal')) await c.page(drawer).click('.crf-backdrop .crf-continue-btn')
+  if (surface(await c.read(drawer), 'cardReveal')) await c.press(c.page(drawer).locator('.crf-backdrop .crf-continue-btn').first())
   return `${cueNote}; the reveal is gone after ${drawer}'s reload (GameCard is an event, not state); the log tail names ${title}`
 }
 
@@ -119,7 +119,7 @@ export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? 
 // location opens its ways to investigate it, and the tile picks one.
 export async function investigate(c, seat, tile = '기본 조사') {
   const p = c.page(seat)
-  await p.click('[data-dock-category="investigate"]')
-  await p.click('.card-frame-inner.focus-target')
+  await c.press(p.locator('[data-dock-category="investigate"]').first())
+  await c.press(p.locator('.card-frame-inner.focus-target').first())
   await c.answer(seat, (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: tile }))
 }
