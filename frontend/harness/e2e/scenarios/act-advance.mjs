@@ -50,11 +50,6 @@ export const steps = [
         await c.until(`${n} to show act 2`, async () => (await c.settled(n)).board.top.includes('장벽') || 'not yet')
       }
       await c.reloadSame('wendy')
-      // Product bug: the Study leaves through the map's transition-group with Roland's
-      // frozen token still named investigator-<id>, while the Hallway's copy takes the
-      // same name, so Chrome aborts the move's view transition. Clearing the names in the
-      // leaving location (Scenario.vue beforeLeave) fixes it.
-      c.flagErrors(/duplicate view-transition-name: investigator-/, 'the removed Study keeps its investigator view-transition-name while it leaves: duplicate name, the move\'s view transition aborts')
       const g = await c.engine.get()
       const hallway = Object.values(g.locations).find((l) => l.cardCode === 'c01112')
       const where = [...new Set(Object.values(g.investigators).map((i) => i.placement?.contents ?? i.location))]
