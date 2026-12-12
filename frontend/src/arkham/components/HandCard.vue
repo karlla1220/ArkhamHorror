@@ -314,7 +314,7 @@ function oilPaintEffect(canvas, radius, intensity) {
       ref="cardFrame"
       :class="classObject"
       class="card in-hand"
-      :src="thumbOf(image)"
+      :src="thumbOf(image, 200)"
       :data-customizations="JSON.stringify(cardContents.customizations)"
       :data-chained="cardContents.chained || undefined"
       :data-playability-game-id="cardAction === -1 ? game.id : undefined"
