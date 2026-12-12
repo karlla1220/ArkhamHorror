@@ -14,6 +14,7 @@ import type { Game } from '@/arkham/types/Game'
 import { TokenType } from '@/arkham/types/Token'
 import { useDbCardStore } from '@/stores/dbCards'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
+import { playSfx } from '@/arkham/sfx'
 
 const props = defineProps<{
   game: Game
@@ -33,6 +34,8 @@ const { t } = useI18n()
 const dbCards = useDbCardStore()
 
 const currentCardId = computed(() => cardId(props.card))
+// Each card revealed turns over with a sound (sfx.ts).
+watch(currentCardId, () => playSfx('cardFlip'), { immediate: true })
 
 // Who drew it: the treachery's own drawnBy in the state.
 const drawer = computed(() => {
