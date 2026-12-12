@@ -211,12 +211,14 @@ onMounted(() => mq.addEventListener?.('change', updateIsMobile))
 onUnmounted(() => mq.removeEventListener?.('change', updateIsMobile))
 
 /* Base width (portrait) or height (sideways), from the size setting. Never
-   taller than the window, so the larger sizes still fit a short screen. */
+   taller than the window, nor wider than it with the text panel (as wide as
+   overlayW) beside the card, so the larger sizes still fit a small screen. */
 const settings = useSettings()
 const overlayW = computed(() => {
   if (isMobile.value) return CARD_OVERLAY_SIZES.normal
-  const fit = (viewportH.value - 20) * (sideways.value ? 1 : CARD_RATIO)
-  return Math.round(Math.max(CARD_OVERLAY_SIZES.normal, Math.min(CARD_OVERLAY_SIZES[settings.cardOverlaySize], fit)))
+  const fitH = (viewportH.value - 20) * (sideways.value ? 1 : CARD_RATIO)
+  const fitW = (viewportW.value - 40) / (sideways.value ? 1 / CARD_RATIO + 1 : 2)
+  return Math.round(Math.max(CARD_OVERLAY_SIZES.normal, Math.min(CARD_OVERLAY_SIZES[settings.cardOverlaySize], fitH, fitW)))
 })
 
 /* Both of these decide how much of the overlay fits, so they have to be
@@ -225,7 +227,11 @@ const panelStacked = ref(window.matchMedia(PANEL_STACKS_BELOW_CARD).matches)
 const stackMq = window.matchMedia(PANEL_STACKS_BELOW_CARD)
 const updatePanelStacked = () => (panelStacked.value = stackMq.matches)
 const viewportH = ref(window.innerHeight)
-const updateViewportH = () => (viewportH.value = window.innerHeight)
+const viewportW = ref(window.innerWidth)
+const updateViewportH = () => {
+  viewportH.value = window.innerHeight
+  viewportW.value = window.innerWidth
+}
 onMounted(() => {
   stackMq.addEventListener?.('change', updatePanelStacked)
   window.addEventListener('resize', updateViewportH)
@@ -782,7 +788,8 @@ function keepOffFocusPanel(el: HTMLElement) {
   const pad = 10
   const room = Math.min(...panels.map((p) => p.left)) - 2 * pad
   const scale = Math.min(1, room / width)
-  if (scale >= MIN_OFF_PANEL_SCALE) {
+  // Readable is judged against the normal size, so a larger setting never hides what normal would show.
+  if (scale >= MIN_OFF_PANEL_SCALE * CARD_OVERLAY_SIZES.normal / overlayW.value) {
     offPanelScale.value = scale
     overlayPosition.value = { ...overlayPosition.value, left: window.scrollX + pad }
     return
