@@ -1679,8 +1679,10 @@ export const deckErrorMessage = (e: unknown): string | null => {
   return typeof msg === 'string' && msg.length > 0 ? msg : null
 }
 
-export const upgradeDeck = (gameId: string, investigatorId: string, deckUrl?: string, deckList?: ArkhamDbDecklist | null): Promise<void> =>
-  api.put(`arkham/games/${gameId}/decks`, { deckUrl, investigatorId, deckList });
+/* `xpSpent` only from the in-app upgrade, which prices the swaps itself: the
+ * server then keeps the unspent rest. Without it the upgrade spends all XP. */
+export const upgradeDeck = (gameId: string, investigatorId: string, deckUrl?: string, deckList?: ArkhamDbDecklist | null, xpSpent?: number): Promise<void> =>
+  api.put(`arkham/games/${gameId}/decks`, { deckUrl, investigatorId, deckList, xpSpent });
 
 export const updateStandaloneSettings = (gameId: string, settings: StandaloneSetting[]): Promise<void> =>
   api.put(`arkham/games/${gameId}`, {tag: 'StandaloneSettingsAnswer', contents: settings })
