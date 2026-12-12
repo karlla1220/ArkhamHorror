@@ -35,9 +35,10 @@ function names(lang: string): Map<string, string> {
   return names
 }
 
-/* Requests per user, game and investigator.
- * shortcut: per-process counts that only a restart resets, so a long campaign can run out;
- * key it by upgrade too (e.g. the campaign step) if that bites. */
+/* Requests per user, game, investigator and upgrade: the XP on hand only changes
+ * between upgrades, so it tells one upgrade window from the next.
+ * shortcut: per-process counts, reset by a restart; a client can vary the XP it sends,
+ * as it can every other field, since the token is the only check. */
 const requests = new Map<string, number>()
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -85,7 +86,7 @@ createServer(async (req, res) => {
     }
     const parsed = parseRequest(body)
     if (typeof parsed === 'string') return send(res, 400, { errorMsg: parsed })
-    const key = `${user}:${parsed.gameId}:${parsed.investigatorId}`
+    const key = `${user}:${parsed.gameId}:${parsed.investigatorId}:${parsed.xpAvailable}`
     const used = requests.get(key) ?? 0
     if (used >= maxRequests) return send(res, 429, { errorMsg: `AI recommendations are limited to ${maxRequests} per upgrade` })
     requests.set(key, used + 1)
