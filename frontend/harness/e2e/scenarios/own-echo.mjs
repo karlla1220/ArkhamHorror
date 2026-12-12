@@ -4,7 +4,7 @@
 // Then Roland plays Emergency Cache: the play is his click (left out of his window), the 3
 // resources it gives are what the card did (played everywhere). Then Roland draws: a draw is news (the card), so his own window still plays it (the
 // row is his alone to read: the others never play another seat's draw).
-import { id } from '../steps.mjs'
+import { id, answerCard } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 const CACHE = id(951)
@@ -49,7 +49,7 @@ export const steps = [
     run: async (c) => {
       await c.decides('roland')
       await Promise.all(c.names.map((n) => c.page(n).evaluate(RECORD)))
-      await c.answer('roland', 'img.card--can-interact.in-hand[src*="01088"]')
+      await answerCard(c, 'roland', (p) => p.locator('img.card--can-interact.in-hand[src*="01088"]').first())
       const all = await c.until('every window to play the gain, the others the play too', async () => {
         const all = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, await played(c, n)])))
         const gain = (n) => all[n].some((s) => s.includes('자원'))

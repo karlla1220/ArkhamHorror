@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onMounted, Ref, ref, watch } from 'vue'
+import { computed, inject, onMounted, Ref, ref } from 'vue'
 import { CardContents, type Card } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message'
@@ -9,9 +9,8 @@ import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { cardProhibition, isProhibited } from '@/arkham/cardProhibitions'
 import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
-import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import * as ArkhamGame from '@/arkham/types/Game'
-import { IsMobile } from '@/arkham/isMobile'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useDebug } from '@/arkham/debug'
 import { useCardStore } from '@/stores/cards'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
@@ -34,16 +33,9 @@ onMounted(() => {
   if (!cardStore.loaded) cardStore.fetchCards()
 })
 
-const { isMobile } = IsMobile()
+// A finger has no hover: a tap opens the card view (its buttons: this card's choices).
+const finePointer = useFinePointer()
 const cardFrame = ref<HTMLElement | null>(null)
-const showAbilities = ref(false)
-
-watch(
-  () => props.mobileHandOpen,
-  (open) => {
-    if (open === false) showAbilities.value = false
-  },
-)
 const investigator = computed(() =>
   Object.values(props.game.investigators).find((i) => i.playerId === props.playerId),
 )
@@ -142,7 +134,7 @@ const hubHighlighted = computed(() => highlight.isHighlighted(id.value))
 
 const classObject = computed(() => {
   return {
-    'card--can-interact': cardAction.value !== -1 || (isMobile.value && abilities.value.length > 0),
+    'card--can-interact': cardAction.value !== -1 || (!finePointer.value && abilities.value.length > 0),
     'card--prohibited': prohibited.value,
     'card--hub-highlighted': hubHighlighted.value,
     'playback-anchor': highlight.isPlayingPrimary(id.value),
@@ -150,15 +142,14 @@ const classObject = computed(() => {
 })
 
 function handleCardClick() {
-  if (isMobile.value && abilities.value.length > 0) {
-    showAbilities.value = true
+  if (!finePointer.value) {
+    emit('view')
     return
   }
-
   emit('choose', cardAction.value)
 }
 
-const emit = defineEmits<{ choose: [value: number] }>()
+const emit = defineEmits<{ choose: [value: number]; view: [] }>()
 
 const cardBack = computed(() => {
   return imgsrc('backs/back_player.jpg')
@@ -336,7 +327,7 @@ function oilPaintEffect(canvas, radius, intensity) {
     </button>
 
     <AbilityButton
-      v-if="!isMobile"
+      v-if="finePointer"
       v-for="ability in abilities"
       :key="ability.index"
       :ability="ability.contents"
@@ -345,16 +336,6 @@ function oilPaintEffect(canvas, radius, intensity) {
       @click="$emit('choose', ability.index)"
     />
 
-    <AbilitiesMenu
-      v-if="isMobile && abilities.length > 0"
-      v-model="showAbilities"
-      :game="game"
-      :abilities="abilities"
-      :frame="cardFrame"
-      :play-action="cardAction !== -1 ? cardAction : undefined"
-      position="top"
-      @choose="$emit('choose', $event)"
-    />
   </div>
   <div class="card-container" v-else>
     <img class="card in-hand" :src="cardBack" />

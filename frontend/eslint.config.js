@@ -79,7 +79,6 @@ export default tseslint.config(
       'src/arkham/components/Investigator.vue',
       'src/arkham/components/PlayerTabs.vue',
       'src/arkham/components/Scenario.vue',
-      'src/arkham/components/HandCard.vue',
       'src/arkham/components/Location.vue',
       'src/arkham/components/Player.vue',
     ],

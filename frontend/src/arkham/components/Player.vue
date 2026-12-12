@@ -2,7 +2,7 @@
 import type { CardContents } from '@/arkham/types/Card';
 import * as CardT from '@/arkham/types/Card';
 import gsap from 'gsap';
-import { computed, inject, Ref, ref, ComputedRef, reactive, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, inject, Ref, ref, ComputedRef, reactive, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSettings } from '@/stores/settings';
 import { useDebug } from '@/arkham/debug'
@@ -24,6 +24,11 @@ import EventView from '@/arkham/components/Event.vue';
 import DreamZone from '@/arkham/components/DreamZone.vue';
 import Skill from '@/arkham/components/Skill.vue';
 import HandCard from '@/arkham/components/HandCard.vue';
+import CardSheet from '@/arkham/components/CardSheet.vue';
+import { useActionHub } from '@/arkham/composables/useActionHub';
+import { useCompactLayout } from '@/arkham/composables/useLayout';
+import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe';
+import { choicesForEntity } from '@/arkham/interpreter';
 import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue';
 import CardRow from '@/arkham/components/CardRow.vue';
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue';
@@ -45,7 +50,7 @@ import { IsMobile } from '@/arkham/isMobile';
 import { Modifier } from '@/arkham/types/Modifier';
 import { Enemy } from '@/arkham/types/Enemy';
 import type { Source } from '@/arkham/types/Source';
-import { XMarkIcon, EyeSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon } from '@heroicons/vue/20/solid';
+import { EyeSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon } from '@heroicons/vue/20/solid';
 import * as Api from '@/arkham/api';
 import type { CardDef } from '@/arkham/types/CardDef';
 import { fullName } from '@/arkham/types/Name';
@@ -1015,68 +1020,49 @@ function debugAddSlot(slotType: DebugSlotType) {
 
 const playAreaCollapsed = ref(false)
 
-const handCardHeight = Math.min(7 * window.innerWidth / 50 + 114, 340);
-const handCardExposedHeight_MIN = `${-(handCardHeight - 50)}`;
-const handCardExposedHeight_MAX = `0`;
-const handAreaMarginBottom = ref(handCardExposedHeight_MIN);
-const handAreaPointerEvents = ref('none');
-const stickyHand = ref(localStorage.getItem('arkhamStickyHand') !== 'false');
-
-onMounted(() => {
-  if (isMobile) {
-    document.addEventListener('click', toggleHandAreaMarginBottom)
-    // Keep the hand open while interacting with the board. Assigning several
-    // damage or horror should not require reopening the hand after each click.
-    const isMinimized_SkillTest = inject('isMinimized_SkillTest', ref(false))
-    watch([() => props.game.skillTest, isMinimized_SkillTest], ([newSkillTest,isMinimized]) => {
-      if (newSkillTest && !isMinimized) {
-        handAreaMarginBottom.value = handCardExposedHeight_MAX;
-        handAreaPointerEvents.value = 'auto';
-      } else {
-        handAreaMarginBottom.value = handCardExposedHeight_MIN;
-        handAreaPointerEvents.value = 'none';
-      }
-    });
-  }
-});
-
-onBeforeUnmount(() => {
-  if (isMobile) {
-    document.removeEventListener('click', toggleHandAreaMarginBottom)
-  }
-});
-
-function toggleStickyHand() {
-  stickyHand.value = !stickyHand.value
-  localStorage.setItem('arkhamStickyHand', String(stickyHand.value))
-}
-
-function toggleHandAreaMarginBottom(event: Event) {
-  const target = event.target as HTMLElement
-  if (target.closest('.hand-area-IsMobile')) {
-    handAreaMarginBottom.value = handCardExposedHeight_MAX;
-    handAreaPointerEvents.value = 'auto'
-  } else if (!stickyHand.value) {
-    handAreaMarginBottom.value = handCardExposedHeight_MIN;
-    handAreaPointerEvents.value = 'none'
-  }
-}
-
-function closeHand() {
-  handAreaMarginBottom.value = handCardExposedHeight_MIN;
-  handAreaPointerEvents.value = 'none';
-}
-
 // Desktop HandFan geometry: permanently freed vertical space from migrating .in-play to HUD,
 // generous card size, gentle fan arc, smooth overlap on larger hands, zero hover clipping.
 const fanCardCount = computed(
   () => playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
 )
 
+/* One hand, two layouts, chosen in CSS. The wide layout fans every card on a shallow
+ * arc (--fan-rotate, --fan-lift). The phone (--layout-compact-max) centres one card,
+ * the focus, raised a little, and leans the rest away from it (--fan-dx/-dy/-turn/
+ * -scale); a sideways drag moves the focus. The focus is screen state only. */
+const compact = useCompactLayout()
+const handFocusRaw = ref<number | null>(null)
+const handFocus = computed(() => {
+  const n = fanCardCount.value
+  if (n === 0) return 0
+  const f = handFocusRaw.value ?? Math.floor((n - 1) / 2)
+  return Math.max(0, Math.min(n - 1, f))
+})
+const FAN_STEP = 40
+let swipeFrom = 0
+const handSwipe = usePointerSwipe({
+  enabled: () => compact.value,
+  onMove: (dx) => {
+    if (Math.abs(dx) <= 10) swipeFrom = handFocus.value
+    else handFocusRaw.value = swipeFrom - Math.round(dx / FAN_STEP)
+  },
+})
+
 function handFanCardStyle(index: number): Record<string, string> {
   const n = fanCardCount.value
+  const d = index - handFocus.value
+  const a = Math.abs(d)
+  const phone = {
+    '--fan-dx': `${d * FAN_STEP + Math.sign(d) * 14}px`,
+    '--fan-dy': `${d === 0 ? -10 : a * 6}px`,
+    '--fan-turn': `${d * 7}deg`,
+    '--fan-scale': d === 0 ? '1.12' : '0.92',
+    '--fan-show': a > 3 ? '0' : '1',
+    '--fan-zc': String(20 - a),
+  }
   if (n <= 1) {
     return {
+      ...phone,
       '--fan-rotate': '0deg',
       '--fan-lift': '0px',
       '--fan-z': String(index + 1),
@@ -1088,10 +1074,34 @@ function handFanCardStyle(index: number): Record<string, string> {
   const angle = Math.max(-8.5, Math.min(8.5, offset * stepDeg))
   const arcY = Math.min(18, offset * offset * 1.35)
   return {
+    ...phone,
     '--fan-rotate': `${angle.toFixed(2)}deg`,
     '--fan-lift': `${arcY.toFixed(1)}px`,
     '--fan-z': String(index + 1),
   }
+}
+
+/* The card view of a hand card (a tap on touch): paging walks the hand, and keeps the
+ * fan's focus on the card being looked at. */
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const handView = ref<number | null>(null)
+const handViewCard = computed(() => (handView.value === null ? null : playerHand.value[handView.value] ?? null))
+const handViewChoices = computed(() => {
+  const c = handViewCard.value
+  return c ? choicesForEntity(hub.value, toCardContents(c).id) : []
+})
+const handCode = (i: number) => {
+  const c = playerHand.value[i]
+  return c ? toCardContents(c).cardCode : null
+}
+function openHandView(i: number) {
+  handView.value = i
+  handFocusRaw.value = i
+}
+function pageHand(step: 1 | -1) {
+  const n = playerHand.value.length
+  if (handView.value === null || n === 0) return
+  openHandView((handView.value + step + n) % n)
 }
 
 const engagedEnemiesWithAttachments = computed(() =>
@@ -1451,7 +1461,6 @@ const engagedEnemiesWithAttachments = computed(() =>
            `.hand` is `flex: 0`, so its box stops at the last card and a drop in
            the empty space beside the hand hit nothing. -->
       <div
-        v-if="!isMobile"
         class="hand hand-area"
         :class="{
           'hand-area--droppable': handDropAccepts === true,
@@ -1466,6 +1475,7 @@ const engagedEnemiesWithAttachments = computed(() =>
         <transition-group
           tag="section"
           class="hand hand-fan"
+          v-on="handSwipe.handlers"
           @enter="onEnter"
           @leave="onLeave"
           @before-enter="onBeforeEnter"
@@ -1510,9 +1520,9 @@ const engagedEnemiesWithAttachments = computed(() =>
             :game="game"
             :playerId="playerId"
             :ownerId="investigator.id"
-            :mobileHandOpen="handAreaPointerEvents === 'auto'"
             :style="handFanCardStyle(idx)"
             @choose="$emit('choose', $event)"
+            @view="openHandView(idx)"
             :draggable="debug.active"
             @dragstart="startHandDrag($event, handById.get(cardId)!)"
           />
@@ -1561,133 +1571,20 @@ const engagedEnemiesWithAttachments = computed(() =>
         </div>
       </div>
     </div>
-    <div
-      v-if="isMobile"
-      class="hand hand-area-IsMobile"
-      :class="{ 'hand-area--drop-target': handDraggedOver && handDropAccepts === true }"
-      :style="{ bottom: `${handAreaMarginBottom}px` }"
-      @click="toggleHandAreaMarginBottom"
-      @drop="onDropHand($event)"
-      @dragover.prevent="onDragOverHand($event)"
-      @dragleave="onDragLeaveHand($event)"
-      @dragend="handDraggedOver = false"
-      @dragenter.prevent
-    >
-      <div
-        v-if="debug.active"
-        v-show="handAreaPointerEvents === 'auto'"
-        class="hand-debug-mobile"
-      >
-        <button class="hand-debug-add-button" type="button" @click.stop="openDebugAddCard">
-          {{ $t('debugUi.card') }}
-        </button>
-        <button
-          class="hand-debug-add-button"
-          type="button"
-          :disabled="investigator.hand.length === 0"
-          @click.stop="discardRandom"
-        >
-          {{ $t('debug.hand.discardRandom') }}
-        </button>
-      </div>
-      <button
-        v-show="handAreaPointerEvents === 'auto'"
-        class="hand-close-button"
-        type="button"
-        :aria-label="$t('gameUi.closeHand')"
-        @click.stop="closeHand"
-      >
-        <XMarkIcon aria-hidden="true" />
-      </button>
-      <button
-        v-show="handAreaPointerEvents === 'auto'"
-        class="hand-sticky-toggle"
-        type="button"
-        :aria-pressed="stickyHand"
-        :aria-label="stickyHand ? $t('gameUi.disableStickyHand') : $t('gameUi.enableStickyHand')"
-        :title="stickyHand ? $t('gameUi.disableStickyHand') : $t('gameUi.enableStickyHand')"
-        @click.stop="toggleStickyHand"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M8 3h8l-1 7 3 3v2H6v-2l3-3-1-7Zm4 12v6m-3 0h6" />
-        </svg>
-      </button>
-      <transition-group tag="section" class="hand" @enter="onEnter" @leave="onLeave" @before-enter="onBeforeEnter"
-        :style="{ pointerEvents: `${handAreaPointerEvents}`, flex: 1 }"
-        >
-        <div v-if="asIfInHandCards.length > 0" class="special-hand-card-stack">
-          <span
-            v-for="card in asIfInHandPhantomCards"
-            :key="toCardContents(card).id"
-            class="phantom-hand-card-frame"
-          >
-            <img
-              class="card phantom-hand-card"
-              :src="imgsrc(CardT.cardImage(card))"
-              :data-image="imgsrc(CardT.cardImage(card))"
-            />
-          </span>
-          <CardsUnderIndicator
-            key="as-if-in-hand-cards"
-            class="special-hand-cards"
-            :cards="asIfInHandCards"
-            :label="$t('gameUi.playableAsIfInHand')"
-            placement="top"
-            :game="game"
-            :playerId="playerId"
-            @choose="$emit('choose', $event)"
-          >
-            <template #cardOverlay="{ card }">
-              <ProhibitedBadge
-                :game="game"
-                :ownerId="investigator.id"
-                :cardId="toCardContents(card).id"
-              />
-            </template>
-          </CardsUnderIndicator>
-        </div>
-        <HandCard
-          v-for="card in playerHand"
-          :card="card"
-          :game="game"
-          :playerId="playerId"
-          :ownerId="investigator.id"
-          :mobileHandOpen="handAreaPointerEvents === 'auto'"
-          :key="toCardContents(card).id"
-          @choose="$emit('choose', $event)"
-          :draggable="debug.active"
-          @dragstart="startHandDrag($event, card)"
-        />
-        <template v-for="enemy in inHandEnemies" :key="enemy.id">
-          <EnemyView
-            v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-            :enemy="enemy"
-            :game="game"
-            :data-index="enemy.cardId"
-            :playerId="playerId"
-            @choose="$emit('choose', $event)"
-          />
-          <div class="card-container" v-else>
-            <img class="card" :src="backForEnemy(enemy)" />
-          </div>
-        </template>
-        <template v-for="treachery in inHandTreacheries" :key="treachery.id">
-          <Treachery
-            v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-            :treachery="treachery"
-            :game="game"
-            :data-index="treachery.cardId"
-            :playerId="playerId"
-            :isInHand="true"
-            :mobileHandOpen="handAreaPointerEvents === 'auto'"
-            @choose="$emit('choose', $event)"
-          />
-          <div class="card-container" v-else>
-            <img class="card" :src="ENCOUNTER_BACK" />
-          </div>
-        </template>
-      </transition-group>
-    </div>
+    <CardSheet
+      v-if="handViewCard"
+      :game="game"
+      :code="toCardContents(handViewCard).cardCode"
+      :eyebrow="localizedInvestigatorName(investigator.name.title)"
+      :choices="handViewChoices"
+      :pos="`${(handView ?? 0) + 1} / ${playerHand.length}`"
+      :prevCode="playerHand.length > 1 ? handCode(((handView ?? 0) - 1 + playerHand.length) % playerHand.length) : null"
+      :nextCode="playerHand.length > 1 ? handCode(((handView ?? 0) + 1) % playerHand.length) : null"
+      @choose="$emit('choose', $event)"
+      @prev="pageHand(-1)"
+      @next="pageHand(1)"
+      @close="handView = null"
+    />
     <CardRow
       v-if="showCards.ref.length > 0"
       :game="game"
@@ -1800,6 +1697,49 @@ const engagedEnemiesWithAttachments = computed(() =>
 .split-view .player--desktop .hand-fan > :deep(.card-container) {
   transform: none;
   margin-left: 0;
+}
+
+/* Phone: the hand is a fan along the foot of the screen, one card in the middle. */
+@media (max-width: 800px) {
+  .player > .hand-area {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    /* Over the floating action dock (880) until the dock moves into the investigator row. */
+    z-index: 890;
+    height: 132px;
+    overflow: visible;
+    background: radial-gradient(70% 90% at 50% 100%, #1a2030 0%, rgba(10, 13, 20, 0.96) 75%);
+    border-top: 1px solid rgba(196, 169, 118, 0.24);
+  }
+  .player > .hand-area > .hand-fan {
+    --card-width: 72px;
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    touch-action: none;
+  }
+  .player > .hand-area > .hand-fan > :deep(.card-container),
+  .player > .hand-area > .hand-fan > .special-hand-card-stack {
+    position: absolute;
+    left: 50%;
+    bottom: -14px;
+    width: var(--card-width);
+    margin-left: calc(var(--card-width) / -2);
+    transform-origin: 50% 100%;
+    transform: translateX(var(--fan-dx, 0px)) translateY(var(--fan-dy, 0px)) rotate(var(--fan-turn, 0deg)) scale(var(--fan-scale, 1));
+    opacity: var(--fan-show, 1);
+    z-index: var(--fan-zc, 1);
+    transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+  .player > .hand-area > .hand-meta-row {
+    position: absolute;
+    right: 8px;
+    top: 4px;
+  }
 }
 
 .hand-meta-row {
