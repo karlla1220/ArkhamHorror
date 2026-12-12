@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-/* The scenario soundtrack's player, a cell of the map grid like a location (Scenario.vue
- * places it a column past the last, on the last row): the YouTube player is the card (16:9,
- * 200px high at zoom 1, as YouTube's embed rules ask it to be seen), with the chapter's
- * name laid over its top and the viewer's play/pause, volume and the artist's credit over
- * its bottom.
+/* The scenario soundtrack's player, on the map like a card of its own: Scenario.vue puts it
+ * in the stage past the map's bottom-right corner, where it moves with the map and keeps its
+ * size at any zoom. The YouTube player is the card (16:9, 200px high, as YouTube's embed
+ * rules ask it to be seen), with the chapter's name laid over its top and the viewer's
+ * play/pause, volume and the artist's credit over its bottom.
  *
  * It is always rendered while the map is (hidden when nothing plays) so the iframe made
  * in `host` is never moved or remade by a re-render; what it plays comes from music.ts.
@@ -63,14 +63,11 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
 </template>
 
 <style scoped>
-/* 356x200: the player itself is the card. In the map grid: one column past the explicit
-   ones, on the last explicit row, at its bottom. */
+/* 356x200: the player itself is the card, in the map stage's bottom-right padding. */
 .map-music {
-  position: relative;
-  grid-column: -1 / span 1;
-  grid-row: -2 / span 1;
-  align-self: end;
-  justify-self: start;
+  position: absolute;
+  right: calc(var(--card-width) / 2);
+  bottom: var(--modifier-pip-overhang);
   width: 356px;
   height: 200px;
   border-radius: 6px;
