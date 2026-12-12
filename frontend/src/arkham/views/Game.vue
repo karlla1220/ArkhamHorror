@@ -144,7 +144,7 @@ import Draggable from '@/components/Draggable.vue'
 import Menu from '@/components/Menu.vue'
 import Prompt from '@/components/Prompt.vue'
 import { playSfx } from '@/arkham/sfx'
-import { setMusicPhase } from '@/arkham/music'
+import { musicMood, setMusicMood } from '@/arkham/music'
 
 interface GameCard {
   title: string
@@ -1847,9 +1847,9 @@ function sendAnswer(payload: string) {
   send(payload)
 }
 
-// The background music follows the phase (music.ts); leaving the game stops it.
-watch(() => game.value?.phase ?? null, (phase) => setMusicPhase(phase), { immediate: true })
-onUnmounted(() => setMusicPhase(null))
+// The background music follows how far the scenario has gone (music.ts); leaving the game stops it.
+watch(() => (game.value ? musicMood(game.value) : null), (mood) => setMusicMood(mood), { immediate: true })
+onUnmounted(() => setMusicMood(null))
 
 const handleResult = (result: ServerResult) => {
   /* Ahead of the reset below: every other tag is the table moving, and clearing

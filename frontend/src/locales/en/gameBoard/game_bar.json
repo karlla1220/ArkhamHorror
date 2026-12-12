@@ -77,7 +77,7 @@
         "musicTitle": "Music",
         "music": "Play background music in this browser.",
         "narrationTitle": "Narration voice",
-        "narration": "Read story passages aloud with this browser's voice.",
+        "narration": "Read story passages aloud.",
         "extraAnimationsTitle": "Extra Animations",
         "extraAnimations": "Decorative effects like burning locations and the Cosmic Emissary beams. Never affects anything you need to see to play.",
         "extraAnimationsReducedMotion": "Currently off anyway, because this device asks for reduced motion.",

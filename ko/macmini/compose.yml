@@ -23,3 +23,7 @@ services:
       # Card thumbnails (scripts/card-thumbs.mjs, not committed). Without them the frontend
       # finds no thumbs/index.json and draws the full images.
       - ${THUMBS_DIR:-./frontend/public/img/arkham/thumbs}:/opt/arkham/src/frontend/dist/img/arkham/thumbs:ro
+      # The narration voice's relay to the TTS server on the LAN (prod.nginxconf includes
+      # these), and its cache, kept across rebuilds: each phrase is generated once.
+      - ./ko/macmini/nginx:/opt/arkham/nginx:ro
+      - ${TTS_CACHE_DIR:-../tts-cache}:/var/lib/nginx/tts

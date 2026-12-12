@@ -3,3 +3,4 @@ Background music. All CC0 1.0 (public domain) from OpenGameArt.org; encoded as A
   explore  "A Lurking Evil (Horror Ambience)" by congusbongus   opengameart.org/content/a-lurking-evil-horror-ambience
   tense    "Ambient Horror" by techiew                          opengameart.org/content/ambient-horror
   story    "Ambient Horror Track 01" by CleytonKauffman         opengameart.org/content/ambient-horror-track-01
+  dire     "Bleeding Out" by Brandon Morris (CC0 of its OGA-BY 3.0 / CC0 dual licence)   opengameart.org/content/bleeding-out
