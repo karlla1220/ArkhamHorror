@@ -39,6 +39,8 @@ import BottomDeckDock from '@/arkham/components/BottomDeckDock.vue'
 import CardView from '@/arkham/components/Card.vue';
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight';
 import { usePendingDraws } from '@/arkham/pendingDraws';
+import GroupItem from '@/arkham/components/GroupItem.vue'
+import { sameKeys } from '@/arkham/components/groupKeys'
 import { IsMobile } from '@/arkham/isMobile';
 import { Modifier } from '@/arkham/types/Modifier';
 import { Enemy } from '@/arkham/types/Enemy';
@@ -463,6 +465,8 @@ const cardRowTitle = ref("")
 
 const inHandTreacheries = computed(() => Object.values(props.game.treacheries).
   filter((t) => t.placement.tag === "HiddenInHand" && t.placement.contents === id.value))
+const inHandEnemyKeys = computed<string[]>((prev) => sameKeys(prev, inHandEnemies.value.map((e) => e.id)))
+const inHandTreacheryKeys = computed<string[]>((prev) => sameKeys(prev, inHandTreacheries.value.map((t) => t.id)))
 
 const totalHandSize = computed(() => {
   const onlyCountFirstCopy = props.investigator.modifiers?.some((m: Modifier) => m.type.tag === 'OtherModifier' && m.type.contents === "OnlyFirstCopyCardCountsTowardMaximumHandSize")
@@ -523,6 +527,10 @@ const playerHand = computed(() =>
   props.investigator.hand.filter(card => !committedIdSet.value.has(toCardContents(card).id))
 )
 const handCardIdSet = computed(() => new Set(playerHand.value.map(card => toCardContents(card).id)))
+// What the hand's TransitionGroup reads: keys that keep their array while unchanged (GroupItem.vue).
+const handKeys = computed<string[]>((prev) => sameKeys(prev, playerHand.value.map(card => toCardContents(card).id)))
+const handById = computed(() => new Map(playerHand.value.map(card => [toCardContents(card).id, card])))
+const hasAsIfInHand = computed(() => asIfInHandCards.value.length > 0)
 
 function asIfInHandCardId(contents: unknown): string | null {
   if (typeof contents === 'string') return contents
@@ -1462,7 +1470,9 @@ const engagedEnemiesWithAttachments = computed(() =>
           @leave="onLeave"
           @before-enter="onBeforeEnter"
         >
-          <div v-if="asIfInHandCards.length > 0" class="special-hand-card-stack">
+          <!-- The group reads only key lists; each child is drawn in its own GroupItem (why: GroupItem.vue). -->
+          <GroupItem v-if="hasAsIfInHand" key="as-if-in-hand">
+          <div class="special-hand-card-stack">
             <span
               v-for="card in asIfInHandPhantomCards"
               :key="toCardContents(card).id"
@@ -1493,41 +1503,42 @@ const engagedEnemiesWithAttachments = computed(() =>
               </template>
             </CardsUnderIndicator>
           </div>
+          </GroupItem>
+          <GroupItem v-for="(cardId, idx) in handKeys" :key="cardId">
           <HandCard
-            v-for="(card, idx) in playerHand"
-            :card="card"
+            :card="handById.get(cardId)!"
             :game="game"
             :playerId="playerId"
             :ownerId="investigator.id"
             :mobileHandOpen="handAreaPointerEvents === 'auto'"
-            :key="toCardContents(card).id"
             :style="handFanCardStyle(idx)"
             @choose="$emit('choose', $event)"
             :draggable="debug.active"
-            @dragstart="startHandDrag($event, card)"
+            @dragstart="startHandDrag($event, handById.get(cardId)!)"
           />
+          </GroupItem>
 
-          <template v-for="(enemy, eIdx) in inHandEnemies" :key="enemy.id">
+          <GroupItem v-for="(enemyId, eIdx) in inHandEnemyKeys" :key="enemyId">
             <EnemyView
               v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-              :enemy="enemy"
+              :enemy="game.enemies[enemyId]"
               :game="game"
-              :data-index="enemy.cardId"
+              :data-index="game.enemies[enemyId].cardId"
               :playerId="playerId"
               :style="handFanCardStyle(playerHand.length + eIdx)"
               @choose="$emit('choose', $event)"
             />
             <div class="card-container" :style="handFanCardStyle(playerHand.length + eIdx)" v-else>
-              <img class="card" :src="backForEnemy(enemy)" />
+              <img class="card" :src="backForEnemy(game.enemies[enemyId])" />
             </div>
-          </template>
+          </GroupItem>
 
-          <template v-for="(treachery, tIdx) in inHandTreacheries" :key="treachery.id">
+          <GroupItem v-for="(treacheryId, tIdx) in inHandTreacheryKeys" :key="treacheryId">
             <Treachery
               v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-              :treachery="treachery"
+              :treachery="game.treacheries[treacheryId]"
               :game="game"
-              :data-index="treachery.cardId"
+              :data-index="game.treacheries[treacheryId].cardId"
               :playerId="playerId"
               :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)"
               @choose="$emit('choose', $event)"
@@ -1535,7 +1546,7 @@ const engagedEnemiesWithAttachments = computed(() =>
             <div class="card-container" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)" v-else>
               <img class="card" :src="ENCOUNTER_BACK" />
             </div>
-          </template>
+          </GroupItem>
 
         </transition-group>
         <div class="hand-meta-row">
