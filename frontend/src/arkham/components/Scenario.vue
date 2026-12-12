@@ -3287,7 +3287,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
         <TurnIndicator :game="game" :playerId="playerId" />
-        <MapMusicPlayer />
+        <!-- A phone's map has no corner to spare: the local tracks play there (music.ts). -->
+        <MapMusicPlayer v-if="!isMobile" />
         <div
           v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
           class="map-scenario-tray"
@@ -3932,11 +3933,15 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: visible;
 }
 
-/* The scenario tray rises above the music player when both are in the corner (MapMusicPlayer:
-   its card is 272px high). */
+/* The music player's corner (MapMusicPlayer: 356x200 at 12px from the edges): the scenario
+   tray rises above it, and the map's cards keep a column's width clear of it -- an enemy
+   spawning or a location revealed at the map's edge never lands under the player. */
 .location-cards-container:has(.map-music--shown) .map-scenario-tray {
-  bottom: calc(12px + 272px + 10px);
-  max-height: calc(100% - 12px - 272px - 22px);
+  bottom: calc(12px + 202px + 12px);
+  max-height: calc(100% - 12px - 202px - 24px);
+}
+.location-cards-container:has(.map-music--shown) .location-cards-scroller {
+  padding-right: calc(12px + 356px + 48px);
 }
 
 .location-cards-container--fullscreen {
