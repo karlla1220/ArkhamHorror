@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useCompactLayout } from '@/arkham/composables/useLayout'
 import {
   computed,
   defineAsyncComponent,
@@ -504,8 +505,9 @@ const showExportLog = ref(false)
  * first push, which our own join brings. */
 const watcherCount = ref(0)
 const showShortcuts = ref(false)
-const isMobileViewport = () =>
-  typeof window !== 'undefined' && window.matchMedia('(max-width: 800px)').matches
+// The phone layout starts with the log closed (it would cover the board); one boundary, useLayout.ts.
+const compactLayout = useCompactLayout()
+const isMobileViewport = () => compactLayout.value
 const showSidebar = ref(
   isMobileViewport() ? false : JSON.parse(getGameLocalStorageItem(props.gameId, 'showSidebar') ?? 'true'),
 )
@@ -5809,5 +5811,14 @@ dialog {
 .drawer-toggle--playing {
   color: var(--usable);
   box-shadow: 0 0 0 1px var(--usable), 0 0 10px color-mix(in oklch, var(--usable) 45%, transparent);
+}
+
+/* Phone: the game screen never scrolls sideways as a page; the map pans inside its own box.
+   (Something wider than the screen otherwise let a tap's scroll-into-view shift the page.) */
+@media (max-width: 800px) {
+  :global(html),
+  :global(body) {
+    overflow-x: clip;
+  }
 }
 </style>

@@ -66,9 +66,6 @@ import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
 import { homebrewNamespaceOf, homebrewTotalsTokens } from '@/arkham/homebrewData';
 import scenarioMetadata from '@/arkham/data/scenarios';
-import DockDiscardSlot from '@/arkham/components/DockDiscardSlot.vue';
-import EncounterDeck from '@/arkham/components/EncounterDeck.vue';
-import VictoryDisplay from '@/arkham/components/VictoryDisplay.vue';
 import SkillTestFocusModal from '@/arkham/components/SkillTestFocusModal.vue';
 import DamageSoakModal from '@/arkham/components/DamageSoakModal.vue';
 import ScenarioDeck from '@/arkham/components/ScenarioDeck.vue';
@@ -113,7 +110,6 @@ import { useCardStore } from '@/stores/cards'
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import { IsMobile } from '@/arkham/isMobile';
 const { t, te } = useI18n();
 /* Card-row titles arrive as English labels from the cards that open them
  * ("Cards Underneath") or as a scenario deck's key ("ExplorationDeck"). */
@@ -859,7 +855,6 @@ function requestCosmicEmissaryCompact(force = false) {
   })
 }
 
-const { isMobile } = IsMobile();
 
 function updateCosmicEmissaryAnimationSetting(value: string | null) {
   enableCosmicEmissaryAnimation.value = value !== 'false'
@@ -1581,7 +1576,6 @@ const gridAreas = computed(()=>{
 const locationStyles = computed<Record<string, string | number>>((prev) => sameJson(prev, locationStylesNow()))
 function locationStylesNow(): Record<string, string | number> {
   const pad = layoutPadding.value
-  const mobileEdgePadding = isMobile.value ? 140 : 0
   return {
     display: 'grid',
     gap: `${gridGap.value}px`,
@@ -1592,8 +1586,8 @@ function locationStylesNow(): Record<string, string | number> {
     transformOrigin: '0 0',
     // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
     '--counter-zoom': 1 / (locationsZoom.value || 1),
-    paddingLeft: `${pad.left + mobileEdgePadding}px`,
-    paddingRight: `${pad.right + mobileEdgePadding}px`,
+    paddingLeft: `${pad.left}px`,
+    paddingRight: `${pad.right}px`,
     paddingTop: `${pad.top}px`,
     paddingBottom: `${pad.bottom}px`,
   }
@@ -2392,9 +2386,7 @@ const isMinimized_SkillTest = ref(false)
 provide('isMinimized_SkillTest', isMinimized_SkillTest)
 provide('focusPillStack', true)
 function minimize_SkillTest(isMinimized:boolean){
-  if (isMobile) {
-    isMinimized_SkillTest.value = isMinimized
-  }
+  isMinimized_SkillTest.value = isMinimized
 }
 
 const blessTokens = computed(() => props.scenario.chaosBag.chaosTokens.filter((t) => t.face === 'BlessToken'
@@ -2488,11 +2480,10 @@ const onBarSlotsReady = () => {
 }
 const onBarSlotsGone = () => {
   barSlotsKey.value = 0
-  barDown.value = !isMobile.value
+  barDown.value = true
 }
-watch(isMobile, (mobile) => { if (mobile) barSlotsKey.value = 0 }, { flush: 'sync' })
-const teleportToBar = computed<boolean>(() => !isMobile.value && barSlotsKey.value > 0)
-const drawerShown = computed<boolean>(() => isMobile.value || barDown.value)
+const teleportToBar = computed<boolean>(() => barSlotsKey.value > 0)
+const drawerShown = computed<boolean>(() => barDown.value)
 
 /* The floating Blob lights switch sits over its anchor in the bar's right side, which moves when
  * off-map groups come and go or wrap; follow it. */
@@ -2719,7 +2710,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         @close="hideCards"
       />
       <div class="scenario-top-region">
-        <FocusSurfaceBoundary v-if="!isMobile" name="ScenarioTopBar" :resetKey="game.scenarioSteps">
+        <FocusSurfaceBoundary name="ScenarioTopBar" :resetKey="game.scenarioSteps">
           <ScenarioTopBar
             :game="game"
             :scenario="scenario"
@@ -2790,17 +2781,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           />
         </div>
         </Teleport>
-        <div v-if="isMobile && tarotCards.length > 0" class="tarot-cards">
-          <div
-            v-for="tarotCard in tarotCards"
-            :key="tarotCard.arcana"
-            class="tarot-card-container"
-            :class="{ [tarotCard.facing]: true, 'can-interact': tarotCardAbility(tarotCard) !== -1 }"
-            @click="choose(tarotCardAbility(tarotCard))"
-          >
-            <img :src="imgsrc(`tarot/${tarotCardImage(tarotCard)}`)" :class="tarotCard.facing" class="card tarot-card" />
-          </div>
-        </div>
         <Teleport to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`void-${barSlotsKey}`">
         <div v-if="topEnemyInVoid" :class="{ 'offmap-group': teleportToBar }">
           <span v-if="teleportToBar" class="offmap-group__label">{{ t('hud.scenarioBar.offmap.void') }}</span>
@@ -2833,56 +2813,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           />
         </div>
         </Teleport>
-        <template v-if="isMobile">
-          <ScenarioDeck
-            v-for="[,scenarioDeck] in scenarioDecks"
-            :key="scenarioDeck[0]"
-            :deck="scenarioDeck"
-            :discardPile="scenarioDeckDiscard(scenarioDeck[0])"
-            :game="game"
-            :playerId="playerId"
-            @choose="choose"
-            @show="doShowCards"
-          />
-        </template>
-        <VictoryDisplay v-if="isMobile" :game="game" :victoryDisplay="victoryDisplay" @choose="choose" :playerId="playerId" />
-        <!-- Mobile has no deck dock: the same pile slots the dock uses, in the drawer. -->
-        <div v-if="isMobile" class="scenario-encounter-decks">
-          <EncounterDeck
-            v-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
-            :game="game"
-            :playerId="playerId"
-            style="grid-area: encounterDeck"
-            @choose="choose"
-          />
-          <DockDiscardSlot
-            v-if="props.scenario.hasEncounterDeck && !hideEncounterDeck"
-            :game="game"
-            :playerId="playerId"
-            :title="t('hud.scenarioBar.encounterDiscardPile')"
-            :emptyLabel="t('hud.bottomDock.encounterDiscardEmpty')"
-            style="grid-area: encounterDiscard"
-            @open="openEncounterDiscard"
-          />
-          <template v-if="spectralEncounterDeck">
-            <EncounterDeck
-              :spectral="spectralEncounterDeck.length"
-              :game="game"
-              :playerId="playerId"
-              style="grid-area: spectralDeck"
-              @choose="choose"
-            />
-            <DockDiscardSlot
-              :game="game"
-              :playerId="playerId"
-              :deckKey="SPECTRAL_DECK_KEY"
-              :title="t('hud.scenarioBar.spectralDiscardPile')"
-              :emptyLabel="t('hud.bottomDock.spectralDiscardEmpty')"
-              style="grid-area: spectralDiscard"
-              @open="openSpectralDiscard"
-            />
-          </template>
-        </div>
 
         <div v-if="drawerShown" class="scenario-decks" :style="scenarioDeckStyles">
           <TransitionGroup
@@ -2935,7 +2865,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 
         <!-- Enemies in the victory display zone: their cards are in the dock's victory pill, but a
              question about the enemy itself (EnemyTarget) needs the enemy (mobile: VictoryDisplay.vue). -->
-        <Teleport v-if="!isMobile && victoryZoneEnemies.length > 0" to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`victory-${barSlotsKey}`">
+        <Teleport v-if="victoryZoneEnemies.length > 0" to="#scenario-offmap-slot" :disabled="!teleportToBar" :key="`victory-${barSlotsKey}`">
           <div class="offmap-group">
             <span class="offmap-group__label">{{ t('hud.scenarioBar.offmap.victory') }}</span>
             <EnemyView
@@ -3284,7 +3214,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         </FocusSurfaceBoundary>
         <TurnIndicator :game="game" :playerId="playerId" />
         <div
-          v-if="!isMobile && ((scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0)"
+          v-if="(scenarioDecks && scenarioDecks.length > 0) || tarotCards.length > 0"
           class="map-scenario-tray"
           @pointerdown.stop
           @dblclick.stop
@@ -3549,7 +3479,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             </button>
           </div>
         </PlayerTabs>
-        <div v-if="isMobile || homebrewTotals.length > 0" id="totals">
+        <div v-if="homebrewTotals.length > 0" id="totals">
           <PoolItem type="doom" :amount="game.totalDoom" :tooltip="$t('gameUi.totalDoom')" />
           <PoolItem type="clue" :amount="game.totalClues" :tooltip="$t('gameUi.totalClues')" />
           <hr v-if="hasBagTotals" class="totals-rule" />
@@ -3814,6 +3744,12 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 @container scenario-body (max-width: 720px) {
   .focus-pill-stack {
     top: 68px;
+  }
+}
+/* Phone: a narrow column on the right, so a list of map targets leaves the map to tap. */
+@media (max-width: 800px) {
+  .focus-pill-stack {
+    width: min(170px, 46vw);
   }
 }
 
@@ -4983,8 +4919,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   .player-info {
     flex: 1;
   }
+  /* Phone: the investigator row and the hand fan are fixed at the foot of the screen
+     (the left HUD column, Player.vue); the zone (seat tabs, deck dock) ends above them. */
   @media (max-width: 800px) {
-    padding-bottom: 50px;
+    padding-bottom: 264px;
   }
 }
 
@@ -5236,6 +5174,12 @@ tokens.json), so nothing here may repaint them. */
 .scenario--focus .left-hud-column,
 .scenario--focus #player-zone:not(.player-zone--fullscreen) {
   position: relative;
+}
+/* Phone: the column stays fixed above the hand (its ::after dim still covers it). */
+@media (max-width: 800px) {
+  .scenario--focus .left-hud-column {
+    position: fixed;
+  }
 }
 
 .scenario--focus .left-hud-column::after,

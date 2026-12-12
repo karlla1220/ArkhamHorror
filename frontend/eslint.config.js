@@ -70,18 +70,9 @@ export default tseslint.config(
   },
 
   // The phone layout is CSS at --layout-compact-max (tokens.css), and input is
-  // useFinePointer (composables/useLayout.ts). The files below still branch on
-  // isMobile and are being moved off it; nothing new may import it.
+  // useFinePointer (composables/useLayout.ts). isMobile.ts is gone; this keeps it gone.
   {
     files: ['src/**/*.{ts,vue}'],
-    ignores: [
-      'src/arkham/components/Treachery.vue',
-      'src/arkham/components/Investigator.vue',
-      'src/arkham/components/PlayerTabs.vue',
-      'src/arkham/components/Scenario.vue',
-      'src/arkham/components/Location.vue',
-      'src/arkham/components/Player.vue',
-    ],
     rules: {
       'no-restricted-imports': ['error', { paths: [{ name: '@/arkham/isMobile', message: 'Lay out with CSS at --layout-compact-max; for hover vs tap use useFinePointer (composables/useLayout.ts).' }] }],
     },

@@ -14,7 +14,6 @@ import { MessageType } from '@/arkham/types/Message';
 import type { TarotCard } from '@/arkham/types/TarotCard';
 import { imgsrc, isTypingTarget } from '@/arkham/helpers';
 import { gameLocalStorageKey } from '@/arkham/localStorage';
-import { IsMobile } from '@/arkham/isMobile';
 import { useDbCardStore } from '@/stores/dbCards'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
 
@@ -48,7 +47,6 @@ const investigators = computed(() =>
 )
 const inactiveInvestigators = computed(() => props.playerOrder.filter(iid => props.game.investigators[iid]?.eliminated ?? false).map(iid => props.players[iid]))
 const lead = computed(() => `url('${imgsrc(`tokens/lead-investigator.png`)}')`)
-const { isMobile } = IsMobile();
 const store = useDbCardStore()
 
 function tabClass(investigator: Investigator) {
@@ -530,8 +528,9 @@ watch(
         :data-player-id="investigator.playerId"
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
-        <span v-if="isMobile">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
-        <span v-else>{{ getInvestigatorName(investigator.name.title) }}</span>
+        <!-- The first name on a phone, the full name wider (--layout-compact-max). -->
+        <span class="tab-name--short">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
+        <span class="tab-name--full">{{ getInvestigatorName(investigator.name.title) }}</span>
         <TabBusyLight v-if="hasPendingQuestion(investigator)" />
         <button
           v-if="solo"
@@ -797,4 +796,17 @@ ul.tabs__header > li.inactive {
   line-height: 1.2;
 }
 
+
+/* Outranks the tab's own `span { display: block }`. */
+ul.tabs__header > li > span.tab-name--short {
+  display: none;
+}
+@media (max-width: 800px) {
+  ul.tabs__header > li > span.tab-name--short {
+    display: block;
+  }
+  ul.tabs__header > li > span.tab-name--full {
+    display: none;
+  }
+}
 </style>

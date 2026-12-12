@@ -16,13 +16,7 @@ import { imgsrc } from '@/arkham/helpers';
 import * as ArkhamCard from '@/arkham/types/Card';
 import * as ArkhamGame from '@/arkham/types/Game';
 import EnemyView from '@/arkham/components/Enemy.vue';
-import Story from '@/arkham/components/Story.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
-import ScarletKey from '@/arkham/components/ScarletKey.vue';
-import Asset from '@/arkham/components/Asset.vue';
-import EventView from '@/arkham/components/Event.vue';
-import DreamZone from '@/arkham/components/DreamZone.vue';
-import Skill from '@/arkham/components/Skill.vue';
 import HandCard from '@/arkham/components/HandCard.vue';
 import CardSheet from '@/arkham/components/CardSheet.vue';
 import { useActionHub } from '@/arkham/composables/useActionHub';
@@ -34,27 +28,20 @@ import CardRow from '@/arkham/components/CardRow.vue';
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue';
 import CustomCardPicker from '@/arkham/components/debug/CustomCardPicker.vue';
 import { useEscape } from '@/composable/escape';
-import Investigator from '@/arkham/components/Investigator.vue';
 import ChoiceModal from '@/arkham/components/ChoiceModal.vue';
-import { TarotCard, tarotCardImage } from '@/arkham/types/TarotCard';
+import { TarotCard } from '@/arkham/types/TarotCard';
 import * as Arkham from '@/arkham/types/Investigator';
 import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName';
 import BottomDeckDock from '@/arkham/components/BottomDeckDock.vue'
-import CardView from '@/arkham/components/Card.vue';
-import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight';
-import { usePendingDraws } from '@/arkham/pendingDraws';
 import GroupItem from '@/arkham/components/GroupItem.vue'
 import { sameKeys } from '@/arkham/components/groupKeys'
-import { IsMobile } from '@/arkham/isMobile';
 import { Modifier } from '@/arkham/types/Modifier';
 import { Enemy } from '@/arkham/types/Enemy';
 import type { Source } from '@/arkham/types/Source';
-import { EyeSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon } from '@heroicons/vue/20/solid';
 import * as Api from '@/arkham/api';
 import type { CardDef } from '@/arkham/types/CardDef';
 import { fullName } from '@/arkham/types/Name';
-import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import { useCardStore } from '@/stores/cards';
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage';
 const { t, te } = useI18n();
@@ -172,34 +159,8 @@ function isCardHidden(entity: { id: string, cardCode: string }) {
   return hideWhenUsedCardCodes.value.has(entity.cardCode) && spentCardCodes.value.has(entity.cardCode)
 }
 
-// Permanent weaknesses in the threat area (Indebted, Damned) are tucked away by
-// the same tags, so they are draggable in and out of the stack like the assets.
-const tuckableCardCodes = computed(
-  () => new Set([...inertCardCodes.value, ...hideWhenUsedCardCodes.value])
-)
-
 const threatTreacheries = computed(() =>
   props.investigator.treacheries.map(id => props.game.treacheries[id]).filter(Boolean)
-)
-
-const visibleAssets = computed(() =>
-  tuckInertCards.value ? assets.value.filter(a => !isCardHidden(a)) : assets.value
-)
-
-// Played with every matching slot full: the engine holds the asset Unplaced
-// while it asks which one to discard. It is not in `investigator.assets`, so it
-// has to be read off the asset table.
-const pendingAssets = computed(() =>
-  Object.values(props.game.assets).filter((a) =>
-    a.placement.tag === 'OtherPlacement' &&
-    a.placement.contents === 'Unplaced' &&
-    a.controller === investigatorId.value &&
-    a.slots.length > 0
-  )
-)
-
-const visibleTreacheries = computed(() =>
-  tuckInertCards.value ? threatTreacheries.value.filter(t => !isCardHidden(t)) : threatTreacheries.value
 )
 
 // One list so the popover order and the drag-out index line up across both
@@ -213,56 +174,6 @@ const hiddenEntries = computed(() => {
 })
 
 const inertCards = computed(() => hiddenEntries.value.map(e => props.game.cards[e.cardId]))
-
-function tuckableFromDrag(event: DragEvent) {
-  const data = event.dataTransfer?.getData('text/plain')
-  if (!data) return null
-  try {
-    const json = JSON.parse(data)
-    if (json.tag === 'AssetTarget') {
-      const asset = props.game.assets[json.contents]
-      return asset?.permanent ? asset : null
-    }
-    if (json.tag === 'TreacheryTarget') {
-      const treachery = props.game.treacheries[json.contents]
-      return treachery && tuckableCardCodes.value.has(treachery.cardCode) ? treachery : null
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-function ownsCard(id: string) {
-  return props.investigator.assets.includes(id) || props.investigator.treacheries.includes(id)
-}
-
-// Dropped onto the pill or into its open popover.
-function hideDraggedAsset(event: DragEvent) {
-  const card = tuckableFromDrag(event)
-  if (!card || !ownsCard(card.id)) return
-  manuallyShown.value = manuallyShown.value.filter(id => id !== card.id)
-  if (!isCardHidden(card) && !manuallyHidden.value.includes(card.id)) {
-    manuallyHidden.value = [...manuallyHidden.value, card.id]
-  }
-}
-
-// Dragged out of the popover and dropped back on the play area.
-function startHiddenCardDrag(event: DragEvent, index: number) {
-  const entry = hiddenEntries.value[index]
-  if (!entry || !event.dataTransfer) return
-  event.dataTransfer.effectAllowed = 'copyMove'
-  event.dataTransfer.setData('text/plain', JSON.stringify({ tag: entry.tag, contents: entry.id }))
-}
-
-function showDraggedAsset(event: DragEvent) {
-  const card = tuckableFromDrag(event)
-  if (!card || !ownsCard(card.id)) return
-  manuallyHidden.value = manuallyHidden.value.filter(id => id !== card.id)
-  if (isCardHidden(card) && !manuallyShown.value.includes(card.id)) {
-    manuallyShown.value = [...manuallyShown.value, card.id]
-  }
-}
 
 // Silencing drops a card's free triggers and reactions from the windows it
 // would otherwise interrupt; forced abilities still fire. Unlike the stack
@@ -280,12 +191,6 @@ function setSilenced(cardCode: string, silenced: boolean) {
 }
 
 const silenceCodeOf = (card: CardT.Card | CardContents) => toCardContents(card).cardCode
-const cardIsSilenced = (card: CardT.Card | CardContents) => isSilenced(silenceCodeOf(card))
-
-function toggleSilenced(card: CardT.Card | CardContents) {
-  setSilenced(silenceCodeOf(card), !cardIsSilenced(card))
-}
-
 // A card is only silenced for as long as it is hidden, so dragging one back out
 // of the stack — or losing it from play — turns its triggers back on. Left
 // alone while the stack is off entirely, so toggling the view setting doesn't
@@ -303,109 +208,6 @@ watch([hiddenCardCodes, perCardSettings, reconcileSilenced], () => {
     if (setting.cardSilenced && !hiddenCardCodes.value.has(cardCode)) setSilenced(cardCode, false)
   }
 }, { immediate: true })
-
-const currentTreacheries = computed(() => {
-  return Object.
-    values(props.game.treacheries).
-    filter((t) => t.placement.tag === 'Limbo' && t.drawnBy === investigatorId.value && (props.playerId === props.investigator.playerId || !t.peril))
-})
-
-// The card this investigator is in the middle of drawing, during the `when you
-// draw` window that lets it be cancelled (Ward of Protection). It is in limbo --
-// no entity exists for it yet -- so it shows here, at the limbo end of the row,
-// instead of in the focused-card modal that would otherwise cover the board
-// while you decide. The card an enemy draw becomes takes over as a spawning
-// enemy once the window closes, so the two never show at once.
-//
-// It is also where the revelation overlay's card flies to, hence the flight
-// attribute and style below: the slot is already laid out (hidden) under the
-// overlay, so there is something to measure and to land on.
-const pendingDraws = usePendingDraws(() => props.game, () => props.playerId)
-const flightState = useCardFlightState()
-const drawnCards = computed(() =>
-  pendingDraws.value
-    .filter((draw) => draw.investigatorId === investigatorId.value)
-    .map((draw) => draw.card)
-)
-
-// Enemies mid-spawn are Unplaced (no location yet). Show them like a resolving
-// treachery. Keep the active enemy visible while a choice is being submitted:
-// the client clears the current question before the next one arrives, which
-// otherwise makes multi-step revelation effects briefly remove and re-add it.
-const spawningEnemies = computed(() => {
-  const hasQuestion = Boolean(props.game.question[props.investigator.playerId])
-  const activeCardId = props.game.activeCard ? CardT.cardId(props.game.activeCard) : null
-  const isResolvingActiveCard =
-    props.game.activeInvestigatorId === investigatorId.value && activeCardId !== null
-
-  return Object.values(props.game.enemies).filter(
-    (e) =>
-      e.placement.tag === 'OtherPlacement' &&
-      e.placement.contents === 'Unplaced' &&
-      (hasQuestion || (isResolvingActiveCard && activeCardId === e.cardId))
-  )
-})
-
-// An asset drawn from the encounter deck is Unplaced while its revelation
-// resolves — often asking where to put it — and belongs to no investigator yet,
-// so it shows in none of the entity lists. Surface it the same way as a
-// spawning enemy so you can see what you are resolving.
-const revelationAssets = computed(() => {
-  const hasQuestion = Boolean(props.game.question[props.investigator.playerId])
-  const activeCardId = props.game.activeCard ? CardT.cardId(props.game.activeCard) : null
-  const isResolvingActiveCard =
-    props.game.activeInvestigatorId === investigatorId.value && activeCardId !== null
-
-  return Object.values(props.game.assets).filter(
-    (a) =>
-      a.placement.tag === 'OtherPlacement' &&
-      a.placement.contents === 'Unplaced' &&
-      a.controller === null &&
-      activeCardId === a.cardId &&
-      (hasQuestion || isResolvingActiveCard)
-  )
-})
-
-const stories = computed(() =>
-  Object.
-    values(props.game.stories).
-    filter((s) => s.placement.tag === "InThreatArea" && s.placement.contents === investigatorId.value && s.otherSide === null)
-)
-
-const engagedEnemies = computed(() =>
-  props.investigator.engagedEnemies.map((e) => props.game.enemies[e]).filter((e) =>
-    e && e.placement.tag === "InThreatArea" && e.placement.contents === investigatorId.value
-    /* Cthulhu's facets engage everyone at his location "as a single enemy", but they
-     * are shown on the Cthulhu Board rather than in each threat area. */
-    && !isCthulhuBoardEnemy(e.cardCode)
-  )
-)
-
-/* Lost Quantum places encounter cards face down in a threat area. Those cards
- * become enemy/asset/treachery entities placed FacedownInThreatArea, which is an
- * out-of-play, hidden placement — so they appear in none of the investigator's
- * entity lists and have to be read off the placement directly. Nobody knows what
- * they are until they are drawn, so they render as encounter backs for everyone. */
-const facedownThreatCards = computed(() =>
-  [
-    ...Object.values(props.game.enemies),
-    ...Object.values(props.game.assets),
-    ...Object.values(props.game.treacheries),
-  ].filter((e) =>
-    e.placement.tag === "FacedownInThreatArea" && e.placement.contents === investigatorId.value
-  )
-)
-
-const facedownThreatCardImage = (cardId: string) => {
-  if (!debug.active) return ENCOUNTER_BACK
-  const card = props.game.cards[cardId]
-  return card ? imgsrc(CardT.cardImage({ ...toCardContents(card), facedown: false })) : ENCOUNTER_BACK
-}
-
-const hasThreatArea = computed(() =>
-  stories.value.length > 0 || engagedEnemies.value.length > 0 || props.investigator.treacheries.length > 0
-    || facedownThreatCards.value.length > 0
-)
 
 const inHandEnemies = computed(() =>
   Object.values(props.game.enemies).filter((e) => (e.placement.tag === "StillInHand" || e.placement.tag === "HiddenInHand") && e.placement.contents === investigatorId.value)
@@ -448,19 +250,6 @@ const topOfHunchDeck = computed(() => {
 const viewingDiscard = ref(false)
 
 const id = computed(() => props.investigator.id)
-
-const tarotCardAbility = (card: TarotCard) => {
-  if(props.playerId !== props.investigator.playerId) {
-    return -1
-  }
-  return choices.value.findIndex((c) => {
-    if (c.tag === "AbilityLabel") {
-      return c.ability.source.sourceTag === "TarotSource" && c.ability.source.contents.arcana === card.arcana
-    }
-
-    return false
-  })
-}
 
 const noCards = computed<ArkhamCard.Card[]>(() => [])
 
@@ -818,41 +607,6 @@ async function debugAddCardToHand(card: CardDef) {
 const debug = useDebug()
 
 const discardRandom = () => debug.send(props.game.id, discardRandomMessage(props.investigator.id))
-const events = computed(() => props.investigator.events.map((e) => props.game.events[e]).filter(e => e))
-const skills = computed(() => props.investigator.skills.map((e) => props.game.skills[e]).filter(e => e))
-const emptySlots = computed(() => Arkham.emptySlots(props.investigator))
-type DebugSlotType = 'HeadSlot' | 'HandSlot' | 'BodySlot' | 'AccessorySlot' | 'ArcaneSlot' | 'TarotSlot' | 'AllySlot'
-const debugSlotTypes: { type: DebugSlotType; label: string; icon: string }[] = [
-  { type: 'HandSlot', label: 'Hand', icon: 'slots/hand.png' },
-  { type: 'ArcaneSlot', label: 'Arcane', icon: 'slots/arcane.png' },
-  { type: 'AllySlot', label: 'Ally', icon: 'slots/ally.png' },
-  { type: 'AccessorySlot', label: 'Accessory', icon: 'slots/accessory.png' },
-  { type: 'BodySlot', label: 'Body', icon: 'slots/body.png' },
-  { type: 'HeadSlot', label: 'Head', icon: 'slots/head.png' },
-  { type: 'TarotSlot', label: 'Tarot', icon: 'slots/tarot.png' },
-]
-const showDebugSlotMenu = ref(false)
-const { isMobile } = IsMobile();
-
-const slotImg = (slot: Arkham.Slot) => {
-  switch (slot.tag) {
-    case 'HeadSlot':
-      return imgsrc('slots/head.png')
-    case 'HandSlot':
-      return imgsrc('slots/hand.png')
-    case 'BodySlot':
-      return imgsrc('slots/body.png')
-    case 'AccessorySlot':
-      return imgsrc('slots/accessory.png')
-    case 'ArcaneSlot':
-      return imgsrc('slots/arcane.png')
-    case 'TarotSlot':
-      return imgsrc('slots/tarot.png')
-    case 'AllySlot':
-      return imgsrc('slots/ally.png')
-  }
-}
-
 // global position information for animation
 const rectMap = new Map<string, DOMRect>()
 
@@ -915,16 +669,6 @@ function onLeave(el: Element, done: () => void) {
   if (!idx) { done(); return }
   rectMap.set(idx, el.getBoundingClientRect())
   gsap.to(el, { startAt: { opacity: 0 }, width: 0, margin: 0, duration: 0.3, onComplete: done })
-}
-
-const realityAcid = ref('89005')
-
-const dragover = (e: DragEvent) => {
-  e.preventDefault()
-  if (e.dataTransfer) {
-    // Tokens seal onto cards in play, never into a hand or a play area.
-    e.dataTransfer.dropEffect = cardDropInFlight() ? 'none' : 'copy'
-  }
 }
 
 /* Whether the hand would take whatever is in the air: a card from another zone
@@ -991,34 +735,6 @@ function startHandDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
     DebugMove.beginCardDrag(cardId)
   }
 }
-
-function onDrop(event: DragEvent) {
-  event.preventDefault()
-  if (event.dataTransfer) {
-    const data = event.dataTransfer.getData('text/plain')
-    if (data) {
-      const json = JSON.parse(data)
-      if (json.tag === "CardTarget") {
-        debug.send(props.game.id, {tag: 'PutCardIntoPlayById', contents: [props.investigator.id, json.contents, null, { tag: 'NoPayment' }, []]})
-      } else if (json.tag === "AssetTarget" || json.tag === "TreacheryTarget") {
-        showDraggedAsset(event)
-      }
-    }
-  }
-}
-
-function debugAddSlot(slotType: DebugSlotType) {
-  debug.send(props.game.id, {
-    tag: 'AddSlot',
-    contents: [
-      props.investigator.id,
-      slotType,
-      { tag: 'Slot', source: { tag: 'GameSource' }, assets: [] },
-    ],
-  })
-}
-
-const playAreaCollapsed = ref(false)
 
 // Desktop HandFan geometry: permanently freed vertical space from migrating .in-play to HUD,
 // generous card size, gentle fan arc, smooth overlap on larger hands, zero hover clipping.
@@ -1104,269 +820,12 @@ function pageHand(step: 1 | -1) {
   openHandView((handView.value + step + n) % n)
 }
 
-const engagedEnemiesWithAttachments = computed(() =>
-  engagedEnemies.value.filter(
-    (e) =>
-      e.treacheries.length > 0 ||
-      e.keys.length > 0 ||
-      e.scarletKeys.length > 0 ||
-      e.assets.length > 0,
-  ),
-)
-
 </script>
 
 <template>
   <div class="player-cards">
     <!-- On desktop, all assets, threats, attachments, and special in-play items live in InvestigatorHudDock,
          permanently freeing the bottom strip for a larger HandFan + BottomDeckDock. -->
-    <button v-if="isMobile" class="in-play-toggle" @click="playAreaCollapsed = !playAreaCollapsed"></button>
-    <div v-if="isMobile" class="in-play-row">
-      <transition name="grow">
-        <section
-          class="in-play"
-          :class="{ 'in-play--collapsed': playAreaCollapsed }"
-          @drop="onDrop($event)"
-          @dragover.prevent="dragover($event)"
-          @dragenter.prevent
-        >
-          <transition-group @enter="onEnter" @leave="onLeave" @before-enter="onBeforeEnter">
-            <CardView
-              v-for="card in drawnCards"
-              :key="CardT.cardId(card)"
-              :card="card"
-              :game="game"
-              :data-index="CardT.cardId(card)"
-              :[CARD_FLIGHT_ATTR]="CardT.cardId(card)"
-              :style="cardFlightStyle(flightState, CardT.cardId(card))"
-              data-card-movement="draw"
-              :playerId="playerId"
-              class="drawn-card"
-              @choose="$emit('choose', $event)"
-            />
-
-            <EnemyView
-              v-for="enemy in spawningEnemies"
-              :key="enemy.id"
-              :enemy="enemy"
-              :game="game"
-              :data-index="enemy.cardId"
-              :playerId="playerId"
-              class="spawning-enemy"
-              @choose="$emit('choose', $event)"
-            />
-
-            <Asset
-              v-for="asset in revelationAssets"
-              :key="asset.id"
-              :asset="asset"
-              :game="game"
-              :data-index="asset.cardId"
-              :playerId="playerId"
-              class="revelation-asset"
-              @choose="$emit('choose', $event)"
-              @showCards="doShowCards"
-            />
-
-            <Story
-              v-for="story in stories"
-              :key="story.id"
-              :story="story"
-              :game="game"
-              :data-index="story.cardId"
-              :playerId="playerId"
-              @choose="$emit('choose', $event)"
-            />
-
-            <!-- Engaged enemies are now shown directly on each investigator's CharacterThreatCluster
-                 on the Location map. Keep an engaged enemy here only if it carries attached cards/keys
-                 that need direct board inspection. -->
-            <EnemyView
-              v-for="enemy in engagedEnemiesWithAttachments"
-              :key="enemy.id"
-              data-card-movement="enemy"
-              :enemy="enemy"
-              :style="{ viewTransitionName: `enemy-${enemy.id}` }"
-              :game="game"
-              :data-index="enemy.cardId"
-              :playerId="playerId"
-              @choose="$emit('choose', $event)"
-            />
-
-            <Treachery
-              v-for="treachery in visibleTreacheries"
-              :key="treachery.id"
-              :treachery="treachery"
-              :game="game"
-              :data-index="treachery.cardId"
-              :playerId="playerId"
-              :tuckable="tuckInertCards && tuckableCardCodes.has(treachery.cardCode)"
-              @choose="$emit('choose', $event)"
-            />
-
-            <div
-              v-for="facedown in facedownThreatCards"
-              :key="facedown.id"
-              class="card-container"
-              :data-index="facedown.cardId"
-            >
-              <img class="card" :src="facedownThreatCardImage(facedown.cardId)" />
-            </div>
-
-            <div v-if="hasThreatArea" :key="'threat-divider'" class="threat-divider" />
-
-            <DreamZone
-              :key="'dream-zone'"
-              :game="game"
-              :investigator="investigator"
-              :playerId="playerId"
-              :revealable="!!(solo || showOtherPlayersHands || (playerId == investigator.playerId))"
-              @choose="$emit('choose', $event)"
-            />
-
-            <template v-if="tarotCards.length > 0">
-              <div v-for="tarotCard in tarotCards" :key="tarotCard.arcana" :data-index="tarotCard.arcana">
-                <img :src="imgsrc(`tarot/${tarotCardImage(tarotCard)}`)" class="card tarot-card" :class="{ [tarotCard.facing]: true, 'can-interact': tarotCardAbility(tarotCard) !== -1 }" @click="$emit('choose', tarotCardAbility(tarotCard))"/>
-              </div>
-            </template>
-
-            <img
-              v-if="investigatorId === 'c89001'"
-              class="card"
-              @click="realityAcid = realityAcid === '89005' ? '89005b' : '89005'"
-              :src="imgsrc(`cards/${realityAcid}.avif`)"
-            />
-
-            <Treachery
-              v-for="treachery in currentTreacheries"
-              :key="treachery.id"
-              :treachery="treachery"
-              :game="game"
-              :data-index="treachery.cardId"
-              :playerId="playerId"
-              @choose="$emit('choose', $event)"
-            />
-
-            <Skill
-              v-for="skill in skills"
-              :skill="skill"
-              :game="game"
-              :playerId="playerId"
-              :key="skill.id"
-              :data-index="skill.cardId"
-              @choose="$emit('choose', $event)"
-              @showCards="doShowCards"
-            />
-            <EventView
-              v-for="event in events"
-              :event="event"
-              :game="game"
-              :playerId="playerId"
-              :key="event.id"
-              :data-index="event.cardId"
-              @choose="$emit('choose', $event)"
-              @showCards="doShowCards"
-            />
-
-            <ScarletKey
-              v-for="skId in investigator.scarletKeys"
-              :scarletKey="game.scarletKeys[skId]"
-              :game="game"
-              :playerId="playerId"
-              :key="skId"
-              @choose="$emit('choose', $event)"
-            />
-            <Asset
-              v-for="asset in pendingAssets"
-              :asset="asset"
-              :game="game"
-              :playerId="playerId"
-              :key="asset.id"
-              :data-index="asset.cardId"
-              pending
-              @choose="$emit('choose', $event)"
-              @showCards="doShowCards"
-            />
-
-            <div v-if="pendingAssets.length > 0" :key="'pending-divider'" class="pending-divider" />
-
-            <Asset
-              v-for="asset in visibleAssets"
-              :asset="asset"
-              :game="game"
-              :playerId="playerId"
-              :key="asset.id"
-              :data-index="asset.cardId"
-              :discardToMakeRoom="pendingAssets.length > 0"
-              @choose="$emit('choose', $event)"
-              @showCards="doShowCards"
-            />
-
-            <div v-for="(slot, idx) in emptySlots" :key="idx" class="slot" :data-index="`${slot.tag}${idx}`">
-              <img :src="slotImg(slot)" />
-            </div>
-
-            <div v-if="debug.active" key="debug-add-slots" class="debug-add-slots" :class="{ expanded: showDebugSlotMenu }">
-              <button
-                type="button"
-                class="debug-add-slots-toggle"
-                :aria-expanded="showDebugSlotMenu"
-                @click="showDebugSlotMenu = !showDebugSlotMenu"
-              >
-                <span>{{ $t('debugUi.addSlot') }}</span>
-                <span>{{ showDebugSlotMenu ? '−' : '+' }}</span>
-              </button>
-              <div v-if="showDebugSlotMenu" class="debug-add-slots-menu">
-                <button
-                  v-for="slot in debugSlotTypes"
-                  :key="slot.type"
-                  type="button"
-                  :title="$t('debugUi.addSlotOf', { slot: $t(`slot.${slot.label.toLowerCase()}`) })"
-                  @click="debugAddSlot(slot.type)"
-                >
-                  <img :src="imgsrc(slot.icon)" />
-                  <span>{{ $t(`slot.${slot.label.toLowerCase()}`) }}</span>
-                </button>
-              </div>
-            </div>
-
-          </transition-group>
-        </section>
-      </transition>
-      <CardsUnderIndicator
-        v-if="tuckInertCards && !playAreaCollapsed"
-        class="inert-stack"
-        vertical
-        droppable
-        draggableCards
-        :label="$t('gameUi.hidden')"
-        placement="left"
-        allowInPlayAbilities
-        autoShowWhenOnlyChoice
-        :cards="inertCards"
-        :game="game"
-        :playerId="playerId"
-        @choose="$emit('choose', $event)"
-        @cardsDrop="hideDraggedAsset"
-        @cardDragStart="startHiddenCardDrag"
-      >
-        <template #icon><EyeSlashIcon /></template>
-        <template v-if="controlsInvestigator" #cardOverlay="{ card }">
-          <button
-            type="button"
-            class="silence-toggle"
-            :class="{ 'silence-toggle--on': cardIsSilenced(card) }"
-            :aria-pressed="cardIsSilenced(card)"
-            :aria-label="cardIsSilenced(card) ? t('player.unsilenceCard') : t('player.silenceCard')"
-            v-tooltip="cardIsSilenced(card) ? t('player.unsilenceCard') : t('player.silenceCard')"
-            @click.stop.prevent="toggleSilenced(card)"
-          >
-            <SpeakerXMarkIcon v-if="cardIsSilenced(card)" />
-            <SpeakerWaveIcon v-else />
-          </button>
-        </template>
-      </CardsUnderIndicator>
-    </div>
 
     <ChoiceModal
       v-if="playerId === investigator.playerId"
@@ -1416,7 +875,7 @@ const engagedEnemiesWithAttachments = computed(() =>
       @close="showCustomCardPicker = false"
     />
 
-    <div class="player" :class="{ 'player--desktop': !isMobile }">
+    <div class="player player--desktop">
       <div v-if="hunchDeck" class="hunch-deck">
         <div class="top-of-deck">
           <HandCard
@@ -1439,18 +898,7 @@ const engagedEnemiesWithAttachments = computed(() =>
       </div>
 
       <div class="investigator-and-deck">
-        <Investigator
-          v-if="isMobile"
-          :game="game"
-          :investigator="investigator"
-          :choices="choices"
-          :playerId="playerId"
-          @choose="$emit('choose', $event)"
-          @showCards="doShowCards"
-          @hideCards="hideCards"
-        />
         <BottomDeckDock
-          v-if="!isMobile"
           :game="game"
           :playerId="playerId"
           :investigator="investigator"
@@ -1777,57 +1225,10 @@ const engagedEnemiesWithAttachments = computed(() =>
   box-shadow: var(--card-shadow);
 }
 
-.in-play-toggle {
-  display: none;
-  width: 100%;
-  height: 12px;
-  align-items: center;
-  justify-content: center;
-  background: #1e2235;
-  border: none;
-  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  flex-shrink: 0;
-
-  &::before {
-    content: '';
-    width: 32px;
-    height: 3px;
-    background: rgba(255, 255, 255, 0.25);
-    border-radius: 2px;
-  }
-
-  @media (max-width: 800px) and (orientation: portrait) {
-    display: flex;
-  }
-}
-
-.in-play-row {
-  display: flex;
-  align-items: stretch;
-  min-width: 0;
-}
-
-.in-play-row > .in-play {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Pinned to the right edge of the play area, so it stays put while the assets
    themselves scroll horizontally underneath. Carries the same background and
    top/bottom rules as .in-play so it reads as part of that strip rather than a
    control floating beside it. */
-.inert-stack {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  flex-shrink: 0;
-  padding: 10px 10px 10px 5px;
-  background: var(--background-dark);
-  border-top: 1px solid var(--background);
-  border-bottom: 1px solid var(--background);
-}
-
 /* Overlaid on each card in the Hidden popover. Muted grey while the card still
    speaks, teal once it is silenced — the same "you changed a default" teal the
    card-options gear uses, never the usable gold that means the game wants you. */
@@ -2259,91 +1660,11 @@ const engagedEnemiesWithAttachments = computed(() =>
   background: rgba(255, 255, 255, 0.12);
 }
 
-.hand-area-IsMobile {
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: var(--z-index-100);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  height: calc(var(--card-height) * 4);
-  background: var(--background-dark);
-  transition: bottom 0.3s ease;
-  overflow: hidden;
-  :deep(.card){
-    width: calc(var(--card-width) * 4);
-    min-width: calc(var(--card-width) * 4);
-  }
-}
-
 /* The mobile hand's debug buttons, top-left over the hand. */
-.hand-debug-mobile {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: var(--z-index-101);
-  display: flex;
-  gap: 6px;
-}
-
 .hand-debug-actions button:disabled,
 .hand-debug-add-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.hand-close-button {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: var(--z-index-101);
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.65);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-}
-
-.hand-close-button svg {
-  width: 18px;
-  height: 18px;
-}
-
-.hand-sticky-toggle {
-  position: absolute;
-  top: 44px;
-  right: 6px;
-  z-index: var(--z-index-101);
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.65);
-  color: white;
-  line-height: 1;
-  padding: 0;
-  cursor: pointer;
-}
-
-.hand-sticky-toggle svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.hand-sticky-toggle[aria-pressed='true'] {
-  color: #8fd3ff;
 }
 
 .card {
