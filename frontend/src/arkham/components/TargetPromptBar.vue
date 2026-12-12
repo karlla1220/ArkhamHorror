@@ -487,6 +487,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   min-height: 34px;
 }
 
+/* Phone: the narrow column keeps the names and drops the art (the map shows it). */
+@media (max-width: 800px) {
+  .target-prompt-bar--stacked {
+    max-height: 40vh;
+    padding: 6px;
+  }
+  .target-prompt-bar--stacked :deep(.wide-tile) {
+    grid-template-columns: 1fr;
+  }
+  .target-prompt-bar--stacked :deep(.wide-tile__art) {
+    display: none;
+  }
+}
+
 .target-prompt-bar__minimize {
   margin-left: auto;
   padding: 0 8px;

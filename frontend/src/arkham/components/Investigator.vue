@@ -31,7 +31,6 @@ import useHighlighter from '@/composable/useHighlighter';
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import Resources from '@/arkham/components/Resources.vue';
 import Draw from '@/arkham/components/Draw.vue';
-import { IsMobile } from '@/arkham/isMobile';
 const { t } = useI18n();
 
 export interface Props {
@@ -90,7 +89,6 @@ const { addEntry, removeEntry } = useMenu()
 const settingsStore = useSettings()
 const { toggleShowBonded } = settingsStore
 const { showBonded } = storeToRefs(settingsStore)
-const { isMobile } = IsMobile();
 
 const doShowBonded = computed(() => {
   return showBonded.value && props.playerId == props.investigator.playerId
@@ -465,7 +463,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 
 <template>
   <div v-if="portrait" class="portrait-container" :data-id="investigator.id" v-bind="cardDrop">
-    <span v-if="isMobile">
+    <span class="compact-only">
       <i class="action" v-for="n in investigator.remainingActions" :key="n" :class="{ 'action--blocked': n <= blockedActions }" :data-image-id="n <= blockedActions ? blockedActionSources[n - 1] : undefined" :title="n <= blockedActions ? $t('gameUi.actionBlocked') : undefined"></i>
       <template v-for="(action, actionIndex) in investigator.additionalActions" :key="actionIndex">
         <button @click="useEffectAction(action)" v-if="action.tag === 'EffectAction'" v-tooltip="action.contents[0]" :class="[{ activeButton: isActiveEffectAction(action)}, `${investigatorClass.toLowerCase()}ActionButton`]">
@@ -475,8 +473,8 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       </template>
     </span>
     <span
-      v-if="isMobile && isTakingImmediateAction"
-      class="no-free-abilities"
+      v-if="isTakingImmediateAction"
+      class="no-free-abilities compact-only"
       v-tooltip="{ content: $t('investigator.freeAbilitiesUnavailable'), html: true }"
     >
       <span class="fast-icon"></span>
@@ -584,7 +582,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       <div>
         <div class="player-buttons">
           <div class="button-group" :class="{ 'button-group--skip-all-pending': isCurrentPlayersInvestigator && skipAllInProgress }">
-            <span v-if="!isMobile" class="action-container">
+            <span class="action-container wide-only">
               <i class="spade" v-if="spadeInjury"></i>
               <i class="heart" v-if="heartInjury"></i>
               <i class="diamond" v-if="diamondInjury"></i>
@@ -650,7 +648,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             <button v-if="cardsUnderneath.length > 0" class="view-discard-button" @click="showCardsUnderneath">{{cardsUnderneathLabel}}</button>
           </div>
           <Draw
-            v-if="isMobile"
+            class="compact-only"
             :game="game"
             :playerId="playerId"
             :investigator="investigator"
@@ -658,7 +656,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
         </div>
         <Resources
-          v-if="isMobile"
+          class="compact-only"
           :game="game"
           :investigator="investigator"
           :choices="choices"
@@ -668,7 +666,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       </div>
     </div>
     <Resources
-      v-if="!isMobile"
+      class="wide-only"
       :game="game"
       :investigator="investigator"
       :choices="choices"
@@ -1319,6 +1317,18 @@ i.diamond {
 
   &:before {
     content: "♦️";
+  }
+}
+
+/* What the phone layout shows and the wide one does not, and back (--layout-compact-max). */
+@media (min-width: 801px) {
+  .compact-only {
+    display: none !important;
+  }
+}
+@media (max-width: 800px) {
+  .wide-only {
+    display: none !important;
   }
 }
 </style>

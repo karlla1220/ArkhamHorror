@@ -41,16 +41,40 @@ Each step passes the e2e scenarios on both devices (`node harness/e2e/run.mjs <s
 | 1 | 15/15 | 3/5 skill-test scenarios (the test screen jumped when a chip came or went) | `5d01041b3a` |
 | 2 | 15/15 | 8/15: every skill-test scenario passes; the rest wait on steps 3–5 (below) | `adb2f73d01` |
 | 3 | 15/15 | 10/15: hand cards play from the fan (own-echo, multi-draw) | `08021211b3` |
-| 4 | 15/15 | 11/15: investigator row, one action row, threat strip; fight and investigate from the map; the log read through its toggle (reveal-before-question) | step 4 |
+| 4 | 15/15 | 11/15: investigator row, one action row, threat strip; fight and investigate from the map; the log read through its toggle (reveal-before-question) | `7111202ada` |
+| 5 | 15/15 | 15/15: the drawer, the phone investigator card, the in-play row and isMobile.ts are gone | step 5 |
 
 Phone failures left after step 2, and the step that owns each:
 - ~~hand cards cannot be tapped (multi-draw, own-echo)~~ → fixed in step 3
 - ~~reveal-before-question: the log tail~~ → step 4: the e2e reads it the way a player would (logTail opens the log panel and closes it)
-- playback, gathering-regression: a threat card is drawn twice on a phone (the new row and the old phone investigator card), a duplicate view-transition name → step 5
+- ~~playback, gathering-regression: a threat card drawn twice~~ → step 5 removed the phone investigator card and in-play row
+- ~~act-advance, spawn-on-map: no top bar~~ → step 5 draws ScenarioTopBar on the phone; the spawn list is a narrow column so the map stays tappable
+
+## isMobile after step 5
+
+Gone: `src/arkham/isMobile.ts` is deleted, and ESLint still refuses the import path. What remains is input,
+in the places a finger and a mouse act differently: `useFinePointer` in CardOverlay (the overlay takes
+the whole window on touch), HandCard and SkillTestFocusModal (a tap opens the card view), Treachery
+(an in-hand treachery's ability menu). Width in JS is `useCompactLayout` in Game.vue (the log starts
+closed on a phone), Player.vue (the hand swipe) and Location.vue (a tooltip's side).
 - "act 2 is up" never seen (act-advance, spawn-on-map): the top bar is not drawn on the phone → step 5
 - the threat-area ring (playback) → step 4
 - the log tail after a reload (gathering-regression) → step 5
 
 ## Backend changes this would need
 
-None so far. (Investigate and fight previews already come from the server; everything else is drawn from existing state and questions.)
+None. Everything here is drawn from state and questions the backend already sends:
+- the card view's buttons are the seat's existing choices on that card (`choicesForEntity`);
+- draw, resource and end turn are the action choices the dock already used;
+- investigate, move, fight and evade on the map are the choices a location or enemy already opens;
+- the skill test screen uses the data it had (`skillMods`, `commitSlots`, `pumps`, `tokenEffects`, `waitingSeats`).
+
+Nothing was found that the screen would have to compute or guess. The investigate and fight previews
+were the only server additions, and they predate this work.
+
+## Not done yet (front end)
+
+- The desktop hover overlay does not show `choicesForEntity` buttons yet (the card view does).
+- Tapping a map location or enemy opens its action list (ActionPickerModal), not the card view.
+- The threat strip shows the HUD's threat tiles in one scrolling line, not the log's card chips.
+- Draw / resource / end turn are the docked action row, not chips inside the investigator row.

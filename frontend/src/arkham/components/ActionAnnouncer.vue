@@ -620,6 +620,32 @@ onBeforeUnmount(() => {
   }
 }
 
+/* Phone: a compact panel, narrower than the screen, so it can sit beside its place on the
+   map (min-width 400px never fit a phone and always fell back to the middle). */
+@media (max-width: 800px) {
+  .action-announcer {
+    min-width: 0;
+    max-width: min(340px, 92vw);
+    gap: 10px;
+    padding: 8px 12px 8px 8px;
+  }
+  .action-announcer__art {
+    height: 84px;
+    max-width: 120px;
+  }
+  .action-announcer__portrait {
+    width: 24px;
+    height: 24px;
+  }
+  .action-announcer__who {
+    font-size: 0.86rem;
+  }
+  .action-announcer__verb {
+    margin-top: 2px;
+    font-size: 1.15rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .action-announcer--title .fs-title {
     animation: none;

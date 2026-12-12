@@ -42,7 +42,7 @@ import * as Arkham from '@/arkham/types/Location'
 import { TokenType } from '@/arkham/types/Token'
 import { cardFacedown, referenceCard, Card } from '../types/Card'
 import useHighlighter from '@/composable/useHighlighter'
-import { IsMobile } from '@/arkham/isMobile'
+import { useCompactLayout } from '@/arkham/composables/useLayout'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
@@ -62,7 +62,7 @@ const showAbilities = ref<boolean>(false)
 const abilitiesEl = ref<HTMLElement | null>(null)
 const highlighter = useHighlighter()
 const boardHighlight = useBoardHighlight()
-const { isMobile } = IsMobile()
+const compact = useCompactLayout()
 const dbCards = useDbCardStore()
 const settings = useSettings()
 
@@ -872,7 +872,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :frame="frame"
           :show-move="abilities.length > 1"
           :game="game"
-          :position="isMobile ? 'top' : 'left'"
+          :position="compact ? 'top' : 'left'"
           @choose="chooseAbility"
         />
 

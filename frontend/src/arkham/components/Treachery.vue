@@ -14,7 +14,7 @@ import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
-import { IsMobile } from '@/arkham/isMobile'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import * as Arkham from '@/arkham/types/Treachery';
@@ -27,7 +27,6 @@ export interface Props {
   attached?: boolean
   overlayDelay?: number
   isInHand?: boolean
-  mobileHandOpen?: boolean
   /* Can be dragged into the hidden-cards stack beside the play area. */
   tuckable?: boolean
 }
@@ -51,13 +50,11 @@ function startDrag(event: DragEvent) {
 const choose = (idx: number) => emits('choose', idx)
 
 const debug = useDebug()
-const { isMobile } = IsMobile()
+// A finger has no hover: an in-hand treachery's abilities open as a menu on a tap.
+const finePointer = useFinePointer()
 const cardFrame = ref<HTMLElement | null>(null)
 const showAbilities = ref(false)
 
-watch(() => props.mobileHandOpen, (open) => {
-  if (open === false) showAbilities.value = false
-})
 const image = computed(() => cardImage(props.treachery.cardCode))
 const id = computed(() => props.treachery.id)
 const debugging = ref(false)
@@ -110,7 +107,7 @@ const abilities = computed(() => {
 
 const tokenOverrides = { Damage: { type: 'damage' } }
 const cardAction = computed(() => choices.value.findIndex(canInteract))
-const canUseMobileAbilityMenu = computed(() => isMobile && props.isInHand && abilities.value.length > 0)
+const canUseMobileAbilityMenu = computed(() => !finePointer.value && props.isInHand && abilities.value.length > 0)
 const canHighlight = computed(() => cardAction.value !== -1 || canUseMobileAbilityMenu.value)
 
 function handleCardClick() {

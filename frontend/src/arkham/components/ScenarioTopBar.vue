@@ -1273,4 +1273,38 @@ const actEntries = computed(() =>
   font-size: 0.6rem;
 }
 
+
+/* Phone (--layout-compact-max): the scenario chip and totals on the first row, the off-map
+   side beside them; the agenda and act banners share the second row's whole width. */
+@media (max-width: 800px) {
+  .scenario-top-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'left right' 'center center';
+    row-gap: 4px;
+    min-height: 0;
+    padding: 4px 8px;
+  }
+  .stb-left {
+    grid-area: left;
+    min-height: 40px;
+  }
+  .stb-right {
+    grid-area: right;
+    min-height: 40px;
+  }
+  .stb-center {
+    grid-area: center;
+    min-height: 0;
+    justify-content: stretch;
+    gap: 6px;
+  }
+  .stb-banner-unit {
+    flex: 1 1 0;
+  }
+  .stb-banner-col {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
 </style>
