@@ -46,7 +46,7 @@ Déjà Vu, 맞춤형 체크박스, 추가 덱, 덱 한도를 무시하는 카드
 ## 넣을 수 있는 카드
 
 `public/cards_*.json`에 이미 `deck_options`, `deck_limit`, `xp`, `exceptional`, `myriad`가 있다 (지금은 `ArkhamDBCard` 타입에 선언만 안 됨).
-여기에 `public/cards.json`(이 앱에 구현된 카드)과 교차하고, 기존 `deckRestrictionError`로 시나리오 제한을 한 번 더 건다.
+여기에 이 앱에 구현된 카드(백엔드 `Api.fetchCards`, `useCardStore`)와 교차하고, 기존 `deckRestrictionError`로 시나리오 제한을 한 번 더 건다.
 
 ## AI 호출
 
