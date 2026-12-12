@@ -111,6 +111,10 @@ export async function openTable({ base, gameId, seats, headed = false, onError, 
     const ctx = await browser.newContext({ ...DEVICES[device], locale: 'ko-KR' })
     await ctx.addCookies([{ name: 'arkham-token', value: s.token, url: base }])
     await ctx.addInitScript(() => localStorage.setItem('language', 'ko'))
+    // Music off (the player's own setting, music.ts MUSIC_KEY): no scenario here is about
+    // sound, and the YouTube soundtrack player is still being placed; while it is, its
+    // iframe sat over the action dock and logged a permissions-policy error.
+    await ctx.addInitScript(() => localStorage.setItem('arkhamMusicDisabled', 'true'))
     // VUE_PERF=1: src/devRenderProfile.ts tallies renders per step (run.mjs writes perf-<n>.json).
     if (process.env.VUE_PERF) await ctx.addInitScript(() => localStorage.setItem('vuePerf', '1'))
     const page = await ctx.newPage()
