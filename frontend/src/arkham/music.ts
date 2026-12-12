@@ -14,7 +14,7 @@ import type { Game } from '@/arkham/types/Game'
 import { audioContext } from '@/arkham/sfx'
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
 import { scenarioCue, type BoardForMusic, type YoutubeCue } from '@/arkham/scenarioMusic'
-import { playCue } from '@/arkham/youtubeMusic'
+import { hasSlot, playCue, setSlot } from '@/arkham/youtubeMusic'
 
 export type Mood = 'explore' | 'tense' | 'dire'
 export type Track = Mood | 'story'
@@ -53,7 +53,7 @@ function musicDisabled(): boolean {
 
 function update() {
   const off = mood === null || musicDisabled()
-  cue = off ? null : scenarioCue({ ...board, story: stories > 0 }, cue)
+  cue = off || !hasSlot() ? null : scenarioCue({ ...board, story: stories > 0 }, cue)
   void playCue(cue, ducked ? YOUTUBE_VOLUME * 0.35 : YOUTUBE_VOLUME)
   const track: Track | null = off || cue ? null : stories > 0 ? 'story' : mood
   for (const [name, loop] of tracks) if (name !== track) loop.stop()
@@ -74,6 +74,12 @@ function update() {
 export function setMusicMood(next: Mood | null) {
   if (next === mood) return
   mood = next
+  update()
+}
+
+/** The map the YouTube player sits on (Scenario.vue); without one the local tracks play. */
+export function setMusicSlot(el: HTMLElement | null) {
+  setSlot(el)
   update()
 }
 

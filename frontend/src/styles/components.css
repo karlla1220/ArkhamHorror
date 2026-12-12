@@ -574,13 +574,14 @@ h2.title {
   color: var(--gothic-gold-bright);
 }
 
-/* The YouTube music dock (arkham/youtubeMusic.ts): the embedded player, shown at the
-   size YouTube's embed rules ask for, with the chapter and the artist's credit. */
+/* The YouTube music dock (arkham/youtubeMusic.ts): the embedded player on the map's
+   bottom-left corner (inside .location-cards-container), shown at the size YouTube's
+   embed rules ask for, with the chapter and the artist's credit. */
 .yt-music-dock {
-  position: fixed;
+  position: absolute;
   left: 12px;
   bottom: 12px;
-  z-index: var(--z-index-49);
+  z-index: var(--z-index-25);
   width: 212px; /* the 200px player and its padding */
   padding: 6px;
   border-radius: 8px;
