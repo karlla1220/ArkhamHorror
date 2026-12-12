@@ -63,7 +63,8 @@ export async function revealSeen(c, drawer, title, { reload = false } = {}) {
   // engine keeps (it already waits on the next seat), so a reload drops it like
   // playback; what it told must still be in the log tail.
   const after = await c.reloadSame(drawer, { transient: ['cardReveal'] })
-  if (!after.log.some((l) => l.includes(title))) throw new Error(`after the reload, ${drawer}'s log tail does not name ${title}: ${JSON.stringify(after.log)}`)
+  const tail = await logTail(c, drawer, after)
+  if (!tail.some((l) => l.includes(title))) throw new Error(`after the reload, ${drawer}'s log tail does not name ${title}: ${JSON.stringify(tail)}`)
   if (surface(await c.read(drawer), 'cardReveal')) await c.press(c.page(drawer).locator('.crf-backdrop .crf-continue-btn').first())
   return `${cueNote}; the reveal is gone after ${drawer}'s reload (GameCard is an event, not state); the log tail names ${title}`
 }
@@ -134,6 +135,9 @@ export async function investigate(c, seat, tile = '기본 조사') {
 export async function fight(c, seat, enemyId, tile = '기본 공격') {
   const p = c.page(seat)
   if (!c.touch) await c.press(p.locator('[data-dock-category="fight"]').first())
+  // The dock button waits for the action window by being disabled until then; the
+  // enemy says the same with its actionable mark.
+  else await p.locator(`${thumb(enemyId)}.engaged-enemy-thumb--actionable`).first().waitFor({ timeout: 30000 })
   await c.press(p.locator(thumb(enemyId)).first())
   await c.press(p.locator('.action-picker-backdrop .wide-tile', { hasText: tile }).first())
 }
@@ -167,4 +171,19 @@ async function bringToFanFocus(page, card) {
     await page.mouse.up()
     await page.waitForTimeout(260)
   }
+}
+
+// The log tail as the seat can read it. A phone starts with the log panel closed (it would
+// cover the board), so it is opened the way a player would, read, and closed again.
+export async function logTail(c, seat, view = null) {
+  const v = view ?? (await c.read(seat))
+  if (v.log.length > 0) return v.log
+  const p = c.page(seat)
+  const toggle = p.locator('[aria-controls="game-log-sidebar"][aria-expanded="false"]').first()
+  if ((await toggle.count()) === 0) return v.log
+  await c.press(toggle)
+  await p.waitForSelector('.game-log__list > li', { timeout: 10000 }).catch(() => {})
+  const tail = await p.evaluate(() => [...document.querySelectorAll('.game-log__list > li')].slice(-8).map((e) => e.innerText.replace(/\s+/g, ' ').trim()))
+  await c.press(p.locator('[aria-controls="game-log-sidebar"][aria-expanded="true"]').first())
+  return tail
 }

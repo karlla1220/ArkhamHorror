@@ -8,7 +8,7 @@
 //   - a reload of Roland's window drops the reveal (an event) and shows the choice;
 //   - drawing normally resolves Paranoia without a second reveal of it.
 // `FILM=1` films Roland's window (foresight.webm).
-import { id, surface, everyWindow, recordShown, shown, answerCard } from '../steps.mjs'
+import { id, surface, everyWindow, recordShown, shown, answerCard, logTail } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -73,8 +73,9 @@ export const steps = [
       const after = await c.settled('roland')
       const kinds = after.surfaces.map((s) => s.kind)
       if (kinds.join() !== 'genericChoice') throw new Error(`after the reload: ${JSON.stringify(after.surfaces)}`)
-      if (!after.log.some((l) => l.includes('예견'))) throw new Error(`log tail: ${JSON.stringify(after.log)}`)
-      return `after reload: ${kinds}; log tail ${JSON.stringify(after.log.slice(-2))}`
+      const tail = await logTail(c, 'roland', after)
+      if (!tail.some((l) => l.includes('예견'))) throw new Error(`log tail: ${JSON.stringify(tail)}`)
+      return `after reload: ${kinds}; log tail ${JSON.stringify(tail.slice(-2))}`
     },
   },
   {

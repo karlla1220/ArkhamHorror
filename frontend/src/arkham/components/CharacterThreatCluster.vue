@@ -82,6 +82,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   // Dismiss CardOverlay immediately so it never covers ActionPickerModal.
   ;(event.currentTarget as HTMLElement | null)?.blur()
   window.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+  // A finger has no mouseout: clear the overlay outright (CardOverlay), on every input.
+  document.dispatchEvent(new Event('arkham:clear-card-overlay'))
   openEnemyPicker(enemy.id)
 }
 </script>
