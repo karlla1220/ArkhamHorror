@@ -85,6 +85,20 @@ test('log playback: every played key has its board effect, and only played keys 
   assert.deepEqual(Object.keys(LOG_BOARD_EFFECTS).filter((k) => !played.includes(k)), [], 'LOG_BOARD_EFFECTS keys that never play')
 })
 
+test('log playback: every played key has its sound, and only played keys do', async (t) => {
+  const { LOG_SOUNDS, LOG_PLAY_KINDS, logSound } = await load(t)
+  const played = Object.keys(LOG_PLAY_KINDS).filter((k) => !['hidden', 'testScreen'].includes(LOG_PLAY_KINDS[k]))
+  assert.deepEqual(played.filter((k) => !(k in LOG_SOUNDS)), [], 'played keys missing from LOG_SOUNDS')
+  assert.deepEqual(Object.keys(LOG_SOUNDS).filter((k) => !played.includes(k)), [], 'LOG_SOUNDS keys that never play')
+  const ref = (kind) => ({ tag: 'LogRefPart', contents: { kind, entityId: 'x', cardCode: null, cardId: null, faceDown: false } })
+  const row = (key, vars = {}) => ({ seq: 1, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
+  assert.equal(logSound(row('log.takesDamage', { target: ref('RefEnemy') })), 'gunshot')
+  assert.equal(logSound(row('log.takesDamage', { target: ref('RefInvestigator') })), 'hit')
+  assert.equal(logSound(row('log.defeated', { target: ref('RefEnemy') })), 'stamp')
+  assert.equal(logSound(row('log.defeated', { target: ref('RefInvestigator') })), 'loss')
+  assert.equal(logSound(row('log.skillTestPassed')), null)
+})
+
 test('log playback: threat rows are the scenario acting on an investigator or the clock running down', async (t) => {
   const { logBoardEffect } = await load(t)
   const ref = (kind, entityId) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode: null, cardId: null, faceDown: false } })

@@ -5,7 +5,8 @@ import { cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
-import { killingShot, logBoardEffect, logDamageAmount, logPlayback, ownEchoes, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { killingShot, logBoardEffect, logDamageAmount, logPlayback, logSound, ownEchoes, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { playSfx, type Sfx } from '@/arkham/sfx'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
 import { revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
@@ -92,6 +93,8 @@ interface Announcement {
   effect: LogBoardEffect
   // The damage a gunshot deals (its bullet holes and number).
   amount: number
+  // What it sounds like as it shows (LOG_SOUNDS).
+  sound: Sfx | null
   // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
   scene: boolean
   /* A defeat's scene is stamped: an enemy going down is the point (gold), one of ours
@@ -186,6 +189,7 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[], fresh: readon
     primary: logPrimaryId(vars),
     effect,
     amount: logDamageAmount(entry),
+    sound: logSound(entry),
     defeat,
     kill: defeat === 'enemy' ? killingShot(entry, fresh) : null,
     outId,
@@ -257,6 +261,11 @@ async function pump() {
       await revealPlaybackAnchor()
       if (!alive) break
       visible.value = true
+      // A kill: the shot, then the stamp as it lands (KILL_FX_MS in); else the row's own sound.
+      if (next.kill) {
+        playSfx(next.kill.fx)
+        playSfx(next.sound, { delay: KILL_FX_MS / 1000 })
+      } else playSfx(next.sound)
       await wait(next.kill ? KILL_SCENE_MS : next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
@@ -294,6 +303,8 @@ watch(
     // props.game is still the state the seat answered in: the update is applied after its log.
     const echoes = spectate.value ? new Set<number>() : ownEchoes(props.game, props.playerId, fresh)
     for (const entry of fresh) {
+      // A row only repeating this seat's click isn't played, but still sounds as it lands.
+      if (echoes.has(entry.seq)) playSfx(logSound(entry))
       const a = echoes.has(entry.seq) ? null : toAnnouncement(entry, entries, fresh)
       trace(echoes.has(entry.seq) ? 'echo' : a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
       // In play order already, so a reveal placed among them (lockQueue.ts) cuts them there.

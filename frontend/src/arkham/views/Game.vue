@@ -143,6 +143,8 @@ import CardRevealFocusModal from '@/arkham/components/CardRevealFocusModal.vue'
 import Draggable from '@/components/Draggable.vue'
 import Menu from '@/components/Menu.vue'
 import Prompt from '@/components/Prompt.vue'
+import { playSfx } from '@/arkham/sfx'
+import { setMusicPhase } from '@/arkham/music'
 
 interface GameCard {
   title: string
@@ -1841,8 +1843,13 @@ function sendAnswer(payload: string) {
     return
   }
   processing.value = true
+  playSfx('select')
   send(payload)
 }
+
+// The background music follows the phase (music.ts); leaving the game stops it.
+watch(() => game.value?.phase ?? null, (phase) => setMusicPhase(phase), { immediate: true })
+onUnmounted(() => setMusicPhase(null))
 
 const handleResult = (result: ServerResult) => {
   /* Ahead of the reset below: every other tag is the table moving, and clearing
