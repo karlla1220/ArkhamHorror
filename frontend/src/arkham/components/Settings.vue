@@ -10,7 +10,7 @@ import { gameLocalStorageKey, getGameLocalStorageItem, removeGameLocalStorageIte
 import campaignJSON from '@/arkham/data/campaigns.json'
 import { BugAntIcon } from '@heroicons/vue/20/solid'
 import { useSettingsFocus } from '@/composable/settingsFocus'
-import { useSettings, type DrawSpotlightMode } from '@/stores/settings'
+import { useSettings, type DrawSpotlightMode, type CardOverlaySize } from '@/stores/settings'
 import { keybindingProfile, setKeybindingProfile, type KeybindingProfile } from '@/arkham/keybindings'
 import CardOptionsSettings from '@/arkham/components/CardOptionsSettings.vue'
 import ScopedSetting from '@/arkham/components/ScopedSetting.vue'
@@ -51,6 +51,10 @@ const hideInertCards = computed({
   get: () => settings.hideInertCards,
   set: (value: boolean) => settings.setHideInertCards(value),
 })
+
+// The magnifier keeps its default size on a touch screen, so the choice is not offered there.
+const isTouchScreen = window.matchMedia('(hover: none) and (pointer: coarse)').matches
+const cardOverlaySizes: CardOverlaySize[] = ['normal', 'large', 'huge']
 
 const autoScaleCards = computed({
   get: () => settings.autoScaleCards,
@@ -354,6 +358,20 @@ onBeforeUnmount(() => {
               <label for="opt-autoScaleCards-on">{{ $t('On') }}</label>
               <input type="radio" id="opt-autoScaleCards-off" name="opt-autoScaleCards" :checked="!autoScaleCards" @change="autoScaleCards = false" />
               <label for="opt-autoScaleCards-off">{{ $t('Off') }}</label>
+            </div>
+          </div>
+
+          <div class="toggle-row" v-if="!isTouchScreen">
+            <div class="toggle-text">
+              <div class="toggle-name">{{$t('gameBar.settings.cardOverlaySizeTitle')}}</div>
+              <div class="toggle-desc">{{$t('gameBar.settings.cardOverlaySize')}}</div>
+              <div class="toggle-scope">{{$t('gameBar.settings.scope.browser')}}</div>
+            </div>
+            <div class="segmented toggle-control">
+              <template v-for="size in cardOverlaySizes" :key="size">
+                <input type="radio" :id="`opt-cardOverlaySize-${size}`" name="opt-cardOverlaySize" :checked="settings.cardOverlaySize === size" @change="settings.setCardOverlaySize(size)" />
+                <label :for="`opt-cardOverlaySize-${size}`">{{ $t(`gameBar.settings.cardOverlaySizes.${size}`) }}</label>
+              </template>
             </div>
           </div>
 
