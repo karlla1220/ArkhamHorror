@@ -276,6 +276,6 @@ export function requestPrompt(ctx: PromptContext, session: Session): string {
     `XP AVAILABLE: ${session.xp}`,
     `DIRECTION: ${PRESET_TEXT[ctx.preset] ?? ctx.preset}`,
     ctx.note ? `PLAYER'S REQUEST: ${ctx.note}` : '',
-    'Give 3 to 5 picks, then their details in the same order.',
+    'Give 8 to 10 picks, most useful first, then their details in the same order.',
   ].filter(Boolean).join('\n')
 }
