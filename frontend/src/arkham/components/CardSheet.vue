@@ -47,7 +47,9 @@ const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boo
 function actionName(c: InterpretedChoice): string | null {
   // A hand card's play (an action or a fast play in a window) reads as its verb.
   if (c.targetRef?.inHand && c.actions.includes('Play')) return t('hud.cardSheet.play')
-  if (!c.ability || !c.actionCategory || c.actions.length === 0) return null
+  if (!c.ability) return null
+  // An ability that is no action (a fast or reaction trigger) has no verb of its own: 사용.
+  if (!c.actionCategory || c.actions.length === 0) return t('Use')
   const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
   return te(primary) ? t(primary) : null
 }

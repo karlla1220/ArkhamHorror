@@ -669,9 +669,16 @@ function triggerChoice(index: number) {
     height: auto;
     background: none;
     border-left: 0;
+    /* Under the investigator row (left-hud-column, 880): the portrait's sheet opens over it. */
+    z-index: 870;
   }
+  /* The dock has no height here, so the desktop's top offset and max-height (from the
+     column's height) crushed the panel to its padding; it hangs from the dock's top and
+     stops above the investigator row. */
   .reaction-stack-panel {
+    top: 0;
     width: 220px;
+    max-height: 45dvh;
   }
 }
 </style>

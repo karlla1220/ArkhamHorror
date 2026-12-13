@@ -410,4 +410,19 @@ function pick(index: number) {
   border: 2px solid var(--gothic-brass-strong);
 }
 
+/* Phone and fold: the attacker stands above the list (FocusStage stacks them), so it is
+   kept short, and two recipients fit side by side at a phone's width: the assign buttons
+   show without scrolling (a fold opened sideways had them under the fold of the list). */
+@media (max-width: 1100px) {
+  .recipient-card {
+    width: 148px;
+  }
+  .soak-source-card {
+    width: min(260px, 28vw, 22vh);
+  }
+  .assign-btn {
+    min-height: 40px;
+  }
+}
+
 </style>

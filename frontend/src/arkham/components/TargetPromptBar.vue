@@ -499,6 +499,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   .target-prompt-bar--stacked :deep(.wide-tile__art) {
     display: none;
   }
+  /* A finger's size: the glyph alone was 25×16. */
+  .target-prompt-bar__minimize {
+    min-width: 40px;
+    min-height: 36px;
+  }
 }
 
 .target-prompt-bar__minimize {
