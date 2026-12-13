@@ -365,10 +365,10 @@ const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>
 
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
   stopBed()
-  // A pass rings (띠링) and its light breaks over the tokens with a bell tree's run; a fail is a minor hit.
-  playSfx(success ? 'pass' : 'fail')
-  if (success) playSfx('glow')
+  // A pass rings (띠링) and its light breaks over the tokens with a bell tree's run (a fail tolls with its word, play).
   if (success) {
+    playSfx('pass')
+    playSfx('glow')
     for (const el of discs) {
       const b = document.createElement('div')
       b.className = 'st-disc__burst'
@@ -466,6 +466,8 @@ async function play(r: SkillTestResults, g: number) {
   beams.restore()
   shown.value = null
   shownNote.value = null
+  // A fail tolls as its word comes in (the stamp's own entrance, SkillTestFocusModal), not with the shake before it.
+  if (!r.skillTestResultsSuccess) playSfx('fail', { delay: 0.12 })
   verdictReady.value = true
   playing.value = false
 }
