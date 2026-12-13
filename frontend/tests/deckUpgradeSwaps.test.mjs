@@ -77,9 +77,11 @@ test('in-app upgrade swaps', async (t) => {
   })
 
   await t.test('a reason belongs to its exact pair', () => {
-    const recs = [{ in: '01026', group: 'core', outs: [{ out: '01088', reason: 'A' }, { out: '01037', reason: 'B' }] }]
+    const recs = [{ in: '01026', outs: [{ out: '01088', reason: 'A' }, { out: '01037', reason: 'B' }, { out: '01023', reason: '', note: 'C' }] }]
     assert.equal(s.reasonFor(recs, { out: '01037', in: '01026' }), 'B')
-    assert.equal(s.reasonFor(recs, { out: '01023', in: '01026' }), null)
+    // An alternative has only a note.
+    assert.equal(s.reasonFor(recs, { out: '01023', in: '01026' }), 'C')
+    assert.equal(s.reasonFor(recs, { out: '01016', in: '01026' }), null)
   })
 
   await t.test('listing every option stays quick', () => {

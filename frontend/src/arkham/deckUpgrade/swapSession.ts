@@ -10,13 +10,15 @@ import { upgradeStats } from './xpCost'
 
 export type Swap = { out: string | null; in: string | null }
 
-/* What the AI recommendation tab will hand over: the card in, and the cards it
- * could replace, best first, each with one reason for that pair. */
+/* An AI recommendation: the card in, and the cards it could replace, best first.
+ * The first has the reason for the pair; the others only a note on when to
+ * prefer them. `pending` until its text arrives. */
 export type Recommendation = {
+  id?: number
   in: string
   outs: { out: string; reason: string; note?: string }[]
   how?: string
-  group: 'core' | 'scenario'
+  pending?: boolean
 }
 
 export type Session = {
@@ -151,8 +153,9 @@ export function upgradePairs(session: Session): { out: string; in: string; cost:
   return pairs.sort((a, b) => a.cost - b.cost)
 }
 
-/* A recommendation's reason belongs to its exact pair; an edited pair has none. */
+/* A recommendation's reason (or, for an alternative, its note) belongs to its exact pair; an edited pair has none. */
 export function reasonFor(recommendations: Recommendation[], swap: Swap): string | null {
   const rec = recommendations.find((r) => r.in === swap.in)
-  return rec?.outs.find((o) => o.out === swap.out)?.reason ?? null
+  const o = rec?.outs.find((x) => x.out === swap.out)
+  return o?.reason || o?.note || null
 }
