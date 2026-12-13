@@ -601,8 +601,8 @@ function choiceTitle(item: InterpretedChoice): string {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 46px;
-    height: 70px;
+    bottom: var(--foot-strip);
+    height: var(--foot-row);
     width: auto;
     padding: 0;
     border: 0;
@@ -627,9 +627,9 @@ function choiceTitle(item: InterpretedChoice): string {
   .action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active:not(:disabled) {
     display: block;
     position: absolute;
-    top: 12px;
-    width: 44px;
-    height: 44px;
+    top: calc((var(--foot-row) - 40px) / 2);
+    width: 40px;
+    height: 40px;
     min-height: 0;
     padding: 0;
     border: 0;
@@ -638,7 +638,7 @@ function choiceTitle(item: InterpretedChoice): string {
     box-shadow: 0 0 0 2px var(--gothic-gold-bright), 0 0 14px rgba(243, 217, 153, 0.45);
   }
   .action-command-dock--docked [data-dock-category='resource'] {
-    right: 92px;
+    right: 86px;
   }
   .action-command-dock--docked [data-dock-category='draw'] {
     right: 40px;
@@ -653,8 +653,8 @@ function choiceTitle(item: InterpretedChoice): string {
     height: 100%;
   }
   .cmd-btn__pile--resource img {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     margin: 2px;
     object-fit: contain;
     display: block;
@@ -662,9 +662,9 @@ function choiceTitle(item: InterpretedChoice): string {
   .cmd-btn__pile--draw img,
   .cmd-btn__back {
     position: absolute;
-    top: 4px;
-    width: 26px;
-    height: 36px;
+    top: 3px;
+    width: 24px;
+    height: 34px;
     border-radius: 3px;
   }
   .cmd-btn__pile--draw img {
@@ -721,10 +721,10 @@ function choiceTitle(item: InterpretedChoice): string {
   .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
     display: inline-flex;
     position: absolute;
-    top: 13px;
+    top: calc((var(--foot-row) - 40px) / 2);
     right: 40px;
-    width: 96px;
-    height: 44px;
+    width: 86px;
+    height: 40px;
     min-height: 0;
     justify-content: center;
     padding: 0 6px;
@@ -743,8 +743,9 @@ function choiceTitle(item: InterpretedChoice): string {
   .left-hud-column:has(.hud--phone-open) .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
     display: inline-flex;
     top: auto;
-    bottom: calc(100% + 12px);
-    right: 14px;
+    bottom: calc(100% + 10px);
+    /* The sheet is centred and at most --layout-foot-max wide: sit at its right edge. */
+    right: calc(max(0px, (100% - var(--layout-foot-max)) / 2) + 12px);
     width: 136px;
     height: 40px;
   }

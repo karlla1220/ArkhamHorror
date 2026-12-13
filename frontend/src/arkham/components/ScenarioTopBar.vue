@@ -1280,17 +1280,15 @@ const actEntries = computed(() =>
   .scenario-top-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'left right' 'center center';
-    row-gap: 4px;
+    row-gap: 2px;
     min-height: 0;
-    padding: 4px 8px;
+    padding: 2px 6px 4px;
   }
   .stb-left {
     grid-area: left;
-    min-height: 40px;
   }
   .stb-right {
     grid-area: right;
-    min-height: 40px;
   }
   .stb-center {
     grid-area: center;
@@ -1311,7 +1309,7 @@ const actEntries = computed(() =>
   .stb-left {
     min-height: 0;
     gap: 10px;
-    zoom: 0.75;
+    zoom: 0.68;
   }
   .stb-totals {
     grid-template-rows: auto;
@@ -1320,7 +1318,7 @@ const actEntries = computed(() =>
     min-height: 0;
   }
   .stb-card-pill {
-    height: 50px;
+    height: 44px;
   }
   .stb-banner__cap,
   .stb-banner__foot {
