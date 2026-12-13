@@ -57,7 +57,7 @@ const VARIANTS = {
   riser: 1,
   pass: 1,
   glow: 1,
-  fail: 2,
+  fail: 1,
 } as const
 
 export type Sfx = keyof typeof VARIANTS
@@ -75,7 +75,7 @@ const GAIN: Partial<Record<Sfx, number>> = {
   riser: 0.6,
   pass: 0.8,
   glow: 0.55,
-  fail: 0.8,
+  fail: 1,
   step: 0.6,
   token: 0.6,
   ability: 0.5,
