@@ -4,6 +4,9 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
 import BannerHangers from '@/arkham/components/BannerHangers.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { choicesForEntity } from '@/arkham/interpreter/interpretGameChoices'
 import Enemy from '@/arkham/components/Enemy.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import StackIndicator from '@/arkham/components/StackIndicator.vue'
@@ -111,6 +114,15 @@ function pick(index: number) {
   if (index === -1) return
   if (actionHub.confirmAction(index)) return
   emit('choose', index)
+}
+// A finger has no hover overlay to read an agenda or act by: a tap opens its card view, whose
+// buttons are this seat's choices on it (as a hand card's). A mouse answers on click, as before.
+const finePointer = useFinePointer()
+const sheet = ref<{ id: string; code: string } | null>(null)
+const sheetChoices = computed(() => (sheet.value ? choicesForEntity(actionHub.hub.value, sheet.value.id) : []))
+function tapBanner(id: string, code: string, index: number) {
+  if (finePointer.value) pick(index)
+  else sheet.value = { id, code }
 }
 
 const { t, te } = useI18n()
@@ -413,7 +425,7 @@ const actEntries = computed(() =>
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
         :data-stats="item.wireStats"
-        @click="pick(item.primaryChoiceIndex)"
+        @click="tapBanner(item.agenda.id, item.artId, item.primaryChoiceIndex)"
         @keydown.enter.prevent="pick(item.primaryChoiceIndex)"
       >
         <span
@@ -526,7 +538,7 @@ const actEntries = computed(() =>
         :data-image-id="item.artId"
         data-sideways="true"
         :data-modifiers="item.wireModifiers"
-        @click="pick(item.primaryChoiceIndex)"
+        @click="tapBanner(item.act.id, item.artId, item.primaryChoiceIndex)"
         @keydown.enter.prevent="pick(item.primaryChoiceIndex)"
       >
         <span
@@ -628,6 +640,15 @@ const actEntries = computed(() =>
          the scenario's rule reminders. Scenario.vue teleports those blocks in; the bar grows by them.
          (The encounter piles, chaos symbols and victory display are in the hand's deck dock.) -->
     <div id="scenario-offmap-slot" class="stb-right stb-offmap"></div>
+    <CardSheet
+      v-if="sheet"
+      :game="game"
+      :code="sheet.code"
+      sideways
+      :choices="sheetChoices"
+      @choose="(idx) => { sheet = null; pick(idx) }"
+      @close="sheet = null"
+    />
   </header>
 </template>
 
@@ -1279,7 +1300,9 @@ const actEntries = computed(() =>
 @media (max-width: 800px) {
   .scenario-top-bar {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'left right' 'center center';
+    /* Off-map cards (a global enemy, a pursuit pile …) stand right of the act on the banners'
+       row, not on the chip's row above, where they made the bar twice as tall. */
+    grid-template-areas: 'left left' 'center right';
     row-gap: 2px;
     min-height: 0;
     padding: 2px 6px 4px;
