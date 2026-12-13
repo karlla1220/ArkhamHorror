@@ -52,8 +52,11 @@ for (let v = 0; v < 256; v += 1) {
 /* What the filter marks: img/arkham/cards/NAME.avif and the localized
  * img/arkham/<lang>/cards/NAME.avif. back_* is the face-down card back, which
  * the filter skips; homebrew art, custom art and the customization sheets live
- * under other prefixes and are never marked. */
-const MARKED_PATH = /\/img\/arkham\/(?:(?:es|fr|ita|ko|rus|zh)\/)?cards\/(?!back_)[^/]+\.avif$/
+ * under other prefixes and are never marked. Korean (ko) faces are self-hosted
+ * clean masters (arkham-ko-cards/out_nwm/ko) without the CDN watermark, so
+ * reversing them would subtract white from clean art and burn a black diamond
+ * across every card. */
+const MARKED_PATH = /\/img\/arkham\/(?:(?:es|fr|ita|rus|zh)\/)?cards\/(?!back_)[^/]+\.avif$/
 
 /* Only renditions are marked, and only the asset host serves them. A relative
  * URL is vite serving the clean masters in development. */
