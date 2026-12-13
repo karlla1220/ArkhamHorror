@@ -191,6 +191,9 @@ export async function openTable({ base, gameId, seats, headed = false, onError, 
     await ctx.addInitScript(() => localStorage.setItem('language', 'ko'))
     // VUE_PERF=1: src/devRenderProfile.ts tallies renders per step (run.mjs writes perf-<n>.json).
     if (process.env.VUE_PERF) await ctx.addInitScript(() => localStorage.setItem('vuePerf', '1'))
+    // The narration voice is a GPU box on the LAN: answered empty here so a run doesn't hang on
+    // its state. A scenario that checks what is read routes /tts on its page, which wins.
+    await ctx.route('**/tts', (r) => r.fulfill({ status: 200, body: '' }))
     const page = await ctx.newPage()
     // CPU_THROTTLE=<n>: each window's main thread n times slower, as on a busy machine.
     if (process.env.CPU_THROTTLE) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) })
