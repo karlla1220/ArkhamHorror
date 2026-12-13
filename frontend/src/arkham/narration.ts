@@ -9,6 +9,7 @@
  * come in about a second. If the server fails, the passage is just not read -- its text
  * is on the screen. Other languages use the browser's own speech synthesis.
  */
+import { ref } from 'vue'
 import { duckMusic } from '@/arkham/music'
 import { audioContext } from '@/arkham/sfx'
 import { getToken } from '@/authToken'
@@ -51,6 +52,9 @@ export function phrases(text: string): string[] {
   }
   return out.map((p) => p.join(' '))
 }
+
+// True from speak() until the voice ends or is cut: what waits its turn (useFrontNarration) watches it.
+export const speaking = ref(false)
 
 let generation = 0
 let aborter: AbortController | null = null
@@ -113,7 +117,7 @@ async function streamPhrase(c: AudioContext, input: string, at: number, signal: 
 
 async function speakWithServer(text: string) {
   const c = audioContext()
-  if (!c) return
+  if (!c) return void (speaking.value = false)
   const g = ++generation
   aborter = new AbortController()
   const { signal } = aborter
@@ -129,24 +133,33 @@ async function speakWithServer(text: string) {
   } catch (error) {
     if (!signal.aborted) console.warn('Narration unavailable', error)
   } finally {
-    if (g === generation) duckMusic(false)
+    if (g === generation) {
+      duckMusic(false)
+      speaking.value = false
+    }
   }
 }
 
 function speakWithBrowser(text: string, lang: string) {
   const synth = window.speechSynthesis
-  if (!synth || !text.trim()) return
+  if (!synth || !text.trim()) return void (speaking.value = false)
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = lang
   utterance.rate = 0.95
   utterance.onstart = () => duckMusic(true)
-  utterance.onend = utterance.onerror = () => duckMusic(false)
+  const g = generation // a cut utterance ends late, after the next one has started
+  utterance.onend = utterance.onerror = () => {
+    if (g !== generation) return
+    duckMusic(false)
+    speaking.value = false
+  }
   synth.speak(utterance)
 }
 
 /** Reads `text` aloud in the page's language, cutting off whatever was being read. */
 export function speak(text: string, lang: string) {
   stopSpeaking()
+  speaking.value = true
   if (lang.startsWith('ko')) void speakWithServer(text)
   else speakWithBrowser(text, lang)
 }
@@ -165,4 +178,5 @@ export function stopSpeaking() {
   sources.clear()
   window.speechSynthesis?.cancel()
   duckMusic(false)
+  speaking.value = false
 }

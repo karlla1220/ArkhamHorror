@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useNarrative } from '@/arkham/composables/useNarrative'
+import { useFrontNarration } from '@/arkham/composables/useFrontNarration'
 import { provideLogPlayback } from '@/arkham/composables/useLogPlayback'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
@@ -373,6 +374,8 @@ const game = shallowRef<Arkham.Game | null>(null)
 /* A community narrative variant rewrites the campaign's prose; its messages are
  * merged over the campaign's scope for as long as this game is the one open. */
 useNarrative(game)
+// The agenda and act fronts read aloud in the investigation phase, under the music.
+useFrontNarration(game)
 
 /* A custom card someone else created shows up in the game payload before this
  * client has its def; refetch the game's custom cards when an unknown one
