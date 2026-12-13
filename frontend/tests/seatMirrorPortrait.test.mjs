@@ -35,3 +35,42 @@ test('a portrait choice mirrors as the investigator it shows', async t => {
   assert.deepEqual(rows.map((r) => r.title), ['Daisy Walker', 'Wendy Adams'])
   assert.deepEqual(rows.map((r) => r.image), [investigatorPortrait(game, 'c01002', '', 140), investigatorPortrait(game, 'c01005', '', 140)])
 })
+
+// The lead splits a group clue cost (Game/Runner.hs: ChoosePaymentAmounts "Clues"): an
+// amounts form with no indexed choice. The table still waits on the lead, and the other
+// seats' mirror lists each investigator who can pay, with the range.
+test('a group clue payment mirrors one row per payer and counts as asked', async t => {
+  globalThis.localStorage ??= { getItem: () => null, setItem: () => {} }
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { seatMirrorRows } = await server.ssrLoadModule('/src/arkham/seatWaiting.ts')
+  const { interpretGameChoices } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+
+  const inv = (id, playerId, title) => ({ id, playerId, cardCode: id, name: { title }, form: { tag: 'RegularForm' } })
+  const game = {
+    investigators: {
+      c01002: inv('c01002', 'p-daisy', 'Daisy Walker'),
+      c01005: inv('c01005', 'p-wendy', 'Wendy Adams'),
+    },
+    otherInvestigators: {},
+    leadInvestigatorId: 'c01002',
+    activePlayerId: 'p-daisy',
+    question: {
+      'p-daisy': {
+        tag: 'ChoosePaymentAmounts',
+        label: 'Clues',
+        paymentAmountTargetValue: { tag: 'TotalAmountTarget', contents: 3 },
+        paymentAmountChoices: [
+          { choiceId: 'a', investigatorId: 'c01002', minBound: 0, maxBound: 2, title: 'Daisy Walker' },
+          { choiceId: 'b', investigatorId: 'c01005', minBound: 0, maxBound: 2, title: 'Wendy Adams' },
+        ],
+      },
+    },
+  }
+  setActivePinia(createPinia())
+  const rows = seatMirrorRows(game, 'p-daisy', (k) => k, null, 140)
+  assert.deepEqual(rows.map((r) => r.title), ['Daisy Walker · Clues · 0–2', 'Wendy Adams · Clues · 0–2'])
+  assert.deepEqual(rows.map((r) => r.ids), [['c01002'], ['c01005']])
+  const seat = interpretGameChoices(game, 'p-wendy').seatQuestions.find((s) => s.playerId === 'p-daisy')
+  assert.ok(seat && seat.choiceCount > 0)
+})

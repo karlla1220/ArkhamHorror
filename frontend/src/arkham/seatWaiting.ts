@@ -1,4 +1,8 @@
 import { interpretSeatOf, pointsAtHidden, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { resolveEntityByTagAndId } from '@/arkham/interpreter/protocolEnvelope'
+import { localizeEngineText } from '@/arkham/engineText'
+import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import { QuestionType, type Question } from '@/arkham/types/Question'
 import { formatChoiceTitle, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
 import type { CardLookup } from '@/arkham/interpreter/choiceDisplay'
 import type { Game } from '@/arkham/types/Game'
@@ -37,7 +41,9 @@ export interface MirrorRow {
  *  done says nothing about what is being decided, so it is left out. */
 /*  `px`: the long side its row images are drawn at (resolveEntityThumbnailUrl). */
 export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: CardLookup | null, px: number): MirrorRow[] {
-  const choices = interpretSeatOf(game, playerId).allChoices
+  const seat = interpretSeatOf(game, playerId)
+  const choices = seat.allChoices
+  if (choices.length === 0 && seat.envelope) return amountRows(game, seat.envelope.leaf, px)
   if (pointsAtHidden(choices)) return []
   return choices.filter((c) => !c.isSkipOrDone).map((c) => ({
     key: c.index,
@@ -46,4 +52,28 @@ export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: Card
     art: resolveEntityOverlayImageId(game, c.sourceRef ?? c.targetRef),
     ids: [...c.highlightIds, c.sourceRef?.id, c.targetRef?.id].filter((id): id is string => !!id),
   }))
+}
+
+/* An amounts question (the lead splitting a group clue cost among the investigators) has
+ * no indexed choices: one row per amount, as its own form lists them (Question.vue), with
+ * the range it may take. What the chooser has typed so far is not in state, so not shown. */
+function amountRows(game: Game, leaf: Question, px: number): MirrorRow[] {
+  const what = leaf.tag === QuestionType.CHOOSE_PAYMENT_AMOUNTS || leaf.tag === QuestionType.CHOOSE_AMOUNTS ? localizeEngineText(leaf.label) : ''
+  const picks =
+    leaf.tag === QuestionType.CHOOSE_PAYMENT_AMOUNTS
+      ? leaf.paymentAmountChoices.map((c) => ({ ...c, investigator: c.investigatorId as string | null }))
+      : leaf.tag === QuestionType.CHOOSE_AMOUNTS
+        ? leaf.amountChoices.map((c) => ({ ...c, title: c.label, investigator: null }))
+        : []
+  return picks.filter((p) => p.maxBound !== 0).map((p, i) => {
+    const ref = p.investigator ? resolveEntityByTagAndId(game, 'Investigator', p.investigator) : null
+    const who = p.investigator ? localizedInvestigatorName(p.title) : localizeEngineText(p.title)
+    return {
+      key: i,
+      title: [who, what, `${p.minBound}–${p.maxBound}`].filter(Boolean).join(' · '),
+      image: resolveEntityThumbnailUrl(game, ref, px),
+      art: resolveEntityOverlayImageId(game, ref),
+      ids: p.investigator ? [p.investigator] : [],
+    }
+  })
 }
