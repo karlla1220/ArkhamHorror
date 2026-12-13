@@ -10,13 +10,15 @@ import type { Investigator } from '@/arkham/types/Investigator'
 import { adviceRequest, deckGuide, savedDeckOf, unavailableReason, upgradeSession, type CampaignInfo } from './adviceRequest'
 import { loadUpgradeData } from './upgradeData'
 
-// Once per investigator and upgrade window, like the advisor's own rate limit (game, investigator, XP on hand).
+// Once per investigator and upgrade window. Keyed on the XP earned (xp), not the XP
+// on hand: an upgrade that leaves XP brings this screen back with less on hand, and a
+// fresh paid answer then is wasted unless the player opens the upgrade again (which asks itself).
 const asked = new Set<string>()
 
 export async function prefetchAdvice(game: Game, investigators: Investigator[], lang: string, campaign: CampaignInfo | undefined): Promise<void> {
-  const due = investigators.filter((inv) => inv.xp - inv.spentXp > 0 && !asked.has(`${game.id}:${inv.id}:${inv.xp - inv.spentXp}`))
+  const due = investigators.filter((inv) => inv.xp - inv.spentXp > 0 && !asked.has(`${game.id}:${inv.id}:${inv.xp}`))
   if (!game.campaign || due.length === 0) return
-  for (const inv of due) asked.add(`${game.id}:${inv.id}:${inv.xp - inv.spentXp}`)
+  for (const inv of due) asked.add(`${game.id}:${inv.id}:${inv.xp}`)
   try {
     const data = await loadUpgradeData()
     await Promise.all(due.map(async (inv) => {
