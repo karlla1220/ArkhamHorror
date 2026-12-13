@@ -12,6 +12,8 @@
  * never sees rain pays for the download.
  */
 
+import { trace } from '@/arkham/sfx'
+
 export interface RainAudioOptions {
   /** Overall level, 0 to 1. Ambient, so this wants to stay low. */
   volume?: number
@@ -19,6 +21,8 @@ export interface RainAudioOptions {
   fade?: number
   /** Path to the loop. */
   src?: string
+  /** A context to play through (sfx.ts's audioContext); left open on destroy. */
+  context?: AudioContext | null
 }
 
 export interface RainAudioInstance {
@@ -30,7 +34,7 @@ export interface RainAudioInstance {
   destroy: () => void
 }
 
-const DEFAULTS: Required<RainAudioOptions> = {
+const DEFAULTS = {
   volume: 0.35,
   fade: 1.6,
   src: '/audio/rain.ogg',
@@ -60,12 +64,13 @@ function smoothLoopSeam(buffer: AudioBuffer, seconds = 0.25) {
 /** Builds the audio graph. Returns null when Web Audio is unavailable. */
 export function createRainAudio(options: RainAudioOptions = {}): RainAudioInstance | null {
   const config = { ...DEFAULTS, ...options }
+  const shared = options.context ?? null
   const Ctx = window.AudioContext ?? (window as WindowWithWebkitAudio).webkitAudioContext
-  if (!Ctx) return null
+  if (!shared && !Ctx) return null
 
   let ctx: AudioContext
   try {
-    ctx = new Ctx()
+    ctx = shared ?? new Ctx!()
   } catch {
     return null
   }
@@ -130,6 +135,8 @@ export function createRainAudio(options: RainAudioOptions = {}): RainAudioInstan
     master.gain.cancelScheduledValues(now)
     master.gain.setValueAtTime(master.gain.value, now)
     master.gain.linearRampToValueAtTime(value, now + seconds)
+    // A loop is traced as its level over time (sfx.ts trace).
+    trace({ file: config.src, at: performance.now(), gain: value, fade: seconds, loop: true })
   }
 
   return {
@@ -178,7 +185,7 @@ export function createRainAudio(options: RainAudioOptions = {}): RainAudioInstan
         source = null
       }
       master.disconnect()
-      void ctx.close()
+      if (!shared) void ctx.close()
     },
   }
 }

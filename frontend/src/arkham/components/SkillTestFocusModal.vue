@@ -13,7 +13,7 @@ import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { artCrop, cardArt, cardImage, portraitImage, sourceCardCode, thumbOf } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitThumb, sourceCardCode, thumbOf } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -195,7 +195,7 @@ const investigatorPortrait = computed(() => {
     player.form?.tag === 'ShatteredForm'
       ? invId
       : player.cardCode
-  return portraitImage(code)
+  return portraitThumb(code, '', 60)
 })
 
 // Co-located teammate switchers (Solo / multi-hand support commits).
@@ -214,7 +214,7 @@ const supportSwitchSeats = computed(() => {
       playerId: inv.playerId,
       id: inv.id,
       name: localizedInvestigatorName(inv.name.title),
-      portrait: portraitImage(inv.cardCode),
+      portrait: portraitThumb(inv.cardCode, '', 34),
       hasQuestion: true,
     }))
 })
@@ -236,7 +236,7 @@ const commitSlots = computed(() => {
   // Another seat's commit carries its committer's portrait: two copies of one card read apart.
   const committerPortrait = (cardId: string) => {
     const committer = props.game.investigators[props.skillTest.committedBy[cardId] ?? '']
-    return committer && committer.playerId !== props.playerId ? portraitImage(committer.cardCode) : null
+    return committer && committer.playerId !== props.playerId ? portraitThumb(committer.cardCode, '', 50) : null
   }
   const slots = committedCards.value.map((card) => {
     const contents = Cards.toCardContents(card)
@@ -342,7 +342,7 @@ const pumps = computed<Pump[]>(() => {
     return [{
       item,
       name: withLevel(formatChoiceTitle(item, props.game, dbCards, t), ability.cardCode),
-      image: resolveEntityThumbnailUrl(props.game, item.sourceRef),
+      image: resolveEntityThumbnailUrl(props.game, item.sourceRef, 45),
       art: resolveEntityOverlayImageId(props.game, item.sourceRef),
       cost: cost ? formatCost(cost, t) : '',
       used: mine?.usedAbilityTimes?.[abilityUseKey(ability.source, ability.index)] ?? 0,
@@ -371,9 +371,9 @@ const waitingSeats = computed(() =>
       return [{
         playerId: s.playerId,
         name: localizedInvestigatorName(inv.name.title),
-        portrait: portraitImage(inv.cardCode),
+        portrait: portraitThumb(inv.cardCode, '', 44),
         doing: seatDoing(s, t),
-        rows: seatMirrorRows(props.game, s.playerId, t, dbCards).slice(0, 5),
+        rows: seatMirrorRows(props.game, s.playerId, t, dbCards, 42).slice(0, 5),
       }]
     }),
 )
@@ -951,7 +951,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       <div v-if="cause.image || cause.name" class="st-cause">
         <span v-if="cause.image" class="st-cause-slot" :class="{ 'st-cause-slot--sideways': cause.sideways }">
           <img
-            :src="thumbOf(cause.image)"
+            :src="thumbOf(cause.image, 150)"
             alt=""
             :class="{ 'card-token-art': !cause.sideways }"
             :style="{ '--art-crop': causeCrop }"
@@ -1100,7 +1100,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <HybridCard
               :code="slot.code"
               :name="slot.item && !slot.committed ? formatChoiceTitle(slot.item, game, dbCards, t) : undefined"
-              :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef) ?? undefined : undefined"
+              :image="slot.item ? resolveEntityThumbnailUrl(game, slot.item.targetRef, 130) ?? undefined : undefined"
               :selected="slot.committed"
               :title="slot.committed && slot.item ? t('hud.skillTest.uncommit') : undefined"
               :tabindex="slot.item ? undefined : -1"
@@ -1208,7 +1208,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             v-for="item in midTestReactions"
             :key="item.index"
             :title="formatChoiceTitle(item, game, dbCards, t)"
-            :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef)"
+            :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef, 130)"
             :overlay-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
             :badge="reactionBadgeLabel(item)"
             :tone="item.triggerKind"
@@ -1228,7 +1228,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             v-for="item in midTestTargetChoices"
             :key="item.index"
             :title="formatChoiceTitle(item, game, dbCards, t)"
-            :image="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef)"
+            :image="resolveEntityThumbnailUrl(game, item.targetRef ?? item.sourceRef, 130)"
             :kind="(item.targetRef ?? item.sourceRef)?.kind"
             :overlay-id="resolveEntityOverlayImageId(game, item.targetRef ?? item.sourceRef)"
             @mouseenter="highlight.setHoverIds(item.highlightIds)"

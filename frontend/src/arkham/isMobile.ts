@@ -1,7 +1,8 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 
 export function IsMobile() {
-  const isMobile = ref(false);
+  // Right from the first render, so nothing meant for a wide screen mounts for a frame on a phone.
+  const isMobile = ref(typeof window !== 'undefined' && window.innerWidth <= 800);
 
   function updateIsMobile() {
     isMobile.value = window.innerWidth <= 800;

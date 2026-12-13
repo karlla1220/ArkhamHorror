@@ -428,5 +428,11 @@
       "fast": "신속 격발을 고르는 중",
       "choosing": "고르는 중"
     }
+  },
+  "music": {
+    "play": "음악 재생",
+    "pause": "음악 일시정지",
+    "volume": "음악 음량",
+    "credit": "{artist}의 YouTube 음악"
   }
 }

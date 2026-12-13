@@ -19,9 +19,12 @@
  *  - the verdict.
  * A reload, or a seat that arrives late, sees the end state at once: nothing here
  * decides what the test is, only how fast its end state is shown (AGENTS.md). */
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Token from '@/arkham/components/Token.vue'
+import { audioContext, playSfx, soundsDisabled } from '@/arkham/sfx'
+import { duckMusic } from '@/arkham/music'
+import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
 import type { Game } from '@/arkham/types/Game'
 import type { SkillTest, SkillTestResults } from '@/arkham/types/SkillTest'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
@@ -209,7 +212,10 @@ async function spin(id: string, order: number, again: boolean, g: number) {
     { offset: 0.95, transform: `translateY(${-dist - cell * 0.08}px)` },
     { offset: 1, transform: `translateY(${-dist}px)` },
   )
-  await anim(strip, frames, again ? 1000 : 2100 + order * STOP_GAP, { easing: 'linear' })
+  const ms = again ? 1000 : 2100 + order * STOP_GAP
+  // The bag's tokens tumbling while the reel turns, gone as it settles (the land is stopFx's).
+  playSfx('tokenRattle', { duration: (0.9 * ms) / 1000 })
+  await anim(strip, frames, ms, { easing: 'linear' })
   if (g !== gen) return
   spinning.delete(id)
   await nextTick()
@@ -234,6 +240,7 @@ function drop(e: HTMLElement) {
 
 // The stop: the token lands (1.14 -> 0.96 -> 1), a ring spreads, sparks fly.
 async function stopFx(el: HTMLElement) {
+  playSfx('reelStop')
   const r = el.getBoundingClientRect()
   const cx = r.left + r.width / 2
   const cy = r.top + r.height / 2
@@ -296,10 +303,18 @@ interface Source {
   note?: string
   // Red whatever the step (an automatic failure striking a number already at 0).
   red?: boolean
+  // The last before the verdict.
+  last?: boolean
 }
 
 /* The sources fire STEP apart, the next charging while the previous stream is still in
- * flight; the number turns on each landing. A step down is red, with the laser. */
+ * flight; the number turns on each landing. A step down is red, with the laser.
+ * Each landing plucks an upright bass, a rung higher on a minor-pentatonic ladder for a
+ * step up, a tritone under the current rung for a step down -- the number heard climbing
+ * (BG3's rising chime per modifier, in a 1920s bass). */
+const LADDER = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]
+let rung = 0
+const pluck = (semitones: number) => playSfx('pluck', { rate: Math.pow(2, semitones / 12) })
 async function fireAll(list: Source[], from: number, g: number) {
   const target = numberEl.value
   if (!target) return
@@ -308,9 +323,14 @@ async function fireAll(list: Source[], from: number, g: number) {
       wait(i * STEP).then(() => {
         if (g !== gen) return
         const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
+        // The last source to fire swells into the verdict, which lands skillTestBeam's TO_HIT + 220ms on (play): the riser is that long.
+        if (s.last) playSfx('riser')
         const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
         return shot.hit.then(() => {
-          if (g === gen) void turn(s.to, s.note)
+          if (g !== gen) return
+          if (down) pluck(LADDER[rung] - 6)
+          else pluck(LADDER[(rung = Math.min(rung + 1, LADDER.length - 1))])
+          void turn(s.to, s.note)
         })
       }),
     ),
@@ -344,7 +364,11 @@ const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElem
 const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
 
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
+  stopBed()
+  // A pass rings (띠링) and its light breaks over the tokens with a bell tree's run (a fail tolls with its word, play).
   if (success) {
+    playSfx('pass')
+    playSfx('glow')
     for (const el of discs) {
       const b = document.createElement('div')
       b.className = 'st-disc__burst'
@@ -360,6 +384,7 @@ async function verdictFx(success: boolean, discs: HTMLElement[]) {
 
 async function play(r: SkillTestResults, g: number) {
   playing.value = true
+  rung = 0
   // The token of this update reaches here through the parent, possibly later in the same
   // flush than the results: let the flush end; then the reels may still be turning.
   await nextTick()
@@ -388,7 +413,7 @@ async function play(r: SkillTestResults, g: number) {
     if (g !== gen) return
     discs = tokenDiscs()
     const autoFail = discs.filter((d) => d.tk.face === 'AutoFail')
-    await fireAll(autoFail.map((d) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value })), shown.value ?? end, g)
+    await fireAll(autoFail.map((d, i) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value, last: i === autoFail.length - 1 })), shown.value ?? end, g)
   } else {
     // The source row fires while the reels turn: the number climbs as the token is drawn,
     // and the token fires once it has landed.
@@ -427,6 +452,7 @@ async function play(r: SkillTestResults, g: number) {
         to: i === discs.length - 1 ? end : tokenTo[i],
         row: false,
         note: i === discs.length - 1 ? noteFinal.value : '',
+        last: i === discs.length - 1,
       })),
       withIcons,
       g,
@@ -440,6 +466,8 @@ async function play(r: SkillTestResults, g: number) {
   beams.restore()
   shown.value = null
   shownNote.value = null
+  // A fail tolls as its word comes in (the stamp's own entrance, SkillTestFocusModal), not with the shake before it.
+  if (!r.skillTestResultsSuccess) playSfx('fail', { delay: 0.12 })
   verdictReady.value = true
   playing.value = false
 }
@@ -462,7 +490,28 @@ watch(results, (r, prev) => {
   void play(r, gen)
 })
 
+/* The bed under an open test (BG3's low drone under its check): a suspense cello line
+ * from the test's opening to its verdict, the music held down meanwhile. A test seen
+ * already decided (a reload) gets none. */
+let bed: RainAudioInstance | null = null
+function stopBed() {
+  if (!bed) return
+  const b = bed
+  bed = null
+  b.stop()
+  setTimeout(() => b.destroy(), 2000)
+  duckMusic(false, 'skillTest')
+}
+onMounted(() => {
+  if (results.value || soundsDisabled()) return
+  bed = createRainAudio({ src: '/audio/sfx/testBed.m4a', volume: 0.22, fade: 1.2, context: audioContext() })
+  if (!bed) return
+  void bed.start()
+  duckMusic(true, 'skillTest')
+})
+
 onBeforeUnmount(() => {
+  stopBed()
   gen++
   beams.clear()
   for (const e of [...fxEls]) drop(e)

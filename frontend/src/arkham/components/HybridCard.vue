@@ -31,7 +31,7 @@ const textHtml = computed(() => (rec.value?.text ? replaceArkhamDbText(rec.value
     data-card-overlay-above="true"
     data-delay="600"
   >
-    <img :src="thumbOf(image ?? cardImage(code))" alt="" class="hybrid-card__img" loading="lazy" draggable="false" />
+    <img :src="thumbOf(image ?? cardImage(code), 300)" alt="" class="hybrid-card__img" loading="lazy" draggable="false" />
     <span class="hybrid-card__ribbon">
       <b>{{ title }}<template v-if="xp"> ({{ xp }})</template></b>
       <span v-if="rec?.traits || rec?.type_name">{{ rec?.traits || rec?.type_name }}</span>

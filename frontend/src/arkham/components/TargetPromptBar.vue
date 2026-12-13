@@ -193,8 +193,8 @@ const headerText = computed(() => {
 function chipThumb(item: InterpretedChoice): string | null {
   if (isEncounterDeckTarget(item)) return encounterBack()
   return (
-    resolveEntityThumbnailUrl(props.game, item.targetRef) ??
-    resolveEntityThumbnailUrl(props.game, item.sourceRef)
+    resolveEntityThumbnailUrl(props.game, item.targetRef, 130) ??
+    resolveEntityThumbnailUrl(props.game, item.sourceRef, 130)
   )
 }
 

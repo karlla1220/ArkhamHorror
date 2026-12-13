@@ -170,6 +170,12 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/advisor/, ""),
       },
+      // The narration voice (src/arkham/narration.ts); deployed, ko/macmini/nginx relays it.
+      "^/tts$": {
+        target: process.env.TTS_URL || "http://192.168.50.192:8120",
+        changeOrigin: true,
+        rewrite: () => "/v1/audio/speech"
+      },
       "^/health": {
         target: "http://127.0.0.1:3002",
         changeOrigin: true,
