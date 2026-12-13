@@ -154,6 +154,7 @@ export function systemPrompt(): string {
     'Writing:',
     '- Write "reason", "how" and alternative notes in plain English for someone new to the game.',
     '- Refer to every card ONLY as a placeholder with its code in double brackets, e.g. "[[01029]] hits hard", never by its name. Use only codes from the DECK and CANDIDATES tables (and the investigators named above).',
+    '- Investigators are cards too: write the investigator and teammates as their placeholder (e.g. "[[01001]]"), never as a plain name like "Roland"; a plain name cannot be translated to the official one.',
     '- Do NOT write XP amounts or resource numbers in reason, how or notes: the app shows its own numbers next to your text.',
     '- Do not invent card stats or effects: use only what the tables say.',
     '- "reason" is ONE paragraph that says both why the removed card is the one to give up and why the added card does better in that spot, for this investigator and team.',

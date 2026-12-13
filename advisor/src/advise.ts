@@ -27,7 +27,7 @@ export type AdviseRequest = PromptContext & {
   candidates: string[]
 }
 
-const PLAIN = 'Plain English. Refer to every card ONLY as [[code]] with its code from the tables, never by name.'
+const PLAIN = 'Plain English. Refer to every card, investigators included, ONLY as [[code]] with its code from the tables, never by name.'
 const altSchema = z.object({
   out: z.string().describe('Code of another DECK card that could be removed instead.'),
   note: z.string().describe(`When to prefer this one. ${PLAIN}`),
@@ -99,11 +99,20 @@ export function rejectReason(session: Session, accepted: { in: string; out: stri
   return null
 }
 
-/* Every [[code]] the advice names must be a card from the tables (or an investigator). */
-function unknownMention(s: ModelSwap, allowed: Set<string>): string | null {
+const escapeRegExp = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/* Every [[code]] the advice names must be a card from the tables (or an investigator),
+ * and a card from the tables must not appear by its English name: plain text is
+ * translated as a word, so the official localized name would be lost. */
+function unknownMention(s: ModelSwap, allowed: Set<string>, names: [string, string][]): string | null {
   const texts = [s.reason, s.how, ...s.alternatives.flatMap((a) => [a.note, a.reason])]
   const unknown = [...new Set(texts.flatMap(placeholders))].filter((code) => !allowed.has(code))
-  return unknown.length ? `the text names [[${unknown.join(']], [[')}]], which are not in the DECK or CANDIDATES tables` : null
+  if (unknown.length) return `the text names [[${unknown.join(']], [[')}]], which are not in the DECK or CANDIDATES tables`
+  const plain = texts.join('\n').replace(/\[\[[^\]]*\]\]/g, ' ')
+  const byName = names.filter(([, name]) => new RegExp(`(^|[^A-Za-z])${escapeRegExp(name)}(?![A-Za-z])`).test(plain))
+  return byName.length
+    ? `the text writes ${byName.map(([code, name]) => `"${name}" instead of [[${code}]]`).join(', ')}; write every card as its placeholder`
+    : null
 }
 
 /* Final text for one accepted swap: translated (if not English), then real names. */
@@ -165,6 +174,13 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
   const system = systemPrompt()
   const shown = shownCandidates(session)
   const allowed = new Set([...Object.keys(session.prev.slots), ...shown.codes, req.investigator.code, ...(req.team ?? []).map((m) => m.code)])
+  // Case-sensitive English names, long enough not to be an ordinary word; first names stand for investigators.
+  const names: [string, string][] = [...allowed].flatMap((code) => {
+    const n = deps.source.card(code)?.real_name
+    if (!n || n.length < 4) return []
+    const first = n.split(' ')[0]
+    return code === req.investigator.code || (req.team ?? []).some((m) => m.code === code) ? [[code, n], [code, first]] : [[code, n]]
+  })
   // The stable part ends in a cache breakpoint (Anthropic); other providers ignore it and cache a repeated prefix themselves.
   const messages: ModelMessage[] = [{
     role: 'user',
@@ -189,7 +205,7 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
     try {
       for await (const s of result.elementStream) {
         answered.push(s)
-        const why = rejectReason(session, accepted, s) ?? unknownMention(s, allowed)
+        const why = rejectReason(session, accepted, s) ?? unknownMention(s, allowed, names)
         if (why) {
           fresh.push({ in: s.in, out: s.out, why })
           continue

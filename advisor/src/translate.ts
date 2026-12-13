@@ -1,7 +1,7 @@
 /* The translate step: the advice is written in English with cards as [[code]];
- * this puts it into the player's language, keeping every placeholder. The prompt
- * and glossary are files (prompts/translate.{system,user}.md, glossary.<lang>.json)
- * so they can be swapped without code. */
+ * this puts it into the player's language, keeping every placeholder. The prompt,
+ * notes and glossary are BGTrans's deck_advice files (prompts/deck_advice/, see its
+ * README), filled here so they can be swapped without code. */
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -29,23 +29,28 @@ const schema = z.object({
 
 export type TranslatePrompts = { system: string; user: string }
 
-/* The prompt files for a language, with {{language}} and {{glossary}} filled in. */
+/* BGTrans's deck_advice prompt for a language: system.md with its notes and glossary
+ * filled in (fixed per language, so it caches), and user.md still holding {{items_json}}. */
 export function loadTranslatePrompts(dir: string, lang: string): TranslatePrompts {
-  const read = (file: string) => readFileSync(join(dir, file), 'utf8').replace(/<!--[\s\S]*?-->\s*/g, '')
-  const glossaryFile = join(dir, `glossary.${lang}.json`)
-  const glossary: Record<string, string> = existsSync(glossaryFile) ? JSON.parse(readFileSync(glossaryFile, 'utf8')) : {}
-  const language = LANGUAGE[lang] ?? lang
-  const fill = (s: string) => s
-    .replaceAll('{{language}}', language)
-    .replaceAll('{{glossary}}', Object.entries(glossary).map(([en, t]) => `- ${en}: ${t}`).join('\n') || '- (none)')
-  return { system: fill(read('translate.system.md')), user: fill(read('translate.user.md')) }
+  const base = join(dir, 'deck_advice')
+  const optional = (file: string) => (existsSync(join(base, file)) ? readFileSync(join(base, file), 'utf8') : null)
+  const glossary: Record<string, string>[] = JSON.parse(optional(`${lang}/glossary.json`) ?? '[]')
+  const values: Record<string, string> = {
+    lang_tgt: lang,
+    lang_tgt_name: LANGUAGE[lang] ?? lang,
+    language_notes: (optional(`${lang}/notes.md`) ?? '').trim(),
+    glossary: glossary.filter((t) => t[lang]).map((t) => `- ${t.en} → ${t[lang]}`).join('\n'),
+  }
+  // Unknown slots are left as written, so {{items_json}} survives for each call.
+  const fill = (s: string) => s.replace(/\{\{(\w+)\}\}/g, (slot, key: string) => values[key] ?? slot)
+  return { system: fill(readFileSync(join(base, 'system.md'), 'utf8')), user: fill(readFileSync(join(base, 'user.md'), 'utf8')) }
 }
 
 export function createTranslator(model: LanguageModel, prompts: TranslatePrompts, dump?: (p: { system: string; messages: ModelMessage[] }) => void): Translator {
   const usage: TranslateUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 
   async function ask(items: TranslateItem[]): Promise<Map<string, string>> {
-    const messages: ModelMessage[] = [{ role: 'user', content: prompts.user.replaceAll('{{items}}', JSON.stringify(items, null, 2)) }]
+    const messages: ModelMessage[] = [{ role: 'user', content: prompts.user.replaceAll('{{items_json}}', JSON.stringify(items, null, 2)) }]
     dump?.({ system: prompts.system, messages })
     const result = await generateText({
       model,
@@ -53,6 +58,8 @@ export function createTranslator(model: LanguageModel, prompts: TranslatePrompts
       instructions: { role: 'system', content: prompts.system, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } },
       messages,
       output: Output.object({ schema }),
+      // BGTrans measured low thinking as good as the default for this job, and much cheaper.
+      providerOptions: { anthropic: { effort: 'low' }, google: { thinkingConfig: { thinkingLevel: 'low' } } },
     })
     usage.input += result.usage.inputTokens ?? 0
     usage.output += result.usage.outputTokens ?? 0
@@ -61,7 +68,15 @@ export function createTranslator(model: LanguageModel, prompts: TranslatePrompts
     return new Map(result.output.items.map((i) => [i.id, i.text]))
   }
 
-  const keeps = (item: TranslateItem, text: string | undefined) => text !== undefined && text.trim() !== '' && placeholderBag(text) === placeholderBag(item.text)
+  // Same placeholders, and every number of the original still there (BGTrans's check).
+  // Extra numbers are allowed: "three resources" may come back as "자원 3개".
+  const digits = (t: string) => t.replace(/\[\[[^\]]*\]\]/g, ' ').match(/\d+/g) ?? []
+  const keepsNumbers = (from: string, to: string) => {
+    const left = [...digits(to)]
+    return digits(from).every((d) => { const i = left.indexOf(d); if (i < 0) return false; left.splice(i, 1); return true })
+  }
+  const keeps = (item: TranslateItem, text: string | undefined) =>
+    text !== undefined && text.trim() !== '' && placeholderBag(text) === placeholderBag(item.text) && keepsNumbers(item.text, text)
 
   return {
     usage,
@@ -74,7 +89,10 @@ export function createTranslator(model: LanguageModel, prompts: TranslatePrompts
         if (todo.length === 0) break
         try {
           const got = await ask(todo)
-          for (const i of todo) if (keeps(i, got.get(i.id))) done.set(i.id, got.get(i.id) as string)
+          for (const i of todo) {
+            if (keeps(i, got.get(i.id))) done.set(i.id, got.get(i.id) as string)
+            else console.error(`translation of ${i.id} rejected (attempt ${attempt + 1}):`, JSON.stringify({ from: i.text, to: got.get(i.id) }))
+          }
         } catch (e) {
           console.error('translate failed', e)
         }
