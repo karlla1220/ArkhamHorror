@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { arkhamDbCardSource } from '../../frontend/src/arkham/deckUpgrade/arkhamDbSource'
-import type { AdviseDeps } from './advise'
+import { THINKING, type AdviseDeps, type Thinking } from './advise'
 import { createHandler } from './app'
 import { resolveModel } from './models'
 import type { RawCard } from './prompt'
@@ -15,6 +15,9 @@ import { createTranslator, loadTranslatePrompts, type TranslatePrompts } from '.
 const env = process.env
 const modelName = env.ADVISOR_MODEL ?? ''
 const model = resolveModel(modelName)
+// low | medium | high for the advice call (translation stays low); unset = the provider's default.
+const thinking = (env.ADVISOR_THINKING || undefined) as Thinking | undefined
+if (thinking && !THINKING.includes(thinking)) throw new Error(`ADVISOR_THINKING must be one of ${THINKING.join(', ')}, got "${thinking}"`)
 const translateModel = env.ADVISOR_TRANSLATE_MODEL ? resolveModel(env.ADVISOR_TRANSLATE_MODEL) : model
 // prompts/ sits beside the bundle in the image (/app/prompts) and one level up in a checkout (advisor/dist -> advisor/prompts).
 const promptDir = env.ADVISOR_TRANSLATE_PROMPT_DIR
@@ -73,7 +76,7 @@ const handler = createHandler({
     const localized = names(lang)
     const prompts = lang === 'en' ? null : promptsFor(lang)
     return {
-      model, modelName, source, dump,
+      model, modelName, source, dump, thinking,
       cards: { card: (code) => byCode.get(code), name: (code) => localized.get(code) },
       // One per request: its usage is this request's.
       translator: prompts ? createTranslator(translateModel, prompts, dump) : undefined,

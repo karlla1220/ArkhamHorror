@@ -8,12 +8,12 @@ import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { arkhamDbCardSource } from '../../frontend/src/arkham/deckUpgrade/arkhamDbSource'
 import { createSession, xpSpent } from '../../frontend/src/arkham/deckUpgrade/swapSession'
-import { adviseStream, type AdviseDeps, type AdviseEvent, type AdviseRequest } from '../src/advise'
+import { adviseStream, answerSchema, thinkingOptions, type AdviseDeps, type AdviseEvent, type AdviseRequest } from '../src/advise'
 import { createHandler } from '../src/app'
 import { userFromAuthorization } from '../src/auth'
 import { resolveModel } from '../src/models'
 import { nameEnding, placeholderBag, substituteNames } from '../src/names'
-import { candidateTable, cell, plainText, swapInXp, table, type RawCard } from '../src/prompt'
+import { candidateTable, cell, firstSentence, plainText, swapInXp, table, type RawCard } from '../src/prompt'
 import { createTranslator, loadTranslatePrompts } from '../src/translate'
 
 // Run from advisor/ (npm test); the bundle lives in dist/, so resolve from the working directory.
@@ -43,17 +43,22 @@ const request: AdviseRequest = {
   candidates: english.map((c) => c.code),
 }
 
-const swap = (out: string, inn: string, alternatives: { out: string; note: string; reason: string }[] = []) =>
-  ({ group: 'core', in: inn, out, reason: 'r', how: 'h', alternatives })
+type Swap = { out: string; in: string; reason: string; how: string; alternatives: { out: string; note: string }[] }
+const swap = (out: string, inn: string, alternatives: { out: string; note: string }[] = []): Swap =>
+  ({ in: inn, out, reason: 'r', how: 'h', alternatives })
 
-const usage = { inputTokens: { total: 100, noCache: 20, cacheRead: 80, cacheWrite: 0 }, outputTokens: { total: 10, text: 10, reasoning: undefined } }
+const usage = { inputTokens: { total: 100, noCache: 20, cacheRead: 80, cacheWrite: 0 }, outputTokens: { total: 10, text: 7, reasoning: 3 } }
 
-/* A model that streams each call's canned answer in a few pieces, as {"elements": [...]}. */
-function scripted(answers: unknown[][]) {
+/* A model that streams each call's canned answer in a few pieces, as {"picks": [...], "details": [...]}. */
+function scripted(answers: Swap[][]) {
   let call = 0
   const model = new MockLanguageModelV4({
     doStream: async () => {
-      const text = JSON.stringify({ elements: answers[Math.min(call++, answers.length - 1)] })
+      const swaps = answers[Math.min(call++, answers.length - 1)]
+      const text = JSON.stringify({
+        picks: swaps.map((s) => ({ out: s.out, in: s.in })),
+        details: swaps.map((s) => ({ reason: s.reason, how: s.how, alternatives: s.alternatives })),
+      })
       const third = Math.ceil(text.length / 3)
       return {
         stream: simulateReadableStream({
@@ -76,7 +81,8 @@ const collect = async (events: AsyncIterable<AdviseEvent>) => {
   for await (const e of events) out.push(e)
   return out
 }
-const pairs = (events: AdviseEvent[]) => events.flatMap((e) => (e.type === 'swap' ? [`${e.swap.out}>${e.swap.in}`] : []))
+const pairs = (events: AdviseEvent[]) => events.flatMap((e) => (e.type === 'pick' ? [`${e.out}>${e.in}`] : []))
+const types = (events: AdviseEvent[]) => events.map((e) => e.type)
 
 test('tables: a header row, pipes escaped, card markup in plain words', () => {
   assert.equal(table(['a', 'b'], [['x|y', 'line1\nline2'], ['', null]]), '| a | b |\n| --- | --- |\n| x\\|y | line1 / line2 |\n| - | - |')
@@ -93,8 +99,12 @@ test('the candidate table charges what our calculator charges', () => {
   assert.deepEqual(Object.fromEntries(xp), { '01026': 1, '01029': 4, '01086': 1, '01094': 3 })
   for (const [code, n] of xp) assert.equal(n, xpSpent(session, [{ out: '01088', in: code }]))
   const lines = candidateTable(['01029'], xp, cards).split('\n')
-  assert.match(lines[1], /^\| code \| name \| level \| XP to swap in \| resource cost \|/)
-  assert.match(lines[3], /^\| 01029 \| Shotgun \| 4 \| 4 \| 5 \| guardian \| asset \| Hand x2 \|/)
+  // Compact: no resource cost or soak, text cut to its first sentence.
+  assert.match(lines[1], /^\| code \| name \| level \| XP to swap in \| class \| type \| slot \| traits \| skill icons \| text \|$/)
+  assert.equal(lines[3], '| 01029 | Shotgun | 4 | 4 | guardian | asset | Hand x2 | Item. Weapon. Firearm. | C2 | Uses (2 ammo). |')
+  assert.equal(firstSentence('[action] Spend 1 ammo: <b>Fight.</b> You get +3.'), 'Action: Spend 1 ammo: Fight.')
+  assert.equal(firstSentence('Fast. Play when an enemy attacks.'), 'Fast.')
+  assert.equal(firstSentence(`${'a'.repeat(200)}.`).length, 120)
 })
 
 test('a rejected swap is asked again; events arrive in order', async () => {
@@ -103,25 +113,27 @@ test('a rejected swap is asked again; events arrive in order', async () => {
     [swap('01023', '01027')], // Dodge -> Police Badge
   ])
   const events = await collect(adviseStream(request, deps(model)))
-  assert.deepEqual(events.map((e) => e.type), ['swap', 'retry', 'swap', 'done'])
+  // Each pick as soon as it is checked, its text after; the rejected one is asked again.
+  assert.deepEqual(types(events), ['pick', 'detail', 'retry', 'pick', 'detail', 'done'])
   assert.deepEqual(pairs(events), ['01088>01026', '01023>01027'])
+  assert.deepEqual(events.filter((e) => e.type === 'detail').map((e) => (e as { id: number }).id), [0, 1])
   assert.equal(calls(), 2)
   assert.deepEqual(events.at(-1), {
     type: 'done', model: 'mock', calls: 2,
-    usage: { advise: { input: 200, output: 20, cacheRead: 160, cacheWrite: 0 }, translate: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+    usage: { advise: { input: 200, output: 20, reasoning: 6, cacheRead: 160, cacheWrite: 0 }, translate: { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 } },
   })
 })
 
 test('a swap still wrong after two retries is dropped', async () => {
   const { model } = scripted([[swap('01088', '01026'), swap('01006', '01027')], [swap('01006', '01027')], [swap('01006', '01027')]])
   const events = await collect(adviseStream(request, deps(model)))
-  assert.deepEqual(events.map((e) => e.type), ['swap', 'retry', 'retry', 'dropped', 'done'])
-  assert.match((events[3] as { why: string }).why, /cannot be removed/)
+  assert.deepEqual(types(events), ['pick', 'detail', 'retry', 'retry', 'dropped', 'done'])
+  assert.match((events[4] as { why: string }).why, /cannot be removed/)
 })
 
 test('over budget, same-name upgrades and spent copies are rejected; bad alternatives are dropped', async () => {
   const { model } = scripted([[
-    swap('01088', '01026', [{ out: '01037', note: 'n', reason: 'r' }, { out: '01007', note: 'weakness', reason: 'r' }]),
+    swap('01088', '01026', [{ out: '01037', note: 'n' }, { out: '01007', note: 'weakness' }]),
     swap('01018', '01028'), // Beat Cop 0 -> 2: listed by the browser itself
     swap('01016', '01029'), // Shotgun costs 4: fits
     swap('01088', '01027'),
@@ -130,12 +142,34 @@ test('over budget, same-name upgrades and spent copies are rejected; bad alterna
   ]])
   const events = await collect(adviseStream(request, deps(model, { maxCalls: 1 })))
   assert.deepEqual(pairs(events), ['01088>01026', '01016>01029', '01088>01027'])
-  assert.deepEqual((events[0] as { swap: { alternatives: { out: string }[] } }).swap.alternatives.map((a) => a.out), ['01037'])
+  const detail = events.find((e) => e.type === 'detail' && e.id === 0) as { alternatives: { out: string }[] }
+  assert.deepEqual(detail.alternatives.map((a) => a.out), ['01037'])
   const dropped = events.filter((e) => e.type === 'dropped') as { in: string; why: string }[]
   assert.deepEqual(dropped.map((d) => d.in), ['01028', '01094', '02301'])
   assert.match(dropped[0].why, /higher level/)
   assert.match(dropped[1].why, /only 2 copies/)
   assert.match(dropped[2].why, /costs 5 XP/)
+})
+
+test('the answer schema limits codes to this deck and these candidates', () => {
+  const schema = answerSchema(['01088', '01023'], ['01026', '01027'])
+  const ok = { picks: [{ out: '01088', in: '01026' }], details: [{ reason: 'r', how: 'h', alternatives: [{ out: '01023', note: 'n' }] }] }
+  assert.ok(schema.safeParse(ok).success)
+  assert.ok(!schema.safeParse({ ...ok, picks: [{ out: '01006', in: '01026' }] }).success) // the signature is not removable
+  assert.ok(!schema.safeParse({ ...ok, picks: [{ out: '01088', in: '02301' }] }).success) // not a shown candidate
+  assert.ok(!schema.safeParse({ ...ok, picks: [] }).success)
+  assert.ok(!schema.safeParse({ ...ok, details: [{ reason: 'r', how: 'h', alternatives: [{ out: '01088', note: 'a', reason: 'no' }, { out: '01023', note: 'b' }, { out: '01023', note: 'c' }] }] }).success)
+})
+
+test('ADVISOR_THINKING maps to each provider, on the advice call only', async () => {
+  assert.equal(thinkingOptions(undefined), undefined)
+  assert.deepEqual(thinkingOptions('medium'), { google: { thinkingConfig: { thinkingLevel: 'medium' } }, anthropic: { effort: 'medium' } })
+  const seen: unknown[] = []
+  const { model } = scripted([[swap('01088', '01026')]])
+  const original = model.doStream.bind(model)
+  model.doStream = async (options) => { seen.push(options.providerOptions); return original(options) }
+  await collect(adviseStream(request, deps(model, { thinking: 'high' })))
+  assert.deepEqual(seen, [{ google: { thinkingConfig: { thinkingLevel: 'high' } }, anthropic: { effort: 'high' } }])
 })
 
 test('the prompt puts the stable part first, behind a cache breakpoint', async () => {
@@ -156,14 +190,16 @@ test('a swap naming a card outside the tables is asked again', async () => {
   const bad = { ...swap('01088', '01026'), reason: '[[01088]] is weak; [[99999]] says so.' }
   const { model } = scripted([[bad], [{ ...swap('01088', '01026'), reason: '[[01088]] runs dry; [[01026]] refills [[01016]].' }]])
   const events = await collect(adviseStream(request, deps(model)))
-  assert.deepEqual(events.map((e) => e.type), ['retry', 'swap', 'done'])
+  // The pick went out before its text broke the rule: it is taken back by id.
+  assert.deepEqual(types(events), ['pick', 'dropped', 'retry', 'pick', 'detail', 'done'])
+  assert.equal((events[1] as { id: number }).id, 0)
 })
 
 test('a swap writing a card by its English name instead of its placeholder is asked again', async () => {
   const bad = { ...swap('01088', '01026'), reason: '[[01088]] is weak; Extra Ammunition refills [[01016]].' }
   const { model } = scripted([[bad], [{ ...swap('01088', '01026'), reason: '[[01088]] runs dry; [[01026]] refills [[01016]].' }]])
   const events = await collect(adviseStream(request, deps(model)))
-  assert.deepEqual(events.map((e) => e.type), ['retry', 'swap', 'done'])
+  assert.deepEqual(types(events), ['pick', 'dropped', 'retry', 'pick', 'detail', 'done'])
 })
 
 test('names replace placeholders; the Korean particle after a name fits its ending', () => {
@@ -228,7 +264,7 @@ test('translation keeps the placeholders, or retries once and falls back to Engl
   const t = createTranslator(flaky.model, prompts)
   assert.deepEqual((await t.translate(items)).map((x) => x.text), ['번역 [[01029]] hits hard.', '번역 Keep [[01018]] and [[01018]].'])
   assert.equal(flaky.calls(), 2)
-  assert.deepEqual(t.usage, { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 })
+  assert.deepEqual(t.usage, { input: 100, output: 10, reasoning: 0, cacheRead: 0, cacheWrite: 0 })
 
   // A card named again (for "it") is kept; a card that was not in the original is not.
   const again = translateModel((xs) => xs.map((x) => ({ id: x.id, text: x.id === 'a' ? '[[01029]]는 세요. [[01029]]를 쓰세요.' : `번역 ${x.text}` })))
@@ -253,12 +289,12 @@ test('in Korean each swap arrives translated and named; usage counts both steps'
   const { model } = scripted([[{ ...swap('01088', '01026'), reason: '[[01088]] runs dry; [[01026]] refills [[01016]].', how: 'Play [[01026]] late.' }]])
   const tr = translateModel((xs) => xs.map((x) => ({ id: x.id, text: x.id === 'reason' ? '[[01088]]는 금방 떨어지고 [[01026]]를 쓰면 [[01016]]이 다시 차요.' : `${x.text}` })))
   const events = await collect(adviseStream({ ...request, lang: 'ko' }, { ...deps(model), cards: koCards, translator: createTranslator(tr.model, prompts) }))
-  assert.deepEqual(events.map((e) => e.type), ['swap', 'done'])
-  const s = (events[0] as { swap: { reason: string; how: string; raw: { reason: string } } }).swap
+  assert.deepEqual(types(events), ['pick', 'detail', 'done'])
+  const s = events[1] as { reason: string; how: string; raw: { reason: string } }
   assert.equal(s.reason, '비상 물자는 금방 떨어지고 추가 장전을 쓰면 45구경 자동 권총이 다시 차요.')
   assert.equal(s.how, 'Play 추가 장전 late.')
   assert.equal(s.raw.reason, '[[01088]] runs dry; [[01026]] refills [[01016]].')
-  assert.deepEqual((events[1] as { usage: { translate: unknown } }).usage.translate, { input: 50, output: 5, cacheRead: 0, cacheWrite: 0 })
+  assert.deepEqual((events[2] as { usage: { translate: unknown } }).usage.translate, { input: 50, output: 5, reasoning: 0, cacheRead: 0, cacheWrite: 0 })
 })
 
 const sign = (claims: unknown, secret = 's3cret', header: unknown = { alg: 'HS256' }) => {
@@ -299,7 +335,7 @@ test('the HTTP side: statuses before the stream, NDJSON after, a repeated ask re
   const first = await post(request)
   assert.equal(first.headers.get('content-type'), 'application/x-ndjson')
   const events = await lines(first)
-  assert.deepEqual(events.map((e) => e.type), ['swap', 'done'])
+  assert.deepEqual(types(events), ['pick', 'detail', 'done'])
   assert.equal(calls(), 1)
 
   // The same ask again: replayed from the cache, no model call, not counted (the limit is 1).

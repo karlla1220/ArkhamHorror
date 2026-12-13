@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { placeholders } from './names'
 
 export type TranslateItem = { id: string; text: string }
-export type TranslateUsage = { input: number; output: number; cacheRead: number; cacheWrite: number }
+export type TranslateUsage = { input: number; output: number; reasoning: number; cacheRead: number; cacheWrite: number }
 
 export type Translator = {
   /** Translations in the same order; an item whose placeholders do not survive comes back in English. */
@@ -47,7 +47,7 @@ export function loadTranslatePrompts(dir: string, lang: string): TranslatePrompt
 }
 
 export function createTranslator(model: LanguageModel, prompts: TranslatePrompts, dump?: (p: { system: string; messages: ModelMessage[] }) => void): Translator {
-  const usage: TranslateUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+  const usage: TranslateUsage = { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 }
 
   async function ask(items: TranslateItem[]): Promise<Map<string, string>> {
     const messages: ModelMessage[] = [{ role: 'user', content: prompts.user.replaceAll('{{items_json}}', JSON.stringify(items, null, 2)) }]
@@ -63,6 +63,7 @@ export function createTranslator(model: LanguageModel, prompts: TranslatePrompts
     })
     usage.input += result.usage.inputTokens ?? 0
     usage.output += result.usage.outputTokens ?? 0
+    usage.reasoning += result.usage.outputTokenDetails?.reasoningTokens ?? 0
     usage.cacheRead += result.usage.inputTokenDetails?.cacheReadTokens ?? 0
     usage.cacheWrite += result.usage.inputTokenDetails?.cacheWriteTokens ?? 0
     return new Map(result.output.items.map((i) => [i.id, i.text]))
