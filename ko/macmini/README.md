@@ -50,10 +50,10 @@ docker compose build web && docker compose up -d
 
 `up`은 migrate를 먼저 끝내고 web을 바꿉니다. web은 컨테이너를 바꾸는 동안만 멈춥니다.
 
-카드 이미지(영어나 한국어)가 늘거나 바뀌었으면 썸네일을 다시 만듭니다. 바뀐 카드만 새로 만들고, 웹 재시작은 필요 없습니다:
+카드 이미지(영어나 한국어)가 늘거나 바뀌었으면 썸네일을 다시 만듭니다. 카드마다 네 크기(긴 변 75·150·300·600)를 `thumbs/<크기>/`에 만들고, 바뀐 카드만 새로 만듭니다. 웹 재시작은 필요 없습니다:
 
 ```sh
-cd ~/ArkhamHorror/frontend   # harness의 playwright를 씁니다
+cd ~/ArkhamHorror/frontend   # sharp를 씁니다(npm install 후)
 CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nwm/ko/cards \
   THUMBS_DIR=~/arkham-deploy/thumbs node scripts/card-thumbs.mjs
 ```
@@ -97,3 +97,12 @@ docker compose up -d     # 덤프 이후의 migration은 migrate가 채웁니다
 - LAN: `3000`번 포트가 모든 인터페이스에 열립니다. 내부 리버스 프록시는 `<맥미니 LAN IP>:3000`으로 연결합니다(WebSocket 업그레이드 헤더를 넘겨야 합니다).
 - 외부: `tailscale funnel --bg 3000` → `https://duckhyun-macmini.<tailnet>.ts.net`. 끄려면 `tailscale funnel --https=443 off`.
 - 지금 서빙 중인 커밋: `git -C ~/arkham-deploy/src log -1`.
+
+## 나레이션 음성(TTS) 중계
+
+이야기 문단을 읽는 목소리는 LAN의 spark에 있는 Qwen3-TTS 서버(`http://192.168.50.192:8120`, 인증 없음)가 만듭니다. 플레이어 브라우저는 그 서버에 직접 닿지 않고, 이 사이트의 `/tts`를 거칩니다(`nginx/server/tts.conf`).
+
+- 로그인한 사람만 통과합니다(nginx가 `/api/v1/whoami`로 확인).
+- 같은 문장은 한 번만 만들어 `~/arkham-deploy/tts-cache`(`TTS_CACHE_DIR`)에 저장하고, 모든 좌석이 그 파일을 받습니다. 캐시를 지우면 다시 만듭니다.
+- 서버 주소가 바뀌면 `nginx/server/tts.conf`의 `proxy_pass`를 고치고 `docker compose up -d`로 web을 다시 띄웁니다.
+- 개발 서버(vite)는 `/tts`를 같은 주소로 바로 넘깁니다(`TTS_URL`로 바꿀 수 있음, 인증·캐시 없음).

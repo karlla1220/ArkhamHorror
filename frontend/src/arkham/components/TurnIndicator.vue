@@ -76,7 +76,7 @@ const mirror = computed(() => {
   if (!seat || seat.surface === 'actions' || onTestStep(seat)) return []
   // Shown in full by the agenda/act spotlight or the lead's shared choice modal.
   if (hub.value.agendaAct?.resolver === seat.playerId || sharedLeadChoice(props.game, props.playerId) === seat.playerId) return []
-  return seatMirrorRows(props.game, seat.playerId, t, dbCards)
+  return seatMirrorRows(props.game, seat.playerId, t, dbCards, 140)
 })
 
 /* The row whose card the chooser is looking at (shared focus) is marked; the card itself
@@ -102,7 +102,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
   <div v-if="multi && subject" class="turn-indicator" :class="{ 'turn-indicator--waiting': waitingOn, 'turn-indicator--mine': mine, 'turn-indicator--mirror': mirror.length > 0 && !collapsed }" role="status">
     <div class="turn-indicator__face">
       <span v-if="waitingOn" class="turn-indicator__ring" aria-hidden="true" />
-      <img :src="portraitThumb(subject.cardCode)" alt="" class="turn-indicator__portrait" />
+      <img :src="portraitThumb(subject.cardCode, '', 75)" alt="" class="turn-indicator__portrait" />
     </div>
     <div class="turn-indicator__body">
       <div class="turn-indicator__head">

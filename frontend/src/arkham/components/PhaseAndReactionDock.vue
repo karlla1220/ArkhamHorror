@@ -148,8 +148,8 @@ function onSelectSeat(seat: SeatQuestionSummary) {
 
 function itemThumbnail(item: InterpretedChoice): string | null {
   return (
-    resolveEntityThumbnailUrl(props.game, item.sourceRef) ??
-    resolveEntityThumbnailUrl(props.game, item.targetRef)
+    resolveEntityThumbnailUrl(props.game, item.sourceRef, 130) ??
+    resolveEntityThumbnailUrl(props.game, item.targetRef, 130)
   )
 }
 

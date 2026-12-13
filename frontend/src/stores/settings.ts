@@ -55,6 +55,13 @@ const DRAW_SPOTLIGHT_SETTING = 'drawSpotlight'
 // Cards you build yourself. Experimental: a custom card is only ever as correct
 // as the def behind it, and the builder can express things the engine will
 // happily run but no printed card would ever do.
+/* How big the hover magnifier (CardOverlay) draws a card, as its portrait width
+ * in px. Desktop only: on a touch screen the overlay centres itself at its
+ * default size. */
+const CARD_OVERLAY_SIZE_KEY = 'arkhamCardOverlaySize'
+export const CARD_OVERLAY_SIZES = { normal: 300, large: 420, huge: 560 } as const
+export type CardOverlaySize = keyof typeof CARD_OVERLAY_SIZES
+
 const CUSTOM_CARDS_KEY = 'arkhamCustomCardsEnabled'
 const INLINE_MODALS_KEY = 'arkhamInlineModals'
 
@@ -221,6 +228,14 @@ export const useSettings = defineStore("settings", () => {
     applyAutoScaleCards(enabled)
   }
 
+  const stored = localStorage.getItem(CARD_OVERLAY_SIZE_KEY)
+  const cardOverlaySize = ref<CardOverlaySize>(stored && stored in CARD_OVERLAY_SIZES ? stored as CardOverlaySize : 'normal')
+
+  function setCardOverlaySize(size: CardOverlaySize) {
+    cardOverlaySize.value = size
+    localStorage.setItem(CARD_OVERLAY_SIZE_KEY, size)
+  }
+
   const showBonded = ref(false)
 
   function toggleShowBonded() {
@@ -248,6 +263,8 @@ export const useSettings = defineStore("settings", () => {
     setHideInertCards,
     autoScaleCards,
     setAutoScaleCards,
+    cardOverlaySize,
+    setCardOverlaySize,
     customCardsEnabled,
     setCustomCardsEnabled,
     inlineModals,

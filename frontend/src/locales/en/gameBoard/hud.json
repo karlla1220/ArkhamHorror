@@ -428,5 +428,11 @@
       "fast": "choosing a fast ability",
       "choosing": "choosing"
     }
+  },
+  "music": {
+    "play": "Play the music",
+    "pause": "Pause the music",
+    "volume": "Music volume",
+    "credit": "Music by {artist} on YouTube"
   }
 }

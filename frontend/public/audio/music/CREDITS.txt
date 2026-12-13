@@ -1,0 +1,8 @@
+Background music. All CC0 1.0 (public domain); encoded as AAC (.m4a), each levelled to a
+median of -24 dBFS RMS so the tracks sit at one loudness.
+
+  explore  "Dark Strings Music 02" by Magmi.Soundtracks (freesound HQ preview)   freesound.org/s/507741
+  tense    "Dark Strings Music 01" by Magmi.Soundtracks (freesound HQ preview)   freesound.org/s/448216
+  dire     "Double bass 1" by lostphosphene (freesound HQ preview)               freesound.org/s/253965
+  story    "Ambient Horror Track 01" by CleytonKauffman (OpenGameArt)            opengameart.org/content/ambient-horror-track-01
+  rain-distant  ../rain.ogg (see LICENSE-Ylmir-rain.txt) low-passed at ~700 Hz

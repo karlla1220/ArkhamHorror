@@ -61,6 +61,7 @@ import RainOverlay from '@/arkham/components/RainOverlay.vue';
 import SmokePuffLayer from '@/arkham/components/SmokePuffLayer.vue';
 import { supportsHtmlInCanvas } from '@/arkham/droplets';
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio';
+import MapMusicPlayer from '@/arkham/components/MapMusicPlayer.vue';
 import { useSoundsDisabled } from '@/composable/useSoundsDisabled';
 import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
@@ -943,6 +944,21 @@ function keepMapPlace() {
   if (Math.abs(top - s.scrollTop) > 1) s.scrollTop = top
   mapPlaced = { sw: s.scrollWidth, sh: s.scrollHeight, cw: s.clientWidth, ch: s.clientHeight }
 }
+/* The grid's size changes whenever a cell comes or goes -- a location revealed mid-game is drawn
+ * only once its playback reaches it, after the `locations` watch has run -- so its zoom margins
+ * (updateScrollMargins) follow its own size. Stale, a zoomed-in grid overflows the stage: the
+ * music player past its edge then sits over the last column. Margins don't change the box
+ * observed, so this doesn't loop. */
+let gridSizeObserver: ResizeObserver | null = null
+watch(locationMap, (m) => {
+  gridSizeObserver?.disconnect()
+  const grid = (m as { $el?: Element } | null)?.$el ?? m
+  if (!(grid instanceof Element)) return
+  gridSizeObserver ??= new ResizeObserver(() => void updateScrollMargins())
+  gridSizeObserver.observe(grid)
+}, { flush: 'post' })
+onBeforeUnmount(() => gridSizeObserver?.disconnect())
+
 let mapPlaceObserver: ResizeObserver | null = null
 watch(scrollerRef, (s) => {
   mapPlaceObserver?.disconnect()
@@ -3365,7 +3381,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @pointercancel="onStagePointerUp"
           @click.capture="onStageClick"
         >
-        <div class="location-cards-stage">
+        <div class="location-cards-stage" :style="{ '--map-zoom': locationsZoom }">
         <Connections
           :game="game"
           :playerId="playerId"
@@ -3504,6 +3520,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             </div>
           </section>
         </div>
+        <!-- The soundtrack's player: past the map's right edge at its middle, whatever the
+             layout (see .location-cards-stage:has(.map-music--shown)). It moves and zooms with
+             the map, so the map and the player are seen together at any zoom. The stage's last child and always rendered, so no
+             diff moves it (moving its iframe would reload the video). A phone's map too. -->
+        <MapMusicPlayer />
         </div>
         </div>
       </div>
@@ -3891,6 +3912,22 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: hidden;
 }
 
+/* Room for the music player (MapMusicPlayer) past the map's right edge, at its middle: a
+   column of the stage's own padding, so it sits outside every card in any layout and at any
+   zoom, and clear of the scenario tray floating in the view's bottom-right corner. The drag
+   slack (--map-slack-*) lies beyond it. */
+.location-cards-stage {
+  /* The music player's width: about three location tiles (a tile is
+     (--card-width + 4px) / --card-aspect / 0.735 wide, Location.vue), 356px on a wide screen. */
+  --map-music-width: calc(2.9 * (var(--card-width) + 4px) / var(--card-aspect) / 0.735);
+}
+.location-cards-stage:has(> .map-music--shown) {
+  /* Past the grid's whole box, its own side padding included: a phone's grid pads 140px there,
+     and a location set off its cell (layoutPadding) can sit inside that padding. */
+  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px) * var(--map-zoom, 1));
+  min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
+}
+
 .location-cards {
   display: grid;
   grid-area: 1 / 1;
@@ -3941,6 +3978,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   position: absolute;
   right: 12px;
   bottom: 12px;
+
   z-index: 25;
   display: flex;
   flex-direction: column;
