@@ -1,5 +1,8 @@
 <script lang="ts" setup>
 import { computed, ComputedRef, ref } from 'vue';
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useDebug } from '@/arkham/debug';
 import * as DebugInPlay from '@/arkham/debugInPlay';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
@@ -37,6 +40,15 @@ const hasPool = computed(() => {
 })
 
 const cardCode = computed(() => props.event.cardCode)
+// A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
+// view (its text and this seat's choices on it), as a place's tap does (Location.vue).
+const finePointer = useFinePointer()
+const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const sheetOpen = ref(false)
+function onCardClick() {
+  if (cardAction.value === -1 && !finePointer.value) sheetOpen.value = true
+  else emits('choose', cardAction.value)
+}
 const image = computed(() => {
   const mutated = props.event.mutated ? `_${props.event.mutated}` : ''
   return cardImage(cardCode.value, mutated)
@@ -134,7 +146,7 @@ const choose = (index: number) => emits('choose', index)
       class="card event"
       :draggable="debug.active"
       @dragstart="startDrag"
-      @click="$emit('choose', cardAction)"
+      @click="onCardClick"
       :data-customizations="JSON.stringify(event.customizations)"
     />
     <div v-if="hasPool" class="pool">
@@ -161,6 +173,14 @@ const choose = (index: number) => emits('choose', index)
     <template v-if="debug.active">
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>
+    <CardSheet
+      v-if="sheetOpen"
+      :game="game"
+      :code="cardCode"
+      :choices="choicesForEntity(id)"
+      @choose="(idx) => { sheetOpen = false; $emit('choose', idx) }"
+      @close="sheetOpen = false"
+    />
     <CardDebugWindow
       v-if="debugging"
       :game="game"

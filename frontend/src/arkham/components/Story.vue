@@ -1,5 +1,8 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useDebug } from '@/arkham/debug'
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import { Game } from '@/arkham/types/Game'
@@ -34,6 +37,15 @@ const image = computed(() => {
 const { displayedImage, flipping } = useCardFlip(image)
 
 const id = computed(() => props.story.id)
+// A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
+// view (its text and this seat's choices on it), as a place's tap does (Location.vue).
+const finePointer = useFinePointer()
+const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const sheetOpen = ref(false)
+function onCardClick() {
+  if (directAction.value !== -1) emit('choose', directAction.value)
+  else if (!finePointer.value) sheetOpen.value = true
+}
 const debug = useDebug()
 const debugging = ref(false)
 
@@ -125,7 +137,7 @@ const sealedChaosTokens = computed(() => props.story.sealedChaosTokens ?? [])
           :data-crossed-off="crossedOff"
           :data-checkmarks="JSON.stringify(checkmarks)"
           class="card story"
-          @click="directAction !== -1 && $emit('choose', directAction)"
+          @click="onCardClick"
         />
         <div class="pool" v-if="hasPool">
           <TokenPool :tokens="storyTokens" :target="{ tag: 'StoryTarget', contents: story.id }" />
@@ -150,6 +162,14 @@ const sealedChaosTokens = computed(() => props.story.sealedChaosTokens ?? [])
     <template v-if="debug.active">
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>
+    <CardSheet
+      v-if="sheetOpen"
+      :game="game"
+      :code="story.flipped ? story.flippedArt : story.art"
+      :choices="choicesForEntity(id)"
+      @choose="(idx) => { sheetOpen = false; $emit('choose', idx) }"
+      @close="sheetOpen = false"
+    />
     <CardDebugWindow
       v-if="debugging"
       :game="game"

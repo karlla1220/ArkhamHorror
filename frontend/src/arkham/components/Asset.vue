@@ -1,5 +1,8 @@
 <script lang="ts" setup>
 import { computed, watch, ref } from 'vue';
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import { Dropdown } from 'floating-vue';
 import useHighlighter from '@/composable/useHighlighter'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight';
@@ -336,11 +339,20 @@ const choose = (idx: number) => emits('choose', idx)
 
 const showAbilities = ref<boolean>(false)
 
+// A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
+// view (its text and this seat's choices on it), as a place's tap does (Location.vue).
+const finePointer = useFinePointer()
+const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const sheetOpen = ref(false)
+
 async function clicked() {
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
   } else if (abilities.value.length > 0) {
     showAbilities.value = !showAbilities.value
+  } else if (!finePointer.value && !(props.asset.flipped && !hasBackArt.value)) {
+    // A face-down asset with no back of its own shows nothing to read.
+    sheetOpen.value = true
   }
 }
 
@@ -645,6 +657,15 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
         />
       </template>
     </div>
+    <CardSheet
+      v-if="sheetOpen"
+      :game="game"
+      :code="cardCode"
+      :flipped="asset.flipped"
+      :choices="choicesForEntity(id)"
+      @choose="(idx) => { sheetOpen = false; $emit('choose', idx) }"
+      @close="sheetOpen = false"
+    />
     <DebugAsset v-if="debugging" :game="game" :asset="asset" :playerId="playerId" @close="debugging = false" @choose="$emit('choose', $event)"/>
   </div>
 </template>

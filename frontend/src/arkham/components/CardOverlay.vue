@@ -459,7 +459,10 @@ const onOverlayContextMenu = (e: MouseEvent) => {
 onMounted(() => {
   /* The board is still filling in on mount, so the first sweep waits for it. */
   window.setTimeout(sweepVisibleCards, 1500)
-  document.addEventListener('pointerdown', onPointerDown, { passive: true })
+  /* Capture: a control that stops pointerdown so the map does not drag (the scenario tray)
+   * hid the touch from this listener, and the tap's compatibility mouseover then opened
+   * the overlay as a hover would. */
+  document.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true })
   document.addEventListener('pointermove', onPointerMove, { passive: true })
   document.addEventListener('pointerup', onPointerUp, { passive: true })
   document.addEventListener('mouseover', onMouseOver)
@@ -472,7 +475,7 @@ onMounted(() => {
   cardOverlay.value?.addEventListener('contextmenu', onOverlayContextMenu)
 })
 onUnmounted(() => {
-  document.removeEventListener('pointerdown', onPointerDown)
+  document.removeEventListener('pointerdown', onPointerDown, { capture: true })
   document.removeEventListener('pointermove', onPointerMove)
   document.removeEventListener('pointerup', onPointerUp)
   document.removeEventListener('mouseover', onMouseOver)

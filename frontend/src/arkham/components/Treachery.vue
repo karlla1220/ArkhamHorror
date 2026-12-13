@@ -15,6 +15,8 @@ import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import * as Arkham from '@/arkham/types/Treachery';
@@ -110,9 +112,18 @@ const cardAction = computed(() => choices.value.findIndex(canInteract))
 const canUseMobileAbilityMenu = computed(() => !finePointer.value && props.isInHand && abilities.value.length > 0)
 const canHighlight = computed(() => cardAction.value !== -1 || canUseMobileAbilityMenu.value)
 
+// A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
+// view (its text and this seat's choices on it), as a place's tap does (Location.vue).
+const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const sheetOpen = ref(false)
+
 function handleCardClick() {
   if (canUseMobileAbilityMenu.value) {
     showAbilities.value = true
+    return
+  }
+  if (cardAction.value === -1 && !finePointer.value) {
+    sheetOpen.value = true
     return
   }
 
@@ -232,6 +243,14 @@ const wireModifiers = computed(() =>
       <button @click="debug.send(game.id, {tag: 'Discard', contents: [null, { tag: 'GameSource' }, { tag: 'TreacheryTarget', contents: id}]})">{{ $t('treachery.discard') }}</button>
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>
+    <CardSheet
+      v-if="sheetOpen"
+      :game="game"
+      :code="treachery.cardCode"
+      :choices="choicesForEntity(id)"
+      @choose="(idx) => { sheetOpen = false; choose(idx) }"
+      @close="sheetOpen = false"
+    />
     <CardDebugWindow
       v-if="debugging"
       :game="game"
