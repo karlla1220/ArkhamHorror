@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Runs scenarios against a running frontend, one after another:
-//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|fold|both|all, or a comma list] [--jobs <n>] [--headed] [--until <n>]
+//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|fold|both|all, or a comma list] [--jobs <n>] [--keep] [--headed] [--until <n>]
 //   node harness/e2e/run.mjs all --base …            (every file in scenarios/)
 // Exit 0 when every step of every scenario passed. Each scenario writes its
 // report and screenshots to harness/e2e/out/<scenario>-<time>/; a run of more
 // than one also writes out/run-<time>.md, one line per scenario.
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { importFixture } from './fixture.mjs'
@@ -59,7 +59,16 @@ async function runScenario(name, device) {
   // A fresh module per run: a scenario keeps state between its steps (a first layout), and
   // a second device must not start from the first one's.
   const scenario = await import(`./scenarios/${name}.mjs?${device}`)
-  const outDir = resolve(here, 'out', `${name}-${device}-${stamp()}`)
+  // Only the latest run of a scenario on a device is kept (--keep keeps them all): a day of
+  // runs on four devices filled the disk with screenshots and traces.
+  const outRoot = resolve(here, 'out')
+  mkdirSync(outRoot, { recursive: true })
+  if (!args.includes('--keep')) {
+    for (const d of readdirSync(outRoot, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.startsWith(`${name}-${device}-`) && /^\d{4}-/.test(e.name.slice(`${name}-${device}-`.length)))) {
+      rmSync(resolve(outRoot, d.name), { recursive: true, force: true })
+    }
+  }
+  const outDir = resolve(outRoot, `${name}-${device}-${stamp()}`)
   mkdirSync(outDir, { recursive: true })
 
   const started = Date.now()
