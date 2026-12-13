@@ -8,5 +8,9 @@ export const DEVICES = {
   fold: { viewport: { width: 700, height: 840 }, deviceScaleFactor: 2.5, hasTouch: true, isMobile: true },
   // The same opened sideways (~1000px): the board's phone layout reaches it (--layout-compact-max 1100).
   foldWide: { viewport: { width: 1000, height: 840 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  // A small Android phone (360×640): the least height a focus screen and the hand must share.
+  phoneSmall: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
+  // The phone held sideways: the phone layout (under --layout-compact-max) with 390px of height.
+  phoneLand: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
 }
 export const isTouch = (device) => Boolean(DEVICES[device]?.hasTouch)
