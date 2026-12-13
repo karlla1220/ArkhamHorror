@@ -35,6 +35,8 @@ export function nameEnding(name: string): Ending {
 
 // [after a final consonant, after none]; longest first so 이에요 wins over 이.
 const PAIRS: [string, string][] = [['이에요', '예요'], ['이랑', '랑'], ['이나', '나'], ['으로', '로'], ['은', '는'], ['이', '가'], ['을', '를'], ['과', '와']]
+// What may stand in parentheses beside a particle: either form, or the 으/이 that 로/랑… take after a consonant.
+const PARTICLE_PARTS = new Set([...PAIRS.flat(), '으', '이'])
 const PARTICLE = new RegExp(`^(${PAIRS.flat().sort((a, b) => b.length - a.length).join('|')})`)
 
 function fitParticle(particle: string, rest: string, ending: Ending): string {
@@ -62,10 +64,20 @@ export function substituteNames(text: string, name: (code: string) => string | u
     }
     out += found
     if (lang !== 'ko') continue
-    const after = text.slice(last)
+    // Models sometimes write both forms: "(은)는", "(으)로" before, "은(는)" after. Keep one.
+    const lead = /^\(([가-힣]{1,2})\)/.exec(text.slice(last))
+    const skip = lead && PARTICLE.test(text.slice(last + lead[0].length)) && PARTICLE_PARTS.has(lead[1]) ? lead[0].length : 0
+    const after = text.slice(last + skip)
     const p = PARTICLE.exec(after)?.[1]
     if (!p) continue
-    out += fitParticle(p, after.slice(p.length), nameEnding(found))
+    last += skip
+    let rest = after.slice(p.length)
+    const tail = /^\(([가-힣]{1,3})\)/.exec(rest)
+    if (tail && PARTICLE_PARTS.has(tail[1])) {
+      rest = rest.slice(tail[0].length)
+      last += tail[0].length
+    }
+    out += fitParticle(p, rest, nameEnding(found))
     last += p.length
   }
   return out + text.slice(last)

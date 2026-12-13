@@ -67,10 +67,11 @@ CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nw
 
 ```
 COMPOSE_PROFILES=advisor
-ADVISOR_MODEL=anthropic:claude-haiku-5-5        # 또는 google:gemini-4-hydrogen
-ANTHROPIC_API_KEY=<키>                          # Gemini면 GOOGLE_GENERATIVE_AI_API_KEY=<키>
-# 선택: ADVISOR_MAX_CALLS=5 (향상 한 번에 조사자당 요청 수), OPENAI_API_KEY, DEEPSEEK_API_KEY,
-#       ADVISOR_BASE_URL + ADVISOR_API_KEY (ADVISOR_MODEL=compatible:<모델>)
+GOOGLE_GENERATIVE_AI_API_KEY=<키>   # 추천: 기본 ADVISOR_MODEL=google:gemini-4-hydrogen
+OPENROUTER_API_KEY=<키>             # 번역: 기본 ADVISOR_TRANSLATE_MODEL=openrouter:google/gemma-4-31b-it
+# 바꾸려면 ADVISOR_MODEL / ADVISOR_TRANSLATE_MODEL=<제공자:모델> (anthropic:, google:, openai:, deepseek:,
+#   openrouter:<vendor/model>, compatible:<모델> + ADVISOR_BASE_URL/ADVISOR_API_KEY) 과 그 제공자의 키.
+# 선택: ADVISOR_MAX_CALLS=5 (향상 한 번에 조사자당 요청 수)
 ```
 
 모델에 보내는 프롬프트를 보려면 `ADVISOR_DUMP_PROMPT=-`(advisor 로그로)를 더합니다.

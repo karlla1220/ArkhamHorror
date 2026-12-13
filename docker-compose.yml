@@ -92,7 +92,7 @@ services:
       dockerfile: advisor/Dockerfile
     restart: unless-stopped
     environment:
-      - ADVISOR_MODEL=${ADVISOR_MODEL:-}  # e.g. anthropic:claude-haiku-5-5
+      - ADVISOR_MODEL=${ADVISOR_MODEL:-google:gemini-4-hydrogen}
       - ADVISOR_MAX_CALLS=${ADVISOR_MAX_CALLS:-5}
       - JWT_SECRET=${JWT_SECRET:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
@@ -103,7 +103,7 @@ services:
       - ADVISOR_BASE_URL=${ADVISOR_BASE_URL:-}
       - ADVISOR_API_KEY=${ADVISOR_API_KEY:-}
       - ADVISOR_DUMP_PROMPT=${ADVISOR_DUMP_PROMPT:-}
-      - ADVISOR_TRANSLATE_MODEL=${ADVISOR_TRANSLATE_MODEL:-}
+      - ADVISOR_TRANSLATE_MODEL=${ADVISOR_TRANSLATE_MODEL:-openrouter:google/gemma-4-31b-it}
   fetch-images:
     profiles: ["fetch-images"]
     image: amazon/aws-cli
