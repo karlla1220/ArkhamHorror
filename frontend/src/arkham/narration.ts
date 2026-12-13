@@ -16,7 +16,7 @@ import { getToken } from '@/authToken'
 export const NARRATION_KEY = 'arkhamNarrationEnabled'
 
 // What every seat sends for the same phrase must be byte-identical: it is the cache key.
-const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: '차분하고 낮은 목소리로, 공포 소설을 낭독하듯', response_format: 'pcm', stream_format: 'audio' }
+const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: '두려움을 억누르며 떨리는 목소리로, 조용하게', response_format: 'pcm', stream_format: 'audio' }
 const SAMPLE_RATE = 24000 // 16-bit signed LE mono PCM
 const MAX_CHARS = 150
 
