@@ -175,8 +175,13 @@ async function gunshot(c, where, enemyId, amount, label) {
     const p = lens.page
     await p.evaluate((sel) => document.querySelector(sel).getAnimations({ subtree: true }).forEach((a) => a.pause()), box)
     const r = await p.locator(box).boundingBox()
-    const clip = { x: r.x - 40, y: r.y - 30, width: r.width + 80, height: r.height + 60 }
+    // Kept inside the window: on a phone the thumb can sit at its edge.
+    const vp = p.viewportSize()
+    const x = Math.max(0, r.x - 40)
+    const y = Math.max(0, r.y - 30)
+    const clip = { x, y, width: Math.min(vp.width, r.x + r.width + 40) - x, height: Math.min(vp.height, r.y + r.height + 30) - y }
     const paths = []
+    if (clip.width <= 0 || clip.height <= 0) return paths // the thumb is off this window's screen: no frames
     for (const ms of [120, 270, 460, 1000]) {
       await p.evaluate(([sel, t]) => document.querySelector(sel).getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t }), [box, ms])
       const path = `${c.outDir}/${label}-${ms}ms.png`

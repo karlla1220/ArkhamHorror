@@ -213,7 +213,8 @@ by `all` (for probes while writing one).
 **What every step checks:** at most one focus screen per window, no console
 errors or page errors, and nothing a finger can't reach (`table.mjs`
 `readLayout`): the page scrolling sideways, a focus screen's button off the
-screen with nothing to scroll it in, or fully under another element. The
+screen with nothing to scroll it in, or fully under another element even once
+it is scrolled into view (below the fold is fine if a scroll brings it out). The
 report's "Layout warnings" lists, without failing, targets under 24 CSS px on a
 touch device (WCAG 2.5.8) and board targets fully covered while no focus screen
 is open.

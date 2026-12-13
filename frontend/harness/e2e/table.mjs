@@ -124,13 +124,25 @@ function readLayout({ touch }) {
     }
     return false
   }
-  // Fully under something else: the centre and four inset points all hit another element.
+  // Fully under something else: every point of a 5×5 grid over it hits another element
+  // (a strip left showing is enough for a finger).
+  const GRID = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((x) => [0.5, 0.1, 0.3, 0.7, 0.9].map((y) => [x, y]))
   const covered = (el) => {
     const r = el.getBoundingClientRect()
-    const pts = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([x, y]) => [r.left + r.width * x, r.top + r.height * y]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H)
+    const pts = GRID.map(([x, y]) => [r.left + r.width * x, r.top + r.height * y]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H)
     if (!pts.length) return null
     const hits = pts.map(([x, y]) => document.elementFromPoint(x, y))
     return hits.every((h) => h && !el.contains(h) && !h.contains(el)) ? hits[0] : null
+  }
+  // Hidden below the fold is fine if a scroll brings it out (a finger scrolls, and
+  // Playwright's tap scrolls too): scroll it into view, look, and put every scroll back.
+  const scrollsClear = (el) => {
+    const saved = []
+    for (let a = el.parentElement; a; a = a.parentElement) saved.push([a, a.scrollTop, a.scrollLeft])
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+    const clear = !covered(el)
+    for (const [a, top, left] of saved) { a.scrollTop = top; a.scrollLeft = left }
+    return clear
   }
   const fail = []
   const warn = []
@@ -152,8 +164,8 @@ function readLayout({ touch }) {
     if ((r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H || r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) && !scroller(el)) {
       fail.push(`${name(el)} is off the screen (${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}) with nothing to scroll it in`)
     } else if (!playback && !el.disabled) {
-      const over = covered(el)
-      if (over) fail.push(`${name(el)} is under ${name(over)}`)
+      const over = covered(el) && !scrollsClear(el) && covered(el)
+      if (over) fail.push(`${name(el)} is under ${name(over)}, and scrolling does not bring it out`)
     }
     if (touch && Math.min(r.width, r.height) < 24) warn.push(`small target ${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
   }

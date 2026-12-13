@@ -252,7 +252,9 @@ async function runScenario(name, device) {
     const bad = names.filter((n) => all[n].surfaces.length > 1).map((n) => `${n} shows ${all[n].surfaces.map((s) => s.kind).join(' + ')}`)
     const layout = []
     for (const n of names) {
-      const { fail, warn } = await table.layout(n)
+      let { fail, warn } = await table.layout(n)
+      // Read again after an animation's length: a card still sliding into place covers another for a moment.
+      if (fail.length) ({ fail, warn } = (await sleep(800), await table.layout(n)))
       layout.push(...fail.map((f) => `${n}: ${f}`))
       for (const w of warn) if (!layoutWarnings.has(w)) layoutWarnings.set(w, `step ${step}, ${n}`)
     }
