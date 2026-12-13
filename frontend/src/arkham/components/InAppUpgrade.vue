@@ -5,19 +5,17 @@
  * no AI). Prices and rules come from deckUpgrade/, never from a recommendation. */
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AdviceError, fetchDecks, streamUpgradeAdvice, upgradeDeck, type UpgradeAdviceRequest } from '@/arkham/api'
-import { campaignStepName, type CampaignStep } from '@/arkham/types/CampaignStep'
-import { useCardStore } from '@/stores/cards'
+import { AdviceError, streamUpgradeAdvice, upgradeDeck } from '@/arkham/api'
+import { campaignStepName } from '@/arkham/types/CampaignStep'
 import { useDbCardStore } from '@/stores/dbCards'
-import { tabooListToId } from '@/arkham/taboo'
 import type { Game } from '@/arkham/types/Game'
 import type { Investigator } from '@/arkham/types/Investigator'
 import type { ArkhamDbDecklist, Deck } from '@/arkham/types/Deck'
-import { arkhamDbCardSource, type ArkhamDbCardRecord, type ArkhamDbTabooList } from '@/arkham/deckUpgrade/arkhamDbSource'
 import type { DeckValidationError } from '@/arkham/deckUpgrade/deckValidation'
-import { campaignCardPool } from '@/arkham/deckUpgrade/cardPool'
+import { adviceRequest, campaignInfo as campaignInfoOf, deckGuide, nextStepAfterUpgrade, savedDeckOf, unavailableReason, upgradeSession } from '@/arkham/deckUpgrade/adviceRequest'
+import { loadUpgradeData, type UpgradeData } from '@/arkham/deckUpgrade/upgradeData'
 import {
-  createSession, inOptions, newErrors, nextDecklist, outOptions, reasonFor, slotsOf, upgradePairs, xpSpent,
+  inOptions, newErrors, nextDecklist, outOptions, reasonFor, upgradePairs, xpSpent,
   type Blocked, type Recommendation, type Swap,
 } from '@/arkham/deckUpgrade/swapSession'
 
@@ -34,37 +32,9 @@ const aiError = ref<string | null>(null)
 const progress = ref<string | null>(null)
 
 /* Where the campaign stands, for the advice. Read once here: campaignStepName needs
- * the component's i18n, which a click handler does not have. */
-const campaignInfo = (() => {
-  const c = props.game.campaign
-  if (!c) return undefined
-  const named = (step: CampaignStep | undefined) => {
-    try {
-      return step ? campaignStepName(props.game, step) : undefined
-    } catch {
-      return undefined
-    }
-  }
-  const isScenario = (step: CampaignStep) => ['ScenarioStep', 'ScenarioStepWithOptions', 'StandaloneScenarioStep', 'StandaloneScenarioStepWithOptions'].includes(step.tag)
-  const next = c.step?.tag === 'UpgradeDeckStep' ? c.step.contents : undefined
-  return {
-    name: c.name,
-    played: named([...(c.completedSteps ?? [])].reverse().find(isScenario)),
-    next: named(next?.tag === 'ContinueCampaignStep' ? next.contents.nextStep : next),
-  }
-})()
-
-/* The deck guide its author wrote on ArkhamDB / arkham.build, when the deck came from there. */
-async function deckGuide(): Promise<string | undefined> {
-  const url = props.investigator.deckUrl
-  if (!url || !/^https:\/\/([a-z0-9-]+\.)?(arkhamdb\.com|api\.arkham\.build)\//.test(url)) return undefined
-  try {
-    const guide = (await (await fetch(url)).json())?.description_md
-    return typeof guide === 'string' && guide.trim() ? guide : undefined
-  } catch {
-    return undefined
-  }
-}
+ * the component's i18n, which a click handler does not have. The continue screen's
+ * prefetch builds the same (ContinueCampaign.vue). */
+const campaignInfo = campaignInfoOf(props.game, nextStepAfterUpgrade(props.game.campaign?.step), (step) => campaignStepName(props.game, step))
 
 async function askAdvice() {
   const s = session.value
@@ -75,23 +45,12 @@ async function askAdvice() {
   progress.value = t('upgrade.inApp.ai.asking')
   let got = 0
   try {
-    const list = savedDeck.value?.list
-    const inv = props.investigator
-    await streamUpgradeAdvice({
-      gameId: props.game.id,
-      investigatorId: inv.id,
+    const body = adviceRequest(props.game, props.investigator, savedDeck.value ?? null, s, {
       lang: locale.value,
-      investigator: { code: inv.cardCode.replace(/^c/, ''), name: inv.name.title },
-      deck: { investigator_code: s.prev.investigator_code, slots: s.prev.slots, meta: s.prev.meta, taboo_id: s.prev.taboo_id, sideSlots: list?.sideSlots },
-      xpAvailable: s.xp,
-      guide: await deckGuide(),
-      trauma: { physical: inv.physicalTrauma, mental: inv.mentalTrauma },
-      team: Object.values(props.game.investigators)
-        .filter((other) => other.id !== inv.id)
-        .map((other) => ({ code: other.cardCode.replace(/^c/, ''), name: other.name.title })),
+      guide: await deckGuide(props.investigator.deckUrl),
       campaign: campaignInfo,
-      candidates: s.pool,
-    }, (e) => {
+    })
+    await streamUpgradeAdvice(body, (e) => {
       switch (e.type) {
         case 'pick':
           got += 1
@@ -146,65 +105,29 @@ async function askAdvice() {
 }
 
 const dbCards = useDbCardStore()
-const cardStore = useCardStore()
-const taboos = shallowRef<ArkhamDbTabooList[] | null>(null)
+const data = shallowRef<UpgradeData | null>(null)
 const savedDeck = shallowRef<Deck | null | undefined>(undefined)
 const loadError = ref(false)
 
 onMounted(async () => {
-  void dbCards.initDbCards()
   try {
-    const [tabooLists, decks] = await Promise.all([
-      // Document-relative like the card files (dbCards.ts): the app may be served from a subdirectory.
-      fetch('taboos.json').then((r) => r.json() as Promise<ArkhamDbTabooList[]>),
-      fetchDecks().catch(() => [] as Deck[]),
-      cardStore.fetchCards(),
-    ])
-    taboos.value = tabooLists
-    // The saved deck the game was loaded from holds the meta a campaign deck lacks
-    // (checkboxes, attachments, parallel sides); the server keeps it in step on upgrade.
-    savedDeck.value = decks.find((d) => !!d.url && d.url === props.investigator.deckUrl) ?? null
+    data.value = await loadUpgradeData()
+    savedDeck.value = savedDeckOf(data.value.decks, props.investigator)
   } catch {
     loadError.value = true
   }
 })
 
-const campaignCards = computed(() => props.game.campaign?.decks[props.investigator.id] ?? [])
-
-// Cards whose choices live only in the deck meta: without the saved deck they would be lost.
-const META_CARDS = ['03264', '07303', '09077', '10079', '11080']
-const needsSavedMeta = computed(() => campaignCards.value.some((c) =>
-  (c.customizations ?? []).some(([, [n]]) => n > 0) || META_CARDS.includes(c.cardCode.replace(/^c/, ''))))
-
 const unavailable = computed(() => {
   if (loadError.value) return t('upgrade.inApp.loadFailed')
-  if (savedDeck.value?.overlay) return t('upgrade.inApp.overlay')
-  if (savedDeck.value === null && needsSavedMeta.value) return t('upgrade.inApp.noSavedDeck')
-  return null
+  if (savedDeck.value === undefined) return null
+  const why = unavailableReason(props.game, props.investigator, savedDeck.value)
+  return why === 'overlay' ? t('upgrade.inApp.overlay') : why === 'noSavedDeck' ? t('upgrade.inApp.noSavedDeck') : null
 })
 
-const source = computed(() => taboos.value && dbCards.dbCards.length > 0
-  ? arkhamDbCardSource(dbCards.dbCards as unknown as ArkhamDbCardRecord[], taboos.value)
-  : null)
-
-const session = computed(() => {
-  if (!source.value || savedDeck.value === undefined || !cardStore.loaded) return null
-  const inv = props.investigator
-  const list = savedDeck.value?.list
-  return createSession(
-    {
-      investigator_code: list?.investigator_code ?? inv.cardCode.replace(/^c/, ''),
-      slots: slotsOf(campaignCards.value.map((c) => c.cardCode)),
-      sideSlots: list?.sideSlots,
-      meta: list?.meta ?? '{}',
-      // The game's taboo list, which the roster can change after the deck was loaded.
-      taboo_id: inv.taboo ? tabooListToId(inv.taboo) : null,
-    },
-    inv.xp - inv.spentXp,
-    source.value,
-    campaignCardPool(cardStore.cards.map((c) => c.cardCode.replace(/^c/, '')), props.game.campaign?.id),
-  )
-})
+const session = computed(() => (data.value && savedDeck.value !== undefined
+  ? upgradeSession(props.game, props.investigator, savedDeck.value, data.value.source, data.value.implemented)
+  : null))
 
 const swaps = ref<Swap[]>([])
 const edit = ref<{ i: number; side: 'in' | 'out' } | null>(null)
