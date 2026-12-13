@@ -3907,13 +3907,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   --map-music-width: calc(2.9 * (var(--card-width) + 4px) / var(--card-aspect) / 0.735);
 }
 .location-cards-stage:has(> .map-music--shown) {
+  /* Past the grid's whole box, its own side padding included: a phone's grid pads 140px there,
+     and a location set off its cell (layoutPadding) can sit inside that padding. */
   padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px) * var(--map-zoom, 1));
   min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
-  /* A phone's grid already pads its edge by 140px (locationStylesNow's mobileEdgePadding, at
-     the same 800px as isMobile): the player takes that room, still 24px past the cards. */
-  @media (max-width: 800px) {
-    padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px - 140px) * var(--map-zoom, 1));
-  }
 }
 
 .location-cards {
