@@ -1,28 +1,24 @@
-/* Asks a model for deck-upgrade swaps and keeps only those our own rule code
- * accepts. Rejected swaps go back to the model with the reason, at most
- * `maxCalls` model calls in all; what still fails is dropped. */
+/* Asks a model for deck-upgrade swaps and passes on only those our own rule code
+ * accepts, each as soon as it is complete. Rejected swaps go back to the model
+ * with the reason, at most `maxCalls` model calls in all; what still fails is
+ * reported as dropped. */
 
-import { generateText, Output, type LanguageModel } from 'ai'
+import { Output, streamText, type LanguageModel, type ModelMessage } from 'ai'
 import { z } from 'zod'
 import { createSession, newErrors, xpSpent, type Session } from '../../frontend/src/arkham/deckUpgrade/swapSession'
 import type { DeckValidationError } from '../../frontend/src/arkham/deckUpgrade/deckValidation'
 import type { UpgradeCardSource, UpgradeDecklist } from '../../frontend/src/arkham/deckUpgrade/types'
+import { requestPrompt, stablePrompt, systemPrompt, type PromptCards, type PromptContext } from './prompt'
 
 export const PRESETS = ['balanced', 'combat', 'clues', 'survive', 'economy', 'guide'] as const
 
-export type AdviseRequest = {
+export type AdviseRequest = PromptContext & {
   gameId: string
   investigatorId: string
-  lang: string
-  investigator: { code: string; name: string }
+  preset: (typeof PRESETS)[number]
   /** The campaign deck as it is now. */
   deck: UpgradeDecklist
   xpAvailable: number
-  preset: (typeof PRESETS)[number]
-  note?: string
-  /** The deck's ArkhamDB / arkham.build description (description_md). */
-  guide?: string
-  nextScenario?: string
   /** In-card codes the browser offers (implemented cards). */
   candidates: string[]
 }
@@ -36,32 +32,28 @@ const swapSchema = z.object({
   how: z.string(),
   alternatives: z.array(altSchema),
 })
-const answerSchema = z.object({ swaps: z.array(swapSchema) })
 
 export type AdvisedSwap = z.infer<typeof swapSchema>
 export type Dropped = { in: string; out: string; why: string }
-export type AdviseResult = { swaps: AdvisedSwap[]; model: string; calls: number; dropped: Dropped[] }
+export type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number }
+
+export type AdviseEvent =
+  | { type: 'swap'; swap: AdvisedSwap }
+  | { type: 'retry'; n: number }
+  | ({ type: 'dropped' } & Dropped)
+  | { type: 'done'; model: string; calls: number; usage: Usage; cached?: boolean }
 
 export type AdviseDeps = {
   model: LanguageModel
   modelName: string
   /** Rules data (cards_en.json + taboos). */
   source: UpgradeCardSource
-  /** Card names in the user's language. */
-  name: (code: string) => string | undefined
+  /** Card facts for the prompt: English data and names in the player's language. */
+  cards: PromptCards
   maxCalls?: number
+  /** Receives the exact system prompt and messages of every model call (ADVISOR_DUMP_PROMPT). */
+  dump?: (prompt: { system: string; messages: ModelMessage[] }) => void
 }
-
-const PRESET_TEXT: Record<AdviseRequest['preset'], string> = {
-  balanced: 'shore up whatever the deck is weakest at',
-  combat: 'defeat enemies faster',
-  clues: 'investigate and discover clues',
-  survive: 'survive: soak damage and horror, avoid attacks',
-  economy: 'more resources and card draw',
-  guide: 'follow the upgrade plan in the deck guide',
-}
-
-const LANGUAGE: Record<string, string> = { ko: 'Korean', en: 'English', fr: 'French', es: 'Spanish', de: 'German', it: 'Italian', zh: 'Chinese', 'zh-cn': 'Simplified Chinese', ja: 'Japanese', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', vi: 'Vietnamese' }
 
 function describeError(e: DeckValidationError): string {
   switch (e.type) {
@@ -93,50 +85,6 @@ export function rejectReason(session: Session, accepted: { in: string; out: stri
   return null
 }
 
-function cardLine(deps: AdviseDeps, code: string, extra = ''): string {
-  const c = deps.source.card(code)
-  if (!c) return code
-  const text = (c.real_text ?? '').replace(/\s+/g, ' ').slice(0, 220)
-  return `${code} | ${deps.name(code) ?? c.real_name} (${c.real_name}) | level ${c.xp ?? '-'} | ${c.faction_code ?? ''} ${c.type_code ?? ''} | ${c.real_traits ?? ''}${extra} | ${text}`
-}
-
-function systemPrompt(lang: string): string {
-  return [
-    'You recommend deck upgrades in Arkham Horror: The Card Game for beginners after a scenario.',
-    'An upgrade is a list of one-for-one swaps: remove one card from the deck ("out") and add one card ("in").',
-    'Use only card codes from the lists you are given. "out" must come from DECK; "in" must come from CANDIDATES.',
-    'Each swap must be affordable on its own with the available XP. Prefer swaps that clearly help the stated direction.',
-    `Write "reason", "how" and alternative notes in ${LANGUAGE[lang] ?? lang}, plainly, for someone new to the game.`,
-    '"reason" is ONE paragraph that says both why the removed card is the one to give up and why the added card is better there.',
-    '"how" says in one or two sentences how to play the added card.',
-    '"alternatives": up to two other DECK cards that could be removed for the same added card, each with a short note on when to prefer it and its own reason paragraph.',
-    'group "core" = swaps for the chosen direction; group "scenario" = swaps that prepare for the next scenario (only when one is named).',
-  ].join('\n')
-}
-
-function firstPrompt(req: AdviseRequest, session: Session, deps: AdviseDeps): string {
-  const deck = Object.entries(session.prev.slots).map(([code, n]) => cardLine(deps, code, ` | x${n}`))
-  const outCards = new Set(Object.keys(session.prev.slots).map((c) => deps.source.card(c)?.real_name))
-  const candidates = session.pool.filter((code) => {
-    const c = deps.source.card(code)
-    // Higher levels of the deck's own cards are shown to the player separately.
-    return c && !outCards.has(c.real_name) && (c.xp ?? 0) <= session.xp
-  })
-  return [
-    `INVESTIGATOR: ${req.investigator.name} (${req.investigator.code})`,
-    `XP AVAILABLE: ${session.xp}`,
-    `DIRECTION: ${PRESET_TEXT[req.preset]}`,
-    req.nextScenario ? `NEXT SCENARIO: ${req.nextScenario}` : 'NEXT SCENARIO: unknown (suggest core swaps only)',
-    req.note ? `PLAYER'S REQUEST: ${req.note}` : '',
-    req.guide ? `DECK GUIDE (from the deck's author):\n${req.guide.slice(0, 4000)}` : '',
-    'DECK (code | name | level | class type | traits | copies | text):',
-    ...deck,
-    'CANDIDATES (code | name | level | class type | traits | text):',
-    ...candidates.map((code) => cardLine(deps, code)),
-    'Suggest 3 to 5 swaps.',
-  ].filter(Boolean).join('\n')
-}
-
 function retryPrompt(rejected: Dropped[], accepted: AdvisedSwap[]): string {
   return [
     'Some swaps were rejected by the rules check:',
@@ -146,40 +94,63 @@ function retryPrompt(rejected: Dropped[], accepted: AdvisedSwap[]): string {
   ].join('\n')
 }
 
-export async function advise(req: AdviseRequest, deps: AdviseDeps): Promise<AdviseResult> {
+export async function* adviseStream(req: AdviseRequest, deps: AdviseDeps): AsyncGenerator<AdviseEvent> {
   const session = createSession(req.deck, req.xpAvailable, deps.source, req.candidates)
   const maxCalls = deps.maxCalls ?? 3
+  const system = systemPrompt(req.lang)
+  // The stable part ends in a cache breakpoint (Anthropic); other providers ignore it and cache a repeated prefix themselves.
+  const messages: ModelMessage[] = [{
+    role: 'user',
+    content: [
+      { type: 'text', text: stablePrompt(req, session, deps.cards), providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } },
+      { type: 'text', text: requestPrompt(req, session) },
+    ],
+  }]
   const accepted: AdvisedSwap[] = []
+  const usage: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
   let rejected: Dropped[] = []
   let calls = 0
-  const messages: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: firstPrompt(req, session, deps) }]
 
   while (calls < maxCalls) {
     calls += 1
-    let answer: z.infer<typeof answerSchema>
+    deps.dump?.({ system, messages })
+    const answered: AdvisedSwap[] = []
+    const fresh: Dropped[] = []
+    let failure: unknown
+    const result = streamText({ model: deps.model, system, messages, output: Output.array({ element: swapSchema }), onError: ({ error }) => { failure = error } })
     try {
-      const result = await generateText({ model: deps.model, system: systemPrompt(req.lang), messages, output: Output.object({ schema: answerSchema }) })
-      answer = result.output
+      for await (const s of result.elementStream) {
+        answered.push(s)
+        const why = rejectReason(session, accepted, s)
+        if (why) {
+          fresh.push({ in: s.in, out: s.out, why })
+          continue
+        }
+        const alternatives = s.alternatives.filter((a) => a.out !== s.out && !rejectReason(session, [...accepted, s], { in: s.in, out: a.out }))
+        const swap = { ...s, alternatives }
+        accepted.push(swap)
+        yield { type: 'swap', swap }
+      }
+      const u = await result.usage
+      usage.input += u.inputTokens ?? 0
+      usage.output += u.outputTokens ?? 0
+      usage.cacheRead += u.inputTokenDetails?.cacheReadTokens ?? 0
+      usage.cacheWrite += u.inputTokenDetails?.cacheWriteTokens ?? 0
     } catch (e) {
-      // A malformed answer costs one call; the next call repeats the same ask.
-      if (calls >= maxCalls) throw e
+      failure ??= e
+    }
+    if (failure && answered.length === 0) {
+      // A broken answer costs one call; the next call repeats the same ask.
+      if (calls >= maxCalls) throw failure
       continue
     }
-    messages.push({ role: 'assistant', content: JSON.stringify(answer) })
-
-    rejected = []
-    for (const s of answer.swaps) {
-      const why = rejectReason(session, accepted, s)
-      if (why) {
-        rejected.push({ in: s.in, out: s.out, why })
-        continue
-      }
-      const alternatives = s.alternatives.filter((a) => a.out !== s.out && !rejectReason(session, [...accepted, s], { in: s.in, out: a.out }))
-      accepted.push({ ...s, alternatives })
-    }
-    if (rejected.length === 0) break
+    rejected = fresh
+    if (rejected.length === 0 || calls >= maxCalls) break
+    messages.push({ role: 'assistant', content: JSON.stringify({ elements: answered }) })
     messages.push({ role: 'user', content: retryPrompt(rejected, accepted) })
+    yield { type: 'retry', n: calls }
   }
 
-  return { swaps: accepted, model: deps.modelName, calls, dropped: rejected }
+  for (const d of rejected) yield { type: 'dropped', ...d }
+  yield { type: 'done', model: deps.modelName, calls, usage }
 }
