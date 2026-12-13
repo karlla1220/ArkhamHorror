@@ -46,6 +46,7 @@ Each step passes the e2e scenarios on both devices (`node harness/e2e/run.mjs <s
 | + | 15/15 | 15/15 on `f0590c575f` (HUD tiles open the card view): `run.mjs all --device both`, 30/30 | `f0590c575f` |
 | merge | 15/15 | 15/15 after merging `frontend-ux-redesign` (`788cff1b4d`, the soundtrack player as a map cell), music on. The map player is left out on a compact layout (`useCompactLayout`, in place of the removed `isMobile`) | merge |
 | mockup | 15/15 | 15/15: the phone's foot and top follow the mockup's board (investigator row with portrait sheet, resource/draw piles, seat portraits, threat strip of log chips; one-row game bar with no site bar, slim agenda/act strip) | `478e327984` + top |
+| fold | 15/15 desktop, 14/15 phone and fold | after merging `frontend-ux-redesign` `449fc6ea28`: map-follows-playback step 1 (the map does not pan to Roland) fails on every device, upstream too (same failure on the main checkout at that commit). e2e now has a fold device (700px) and `--jobs n`: `--device all --jobs 4` runs the 45 in ~7 min (`--jobs 6` let reveal-before-question read card names before the localized ones loaded) | merge + harness |
 
 Steps 1–4 were committed with phone scenarios still failing; each failure is listed below with the step that owned it, and every one passes from step 5 on.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs scenarios against a running frontend, one after another:
-//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|fold|both|all, or a comma list] [--headed] [--until <n>]
+//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|fold|both|all, or a comma list] [--jobs <n>] [--headed] [--until <n>]
 //   node harness/e2e/run.mjs all --base …            (every file in scenarios/)
 // Exit 0 when every step of every scenario passed. Each scenario writes its
 // report and screenshots to harness/e2e/out/<scenario>-<time>/; a run of more
@@ -316,16 +316,25 @@ async function runScenario(name, device) {
   }
 }
 
+// --jobs n: run n scenario × device pairs at once. Each has its own game and browser, so they
+// share nothing but the engine; the log lines of runs at once interleave, the summary does not.
+const jobs = Math.max(1, Number(opt('jobs', 1)) || 1)
+const queue = devices.flatMap((device) => scenarioNames.map((name) => ({ name, device })))
 const runs = []
-for (const device of devices) for (const name of scenarioNames) {
-  try {
-    runs.push(await runScenario(name, device))
-  } catch (e) {
-    // Setup or opening the windows failed: no step ran.
-    console.log(`\n${name} [${device}]: FAIL before the first step — ${e.message.split('\n')[0]}`)
-    runs.push({ name, device, failed: true, total: '-', report: '', steps: '0', failedStep: `setup: ${e.message.split('\n')[0]}`, reloads: '-' })
+async function worker() {
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const { name, device } = next
+    try {
+      runs.push(await runScenario(name, device))
+    } catch (e) {
+      // Setup or opening the windows failed: no step ran.
+      console.log(`\n${name} [${device}]: FAIL before the first step — ${e.message.split('\n')[0]}`)
+      runs.push({ name, device, failed: true, total: '-', report: '', steps: '0', failedStep: `setup: ${e.message.split('\n')[0]}`, reloads: '-' })
+    }
   }
 }
+await Promise.all(Array.from({ length: jobs }, worker))
+runs.sort((a, b) => devices.indexOf(a.device) - devices.indexOf(b.device) || a.name.localeCompare(b.name))
 if (runs.length > 1) {
   const file = resolve(here, 'out', `run-${stamp()}.md`)
   writeFileSync(file, [
