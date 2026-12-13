@@ -70,8 +70,11 @@ arkham.build의 카드 필터와 덱 규칙 검사를 buildql만 빼고 옮겼�
   - advisor가 없거나 502/503/404면 화면은 AI 부분만 숨긴다.
   - 언어: 모델에게는 영어로만 묻고(표도 영어 이름·영어 텍스트), 모델은 영어로 답하며 카드를 이름이 아니라 `[[code]]`로만 부른다
     (표에 없는 코드를 쓰면 그 교체안은 규칙 실패로 다시 묻는다). 영어가 아니면 교체안마다 따로 번역 호출을 한다
-    (`advisor/prompts/translate.{system,user}.md` + `glossary.<lang>.json`, BGTrans 프롬프트가 오면 이 파일들을 바꾼다;
-    `ADVISOR_TRANSLATE_MODEL`, 기본은 `ADVISOR_MODEL`). 번역문의 `[[code]]` 묶음이 원문과 다르면 한 번 더 번역하고, 그래도 다르면 영어를 쓴다.
+    (BGTrans의 `deck_advice` 프롬프트·용어집을 그대로 복사한 `advisor/prompts/deck_advice/`, 사고 수준 low;
+    `ADVISOR_TRANSLATE_MODEL`, 기본은 `ADVISOR_MODEL`. 권장: `openrouter:google/gemma-4-31b-it` + `OPENROUTER_API_KEY` —
+    2026-12-13 `advisor/scripts/eval-translate.ts`로 Gemini 4 Hydrogen과 품질이 같고 약 2배 빠르고 약 20배 쌌다).
+    번역문에 원문에 없던 카드가 생기거나 원문의 카드·숫자가 빠지면 한 번 더 번역하고, 그래도 그러면 영어를 쓴다
+    (같은 카드를 한 번 더 부르는 것은 허용).
     마지막으로 `names.ts`가 `[[code]]`를 `cards_<lang>.json`의 카드 이름으로 바꾸고 바로 뒤 한국어 조사(은/는, 이/가, 을/를, 과/와, 으로/로 …)를
     이름의 받침에 맞춘다. 브라우저는 최종 문장을 받고, 모델의 영어 원문은 `swap.raw`에 함께 온다.
   - 프롬프트(`advisor/src/prompt.ts`): 덱·후보 카드를 머리글 있는 마크다운 표로 준다 (이름·레벨·

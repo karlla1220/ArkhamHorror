@@ -226,6 +226,12 @@ test('translation keeps the placeholders, or retries once and falls back to Engl
   assert.equal(flaky.calls(), 2)
   assert.deepEqual(t.usage, { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 })
 
+  // A card named again (for "it") is kept; a card that was not in the original is not.
+  const again = translateModel((xs) => xs.map((x) => ({ id: x.id, text: x.id === 'a' ? '[[01029]]는 세요. [[01029]]를 쓰세요.' : `번역 ${x.text}` })))
+  assert.equal((await createTranslator(again.model, prompts).translate(items))[0].text, '[[01029]]는 세요. [[01029]]를 쓰세요.')
+  const extra = translateModel((xs) => xs.map((x) => ({ id: x.id, text: x.id === 'a' ? '[[01029]]와 [[01016]]' : `번역 ${x.text}` })))
+  assert.equal((await createTranslator(extra.model, prompts).translate(items))[0].text, items[0].text)
+
   // A number written as a word may come back as a digit; a number of the original may not go missing.
   const numbers = [{ id: 'n', text: 'Gain three resources, then 2 more.' }]
   const digitAdded = translateModel((xs) => xs.map((x) => ({ id: x.id, text: '자원 3개를 얻고, 2개를 더 얻어요.' })))
@@ -309,6 +315,10 @@ test('ADVISOR_MODEL picks the provider and model', () => {
   const gemini = resolveModel('google:gemini-4-hydrogen', {}) as { provider: string; modelId: string }
   assert.equal(gemini.modelId, 'gemini-4-hydrogen')
   assert.match(gemini.provider, /google/)
+  // The model id after the first colon keeps its own slashes and colons (OpenRouter's :free, :tee).
+  const gemma = resolveModel('openrouter:google/gemma-4-26b-a4b-it', {}) as { provider: string; modelId: string }
+  assert.equal(gemma.modelId, 'google/gemma-4-26b-a4b-it')
+  assert.match(gemma.provider, /openrouter/)
   assert.throws(() => resolveModel('claude-haiku-5-5', {}), /provider:model/)
   assert.throws(() => resolveModel('compatible:x', {}), /ADVISOR_BASE_URL/)
   assert.throws(() => resolveModel('nope:x', {}), /Unknown provider/)
