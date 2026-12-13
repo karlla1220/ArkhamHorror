@@ -16,8 +16,8 @@ import { getToken } from '@/authToken'
 export const NARRATION_KEY = 'arkhamNarrationEnabled'
 
 // What every seat sends for the same phrase must be byte-identical: it is the cache key.
-// The style is in English (the model follows it better than Korean); no "trembling", which drifted bright.
-const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: 'Read quietly in a calm, low voice, like reading a horror novel aloud, with fear held back beneath the surface. Keep the tone dark and steady from start to finish; never bright or cheerful.', response_format: 'pcm', stream_format: 'audio' }
+// The style is one short English line, as the model card writes them ("Very happy."); no "trembling", which drifted bright.
+const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: 'Speak in a calm, low, quiet tone, with a hint of fear.', response_format: 'pcm', stream_format: 'audio' }
 const SAMPLE_RATE = 24000 // 16-bit signed LE mono PCM
 const MAX_CHARS = 150
 
