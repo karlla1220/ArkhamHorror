@@ -35,7 +35,7 @@ export type RawCard = {
 export type PromptCards = {
   /** English card data. */
   card: (code: string) => RawCard | undefined
-  /** The name in the player's language. */
+  /** The name in the player's language: only for putting names into the answer (names.ts). */
   name: (code: string) => string | undefined
 }
 
@@ -49,8 +49,6 @@ export type PromptContext = {
   preset: string
   note?: string
 }
-
-const LANGUAGE: Record<string, string> = { ko: 'Korean', en: 'English', fr: 'French', es: 'Spanish', de: 'German', it: 'Italian', zh: 'Chinese', 'zh-cn': 'Simplified Chinese', ja: 'Japanese', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', vi: 'Vietnamese' }
 
 export const PRESET_TEXT: Record<string, string> = {
   balanced: 'shore up whatever the deck is weakest at',
@@ -137,8 +135,10 @@ export function swapInXp(session: Session, codes: string[]): Map<string, number>
   return out
 }
 
-export function systemPrompt(lang: string): string {
-  const language = LANGUAGE[lang] ?? lang
+/* The model is asked in English and answers in English with cards as [[code]]:
+ * a separate translate step and names.ts put the player's language and the real
+ * card names in, so the model never translates game terms or card names itself. */
+export function systemPrompt(): string {
   return [
     'You recommend deck upgrades in Arkham Horror: The Card Game for players new to the game, after a scenario.',
     'An upgrade is a list of one-for-one swaps: remove one card from the deck ("out") and add one card ("in").',
@@ -152,7 +152,8 @@ export function systemPrompt(lang: string): string {
     '- "Resource cost" is what a card costs to play during a scenario. It has nothing to do with XP.',
     '',
     'Writing:',
-    `- Write "reason", "how" and alternative notes in ${language}, plainly, for someone new to the game. Call cards by their name in ${language}.`,
+    '- Write "reason", "how" and alternative notes in plain English for someone new to the game.',
+    '- Refer to every card ONLY as a placeholder with its code in double brackets, e.g. "[[01029]] hits hard", never by its name. Use only codes from the DECK and CANDIDATES tables (and the investigators named above).',
     '- Do NOT write XP amounts or resource numbers in reason, how or notes: the app shows its own numbers next to your text.',
     '- Do not invent card stats or effects: use only what the tables say.',
     '- "reason" is ONE paragraph that says both why the removed card is the one to give up and why the added card does better in that spot, for this investigator and team.',
@@ -164,7 +165,7 @@ export function systemPrompt(lang: string): string {
 
 function investigatorBlock(ctx: PromptContext, cards: PromptCards): string {
   const c = cards.card(ctx.investigator.code)
-  const lines = [`## Investigator: ${cards.name(ctx.investigator.code) ?? ctx.investigator.name} (${c?.real_name ?? ctx.investigator.name}, ${ctx.investigator.code})`]
+  const lines = [`## Investigator: ${c?.real_name ?? ctx.investigator.name} (${ctx.investigator.code})`]
   if (c) {
     lines.push(`Class: ${classOf(c)}`, `Stats: ${stats(c)}`, `Ability and Elder Sign: ${plainText(c.real_text).replace(/\n/g, ' / ')}`)
     lines.push('Deckbuilding:', ...(c.deck_options ?? []).map((o) => `- ${optionText(o)}`))
@@ -178,9 +179,9 @@ function teamBlock(ctx: PromptContext, cards: PromptCards): string {
   if (!ctx.team?.length) return '## Team\nPlaying alone.'
   const rows = ctx.team.map((m) => {
     const c = cards.card(m.code)
-    return [m.code, cards.name(m.code) ?? m.name ?? m.code, c?.real_name, c && classOf(c), c ? `W${c.skill_willpower} I${c.skill_intellect} C${c.skill_combat} A${c.skill_agility}` : '', c ? `${c.health}/${c.sanity}` : '']
+    return [m.code, c?.real_name ?? m.name ?? m.code, c && classOf(c), c ? `W${c.skill_willpower} I${c.skill_intellect} C${c.skill_combat} A${c.skill_agility}` : '', c ? `${c.health}/${c.sanity}` : '']
   })
-  return `## Team (other investigators)\n${table(['code', 'name', 'English name', 'class', 'skills', 'health/sanity'], rows)}`
+  return `## Team (other investigators)\n${table(['code', 'name', 'class', 'skills', 'health/sanity'], rows)}`
 }
 
 function campaignBlock(ctx: PromptContext): string {
@@ -206,7 +207,7 @@ function deckSummary(session: Session, cards: PromptCards): string {
     `By slot (assets): ${count((c) => (c.type_code === 'asset' ? c.real_slot ?? 'no slot' : null))}`,
     `By class: ${count((c) => (c.xp == null ? null : classOf(c)))}`,
     `By level: ${count((c) => (c.xp == null ? null : c.xp === 0 ? 'level 0' : 'level 1+'))}`,
-    `Signatures and weaknesses (fixed): ${fixed.map((code) => cards.name(code) ?? cards.card(code)?.real_name ?? code).join(', ') || 'none'}`,
+    `Signatures and weaknesses (fixed): ${fixed.map((code) => `${cards.card(code)?.real_name ?? code} (${code})`).join(', ') || 'none'}`,
   ].join('\n')
 }
 
@@ -216,17 +217,17 @@ const cardColumns = (c: RawCard) => [c.cost ?? '-', classOf(c), c.type_code, c.r
 export function deckTable(session: Session, cards: PromptCards): string {
   const rows = Object.entries(session.prev.slots).map(([code, n]) => {
     const c = cards.card(code)
-    return c ? [code, cards.name(code) ?? c.name, c.real_name, c.xp ?? 'fixed', n, ...cardColumns(c)] : [code, code, code, '-', n]
+    return c ? [code, c.real_name, c.xp ?? 'fixed', n, ...cardColumns(c)] : [code, code, '-', n]
   })
-  return `## DECK\n${table(['code', 'name', 'English name', 'level', 'copies', ...CARD_COLUMNS], rows)}`
+  return `## DECK\n${table(['code', 'name', 'level', 'copies', ...CARD_COLUMNS], rows)}`
 }
 
 export function candidateTable(codes: string[], xp: Map<string, number>, cards: PromptCards): string {
   const rows = codes.flatMap((code) => {
     const c = cards.card(code)
-    return c ? [[code, cards.name(code) ?? c.name, c.real_name, c.xp, xp.get(code) ?? '-', ...cardColumns(c)]] : []
+    return c ? [[code, c.real_name, c.xp, xp.get(code) ?? '-', ...cardColumns(c)]] : []
   })
-  return `## CANDIDATES (higher levels of cards already in the deck are left out: the app lists those itself)\n${table(['code', 'name', 'English name', 'level', 'XP to swap in', ...CARD_COLUMNS], rows)}`
+  return `## CANDIDATES (higher levels of cards already in the deck are left out: the app lists those itself)\n${table(['code', 'name', 'level', 'XP to swap in', ...CARD_COLUMNS], rows)}`
 }
 
 /* Candidates worth showing: not a higher level of a deck card, affordable. */
@@ -238,8 +239,13 @@ export function promptCandidates(session: Session, xp: Map<string, number>): str
   })
 }
 
-export function stablePrompt(ctx: PromptContext, session: Session, cards: PromptCards): string {
+/* The candidates the prompt shows, with their XP: also what an answer may name. */
+export function shownCandidates(session: Session): { codes: string[]; xp: Map<string, number> } {
   const xp = swapInXp(session, session.pool)
+  return { codes: promptCandidates(session, xp), xp }
+}
+
+export function stablePrompt(ctx: PromptContext, session: Session, cards: PromptCards, shown = shownCandidates(session)): string {
   return [
     investigatorBlock(ctx, cards),
     teamBlock(ctx, cards),
@@ -247,7 +253,7 @@ export function stablePrompt(ctx: PromptContext, session: Session, cards: Prompt
     ctx.guide ? `## Deck guide (from the deck's author)\n${ctx.guide.slice(0, 6000)}` : '',
     deckSummary(session, cards),
     deckTable(session, cards),
-    candidateTable(promptCandidates(session, xp), xp, cards),
+    candidateTable(shown.codes, shown.xp, cards),
   ].filter(Boolean).join('\n\n')
 }
 

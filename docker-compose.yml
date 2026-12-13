@@ -102,6 +102,7 @@ services:
       - ADVISOR_BASE_URL=${ADVISOR_BASE_URL:-}
       - ADVISOR_API_KEY=${ADVISOR_API_KEY:-}
       - ADVISOR_DUMP_PROMPT=${ADVISOR_DUMP_PROMPT:-}
+      - ADVISOR_TRANSLATE_MODEL=${ADVISOR_TRANSLATE_MODEL:-}
   fetch-images:
     profiles: ["fetch-images"]
     image: amazon/aws-cli

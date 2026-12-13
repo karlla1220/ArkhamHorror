@@ -12,14 +12,18 @@ import { adviseStream, type AdviseDeps, type AdviseEvent, type AdviseRequest } f
 import { createHandler } from '../src/app'
 import { userFromAuthorization } from '../src/auth'
 import { resolveModel } from '../src/models'
+import { nameEnding, placeholderBag, substituteNames } from '../src/names'
 import { candidateTable, cell, plainText, swapInXp, table, type RawCard } from '../src/prompt'
+import { createTranslator, loadTranslatePrompts } from '../src/translate'
 
 // Run from advisor/ (npm test); the bundle lives in dist/, so resolve from the working directory.
 const publicFile = (name: string) => JSON.parse(readFileSync(join(process.cwd(), '..', 'frontend', 'public', name), 'utf8'))
 const english: RawCard[] = publicFile('cards_en.json')
 const byCode = new Map(english.map((c) => [c.code, c]))
 const source = arkhamDbCardSource(english as never, publicFile('taboos.json'))
-const cards = { card: (code: string) => byCode.get(code), name: () => undefined }
+const korean = new Map<string, string>(publicFile('cards_ko.json').map((c: { code: string; name: string }) => [c.code, c.name]))
+const cards = { card: (code: string) => byCode.get(code), name: (code: string) => byCode.get(code)?.name }
+const koCards = { card: (code: string) => byCode.get(code), name: (code: string) => korean.get(code) }
 
 // Roland Banks' core-set deck, as in frontend/tests/deckUpgradeSwaps.test.mjs.
 const ROLAND = {
@@ -89,8 +93,8 @@ test('the candidate table charges what our calculator charges', () => {
   assert.deepEqual(Object.fromEntries(xp), { '01026': 1, '01029': 4, '01086': 1, '01094': 3 })
   for (const [code, n] of xp) assert.equal(n, xpSpent(session, [{ out: '01088', in: code }]))
   const lines = candidateTable(['01029'], xp, cards).split('\n')
-  assert.match(lines[1], /^\| code \| name \| English name \| level \| XP to swap in \| resource cost \|/)
-  assert.match(lines[3], /^\| 01029 \| Shotgun \| Shotgun \| 4 \| 4 \| 5 \| guardian \| asset \| Hand x2 \|/)
+  assert.match(lines[1], /^\| code \| name \| level \| XP to swap in \| resource cost \|/)
+  assert.match(lines[3], /^\| 01029 \| Shotgun \| 4 \| 4 \| 5 \| guardian \| asset \| Hand x2 \|/)
 })
 
 test('a rejected swap is asked again; events arrive in order', async () => {
@@ -102,7 +106,10 @@ test('a rejected swap is asked again; events arrive in order', async () => {
   assert.deepEqual(events.map((e) => e.type), ['swap', 'retry', 'swap', 'done'])
   assert.deepEqual(pairs(events), ['01088>01026', '01023>01027'])
   assert.equal(calls(), 2)
-  assert.deepEqual(events.at(-1), { type: 'done', model: 'mock', calls: 2, usage: { input: 200, output: 20, cacheRead: 160, cacheWrite: 0 } })
+  assert.deepEqual(events.at(-1), {
+    type: 'done', model: 'mock', calls: 2,
+    usage: { advise: { input: 200, output: 20, cacheRead: 160, cacheWrite: 0 }, translate: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+  })
 })
 
 test('a swap still wrong after two retries is dropped', async () => {
@@ -137,10 +144,97 @@ test('the prompt puts the stable part first, behind a cache breakpoint', async (
   await collect(adviseStream(request, deps(model, { dump: (p) => prompts.push(structuredClone(p)) })))
   const [first] = prompts[0].messages as { content: { text: string; providerOptions?: unknown }[] }[]
   assert.deepEqual(first.content[0].providerOptions, { anthropic: { cacheControl: { type: 'ephemeral' } } })
-  assert.match(first.content[0].text, /^## Investigator: .*Roland Banks/)
+  assert.match(first.content[0].text, /^## Investigator: Roland Banks \(01001\)/)
+  assert.doesNotMatch(first.content[0].text, /[가-힣]/)
   assert.match(first.content[0].text, /## Team \(other investigators\)[\s\S]*Daisy Walker[\s\S]*## Campaign[\s\S]*Next scenario: The Midnight Masks[\s\S]*## DECK[\s\S]*## CANDIDATES/)
   assert.match(first.content[1].text, /^XP AVAILABLE: 4\nDIRECTION: defeat enemies faster/)
   assert.match(prompts[0].system, /Do NOT write XP amounts or resource numbers/)
+  assert.match(prompts[0].system, /Refer to every card ONLY as a placeholder/)
+})
+
+test('a swap naming a card outside the tables is asked again', async () => {
+  const bad = { ...swap('01088', '01026'), reason: '[[01088]] is weak; [[99999]] says so.' }
+  const { model } = scripted([[bad], [{ ...swap('01088', '01026'), reason: '[[01088]] runs dry; [[01026]] refills [[01016]].' }]])
+  const events = await collect(adviseStream(request, deps(model)))
+  assert.deepEqual(events.map((e) => e.type), ['retry', 'swap', 'done'])
+})
+
+test('names replace placeholders; the Korean particle after a name fits its ending', () => {
+  const ko = (code: string) => korean.get(code)
+  // 산탄총 ends in a final consonant, 경찰 배지 in none, 순찰 경찰 in ㄹ.
+  assert.equal(substituteNames('[[01029]]를 쓰고 [[01027]]은 버려요. [[01018]]으로 막고 [[01029]]와 함께.', ko, 'ko'),
+    '산탄총을 쓰고 경찰 배지는 버려요. 순찰 경찰로 막고 산탄총과 함께.')
+  assert.equal(substituteNames('[[01027]]이에요. [[01029]]예요. [[01027]]이 좋아요. [[01027]]이라서', ko, 'ko'),
+    '경찰 배지예요. 산탄총이에요. 경찰 배지가 좋아요. 경찰 배지이라서')
+  assert.equal(substituteNames('[[99999]]를 빼요', ko, 'ko'), '[[99999]]를 빼요')
+  assert.equal(substituteNames('Play [[01029]] early.', (c) => byCode.get(c)?.name, 'en'), 'Play Shotgun early.')
+  assert.equal(nameEnding('증거!'), 'none')
+  assert.equal(nameEnding('“기막힌 아이디어가 있어!”'), 'none')
+  assert.equal(nameEnding('순찰 경찰'), 'rieul')
+  assert.equal(nameEnding('Mk 3'), 'other') // 삼
+  assert.equal(nameEnding('Lightning Gun'), 'unknown')
+  assert.equal(substituteNames('[[x]]을 써요', () => 'Lightning Gun', 'ko'), 'Lightning Gun을 써요')
+  assert.equal(placeholderBag('[[2]] [[1]] [[2]]'), '1,2,2')
+})
+
+/* A translate model answering each call with `answer(items)`. */
+function translateModel(answer: (items: { id: string; text: string }[]) => { id: string; text: string }[]) {
+  let call = 0
+  const model = new MockLanguageModelV4({
+    doGenerate: async (options) => {
+      call += 1
+      const prompt = JSON.stringify(options.prompt)
+      const items = JSON.parse(JSON.parse(`"${/(\[\\n[\s\S]*?\\n\])/.exec(prompt)?.[1] ?? '[]'}"`))
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ items: answer(items) }) }],
+        finishReason: { unified: 'stop', raw: undefined },
+        usage: { inputTokens: { total: 50, noCache: 50, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } },
+        warnings: [],
+      }
+    },
+  })
+  return { model, calls: () => call }
+}
+
+const prompts = loadTranslatePrompts(join(process.cwd(), 'prompts'), 'ko')
+
+test('translation keeps the placeholders, or retries once and falls back to English', async () => {
+  assert.match(prompts.system, /조사자/)
+  assert.doesNotMatch(prompts.system, /<!--/)
+  const items = [{ id: 'a', text: '[[01029]] hits hard.' }, { id: 'b', text: 'Keep [[01018]] and [[01018]].' }]
+
+  const good = translateModel((xs) => xs.map((x) => ({ id: x.id, text: `번역 ${x.text}` })))
+  assert.deepEqual(await createTranslator(good.model, prompts).translate(items), items.map((x) => ({ id: x.id, text: `번역 ${x.text}` })))
+  assert.equal(good.calls(), 1)
+
+  // "b" loses a placeholder on the first try only: retried alone and kept.
+  let first = true
+  const flaky = translateModel((xs) => {
+    const out = xs.map((x) => ({ id: x.id, text: x.id === 'b' && first ? '하나만 [[01018]]' : `번역 ${x.text}` }))
+    first = false
+    return out
+  })
+  const t = createTranslator(flaky.model, prompts)
+  assert.deepEqual((await t.translate(items)).map((x) => x.text), ['번역 [[01029]] hits hard.', '번역 Keep [[01018]] and [[01018]].'])
+  assert.equal(flaky.calls(), 2)
+  assert.deepEqual(t.usage, { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 })
+
+  // Always dropping placeholders: English after one retry.
+  const broken = translateModel((xs) => xs.map((x) => ({ id: x.id, text: '카드 이름 없음' })))
+  assert.deepEqual(await createTranslator(broken.model, prompts).translate(items), items)
+  assert.equal(broken.calls(), 2)
+})
+
+test('in Korean each swap arrives translated and named; usage counts both steps', async () => {
+  const { model } = scripted([[{ ...swap('01088', '01026'), reason: '[[01088]] runs dry; [[01026]] refills [[01016]].', how: 'Play [[01026]] late.' }]])
+  const tr = translateModel((xs) => xs.map((x) => ({ id: x.id, text: x.id === 'reason' ? '[[01088]]는 금방 떨어지고 [[01026]]를 쓰면 [[01016]]이 다시 차요.' : `${x.text}` })))
+  const events = await collect(adviseStream({ ...request, lang: 'ko' }, { ...deps(model), cards: koCards, translator: createTranslator(tr.model, prompts) }))
+  assert.deepEqual(events.map((e) => e.type), ['swap', 'done'])
+  const s = (events[0] as { swap: { reason: string; how: string; raw: { reason: string } } }).swap
+  assert.equal(s.reason, '비상 물자는 금방 떨어지고 추가 장전을 쓰면 45구경 자동 권총이 다시 차요.')
+  assert.equal(s.how, 'Play 추가 장전 late.')
+  assert.equal(s.raw.reason, '[[01088]] runs dry; [[01026]] refills [[01016]].')
+  assert.deepEqual((events[1] as { usage: { translate: unknown } }).usage.translate, { input: 50, output: 5, cacheRead: 0, cacheWrite: 0 })
 })
 
 const sign = (claims: unknown, secret = 's3cret', header: unknown = { alg: 'HS256' }) => {

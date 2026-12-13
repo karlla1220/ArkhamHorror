@@ -73,7 +73,26 @@ for await (const chunk of res.body) {
     if (!line.trim()) continue
     const event = JSON.parse(line)
     if (event.type === 'done') usage = event
-    console.log(`${ms()} ${JSON.stringify(event)}`)
+    if (event.type !== 'swap') {
+      console.log(`${ms()} ${JSON.stringify(event)}`)
+      continue
+    }
+    // The model's English with [[code]] placeholders, then what the player reads.
+    const { raw, ...swap } = event.swap
+    console.log(`${ms()} swap ${swap.out} -> ${swap.in} (${swap.group})`)
+    console.log(`         reason (raw):   ${raw.reason}`)
+    console.log(`         reason (final): ${swap.reason}`)
+    console.log(`         how (raw):      ${raw.how}`)
+    console.log(`         how (final):    ${swap.how}`)
+    swap.alternatives.forEach((a, i) => {
+      console.log(`         alt ${a.out} (raw):   ${raw.alternatives[i]?.note} | ${raw.alternatives[i]?.reason}`)
+      console.log(`         alt ${a.out} (final): ${a.note} | ${a.reason}`)
+    })
   }
 }
-if (usage) console.log(`${ms()} model ${usage.model}, ${usage.calls} call(s)${usage.cached ? ' (cached)' : ''}, tokens in ${usage.usage.input} (cache read ${usage.usage.cacheRead}, write ${usage.usage.cacheWrite}), out ${usage.usage.output}`)
+const tokens = (u) => `in ${u.input} (cache read ${u.cacheRead}, write ${u.cacheWrite}), out ${u.output}`
+if (usage) {
+  console.log(`${ms()} model ${usage.model}, ${usage.calls} call(s)${usage.cached ? ' (cached)' : ''}`)
+  console.log(`         advise tokens:    ${tokens(usage.usage.advise)}`)
+  console.log(`         translate tokens: ${tokens(usage.usage.translate)}`)
+}

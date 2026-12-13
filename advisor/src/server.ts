@@ -10,10 +10,16 @@ import type { AdviseDeps } from './advise'
 import { createHandler } from './app'
 import { resolveModel } from './models'
 import type { RawCard } from './prompt'
+import { createTranslator, loadTranslatePrompts, type TranslatePrompts } from './translate'
 
 const env = process.env
 const modelName = env.ADVISOR_MODEL ?? ''
 const model = resolveModel(modelName)
+const translateModel = env.ADVISOR_TRANSLATE_MODEL ? resolveModel(env.ADVISOR_TRANSLATE_MODEL) : model
+// prompts/ sits beside the bundle in the image (/app/prompts) and one level up in a checkout (advisor/dist -> advisor/prompts).
+const promptDir = env.ADVISOR_TRANSLATE_PROMPT_DIR
+  ?? [join(import.meta.dirname, 'prompts'), join(import.meta.dirname, '..', 'prompts')].find((d) => existsSync(d))
+  ?? join(import.meta.dirname, 'prompts')
 const cardDir = env.ADVISOR_CARD_DIR ?? join(import.meta.dirname, '..', '..', 'frontend', 'public')
 // The backend's settings.yml falls back to this same constant when JWT_SECRET is unset; match it.
 const jwtSecret = env.JWT_SECRET || 'arkhamhorrorlcgarkhamhorrorlcgarkhamhorrorlcg'
@@ -45,13 +51,33 @@ const dump: AdviseDeps['dump'] = dumpTo
     }
   : undefined
 
+const translatePrompts = new Map<string, TranslatePrompts | null>()
+function promptsFor(lang: string): TranslatePrompts | null {
+  if (!translatePrompts.has(lang)) {
+    try {
+      translatePrompts.set(lang, loadTranslatePrompts(promptDir, lang))
+    } catch (e) {
+      // No prompt files: the advice stays in English (with the real card names).
+      console.error(`no translate prompt in ${promptDir}`, e)
+      translatePrompts.set(lang, null)
+    }
+  }
+  return translatePrompts.get(lang) ?? null
+}
+
 const handler = createHandler({
   modelName,
   jwtSecret,
   maxRequests: Number(env.ADVISOR_MAX_CALLS ?? 5),
   deps: (lang) => {
     const localized = names(lang)
-    return { model, modelName, source, cards: { card: (code) => byCode.get(code), name: (code) => localized.get(code) }, dump }
+    const prompts = lang === 'en' ? null : promptsFor(lang)
+    return {
+      model, modelName, source, dump,
+      cards: { card: (code) => byCode.get(code), name: (code) => localized.get(code) },
+      // One per request: its usage is this request's.
+      translator: prompts ? createTranslator(translateModel, prompts, dump) : undefined,
+    }
   },
 })
 
