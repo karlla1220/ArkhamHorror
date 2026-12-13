@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -10,6 +11,7 @@ import { arkhamDbCardSource } from '../../frontend/src/arkham/deckUpgrade/arkham
 import { createSession, xpSpent } from '../../frontend/src/arkham/deckUpgrade/swapSession'
 import { adviseStream, answerSchema, thinkingOptions, type AdviseDeps, type AdviseEvent, type AdviseRequest } from '../src/advise'
 import { createHandler } from '../src/app'
+import { openAnswerCache } from '../src/cache'
 import { userFromAuthorization } from '../src/auth'
 import { resolveModel } from '../src/models'
 import { nameEnding, placeholderBag, substituteNames } from '../src/names'
@@ -362,4 +364,49 @@ test('ADVISOR_MODEL picks the provider and model', () => {
   assert.throws(() => resolveModel('claude-haiku-5-5', {}), /provider:model/)
   assert.throws(() => resolveModel('compatible:x', {}), /ADVISOR_BASE_URL/)
   assert.throws(() => resolveModel('nope:x', {}), /Unknown provider/)
+})
+
+test('answers are kept in SQLite: across reopening, trimmed to the newest, expired after 30 days', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'advisor-cache-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const path = join(dir, 'cache.sqlite')
+  let clock = 1_000_000
+  const now = () => clock
+  const done = (n: number) => [{ type: 'pick', id: n, out: '01088', in: '01026' }, { type: 'done', model: 'm', calls: n, usage: { advise: {}, translate: {} } }] as never
+
+  const first = openAnswerCache(path, { maxRows: 2, now })
+  first.set('a', done(1))
+  first.close()
+  const again = openAnswerCache(path, { maxRows: 2, now })
+  assert.deepEqual(again.get('a'), done(1))
+  assert.equal(again.get('missing'), undefined)
+
+  // Three rows with room for two: the oldest goes.
+  clock += 1
+  again.set('b', done(2))
+  clock += 1
+  again.set('c', done(3))
+  assert.equal(again.get('a'), undefined)
+  assert.deepEqual(again.get('c'), done(3))
+
+  // Thirty days on, nothing is served.
+  clock += 31 * 24 * 60 * 60 * 1000
+  assert.equal(again.get('b'), undefined)
+  again.close()
+})
+
+test('an answer that ended in an error is not stored', async (t) => {
+  let calls = 0
+  const failing = new MockLanguageModelV4({ doStream: async () => { calls += 1; throw new Error('provider down') } })
+  const handler = createHandler({ modelName: 'mock', jwtSecret: 's3cret', maxRequests: 10, deps: () => deps(failing as never) })
+  const server = createServer((req, res) => void handler(req, res)).listen(0)
+  t.after(() => server.close())
+  await new Promise((r) => server.once('listening', r))
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/advise`
+  const ask = async () => (await (await fetch(url, { method: 'POST', headers: { Authorization: `Token ${sign({ jwt: 7 })}` }, body: JSON.stringify(request) })).text()).trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual((await ask()).map((e) => e.type), ['error'])
+  const before = calls
+  assert.deepEqual((await ask()).map((e) => e.type), ['error'])
+  // Asked the model again instead of replaying the failure.
+  assert.ok(calls > before)
 })

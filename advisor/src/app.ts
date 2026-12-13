@@ -5,13 +5,15 @@ import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { adviseStream, type AdviseDeps, type AdviseEvent, type AdviseRequest } from './advise'
 import { userFromAuthorization } from './auth'
+import { openAnswerCache, type AnswerCache } from './cache'
 
 export type AppOptions = {
   deps: (lang: string) => AdviseDeps
   modelName: string
   jwtSecret: string
   maxRequests: number
-  cacheSize?: number
+  /** Finished answers (cache.ts); an in-memory SQLite when none is given. */
+  cache?: AnswerCache
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -65,10 +67,8 @@ export function requestKey(r: AdviseRequest): string {
 
 export function createHandler(opts: AppOptions) {
   const requests = new Map<string, number>()
-  /* Finished answers by request, so asking again replays instead of paying again.
-   * shortcut: per-process LRU, lost on restart; share it if the advisor runs on several replicas. */
-  const answers = new Map<string, AdviseEvent[]>()
-  const cacheSize = opts.cacheSize ?? 200
+  // Finished answers by request, so asking again replays instead of paying again.
+  const answers = opts.cache ?? openAnswerCache(':memory:')
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' })
@@ -106,8 +106,6 @@ export function createHandler(opts: AppOptions) {
     res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
     const write = (e: unknown) => res.write(`${JSON.stringify(e)}\n`)
     if (cached) {
-      answers.delete(key)
-      answers.set(key, cached)
       for (const e of cached) write(e.type === 'done' ? { ...e, cached: true } : e)
       return res.end()
     }
@@ -117,8 +115,8 @@ export function createHandler(opts: AppOptions) {
         events.push(e)
         write(e)
       }
+      // Reached only when the stream ended without an error: a failed answer is never stored.
       answers.set(key, events)
-      if (answers.size > cacheSize) answers.delete(answers.keys().next().value as string)
     } catch (e) {
       console.error(e)
       write({ type: 'error', errorMsg: `The AI recommendation failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` })

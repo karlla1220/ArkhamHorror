@@ -13,7 +13,11 @@ WORKDIR /app
 COPY --from=build /src/advisor/dist/server.mjs ./server.mjs
 COPY frontend/public/cards_*.json frontend/public/taboos.json ./cards/
 COPY advisor/prompts ./prompts
-ENV ADVISOR_CARD_DIR=/app/cards ADVISOR_TRANSLATE_PROMPT_DIR=/app/prompts PORT=8790
+ENV ADVISOR_CARD_DIR=/app/cards ADVISOR_TRANSLATE_PROMPT_DIR=/app/prompts ADVISOR_CACHE_DB=/data/advisor-cache.sqlite PORT=8790
+# The answer cache's volume; owned by node so a fresh named volume is writable.
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
 USER node
 EXPOSE 8790
-CMD ["node", "server.mjs"]
+# node:sqlite is still flagged experimental in Node 24; its one-time warning is noise in the logs.
+CMD ["node", "--disable-warning=ExperimentalWarning", "server.mjs"]
