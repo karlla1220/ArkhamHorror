@@ -99,14 +99,15 @@ const stamps = {
 
 /* White with an ink outline, in Teutonic like the location discs (the user's pick, for legibility). */
 .scene-discs__disc b {
-  grid-area: 1 / 1;
-  /* The stamp's opacity and mask make it a stacking context, painted after in-flow content: without
-     a position of its own the number would sit under the stamp. */
-  position: relative;
+  /* centred on the disc's centre point, like the fight/health/evade numbers (SceneEnemyStats.vue);
+     positioned, so it paints over the stamp (a stacking context from its opacity and mask) */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* line-height 1 puts Teutonic's figures high in their box: 0.063em down (hhea 750/-250, and measured)
+     centres the full-height ones; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
+  transform: translate(-50%, calc(-50% + 0.063em + (var(--ink-mid, 313) - 313) * 0.001em));
   font: 400 calc(var(--disc) * 0.53) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic draws its figures high in the line box: 0.131em, measured on screen, centres the
-     full-height figures; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
-  top: calc(0.131em + (var(--ink-mid, 313) - 313) * 0.001em);
   color: #fbf3e2;
   -webkit-text-stroke: calc(var(--u) * 10.3) var(--ink);
   paint-order: stroke fill;

@@ -86,9 +86,9 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
 .scene-stats__n {
   --fs: 12.5cqw;
   position: absolute;
-  /* a small lift down for Teutonic's high figures; the diamond spots above were set by eye with it.
-     --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
-  --ink-lift: calc(0.046em + (var(--ink-mid, 313) - 313) * 0.001em);
+  /* line-height 1 puts Teutonic's figures high in their box: 0.063em down (hhea 750/-250, and measured)
+     centres the full-height ones; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
+  --ink-lift: calc(0.063em + (var(--ink-mid, 313) - 313) * 0.001em);
   transform: translate(-50%, calc(-50% + var(--ink-lift)));
   font: 400 var(--fs) / 1 Teutonic, 'Times New Roman', serif;
   color: #fbf3e2;
