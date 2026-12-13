@@ -57,8 +57,9 @@ test('the prefetch and the upgrade screen send the same advice request', async (
   assert.equal(prefetched.xpAvailable, 4)
   assert.deepEqual(prefetched.campaign, { name: 'The Night of the Zealot', played: `name of ScenarioStep:"c01104"`, next: `name of ScenarioStep:"c01120"` })
   assert.deepEqual(prefetched.team, [{ code: '01002', name: 'Daisy Walker' }])
-  // The Night of the Zealot draws on the core set only.
-  assert.ok(prefetched.candidates.length > 0 && prefetched.candidates.every((c) => Number(c) < 2000))
+  // The Night of the Zealot draws on the core sets and Return to the Night of the Zealot only.
+  assert.ok(prefetched.candidates.length > 0 && prefetched.candidates.every((c) => Number(c) < 2000 || (Number(c) >= 50001 && Number(c) <= 50046)))
+  assert.ok(prefetched.candidates.some((c) => Number(c) >= 50001))
 })
 
 /* A deck loaded from ArkhamDB comes back from our server with the game's card ids

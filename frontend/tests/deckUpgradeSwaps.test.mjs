@@ -27,11 +27,13 @@ test('in-app upgrade swaps', async (t) => {
 
   await t.test("a campaign's card pool is its cycle and the earlier ones", async () => {
     const { campaignCardPool } = await server.ssrLoadModule('/src/arkham/deckUpgrade/cardPool.ts')
-    // Core, Revised Core, Dunwich, Carcosa, Forgotten Age, Return to, a starter deck.
-    const codes = ['01029', '01510', '02230', '03026', '04212', '50005', '60103']
-    assert.deepEqual(campaignCardPool(codes, '01'), ['01029', '01510'])
-    assert.deepEqual(campaignCardPool(codes, '02'), ['01029', '01510', '02230'])
-    assert.deepEqual(campaignCardPool(codes, '03'), ['01029', '01510', '02230', '03026'])
+    // Core, Revised Core, Dunwich, Carcosa, Forgotten Age, Return to the Night of the Zealot,
+    // Return to the Dunwich Legacy, a starter deck.
+    const codes = ['01029', '01510', '02230', '03026', '04212', '50005', '51005', '60103']
+    // Each Return to box counts with the cycle it returns to.
+    assert.deepEqual(campaignCardPool(codes, '01'), ['01029', '01510', '50005'])
+    assert.deepEqual(campaignCardPool(codes, '02'), ['01029', '01510', '02230', '50005', '51005'])
+    assert.deepEqual(campaignCardPool(codes, '03'), ['01029', '01510', '02230', '03026', '50005', '51005'])
     // A campaign outside the main cycles keeps every card.
     assert.deepEqual(campaignCardPool(codes, undefined), codes)
     assert.deepEqual(campaignCardPool(codes, 'dark-matter'), codes)
