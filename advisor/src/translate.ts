@@ -57,6 +57,7 @@ export function createTranslator(model: LanguageModel, prompts: TranslatePrompts
       // System prompt and glossary are the same for every call: a cache prefix.
       instructions: { role: 'system', content: prompts.system, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } },
       messages,
+      abortSignal: AbortSignal.timeout(60_000),
       output: Output.object({ schema }),
       // BGTrans measured low thinking as good as the default for this job, and much cheaper.
       providerOptions: { anthropic: { effort: 'low' }, google: { thinkingConfig: { thinkingLevel: 'low' } } },
