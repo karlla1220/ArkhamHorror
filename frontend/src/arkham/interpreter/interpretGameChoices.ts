@@ -827,7 +827,9 @@ function summarizeSeat(seat: SeatInterpretation, activePlayerId: string): SeatQu
     playerId: seat.playerId,
     investigatorId: seat.investigatorId,
     surface: seat.surface,
-    choiceCount: seat.allChoices.length,
+    // An amounts picker (the lead splitting a group clue cost) is answered by numbers, not an
+    // index, yet the table waits on it all the same.
+    choiceCount: seat.allChoices.length || (seat.surface === 'structuredPicker' ? 1 : 0),
     hasForced: hasTrigger('forced'),
     hasReaction: hasTrigger('reaction'),
     hasFast: hasTrigger('fast'),

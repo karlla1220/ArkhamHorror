@@ -44,6 +44,8 @@ export interface IndexedChoice {
 
 export interface QuestionEnvelope {
   rawQuestion: Question
+  /** The question under its wrappers (QuestionLabel, PayCostQuestion, QuestionWithSource). */
+  leaf: Question
   leafTag: QuestionType
   labels: string[]
   /** Asked of the lead investigator as the lead, by its header (leadOnlyQuestions). */
@@ -175,6 +177,7 @@ export interface SeatQuestionSummary {
   playerId: string
   investigatorId: string | null
   surface: Surface
+  /** Its indexed choices; a structured picker (amounts, a dropdown) has none and counts 1. */
   choiceCount: number
   hasForced: boolean
   hasReaction: boolean

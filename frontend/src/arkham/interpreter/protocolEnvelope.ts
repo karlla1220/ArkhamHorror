@@ -128,6 +128,7 @@ export function unwrapQuestion(question: Question): QuestionEnvelope {
 
   return {
     rawQuestion: question,
+    leaf: current,
     leafTag: current.tag,
     labels,
     isLeadChoice,
