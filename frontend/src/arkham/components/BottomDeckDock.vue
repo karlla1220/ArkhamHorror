@@ -431,10 +431,23 @@ function onOpenChaosBag() {
 }
 
 
-/* Phone: the same piles at half size, so the map keeps the screen (one layout, scaled). */
+/* Phone: in the investigator sheet (Player.vue teleports it there), the piles first and
+   the bag beside them, at a size a finger can take; the bag goes under them when the
+   sheet is too narrow for both. */
 @media (max-width: 800px) {
   .bottom-deck-dock {
-    zoom: 0.5;
+    zoom: 0.8;
+    /* Its box in the sheet (.investigator-and-deck) is a flex row: shrink to it, so this wraps. */
+    flex-shrink: 1;
+    min-width: 0;
+    flex-direction: row-reverse;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+  }
+  .bdd-top-bar {
+    flex-shrink: 0;
   }
 }
 </style>
