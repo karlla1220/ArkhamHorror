@@ -276,6 +276,8 @@ http {
         proxy_set_header Authorization $http_authorization;
         proxy_pass $advisor_upstream;
         client_max_body_size 4m;
+        # The answer is NDJSON, one swap per line as it is checked: pass each line on.
+        proxy_buffering off;
         # Up to three model calls.
         proxy_read_timeout 180s;
     }
