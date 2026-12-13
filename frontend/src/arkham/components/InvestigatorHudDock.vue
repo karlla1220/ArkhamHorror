@@ -16,7 +16,7 @@ import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpre
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import { cardArt, cardImage, sourceCardCode } from '@/arkham/cardImages'
+import { cardArt, cardImage, investigatorPortrait, sourceCardCode } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
@@ -1126,8 +1126,9 @@ onBeforeUnmount(() => {
   removeEntry(`viewBonded-${props.playerId}`)
 })
 
-// The phone row's toggle (CSS shows it only at --layout-compact-max).
+// The phone row's portrait opens the sheet (CSS shows it only at --layout-compact-max).
 const phoneOpen = ref(false)
+const phonePortrait = computed(() => (investigator.value ? investigatorPortrait(props.game, investigator.value.id, '', 47) : ''))
 
 /* The card view of a HUD tile (a tap on touch): its face and this seat's choices on it. */
 const tileView = ref<HudTile | null>(null)
@@ -1150,8 +1151,8 @@ const tileViewChoices = computed(() =>
     ]"
     :aria-label="t('hud.investigatorHud.ariaLabel')"
   >
-    <!-- Phone only (CSS): the row shows the investigator; this opens the rest (slots,
-         in-play cards, piles) above it. Screen state, nothing asked. -->
+    <!-- Phone only (CSS): the row's portrait; a tap opens the sheet (slots, in-play
+         cards, piles, the decks) above the row. Screen state, nothing asked. -->
     <button
       type="button"
       class="hud-phone-toggle"
@@ -1159,8 +1160,11 @@ const tileViewChoices = computed(() =>
       :aria-label="phoneOpen ? t('hud.turn.collapse') : t('hud.turn.expand')"
       @click="phoneOpen = !phoneOpen"
     >
-      {{ phoneOpen ? '▼' : '▲' }}
+      <img v-if="phonePortrait" :src="phonePortrait" alt="" class="hud-phone-toggle__portrait" draggable="false" />
+      <span class="hud-phone-toggle__chevron" aria-hidden="true">{{ phoneOpen ? '▼' : '▲' }}</span>
     </button>
+    <!-- PlayerTabs teleports the seat tabs here on a phone: the row's right end. -->
+    <div id="hud-row-seats" class="hud-row-seats" />
     <!-- Investigator card: art crop of the investigator card, name/actions/skills
          ribbon, and health/sanity/resources/clues along the bottom edge. -->
     <div
@@ -1283,7 +1287,7 @@ const tileViewChoices = computed(() =>
       <div class="hud-foot">
         <button
           type="button"
-          class="hud-foot__item"
+          class="hud-foot__item hud-foot__item--health"
           :class="{ 'hud-foot__item--clickable': damageChoiceIndex !== -1 }"
           :disabled="damageChoiceIndex === -1"
           :title="`${t('token.Damage')}: ${damageTotal} / ${investigator.health}`"
@@ -1294,7 +1298,7 @@ const tileViewChoices = computed(() =>
         </button>
         <button
           type="button"
-          class="hud-foot__item"
+          class="hud-foot__item hud-foot__item--sanity"
           :class="{ 'hud-foot__item--clickable': horrorChoiceIndex !== -1 }"
           :disabled="horrorChoiceIndex === -1"
           :title="`${t('token.Horror')}: ${horrorTotal} / ${investigator.sanity}`"
@@ -1305,7 +1309,7 @@ const tileViewChoices = computed(() =>
         </button>
         <button
           type="button"
-          class="hud-foot__item"
+          class="hud-foot__item hud-foot__item--resource"
           :class="{ 'hud-foot__item--clickable': resourceChoiceIndex !== -1 }"
           :disabled="resourceChoiceIndex === -1"
           :title="t('hud.investigatorHud.resShort')"
@@ -1316,7 +1320,7 @@ const tileViewChoices = computed(() =>
         </button>
         <button
           type="button"
-          class="hud-foot__item"
+          class="hud-foot__item hud-foot__item--clue"
           :class="{ 'hud-foot__item--clickable': clueChoiceIndex !== -1 }"
           :disabled="clueChoiceIndex === -1"
           :title="t('hud.investigatorHud.clueShort')"
@@ -1329,6 +1333,9 @@ const tileViewChoices = computed(() =>
       </div>
     </div>
 
+    <!-- The sheet: everything under the investigator card. Wider it is laid out as if
+         unwrapped (display: contents); on a phone it opens above the row. -->
+    <div class="hud-sheet">
     <!-- Pending damage/sealed chaos tokens -->
     <div
       v-if="
@@ -1551,9 +1558,14 @@ const tileViewChoices = computed(() =>
     <div v-if="!isControllingViewed" class="hud-spectating-banner">
       {{ t('hud.investigatorHud.viewingTeammate') }}
     </div>
+    <!-- Player.vue teleports the seat's deck dock (decks, encounter piles, victory, chaos
+         bag) here on a phone; empty wider. -->
+    <div id="hud-sheet-decks" class="hud-sheet-decks" />
+    </div>
 
     <!-- Active Threats & Resolving Cards (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
-    <div v-if="threatTiles.length > 0" class="hud-threats-section">
+    <!-- Always drawn: a phone keeps the strip as a row of the board even when empty. -->
+    <div class="hud-threats-section" :class="{ 'hud-threats-section--empty': threatTiles.length === 0 }">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.activeThreats') }}</span>
         <span class="hud-threats-count">{{ threatTiles.length }}</span>
@@ -2213,101 +2225,277 @@ button.hud-act--extra.hud-act--on {
   display: none;
 }
 
-/* Phone (--layout-compact-max): the investigator card is one row (art and name, then
-   health, sanity, resources and clues); the threats run as a strip under it; slots,
-   in-play cards and piles open above it with the toggle. */
+.hud-sheet {
+  display: contents;
+}
+
+.hud-sheet-decks:empty,
+.hud-row-seats:empty,
+.hud-threats-section--empty {
+  display: none;
+}
+
+/* Phone (--layout-compact-max), the mockup's board, from the foot up: the hand
+   (Player.vue), the threat strip, the investigator row, and the sheet its portrait
+   opens above it. The row's right end is shared by place, measured from the right
+   edge: the seat portraits (PlayerTabs, 40px), draw at 40px and resources at 92px
+   (ActionCommandDock lays its buttons over these two), clues at 144px. */
 @media (max-width: 800px) {
   .investigator-hud-dock {
     position: relative;
-    gap: 4px;
-    padding: 4px 8px;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
-  .hud-phone-toggle {
-    display: block;
-    position: absolute;
-    right: 8px;
-    top: 8px;
-    z-index: 3;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: 1px solid var(--gothic-brass);
-    background: rgba(10, 12, 18, 0.85);
-    color: var(--gothic-gold-bright);
-    font-size: 11px;
+
+  .hud-sheet {
+    display: none;
   }
+  .hud--phone-open .hud-sheet {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 52vh;
+    overflow-y: auto;
+    padding: 12px 14px;
+    background: rgba(12, 15, 22, 0.98);
+    border-top: 2px solid var(--gothic-brass-strong);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.7);
+  }
+  /* The end-turn button sits beside the piles while the sheet is open (ActionCommandDock). */
+  .hud-piles-row {
+    padding-right: 150px;
+  }
+
+  /* The row: portrait, name over health and sanity, then clues and resources. */
   .hud-identity {
+    position: relative;
+    order: 0;
     aspect-ratio: auto;
-    flex-direction: row;
-    height: 58px;
-    margin-right: 36px;
-    border-radius: 8px;
+    height: 70px;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 3px;
+    padding: 0 198px 0 66px;
+    border: 0;
+    border-top: 2px solid var(--gothic-gold-bright, #f3d999);
+    border-radius: 0;
+    box-shadow: none;
+    background: linear-gradient(180deg, rgba(16, 20, 30, 0.98), rgba(10, 13, 20, 0.98));
   }
+  .hud-art {
+    display: contents;
+  }
+  .hud-art__img,
   .hud-art__badges,
-  .hud-modifier-pip {
+  .hud-modifier-pip,
+  .hud-acts,
+  .hud-skills,
+  .hud-ribbon__name small {
     display: none;
   }
   .hud-ribbon {
-    padding: 4px 8px;
-    align-items: center;
+    position: static;
+    grid-column: 1 / 4;
+    grid-row: 1;
+    display: block;
+    padding: 0;
+    background: none;
+    min-width: 0;
   }
   .hud-ribbon__name b {
+    display: block;
     font-size: 14px;
-  }
-  .hud-skills .hud-num {
-    font-size: 13px;
-  }
-  .hud-skill__icon {
-    font-size: 12px;
-  }
-  .hud-acts {
-    top: 3px;
-    right: 6px;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .hud-foot {
-    flex: none;
-    gap: 2px;
-    padding: 0 4px;
-    border-top: 0;
-    border-left: 1px solid rgba(214, 184, 122, 0.45);
+    display: contents;
   }
-  .hud-foot .hud-num {
-    font-size: 15px;
+  .hud-foot__item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
   }
   .hud-foot__item small {
     display: none;
   }
-  .hud-foot__item img {
-    width: 16px;
+  .hud-foot__item--health {
+    grid-column: 1;
+    grid-row: 2;
   }
-  /* The threat strip: one line that scrolls sideways. */
+  .hud-foot__item--sanity {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .hud-foot__item--health img,
+  .hud-foot__item--sanity img {
+    width: 18px;
+  }
+  .hud-foot__item .hud-num {
+    font-size: 14px;
+    font-weight: 800;
+  }
+  /* Clues and resources as their tokens, the count on a badge (the mockup's piles). */
+  .hud-foot__item--clue,
+  .hud-foot__item--resource {
+    position: absolute;
+    top: 12px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .hud-foot__item--clue {
+    right: 144px;
+  }
+  .hud-foot__item--resource {
+    right: 92px;
+  }
+  .hud-foot__item--clue img,
+  .hud-foot__item--resource img {
+    width: 40px;
+  }
+  .hud-foot__item--clue .hud-num,
+  .hud-foot__item--resource .hud-num {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: #0b0e15;
+    border: 1px solid rgba(243, 217, 153, 0.7);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  .hud-row-seats {
+    position: absolute;
+    right: 6px;
+    bottom: 46px;
+    z-index: 3;
+    height: 70px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* The portrait: a tap opens the sheet. */
+  .hud-phone-toggle {
+    display: block;
+    position: absolute;
+    left: 10px;
+    bottom: 58px;
+    z-index: 3;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid rgba(243, 217, 153, 0.6);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #0b0e15;
+  }
+  .hud-phone-toggle__portrait {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hud-phone-toggle__chevron {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding: 0 3px;
+    border-radius: 4px 0 0 0;
+    background: rgba(10, 12, 18, 0.85);
+    color: var(--gothic-gold-bright, #f3d999);
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  /* The threat strip: the log's card chips in one line that scrolls sideways. */
+  .hud-threats-section,
+  .hud-threats-section--empty {
+    order: 1;
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 6px;
+    height: 46px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    background: rgba(28, 10, 12, 0.92);
+    border-top: 1px solid rgba(179, 48, 47, 0.55);
+    border-bottom: 1px solid rgba(179, 48, 47, 0.35);
+  }
   .hud-threats-section .hud-section-head {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: #f0a39a;
+  }
+  .hud-threats-count {
     display: none;
   }
   .hud-threats-section .hud-threats-list {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;
     overflow-x: auto;
+    scrollbar-width: none;
   }
   .hud-threats-section .hud-threats-list > * {
     flex: 0 0 auto;
-    width: 120px;
+    display: flex;
+    align-items: center;
     height: 44px;
-    overflow: hidden;
   }
-  /* The card cell fills the strip's tile, so a tap anywhere on it reaches the card. */
-  .hud-threats-section .hud-threats-list :deep(.hud-slot-cell) {
-    height: 100%;
-    min-height: 0;
+  .hud-threats-section :deep(.hud-slot-cell) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     aspect-ratio: auto;
+    min-height: 0;
+    height: auto;
+    padding: 0 0.3em 0 0.12em;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #bbb;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: visible;
   }
-  .investigator-hud-dock:not(.hud--phone-open) :is(.hud-special-tokens, .hud-slots-section, .hud-specials-section, .hud-piles-row, .hud-spectating-banner) {
+  .hud-threats-section :deep(.hud-slot-cell__chip) {
+    display: inline;
+  }
+  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-strip)) {
     display: none;
   }
-  .hud--phone-open {
-    max-height: 60vh;
-    overflow-y: auto;
+  .hud-threats-section :deep(.hud-slot-cell__status) {
+    position: static;
+    display: flex;
+    padding: 0;
+    background: none;
   }
 }
 </style>

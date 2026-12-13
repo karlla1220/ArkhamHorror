@@ -13,6 +13,8 @@ import type { Question } from '@/arkham/types/Question';
 import { MessageType } from '@/arkham/types/Message';
 import type { TarotCard } from '@/arkham/types/TarotCard';
 import { imgsrc, isTypingTarget } from '@/arkham/helpers';
+import { investigatorPortrait } from '@/arkham/cardImages';
+import { useCompactLayout } from '@/arkham/composables/useLayout';
 import { gameLocalStorageKey } from '@/arkham/localStorage';
 import { useDbCardStore } from '@/stores/dbCards'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
@@ -48,6 +50,8 @@ const investigators = computed(() =>
 const inactiveInvestigators = computed(() => props.playerOrder.filter(iid => props.game.investigators[iid]?.eliminated ?? false).map(iid => props.players[iid]))
 const lead = computed(() => `url('${imgsrc(`tokens/lead-investigator.png`)}')`)
 const store = useDbCardStore()
+// A phone lays the seat tabs on the investigator row's right end (InvestigatorHudDock).
+const compact = useCompactLayout()
 
 function tabClass(investigator: Investigator) {
   const pid = investigator.playerId
@@ -520,6 +524,8 @@ watch(
 <template>
   <div ref="playerInfo" class="player-info">
     <div class="tabs-row">
+    <!-- defer: the row's slot is drawn by the HUD column, ahead of this in the page. -->
+    <Teleport defer to="#hud-row-seats" :disabled="!compact">
     <ul class='tabs__header'>
       <li v-for='investigator in investigators'
         :key='investigator.name.title'
@@ -528,6 +534,8 @@ watch(
         :data-player-id="investigator.playerId"
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
+        <!-- A phone draws the seat as its portrait (--layout-compact-max). -->
+        <img class="tab-portrait" :src="investigatorPortrait(game, investigator.id, '', 30)" alt="" draggable="false" />
         <!-- The first name on a phone, the full name wider (--layout-compact-max). -->
         <span class="tab-name--short">{{ getInvestigatorName(investigator.name.title).split(' ')[0] }}</span>
         <span class="tab-name--full">{{ getInvestigatorName(investigator.name.title) }}</span>
@@ -546,6 +554,7 @@ watch(
         :class='tabClass(investigator)'
       >
         <i v-if="hasActions(investigator)" class="tab-pulse" aria-hidden="true"></i>
+        <img class="tab-portrait" :src="investigatorPortrait(game, investigator.id, '', 30)" alt="" draggable="false" />
         <span>{{ getInvestigatorName(investigator.name.title) }}</span>
         <TabBusyLight v-if="hasPendingQuestion(investigator)" />
         <span class="tab-eliminated-badge">
@@ -565,6 +574,7 @@ watch(
           @click.stop="selectTabExtended(investigator.playerId)"><font-awesome-icon icon="eye" :class="{ 'fa-icon': hasSwitch(investigator) }" /></button>
       </li>
     </ul>
+    </Teleport>
     <slot />
     </div>
     <Tab
@@ -798,15 +808,62 @@ ul.tabs__header > li.inactive {
 
 
 /* Outranks the tab's own `span { display: block }`. */
-ul.tabs__header > li > span.tab-name--short {
+ul.tabs__header > li > span.tab-name--short,
+ul.tabs__header > li > img.tab-portrait {
   display: none;
 }
+
+/* Phone (the mockup's board): the other seats are round portraits at the right end of
+   the investigator row (teleported into InvestigatorHudDock's slot there); a tap shows that seat
+   in the row. The seat in the row is the selected tab, so its own portrait is left out. */
 @media (max-width: 800px) {
-  ul.tabs__header > li > span.tab-name--short {
-    display: block;
+  ul.tabs__header {
+    flex: none;
+    height: 62px;
+    flex-direction: column;
+    flex-wrap: wrap-reverse;
+    justify-content: center;
+    align-content: flex-start;
+    gap: 4px;
+    padding: 0;
   }
-  ul.tabs__header > li > span.tab-name--full {
+  ul.tabs__header > li {
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+    opacity: 1;
+    background: none;
+    box-shadow: 0 0 0 2px var(--tab-ring, rgba(214, 184, 122, 0.6));
+  }
+  ul.tabs__header > li.tab--selected {
     display: none;
   }
+  ul.tabs__header > li > img.tab-portrait {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    opacity: 0.85;
+  }
+  ul.tabs__header > li > span,
+  ul.tabs__header > li > .switch-investigators,
+  ul.tabs__header > li.tab--active-player::before,
+  ul.tabs__header > li.inactive::before {
+    display: none;
+  }
+  ul.tabs__header > li.tab--lead-player::after {
+    top: -6px;
+    left: -6px;
+    width: 14px;
+    height: 14px;
+  }
+  .tab--Guardian { --tab-ring: var(--guardian); }
+  .tab--Seeker { --tab-ring: var(--seeker); }
+  .tab--Rogue { --tab-ring: var(--rogue); }
+  .tab--Mystic { --tab-ring: var(--mystic); }
+  .tab--Survivor { --tab-ring: var(--survivor); }
 }
 </style>

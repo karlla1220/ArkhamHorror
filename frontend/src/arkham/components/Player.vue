@@ -747,6 +747,9 @@ const fanCardCount = computed(
  * the focus, raised a little, and leans the rest away from it (--fan-dx/-dy/-turn/
  * -scale); a sideways drag moves the focus. The focus is screen state only. */
 const compact = useCompactLayout()
+// A phone shows the selected seat's deck dock in the portrait's sheet (InvestigatorHudDock).
+const selectedSeatPlayerId = inject<Ref<string> | null>('selectedSeatPlayerId', null)
+const deckDockInSheet = computed(() => compact.value && (selectedSeatPlayerId?.value ?? props.playerId) === props.investigator.playerId)
 const handFocusRaw = ref<number | null>(null)
 const handFocus = computed(() => {
   const n = fanCardCount.value
@@ -897,14 +900,17 @@ function pageHand(step: 1 | -1) {
         <button v-if="debug.active" @click="showHunchDeck">{{ $t('player.viewDeck') }}</button>
       </div>
 
-      <div class="investigator-and-deck">
-        <BottomDeckDock
-          :game="game"
-          :playerId="playerId"
-          :investigator="investigator"
-          @choose="$emit('choose', $event)"
-        />
-      </div>
+      <!-- defer: the sheet's target is drawn by the HUD column, ahead of this in the page. -->
+      <Teleport defer to="#hud-sheet-decks" :disabled="!deckDockInSheet">
+        <div class="investigator-and-deck">
+          <BottomDeckDock
+            :game="game"
+            :playerId="playerId"
+            :investigator="investigator"
+            @choose="$emit('choose', $event)"
+          />
+        </div>
+      </Teleport>
       <!-- The drop zone is this whole area rather than the card row inside it:
            `.hand` is `flex: 0`, so its box stops at the last card and a drop in
            the empty space beside the hand hit nothing. -->
@@ -1149,6 +1155,10 @@ function pageHand(step: 1 | -1) {
 
 /* Phone: the hand is a fan along the foot of the screen, one card in the middle. */
 @media (max-width: 800px) {
+  /* Everything here is fixed (the hand) or in the HUD's sheet (the deck dock): no room in the page. */
+  .player {
+    padding: 0;
+  }
   .player > .hand-area {
     position: fixed;
     left: 0;
