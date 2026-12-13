@@ -115,7 +115,11 @@ onMounted(async () => {
     savedDeck.value = savedDeckOf(data.value.decks, props.investigator)
   } catch {
     loadError.value = true
+    return
   }
+  // Asked once on open, no button: the continue screen's prefetch has usually
+  // cached the answer, and a button invites repeated paid calls while it streams.
+  if (session.value && session.value.xp > 0 && !unavailable.value) void askAdvice()
 })
 
 const unavailable = computed(() => {
@@ -259,6 +263,10 @@ async function submit() {
     <p v-if="unavailable" class="error">{{ unavailable }}</p>
     <p v-else-if="!session" class="info">{{ t('upgrade.inApp.loading') }}</p>
     <template v-else>
+      <!-- A deck still loaded from a deck builder may have XP left there, which this
+           game never saw; the roster's debug XP + adds it, like ArkhamDB's xp_adjustment.
+           An in-app upgrade clears deckUrl, so this shows only on the switch. -->
+      <p v-if="investigator.deckUrl" class="hint">{{ t('upgrade.inApp.deckBuilderXp') }}</p>
       <div class="in-app-body">
         <div class="in-app-main">
           <template v-if="tab === 'rec'">
@@ -279,11 +287,11 @@ async function submit() {
               <h3>{{ t('upgrade.inApp.aiTitle') }}</h3>
               <p v-if="aiState === 'off'" class="hint">{{ t('upgrade.inApp.ai.off') }}</p>
               <template v-else>
-                <div class="ask-row">
-                  <button class="primary ask" :disabled="asking" @click="askAdvice">{{ asking ? t('upgrade.inApp.ai.asking') : t('upgrade.inApp.ai.ask') }}</button>
-                </div>
                 <p v-if="progress" class="hint" role="status">{{ progress }}</p>
                 <p v-if="aiError" class="error">{{ aiError }}</p>
+                <div v-if="aiError && !asking" class="ask-row">
+                  <button class="primary ask" @click="askAdvice">{{ t('upgrade.inApp.ai.retry') }}</button>
+                </div>
                 <section v-if="recommendations.length > 0" class="in-app-section">
                   <div v-for="r in recommendations" :key="r.id ?? `${r.outs[0].out}>${r.in}`" class="rec-row">
                     <template v-for="(o, k) in r.outs" :key="o.out">

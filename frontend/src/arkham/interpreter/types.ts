@@ -96,6 +96,8 @@ export type Surface =
   | 'actions'
   /** The reaction dock: a timing window's triggers. */
   | 'triggers'
+  /** Only forced abilities to resolve, one or several: the centre modal (`ForcedTriggerFocusModal`). */
+  | 'forcedTriggers'
   | 'skillTest'
   | 'damageAssignment'
   | 'cardReveal'

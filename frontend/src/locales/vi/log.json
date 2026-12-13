@@ -64,6 +64,7 @@
   "doomOnAgenda": "{count} doom được đặt lên agenda hiện tại | {count} doom được đặt lên agenda hiện tại",
   "drawsCard": "{investigator} rút {card}",
   "drawsCardFrom": "{investigator} rút {card} từ {source}",
+  "drawsHiddenCard": "{investigator} rút 1 lá bài",
   "drawsChaosTokens": "{investigator} lật {tokens} | {investigator} lật {tokens}",
   "drawsEncounter": "{investigator} rút {card}",
   "drawsPeril": "{investigator} rút một treachery Peril",

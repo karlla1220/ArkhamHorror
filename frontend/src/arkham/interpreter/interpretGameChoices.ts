@@ -804,7 +804,13 @@ function decideSurface(game: Game, envelope: QuestionEnvelope | null, choices: I
   if (game.skillTest && questionConcernsSkillTest(game, envelope)) return 'skillTest'
   const menu = has('option') || has('fallback')
   if (envelope.isPlayerWindow) return menu ? 'genericChoice' : 'actions'
-  if (envelope.isWindow || has('trigger')) return menu ? 'genericChoice' : has('target') ? 'targetPrompt' : 'triggers'
+  if (envelope.isWindow || has('trigger')) {
+    if (menu) return 'genericChoice'
+    if (has('target')) return 'targetPrompt'
+    // Nothing to decide but which forced ability first (no skip, no reaction beside it):
+    // the centre, not the reaction dock kept clear for the optional windows.
+    return choices.every((c) => c.kind === 'trigger' && c.triggerKind === 'forced') ? 'forcedTriggers' : 'triggers'
+  }
   const noOptionButDone = choices.every((c) => c.kind !== 'option' || c.isSkipOrDone)
   if (has('action') && noOptionButDone) return 'actions'
   if (has('target') && !has('fallback') && noOptionButDone) return 'targetPrompt'

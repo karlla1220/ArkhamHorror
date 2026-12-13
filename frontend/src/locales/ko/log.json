@@ -64,6 +64,7 @@
   "doomOnAgenda": "현재 주요사건에 파멸 {count}개 배치 | 현재 주요사건에 파멸 {count}개 배치",
   "drawsCard": "{investigator}: {card} 뽑음",
   "drawsCardFrom": "{investigator}: {source}에서 {card} 뽑음",
+  "drawsHiddenCard": "{investigator}: 카드 1장 뽑음",
   "drawsChaosTokens": "{investigator}: {tokens} 공개 | {investigator}: {tokens} 공개",
   "drawsEncounter": "{investigator}: {card} 뽑음",
   "drawsPeril": "{investigator}: 위험 음모 카드를 뽑음",
