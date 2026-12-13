@@ -39,7 +39,8 @@ const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const text = useCardText(toRef(props, 'code'), toRef(props, 'flipped'))
-const image = computed(() => cardImage(text.cleanCode.value))
+// The face the table shows: a flipped card (an unrevealed place) never shows the side it hides.
+const image = computed(() => cardImage(text.cleanCode.value, props.flipped ? 'b' : ''))
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
 // A commit names its verb, and so does an ability that is an action (an agenda's Resign, an
 // asset's Fight): the choice's own title is the card's name, already the heading. The action's

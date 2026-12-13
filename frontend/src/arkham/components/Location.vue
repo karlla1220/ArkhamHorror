@@ -185,10 +185,10 @@ async function clicked(e: MouseEvent) {
       // Investigate focus: a lit location opens its ways to investigate it (an asset's too).
       if (boardHighlight.activeCategory.value === 'investigate' && boardHighlight.isFocusedTarget(id.value)) {
         openEntityPicker(id.value)
-      } else if (!finePointer.value && isBoardSurface(hub.value.surface)) {
-        // A finger, on the board (an action window): the place's card view, with every choice
-        // on it as a button (move, investigate, its abilities), as a hand card's tap gives. A
-        // list that asks for a place (a spawn, a target) still takes it with one tap, below.
+      } else if (!finePointer.value && (isBoardSurface(hub.value.surface) || cardAction.value === -1)) {
+        // A finger gets the place's card view, with every choice on it as a button (move,
+        // investigate, its abilities), as a hand card's tap gives; never the mouse's ability
+        // menu. A list that asks for a place (a spawn, a target) still takes it with one tap, below.
         sheetOpen.value = true
       } else if (cardAction.value !== -1) {
         choose(cardAction.value)
@@ -204,8 +204,6 @@ async function clicked(e: MouseEvent) {
         } else {
           abilitiesEl.value?.blur()
         }
-      } else if (!finePointer.value) {
-        sheetOpen.value = true
       }
     }
 

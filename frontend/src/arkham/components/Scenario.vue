@@ -966,6 +966,9 @@ watch(scrollerRef, (s) => {
 }, { flush: 'post' })
 
 function onStagePointerDown(event: PointerEvent) {
+  // A finger's drag is the browser's own scroll: it ends in pointercancel and no click, so
+  // the click a drag would swallow never comes. A new press starts clean, never eating its tap.
+  suppressNextStageClick = false
   if (event.button !== 0) return
   const scroller = scrollerRef.value
   if (!scroller) return
