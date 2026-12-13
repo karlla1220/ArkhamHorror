@@ -88,7 +88,6 @@ import type { InterpretedChoice } from '@/arkham/interpreter/types';
 import { enemiesInVictoryDisplay } from '@/arkham/victoryDisplay';
 import type { Question } from '@/arkham/types/Question';
 import { provideBoardHighlight } from '@/arkham/composables/useBoardHighlight';
-import { useCompactLayout } from '@/arkham/composables/useLayout';
 import PhaseAndReactionDock from '@/arkham/components/PhaseAndReactionDock.vue';
 import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
 import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
@@ -213,7 +212,6 @@ const showRain = computed(() => rainAvailable.value && rainEnabled.value)
 // preference. Built lazily so no AudioContext exists for anyone who never sees
 // the effect.
 const { soundsDisabled } = useSoundsDisabled()
-const compactLayout = useCompactLayout()
 const rainAudioWanted = computed(() => showRain.value && !soundsDisabled.value)
 let rainAudio: RainAudioInstance | null = null
 let rainAudioUnavailable = false
@@ -3295,7 +3293,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @pointercancel="onStagePointerUp"
           @click.capture="onStageClick"
         >
-        <div class="location-cards-stage">
+        <div class="location-cards-stage" :style="{ '--map-zoom': locationsZoom }">
         <Connections
           :game="game"
           :playerId="playerId"
@@ -3412,13 +3410,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
                 >
               </div>
           </GroupItem>
-
-          <!-- The soundtrack's player is a cell of the map like a location: a column past the
-               last, on the last row, so it moves and zooms with the map and no card is laid out
-               under it. Last in the group and always rendered, so the list's diffs never move it
-               (moving its iframe would reload the video). A phone's map has no room: the local
-               tracks play there (music.ts). -->
-          <MapMusicPlayer v-if="!compactLayout" key="map-music" />
         </transition-group>
         <div v-if="playerLocationZones.length > 0" class="player-location-zones">
           <section
@@ -3441,6 +3432,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             </div>
           </section>
         </div>
+        <!-- The soundtrack's player: past the map's right edge at its middle, whatever the
+             layout (see .location-cards-stage:has(.map-music--shown)). It moves and zooms with
+             the map, so the map and the player are seen together at any zoom. The stage's last child and always rendered, so no
+             diff moves it (moving its iframe would reload the video). A phone's map too. -->
+        <MapMusicPlayer />
         </div>
         </div>
       </div>
@@ -3864,6 +3860,25 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   width: max-content;
   height: max-content;
   overflow: hidden;
+}
+
+/* Room for the music player (MapMusicPlayer) past the map's right edge, at its middle: a
+   column of the stage's own padding, so it sits outside every card in any layout and at any
+   zoom, and clear of the scenario tray floating in the view's bottom-right corner. The drag
+   slack (--map-slack-*) lies beyond it. */
+.location-cards-stage {
+  /* The music player's width: about three location tiles (a tile is
+     (--card-width + 4px) / --card-aspect / 0.735 wide, Location.vue), 356px on a wide screen. */
+  --map-music-width: calc(2.9 * (var(--card-width) + 4px) / var(--card-aspect) / 0.735);
+}
+.location-cards-stage:has(> .map-music--shown) {
+  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px) * var(--map-zoom, 1));
+  min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
+  /* A phone's grid already pads its edge by 140px (locationStylesNow's mobileEdgePadding, at
+     the same 800px as --layout-compact-max): the player takes that room, still 24px past the cards. */
+  @media (max-width: 800px) {
+    padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px - 140px) * var(--map-zoom, 1));
+  }
 }
 
 .location-cards {
