@@ -68,7 +68,13 @@ arkham.build의 카드 필터와 덱 규칙 검사를 buildql만 빼고 옮겼�
     `compatible:<모델>` + `ADVISOR_BASE_URL`·`ADVISOR_API_KEY`), 제공자 키 `ANTHROPIC_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` /
     `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`, `JWT_SECRET`(web과 같은 값). 켜는 법은 `ko/macmini/README.md`.
   - advisor가 없거나 502/503/404면 화면은 AI 부분만 숨긴다.
-  - 프롬프트(`advisor/src/prompt.ts`): 덱·후보 카드를 머리글 있는 마크다운 표로 준다 (이름(화면 언어)·영어 이름·레벨·
+  - 언어: 모델에게는 영어로만 묻고(표도 영어 이름·영어 텍스트), 모델은 영어로 답하며 카드를 이름이 아니라 `[[code]]`로만 부른다
+    (표에 없는 코드를 쓰면 그 교체안은 규칙 실패로 다시 묻는다). 영어가 아니면 교체안마다 따로 번역 호출을 한다
+    (`advisor/prompts/translate.{system,user}.md` + `glossary.<lang>.json`, BGTrans 프롬프트가 오면 이 파일들을 바꾼다;
+    `ADVISOR_TRANSLATE_MODEL`, 기본은 `ADVISOR_MODEL`). 번역문의 `[[code]]` 묶음이 원문과 다르면 한 번 더 번역하고, 그래도 다르면 영어를 쓴다.
+    마지막으로 `names.ts`가 `[[code]]`를 `cards_<lang>.json`의 카드 이름으로 바꾸고 바로 뒤 한국어 조사(은/는, 이/가, 을/를, 과/와, 으로/로 …)를
+    이름의 받침에 맞춘다. 브라우저는 최종 문장을 받고, 모델의 영어 원문은 `swap.raw`에 함께 온다.
+  - 프롬프트(`advisor/src/prompt.ts`): 덱·후보 카드를 머리글 있는 마크다운 표로 준다 (이름·레벨·
     우리 계산기의 "XP to swap in"·자원 비용·클래스·종류·슬롯·특성·기술 아이콘·체력/정신력·전체 텍스트(마크업은 말로)).
     XP 규칙을 그대로 적고, 이유 문장에 XP·자원 숫자를 쓰지 말라고 한다. 조사자 블록(능력치·능력·엘더 사인·덱 구성 규칙·트라우마),
     덱 요약, 팀(다른 조사자), 캠페인(이름·방금 한 시나리오·다음 시나리오)도 넣는다.
@@ -76,7 +82,8 @@ arkham.build의 카드 필터와 덱 규칙 검사를 buildql만 빼고 옮겼�
     Anthropic은 고정 부분 끝에 캐시 지점, Gemini는 같은 앞부분을 스스로 캐시한다. 같은 요청은 advisor가 결과를
     기억해(LRU 200) 모델 호출과 요청 상한 없이 다시 보낸다.
   - 스트리밍: `POST /advise`는 NDJSON — 규칙을 통과한 교체안마다 `swap`, 다시 물을 때 `retry`, 끝까지 틀린 것은 `dropped`,
-    마지막에 `done`(모델, 호출 수, 토큰: 입력·출력·캐시 읽기·쓰기). 화면은 받는 대로 목록에 더한다.
+    마지막에 `done`(모델, 호출 수, 토큰을 추천 호출과 번역 호출로 나눠서: 입력·출력·캐시 읽기·쓰기). 교체안은 번역되는 대로
+    (모델이 다음 교체안을 쓰는 동안) 보낸다. 화면은 받는 대로 목록에 더한다.
   - 시험: `advisor/scripts/try.mjs`가 실행 중인 advisor에 샘플 요청(롤랜드, 코어 덱, XP 4, 전투)을 보내 줄마다 시간과 함께 찍는다.
     advisor를 `ADVISOR_DUMP_PROMPT=<파일>`(또는 `-`)로 띄우면 모델에 보내는 프롬프트를 그대로 남긴다.
 - **응답 형식**: 교체안 목록. 한 교체안 = 넣는 카드 코드, 빼는 카드 코드, 이유 한 문단(빼는 이유와 넣는 이유를 함께),
