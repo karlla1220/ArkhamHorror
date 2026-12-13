@@ -9,6 +9,7 @@
 import { computed, ref } from 'vue'
 import { sceneDiscSvg } from '@/arkham/sceneDisc'
 import { imgsrc } from '@/arkham/helpers'
+import { figureInk } from '@/arkham/teutonicFigures'
 
 const props = defineProps<{
   /** The card image the board would show (already localized, the unrevealed side when unrevealed). */
@@ -35,6 +36,7 @@ function onLoad(e: Event) {
 const shroudDisc = computed(() => sceneDiscSvg(props.seed, true))
 const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 const clueEmblem = `url(${imgsrc('web/icons/clue-token.webp')})`
+
 </script>
 
 <template>
@@ -46,12 +48,12 @@ const clueEmblem = `url(${imgsrc('web/icons/clue-token.webp')})`
     </div>
     <span v-if="!unrevealed && shroud !== null" class="scene-location__disc scene-location__disc--shroud">
       <span class="scene-location__ink" v-html="shroudDisc" />
-      <b>{{ shroud }}</b>
+      <b :style="figureInk(shroud)">{{ shroud }}</b>
     </span>
     <span v-if="!unrevealed" class="scene-location__disc scene-location__disc--clues" v-bind="clueAttrs">
       <span v-if="clues > 0" class="scene-location__token" :style="{ '--emblem': clueEmblem }" />
       <span v-else class="scene-location__ink" v-html="clueDisc" />
-      <b>{{ clues }}</b>
+      <b :style="figureInk(clues)">{{ clues }}</b>
     </span>
   </div>
 </template>
@@ -129,12 +131,14 @@ const clueEmblem = `url(${imgsrc('web/icons/clue-token.webp')})`
 
 /* White with an ink outline, in the app's Teutonic face (the user's pick for location discs). */
 .scene-location__disc b {
-  position: relative;
+  /* centred on the disc's centre point, like the enemy fight/health/evade numbers */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* line-height 1 puts Teutonic's figures high in their box: 0.063em down (hhea 750/-250, and measured)
+     centres the full-height ones; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
+  transform: translate(-50%, calc(-50% + 0.063em + (var(--ink-mid, 313) - 313) * 0.001em));
   font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic draws its figures high in the line box: measured on screen, 0-9 sit 0.03-0.16em above
-     centre; 0.131em centres the full-height figures (0 1 2 4 6 8) within 0.03em, the tailed ones (3 5
-     7 9) dip up to 0.05em below */
-  top: 0.131em;
   color: #fbf3e2;
   -webkit-text-stroke: 1.1cqw var(--gothic-parchment-ink);
   paint-order: stroke fill;

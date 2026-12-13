@@ -46,6 +46,22 @@ export const logArt = (vars: Record<string, LogPart>): string | null =>
     .map(([, part]) => logRef(part))
     .find((ref) => ref?.cardCode && !ref.faceDown)?.cardCode ?? null
 
+/* The rows a seat reads. A row addressed to another seat is hidden, except a card drawn into
+ * hand: the table may know a card was drawn, only not which, so that row reads as
+ * log.drawsHiddenCard with the card (and its source) left out. With no seat (a spectator)
+ * every draw reads that way. */
+const HIDDEN_DRAWS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
+export function seatEntry(e: LogEntry, playerId: string | null | undefined): LogEntry | null {
+  if (e.audience.tag === 'Everyone' || e.audience.contents === playerId) return e
+  const head = logHead(e)
+  if (!head || !HIDDEN_DRAWS.has(head.contents[0])) return null
+  const { investigator } = head.contents[1]
+  const vars: Record<string, LogPart> = investigator ? { investigator } : {}
+  return { ...e, body: [{ tag: 'LogI18n', contents: ['log.drawsHiddenCard', vars] }], audience: { tag: 'Everyone' }, children: [] }
+}
+export const forSeat = (entries: readonly LogEntry[], playerId: string | null | undefined) =>
+  entries.flatMap((e) => seatEntry(e, playerId) ?? [])
+
 export const logRowSig = (e: LogEntry) => `${e.step}|${JSON.stringify(e.body)}`
 
 /* What a new log brings, against the one seen before (seq -> logRowSig). The engine

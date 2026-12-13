@@ -60,6 +60,7 @@
     "triggerBadge": "Trigger",
     "resolving": "Resolving",
     "forcedHeader": "Forced Effect",
+    "forcedOrder": "Several forced effects. Choose which resolves first.",
     "reactionHeader": "Reaction Window",
     "objectiveHeader": "Objective Ready",
     "fastHeader": "Fast Abilities",
@@ -379,7 +380,6 @@
       "investigatorDefeated": "Investigator defeated",
       "phase": "Phase"
     },
-    "drewCards": "Drew {count} card | Drew {count} cards",
     "cause": {
       "actionPassed": "{verb}: passed",
       "actionFailed": "{verb}: failed",

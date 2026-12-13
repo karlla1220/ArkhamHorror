@@ -10,6 +10,7 @@ import {
   type LogPart,
 } from '@/arkham/types/GameLog'
 import { logRefName, type DbCards } from '@/arkham/logRefName'
+import { forSeat } from '@/arkham/logNews'
 
 /* The game log as plain text, for the export dialog.
  *
@@ -162,9 +163,7 @@ export function logTranscriptLines(
   entries: readonly LogEntry[],
   ctx: TranscriptContext,
 ): string[] {
-  const visible = entries.filter(
-    (e) => e.audience.tag === 'Everyone' || e.audience.contents === ctx.playerId,
-  )
+  const visible = forSeat(entries, ctx.playerId)
   const out: string[] = []
   const state = { lastWasHeading: true }
   for (const item of groupLogEntries(visible)) pushItem(item, 0, ctx, out, state)
