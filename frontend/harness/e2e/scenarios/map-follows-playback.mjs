@@ -13,6 +13,13 @@ const state = (p) => p.evaluate(() => {
   return { scroll: [Math.round(s.scrollLeft), Math.round(s.scrollTop)], panning: s.dataset.panning !== undefined, playing: !!m, page: [scrollX, scrollY], view: [r.left, r.top, r.right, r.bottom].map(Math.round),
     anchor: a && [a.left, a.top, a.right, a.bottom].map(Math.round), modal: m && [m.left, m.top, m.right, m.bottom].map(Math.round) }
 })
+// The slider where the map shows one; a phone has none, and a double tap zooms to 3 there.
+const zoomIn = async (p) => {
+  const slider = p.locator('.zoom-slider')
+  if (await slider.isVisible()) return slider.fill('3.5')
+  const box = await p.locator('.location-cards-scroller').boundingBox()
+  await p.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+}
 export const steps = [
   {
     name: "zoomed and scrolled away, a row about Roland pans Daisy's map to him",
@@ -22,7 +29,7 @@ export const steps = [
       const film = await c.window('daisy', { video: !!process.env.FILM })
       const p = film.page
       await c.sleep(1500)
-      await p.locator('.zoom-slider').fill('3.5')
+      await zoomIn(p)
       await c.sleep(500)
       await p.evaluate(() => { const s = document.querySelector('.location-cards-scroller'); s.scrollTo(s.scrollWidth, s.scrollHeight) })
       await c.sleep(1500)
@@ -54,7 +61,7 @@ export const steps = [
       const w = await c.window('daisy')
       const p = w.page
       await c.sleep(1500)
-      await p.locator('.zoom-slider').fill('3.5')
+      await zoomIn(p)
       await c.sleep(500)
       await p.evaluate(() => { const s = document.querySelector('.location-cards-scroller'); s.scrollTo(s.scrollWidth, s.scrollHeight) })
       await c.sleep(1000)

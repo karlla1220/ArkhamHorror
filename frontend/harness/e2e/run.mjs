@@ -208,11 +208,11 @@ async function runScenario(name, device) {
      * table's own windows don't: hours of video nobody watches), `scale` shoots it at that
      * pixel density (a small card's frames). `stop` closes it and, for a video, saves
      * <name>.webm in the out dir; `ms()` is the time into the video. */
-    async window(seat, { video = false, scale = 1 } = {}) {
+    async window(seat, { video = false, scale } = {}) {
       const s = table.seats[seat]
       const vctx = await s.ctx.browser().newContext({
-        viewport: { width: 1600, height: 900 }, locale: 'ko-KR', deviceScaleFactor: scale,
-        ...(video ? { recordVideo: { dir: resolve(outDir, 'video'), size: { width: 1600, height: 900 } } } : {}),
+        ...DEVICES[device], locale: 'ko-KR', ...(scale ? { deviceScaleFactor: scale } : {}),
+        ...(video ? { recordVideo: { dir: resolve(outDir, 'video'), size: DEVICES[device].viewport } } : {}),
       })
       await vctx.addCookies([{ name: 'arkham-token', value: s.token, url: base }])
       await vctx.addInitScript(() => localStorage.setItem('language', 'ko'))
@@ -244,12 +244,20 @@ async function runScenario(name, device) {
     },
   }
 
-  // After every step, in every window: at most one focus screen, no errors.
-  async function invariants() {
+  // After every step, in every window: at most one focus screen, no errors, nothing a
+  // finger can't reach (table.mjs readLayout). Layout warnings go to the report only.
+  const layoutWarnings = new Map()
+  async function invariants(step) {
     const all = await ctx.readAll()
     const bad = names.filter((n) => all[n].surfaces.length > 1).map((n) => `${n} shows ${all[n].surfaces.map((s) => s.kind).join(' + ')}`)
+    const layout = []
+    for (const n of names) {
+      const { fail, warn } = await table.layout(n)
+      layout.push(...fail.map((f) => `${n}: ${f}`))
+      for (const w of warn) if (!layoutWarnings.has(w)) layoutWarnings.set(w, `step ${step}, ${n}`)
+    }
     const errs = errors.splice(0).map((e) => `${e.seat}: ${e.message.slice(0, 300)}`)
-    return [...bad, ...errs]
+    return [...bad, ...layout, ...errs]
   }
 
   // PERF_TRACE=<file>: a Chrome timeline trace of the first seat's window over the whole run (open in DevTools' Performance panel).
@@ -262,7 +270,7 @@ async function runScenario(name, device) {
     try {
       const note = await step.run(ctx)
       if (note) r.notes.push(note)
-      const problems = await invariants()
+      const problems = await invariants(i + 1)
       if (problems.length) throw new Error(problems.join('\n'))
       if (step.shot) r.shots = await ctx.shot(step.shot)
     } catch (e) {
@@ -314,6 +322,9 @@ async function runScenario(name, device) {
     '',
     `## Reload reproduction — ${reloads.length} checks, ${reloads.filter((r) => !r.ok).length} differ`,
     ...reloads.map((r) => `- step ${r.step}, ${r.seat} (${r.surfaces}): ${r.ok ? 'same' : `**differs**: ${r.diff.join('; ').replace(/\|/g, '\\|')}`}`),
+    '',
+    `## Layout warnings (${device}) — ${layoutWarnings.size || 'none'}`,
+    ...[...layoutWarnings].map(([w, at]) => `- ${at}: ${w.replace(/\|/g, '\\|')}`),
   ]
   writeFileSync(resolve(outDir, 'report.md'), lines.join('\n') + '\n')
   console.log(`\n${name} [${device}]: ${failed ? 'FAIL' : 'PASS'} in ${total}s — ${resolve(outDir, 'report.md')}`)

@@ -103,6 +103,72 @@ function readView({ surfaceClasses, readScreenSrc }) {
   }
 }
 
+// Runs in the page. What a finger can't reach: the page scrolling sideways, a focus
+// screen's button off the screen with nothing to scroll it in, or under another
+// element; and (warnings) targets under 24 CSS px (WCAG 2.5.8) or covered on the board.
+// A board target off the screen is not counted: the map pans and the hand swipes.
+function readLayout({ touch }) {
+  const W = innerWidth
+  const H = innerHeight
+  const name = (el) => `${el.tagName.toLowerCase()}.${[...el.classList].filter((c) => !c.includes('hover')).slice(0, 3).join('.')} "${(el.innerText ?? el.getAttribute('aria-label') ?? '').replace(/\s+/g, ' ').trim().slice(0, 30)}"`
+  const shown = (el) => {
+    const r = el.getBoundingClientRect()
+    const s = getComputedStyle(el)
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && Number(s.opacity) > 0.05
+  }
+  const clipX = (el) => ['hidden', 'auto', 'scroll', 'clip'].includes(getComputedStyle(el).overflowX)
+  const scroller = (el) => {
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const s = getComputedStyle(a)
+      if ((/(auto|scroll)/.test(s.overflowY) && a.scrollHeight > a.clientHeight) || (/(auto|scroll)/.test(s.overflowX) && a.scrollWidth > a.clientWidth)) return true
+    }
+    return false
+  }
+  // Fully under something else: the centre and four inset points all hit another element.
+  const covered = (el) => {
+    const r = el.getBoundingClientRect()
+    const pts = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([x, y]) => [r.left + r.width * x, r.top + r.height * y]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H)
+    if (!pts.length) return null
+    const hits = pts.map(([x, y]) => document.elementFromPoint(x, y))
+    return hits.every((h) => h && !el.contains(h) && !h.contains(el)) ? hits[0] : null
+  }
+  const fail = []
+  const warn = []
+  const doc = document.scrollingElement ?? document.documentElement
+  if (doc.scrollWidth > W + 1) {
+    // The outermost elements past the right edge with nothing clipping them.
+    const out = [...document.body.querySelectorAll('*')].filter((el) => {
+      if (el.getBoundingClientRect().right <= W + 1 || !shown(el)) return false
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (clipX(a)) return false
+      return true
+    })
+    const top = out.filter((el) => !out.includes(el.parentElement)).slice(0, 3)
+    fail.push(`the page scrolls sideways (${doc.scrollWidth}px in ${W}px): ${top.map((el) => `${name(el)} to ${Math.round(el.getBoundingClientRect().right)}px`).join(', ')}`)
+  }
+  const playback = [...document.querySelectorAll('.action-announcer')].some(shown)
+  const focus = [...document.querySelectorAll('.fs, .target-prompt-bar, .reaction-stack-panel, .spotlight')].filter(shown)
+  for (const el of focus.flatMap((box) => [...box.querySelectorAll('button')]).filter(shown)) {
+    const r = el.getBoundingClientRect()
+    if ((r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H || r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) && !scroller(el)) {
+      fail.push(`${name(el)} is off the screen (${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}) with nothing to scroll it in`)
+    } else if (!playback && !el.disabled) {
+      const over = covered(el)
+      if (over) fail.push(`${name(el)} is under ${name(over)}`)
+    }
+    if (touch && Math.min(r.width, r.height) < 24) warn.push(`small target ${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
+  }
+  if (!playback && !focus.length) {
+    for (const el of [...document.querySelectorAll('[class*="can-interact"]')].filter(shown)) {
+      const r = el.getBoundingClientRect()
+      if (r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H) continue
+      const over = covered(el)
+      if (over) warn.push(`board target ${name(el)} is under ${name(over)}`)
+      if (touch && Math.min(r.width, r.height) < 24) warn.push(`small target ${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
+    }
+  }
+  return { fail, warn }
+}
+
 // One line per screen state, for the recorder's "went back" check.
 export async function openTable({ base, gameId, seats, headed = false, onError, device = 'desktop' }) {
   const browser = await chromium.launch({ headless: !headed })
@@ -155,6 +221,7 @@ export async function openTable({ base, gameId, seats, headed = false, onError, 
     seats: table,
     read: (name) => table[name].page.evaluate(readScreen, SURFACE_CLASSES),
     view: (name) => table[name].page.evaluate(readView, { surfaceClasses: SURFACE_CLASSES, readScreenSrc: readScreen.toString() }),
+    layout: (name) => table[name].page.evaluate(readLayout, { touch: Boolean(DEVICES[device].hasTouch) }),
     async reload(name) {
       segments[name].push(await current(name))
       await table[name].page.reload()

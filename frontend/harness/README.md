@@ -210,8 +210,19 @@ by `all` (for probes while writing one).
 - `PERF_TRACE=<file>` (add `PERF_INVALIDATION=1` for which node and change caused each style recalc) records a Chrome timeline trace of the first seat's window
   over the whole run (open it in DevTools' Performance panel).
 
-**What every step checks:** at most one focus screen per window and no console
-errors or page errors.
+**What every step checks:** at most one focus screen per window, no console
+errors or page errors, and nothing a finger can't reach (`table.mjs`
+`readLayout`): the page scrolling sideways, a focus screen's button off the
+screen with nothing to scroll it in, or fully under another element. The
+report's "Layout warnings" lists, without failing, targets under 24 CSS px on a
+touch device (WCAG 2.5.8) and board targets fully covered while no focus screen
+is open.
+
+**Devices** (`--device`, `devices.mjs`): `desktop` 1600×900 mouse (default);
+touch: `phone` 390×844, `phoneSmall` 360×640, `phoneLand` 844×390 (a phone held
+sideways), `fold` 700×840, `foldWide` 1000×840. `both` is desktop + phone, `all`
+every one. Serve with the harness vite config: the dev server's Vue DevTools
+button sits on a phone's bottom-centre buttons.
 
 **Reload reproduction** (`c.reloadSame(seat)`): reloads one window and checks
 it shows what it showed before (AGENTS.md: the same backend state gives the
