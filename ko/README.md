@@ -7,6 +7,7 @@
 |---|---|
 | [`truenas/`](truenas/README.md) | **실제 서빙.** TrueNAS Custom App(compose 하나)입니다. 실행할 때마다 `origin/main`을 받아 빌드합니다. |
 | [`macmini/`](macmini/README.md) | 맥미니 Docker 서빙. 루트 compose에 덧씌우는 설정이고, 이미지를 맥미니에서 직접 빌드하며 한국어 카드 이미지를 마운트합니다. |
+| [`tts-and-ai.md`](tts-and-ai.md) | 나레이션 음성(TTS)과 덱 향상 AI 추천(advisor)을 배포·개발에서 켜는 법, API 키 넣는 곳. |
 | `update.sh` | WSL 로컬 스택용. 체크아웃을 `origin/main`으로 맞추고(ff-only) 다시 빌드합니다. |
 | `build-frontend.sh` | WSL 로컬 스택용. 체크아웃 그대로 `frontend/dist`를 빌드합니다(필요하면 카드 번역 임포트까지). |
 
