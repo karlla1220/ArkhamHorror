@@ -64,6 +64,12 @@ export function savedDeckOf(decks: Deck[], inv: Investigator): Deck | null {
   return decks.find((d) => !!d.url && d.url === inv.deckUrl) ?? null
 }
 
+/* The saved deck's side deck in ArkhamDB codes (the server keeps the game's "c" ids). */
+export function savedSideSlots(savedDeck: Deck | null): Record<string, number> | undefined {
+  const side = savedDeck?.list.sideSlots
+  return side ? Object.fromEntries(Object.entries(side).map(([code, n]) => [code.replace(/^c/, ''), n])) : undefined
+}
+
 /* The campaign deck as a swap session: the campaign's cards, the saved deck's
  * meta, the game's taboo list (the roster can change it), the XP on hand, and
  * the cards this campaign's pool offers that the app implements. */
@@ -71,9 +77,10 @@ export function upgradeSession(game: Game, inv: Investigator, savedDeck: Deck | 
   const list = savedDeck?.list
   return createSession(
     {
-      investigator_code: list?.investigator_code ?? inv.cardCode.replace(/^c/, ''),
+      // Our server hands a saved deck back with the game's card ids ("c01001"); the rule code takes ArkhamDB codes.
+      investigator_code: (list?.investigator_code ?? inv.cardCode).replace(/^c/, ''),
       slots: slotsOf(campaignCards(game, inv).map((c) => c.cardCode)),
-      sideSlots: list?.sideSlots,
+      sideSlots: savedSideSlots(savedDeck),
       meta: list?.meta ?? '{}',
       taboo_id: inv.taboo ? tabooListToId(inv.taboo) : null,
     },
@@ -90,7 +97,7 @@ export function adviceRequest(game: Game, inv: Investigator, savedDeck: Deck | n
     investigatorId: inv.id,
     lang: opts.lang,
     investigator: { code: inv.cardCode.replace(/^c/, ''), name: inv.name.title },
-    deck: { investigator_code: s.prev.investigator_code, slots: s.prev.slots, meta: s.prev.meta, taboo_id: s.prev.taboo_id, sideSlots: savedDeck?.list.sideSlots },
+    deck: { investigator_code: s.prev.investigator_code, slots: s.prev.slots, meta: s.prev.meta, taboo_id: s.prev.taboo_id, sideSlots: savedSideSlots(savedDeck) },
     xpAvailable: s.xp,
     guide: opts.guide,
     trauma: { physical: inv.physicalTrauma, mental: inv.mentalTrauma },

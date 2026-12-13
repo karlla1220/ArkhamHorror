@@ -12,7 +12,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { Investigator } from '@/arkham/types/Investigator'
 import type { ArkhamDbDecklist, Deck } from '@/arkham/types/Deck'
 import type { DeckValidationError } from '@/arkham/deckUpgrade/deckValidation'
-import { adviceRequest, campaignInfo as campaignInfoOf, deckGuide, nextStepAfterUpgrade, savedDeckOf, unavailableReason, upgradeSession } from '@/arkham/deckUpgrade/adviceRequest'
+import { adviceRequest, campaignInfo as campaignInfoOf, deckGuide, nextStepAfterUpgrade, savedDeckOf, savedSideSlots, unavailableReason, upgradeSession } from '@/arkham/deckUpgrade/adviceRequest'
 import { loadUpgradeData, type UpgradeData } from '@/arkham/deckUpgrade/upgradeData'
 import {
   inOptions, newErrors, nextDecklist, outOptions, reasonFor, upgradePairs, xpSpent,
@@ -240,7 +240,7 @@ async function submit() {
     investigator_code: next.investigator_code ?? '',
     investigator_name: props.investigator.name.title,
     slots: next.slots,
-    sideSlots: savedDeck.value?.list.sideSlots,
+    sideSlots: savedSideSlots(savedDeck.value ?? null),
     meta: typeof next.meta === 'string' ? next.meta : JSON.stringify(next.meta ?? {}),
     taboo_id: next.taboo_id ?? null,
   }
