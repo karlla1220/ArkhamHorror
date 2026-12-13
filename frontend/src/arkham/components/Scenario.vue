@@ -944,6 +944,21 @@ function keepMapPlace() {
   if (Math.abs(top - s.scrollTop) > 1) s.scrollTop = top
   mapPlaced = { sw: s.scrollWidth, sh: s.scrollHeight, cw: s.clientWidth, ch: s.clientHeight }
 }
+/* The grid's size changes whenever a cell comes or goes -- a location revealed mid-game is drawn
+ * only once its playback reaches it, after the `locations` watch has run -- so its zoom margins
+ * (updateScrollMargins) follow its own size. Stale, a zoomed-in grid overflows the stage: the
+ * music player past its edge then sits over the last column. Margins don't change the box
+ * observed, so this doesn't loop. */
+let gridSizeObserver: ResizeObserver | null = null
+watch(locationMap, (m) => {
+  gridSizeObserver?.disconnect()
+  const grid = (m as { $el?: Element } | null)?.$el ?? m
+  if (!(grid instanceof Element)) return
+  gridSizeObserver ??= new ResizeObserver(() => void updateScrollMargins())
+  gridSizeObserver.observe(grid)
+}, { flush: 'post' })
+onBeforeUnmount(() => gridSizeObserver?.disconnect())
+
 let mapPlaceObserver: ResizeObserver | null = null
 watch(scrollerRef, (s) => {
   mapPlaceObserver?.disconnect()
