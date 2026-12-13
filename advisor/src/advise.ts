@@ -16,14 +16,12 @@ import { placeholders, substituteNames } from './names'
 import { requestPrompt, shownCandidates, stablePrompt, systemPrompt, type PromptCards, type PromptContext } from './prompt'
 import type { Translator } from './translate'
 
-export const PRESETS = ['balanced', 'combat', 'clues', 'survive', 'economy', 'guide'] as const
 export const THINKING = ['low', 'medium', 'high'] as const
 export type Thinking = (typeof THINKING)[number]
 
 export type AdviseRequest = PromptContext & {
   gameId: string
   investigatorId: string
-  preset: (typeof PRESETS)[number]
   /** The campaign deck as it is now. */
   deck: UpgradeDecklist
   xpAvailable: number

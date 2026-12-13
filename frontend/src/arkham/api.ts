@@ -1687,8 +1687,6 @@ export type UpgradeAdviceRequest = {
   /** The campaign deck now: the advice is checked against it and this XP. */
   deck: { investigator_code?: string; slots: Record<string, number>; meta?: string | Record<string, unknown> | null; taboo_id?: number | null; sideSlots?: Record<string, number> }
   xpAvailable: number
-  preset: 'balanced' | 'combat' | 'clues' | 'survive' | 'economy' | 'guide'
-  note?: string
   guide?: string
   trauma?: { physical: number; mental: number }
   team?: { code: string; name: string }[]

@@ -85,22 +85,12 @@
         },
         "ai": {
             "off": "AI recommendations are not available on this server. You can build swaps on the Edit swaps tab.",
-            "preset": "Direction",
-            "note": "One-line request (optional), e.g. keep my Machetes",
             "ask": "Get recommendations",
             "asking": "Making recommendations… (checking the rules)",
             "failed": "Could not get AI recommendations.",
             "how": "How to play {card}:",
             "alternatives": "Remove a different card ({n})",
             "hideAlternatives": "Hide alternatives",
-            "presets": {
-                "balanced": "Balanced",
-                "combat": "Fight",
-                "clues": "Clues",
-                "survive": "Survive",
-                "economy": "Resources & draw",
-                "guide": "Follow the deck guide"
-            },
             "received": "{n} swap(s) so far · still receiving…",
             "retrying": "{n} swap(s) so far · asking again for the ones that broke the rules (retry {retry})",
             "none": "No recommendation passed the rules. You can build swaps on the Edit swaps tab.",

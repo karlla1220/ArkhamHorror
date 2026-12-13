@@ -37,7 +37,7 @@ const request: AdviseRequest = {
   gameId: 'g', investigatorId: 'c01001', lang: 'en',
   investigator: { code: '01001', name: 'Roland Banks' },
   deck: { investigator_code: '01001', slots: ROLAND, meta: '{}' },
-  xpAvailable: 4, preset: 'combat',
+  xpAvailable: 4,
   team: [{ code: '01002' }, { code: '01005' }],
   campaign: { name: 'The Night of the Zealot', played: 'The Gathering', next: 'The Midnight Masks' },
   candidates: english.map((c) => c.code),
@@ -181,7 +181,7 @@ test('the prompt puts the stable part first, behind a cache breakpoint', async (
   assert.match(first.content[0].text, /^## Investigator: Roland Banks \(01001\)/)
   assert.doesNotMatch(first.content[0].text, /[가-힣]/)
   assert.match(first.content[0].text, /## Team \(other investigators\)[\s\S]*Daisy Walker[\s\S]*## Campaign[\s\S]*Next scenario: The Midnight Masks[\s\S]*## DECK[\s\S]*## CANDIDATES/)
-  assert.match(first.content[1].text, /^XP AVAILABLE: 4\nDIRECTION: defeat enemies faster/)
+  assert.match(first.content[1].text, /^XP AVAILABLE: 4\nDIRECTION: decide it yourself from this investigator's role in the team/)
   assert.match(prompts[0].system, /Do NOT write XP amounts or resource numbers/)
   assert.match(prompts[0].system, /Refer to every card ONLY as a placeholder/)
 })
@@ -345,7 +345,7 @@ test('the HTTP side: statuses before the stream, NDJSON after, a repeated ask re
   assert.equal(calls(), 1)
 
   // A different ask in the same upgrade window is over the limit.
-  assert.equal((await post({ ...request, preset: 'clues' })).status, 429)
+  assert.equal((await post({ ...request, guide: 'another guide' })).status, 429)
 })
 
 test('ADVISOR_MODEL picks the provider and model', () => {

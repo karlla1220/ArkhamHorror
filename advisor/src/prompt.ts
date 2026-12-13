@@ -46,17 +46,6 @@ export type PromptContext = {
   team?: { code: string; name?: string }[]
   campaign?: { name?: string; played?: string; next?: string }
   guide?: string
-  preset: string
-  note?: string
-}
-
-export const PRESET_TEXT: Record<string, string> = {
-  balanced: 'shore up whatever the deck is weakest at',
-  combat: 'defeat enemies faster',
-  clues: 'investigate and discover clues',
-  survive: 'survive: soak damage and horror, avoid attacks',
-  economy: 'more resources and card draw',
-  guide: 'follow the upgrade plan in the deck guide',
 }
 
 const ICON_WORDS: Record<string, string> = {
@@ -274,8 +263,8 @@ export function stablePrompt(ctx: PromptContext, session: Session, cards: Prompt
 export function requestPrompt(ctx: PromptContext, session: Session): string {
   return [
     `XP AVAILABLE: ${session.xp}`,
-    `DIRECTION: ${PRESET_TEXT[ctx.preset] ?? ctx.preset}`,
-    ctx.note ? `PLAYER'S REQUEST: ${ctx.note}` : '',
+    // The player does not pick a direction: the party decides what this deck should become.
+    "DIRECTION: decide it yourself from this investigator's role in the team (the teammates above), the deck guide and the next scenario; aim the picks at what this party most lacks.",
     'Give 8 to 10 picks, most useful first, then their details in the same order.',
   ].filter(Boolean).join('\n')
 }

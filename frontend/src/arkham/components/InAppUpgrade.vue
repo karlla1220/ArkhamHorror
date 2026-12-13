@@ -15,6 +15,7 @@ import type { Investigator } from '@/arkham/types/Investigator'
 import type { ArkhamDbDecklist, Deck } from '@/arkham/types/Deck'
 import { arkhamDbCardSource, type ArkhamDbCardRecord, type ArkhamDbTabooList } from '@/arkham/deckUpgrade/arkhamDbSource'
 import type { DeckValidationError } from '@/arkham/deckUpgrade/deckValidation'
+import { campaignCardPool } from '@/arkham/deckUpgrade/cardPool'
 import {
   createSession, inOptions, newErrors, nextDecklist, outOptions, reasonFor, slotsOf, upgradePairs, xpSpent,
   type Blocked, type Recommendation, type Swap,
@@ -26,9 +27,6 @@ const emit = defineEmits<{ submitted: [] }>()
 const { t, locale } = useI18n()
 
 const recommendations = ref<Recommendation[]>([])
-const presets = ['balanced', 'combat', 'clues', 'survive', 'economy', 'guide'] as const
-const preset = ref<UpgradeAdviceRequest['preset']>('balanced')
-const note = ref('')
 const asking = ref(false)
 // 'off': no advisor behind /advisor/ (or it is not configured), so the AI part hides.
 const aiState = ref<'idle' | 'off' | 'error'>('idle')
@@ -86,8 +84,6 @@ async function askAdvice() {
       investigator: { code: inv.cardCode.replace(/^c/, ''), name: inv.name.title },
       deck: { investigator_code: s.prev.investigator_code, slots: s.prev.slots, meta: s.prev.meta, taboo_id: s.prev.taboo_id, sideSlots: list?.sideSlots },
       xpAvailable: s.xp,
-      preset: preset.value,
-      note: note.value.trim() || undefined,
       guide: await deckGuide(),
       trauma: { physical: inv.physicalTrauma, mental: inv.mentalTrauma },
       team: Object.values(props.game.investigators)
@@ -206,7 +202,7 @@ const session = computed(() => {
     },
     inv.xp - inv.spentXp,
     source.value,
-    cardStore.cards.map((c) => c.cardCode.replace(/^c/, '')),
+    campaignCardPool(cardStore.cards.map((c) => c.cardCode.replace(/^c/, '')), props.game.campaign?.id),
   )
 })
 
@@ -360,12 +356,7 @@ async function submit() {
               <h3>{{ t('upgrade.inApp.aiTitle') }}</h3>
               <p v-if="aiState === 'off'" class="hint">{{ t('upgrade.inApp.ai.off') }}</p>
               <template v-else>
-                <div class="presets" role="group" :aria-label="t('upgrade.inApp.ai.preset')">
-                  <span class="hint">{{ t('upgrade.inApp.ai.preset') }}</span>
-                  <button v-for="p in presets" :key="p" class="chip" :aria-pressed="preset === p" @click="preset = p">{{ t(`upgrade.inApp.ai.presets.${p}`) }}</button>
-                </div>
                 <div class="ask-row">
-                  <input v-model="note" class="search" maxlength="200" :placeholder="t('upgrade.inApp.ai.note')" :aria-label="t('upgrade.inApp.ai.note')" />
                   <button class="primary ask" :disabled="asking" @click="askAdvice">{{ asking ? t('upgrade.inApp.ai.asking') : t('upgrade.inApp.ai.ask') }}</button>
                 </div>
                 <p v-if="progress" class="hint" role="status">{{ progress }}</p>
@@ -515,7 +506,7 @@ h3, h4 {
   align-items: center;
   gap: 8px;
 }
-.presets, .ask-row {
+.ask-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
