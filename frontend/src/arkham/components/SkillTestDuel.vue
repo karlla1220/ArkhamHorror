@@ -634,8 +634,11 @@ onBeforeUnmount(() => {
 }
 .st-duel__number {
   display: inline-block;
-  /* Albertus: lining figures (ink 0..771 for every digit), so 3 and 5 sit level on the success band; Georgia's 3 4 5 7 9 hang ~180/1000 below. */
-  font: 400 4.6rem/1 Albertus, Georgia, serif;
+  /* Arkham, the face of the skill values on an investigator card. Every digit's ink spans
+     -76..625 of 1000 (Georgia's 3 4 5 7 9 hang ~180 below), so they all sit level; its
+     middle (275) is 0.025em above a line-height 1 box's (hhea 750/-250), hence the nudge. */
+  font: 400 4.6rem/1 Arkham, Georgia, serif;
+  translate: 0 0.025em;
   font-variant-numeric: tabular-nums;
   color: var(--hovered);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
