@@ -6,6 +6,9 @@ export const DEVICES = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   // A foldable opened (Galaxy Z Fold inner screen, ~700 CSS px wide): still the phone layout, wider.
   fold: { viewport: { width: 700, height: 840 }, deviceScaleFactor: 2.5, hasTouch: true, isMobile: true },
+  // The fold opened in Chrome with its tab strip and address bar showing (a player's screenshot,
+  // 2026-12-13: 1800×1573 device px of page): the height a focus screen really gets there.
+  foldChrome: { viewport: { width: 800, height: 700 }, deviceScaleFactor: 2.25, hasTouch: true, isMobile: true },
   // The same opened sideways (~1000px): the board's phone layout reaches it (--layout-compact-max 1100).
   foldWide: { viewport: { width: 1000, height: 840 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   // A small Android phone (360×640): the least height a focus screen and the hand must share.
