@@ -173,7 +173,9 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   position: relative;
   min-width: min(320px, 90vw);
   max-width: var(--fs-column-max, min(620px, 92vw));
-  max-height: calc(100vh - 102px);
+  /* dvh, not vh: a phone browser's vh is its height with the address bar hidden, which put
+     the buttons under the bar's edge while it shows. */
+  max-height: calc(100dvh - 102px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -315,14 +317,14 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   max-width: 820px;
   /* Sized by what it holds; a screen that wants the full width sets it. */
   width: var(--fs-modal-width, auto);
-  max-height: calc(100vh - 166px);
+  max-height: calc(100dvh - 166px);
 }
 .fs--modal .fs-column,
 .fs--anchored .fs-column {
   flex: 1;
   min-width: min(420px, 90vw);
   max-width: none;
-  max-height: calc(100vh - 166px);
+  max-height: calc(100dvh - 166px);
   gap: 0;
   padding: 0;
   border: 2px solid var(--gothic-brass-strong);

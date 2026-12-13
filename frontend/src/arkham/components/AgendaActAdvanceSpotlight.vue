@@ -227,14 +227,14 @@ function confirmAdvance() {
   display: block;
   width: 100%;
   height: auto;
-  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
   object-fit: contain;
 }
 
 /* The translated back floats beside the card, like the rest of the scene. */
 .aas-text-panel {
   width: min(380px, 34vw);
-  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -275,9 +275,12 @@ function confirmAdvance() {
   .aas-card-frame {
     width: min(520px, 90vw);
   }
+  /* Under the card the text takes the column's whole width (a narrow panel wrapped every few
+     words on a phone) and scrolls with the card as one page, not in a box of its own. */
   .aas-text-panel {
-    width: min(520px, 90vw);
-    max-height: 36vh;
+    width: 100%;
+    max-height: none;
+    overflow-y: visible;
   }
 }
 </style>
