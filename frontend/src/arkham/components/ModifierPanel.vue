@@ -256,7 +256,7 @@ const statLabel = (r: StatReading) =>
   box-shadow: none;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .modifier-panel {
     --source-size: 46px;
   }

@@ -2359,7 +2359,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   gap: 6px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1400px) {
   .st-card-pane {
     flex: 0 0 150px;
   }
@@ -2373,7 +2373,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
    target card is a thumbnail at the heading's start, one line with the title (a tap opens
    the card view); the source card is the cause row's. Three classes to outrank
    FocusStage's scoped rules. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   :global(.fs.skill-test-focus-wrapper.fs--scene) {
     padding: 86px 8px 8px;
   }

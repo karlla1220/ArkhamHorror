@@ -145,7 +145,7 @@ const allResolved = computed(() => {
   border: 1px solid rgba(255, 255, 255, 0.2);
   flex-grow: 0;
   min-width: fit-content;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     margin: 0;
     margin-top: -8px;
   }
@@ -169,7 +169,7 @@ const allResolved = computed(() => {
   align-self: center;
   padding: 10px;
   gap: 10px;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     padding: 5px;
   }
 }

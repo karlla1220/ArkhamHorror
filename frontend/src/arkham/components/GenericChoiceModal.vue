@@ -525,7 +525,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   border-radius: 10px;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .gc-card-pane__img { width: 140px; }
 }
 

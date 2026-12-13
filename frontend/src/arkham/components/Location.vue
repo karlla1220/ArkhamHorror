@@ -1219,7 +1219,7 @@ img.card.source-highlight {
 
 /* Phone: the investigators stand side by side, two to a row (a third or fifth starts the
    next), not in a tall column beside the place; each one's action pips stay on one line. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .location-investigator-column {
     display: grid;
     grid-template-columns: repeat(2, auto);
@@ -1346,12 +1346,12 @@ img.card.source-highlight {
   }
   &.clues {
     top: 10%;
-    @media (max-width: 800px) and (orientation: portrait) {
+    @media (max-width: 1100px) and (orientation: portrait) {
       top: 35% !important;
       left: 50% !important;
     }
   }
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     &:deep(.poolItem) {
       width: calc(var(--card-width) * 0.6) !important;
     }
@@ -1624,7 +1624,7 @@ img.card.source-highlight {
     grid-template-columns: minmax(60px, max-content) 60px 1fr minmax(60px, max-content);
   }
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     grid-column-gap: 0.5px;
   }
 }

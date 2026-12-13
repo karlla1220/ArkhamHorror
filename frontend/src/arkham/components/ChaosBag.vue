@@ -292,7 +292,7 @@ const choose = (idx: number) => emit('choose', idx)
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-   @media (max-width: 800px) and (orientation: portrait) {
+   @media (max-width: 1100px) and (orientation: portrait) {
     position:absolute;
     width: 100%;
     left: 0;
@@ -307,7 +307,7 @@ const choose = (idx: number) => emit('choose', idx)
   justify-content: center;
   /* slots with a pill are taller; align on the token edge, not the slot top */
   align-items: flex-end;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr 3fr 1fr 1fr 1fr;
     .token-slot {

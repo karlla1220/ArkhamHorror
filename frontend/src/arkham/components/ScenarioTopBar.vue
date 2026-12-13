@@ -1297,7 +1297,7 @@ const actEntries = computed(() =>
 
 /* Phone (--layout-compact-max): the scenario chip and totals on the first row, the off-map
    side beside them; the agenda and act banners share the second row's whole width. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .scenario-top-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     /* Off-map cards (a global enemy, a pursuit pile …) stand right of the act on the banners'

@@ -268,7 +268,7 @@ onUnmounted(() => {
     width: max(100%, 0.1vw);
     justify-content: center;
     min-height: fit-content;
-    @media (max-width: 800px) and (orientation: portrait) {
+    @media (max-width: 1100px) and (orientation: portrait) {
       
       &:before {
         font-size: 2.0em !important;
@@ -283,7 +283,7 @@ onUnmounted(() => {
   }
 
   :deep(span) {
-    @media (max-width: 800px) and (orientation: portrait) {
+    @media (max-width: 1100px) and (orientation: portrait) {
       &:before {
         font-size: 2.0em !important;
       }

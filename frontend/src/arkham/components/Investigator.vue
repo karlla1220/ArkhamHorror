@@ -856,7 +856,7 @@ i.action {
   gap: 2px;
   width: min-content;
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     width: 48%;
     display: flex;
     flex-direction: row;
@@ -985,7 +985,7 @@ i.action {
       0 0 3px rgba(0, 0, 0, 0.55);
   }
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     display: flex;
     flex-direction: column;
     width: max-content;
@@ -1012,7 +1012,7 @@ i.action {
   text-align: center;
   border-top-left-radius: 5px;
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     border-top-right-radius: 5px;
   }
 }
@@ -1035,7 +1035,7 @@ i.action {
   text-align: center;
   border-top-right-radius: 5px;
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     border-top-right-radius: 0;
     border-bottom-left-radius: 5px;
     border-bottom-right-radius: 5px;
@@ -1085,7 +1085,7 @@ i.action {
   flex-direction: column;
   gap: 2px;
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     width: 100%;
   }
 }
@@ -1098,7 +1098,7 @@ i.action {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
@@ -1125,7 +1125,7 @@ i.action {
   @media (prefers-color-scheme: light) {
     color: #efefef;
   }
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     margin-left: 0;
     flex-direction: row;
     align-items: flex-start;
@@ -1167,7 +1167,7 @@ i.action {
     border-radius: 5px;
   }
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     width: auto;
 
     > .card {
@@ -1321,12 +1321,12 @@ i.diamond {
 }
 
 /* What the phone layout shows and the wide one does not, and back (--layout-compact-max). */
-@media (min-width: 801px) {
+@media (min-width: 1101px) {
   .compact-only {
     display: none !important;
   }
 }
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .wide-only {
     display: none !important;
   }

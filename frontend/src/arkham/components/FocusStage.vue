@@ -391,11 +391,11 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   .fs--scene { animation: none; }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1400px) {
   .fs--modal { padding: 54px 16px 80px; }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .fs-stage {
     flex-direction: column;
     gap: 16px;

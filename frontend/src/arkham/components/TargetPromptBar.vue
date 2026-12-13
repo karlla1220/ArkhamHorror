@@ -488,7 +488,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 }
 
 /* Phone: the narrow column keeps the names and drops the art (the map shows it). */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .target-prompt-bar--stacked {
     max-height: 40vh;
     padding: 6px;

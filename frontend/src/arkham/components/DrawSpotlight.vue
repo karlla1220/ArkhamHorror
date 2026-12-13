@@ -498,7 +498,7 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .spotlight {
     --spotlight-card-width: min(220px, 55vw);
   }

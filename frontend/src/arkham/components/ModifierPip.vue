@@ -211,7 +211,7 @@ const title = computed(() =>
 }
 
 /* A mouse hits a 13px dot without help; reclaim the rest for the card. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
 
   .modifier-pip__count {
     width: 15px;

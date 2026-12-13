@@ -383,7 +383,7 @@ const isTreacheryCard = computed(
   }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .crf-card-flip,
   .crf-card-flip .card.back,
   .crf-card-flip :deep(.card) {

@@ -337,7 +337,9 @@ function triggerChoice(index: number) {
   height: 100%;
   user-select: none;
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  /* A phone has no room for the phase column in either orientation (a fold held either way
+     laid it over the investigator row and the hand); the phase shows as the round's title. */
+  @media (max-width: 1100px) {
     display: none;
   }
 }
@@ -656,9 +658,9 @@ function triggerChoice(index: number) {
 }
 
 /* Phone: no column of its own; it floats at the map's top right, as big as what it
-   holds (the phase list is hidden in portrait above), so the investigator row and the
+   holds (the phase list is hidden above), so the investigator row and the
    hand below keep the full width. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .phase-reaction-dock {
     position: fixed;
     top: 166px;

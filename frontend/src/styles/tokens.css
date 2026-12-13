@@ -3,13 +3,15 @@
 
   --nav-height: 36px;
 
-  /* The one width boundary of the game layout: at or below it, the phone layout.
-     Media queries cannot read a custom property, so game CSS writes the same
-     number, `@media (max-width: 800px)`; JS reads this token (useLayout.ts). */
-  --layout-compact-max: 800px;
+  /* The one width boundary of the game board's layout: at or below it, the phone layout.
+     1100, not a phone's 800: a fold opened sideways or a small tablet (~1000px) broke the
+     desktop board, so it takes the phone one. Media queries cannot read a custom property,
+     so the board's CSS writes the same number, `@media (max-width: 1100px)`; JS reads this
+     token (useLayout.ts). Screens outside the board (decks, campaign setup) keep 800. */
+  --layout-compact-max: 1100px;
   /* A narrower desktop: the focus stages shrink their side padding below it
-     (FocusStage.vue, SkillTestFocusModal.vue). Same rule: CSS writes 1100px. */
-  --layout-narrow-max: 1100px;
+     (FocusStage.vue, SkillTestFocusModal.vue). Same rule: CSS writes 1400px. */
+  --layout-narrow-max: 1400px;
   /* The phone's portrait sheet (the investigator's slots, piles and decks) is no wider
      than this; on a fold or a tablet held upright it keeps to the left, over the portrait. */
   --layout-foot-max: 480px;

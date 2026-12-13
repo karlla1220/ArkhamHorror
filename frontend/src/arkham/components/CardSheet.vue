@@ -320,7 +320,7 @@ function choose(index: number) {
 }
 
 /* Phone: stacked, the card on top and the buttons at the foot of the screen. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .card-sheet {
     align-items: stretch;
   }

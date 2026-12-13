@@ -3560,7 +3560,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     padding-top: 10px;
     padding-bottom: 0;
     min-height: calc(var(--card-height) + 10px);
@@ -3627,7 +3627,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
    strip (heights: --foot-* in tokens.css), the action dock on the row's right end, the sheet the
    portrait opens above them (InvestigatorHudDock). Investigate, move, fight and evade
    are on the map (a tap on a location or enemy opens its actions). */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .left-hud-column {
     position: fixed;
     left: 0;
@@ -3765,7 +3765,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   }
 }
 /* Phone: a narrow column on the right, so a list of map targets leaves the map to tap. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .focus-pill-stack {
     width: min(170px, 46vw);
   }
@@ -3875,8 +3875,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px) * var(--map-zoom, 1));
   min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
   /* A phone's grid already pads its edge by 140px (locationStylesNow's mobileEdgePadding, at
-     the same 800px as --layout-compact-max): the player takes that room, still 24px past the cards. */
-  @media (max-width: 800px) {
+     the same 1100px as --layout-compact-max): the player takes that room, still 24px past the cards. */
+  @media (max-width: 1100px) {
     padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px - 140px) * var(--map-zoom, 1));
   }
 }
@@ -3904,7 +3904,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   overflow: hidden;
   flex: 1;
   position: relative;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     padding-top: 5px;
     padding-bottom: 5px;
   }
@@ -4474,7 +4474,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 
 .scenario-decks {
   gap: 5px;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     display:flex !important;
   }
 }
@@ -4964,7 +4964,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
      are fixed at the foot of the screen (the left HUD column, Player.vue); the seat
      tabs ride on the row and the deck dock is in the portrait's sheet, so the zone is
      only this room and the map ends above it. */
-  @media (max-width: 800px) {
+  @media (max-width: 1100px) {
     padding-bottom: calc(var(--foot-hand) + var(--foot-strip) + var(--foot-row));
     &:has(.hand-area--collapsed) {
       padding-bottom: calc(48px + var(--foot-strip) + var(--foot-row));
@@ -5222,7 +5222,7 @@ tokens.json), so nothing here may repaint them. */
   position: relative;
 }
 /* Phone: the column stays fixed above the hand (its ::after dim still covers it). */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .scenario--focus .left-hud-column {
     position: fixed;
   }

@@ -341,7 +341,7 @@ const hiGradId = computed(() => `auxMagentaHi-${iid.value}`)
   align-self: center;
 }
 
-@media (max-width: 800px) and (orientation: portrait) {
+@media (max-width: 1100px) and (orientation: portrait) {
   .resources {
     gap: 4px;
     margin-top: auto;
