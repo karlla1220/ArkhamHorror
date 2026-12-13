@@ -46,7 +46,9 @@ button {
   /* The platform UI face renders crisper at this size than the body font: none of
      the bundled faces is a UI sans, they are all display/flavour faces. */
   font-family: "GyeonggiBatang", system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: min(12px, 2vw);
+  /* Was min(12px, 2vw): the same 12px from 600px up, but 7.8px on a 390px phone, where a
+     button without its own size (a choice on the advance spotlight) could not be read. */
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
   color: var(--text);

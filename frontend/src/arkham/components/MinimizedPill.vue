@@ -121,4 +121,11 @@ const onBoard =
   font-weight: 700;
   cursor: pointer;
 }
+/* A finger's size (27px tall was a miss on a phone). */
+@media (max-width: 1100px) {
+  .minimized-pill__btn,
+  .minimized-pill :slotted(button) {
+    min-height: 36px;
+  }
+}
 </style>

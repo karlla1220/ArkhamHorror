@@ -1288,6 +1288,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           class="st-modifier-pill"
           :data-image-id="modifierSource(modifier)"
           data-card-overlay-above="true"
+          @click="!finePointer && openSheet(modifierSource(modifier), [])"
         >
           <span v-if="modifier.type.tag === 'CannotCommitCards'">
             {{ cannotCommitCardsToWords(modifier.type) }}
@@ -2381,7 +2382,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     position: relative;
     width: 100%;
     height: 100%;
-    max-width: 100%;
+    /* As wide as the column, centred: a fold opened sideways (1000px) had it at the left. */
+    max-width: var(--fs-column-max);
+    margin-inline: auto;
     align-items: stretch;
     gap: 0;
   }

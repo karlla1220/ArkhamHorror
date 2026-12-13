@@ -400,6 +400,15 @@ const anchored = computed(() => Boolean(props.anchor?.left))
     flex-direction: column;
     gap: 16px;
   }
+  /* A finger's size. */
+  .fs-dismiss {
+    width: 40px;
+    height: 40px;
+  }
+  .fs :slotted(.fs-btn),
+  .fs :slotted(.fs-primary) {
+    min-height: 40px;
+  }
   .fs-column--ruled {
     padding-left: 0;
     border-left: 0;

@@ -5,9 +5,11 @@ import type { Source } from '@/arkham/types/Source';
 import * as CardT from '@/arkham/types/Card';
 import Card from '@/arkham/components/Card.vue';
 import Draggable from '@/components/Draggable.vue';
+import CardSheet from '@/arkham/components/CardSheet.vue';
+import { useFinePointer } from '@/arkham/composables/useLayout';
 import { useDebug } from '@/arkham/debug'
 import * as DebugMove from '@/arkham/debugCardMove';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import * as ArkhamGame from '@/arkham/types/Game';
 
 const debug = useDebug()
@@ -58,6 +60,16 @@ const emit = defineEmits<{
   close: []
 }>()
 
+// A finger has no hover: a tap on a card that answers nothing (Card emits -1) opens its
+// card view, unless the card is face down here. It holds no buttons: a card with a choice
+// answers on the tap itself.
+const fine = useFinePointer()
+const viewing = ref<CardContents | null>(null)
+function onChoose(card: ArkhamCard | CardContents, idx: number) {
+  if (idx !== -1) return emit('choose', idx)
+  if (!fine.value && (props.revealed || !CardT.cardFacedown(card))) viewing.value = CardT.toCardContents(card)
+}
+
 function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
   if (!debug.active) {
     event.preventDefault()
@@ -83,11 +95,12 @@ function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
           <Card 
             :draggable="debug.active && !readOnly"
             @dragstart="startDrag($event, card)"
-            :game="game" :card="card" :playerId="playerId" :revealed="revealed" :allowInteractions="!readOnly" :allowAbilityButtons="!readOnly" @choose="emit('choose', $event)" />
+            :game="game" :card="card" :playerId="playerId" :revealed="revealed" :allowInteractions="!readOnly" :allowAbilityButtons="!readOnly" @choose="onChoose(card, $event)" />
         </div>
       </div>
       <button class="button close" @click="emit('close')">{{ $t('close') }}</button>
     </div>
+    <CardSheet v-if="viewing" :game="game" :code="viewing.cardCode" @close="viewing = null" />
   </Draggable>
 </template>
 
