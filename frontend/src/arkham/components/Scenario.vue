@@ -944,6 +944,21 @@ function keepMapPlace() {
   if (Math.abs(top - s.scrollTop) > 1) s.scrollTop = top
   mapPlaced = { sw: s.scrollWidth, sh: s.scrollHeight, cw: s.clientWidth, ch: s.clientHeight }
 }
+/* The grid's size changes whenever a cell comes or goes -- a location revealed mid-game is drawn
+ * only once its playback reaches it, after the `locations` watch has run -- so its zoom margins
+ * (updateScrollMargins) follow its own size. Stale, a zoomed-in grid overflows the stage: the
+ * music player past its edge then sits over the last column. Margins don't change the box
+ * observed, so this doesn't loop. */
+let gridSizeObserver: ResizeObserver | null = null
+watch(locationMap, (m) => {
+  gridSizeObserver?.disconnect()
+  const grid = (m as { $el?: Element } | null)?.$el ?? m
+  if (!(grid instanceof Element)) return
+  gridSizeObserver ??= new ResizeObserver(() => void updateScrollMargins())
+  gridSizeObserver.observe(grid)
+}, { flush: 'post' })
+onBeforeUnmount(() => gridSizeObserver?.disconnect())
+
 let mapPlaceObserver: ResizeObserver | null = null
 watch(scrollerRef, (s) => {
   mapPlaceObserver?.disconnect()
@@ -3905,15 +3920,14 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   /* The music player's width: about three location tiles (a tile is
      (--card-width + 4px) / --card-aspect / 0.735 wide, Location.vue), 356px on a wide screen. */
   --map-music-width: calc(2.9 * (var(--card-width) + 4px) / var(--card-aspect) / 0.735);
+  /* ...and a whole location tile of empty map between it and the last card, so it never crowds the play. */
+  --map-music-gap: calc(var(--map-music-width) / 2.9);
 }
 .location-cards-stage:has(> .map-music--shown) {
-  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px) * var(--map-zoom, 1));
+  /* Past the grid's whole box, its own side padding included: a phone's grid pads 140px there,
+     and a location set off its cell (layoutPadding) can sit inside that padding. */
+  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + var(--map-music-gap)) * var(--map-zoom, 1));
   min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
-  /* A phone's grid already pads its edge by 140px (locationStylesNow's mobileEdgePadding, at
-     the same 800px as isMobile): the player takes that room, still 24px past the cards. */
-  @media (max-width: 800px) {
-    padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px - 140px) * var(--map-zoom, 1));
-  }
 }
 
 .location-cards {

@@ -13,6 +13,7 @@ import Prompt from '@/components/Prompt.vue';
 import XpBreakdown from '@/arkham/components/XpBreakdown.vue';
 import type { XpBreakdownStep } from '@/arkham/types/Xp';
 import Question from '@/arkham/components/Question.vue';
+import InAppUpgrade from '@/arkham/components/InAppUpgrade.vue';
 import { isUsableDecklist, loadUpgradeDeckFromJsonText } from '@/arkham/upgradeDeckUpload';
 import { deckRestrictionError, normalizeCardCode } from '@/arkham/deckRestrictions';
 import { useI18n } from 'vue-i18n';
@@ -498,6 +499,23 @@ const breakdowns = computed<XpBreakdownStep[]>(() => {
   return []
 })
 
+/* The in-app upgrade (two tabs) beside today's ArkhamDB / arkham.build / JSON
+ * path, kept as the third tab. Offered only for this seat's own upgrade ask. */
+const upgradeTabs = ['rec', 'edit', 'external'] as const
+const upgradeTab = ref<(typeof upgradeTabs)[number]>('rec')
+const inAppTab = computed({
+  get: () => (upgradeTab.value === 'external' ? 'rec' : upgradeTab.value),
+  set: (value: 'rec' | 'edit') => { upgradeTab.value = value },
+})
+const offersInApp = computed(() => {
+  const inv = investigator.value
+  return !waiting.value && !!inv && !!props.game.campaign
+    && question.value?.tag === 'ChooseUpgradeDeck' && !killedInvestigators.value.includes(inv.id)
+})
+function inAppSubmitted() {
+  if (!solo) waitForOtherPlayers()
+}
+
 const tabooList = function (investigator: Investigator) {
   return investigator.taboo ? displayTabooList(investigator.taboo) : null
 }
@@ -507,7 +525,26 @@ const tabooList = function (investigator: Investigator) {
   <div id="upgrade-deck">
     <h2 class="title">{{ $t('upgrade.title', {xp: xp}) }}</h2>
 
-    <div v-if="!waiting" class="panel">
+    <div v-if="offersInApp" class="upgrade-tabs" role="tablist">
+      <button
+        v-for="tab in upgradeTabs"
+        :key="tab"
+        role="tab"
+        :aria-selected="upgradeTab === tab"
+        :class="{ active: upgradeTab === tab }"
+        @click="upgradeTab = tab"
+      >{{ $t(`upgrade.tabs.${tab}`) }}</button>
+    </div>
+    <InAppUpgrade
+      v-if="offersInApp && investigator"
+      v-show="upgradeTab !== 'external'"
+      v-model:tab="inAppTab"
+      :game="game"
+      :investigator="investigator"
+      @submitted="inAppSubmitted"
+    />
+
+    <div v-if="!waiting && (!offersInApp || upgradeTab === 'external')" class="panel">
       <template v-if="question && investigator && question.tag !== 'ChooseUpgradeDeck'">
         <img v-if="investigatorId" class="portrait" :src="portraitImage(investigatorId)" />
         <div v-if="question && playerId == investigator.playerId" class="content question-pane">
@@ -590,7 +627,7 @@ const tabooList = function (investigator: Investigator) {
         </template>
       </template>
     </div>
-    <div v-else class="panel waiting">
+    <div v-else-if="waiting" class="panel waiting">
       {{ $t('upgrade.waitingOtherPlayer') }}
     </div>
 
@@ -616,6 +653,31 @@ const tabooList = function (investigator: Investigator) {
 </template>
 
 <style scoped>
+.upgrade-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+  max-width: 1100px;
+  border-bottom: 1px solid var(--box-border);
+}
+.upgrade-tabs button {
+  padding: 8px 16px;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--title);
+  cursor: pointer;
+}
+.upgrade-tabs button.active {
+  margin-bottom: -1px;
+  border-color: var(--box-border);
+  border-bottom-color: var(--box-background);
+  background: var(--box-background);
+  color: var(--text);
+  font-weight: bold;
+}
 #upgrade-deck {
   overflow: auto;
   display: flex;

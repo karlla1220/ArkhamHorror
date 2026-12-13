@@ -44,6 +44,26 @@ const KEEP_FIELDS = [
   'double_sided',
   'encounter_code',
   'deck_requirements',
+  // deck-upgrade XP (src/arkham/deckUpgrade)
+  'exceptional',
+  'myriad',
+  'permanent',
+  'deck_limit',
+  'customization_options',
+  // deck validation (src/arkham/deckUpgrade/deckValidation.ts)
+  'faction2_code',
+  'faction3_code',
+  'deck_options',
+  'side_deck_options',
+  'side_deck_requirements',
+  'restrictions',
+  'tags',
+  'real_slot',
+  'hidden',
+  'pack_code',
+  'duplicate_of_code',
+  'duplicated_by',
+  'alternate_of_code',
 ]
 
 function slimCards(cards) {

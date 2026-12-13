@@ -221,11 +221,14 @@ export const checkpointStepDecoder = JsonDecoder.object<CheckpointStep>(
 
 export type UpgradeDeckStep = {
   tag: 'UpgradeDeckStep';
+  /** The step the upgrade leads to (the backend's UpgradeDeckStep carries it). */
+  contents?: CampaignStep;
 }
 
-export const upgradeStepDecoder = JsonDecoder.object<UpgradeDeckStep>(
+export const upgradeStepDecoder: JsonDecoder.Decoder<UpgradeDeckStep> = JsonDecoder.object<UpgradeDeckStep>(
   {
     tag: JsonDecoder.literal('UpgradeDeckStep'),
+    contents: JsonDecoder.optional(JsonDecoder.lazy<CampaignStep>(() => campaignStepDecoder)),
   },
   'UpgradeDeckStep',
 );

@@ -1,0 +1,17 @@
+{
+ "investigator_code": "02003",
+ "meta": "{}",
+ "slots": {
+  "01000": 1,
+  "02010": 1,
+  "02011": 1,
+  "03308": 1
+ },
+ "sideSlots": {},
+ "ignoreDeckLimitSlots": {},
+ "exile_string": null,
+ "taboo_id": null,
+ "xp": null,
+ "xp_adjustment": null,
+ "xp_spent": null
+}

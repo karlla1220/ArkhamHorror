@@ -1,0 +1,17 @@
+{
+ "investigator_code": "01002",
+ "meta": "{\"cus_09040\":\"0|1,1|1,2|1\"}",
+ "slots": {
+  "01000": 1,
+  "01008": 1,
+  "01009": 1,
+  "09040": 2
+ },
+ "sideSlots": {},
+ "ignoreDeckLimitSlots": {},
+ "exile_string": null,
+ "taboo_id": 8,
+ "xp": null,
+ "xp_adjustment": null,
+ "xp_spent": null
+}
