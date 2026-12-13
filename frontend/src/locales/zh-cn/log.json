@@ -65,6 +65,7 @@
   "doomOnAgenda": "当前密谋上放置了{count}个毁灭标记 | 当前密谋上放置了{count}个毁灭标记",
   "drawsCard": "{investigator}抽到了{card}",
   "drawsCardFrom": "{investigator}从{source}抽到了{card}",
+  "drawsHiddenCard": "{investigator}抽了1张卡",
   "drawsChaosTokens": "{investigator}翻开了{tokens} | {investigator}翻开了{tokens}",
   "drawsEncounter": "{investigator}抽到了{card}",
   "drawsPeril": "{investigator}抽到了一张危机诡计",
