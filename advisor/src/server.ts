@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { arkhamDbCardSource } from '../../frontend/src/arkham/deckUpgrade/arkhamDbSource'
 import { THINKING, type AdviseDeps, type Thinking } from './advise'
 import { createHandler } from './app'
+import { openAnswerCache } from './cache'
 import { resolveModel } from './models'
 import type { RawCard } from './prompt'
 import { createTranslator, loadTranslatePrompts, type TranslatePrompts } from './translate'
@@ -68,7 +69,11 @@ function promptsFor(lang: string): TranslatePrompts | null {
   return translatePrompts.get(lang) ?? null
 }
 
+// In a checkout beside the bundle (advisor/dist); compose puts it on a volume (/data).
+const cache = openAnswerCache(env.ADVISOR_CACHE_DB || join(import.meta.dirname, 'advisor-cache.sqlite'), { maxRows: Number(env.ADVISOR_CACHE_MAX || 2000) })
+
 const handler = createHandler({
+  cache,
   modelName,
   jwtSecret,
   maxRequests: Number(env.ADVISOR_MAX_CALLS ?? 5),

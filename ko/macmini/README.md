@@ -75,6 +75,7 @@ OPENROUTER_API_KEY=<키>             # 번역: 기본 ADVISOR_TRANSLATE_MODEL=op
 ```
 
 모델에 보내는 프롬프트를 보려면 `ADVISOR_DUMP_PROMPT=-`(advisor 로그로)를 더합니다.
+받은 추천은 볼륨 `advisor-cache`(`/data/advisor-cache.sqlite`)에 남아 재시작 뒤에도 같은 요청에 바로 답합니다(최대 `ADVISOR_CACHE_MAX`=2000건, 30일).
 추천 호출의 생각 정도는 `ADVISOR_THINKING=low|medium|high`, compose 기본값은 high입니다(Gemini 4 Hydrogen, 후보 469장 측정: 첫 추천/마지막 글이 low 15/20초, medium 26/35초, high 45/51초).
 빌드와 실행은 `docker compose build web advisor && docker compose up -d`. 모델만 바꿀 때는 `.env`를 고치고 `docker compose up -d advisor`.
 브라우저는 web의 nginx를 거쳐 `/advisor/`로 닿고, advisor는 로그인 토큰의 서명만 web과 같은 `JWT_SECRET`으로 확인합니다(백엔드에 묻지 않음). `.env`의 `JWT_SECRET`이 advisor에도 그대로 넘어갑니다.

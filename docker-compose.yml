@@ -105,6 +105,11 @@ services:
       - ADVISOR_DUMP_PROMPT=${ADVISOR_DUMP_PROMPT:-}
       - ADVISOR_TRANSLATE_MODEL=${ADVISOR_TRANSLATE_MODEL:-openrouter:google/gemma-4-31b-it}
       - ADVISOR_THINKING=${ADVISOR_THINKING:-high}
+      - ADVISOR_CACHE_DB=/data/advisor-cache.sqlite
+      - ADVISOR_CACHE_MAX=${ADVISOR_CACHE_MAX:-2000}
+    volumes:
+      # Finished answers (SQLite), kept across restarts and rebuilds.
+      - advisor-cache:/data
   fetch-images:
     profiles: ["fetch-images"]
     image: amazon/aws-cli
@@ -116,6 +121,7 @@ services:
     command: en
 volumes:
  pgdata:
+ advisor-cache:
 # Docker secret for Postgres password
 secrets:
   postgres_password:
