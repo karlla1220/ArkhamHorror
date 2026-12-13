@@ -5877,6 +5877,21 @@ dialog {
   .game-bar :deep(button) {
     font-size: 0;
   }
+  /* Every bar item one 44px cell with its icon in the middle (a menu's trigger is drawn
+     by Menu.vue, hence the deep selector). */
+  .game-bar > div {
+    display: flex;
+    align-items: center;
+    height: 44px;
+  }
+  .game-bar > div > button,
+  .game-bar > div > :deep(div > button),
+  .game-bar > .right > button {
+    height: 44px;
+    padding: 0 10px;
+    line-height: 0;
+    align-items: center;
+  }
   .game-bar :deep(.menu-items),
   .game-bar :deep(.menu-items button) {
     font-size: 0.9rem;
@@ -5884,13 +5899,13 @@ dialog {
   .game-bar-home {
     display: flex;
     align-items: center;
-    a {
-      display: flex;
-      align-items: center;
-      height: 44px;
-      padding: 0 10px;
-      color: inherit;
-    }
+  }
+  .game-bar > .game-bar-home > a {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 10px;
+    color: inherit;
   }
   .game-bar :deep(svg) {
     width: 20px;

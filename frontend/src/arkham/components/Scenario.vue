@@ -3634,8 +3634,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 @media (max-width: 800px) {
   .left-hud-column {
     position: fixed;
-    left: 0;
-    right: 0;
+    left: max(0px, calc(50% - var(--layout-foot-max) / 2));
+    right: max(0px, calc(50% - var(--layout-foot-max) / 2));
     bottom: 132px;
     width: auto;
     height: auto;
@@ -3646,6 +3646,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   }
   .left-hud-column__top {
     overflow: visible;
+  }
+  /* The hand folded to its 48px strip (Player.vue): the column comes down with it. */
+  .scenario:has(.hand-area--collapsed) .left-hud-column {
+    bottom: 48px;
   }
 }
 
@@ -4939,6 +4943,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
      only this room and the map ends above it. */
   @media (max-width: 800px) {
     padding-bottom: 248px;
+    &:has(.hand-area--collapsed) {
+      padding-bottom: 164px;
+    }
   }
 }
 

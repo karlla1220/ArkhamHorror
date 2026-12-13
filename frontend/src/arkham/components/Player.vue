@@ -775,7 +775,7 @@ function handFanCardStyle(index: number): Record<string, string> {
     '--fan-dx': `${d * FAN_STEP + Math.sign(d) * 14}px`,
     '--fan-dy': `${d === 0 ? -10 : a * 6}px`,
     '--fan-turn': `${d * 7}deg`,
-    '--fan-scale': d === 0 ? '1.12' : '0.92',
+    '--fan-scale': d === 0 ? '1.05' : '0.92',
     '--fan-show': a > 3 ? '0' : '1',
     '--fan-zc': String(20 - a),
   }
@@ -804,6 +804,8 @@ function handFanCardStyle(index: number): Record<string, string> {
  * fan's focus on the card being looked at. */
 const { hub } = useActionHub(() => props.game, () => props.playerId)
 const handView = ref<number | null>(null)
+// The hand's count folds the hand down to a strip on a phone (screen state; CSS acts on it only there).
+const handCollapsed = ref(false)
 const handViewCard = computed(() => (handView.value === null ? null : playerHand.value[handView.value] ?? null))
 const handViewChoices = computed(() => {
   const c = handViewCard.value
@@ -918,6 +920,7 @@ function pageHand(step: 1 | -1) {
         class="hand hand-area"
         :class="{
           'hand-area--droppable': handDropAccepts === true,
+          'hand-area--collapsed': handCollapsed,
           'hand-area--drop-target': handDraggedOver && handDropAccepts === true,
         }"
         @drop="onDropHand($event)"
@@ -1019,9 +1022,17 @@ function pageHand(step: 1 | -1) {
             <button v-if="customCardsEnabled" type="button" @click="showCustomCardPicker = true">{{ $t('debugUi.customCard') }}</button>
             <button type="button" :disabled="investigator.hand.length === 0" @click="discardRandom">{{ $t('debug.hand.discardRandom') }}</button>
           </div>
-          <div v-if="investigator.handSize" class="hand-size" :class="handSizeClasses" :current-length="totalHandSize">
+          <button
+            v-if="investigator.handSize"
+            type="button"
+            class="hand-size"
+            :class="handSizeClasses"
+            :current-length="totalHandSize"
+            :aria-expanded="!handCollapsed"
+            @click="handCollapsed = !handCollapsed"
+          >
             {{ t('hud.bottomDock.handCount', { count: totalHandSize, max: investigator.handSize }) }}
-          </div>
+          </button>
         </div>
       </div>
     </div>
@@ -1161,8 +1172,8 @@ function pageHand(step: 1 | -1) {
   }
   .player > .hand-area {
     position: fixed;
-    left: 0;
-    right: 0;
+    left: max(0px, calc(50% - var(--layout-foot-max) / 2));
+    right: max(0px, calc(50% - var(--layout-foot-max) / 2));
     bottom: 0;
     /* Over the floating action dock (880) until the dock moves into the investigator row. */
     z-index: 890;
@@ -1197,6 +1208,20 @@ function pageHand(step: 1 | -1) {
     position: absolute;
     right: 8px;
     top: 4px;
+    z-index: 40;
+  }
+  /* Folded (the count was tapped): a 48px strip with the cards' tops showing; the HUD
+     column and the map follow it down (Scenario.vue). */
+  .player > .hand-area .hand-size {
+    cursor: pointer;
+  }
+  .player > .hand-area.hand-area--collapsed {
+    height: 48px;
+    overflow: hidden;
+  }
+  .player > .hand-area.hand-area--collapsed > .hand-fan > :deep(.card-container),
+  .player > .hand-area.hand-area--collapsed > .hand-fan > .special-hand-card-stack {
+    bottom: -66px;
   }
 }
 
