@@ -29,8 +29,11 @@ export const steps = [
       const before = await state(p)
       await p.screenshot({ path: `${c.outDir}/before.png` })
       await c.answer('roland', '[data-dock-category="resource"]')
-      await p.waitForSelector('.action-announcer', { timeout: 30000 })
-      await c.sleep(1100)
+      // Caught on the frame it shows: waitForSelector backs off to 500 ms polls, and the modal
+      // is up for 1.3 s. It shows only once the map is there (revealPlaybackAnchor), so a
+      // moment to lay out is all the wait it needs.
+      await p.waitForFunction(() => !!document.querySelector('.action-announcer'), null, { polling: 'raf', timeout: 30000 })
+      await c.sleep(300)
       const during = await state(p)
       await p.screenshot({ path: `${c.outDir}/during.png` })
       await c.sleep(2500)
