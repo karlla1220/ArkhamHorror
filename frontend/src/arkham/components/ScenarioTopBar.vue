@@ -1306,5 +1306,25 @@ const actEntries = computed(() =>
     min-width: 0;
     flex: 1 1 auto;
   }
+  /* The mockup's slim rows: the scenario chip smaller, the totals in one line, the
+     banners as low strips. */
+  .stb-left {
+    min-height: 0;
+    gap: 10px;
+    zoom: 0.75;
+  }
+  .stb-totals {
+    grid-template-rows: auto;
+  }
+  .stb-right {
+    min-height: 0;
+  }
+  .stb-card-pill {
+    height: 50px;
+  }
+  .stb-banner__cap,
+  .stb-banner__foot {
+    zoom: 0.72;
+  }
 }
 </style>

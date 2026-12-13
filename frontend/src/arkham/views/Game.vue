@@ -32,6 +32,7 @@ import {
   BeakerIcon,
   BoltIcon,
   BookOpenIcon,
+  HomeIcon,
   BugAntIcon,
   ClockIcon,
   DocumentArrowDownIcon,
@@ -3455,6 +3456,11 @@ onUnmounted(() => {
       <p>{{ $t('outOfSyncHint') }}</p>
     </div>
     <div class="game-bar">
+      <!-- A phone draws no site bar over a game (the board takes the room), so its way
+           home is here; hidden wider, where the site bar is. -->
+      <div class="game-bar-home">
+        <router-link to="/" :aria-label="$t('nav.home')"><HomeIcon aria-hidden="true" /></router-link>
+      </div>
       <!-- The campaign screen. Not a menu and not a panel: it replaces the
            board, so it is drawn as a mode you are in (active while open) and
            sits apart from the menus. It also outgrew the name "log" -- it
@@ -5847,6 +5853,51 @@ dialog {
   :global(html),
   :global(body) {
     overflow-x: clip;
+  }
+}
+
+.game-bar-home {
+  display: none;
+}
+
+/* Phone (the mockup's top bar): the site bar is not drawn over a game, and the game bar
+   is one 44px row of its icons (each keeps its label for a screen reader as text at size
+   0; a menu's items get their size back). */
+@media (max-width: 800px) {
+  :global(body:has(.game-bar) #nav) {
+    display: none;
+  }
+  .game-bar {
+    height: 44px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .game-bar > div,
+  .game-bar :deep(button) {
+    font-size: 0;
+  }
+  .game-bar :deep(.menu-items),
+  .game-bar :deep(.menu-items button) {
+    font-size: 0.9rem;
+  }
+  .game-bar-home {
+    display: flex;
+    align-items: center;
+    a {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 10px;
+      color: inherit;
+    }
+  }
+  .game-bar :deep(svg) {
+    width: 20px;
+    height: 20px;
+  }
+  .game-bar :deep(button > svg ~ svg) {
+    display: none;
   }
 }
 </style>
