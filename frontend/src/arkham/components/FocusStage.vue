@@ -396,9 +396,14 @@ const anchored = computed(() => Boolean(props.anchor?.left))
 }
 
 @media (max-width: 1100px) {
+  /* The card stands left of the column, as on a desktop, while both fit; the column gives
+     way first. Only a phone's width stacks them (below). */
   .fs-stage {
-    flex-direction: column;
     gap: 16px;
+  }
+  .fs-column {
+    min-width: 0;
+    flex: 1 1 auto;
   }
   /* A finger's size. */
   .fs-dismiss {
@@ -408,6 +413,12 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   .fs :slotted(.fs-btn),
   .fs :slotted(.fs-primary) {
     min-height: 40px;
+  }
+}
+/* A phone's width: no room for the card beside the column, so it stands above it. */
+@media (max-width: 640px) {
+  .fs-stage {
+    flex-direction: column;
   }
   .fs-column--ruled {
     padding-left: 0;

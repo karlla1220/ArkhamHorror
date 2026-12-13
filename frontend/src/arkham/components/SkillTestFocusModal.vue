@@ -2384,6 +2384,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     height: 100%;
     /* As wide as the column, centred: a fold opened sideways (1000px) had it at the left. */
     max-width: var(--fs-column-max);
+    /* Its own layout (the target card pinned in the heading), not the card-beside-column one. */
+    flex-direction: column;
     margin-inline: auto;
     align-items: stretch;
     gap: 0;

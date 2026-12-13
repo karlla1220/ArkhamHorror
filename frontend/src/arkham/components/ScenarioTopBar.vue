@@ -1319,13 +1319,18 @@ const actEntries = computed(() =>
     justify-content: stretch;
     gap: 6px;
   }
+  /* The agenda and act banners take equal shares of the row; an enemy beside one keeps its
+     own width outside those shares (as one unit, the agenda's banner got what its enemy left). */
   .stb-banner-unit {
-    flex: 1 1 0;
+    display: contents;
   }
   .stb-banner-col {
     width: auto;
     min-width: 0;
-    flex: 1 1 auto;
+    flex: 1 1 0;
+  }
+  .stb-banner-enemies {
+    flex: none;
   }
   /* The mockup's slim rows: the scenario chip smaller, the totals in one line, the
      banners as low strips. */
