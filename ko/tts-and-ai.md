@@ -12,7 +12,7 @@
 | | TTS | AI 추천 (advisor) |
 |---|---|---|
 | 브라우저가 부르는 주소 | `/tts` (POST) | `/advisor/...` |
-| 실제 서버 | LAN의 spark Qwen3-TTS `http://192.168.50.192:8120` (인증 없음) | 저장소 `advisor/` (Node), 모델은 외부 API |
+| 실제 서버 | spark의 Qwen3-TTS, 포트 8120 (인증 없음). LAN `192.168.50.192`, Tailscale `100.84.34.99` | 저장소 `advisor/` (Node), 모델은 외부 API |
 | 배포에서 | web의 nginx가 중계 (`ko/macmini/nginx/server/tts.conf`) | compose 서비스 `advisor`, 프로필로만 켬 |
 | 개발(vite)에서 | vite 프록시가 바로 넘김 (`TTS_URL`) | vite 프록시 → `127.0.0.1:8790` (직접 띄움) |
 | 비밀값 | 없음 (LAN 전용) | 모델 제공자 API 키, `JWT_SECRET` |
@@ -119,7 +119,8 @@ vite 개발 서버는 `/advisor/`를 `127.0.0.1:8790`으로 넘깁니다(`fronte
 
 ## TTS — 배포
 
-- spark의 Qwen3-TTS(`http://192.168.50.192:8120`, 인증 없음)를 web의 nginx가 `/tts`로 중계합니다. 설정은 `ko/macmini/nginx/server/tts.conf`, 캐시 영역은 `ko/macmini/nginx/http/tts.conf`.
+- spark의 Qwen3-TTS(포트 8120, 인증 없음)를 web의 nginx가 `/tts`로 중계합니다. 설정은 `ko/macmini/nginx/server/tts.conf`, 캐시 영역은 `ko/macmini/nginx/http/tts.conf`.
+- 배포 nginx는 spark의 **Tailscale 주소**(`100.84.34.99`)로 닿습니다. colima VM에서는 LAN 주소 `192.168.50.192`가 막히기 때문입니다(macOS 로컬 네트워크 권한).
 - 로그인한 사람만 통과합니다(nginx가 `/api/v1/whoami`로 확인).
 - 같은 문장은 한 번만 만들어 `TTS_CACHE_DIR`(기본 `~/arkham-deploy/tts-cache`)에 저장하고 모든 좌석이 그 파일을 받습니다. 캐시를 지우면 다시 만듭니다.
 - 비밀값은 없습니다. 대신 TTS 서버는 LAN 밖에 열면 안 됩니다. 밖에서는 이 nginx만 거치게 둡니다.
@@ -140,4 +141,4 @@ vite 개발 서버는 `/advisor/`를 `127.0.0.1:8790`으로 넘깁니다(`fronte
 | AI 오류 401 | 백엔드와 advisor의 `JWT_SECRET`이 다름 |
 | AI 오류 429 | `ADVISOR_MAX_CALLS`에 걸림. 같은 창에서 다시 시도를 너무 많이 누름 |
 | advisor가 바로 죽음 | `ADVISOR_MODEL` 형식(`제공자:모델`) 또는 키 누락. 로그 첫 줄에 이유가 나옴 |
-| 나레이션이 조용함 | spark TTS에 닿는지 `curl -s -o /dev/null -w '%{http_code}' -X POST http://192.168.50.192:8120/v1/audio/speech` |
+| 나레이션이 조용함 | spark TTS에 닿는지 `curl -s -o /dev/null -w '%{http_code}' -X POST http://100.84.34.99:8120/v1/audio/speech` (배포 nginx가 쓰는 주소) |
