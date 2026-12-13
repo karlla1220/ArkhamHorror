@@ -131,11 +131,14 @@ const clueEmblem = `url(${imgsrc('web/icons/clue-token.webp')})`
 
 /* White with an ink outline, in the app's Teutonic face (the user's pick for location discs). */
 .scene-location__disc b {
-  position: relative;
+  /* centred on the disc's centre point, like the enemy fight/health/evade numbers */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* line-height 1 puts Teutonic's figures high in their box: 0.063em down (hhea 750/-250, and measured)
+     centres the full-height ones; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
+  transform: translate(-50%, calc(-50% + 0.063em + (var(--ink-mid, 313) - 313) * 0.001em));
   font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic draws its figures high in the line box: 0.131em, measured on screen, centres the
-     full-height figures; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
-  top: calc(0.131em + (var(--ink-mid, 313) - 313) * 0.001em);
   color: #fbf3e2;
   -webkit-text-stroke: 1.1cqw var(--gothic-parchment-ink);
   paint-order: stroke fill;
