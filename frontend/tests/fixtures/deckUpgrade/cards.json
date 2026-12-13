@@ -1,0 +1,6022 @@
+[
+{
+"code": "01000",
+"real_name": "Random Basic Weakness",
+"real_traits": "",
+"deck_limit": 99,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "01001",
+"real_name": "Roland Banks",
+"real_subname": "The Fed",
+"real_traits": "Agency. Detective.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "guardian"
+},
+{
+"code": "01002",
+"real_name": "Daisy Walker",
+"real_subname": "The Librarian",
+"real_traits": "Miskatonic.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "seeker"
+},
+{
+"code": "01003",
+"real_name": "\"Skids\" O'Toole",
+"real_subname": "The Ex-Con",
+"real_traits": "Criminal.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "rogue"
+},
+{
+"code": "01004",
+"real_name": "Agnes Baker",
+"real_subname": "The Waitress",
+"real_traits": "Sorcerer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "mystic"
+},
+{
+"code": "01005",
+"real_name": "Wendy Adams",
+"real_subname": "The Urchin",
+"real_traits": "Drifter.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "survivor"
+},
+{
+"code": "01006",
+"real_name": "Roland's .38 Special",
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01007",
+"real_name": "Cover Up",
+"real_traits": "Task.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "01008",
+"real_name": "Daisy's Tote Bag",
+"real_traits": "Item.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01009",
+"real_name": "The Necronomicon",
+"real_subname": "John Dee Translation",
+"real_traits": "Item. Tome.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01010",
+"real_name": "On the Lam",
+"real_traits": "Tactic.",
+"deck_limit": 1,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "01011",
+"real_name": "Hospital Debts",
+"real_traits": "Task.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "01012",
+"real_name": "Heirloom of Hyperborea",
+"real_subname": "Artifact from Another Life",
+"real_traits": "Item. Relic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01013",
+"real_name": "Dark Memory",
+"real_traits": "Spell.",
+"deck_limit": 1,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "01014",
+"real_name": "Wendy's Amulet",
+"real_traits": "Item. Relic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01015",
+"real_name": "Abandoned and Alone",
+"real_traits": "Madness.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "01016",
+"real_name": ".45 Automatic",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01018",
+"real_name": "Beat Cop",
+"xp": 0,
+"real_traits": "Ally. Police.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01020",
+"real_name": "Machete",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01020",
+"real_name": "Machete",
+"xp": 0,
+"taboo_set_id": 1,
+"taboo_xp": 2,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01020",
+"real_name": "Machete",
+"xp": 0,
+"taboo_set_id": 2,
+"taboo_xp": 2,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01020",
+"real_name": "Machete",
+"xp": 0,
+"taboo_set_id": 3,
+"taboo_xp": 1,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01020",
+"real_name": "Machete",
+"xp": 0,
+"taboo_set_id": 4,
+"taboo_xp": 1,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01025",
+"real_name": "Vicious Blow",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "guardian"
+},
+{
+"code": "01027",
+"real_name": "Police Badge",
+"xp": 2,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01028",
+"real_name": "Beat Cop",
+"xp": 2,
+"real_traits": "Ally. Police.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01040",
+"real_name": "Magnifying Glass",
+"xp": 1,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01044",
+"real_name": "Switchblade",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "01047",
+"real_name": ".41 Derringer",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "01048",
+"real_name": "Leo De Luca",
+"real_subname": "The Louisiana Lion",
+"xp": 0,
+"real_traits": "Ally. Criminal.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "01058",
+"real_name": "Forbidden Knowledge",
+"xp": 0,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01060",
+"real_name": "Shrivelling",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01061",
+"real_name": "Scrying",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01062",
+"real_name": "Arcane Studies",
+"xp": 0,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01063",
+"real_name": "Arcane Initiate",
+"xp": 0,
+"real_traits": "Ally. Sorcerer.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01064",
+"real_name": "Drawn to the Flame",
+"xp": 0,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "01072",
+"real_name": "Leather Coat",
+"xp": 0,
+"real_traits": "Item. Armor.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "01074",
+"real_name": "Baseball Bat",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "01079",
+"real_name": "\"Look what I found!\"",
+"xp": 0,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "01080",
+"real_name": "Lucky!",
+"xp": 0,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "01082",
+"real_name": "Aquinnah",
+"real_subname": "The Forgotten Daughter",
+"xp": 1,
+"real_traits": "Ally.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "01084",
+"real_name": "Lucky!",
+"xp": 2,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "01086",
+"real_name": "Knife",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01087",
+"real_name": "Flashlight",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01088",
+"real_name": "Emergency Cache",
+"xp": 0,
+"real_traits": "Supply.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "01090",
+"real_name": "Perception",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01091",
+"real_name": "Overpower",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01092",
+"real_name": "Manual Dexterity",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01096",
+"real_name": "Amnesia",
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "01101",
+"real_name": "Mob Enforcer",
+"real_traits": "Humanoid. Criminal.",
+"deck_limit": 1,
+"type_code": "enemy",
+"faction_code": "neutral"
+},
+{
+"code": "01516",
+"real_name": ".45 Automatic",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 1,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 2,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 3,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 4,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01533",
+"real_name": "Dr. Milan Christopher",
+"real_subname": "Professor of Entomology",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "01546",
+"real_name": "Pickpocketing",
+"xp": 0,
+"real_traits": "Talent. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "01552",
+"real_name": "Sneak Attack",
+"xp": 0,
+"real_traits": "Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "01559",
+"real_name": "Holy Rosary",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01563",
+"real_name": "Arcane Initiate",
+"xp": 0,
+"real_traits": "Ally. Sorcerer.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01565",
+"real_name": "Ward of Protection",
+"xp": 0,
+"real_traits": "Spell. Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "01580",
+"real_name": "Lucky!",
+"xp": 0,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "01590",
+"real_name": "Perception",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01591",
+"real_name": "Overpower",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01592",
+"real_name": "Manual Dexterity",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01593",
+"real_name": "Unexpected Courage",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "01687",
+"real_name": "Lockpicks",
+"xp": 1,
+"real_traits": "Item. Tool. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "01689",
+"real_name": "Rite of Seeking",
+"xp": 2,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "01693",
+"real_name": "Emergency Cache",
+"xp": 2,
+"real_traits": "Supply.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "01694",
+"real_name": "Charisma",
+"xp": 3,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "01695",
+"real_name": "Relic Hunter",
+"xp": 3,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "02003",
+"real_name": "Jenny Barnes",
+"real_subname": "The Dilettante",
+"real_traits": "Drifter.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "rogue"
+},
+{
+"code": "02004",
+"real_name": "Jim Culver",
+"real_subname": "The Musician",
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "mystic"
+},
+{
+"code": "02010",
+"real_name": "Jenny's Twin .45s",
+"real_subname": "A Perfect Fit",
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "02011",
+"real_name": "Searching for Izzie",
+"real_traits": "Task.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "02012",
+"real_name": "Jim's Trumpet",
+"real_subname": "The Dead Listen",
+"real_traits": "Item. Instrument. Relic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "02013",
+"real_name": "Final Rhapsody",
+"real_traits": "Endtimes.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "02016",
+"real_name": "Blackjack",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "02020",
+"real_name": "Laboratory Assistant",
+"xp": 0,
+"real_traits": "Ally. Miskatonic. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "02022",
+"real_name": "Shortcut",
+"xp": 0,
+"real_traits": "Insight. Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "seeker"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02029",
+"real_name": "Ritual Candles",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02030",
+"real_name": "Clarity of Mind",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02032",
+"real_name": "Fire Axe",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "02035",
+"real_name": "Peter Sylvestre",
+"real_subname": "Big Man on Campus",
+"xp": 2,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "02036",
+"real_name": "Kukri",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "02038",
+"real_name": "Internal Injury",
+"real_traits": "Injury.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "02040",
+"real_name": "Dr. Henry Armitage",
+"real_subname": "The Head Librarian",
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "02110",
+"real_name": "Adaptable",
+"xp": 1,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 1,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 2,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 3,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 4,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02111",
+"real_name": "Delve Too Deep",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "02114",
+"real_name": "Fire Extinguisher",
+"xp": 1,
+"real_traits": "Item. Tool. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "02115",
+"real_name": "Flare",
+"xp": 1,
+"real_traits": "Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "02149",
+"real_name": "Art Student",
+"xp": 0,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "02150",
+"real_name": "Deduction",
+"xp": 2,
+"real_traits": "Practiced. Expert.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "seeker"
+},
+{
+"code": "02154",
+"real_name": "Shrivelling",
+"xp": 3,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02155",
+"real_name": "Newspaper",
+"xp": 0,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "02188",
+"real_name": "Lone Wolf",
+"xp": 0,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02189",
+"real_name": "Streetwise",
+"xp": 3,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02189",
+"real_name": "Streetwise",
+"xp": 3,
+"permanent": true,
+"taboo_set_id": 1,
+"taboo_xp": 5,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02189",
+"real_name": "Streetwise",
+"xp": 3,
+"permanent": true,
+"taboo_set_id": 2,
+"taboo_xp": 5,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02189",
+"real_name": "Streetwise",
+"xp": 3,
+"permanent": true,
+"taboo_set_id": 3,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02189",
+"real_name": "Streetwise",
+"xp": 3,
+"permanent": true,
+"taboo_set_id": 4,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02189",
+"real_name": "Streetwise",
+"xp": 3,
+"permanent": true,
+"taboo_set_id": 5,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "02192",
+"real_name": "Rise to the Occasion",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "02194",
+"real_name": "Emergency Cache",
+"xp": 2,
+"real_traits": "Supply.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 1,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 2,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 3,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 4,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02229",
+"real_name": "Quick Thinking",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "02232",
+"real_name": "Alyssa Graham",
+"real_subname": "Speaker to the Dead",
+"xp": 0,
+"real_traits": "Ally. Sorcerer.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02233",
+"real_name": "Rite of Seeking",
+"xp": 4,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "02234",
+"real_name": "Dark Horse",
+"xp": 0,
+"real_traits": "Condition.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "02268",
+"real_name": "Fearless",
+"xp": 2,
+"real_traits": "Innate. Developed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "mystic"
+},
+{
+"code": "02271",
+"real_name": "Stroke of Luck",
+"xp": 2,
+"real_traits": "Innate. Fortune.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "02306",
+"real_name": "Shrivelling",
+"xp": 5,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03004",
+"real_name": "Akachi Onyele",
+"real_subname": "The Shaman",
+"real_traits": "Sorcerer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "mystic"
+},
+{
+"code": "03005",
+"real_name": "William Yorick",
+"real_subname": "The Gravedigger",
+"real_traits": "Warden.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "survivor"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"taboo_set_id": 5,
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"taboo_set_id": 6,
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"taboo_set_id": 7,
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"taboo_set_id": 8,
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"taboo_set_id": 9,
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03006",
+"real_name": "Lola Hayes",
+"real_subname": "The Actress",
+"taboo_set_id": 10,
+"real_traits": "Performer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "neutral"
+},
+{
+"code": "03014",
+"real_name": "Spirit-Speaker",
+"real_subname": "Envoy of the Alusi",
+"real_traits": "Ritual.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "03015",
+"real_name": "Angered Spirits",
+"real_traits": "Task.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03016",
+"real_name": "Bury Them Deep",
+"real_traits": "Task.",
+"deck_limit": 1,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "03017",
+"real_name": "Graveyard Ghouls",
+"real_traits": "Humanoid. Monster. Ghoul.",
+"deck_limit": 1,
+"type_code": "enemy",
+"faction_code": "neutral"
+},
+{
+"code": "03018",
+"real_name": "Improvisation",
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"taboo_set_id": 5,
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"taboo_set_id": 6,
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"taboo_set_id": 7,
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"taboo_set_id": 8,
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"taboo_set_id": 9,
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03019",
+"real_name": "Crisis of Identity",
+"taboo_set_id": 10,
+"real_traits": "Madness.",
+"deck_limit": 2,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "03020",
+"real_name": ".32 Colt",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "03022",
+"real_name": "\"Let me handle this!\"",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "03025",
+"real_name": "Archaic Glyphs",
+"real_subname": "Untranslated",
+"xp": 0,
+"real_traits": "Item. Occult. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 1,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 2,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 3,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 4,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03029",
+"real_name": "Sleight of Hand",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "03032",
+"real_name": "Alchemical Transmutation",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03033",
+"real_name": "Uncage the Soul",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "03036",
+"real_name": "Lantern",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "03037",
+"real_name": "Gravedigger's Shovel",
+"xp": 0,
+"real_traits": "Item. Tool. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "03038",
+"real_name": "Hiding Spot",
+"xp": 0,
+"real_traits": "Tactic. Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "03039",
+"real_name": "Resourceful",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "03059",
+"real_name": "The Man in the Pallid Mask",
+"real_traits": "Humanoid. Elite.",
+"deck_limit": 1,
+"type_code": "enemy",
+"faction_code": "neutral"
+},
+{
+"code": "03110",
+"real_name": "Knuckleduster",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"taboo_set_id": 5,
+"taboo_xp": 3,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03112",
+"real_name": "David Renfield",
+"real_subname": "Esteemed Eschatologist",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03113",
+"real_name": "Grounded",
+"xp": 1,
+"real_traits": "Talent. Composure.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03114",
+"real_name": "Cherished Keepsake",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "03115",
+"real_name": "Plucky",
+"xp": 1,
+"real_traits": "Talent. Composure.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "03118",
+"real_name": "Reckless Assault",
+"xp": 0,
+"real_traits": "Desperate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "03147",
+"real_name": "Trench Knife",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "03149",
+"real_name": "Charles Ross, Esq.",
+"real_subname": "Acquisitions and Solicitation",
+"xp": 0,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "03151",
+"real_name": "Dario El-Amin",
+"real_subname": "Unscrupulous Investor",
+"xp": 0,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "03155",
+"real_name": "Fight or Flight",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "03156",
+"real_name": "A Test of Will",
+"xp": 1,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "03157",
+"real_name": "Devil's Luck",
+"xp": 1,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "03191",
+"real_name": "Logical Reasoning",
+"xp": 0,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "seeker"
+},
+{
+"code": "03195",
+"real_name": "Pickpocketing",
+"xp": 2,
+"real_traits": "Talent. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "03197",
+"real_name": "Recharge",
+"xp": 2,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "03198",
+"real_name": "Madame Labranche",
+"real_subname": "Mysterious Benefactress",
+"xp": 0,
+"real_traits": "Ally. Patron.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "03229",
+"real_name": "Mano a Mano",
+"xp": 1,
+"real_traits": "Spirit. Bold.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "03233",
+"real_name": "\"Watch this!\"",
+"xp": 0,
+"real_traits": "Gambit.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "03237",
+"real_name": "Waylay",
+"xp": 0,
+"real_traits": "Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "03239",
+"real_name": "Emergency Cache",
+"xp": 3,
+"real_traits": "Supply.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "03270",
+"real_name": "Ward of Protection",
+"xp": 2,
+"real_traits": "Spell. Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "03271",
+"real_name": "Arcane Initiate",
+"xp": 3,
+"real_traits": "Ally. Sorcerer.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "03272",
+"real_name": "\"Not without a fight!\"",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "03308",
+"real_name": "Charon's Obol",
+"real_subname": "The Ferryman's Pay",
+"xp": 1,
+"exceptional": true,
+"permanent": true,
+"real_traits": "Item. Relic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "04003",
+"real_name": "Finn Edwards",
+"real_subname": "The Bootlegger",
+"real_traits": "Criminal.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "rogue"
+},
+{
+"code": "04010",
+"real_name": "Smuggled Goods",
+"real_traits": "Supply. Illicit.",
+"deck_limit": 1,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "04011",
+"real_name": "Finn's Trusty .38",
+"real_subname": "Never Leave Home Without It",
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "04012",
+"real_name": "Caught Red-Handed",
+"real_traits": "Blunder.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "04017",
+"real_name": "Survival Knife",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "04022",
+"real_name": "Ancient Stone",
+"real_subname": "Unidentified",
+"xp": 1,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "04026",
+"real_name": "Decorated Skull",
+"real_subname": "Doom Begets Doom",
+"xp": 0,
+"real_traits": "Item. Relic. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "04030",
+"real_name": "The Chthonian Stone",
+"real_subname": "Stygian Waymark",
+"xp": 0,
+"real_traits": "Item. Relic. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "04106",
+"real_name": "Shrewd Analysis",
+"xp": 0,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "04107",
+"real_name": "Lucky Cigarette Case",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "04109",
+"real_name": "Arcane Research",
+"xp": 0,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"taboo_set_id": 5,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"taboo_set_id": 6,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"taboo_set_id": 7,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"taboo_set_id": 8,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"taboo_set_id": 9,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04110",
+"real_name": "Counterspell",
+"xp": 2,
+"taboo_set_id": 10,
+"real_traits": "Spell. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04112",
+"real_name": "Stunning Blow",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "04157",
+"real_name": "Enraptured",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "mystic"
+},
+{
+"code": "04198",
+"real_name": "Defiance",
+"xp": 2,
+"real_traits": "Innate. Developed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "mystic"
+},
+{
+"code": "04200",
+"real_name": "Live and Learn",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "04201",
+"real_name": "Take Heart",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "04230",
+"real_name": "Ancient Stone",
+"real_subname": "Knowledge of the Elders",
+"xp": 4,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "04234",
+"real_name": "Sacrifice",
+"xp": 1,
+"real_traits": "Ritual.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "04268",
+"real_name": "Colt Vest Pocket",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "05003",
+"real_name": "Preston Fairmont",
+"real_subname": "The Millionaire",
+"real_traits": "Silver Twilight. Socialite.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "rogue"
+},
+{
+"code": "05011",
+"real_name": "Family Inheritance",
+"real_subname": "A Windfall? Or a Burden?",
+"permanent": true,
+"real_traits": "Boon.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "05012",
+"real_name": "Lodge \"Debts\"",
+"real_traits": "Pact.",
+"deck_limit": 1,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "05024",
+"real_name": "Fingerprint Kit",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05029",
+"real_name": "Money Talks",
+"xp": 0,
+"real_traits": "Favor. Gambit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "05032",
+"real_name": "Deny Existence",
+"xp": 0,
+"real_traits": "Spell. Paradox.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "05035",
+"real_name": "Four of Cups",
+"real_subname": "Chalice of the Heart",
+"xp": 1,
+"real_traits": "Tarot.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "05036",
+"real_name": "Track Shoes",
+"xp": 0,
+"real_traits": "Item. Clothing. Footwear.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05037",
+"real_name": "Act of Desperation",
+"xp": 0,
+"real_traits": "Tactic. Gambit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "05038",
+"real_name": "Able Bodied",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "05040",
+"real_name": "Ace of Rods",
+"real_subname": "The Fateful Step",
+"xp": 1,
+"real_traits": "Tarot.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "05112",
+"real_name": "Sign Magick",
+"xp": 0,
+"real_traits": "Ritual. Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "05114",
+"real_name": "Meat Cleaver",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05115",
+"real_name": ".45 Thompson",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 3,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 4,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05116",
+"real_name": "Scroll of Secrets",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05118",
+"real_name": "Enchanted Blade",
+"xp": 0,
+"real_traits": "Item. Relic. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "05119",
+"real_name": "Grisly Totem",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05151",
+"real_name": "Alice Luxley",
+"real_subname": "Fearless Flatfoot",
+"xp": 0,
+"real_traits": "Ally. Detective. Police.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "05154",
+"real_name": "Hawk-Eye Folding Camera",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "05155",
+"real_name": "Henry Wan",
+"real_subname": "Aspiring Actor",
+"xp": 0,
+"real_traits": "Ally. Criminal.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "05157",
+"real_name": "Wither",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "05157",
+"real_name": "Wither",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 2,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 3,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 4,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 5,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 6,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 7,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 8,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 9,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05159",
+"real_name": "Drawing Thin",
+"xp": 0,
+"taboo_set_id": 10,
+"taboo_xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05236",
+"real_name": "Guiding Spirit",
+"xp": 1,
+"real_traits": "Ally. Geist.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "05237",
+"real_name": "Fortune or Fate",
+"xp": 2,
+"real_traits": "Fortune. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "05280",
+"real_name": "Deny Existence",
+"xp": 5,
+"real_traits": "Spell. Paradox.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "05315",
+"real_name": "\"I've had worse…\"",
+"xp": 2,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "05321",
+"real_name": "Wither",
+"xp": 4,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "05321",
+"real_name": "Wither",
+"xp": 4,
+"taboo_set_id": 10,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06024",
+"real_name": "Crystallizer of Dreams",
+"xp": 0,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "06026",
+"real_name": "Easy Mark",
+"xp": 1,
+"myriad": true,
+"real_traits": "Trick.",
+"deck_limit": 3,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "06029",
+"real_name": "Open Gate",
+"xp": 0,
+"myriad": true,
+"real_traits": "Spell.",
+"deck_limit": 3,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "06034",
+"real_name": "Fortuitous Discovery",
+"xp": 0,
+"myriad": true,
+"real_traits": "Fortune. Insight.",
+"deck_limit": 3,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "06111",
+"real_name": "Daring",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "guardian"
+},
+{
+"code": "06112",
+"real_name": "Dream Diary",
+"real_subname": "Untranslated",
+"xp": 0,
+"real_traits": "Item. Tome. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "06114",
+"real_name": "Followed",
+"xp": 0,
+"real_traits": "Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "06116",
+"real_name": "Scroll of Prophecies",
+"xp": 0,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06162",
+"real_name": "Gregory Gry",
+"real_subname": "Muckraker",
+"xp": 0,
+"real_traits": "Ally. Criminal. Dreamer.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "06163",
+"real_name": "Healing Words",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06164",
+"real_name": "Ethereal Form",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "06165",
+"real_name": "Scrounge for Supplies",
+"xp": 0,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "06167",
+"real_name": "Versatile",
+"xp": 2,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"deck_requirements": {
+"size": 5
+},
+"faction_code": "neutral"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 3,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 4,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 5,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06195",
+"real_name": ".35 Winchester",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Item. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 4,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 5,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 6,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 7,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 8,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 9,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06199",
+"real_name": "Three Aces",
+"xp": 1,
+"myriad": true,
+"taboo_set_id": 10,
+"real_traits": "Fortune. Practiced.",
+"deck_limit": 3,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "06202",
+"real_name": "Word of Command",
+"xp": 2,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "06204",
+"real_name": "Sharp Vision",
+"xp": 1,
+"real_traits": "Innate. Developed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "06241",
+"real_name": "Empower Self",
+"real_subname": "Stamina",
+"xp": 2,
+"myriad": true,
+"real_traits": "Ritual.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06242",
+"real_name": "Empower Self",
+"real_subname": "Alacrity",
+"xp": 2,
+"myriad": true,
+"real_traits": "Ritual.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06243",
+"real_name": "Empower Self",
+"real_subname": "Acuity",
+"xp": 2,
+"myriad": true,
+"real_traits": "Ritual.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06244",
+"real_name": "Twila Katherine Price",
+"real_subname": "Lost in a Dream",
+"xp": 3,
+"real_traits": "Ally. Artist. Dreamer.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "06245",
+"real_name": "A Glimmer of Hope",
+"xp": 0,
+"myriad": true,
+"real_traits": "Blessed. Fortune.",
+"deck_limit": 3,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "06328",
+"real_name": "Mind's Eye",
+"xp": 2,
+"myriad": true,
+"real_traits": "Ritual.",
+"deck_limit": 3,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07004",
+"real_name": "Dexter Drake",
+"real_subname": "The Magician",
+"real_traits": "Sorcerer. Veteran.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "mystic"
+},
+{
+"code": "07012",
+"real_name": "Showmanship",
+"real_traits": "Talent.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "07013",
+"real_name": "Occult Scraps",
+"real_traits": "Item.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "07017",
+"real_name": "Book of Psalms",
+"xp": 0,
+"real_traits": "Item. Tome. Blessed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "07018",
+"real_name": "Blessed Blade",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee. Blessed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "07021",
+"real_name": "Cryptographic Cipher",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "07022",
+"real_name": "Cryptic Grimoire",
+"real_subname": "Untranslated",
+"xp": 0,
+"real_traits": "Item. Tome. Occult.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "07025",
+"real_name": ".25 Automatic",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "07027",
+"real_name": "Obfuscation",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "07028",
+"real_name": "Faustian Bargain",
+"xp": 0,
+"real_traits": "Pact. Cursed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "07029",
+"real_name": "Sword Cane",
+"xp": 0,
+"real_traits": "Item. Relic. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07031",
+"real_name": "Ward of Radiance",
+"xp": 0,
+"real_traits": "Insight. Blessed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "07032",
+"real_name": "Promise of Power",
+"xp": 0,
+"real_traits": "Practiced. Cursed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "mystic"
+},
+{
+"code": "07111",
+"real_name": "Eldritch Sophist",
+"xp": 0,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "07114",
+"real_name": "Breaking and Entering",
+"xp": 0,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "07117",
+"real_name": "Armageddon",
+"xp": 0,
+"real_traits": "Spell. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07118",
+"real_name": "Eye of Chaos",
+"xp": 0,
+"real_traits": "Spell. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07119",
+"real_name": "Shroud of Shadows",
+"xp": 0,
+"real_traits": "Spell. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07121",
+"real_name": "Mariner's Compass",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "07158",
+"real_name": "Blood Pact",
+"xp": 0,
+"real_traits": "Spell. Pact.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07159",
+"real_name": "Abyssal Tome",
+"xp": 2,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"taboo_set_id": 5,
+"taboo_xp": -2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"taboo_set_id": 6,
+"taboo_xp": -2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"taboo_set_id": 7,
+"taboo_xp": -2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"taboo_set_id": 8,
+"taboo_xp": -2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"taboo_set_id": 9,
+"taboo_xp": -2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07197",
+"real_name": "Signum Crucis",
+"xp": 2,
+"taboo_set_id": 10,
+"taboo_xp": -2,
+"real_traits": "Practiced. Blessed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "07226",
+"real_name": "Armageddon",
+"xp": 4,
+"real_traits": "Spell. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07227",
+"real_name": "Eye of Chaos",
+"xp": 4,
+"real_traits": "Spell. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07228",
+"real_name": "Shroud of Shadows",
+"xp": 4,
+"real_traits": "Spell. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "07303",
+"real_name": "Ancestral Knowledge",
+"xp": 3,
+"exceptional": true,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 1,
+"type_code": "asset",
+"deck_requirements": {
+"size": 5
+},
+"faction_code": "seeker"
+},
+{
+"code": "07305",
+"real_name": ".25 Automatic",
+"xp": 2,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08007",
+"real_name": "Monterey Jack",
+"real_subname": "The Archaeologist",
+"real_traits": "Wayfarer.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "rogue"
+},
+{
+"code": "08008",
+"real_name": "Trusty Bullwhip",
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08009",
+"real_name": "Buried Secrets",
+"real_traits": "Mystery.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "08010",
+"real_name": "Lily Chen",
+"real_subname": "The Martial Artist",
+"real_traits": "Chosen. Warden.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "mystic"
+},
+{
+"code": "08011a",
+"real_name": "Discipline",
+"real_subname": "Alignment of Spirit",
+"permanent": true,
+"real_traits": "Unbroken.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08012a",
+"real_name": "Discipline",
+"real_subname": "Quiescence of Thought",
+"permanent": true,
+"real_traits": "Unbroken.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08013a",
+"real_name": "Discipline",
+"real_subname": "Prescience of Fate",
+"permanent": true,
+"real_traits": "Unbroken.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08014a",
+"real_name": "Discipline",
+"real_subname": "Balance of Body",
+"permanent": true,
+"real_traits": "Unbroken.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08015",
+"real_name": "Burden of Destiny",
+"real_traits": "Flaw.",
+"deck_limit": 4,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "08033",
+"real_name": "Archive of Conduits",
+"real_subname": "Unidentified",
+"xp": 0,
+"real_traits": "Item. Tome. Occult.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08047",
+"real_name": "Scout Ahead",
+"xp": 0,
+"real_traits": "Insight. Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "08053",
+"real_name": "The Red Clock",
+"real_subname": "Broken but Reliable",
+"xp": 2,
+"exceptional": true,
+"real_traits": "Item. Relic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08058",
+"real_name": "The Red Clock",
+"real_subname": "Broken but Reliable",
+"xp": 5,
+"exceptional": true,
+"real_traits": "Item. Relic.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08059",
+"real_name": "Down the Rabbit Hole",
+"xp": 0,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "08060",
+"real_name": "Dragon Pole",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "08069",
+"real_name": "Grounded",
+"xp": 3,
+"real_traits": "Talent. Composure.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "08071",
+"real_name": "Short Supply",
+"xp": 0,
+"permanent": true,
+"real_traits": "Talent.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "08073",
+"real_name": "Bandages",
+"xp": 0,
+"real_traits": "Item.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "08076",
+"real_name": "Burn After Reading",
+"xp": 1,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "08076",
+"real_name": "Burn After Reading",
+"xp": 1,
+"taboo_set_id": 6,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "08076",
+"real_name": "Burn After Reading",
+"xp": 1,
+"taboo_set_id": 7,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "08076",
+"real_name": "Burn After Reading",
+"xp": 1,
+"taboo_set_id": 8,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "08076",
+"real_name": "Burn After Reading",
+"xp": 1,
+"taboo_set_id": 9,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "08076",
+"real_name": "Burn After Reading",
+"xp": 1,
+"taboo_set_id": 10,
+"real_traits": "Insight.",
+"deck_limit": 0,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "08080",
+"real_name": "Fire Extinguisher",
+"xp": 3,
+"real_traits": "Item. Tool. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "08081",
+"real_name": "Plucky",
+"xp": 3,
+"real_traits": "Talent. Composure.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "08083",
+"real_name": "Medical Student",
+"xp": 0,
+"real_traits": "Ally. Miskatonic. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "08092",
+"real_name": "Brand of Cthugha",
+"xp": 4,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "08094",
+"real_name": "Sledgehammer",
+"xp": 0,
+"real_traits": "Item. Tool. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "08096",
+"real_name": "Sledgehammer",
+"xp": 4,
+"real_traits": "Item. Tool. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "08097",
+"real_name": "Pocket Telescope",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"taboo_set_id": 5,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"taboo_set_id": 6,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"taboo_set_id": 7,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"taboo_set_id": 8,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"taboo_set_id": 9,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08100",
+"real_name": "Eon Chart",
+"xp": 4,
+"taboo_set_id": 10,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08101",
+"real_name": "Divination",
+"xp": 1,
+"real_traits": "Spell. Augury.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08103",
+"real_name": "Divination",
+"xp": 4,
+"real_traits": "Spell. Augury.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "08108",
+"real_name": "Ethereal Slip",
+"xp": 0,
+"real_traits": "Spell. Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "08111",
+"real_name": "Blur",
+"xp": 4,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08113",
+"real_name": "Unscrupulous Loan",
+"xp": 3,
+"real_traits": "Pact.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08113",
+"real_name": "Unscrupulous Loan",
+"xp": 3,
+"taboo_set_id": 8,
+"real_traits": "Pact.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08113",
+"real_name": "Unscrupulous Loan",
+"xp": 3,
+"taboo_set_id": 9,
+"real_traits": "Pact.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08113",
+"real_name": "Unscrupulous Loan",
+"xp": 3,
+"taboo_set_id": 10,
+"real_traits": "Pact.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "08119",
+"real_name": "Earthly Serenity",
+"xp": 4,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "08120",
+"real_name": "Prophetic",
+"xp": 3,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "08125",
+"real_name": "In the Thick of It",
+"xp": 0,
+"permanent": true,
+"real_traits": "Curse.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08127",
+"real_name": "Sled Dog",
+"xp": 0,
+"real_traits": "Ally. Creature.",
+"deck_limit": 4,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "08132",
+"real_name": "Panic",
+"real_traits": "Madness.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "09021",
+"real_name": "Hunter's Armor",
+"xp": 0,
+"real_traits": "Item. Armor.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Armor. Relic."
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09022",
+"real_name": "Runic Axe",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Weapon. Melee. Relic."
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09022",
+"real_name": "Runic Axe",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Weapon. Melee. Relic."
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 1
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09022",
+"real_name": "Runic Axe",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Weapon. Melee. Relic."
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 1
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09022",
+"real_name": "Runic Axe",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Weapon. Melee. Relic."
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 1
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09022",
+"real_name": "Runic Axe",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Weapon. Melee. Relic."
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 1
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09022",
+"real_name": "Runic Axe",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Item. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1,
+"real_traits": "Item. Weapon. Melee. Relic."
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 1
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09023",
+"real_name": "Custom Modifications",
+"xp": 0,
+"real_traits": "Upgrade. Supply.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "guardian"
+},
+{
+"code": "09024",
+"real_name": "Obsidian Bracelet",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "09026",
+"real_name": "Breach the Door",
+"xp": 0,
+"real_traits": "Insight. Tactic. Police.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "09040",
+"real_name": "Alchemical Distillation",
+"xp": 0,
+"real_traits": "Item. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 4
+},
+{
+"xp": 5
+}
+],
+"faction_code": "seeker"
+},
+{
+"code": "09041",
+"real_name": "Empirical Hypothesis",
+"xp": 0,
+"real_traits": "Talent. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "seeker"
+},
+{
+"code": "09041",
+"real_name": "Empirical Hypothesis",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Talent. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "seeker"
+},
+{
+"code": "09041",
+"real_name": "Empirical Hypothesis",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Talent. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "seeker"
+},
+{
+"code": "09041",
+"real_name": "Empirical Hypothesis",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Talent. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "seeker"
+},
+{
+"code": "09042",
+"real_name": "The Raven Quill",
+"xp": 0,
+"real_traits": "Item. Relic. Upgrade.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 0
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "seeker"
+},
+{
+"code": "09043",
+"real_name": "Dissection Tools",
+"xp": 0,
+"real_traits": "Item. Tool. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "09044",
+"real_name": "Grim Memoir",
+"xp": 0,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "09057",
+"real_name": "Fingerprint Kit",
+"xp": 4,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "09059",
+"real_name": "Damning Testimony",
+"xp": 0,
+"real_traits": "Item. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "rogue"
+},
+{
+"code": "09060",
+"real_name": "Friends in Low Places",
+"xp": 0,
+"real_traits": "Favor.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 0
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+}
+],
+"faction_code": "rogue"
+},
+{
+"code": "09061",
+"real_name": "Honed Instinct",
+"xp": 0,
+"real_traits": "Gambit.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3,
+"deck_limit": 3
+},
+{
+"xp": 5
+}
+],
+"faction_code": "rogue"
+},
+{
+"code": "09064",
+"real_name": "Thieves' Kit",
+"xp": 0,
+"real_traits": "Item. Tool. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "09065",
+"real_name": "Hidden Pocket",
+"xp": 0,
+"real_traits": "Upgrade. Illicit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "09066",
+"real_name": "Hit and Run",
+"xp": 0,
+"real_traits": "Tactic. Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "09067",
+"real_name": "\"I'll take that!\"",
+"xp": 0,
+"real_traits": "Trick. Upgrade. Illicit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "09070",
+"real_name": "Calculated Risk",
+"xp": 0,
+"real_traits": "Gambit. Fated.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "09072",
+"real_name": "Chuck Fergus",
+"real_subname": "O'Bannion Driver",
+"xp": 2,
+"real_traits": "Ally. Criminal.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "09072",
+"real_name": "Chuck Fergus",
+"real_subname": "O'Bannion Driver",
+"xp": 2,
+"taboo_set_id": 9,
+"real_traits": "Ally. Criminal.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "09072",
+"real_name": "Chuck Fergus",
+"real_subname": "O'Bannion Driver",
+"xp": 2,
+"taboo_set_id": 10,
+"real_traits": "Ally. Criminal.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "09077",
+"real_name": "Underworld Market",
+"xp": 2,
+"exceptional": true,
+"permanent": true,
+"real_traits": "Connection. Illicit.",
+"deck_limit": 1,
+"type_code": "asset",
+"deck_requirements": {
+"size": 10
+},
+"faction_code": "rogue"
+},
+{
+"code": "09077",
+"real_name": "Underworld Market",
+"xp": 2,
+"exceptional": true,
+"permanent": true,
+"taboo_set_id": 8,
+"taboo_xp": 2,
+"real_traits": "Connection. Illicit.",
+"deck_limit": 1,
+"type_code": "asset",
+"deck_requirements": {
+"size": 10
+},
+"faction_code": "rogue"
+},
+{
+"code": "09077",
+"real_name": "Underworld Market",
+"xp": 2,
+"exceptional": true,
+"permanent": true,
+"taboo_set_id": 9,
+"taboo_xp": 2,
+"real_traits": "Connection. Illicit.",
+"deck_limit": 1,
+"type_code": "asset",
+"deck_requirements": {
+"size": 10
+},
+"faction_code": "rogue"
+},
+{
+"code": "09077",
+"real_name": "Underworld Market",
+"xp": 2,
+"exceptional": true,
+"permanent": true,
+"taboo_set_id": 10,
+"taboo_xp": 2,
+"real_traits": "Connection. Illicit.",
+"deck_limit": 1,
+"type_code": "asset",
+"deck_requirements": {
+"size": 10
+},
+"faction_code": "rogue"
+},
+{
+"code": "09079",
+"real_name": "Living Ink",
+"xp": 0,
+"real_traits": "Ritual.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 0
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09081",
+"real_name": "Power Word",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3,
+"deck_limit": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09081",
+"real_name": "Power Word",
+"xp": 0,
+"taboo_set_id": 6,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3,
+"deck_limit": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09081",
+"real_name": "Power Word",
+"xp": 0,
+"taboo_set_id": 7,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3,
+"deck_limit": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09081",
+"real_name": "Power Word",
+"xp": 0,
+"taboo_set_id": 8,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3,
+"deck_limit": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09081",
+"real_name": "Power Word",
+"xp": 0,
+"taboo_set_id": 9,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3,
+"deck_limit": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09081",
+"real_name": "Power Word",
+"xp": 0,
+"taboo_set_id": 10,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 3
+},
+{
+"xp": 3,
+"deck_limit": 3
+}
+],
+"faction_code": "mystic"
+},
+{
+"code": "09082",
+"real_name": "Ceremonial Sickle",
+"xp": 0,
+"real_traits": "Item. Charm. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "09083",
+"real_name": "Dowsing Rod",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "09084",
+"real_name": "Hallowed Chalice",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "09085",
+"real_name": "Onyx Pentacle",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "09087",
+"real_name": "Explosive Ward",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "09095",
+"real_name": "Uncage the Soul",
+"xp": 3,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "09099",
+"real_name": "Pocket Multi Tool",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "survivor"
+},
+{
+"code": "09100",
+"real_name": "Makeshift Trap",
+"xp": 0,
+"real_traits": "Improvised. Trap.",
+"deck_limit": 2,
+"type_code": "event",
+"customization_options": [
+{
+"xp": 1
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+}
+],
+"faction_code": "survivor"
+},
+{
+"code": "09101",
+"real_name": "Grizzled",
+"xp": 0,
+"real_traits": "Innate. Developed.",
+"deck_limit": 2,
+"type_code": "skill",
+"customization_options": [
+{
+"xp": 0
+},
+{
+"xp": 1
+},
+{
+"xp": 2
+},
+{
+"xp": 3
+},
+{
+"xp": 4
+},
+{
+"xp": 5
+}
+],
+"faction_code": "survivor"
+},
+{
+"code": "09103",
+"real_name": "Improvised Shield",
+"xp": 0,
+"real_traits": "Item. Armor. Improvised.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "09110",
+"real_name": "Lifeline",
+"xp": 1,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "09116",
+"real_name": "Salvage",
+"xp": 2,
+"real_traits": "Insight.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "09119",
+"real_name": "Hyperphysical Shotcaster",
+"real_subname": "Theoretical Device",
+"xp": 0,
+"real_traits": "Item. Relic. Weapon. Firearm.",
+"deck_limit": 2,
+"type_code": "asset",
+"customization_options": [
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 2
+},
+{
+"xp": 4
+},
+{
+"xp": 4
+}
+],
+"faction_code": "neutral"
+},
+{
+"code": "10015",
+"real_name": "Hank Samson",
+"real_subname": "The Farmhand",
+"real_traits": "Assistant. Warden.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 35
+},
+"faction_code": "survivor"
+},
+{
+"code": "10017",
+"real_name": "Stouthearted",
+"real_traits": "Spirit.",
+"deck_limit": 1,
+"type_code": "event",
+"faction_code": "neutral"
+},
+{
+"code": "10018",
+"real_name": "\"Where's Pa?\"",
+"real_traits": "Flaw.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "10022",
+"real_name": "Ofuda",
+"xp": 0,
+"real_traits": "Item. Charm. Blessed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "10031",
+"real_name": "Strong-Armed",
+"xp": 1,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "guardian"
+},
+{
+"code": "10031",
+"real_name": "Strong-Armed",
+"xp": 1,
+"taboo_set_id": 10,
+"taboo_xp": 1,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "guardian"
+},
+{
+"code": "10040",
+"real_name": "Chemistry Set",
+"xp": 0,
+"real_traits": "Item. Tool. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "10041",
+"real_name": "Dr. Charles West III",
+"real_subname": "Knows His Purpose",
+"xp": 0,
+"real_traits": "Ally. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "10054",
+"real_name": "Fine Tuning",
+"xp": 1,
+"real_traits": "Insight. Upgrade.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "seeker"
+},
+{
+"code": "10062",
+"real_name": "Bianca \"Die Katz\"",
+"real_subname": "Singing Your Song",
+"xp": 0,
+"real_traits": "Ally. Criminal. Socialite.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "10065",
+"real_name": "British Bull Dog",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "10066",
+"real_name": "Fake Credentials",
+"xp": 0,
+"real_traits": "Item. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "10067",
+"real_name": "Fox Mask",
+"real_subname": "The Wise Trickster",
+"xp": 0,
+"real_traits": "Item. Charm. Mask.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "10071",
+"real_name": "Grift",
+"xp": 0,
+"real_traits": "Trick. Illicit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "10092",
+"real_name": "Wicked Athame",
+"real_subname": "Cursed Blade",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "10095",
+"real_name": "Accursed",
+"xp": 0,
+"real_traits": "Innate. Cursed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "mystic"
+},
+{
+"code": "10099",
+"real_name": "Call the Beyond",
+"xp": 2,
+"real_traits": "Ritual. Cursed.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "10101",
+"real_name": "Read the Signs",
+"xp": 2,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "10108",
+"real_name": "Matchbox",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "10110",
+"real_name": "Pitchfork",
+"xp": 0,
+"real_traits": "Item. Tool. Weapon. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "10119",
+"real_name": "\"Devil\"",
+"real_subname": "Friend or Foe?",
+"xp": 2,
+"real_traits": "Ally. Creature. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "10127",
+"real_name": "Dark Horse",
+"xp": 5,
+"permanent": true,
+"real_traits": "Condition.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "10135",
+"real_name": "Maimed Hand",
+"real_traits": "Injury.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "11021",
+"real_name": "Crowbar",
+"xp": 0,
+"real_traits": "Item. Weapon. Tool. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "11044",
+"real_name": "Scientific Studies Grant",
+"xp": 2,
+"real_traits": "Grant.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "11049",
+"real_name": "Antikythera",
+"real_subname": "Prophetic Timepiece",
+"xp": 5,
+"real_traits": "Item. Relic. Science.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "11054",
+"real_name": "\"You've had worse...\"",
+"xp": 0,
+"real_traits": "Favor.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "11067",
+"real_name": "Eyes of the Dreamer",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "11068a",
+"real_name": "The Great Work",
+"real_subname": "Divide and Unite",
+"xp": 0,
+"permanent": true,
+"real_traits": "Pact. Science.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "11073",
+"real_name": "Eye of Ghatanothoa",
+"real_subname": "Artifact of the Dark God",
+"xp": 2,
+"exceptional": true,
+"real_traits": "Item. Relic. Cursed.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "11080",
+"real_name": "Eldritch Brand",
+"xp": 5,
+"exceptional": true,
+"permanent": true,
+"real_traits": "Pact.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "11081",
+"real_name": "Anchor Chain",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "11082",
+"real_name": "Hand Hook",
+"xp": 0,
+"real_traits": "Item. Weapon. Tool. Melee.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "11088",
+"real_name": "Contemplative",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "survivor"
+},
+{
+"code": "12086",
+"real_name": "Broken Bottle",
+"xp": 0,
+"real_traits": "Item. Weapon. Melee. Improvised.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "12088",
+"real_name": "Hand-Crank Flashlight",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "50007",
+"real_name": "Arcane Studies",
+"xp": 2,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "51007",
+"real_name": "Rite of Seeking",
+"xp": 2,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "52002",
+"real_name": "\"Eat lead!\"",
+"xp": 0,
+"real_traits": "Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "53004",
+"real_name": "Ancient Stone",
+"real_subname": "Transient Thoughts",
+"xp": 4,
+"real_traits": "Item. Relic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "53013",
+"real_name": "Offer You Cannot Refuse",
+"real_traits": "Pact.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "53015",
+"real_name": "Sell Your Soul",
+"real_traits": "Pact.",
+"deck_limit": 1,
+"type_code": "treachery",
+"faction_code": "neutral"
+},
+{
+"code": "54007",
+"real_name": "The Hierophant • V",
+"real_subname": "Your True Master Awaits",
+"xp": 3,
+"real_traits": "Tarot.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "54008",
+"real_name": "Sign Magick",
+"xp": 3,
+"real_traits": "Ritual. Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60109",
+"real_name": "Relentless",
+"xp": 0,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "guardian"
+},
+{
+"code": "60111",
+"real_name": "Clean Them Out",
+"xp": 0,
+"real_traits": "Spirit. Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60115",
+"real_name": "Glory",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60118",
+"real_name": "Stand Together",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60122",
+"real_name": "Counterpunch",
+"xp": 2,
+"real_traits": "Spirit. Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60123",
+"real_name": "\"Get over here!\"",
+"xp": 2,
+"real_traits": "Spirit. Tactic.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60124",
+"real_name": "Lesson Learned",
+"xp": 2,
+"real_traits": "Insight. Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60125",
+"real_name": "Mano a Mano",
+"xp": 2,
+"real_traits": "Spirit. Bold.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "guardian"
+},
+{
+"code": "60206",
+"real_name": "Celaeno Fragments",
+"real_subname": "Book of Books",
+"xp": 0,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "60208",
+"real_name": "Encyclopedia",
+"xp": 0,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "60210",
+"real_name": "Forbidden Tome",
+"real_subname": "Untranslated",
+"xp": 0,
+"real_traits": "Item. Relic. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "60219",
+"real_name": "Deduction",
+"xp": 0,
+"real_traits": "Practiced.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "seeker"
+},
+{
+"code": "60223",
+"real_name": "Whitton Greene",
+"real_subname": "Hunter of Rare Books",
+"xp": 2,
+"real_traits": "Ally. Miskatonic.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "seeker"
+},
+{
+"code": "60301",
+"real_name": "Winifred Habbamock",
+"real_subname": "The Aviatrix",
+"real_traits": "Criminal.",
+"deck_limit": 1,
+"type_code": "investigator",
+"deck_requirements": {
+"size": 30
+},
+"faction_code": "rogue"
+},
+{
+"code": "60302",
+"real_name": "Anything You Can Do, Better",
+"real_traits": "Innate. Developed.",
+"deck_limit": 1,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "60303",
+"real_name": "Arrogance",
+"real_traits": "Flaw.",
+"deck_limit": 1,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "60304",
+"real_name": "Reckless",
+"real_traits": "Flaw.",
+"deck_limit": 1,
+"type_code": "skill",
+"faction_code": "neutral"
+},
+{
+"code": "60305",
+"real_name": "Lockpicks",
+"xp": 0,
+"real_traits": "Item. Tool. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "60306",
+"real_name": "Mauser C96",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "60308",
+"real_name": "Lucky Cigarette Case",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "60311",
+"real_name": "Streetwise",
+"xp": 0,
+"real_traits": "Talent.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "rogue"
+},
+{
+"code": "60316",
+"real_name": "Sneak By",
+"xp": 0,
+"real_traits": "Trick.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "rogue"
+},
+{
+"code": "60317",
+"real_name": "Nimble",
+"xp": 0,
+"real_traits": "Innate.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "rogue"
+},
+{
+"code": "60406",
+"real_name": "Scrying Mirror",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60408",
+"real_name": "Clairvoyance",
+"xp": 0,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60411",
+"real_name": "Crystal Pendulum",
+"xp": 0,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60420",
+"real_name": "Eldritch Inspiration",
+"xp": 1,
+"real_traits": "Spell. Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "60424",
+"real_name": "Guts",
+"xp": 2,
+"real_traits": "Innate. Developed.",
+"deck_limit": 2,
+"type_code": "skill",
+"faction_code": "mystic"
+},
+{
+"code": "60425",
+"real_name": "Azure Flame",
+"xp": 3,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60426",
+"real_name": "Clairvoyance",
+"xp": 3,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60429",
+"real_name": "Recharge",
+"xp": 4,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "mystic"
+},
+{
+"code": "60430",
+"real_name": "Azure Flame",
+"xp": 5,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60431",
+"real_name": "Clairvoyance",
+"xp": 5,
+"real_traits": "Spell.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "mystic"
+},
+{
+"code": "60505",
+"real_name": ".18 Derringer",
+"xp": 0,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "60506",
+"real_name": "Grimm's Fairy Tales",
+"xp": 0,
+"real_traits": "Item. Tome.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "60507",
+"real_name": "Old Keyring",
+"xp": 0,
+"real_traits": "Item. Tool.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "60515",
+"real_name": "Grit Your Teeth",
+"xp": 0,
+"real_traits": "Spirit.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "60520",
+"real_name": "Cherished Keepsake",
+"xp": 1,
+"real_traits": "Item. Charm.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "60521",
+"real_name": "Leather Coat",
+"xp": 1,
+"real_traits": "Item. Armor.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "60522",
+"real_name": ".18 Derringer",
+"xp": 2,
+"real_traits": "Item. Weapon. Firearm. Illicit.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "60524",
+"real_name": "\"Look what I found!\"",
+"xp": 2,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "60528",
+"real_name": "Lucky!",
+"xp": 3,
+"real_traits": "Fortune.",
+"deck_limit": 2,
+"type_code": "event",
+"faction_code": "survivor"
+},
+{
+"code": "60531",
+"real_name": "Déjà Vu",
+"xp": 5,
+"permanent": true,
+"real_traits": "Talent. Cursed.",
+"deck_limit": 2,
+"type_code": "asset",
+"faction_code": "survivor"
+},
+{
+"code": "90052",
+"real_name": "The Beyond",
+"real_subname": "Black Netherworld",
+"permanent": true,
+"real_traits": "Sanctum. Spectral.",
+"deck_limit": 1,
+"type_code": "asset",
+"faction_code": "neutral"
+},
+{
+"code": "90053",
+"real_name": "Vengeful Shade",
+"real_traits": "Monster. Geist.",
+"deck_limit": 1,
+"type_code": "enemy",
+"faction_code": "neutral"
+}
+]

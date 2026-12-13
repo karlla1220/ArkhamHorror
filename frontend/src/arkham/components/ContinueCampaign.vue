@@ -33,6 +33,8 @@ import { useUserStore } from '@/stores/user'
 import { storeToRefs } from 'pinia'
 import { filterDisplayable, isDevBuild, type Gateable } from '@/arkham/displayRules'
 import { hasParallelContent } from '@/arkham/deckRestrictions'
+import { campaignInfo as adviceCampaignInfo } from '@/arkham/deckUpgrade/adviceRequest'
+import { prefetchAdvice } from '@/arkham/deckUpgrade/prefetch'
 
 const sideStories = [...sideStoriesJSON, ...homebrewSideStories] as (Gateable & { xp: number; id: string; name: string; group?: SideStoryGroup })[]
 const allCampaignEntries = [...(officialCampaignsJSON as CampaignEntry[]), ...homebrewCampaigns]
@@ -48,7 +50,7 @@ const props = defineProps<{
   step: CampaignStep
 }>();
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const store = useUserStore()
@@ -417,6 +419,17 @@ const expeditionLeader = computed(() => {
 // Only the seat holding the continuation ask can change the roster; the server
 // rejects everyone else, so the controls are hidden rather than left to fail.
 const solo = inject<Ref<boolean>>('solo', ref(false))
+
+/* Ask the deck-upgrade advisor now for the investigators this seat plays, with the
+ * body the upgrade screen will send (deckUpgrade/prefetch.ts): its answer cache then
+ * serves "추천 받기" at once. The upgrade leads to this screen's step, so the
+ * campaign facts are named from it, as the upgrade screen names them. */
+const adviceCampaign = adviceCampaignInfo(props.game, props.step, (step) => campaignStepName(props.game, step))
+onMounted(() => {
+  if (!canUpgrade.value) return
+  const mine = investigators.value.filter((i: Investigator) => solo.value || i.playerId === props.playerId)
+  void prefetchAdvice(props.game, mine, locale.value, adviceCampaign)
+})
 const rosterBusy = ref(false)
 const rosterError = ref<string | null>(null)
 const confirmingRetire = ref<string | null>(null)

@@ -164,6 +164,12 @@ export default defineConfig({
         secure: false,
         ws: true
       },
+      // The deck-upgrade advisor (advisor/, `npm start` there); absent -> the AI part hides.
+      "^/advisor/": {
+        target: "http://127.0.0.1:8790",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/advisor/, ""),
+      },
       // The narration voice (src/arkham/narration.ts); deployed, ko/macmini/nginx relays it.
       "^/tts$": {
         target: process.env.TTS_URL || "http://192.168.50.192:8120",

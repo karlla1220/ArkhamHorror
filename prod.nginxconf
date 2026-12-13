@@ -266,6 +266,25 @@ http {
         proxy_buffering off;
         proxy_read_timeout 120s;
     }
+
+    # The deck-upgrade AI advisor (docker-compose service `advisor`, opt-in). Resolved
+    # per request through Docker's DNS, because a literal host would stop nginx from
+    # starting wherever the advisor is not running. No advisor answers 502, and the
+    # upgrade screen then hides its AI part. The advisor checks the caller itself by
+    # passing Authorization on to /api, so it is written down as for /mcp.
+    location ^~ /advisor/ {
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        resolver_timeout 2s;
+        set $advisor_upstream http://advisor:8790;
+        rewrite ^/advisor/(.*)$ /$1 break;
+        proxy_set_header Authorization $http_authorization;
+        proxy_pass $advisor_upstream;
+        client_max_body_size 4m;
+        # The answer is NDJSON, one swap per line as it is checked: pass each line on.
+        proxy_buffering off;
+        # Up to three model calls.
+        proxy_read_timeout 180s;
+    }
   }
 
   # Third edition (frontend-3ed), sharing the API. The exact name wins over the

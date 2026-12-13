@@ -1679,8 +1679,75 @@ export const deckErrorMessage = (e: unknown): string | null => {
   return typeof msg === 'string' && msg.length > 0 ? msg : null
 }
 
-export const upgradeDeck = (gameId: string, investigatorId: string, deckUrl?: string, deckList?: ArkhamDbDecklist | null): Promise<void> =>
-  api.put(`arkham/games/${gameId}/decks`, { deckUrl, investigatorId, deckList });
+export type UpgradeAdviceRequest = {
+  gameId: string
+  investigatorId: string
+  lang: string
+  investigator: { code: string; name: string }
+  /** The campaign deck now: the advice is checked against it and this XP. */
+  deck: { investigator_code?: string; slots: Record<string, number>; meta?: string | Record<string, unknown> | null; taboo_id?: number | null; sideSlots?: Record<string, number> }
+  xpAvailable: number
+  guide?: string
+  trauma?: { physical: number; mental: number }
+  team?: { code: string; name: string }[]
+  campaign?: { name?: string; played?: string; next?: string }
+  candidates: string[]
+}
+
+export type AdviceText = { reason: string; how: string; alternatives: { out: string; note: string }[] }
+type AdviceUsage = { input: number; output: number; reasoning: number; cacheRead: number; cacheWrite: number }
+
+/* One line of the advisor's answer (advisor/src/advise.ts). */
+export type AdviceEvent =
+  /** A swap, checked, most important first; its text follows as a `detail` with the same id. */
+  | { type: 'pick'; id: number; out: string; in: string }
+  /** `raw`: the model's English with [[code]] placeholders, before translation and card names (debugging). */
+  | ({ type: 'detail'; id: number; raw?: AdviceText } & AdviceText)
+  | { type: 'retry'; n: number }
+  /** With an id when a pick already sent is taken back. */
+  | { type: 'dropped'; id?: number; in: string; out: string; why: string }
+  | { type: 'done'; model: string; calls: number; cached?: boolean; usage: { advise: AdviceUsage; translate: AdviceUsage } }
+  | { type: 'error'; errorMsg: string }
+
+export class AdviceError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
+/* The deck-upgrade advisor (advisor/), served beside the API at /advisor/, with
+ * the same login token. Its answer is NDJSON: each event is handed on as it
+ * arrives. A refusal before the stream (401/400/429, or no advisor: 404/502/503)
+ * rejects with its status. */
+export async function streamUpgradeAdvice(body: UpgradeAdviceRequest, onEvent: (e: AdviceEvent) => void): Promise<void> {
+  const base = (api.defaults.baseURL ?? '').replace(/\/api\/v1$/, '/advisor')
+  const auth = api.defaults.headers.common.Authorization
+  const res = await fetch(`${base}/advise`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(auth ? { Authorization: String(auth) } : {}) },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok || !res.body) {
+    const msg = await res.json().then((d) => d?.errorMsg).catch(() => null)
+    throw new AdviceError(res.status, typeof msg === 'string' ? msg : res.statusText)
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (value) buffer += value
+    let nl
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, nl).trim()
+      buffer = buffer.slice(nl + 1)
+      if (line) onEvent(JSON.parse(line))
+    }
+    if (done) break
+  }
+}
+
+/* `xpSpent` only from the in-app upgrade, which prices the swaps itself: the
+ * server then keeps the unspent rest. Without it the upgrade spends all XP. */
+export const upgradeDeck = (gameId: string, investigatorId: string, deckUrl?: string, deckList?: ArkhamDbDecklist | null, xpSpent?: number): Promise<void> =>
+  api.put(`arkham/games/${gameId}/decks`, { deckUrl, investigatorId, deckList, xpSpent });
 
 export const updateStandaloneSettings = (gameId: string, settings: StandaloneSetting[]): Promise<void> =>
   api.put(`arkham/games/${gameId}`, {tag: 'StandaloneSettingsAnswer', contents: settings })
