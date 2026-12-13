@@ -23,9 +23,9 @@ const MAX_CHARS = 150
 
 export function narrationEnabled(): boolean {
   try {
-    return localStorage.getItem(NARRATION_KEY) === 'true'
+    return localStorage.getItem(NARRATION_KEY) !== 'false' // on unless turned off
   } catch {
-    return false
+    return true
   }
 }
 
