@@ -422,7 +422,7 @@ const solo = inject<Ref<boolean>>('solo', ref(false))
 
 /* Ask the deck-upgrade advisor now for the investigators this seat plays, with the
  * body the upgrade screen will send (deckUpgrade/prefetch.ts): its answer cache then
- * serves "추천 받기" at once. The upgrade leads to this screen's step, so the
+ * serves the upgrade screen's own ask at once. The upgrade leads to this screen's step, so the
  * campaign facts are named from it, as the upgrade screen names them. */
 const adviceCampaign = adviceCampaignInfo(props.game, props.step, (step) => campaignStepName(props.game, step))
 onMounted(() => {
