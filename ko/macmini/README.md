@@ -73,6 +73,7 @@ ANTHROPIC_API_KEY=<키>                          # Gemini면 GOOGLE_GENERATIVE_A
 #       ADVISOR_BASE_URL + ADVISOR_API_KEY (ADVISOR_MODEL=compatible:<모델>)
 ```
 
+모델에 보내는 프롬프트를 보려면 `ADVISOR_DUMP_PROMPT=-`(advisor 로그로)를 더합니다.
 빌드와 실행은 `docker compose build web advisor && docker compose up -d`. 모델만 바꿀 때는 `.env`를 고치고 `docker compose up -d advisor`.
 브라우저는 web의 nginx를 거쳐 `/advisor/`로 닿고, advisor는 로그인 토큰의 서명만 web과 같은 `JWT_SECRET`으로 확인합니다(백엔드에 묻지 않음). `.env`의 `JWT_SECRET`이 advisor에도 그대로 넘어갑니다.
 
