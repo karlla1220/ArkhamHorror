@@ -124,7 +124,9 @@ export async function investigate(c, seat, tile = '기본 조사') {
     // A phone has no dock buttons for it: tap the location, its card view opens with its
     // choices as buttons.
     await c.press(p.locator('.location-cards-container .card-frame-inner').first())
-    return c.answer(seat, (q) => q.locator('[data-card-sheet] .card-sheet__action', { hasText: tile }).first())
+    // The card view names the basic investigate by its verb (조사); another way by its tile's words.
+    const label = tile === '기본 조사' ? /^\s*조사\s*$/ : tile
+    return c.answer(seat, (q) => q.locator('[data-card-sheet] .card-sheet__action', { hasText: label }).first())
   } else {
     await c.press(p.locator('[data-dock-category="investigate"]').first())
     await c.press(p.locator('.card-frame-inner.focus-target').first())
