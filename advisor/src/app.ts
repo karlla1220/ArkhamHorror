@@ -100,21 +100,28 @@ export function createHandler(opts: AppOptions) {
         console.error(e)
         emit({ type: 'error', errorMsg: `The AI recommendation failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` })
       }
-      // Stored before the flight is dropped, so a new ask always finds one or the other.
-      // A failed answer is never stored.
-      if (ok) answers.set(key, flight.lines as AdviseEvent[])
-      flight.finished = true
-      flights.delete(key)
-      for (const r of flight.readers) r.end()
+      try {
+        // Stored before the flight is dropped, so a new ask always finds one or the other.
+        // A failed answer is never stored.
+        if (ok) answers.set(key, flight.lines as AdviseEvent[])
+      } catch (e) {
+        // A full or read-only cache must not take the advisor down: the answer was already sent.
+        console.error('answer cache write failed', e)
+      } finally {
+        flight.finished = true
+        flights.delete(key)
+        for (const r of flight.readers) r.end()
+      }
     })()
     return flight
   }
 
-  /* Write a flight to one response: what it has so far, then the rest as it comes. */
-  function follow(res: ServerResponse, flight: Flight, joined: boolean) {
+  /* Write a flight to one response: what it has so far, then the rest as it comes.
+   * `mark` flags the final `done` of a replayed (cached) or joined answer. */
+  function follow(res: ServerResponse, flight: Flight, mark?: 'cached' | 'joined') {
     const write = (line: Line) => {
       if (res.writableEnded || res.destroyed) return
-      res.write(`${JSON.stringify(joined && line.type === 'done' ? { ...line, joined: true } : line)}\n`)
+      res.write(`${JSON.stringify(mark && line.type === 'done' ? { ...line, [mark]: true } : line)}\n`)
     }
     for (const line of flight.lines) write(line)
     if (flight.finished) return res.end()
@@ -139,7 +146,12 @@ export function createHandler(opts: AppOptions) {
     if (typeof parsed === 'string') return send(res, 400, { errorMsg: parsed })
 
     const key = requestKey(parsed)
-    const cached = answers.get(key)
+    let cached: AdviseEvent[] | undefined
+    try {
+      cached = answers.get(key)
+    } catch (e) {
+      console.error('answer cache read failed', e) // treated as no answer yet
+    }
     const flying = cached ? undefined : flights.get(key)
     if (!cached && !flying) {
       /* Requests per user, game, investigator and upgrade: the XP on hand only changes
@@ -156,10 +168,7 @@ export function createHandler(opts: AppOptions) {
     res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
     // Send the 200 now: the first line can be a long model call away.
     res.flushHeaders()
-    if (cached) {
-      for (const e of cached) res.write(`${JSON.stringify(e.type === 'done' ? { ...e, cached: true } : e)}\n`)
-      return res.end()
-    }
-    follow(res, flying ?? fly(key, parsed), !!flying)
+    if (cached) return follow(res, { lines: cached, readers: new Set(), finished: true }, 'cached')
+    follow(res, flying ?? fly(key, parsed), flying ? 'joined' : undefined)
   }
 }

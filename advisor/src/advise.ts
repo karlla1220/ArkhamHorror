@@ -281,6 +281,8 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
       model: deps.model, instructions: system, messages,
       output: Output.object({ schema }),
       providerOptions: thinkingOptions(deps.thinking),
+      // A stalled call would hold every joined ask; high thinking took under 60 s when measured.
+      abortSignal: AbortSignal.timeout(120_000),
       onError: ({ error }) => { failure = error },
     })
     try {

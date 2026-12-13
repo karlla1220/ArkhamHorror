@@ -535,3 +535,18 @@ test('a reader going away does not stop the answer: it finishes and is cached', 
   assert.equal((await readRest(lineReader(await post()))).at(-1)?.cached, true)
   assert.equal(calls(), 1)
 })
+
+test('a failing answer cache does not take the advisor down: the answer still arrives', async (t) => {
+  const { model, calls } = scripted([[swap('01088', '01026')]])
+  const broken = { get(): never { throw new Error('disk I/O error') }, set(): never { throw new Error('database or disk is full') }, close() {} }
+  const handler = createHandler({ modelName: 'mock', jwtSecret: 's3cret', maxRequests: 5, cache: broken, deps: () => deps(model) })
+  const server = createServer((req, res) => void handler(req, res)).listen(0)
+  t.after(() => server.close())
+  await new Promise((r) => server.once('listening', r))
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/advise`
+  const ask = async () => (await (await fetch(url, { method: 'POST', headers: { Authorization: `Token ${sign({ jwt: 7 })}` }, body: JSON.stringify(request) })).text()).trim().split('\n').map((l) => JSON.parse(l))
+  // Nothing can be read or stored, so each ask is answered fresh, and the process lives on.
+  assert.deepEqual((await ask()).map((l) => l.type), ['pick', 'detail', 'done'])
+  assert.deepEqual((await ask()).map((l) => l.type), ['pick', 'detail', 'done'])
+  assert.equal(calls(), 2)
+})
