@@ -1942,6 +1942,16 @@ h2 {
 .searched-card {
   display: flex;
 }
+/* Phone and fold: the question's portrait rule below (10.71vw, 42px on a phone) left a
+   searched card too small to tell apart; a tap picks it, a long press shows it whole
+   (CardOverlay). Classes enough to outrank that rule wherever it stands. */
+@media (max-width: 1100px) {
+  .question-content .searched-cards .searched-card :deep(.card) {
+    width: 80px;
+    max-width: 80px;
+    height: auto;
+  }
+}
 
 /* Placeholder group for a deck the search can be extended into */
 .extend-search {

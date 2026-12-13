@@ -1129,6 +1129,10 @@ onBeforeUnmount(() => {
 
 // The phone row's portrait opens the sheet (CSS shows it only at --layout-compact-max).
 const phoneOpen = ref(false)
+// A new question for this seat closes the sheet: what an answer brings next (a target list
+// on the map, the next seat's turn) would otherwise open under it. Read as text, since every
+// update rebuilds the question object even when it is the same question.
+watch(() => JSON.stringify(props.game.question?.[props.playerId] ?? null), () => (phoneOpen.value = false))
 const phonePortrait = computed(() => (investigator.value ? investigatorPortrait(props.game, investigator.value.id, '', 47) : ''))
 
 /* The card view of a HUD tile (a tap on touch): its face and this seat's choices on it. */
