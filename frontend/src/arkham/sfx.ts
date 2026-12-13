@@ -21,7 +21,7 @@ const VARIANTS = {
   cardFlip: 1,
   cardDiscard: 2,
   encounter: 1,
-  step: 3,
+  step: 2,
   enemyStep: 2,
   door: 1,
   resign: 1,
