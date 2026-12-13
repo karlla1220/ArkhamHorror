@@ -25,6 +25,8 @@ const props = withDefaults(
     eyebrow?: string
     choices?: InterpretedChoice[]
     flipped?: boolean
+    /** A landscape card (an investigator): drawn on its side's shape. */
+    sideways?: boolean
     /** Paging through a row of cards (the hand): where this one is, and its neighbours. */
     pos?: string
     prevCode?: string | null
@@ -96,7 +98,7 @@ function choose(index: number) {
 
 <template>
   <Teleport to="body">
-    <div class="card-sheet" role="dialog" aria-modal="true" :aria-label="text.title.value" data-card-sheet>
+    <div class="card-sheet" :class="{ 'card-sheet--sideways': sideways }" role="dialog" aria-modal="true" :aria-label="text.title.value" data-card-sheet>
       <button type="button" class="card-sheet__backdrop" :aria-label="t('hud.cardSheet.close')" @click="emit('close')" />
       <div class="card-sheet__body">
         <div class="card-sheet__art">
@@ -237,6 +239,10 @@ function choose(index: number) {
   border-radius: 10px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
 }
+.card-sheet--sideways .card-sheet__img {
+  --card-aspect: 1.4;
+  width: 400px;
+}
 .card-sheet__text {
   grid-area: text;
   align-self: end;
@@ -321,6 +327,9 @@ function choose(index: number) {
   }
   .card-sheet__img {
     width: 196px;
+  }
+  .card-sheet--sideways .card-sheet__img {
+    width: min(320px, 86vw);
   }
   .card-sheet__text {
     align-self: start;

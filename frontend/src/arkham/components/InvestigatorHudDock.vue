@@ -1132,6 +1132,17 @@ const phonePortrait = computed(() => (investigator.value ? investigatorPortrait(
 
 /* The card view of a HUD tile (a tap on touch): its face and this seat's choices on it. */
 const tileView = ref<HudTile | null>(null)
+// The sheet's investigator card (phone): its card view is this seat's choices on the investigator.
+const identityTile = computed<HudTile | null>(() => {
+  const inv = investigator.value
+  return inv ? { key: 'identity', id: inv.id, artId: cardArt(inv.art || inv.cardCode), image: fullCardImageUrl.value, tag: '' } : null
+})
+const actionsLeftText = computed(() => {
+  const inv = investigator.value
+  if (!inv) return ''
+  const extra = inv.additionalActions?.length ?? 0
+  return t('hud.investigatorHud.actionsLeft', { n: inv.remainingActions + extra, max: actionSlots.value + extra + (inv.usedAdditionalActions?.length ?? 0) })
+})
 const tileViewChoices = computed(() =>
   tileView.value ? choicesOnCard(hub.value, tileView.value.id, tileView.value.cardId) : [],
 )
@@ -1336,6 +1347,31 @@ const tileViewChoices = computed(() =>
     <!-- The sheet: everything under the investigator card. Wider it is laid out as if
          unwrapped (display: contents); on a phone it opens above the row. -->
     <div class="hud-sheet">
+    <!-- Phone only (CSS): the investigator card itself with its skills and actions, which
+         the row has no room for; a tap on the card opens its card view. Wider, the card
+         above is all of this. -->
+    <div class="hud-sheet-card">
+      <button type="button" class="hud-sheet-card__art" :aria-label="investigatorName" @click="tileView = identityTile">
+        <img :src="fullCardImageUrl" alt="" draggable="false" />
+      </button>
+      <div class="hud-sheet-card__info">
+        <b class="hud-sheet-card__name">{{ investigatorName }}</b>
+        <small v-if="investigatorSubline">{{ investigatorSubline }}</small>
+        <div class="hud-sheet-card__skills">
+          <span
+            v-for="st in statItems"
+            :key="st.key"
+            class="hud-skill"
+            :class="{ 'hud-skill--raised': st.drift > 0, 'hud-skill--lowered': st.drift < 0 }"
+          >
+            <i :class="['hud-skill__icon', `hud-skill__icon--${st.key}`, st.icon]" :aria-label="st.label" role="img" />
+            <b class="hud-num">{{ st.value }}</b>
+          </span>
+        </div>
+        <span class="hud-sheet-card__acts">{{ actionsLeftText }}</span>
+        <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-sheet-card__pip" />
+      </div>
+    </div>
     <!-- Pending damage/sealed chaos tokens -->
     <div
       v-if="
@@ -1622,6 +1658,7 @@ const tileViewChoices = computed(() =>
       v-if="tileView && tileView.artId"
       :game="game"
       :code="tileView.artId"
+      :sideways="tileView.key === 'identity'"
       :eyebrow="investigatorName"
       :choices="tileViewChoices"
       @choose="(idx) => emit('choose', idx)"
@@ -2229,6 +2266,7 @@ button.hud-act--extra.hud-act--on {
   display: contents;
 }
 
+.hud-sheet-card,
 .hud-sheet-decks:empty,
 .hud-row-seats:empty,
 .hud-threats-section--empty {
@@ -2252,6 +2290,59 @@ button.hud-act--extra.hud-act--on {
 
   .hud-sheet {
     display: none;
+  }
+  .hud-sheet-card {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .hud-sheet-card__art {
+    flex: none;
+    width: 150px;
+    aspect-ratio: 88 / 63;
+    padding: 0;
+    border: 1px solid rgba(214, 184, 122, 0.6);
+    border-radius: 6px;
+    overflow: hidden;
+    background: none;
+  }
+  .hud-sheet-card__art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hud-sheet-card__info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hud-sheet-card__name {
+    font-size: 15px;
+    font-weight: 900;
+  }
+  .hud-sheet-card__info small {
+    font-size: 11px;
+    color: rgba(255, 242, 204, 0.7);
+  }
+  .hud-sheet-card__skills {
+    display: flex;
+    gap: 10px;
+  }
+  .hud-sheet-card__skills .hud-num {
+    font-size: 16px;
+  }
+  .hud-sheet-card__skills .hud-skill__icon {
+    font-size: 15px;
+  }
+  .hud-sheet-card__acts {
+    font-size: 12px;
+    color: rgba(255, 242, 204, 0.8);
+  }
+  .hud-sheet-card__pip {
+    align-self: flex-start;
   }
   .hud--phone-open .hud-sheet {
     order: -1;
@@ -2438,9 +2529,9 @@ button.hud-act--extra.hud-act--on {
     height: 46px;
     box-sizing: border-box;
     padding: 0 8px;
-    background: rgba(28, 10, 12, 0.92);
-    border-top: 1px solid rgba(179, 48, 47, 0.55);
-    border-bottom: 1px solid rgba(179, 48, 47, 0.35);
+    /* Quiet, so the chips on it are what is seen. */
+    background: rgba(12, 15, 22, 0.97);
+    border-top: 1px solid rgba(196, 169, 118, 0.16);
   }
   .hud-threats-section .hud-section-head {
     flex: none;
@@ -2449,7 +2540,7 @@ button.hud-act--extra.hud-act--on {
     border: 0;
     font-size: 11px;
     font-weight: 700;
-    color: #f0a39a;
+    color: rgba(255, 242, 204, 0.45);
   }
   .hud-threats-count {
     display: none;
