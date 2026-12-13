@@ -2062,7 +2062,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-radius: 12px;
   background: var(--usable);
   color: #1d1608;
-  font: 900 0.9rem/1 Georgia, serif;
+  font: 400 0.9rem/1 Albertus, Georgia, serif;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
   pointer-events: none;
 }
@@ -2120,7 +2120,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-radius: 50%;
   background: var(--usable);
   color: #1d1608;
-  font: 900 1rem/1 Georgia, serif;
+  font: 400 1rem/1 Albertus, Georgia, serif;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
   opacity: 0;
   transition: opacity 0.14s ease;
