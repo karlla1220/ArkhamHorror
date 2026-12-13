@@ -202,6 +202,7 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
   })
   if (removable.length === 0 || shown.codes.length === 0) {
     // Nothing to remove or nothing affordable to add: no question to ask.
+    console.warn(`advice skipped, no question to ask: investigator ${req.investigator.code}, deck investigator ${req.deck.investigator_code}, removable ${removable.length}, candidates ${req.candidates.length} sent / ${session.pool.length} deck may take / ${shown.codes.length} shown, xp ${req.xpAvailable}`)
     out.push({ type: 'done', model: deps.modelName, calls: 0, usage: { advise: usage, translate: translateUsage() } })
     return
   }

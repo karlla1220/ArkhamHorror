@@ -60,3 +60,30 @@ test('the prefetch and the upgrade screen send the same advice request', async (
   // The Night of the Zealot draws on the core set only.
   assert.ok(prefetched.candidates.length > 0 && prefetched.candidates.every((c) => Number(c) < 2000))
 })
+
+/* A deck loaded from ArkhamDB comes back from our server with the game's card ids
+ * ("c01001"), not ArkhamDB codes: read as is, the investigator resolved to nothing,
+ * every candidate failed deck access, and the advisor answered without asking. */
+test('a saved deck from ArkhamDB keeps its candidates', async (t) => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const a = await server.ssrLoadModule('/src/arkham/deckUpgrade/adviceRequest.ts')
+  const { arkhamDbCardSource } = await server.ssrLoadModule('/src/arkham/deckUpgrade/arkhamDbSource.ts')
+  const cards = publicFile('cards_en.json')
+  const source = arkhamDbCardSource(cards, publicFile('taboos.json'))
+  const implemented = cards.map((c) => `c${c.code}`)
+
+  const g = game({ tag: 'ContinueCampaignStep', contents: { nextStep: nextScenario, canUpgradeDecks: true } })
+  const inv = { ...g.investigators.c01001, deckUrl: 'https://arkhamdb.com/api/public/deck/1' }
+  // As GET /decks returns it (Arkham.Decklist.Type's ToJSON).
+  const saved = { id: 'd1', name: 'Roland', url: inv.deckUrl, list: { investigator_code: 'c01001', investigator_name: 'Roland Banks', slots: Object.fromEntries(ROLAND.map((c) => [`c${c}`, 1])), sideSlots: { c01088: 1 }, meta: '{}', taboo_id: null, url: inv.deckUrl } }
+
+  const session = a.upgradeSession(g, inv, saved, source, implemented)
+  assert.equal(session.prev.investigator_code, '01001')
+  assert.deepEqual(session.prev.sideSlots, { '01088': 1 })
+  assert.ok(session.pool.length > 0)
+  const body = a.adviceRequest(g, inv, saved, session, { lang: 'ko' })
+  assert.equal(body.deck.investigator_code, '01001')
+  assert.deepEqual(body.deck.sideSlots, { '01088': 1 })
+  assert.deepEqual(body.candidates, session.pool)
+})
