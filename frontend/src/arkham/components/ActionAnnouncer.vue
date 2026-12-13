@@ -730,6 +730,17 @@ onBeforeUnmount(() => {
     margin-top: 2px;
     font-size: 1.15rem;
   }
+  /* A scene's card (up to 380px) is wider than the panel here: the card above its words,
+     no wider than the panel. Side by side, the card overflowed the screen and the words
+     were left one character wide. */
+  .action-announcer--scene {
+    flex-direction: column;
+    text-align: center;
+  }
+  .action-announcer--scene .action-announcer__art {
+    max-width: 100%;
+    max-height: 36vh;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
