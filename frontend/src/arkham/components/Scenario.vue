@@ -1037,6 +1037,50 @@ function onStageClick(event: MouseEvent) {
   event.stopPropagation()
 }
 
+/* Two fingers on a touch screen zoom the map about their midpoint, and the map point first under
+ * it stays under it, so the same gesture also pans. One finger stays the browser's own scroll;
+ * the scroller's touch-action (pan-x pan-y) keeps the page itself from zooming. */
+const PINCH_ZOOM_MIN = 0.25
+const PINCH_ZOOM_MAX = 4
+let pinch: { dist: number, zoom: number, natX: number, natY: number } | null = null
+const mapGrid = () => ((locationMap.value as any)?.$el ?? locationMap.value) as HTMLElement | null
+function touchPair(t: TouchList) {
+  const a = t[0]!, b = t[1]!
+  return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 }
+}
+function onStageTouchStart(event: TouchEvent) {
+  const scroller = scrollerRef.value
+  const grid = mapGrid()
+  if (event.touches.length !== 2 || !scroller || !grid) return
+  // The first finger's pointerdown started a pan (onStagePointerDown); the pinch moves the map now.
+  stagePan = null
+  const m = touchPair(event.touches)
+  const r = grid.getBoundingClientRect()
+  const z = locationsZoom.value || 1
+  pinch = { dist: m.d, zoom: z, natX: (m.x - r.left) / z, natY: (m.y - r.top) / z }
+  scroller.dataset.panning = ''
+  setDoubleZoomActive(false)
+}
+async function onStageTouchMove(event: TouchEvent) {
+  const p = pinch
+  if (!p || event.touches.length !== 2) return
+  if (event.cancelable) event.preventDefault()
+  const m = touchPair(event.touches)
+  locationsZoom.value = parseFloat(Math.min(PINCH_ZOOM_MAX, Math.max(PINCH_ZOOM_MIN, p.zoom * m.d / p.dist)).toFixed(3))
+  await updateScrollMargins()
+  const scroller = scrollerRef.value
+  const grid = mapGrid()
+  if (!scroller || !grid) return
+  const r = grid.getBoundingClientRect()
+  scroller.scrollLeft += r.left + p.natX * locationsZoom.value - m.x
+  scroller.scrollTop += r.top + p.natY * locationsZoom.value - m.y
+}
+function onStageTouchEnd(event: TouchEvent) {
+  if (!pinch || event.touches.length === 2) return
+  pinch = null
+  if (scrollerRef.value) delete scrollerRef.value.dataset.panning
+}
+
 function updateHiddenLocationActionEdges() {
   const container = locationCardsContainer.value
   if (!container) return
@@ -1227,6 +1271,7 @@ onBeforeUnmount(() => {
   if (hiddenLocationActionRaf !== null) cancelAnimationFrame(hiddenLocationActionRaf)
   hiddenLocationActionRaf = null
   stagePan = null
+  pinch = null
   suppressNextStageClick = false
   if (cosmicEmissaryCompactRequest !== null) cancelAnimationFrame(cosmicEmissaryCompactRequest)
   cosmicEmissaryCompactRequest = null
@@ -3310,6 +3355,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @pointermove="onStagePointerMove"
           @pointerup="onStagePointerUp"
           @pointercancel="onStagePointerUp"
+          @touchstart="onStageTouchStart"
+          @touchmove="onStageTouchMove"
+          @touchend="onStageTouchEnd"
+          @touchcancel="onStageTouchEnd"
           @click.capture="onStageClick"
         >
         <div class="location-cards-stage" :style="{ '--map-zoom': locationsZoom }">
@@ -3795,7 +3844,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   min-height: 0;
   min-width: 0;
   overflow: auto;
-  touch-action: manipulation;
+  /* Not pinch-zoom: two fingers zoom the map (onStageTouchStart), not the page. */
+  touch-action: pan-x pan-y;
   /* Room to drag the map past its edges (keepMapPlace sets it); dragging is the way to move it. */
   scrollbar-width: none;
   /* keepMapPlace places the map; the browser's scroll anchoring must not move it too. */

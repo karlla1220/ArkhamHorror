@@ -1,0 +1,56 @@
+// Two fingers on the map zoom it about their midpoint (onStageTouchStart): spread, the map
+// grows and the map point under the midpoint stays under it; pinched, it shrinks. The page
+// itself never zooms. Touch devices only (--device phone); desktop skips.
+import * as pb from './playback.mjs'
+export const fixture = pb.fixture
+export const setup = pb.setup
+
+const read = (p, x, y) => p.evaluate(([x, y]) => {
+  const s = document.querySelector('.location-cards-scroller')
+  const g = document.querySelector('.location-cards')
+  const z = parseFloat(getComputedStyle(s.querySelector('.location-cards-stage')).getPropertyValue('--map-zoom'))
+  const r = g.getBoundingClientRect()
+  return { zoom: z, nat: [(x - r.left) / z, (y - r.top) / z], pageScale: visualViewport.scale, panning: s.dataset.panning !== undefined }
+}, [x, y])
+
+// Two touches from `from` px apart to `to` px apart, centred on (x, y), in steps.
+async function pinch(p, x, y, from, to) {
+  const cdp = await p.context().newCDPSession(p)
+  const pts = (d) => [{ x: x - d / 2, y, id: 0 }, { x: x + d / 2, y, id: 1 }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(from) })
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(from + ((to - from) * i) / 10) })
+    await new Promise((r) => setTimeout(r, 30))
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+}
+
+export const steps = [
+  {
+    name: 'spreading two fingers zooms the map in about them; pinching zooms it out',
+    run: async (c) => {
+      if (!c.touch) return ['desktop: no fingers, skipped']
+      const p = c.page('daisy')
+      await c.sleep(1500)
+      // Centred on a location, so the shot shows what it zoomed into.
+      const box = await p.locator('.location-cards .location-cell').first().boundingBox()
+      const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
+      await p.screenshot({ path: `${c.outDir}/before.png` })
+      const before = await read(p, x, y)
+      await pinch(p, x, y, 80, 200)
+      await c.sleep(300)
+      const grown = await read(p, x, y)
+      await p.screenshot({ path: `${c.outDir}/spread.png` })
+      if (!(grown.zoom > before.zoom * 2)) throw new Error(`not zoomed in: ${JSON.stringify({ before, grown })}`)
+      if (grown.nat.some((v, i) => Math.abs(v - before.nat[i]) > 8)) throw new Error(`the point under the fingers moved: ${JSON.stringify({ before, grown })}`)
+      if (grown.pageScale !== 1) throw new Error(`the page zoomed: ${grown.pageScale}`)
+      if (grown.panning) throw new Error('the map still reads as held after the fingers left')
+      await pinch(p, x, y, 200, 80)
+      await c.sleep(300)
+      const shrunk = await read(p, x, y)
+      if (!(shrunk.zoom < grown.zoom / 2)) throw new Error(`not zoomed out: ${JSON.stringify({ grown, shrunk })}`)
+      return [JSON.stringify({ before, grown, shrunk })]
+    },
+  },
+]
