@@ -310,6 +310,17 @@ export function formatChoiceDescriptionHtml(
   return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
 }
 
+/** A card's forced ability out of its whole text (paragraphs joined by ' · ', as
+ *  formatChoiceDescriptionHtml gives it without an engine tooltip): what follows the forced
+ *  keyword in each paragraph that opens with one of `words` ('강제 -', 'Forced -'), or the
+ *  text unchanged when no paragraph does. */
+export function forcedParagraphsHtml(html: string, words: string[]): string {
+  const alt = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const lead = new RegExp(`^\\s*(?:<b>)?\\s*(?:${alt})\\s*(?:</b>)?\\s*[-–—:]\\s*`)
+  const forced = html.split(' · ').filter((p) => lead.test(p)).map((p) => p.replace(lead, ''))
+  return forced.length > 0 ? forced.join('<br>') : html
+}
+
 export function formatWindowTag(tag: string, t: TranslateFn): string {
   return tryT(t, `hud.windows.${tag}`, tag.replace(/([a-z])([A-Z])/g, '$1 $2'))
 }
