@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 /* The scenario soundtrack's player, on the map like a card of its own: Scenario.vue puts it
- * in the stage past the map's right edge at its middle, where it moves with the map and keeps its
- * size at any zoom. The YouTube player is the card (16:9, 200px high, as YouTube's embed
- * rules ask it to be seen), with the chapter's name laid over its top and the viewer's
- * play/pause, volume and the artist's credit over its bottom.
+ * in the stage past the map's right edge at its middle, where it moves and zooms with the
+ * map like the cards beside it. The YouTube player is the card (16:9, 200px high at zoom
+ * 1), with the chapter's name laid over its top and the viewer's play/pause, volume and
+ * the artist's credit over its bottom.
  *
  * It is always rendered while the map is (hidden when nothing plays) so the iframe made
  * in `host` is never moved or remade by a re-render; what it plays comes from music.ts.
@@ -63,14 +63,21 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
 </template>
 
 <style scoped>
-/* 356x200: the player itself is the card, in the map stage's right padding, at its middle. */
+/* The player itself is the card, in the map stage's right padding, at its middle: as wide as
+   about three location tiles (--map-music-width, Scenario.vue), 16:9, and at the map's zoom
+   like the cards beside it. Everything inside is in em of a font that follows that width, so a
+   phone's smaller tiles give a smaller player with the same look. */
 .map-music {
   position: absolute;
   right: calc(var(--card-width) / 2);
   top: 50%;
   translate: 0 -50%;
-  width: 356px;
-  height: 200px;
+  /* At the map's zoom, like the cards beside it (Scenario.vue sets --map-zoom on the stage). */
+  scale: var(--map-zoom, 1);
+  transform-origin: right center;
+  width: var(--map-music-width);
+  height: calc(var(--map-music-width) * 9 / 16);
+  font-size: calc(var(--map-music-width) / 22.25);
   border-radius: 6px;
   overflow: hidden;
   background: #000;
@@ -95,22 +102,22 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
   inset-inline: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 0.5em;
+  padding: 0 0.625em;
   transition: opacity 0.2s;
 }
 .map-music__title {
   top: 0;
-  height: 30px;
+  height: 1.875em;
   background: linear-gradient(180deg, rgb(0 0 0 / 0.8), transparent);
   font-family: Teutonic, serif;
-  font-size: 15px;
+  font-size: 0.94em;
   color: var(--usable);
   pointer-events: none;
 }
 .map-music__controls {
   bottom: 0;
-  height: 38px;
+  height: 2.375em;
   background: linear-gradient(0deg, rgb(0 0 0 / 0.85), transparent);
   opacity: 0.75;
 }
@@ -128,8 +135,8 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
   display: grid;
   place-items: center;
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 1.625em;
+  height: 1.625em;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--usable) 60%, transparent);
   border-radius: 50%;
@@ -142,8 +149,8 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
   border-color: var(--hovered);
 }
 .map-music__toggle svg {
-  width: 11px;
-  height: 11px;
+  width: 0.7em;
+  height: 0.7em;
   fill: currentColor;
 }
 .map-music__volume {
@@ -152,7 +159,7 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
   accent-color: var(--usable);
 }
 .map-music__credit {
-  font-size: 11px;
+  font-size: 0.69em;
   color: var(--title);
   opacity: 0.8;
   text-decoration: none;
