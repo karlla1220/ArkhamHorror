@@ -267,7 +267,9 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  z-index: var(--z-modal-overlay);
+  /* Over the board, the HUD column (880), the hand (890) and the reaction panel (910), under
+     every focus stage (930 and up): a card's forced button stood over the forced-trigger modal. */
+  z-index: 920;
   button {
     padding: 0;
     margin-top: 0;
