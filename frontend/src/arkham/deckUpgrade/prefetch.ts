@@ -1,7 +1,7 @@
 /* Ask the advisor early: as soon as the campaign's continue screen shows, each
  * seat asks for advice for the investigators it plays, with the same body the
  * upgrade screen will send (adviceRequest.ts), so the advisor's answer cache
- * serves "추천 받기" at once. Fire and forget: the answer is read and dropped,
+ * serves the upgrade screen's own ask at once. Fire and forget: the answer is read and dropped,
  * nothing shows, failures are only logged. */
 
 import { streamUpgradeAdvice } from '@/arkham/api'

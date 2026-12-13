@@ -92,7 +92,7 @@ arkham.build의 카드 필터와 덱 규칙 검사를 buildql만 빼고 옮겼�
     compose 기본값 high (사용자 결정, 2026-12-13: Gemini 4 Hydrogen·후보 469장에서 첫 pick/마지막 detail이 low 15/20초, medium 26/35초, high 45/51초).
   - 미리 묻기: 캠페인 계속 화면(대표가 계속/덱 향상을 고르는 곳)이 뜨면 각 좌석이 자기가 맡은 조사자 중 남은 XP가 있는 이의
     추천을 미리 요청한다(`deckUpgrade/prefetch.ts`, 결과는 버림). 향상 화면과 같은 함수(`deckUpgrade/adviceRequest.ts`)로 본문을
-    만들어서 advisor의 응답 캐시가 나중의 "추천 받기"에 바로 답한다. 조사자·업그레이드 창(XP)마다 한 번.
+    만들어서 advisor의 응답 캐시가 향상 화면이 열릴 때 자동으로 보내는 요청에 바로 답한다. 조사자·업그레이드 창(XP)마다 한 번.
   - 시험: `advisor/scripts/try.mjs`가 실행 중인 advisor에 샘플 요청(롤랜드, 코어 덱, XP 4, 전투)을 보내 줄마다 시간과 함께 찍는다.
     advisor를 `ADVISOR_DUMP_PROMPT=<파일>`(또는 `-`)로 띄우면 모델에 보내는 프롬프트를 그대로 남긴다.
 - **응답 형식** (2026-12-13 결정): 한 번의 호출, 두 부분을 이 순서로. `picks` = { out, in } 1–10개, 순서가 우선순위

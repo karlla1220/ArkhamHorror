@@ -85,7 +85,7 @@
         },
         "ai": {
             "off": "AI recommendations are not available on this server. You can build swaps on the Edit swaps tab.",
-            "ask": "Get recommendations",
+            "retry": "Try again",
             "asking": "Making recommendations… (checking the rules)",
             "failed": "Could not get AI recommendations.",
             "how": "How to play {card}:",
