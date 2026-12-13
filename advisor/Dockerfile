@@ -12,7 +12,8 @@ FROM node:24.7.0-alpine
 WORKDIR /app
 COPY --from=build /src/advisor/dist/server.mjs ./server.mjs
 COPY frontend/public/cards_*.json frontend/public/taboos.json ./cards/
-ENV ADVISOR_CARD_DIR=/app/cards PORT=8790
+COPY advisor/prompts ./prompts
+ENV ADVISOR_CARD_DIR=/app/cards ADVISOR_TRANSLATE_PROMPT_DIR=/app/prompts PORT=8790
 USER node
 EXPOSE 8790
 CMD ["node", "server.mjs"]

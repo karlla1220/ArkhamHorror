@@ -1696,14 +1696,19 @@ export type UpgradeAdviceRequest = {
   candidates: string[]
 }
 
-export type AdvisedSwap = { group: 'core' | 'scenario'; in: string; out: string; reason: string; how: string; alternatives: { out: string; note: string; reason: string }[] }
+export type AdvisedSwap = {
+  group: 'core' | 'scenario'; in: string; out: string; reason: string; how: string; alternatives: { out: string; note: string; reason: string }[]
+  /** The model's English with [[code]] placeholders, before translation and card names (debugging). */
+  raw?: { reason: string; how: string; alternatives: { out: string; note: string; reason: string }[] }
+}
+type AdviceUsage = { input: number; output: number; cacheRead: number; cacheWrite: number }
 
 /* One line of the advisor's answer (advisor/src/advise.ts). */
 export type AdviceEvent =
   | { type: 'swap'; swap: AdvisedSwap }
   | { type: 'retry'; n: number }
   | { type: 'dropped'; in: string; out: string; why: string }
-  | { type: 'done'; model: string; calls: number; cached?: boolean; usage: { input: number; output: number; cacheRead: number; cacheWrite: number } }
+  | { type: 'done'; model: string; calls: number; cached?: boolean; usage: { advise: AdviceUsage; translate: AdviceUsage } }
   | { type: 'error'; errorMsg: string }
 
 export class AdviceError extends Error {
