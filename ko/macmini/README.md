@@ -7,7 +7,7 @@
 
 ```
 ~/arkham-deploy/src        private(Forgejo)의 배포 전용 클론. 개발 체크아웃(~/ArkhamHorror)과 별개
-~/arkham-deploy/src/.env   COMPOSE_FILE, IMG_DIR, KO_IMG_DIR, JWT_SECRET, FORGEJO_TOKEN (gitignore, 600)
+~/arkham-deploy/src/.env   COMPOSE_FILE, IMG_DIR, KO_IMG_DIR, JWT_SECRET, FORGEJO_TOKEN (gitignore, 600). AI를 켜면 COMPOSE_PROFILES와 API 키도(../tts-and-ai.md)
 ~/arkham-deploy/src/config/postgres_password.txt   DB 비밀번호 (gitignore)
 ~/arkham-deploy/img        영어 카드 이미지 + 커스텀 카드 아트/리포트 (web이 씀)
 ~/arkham-ko-cards/out_nwm/ko   한국어 카드 이미지. 읽기 전용으로 dist/img/arkham/ko 에 마운트
@@ -62,23 +62,7 @@ CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nw
 
 ## 덱 향상 AI 추천 (advisor, 선택)
 
-`advisor`(저장소 `advisor/`)는 compose 프로필로만 뜹니다. 끄면 덱 향상 화면의 AI 부분만 숨고 나머지는 그대로입니다.
-`.env`에 더합니다 (모델은 `제공자:모델`, 키는 그 제공자 것만 있으면 됩니다):
-
-```
-COMPOSE_PROFILES=advisor
-GOOGLE_GENERATIVE_AI_API_KEY=<키>   # 추천: 기본 ADVISOR_MODEL=google:gemini-4-hydrogen
-OPENROUTER_API_KEY=<키>             # 번역: 기본 ADVISOR_TRANSLATE_MODEL=openrouter:google/gemma-4-31b-it
-# 바꾸려면 ADVISOR_MODEL / ADVISOR_TRANSLATE_MODEL=<제공자:모델> (anthropic:, google:, openai:, deepseek:,
-#   openrouter:<vendor/model>, compatible:<모델> + ADVISOR_BASE_URL/ADVISOR_API_KEY) 과 그 제공자의 키.
-# 선택: ADVISOR_MAX_CALLS=5 (향상 한 번에 조사자당 요청 수)
-```
-
-모델에 보내는 프롬프트를 보려면 `ADVISOR_DUMP_PROMPT=-`(advisor 로그로)를 더합니다.
-받은 추천은 볼륨 `advisor-cache`(`/data/advisor-cache.sqlite`)에 남아 재시작 뒤에도 같은 요청에 바로 답합니다(최대 `ADVISOR_CACHE_MAX`=2000건, 30일).
-추천 호출의 생각 정도는 `ADVISOR_THINKING=low|medium|high`, compose 기본값은 high입니다(Gemini 4 Hydrogen, 후보 469장 측정: 첫 추천/마지막 글이 low 15/20초, medium 26/35초, high 45/51초).
-빌드와 실행은 `docker compose build web advisor && docker compose up -d`. 모델만 바꿀 때는 `.env`를 고치고 `docker compose up -d advisor`.
-브라우저는 web의 nginx를 거쳐 `/advisor/`로 닿고, advisor는 로그인 토큰의 서명만 web과 같은 `JWT_SECRET`으로 확인합니다(백엔드에 묻지 않음). `.env`의 `JWT_SECRET`이 advisor에도 그대로 넘어갑니다.
+켜는 법, 키를 넣는 곳, 모델·생각 정도 바꾸기, 개발에서 띄우기는 [`../tts-and-ai.md`](../tts-and-ai.md)에 있습니다. 지금 배포 `.env`에는 advisor 설정이 없어 AI는 꺼져 있습니다.
 
 ## WSL DB 옮기기
 
@@ -100,9 +84,4 @@ docker compose up -d     # 덤프 이후의 migration은 migrate가 채웁니다
 
 ## 나레이션 음성(TTS) 중계
 
-이야기 문단을 읽는 목소리는 LAN의 spark에 있는 Qwen3-TTS 서버(`http://192.168.50.192:8120`, 인증 없음)가 만듭니다. 플레이어 브라우저는 그 서버에 직접 닿지 않고, 이 사이트의 `/tts`를 거칩니다(`nginx/server/tts.conf`).
-
-- 로그인한 사람만 통과합니다(nginx가 `/api/v1/whoami`로 확인).
-- 같은 문장은 한 번만 만들어 `~/arkham-deploy/tts-cache`(`TTS_CACHE_DIR`)에 저장하고, 모든 좌석이 그 파일을 받습니다. 캐시를 지우면 다시 만듭니다.
-- 서버 주소가 바뀌면 `nginx/server/tts.conf`의 `proxy_pass`를 고치고 `docker compose up -d`로 web을 다시 띄웁니다.
-- 개발 서버(vite)는 `/tts`를 같은 주소로 바로 넘깁니다(`TTS_URL`로 바꿀 수 있음, 인증·캐시 없음).
+LAN의 spark Qwen3-TTS를 web의 nginx가 `/tts`로 중계합니다(`nginx/server/tts.conf`, 캐시 `TTS_CACHE_DIR`). 주소 바꾸기, 캐시, 개발에서 쓰기는 [`../tts-and-ai.md`](../tts-and-ai.md)에 있습니다.
