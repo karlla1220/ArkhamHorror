@@ -7,6 +7,7 @@
  * same); negative values hang the discs off the corners, as the location tile's do. */
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
+import { figureInk } from '@/arkham/teutonicFigures'
 
 defineProps<{
   /** The in-play enemy's healthDamage / sanityDamage from the game state; 0 or absent draws no disc. */
@@ -29,12 +30,12 @@ const stamps = {
       v-if="(damage ?? 0) > 0"
       class="scene-discs__disc scene-discs__disc--damage"
       :aria-label="`${t('hud.damage.addDamage')} ${damage}`"
-    ><span class="scene-discs__stamp" aria-hidden="true" /><b>{{ damage }}</b></span>
+    ><span class="scene-discs__stamp" aria-hidden="true" /><b :style="figureInk(damage)">{{ damage }}</b></span>
     <span
       v-if="(horror ?? 0) > 0"
       class="scene-discs__disc scene-discs__disc--horror"
       :aria-label="`${t('hud.damage.addHorror')} ${horror}`"
-    ><span class="scene-discs__stamp" aria-hidden="true" /><b>{{ horror }}</b></span>
+    ><span class="scene-discs__stamp" aria-hidden="true" /><b :style="figureInk(horror)">{{ horror }}</b></span>
   </span>
 </template>
 
@@ -103,10 +104,9 @@ const stamps = {
      a position of its own the number would sit under the stamp. */
   position: relative;
   font: 400 calc(var(--disc) * 0.53) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic draws its figures high in the line box: measured on screen, 0-9 sit 0.03-0.16em above
-     centre; 0.131em centres the full-height figures (0 1 2 4 6 8) within 0.03em, the tailed ones (3 5
-     7 9) dip up to 0.05em below */
-  top: 0.131em;
+  /* Teutonic draws its figures high in the line box: 0.131em, measured on screen, centres the
+     full-height figures; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
+  top: calc(0.131em + (var(--ink-mid, 313) - 313) * 0.001em);
   color: #fbf3e2;
   -webkit-text-stroke: calc(var(--u) * 10.3) var(--ink);
   paint-order: stroke fill;

@@ -14,6 +14,7 @@ import { computed } from 'vue'
 import SceneEnemyHealthRing from '@/arkham/components/SceneEnemyHealthRing.vue'
 import type { EnemyHealthReading } from '@/arkham/enemyHealth'
 import { sceneEnemyGems } from '@/arkham/sceneEnemy'
+import { figureInk } from '@/arkham/teutonicFigures'
 
 const props = defineProps<{
   /** null: the engine has no number for it ("—"); absent: no enemy in play to ask, nothing drawn */
@@ -47,9 +48,9 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
       <img :src="sceneEnemyGems" alt="" draggable="false" />
       <SceneEnemyHealthRing v-if="reading" :reading="reading" :shot="shot" :locked="locked" />
     </span>
-    <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" :class="fightDrift && `scene-stats__n--${fightDrift}`">{{ show(fight) }}</span>
-    <span v-if="health !== undefined" class="scene-stats__n scene-stats__n--health" :class="{ 'scene-stats__n--hurt': hurt, 'scene-stats__n--hit': !!shot }">{{ healthShown }}</span>
-    <span v-if="evade !== undefined" class="scene-stats__n scene-stats__n--evade" :class="evadeDrift && `scene-stats__n--${evadeDrift}`">{{ show(evade) }}</span>
+    <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" :class="fightDrift && `scene-stats__n--${fightDrift}`" :style="figureInk(show(fight))">{{ show(fight) }}</span>
+    <span v-if="health !== undefined" class="scene-stats__n scene-stats__n--health" :class="{ 'scene-stats__n--hurt': hurt, 'scene-stats__n--hit': !!shot }" :style="figureInk(healthShown)">{{ healthShown }}</span>
+    <span v-if="evade !== undefined" class="scene-stats__n scene-stats__n--evade" :class="evadeDrift && `scene-stats__n--${evadeDrift}`" :style="figureInk(show(evade))">{{ show(evade) }}</span>
   </span>
 </template>
 
@@ -85,8 +86,10 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
 .scene-stats__n {
   --fs: 12.5cqw;
   position: absolute;
-  /* a small lift down for Teutonic's high figures; the diamond spots above were set by eye with it */
-  transform: translate(-50%, calc(-50% + 0.046em));
+  /* a small lift down for Teutonic's high figures; the diamond spots above were set by eye with it.
+     --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
+  --ink-lift: calc(0.046em + (var(--ink-mid, 313) - 313) * 0.001em);
+  transform: translate(-50%, calc(-50% + var(--ink-lift)));
   font: 400 var(--fs) / 1 Teutonic, 'Times New Roman', serif;
   color: #fbf3e2;
   -webkit-text-stroke: calc(var(--fs) * 0.16) var(--gothic-parchment-ink);
@@ -103,7 +106,7 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
 .scene-stats__n--hit { animation: scene-stats-hit 0.5s ease-out 0.3s; }
 
 @keyframes scene-stats-hit {
-  40% { transform: translate(-50%, calc(-50% + 0.046em)) scale(1.3); }
+  40% { transform: translate(-50%, calc(-50% + var(--ink-lift))) scale(1.3); }
 }
 
 @media (prefers-reduced-motion: reduce) {

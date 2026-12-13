@@ -9,6 +9,7 @@
 import { computed, ref } from 'vue'
 import { sceneDiscSvg } from '@/arkham/sceneDisc'
 import { imgsrc } from '@/arkham/helpers'
+import { figureInk } from '@/arkham/teutonicFigures'
 
 const props = defineProps<{
   /** The card image the board would show (already localized, the unrevealed side when unrevealed). */
@@ -36,17 +37,6 @@ const shroudDisc = computed(() => sceneDiscSvg(props.seed, true))
 const clueDisc = computed(() => sceneDiscSvg(props.seed + 1, false))
 const clueEmblem = `url(${imgsrc('web/icons/clue-token.webp')})`
 
-// Teutonic's figures have their own ink heights (3 5 7 9 hang below the baseline): [bottom, top] in
-// font units, read from teutonic.woff2. A number is centred on its own ink, so 3 and 0 sit level.
-const FIGURE_INK: Record<string, [number, number]> = {
-  0: [-19, 613], 1: [6, 650], 2: [-11, 648], 3: [-114, 656], 4: [9, 642],
-  5: [-107, 650], 6: [-12, 620], 7: [-154, 646], 8: [-12, 620], 9: [-131, 621],
-}
-function inkMid(n: number) {
-  const ink = [...String(n)].map((c) => FIGURE_INK[c]).filter(Boolean)
-  if (ink.length === 0) return undefined
-  return { '--ink-mid': (Math.min(...ink.map((i) => i[0])) + Math.max(...ink.map((i) => i[1]))) / 2 }
-}
 </script>
 
 <template>
@@ -58,12 +48,12 @@ function inkMid(n: number) {
     </div>
     <span v-if="!unrevealed && shroud !== null" class="scene-location__disc scene-location__disc--shroud">
       <span class="scene-location__ink" v-html="shroudDisc" />
-      <b :style="inkMid(shroud)">{{ shroud }}</b>
+      <b :style="figureInk(shroud)">{{ shroud }}</b>
     </span>
     <span v-if="!unrevealed" class="scene-location__disc scene-location__disc--clues" v-bind="clueAttrs">
       <span v-if="clues > 0" class="scene-location__token" :style="{ '--emblem': clueEmblem }" />
       <span v-else class="scene-location__ink" v-html="clueDisc" />
-      <b :style="inkMid(clues)">{{ clues }}</b>
+      <b :style="figureInk(clues)">{{ clues }}</b>
     </span>
   </div>
 </template>
@@ -143,9 +133,8 @@ function inkMid(n: number) {
 .scene-location__disc b {
   position: relative;
   font: 400 calc(19.5cqw * 0.52) / 1 Teutonic, 'Times New Roman', serif;
-  /* Teutonic draws its figures high in the line box: 0.131em, measured on screen, centres ink whose
-     middle is 313 units up (the full-height figures 0 1 2 4 6 8); --ink-mid moves each number by how
-     far its own ink middle is from that */
+  /* Teutonic draws its figures high in the line box: 0.131em, measured on screen, centres the
+     full-height figures; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
   top: calc(0.131em + (var(--ink-mid, 313) - 313) * 0.001em);
   color: #fbf3e2;
   -webkit-text-stroke: 1.1cqw var(--gothic-parchment-ink);
