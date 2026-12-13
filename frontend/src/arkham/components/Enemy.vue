@@ -37,6 +37,8 @@ import SceneEnemyStats from '@/arkham/components/SceneEnemyStats.vue'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import ScarletKey from '@/arkham/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
 import { Source } from '@/arkham/types/Source'
@@ -116,7 +118,11 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const { hub, openEnemyPicker, choicesForEnemy } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+// A finger has no hover overlay to read an enemy by: a tap that answers nothing opens its card
+// view, as a place's tap does (Location.vue). An enemy off the map (pursuit) had no other way.
+const finePointer = useFinePointer()
+const sheetOpen = ref(false)
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 // A threat row playing back on this enemy wears the threat ring instead of the hovered one.
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
@@ -429,6 +435,7 @@ async function clicked() {
     showAbilities.value = !showAbilities.value
   } else {
     showAbilities.value = false
+    if (!finePointer.value) sheetOpen.value = true
   }
 }
 
@@ -748,6 +755,15 @@ function onDrop(event: DragEvent) {
       </Dropdown>
     </div>
     <DebugEnemy v-if="debugging" :game="game" :enemy="enemy" :playerId="playerId" @close="debugging = false" />
+    <CardSheet
+      v-if="sheetOpen"
+      :game="game"
+      :code="cardArt(artCode)"
+      :flipped="enemy.flipped"
+      :choices="choicesForEntity(enemy.id)"
+      @choose="(idx) => { sheetOpen = false; choose(idx) }"
+      @close="sheetOpen = false"
+    />
   </div>
 </template>
 
