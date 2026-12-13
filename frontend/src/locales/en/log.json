@@ -68,6 +68,7 @@
   "doomOnAgenda": "{count} doom is placed on the current agenda | {count} doom are placed on the current agenda",
   "drawsCard": "{investigator} draws {card}",
   "drawsCardFrom": "{investigator} draws {card} from {source}",
+  "drawsHiddenCard": "{investigator} draws a card",
   "drawsChaosTokens": "{investigator} reveals {tokens} | {investigator} reveals {tokens}",
   "drawsEncounter": "{investigator} draws {card}",
   "drawsPeril": "{investigator} draws a Peril treachery",

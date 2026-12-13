@@ -16,6 +16,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import GameLogEntry from '@/arkham/components/GameLogEntry.vue'
 import LogGroupBlock from '@/arkham/components/LogGroupBlock.vue'
 import { groupLogEntries, type LogEntry } from '@/arkham/types/GameLog'
+import { forSeat } from '@/arkham/logNews'
 
 const props = withDefaults(
   defineProps<{
@@ -59,13 +60,8 @@ function send() {
   emit('say', text)
 }
 
-/* An entry addressed to one seat is hidden from the others. With no seat at all
-   (a spectator) only the entries meant for everyone show. */
-const forThisSeat = computed(() =>
-  props.entries.filter(
-    (e) => e.audience.tag === 'Everyone' || e.audience.contents === props.playerId,
-  ),
-)
+/* An entry addressed to one seat is hidden from the others (a draw reads with no card, seatEntry). */
+const forThisSeat = computed(() => forSeat(props.entries, props.playerId))
 
 /* Everything loaded, not a fixed window. The server already bounds the opening
    payload to its tail; once a reader has deliberately paged further back, the

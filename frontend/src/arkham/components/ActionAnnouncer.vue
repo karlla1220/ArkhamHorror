@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId } from '@/arkham/logNews'
+import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId, seatEntry } from '@/arkham/logNews'
 import { killingShot, logBoardEffect, logDamageAmount, logPlayback, logSound, ownEchoes, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import { playSfx, type Sfx } from '@/arkham/sfx'
 import PlaybackFx from '@/arkham/components/PlaybackFx.vue'
@@ -59,9 +59,9 @@ const KILL_SCENE_MS = SCENE_MS + 600
 const FAST_AT = 3
 const FADE_MS = 220
 
-// Both draw keys read as one verb. The row is addressed to the drawer alone (audience), so it
-// names the card and shows its art; another seat never gets it.
-const DRAW_KEYS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
+// The draw keys read as one verb. The drawer's row names the card and shows its art; another
+// seat's reads log.drawsHiddenCard (seatEntry).
+const DRAW_KEYS = new Set(['log.drawsCard', 'log.drawsCardFrom', 'log.drawsHiddenCard'])
 const DAMAGE_KEYS = new Set([
   'log.takesDamage',
   'log.takesDamageFrom',
@@ -145,11 +145,12 @@ function release() {
   uiLock.value = false
 }
 
-function toAnnouncement(entry: LogEntry, log: readonly LogEntry[], fresh: readonly LogEntry[]): Announcement | null {
+function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly LogEntry[]): Announcement | null {
+  // Another seat's draw reads with no card; any other row of theirs isn't this seat's to read.
+  const entry = seatEntry(row, props.playerId)
+  if (!entry) return null
   const kind = logPlayback(entry, log)
   if (!kind) return null
-  // Not this seat's to read (another seat's private draw).
-  if (entry.audience?.tag === 'OnlyPlayer' && entry.audience.contents !== props.playerId) return null
   const [key, vars] = logHead(entry)!.contents
   const draw = DRAW_KEYS.has(key)
   // Who it is about: the investigator named, or for damage the investigator (or the
