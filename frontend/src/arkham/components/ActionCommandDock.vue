@@ -756,10 +756,11 @@ function choiceTitle(item: InterpretedChoice): string {
     display: inline;
   }
 
-  /* Engage, parley, resign, explore: a row of pills just above the investigator row. */
+  /* Engage, parley, resign, explore: a row of pills just above the investigator row, at its
+     left: the map's scenario tray (a scenario deck, say) floats in the view's bottom-right. */
   .action-command-dock--docked .contextual-stack {
     position: absolute;
-    right: 8px;
+    left: 8px;
     bottom: calc(100% + 6px);
     display: flex;
     gap: 6px;

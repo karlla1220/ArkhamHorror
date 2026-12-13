@@ -36,14 +36,25 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [] }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const text = useCardText(toRef(props, 'code'), toRef(props, 'flipped'))
 const image = computed(() => cardImage(text.cleanCode.value))
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
-// A commit names its verb: the choice's own title is the card's name, already the heading.
+// A commit names its verb, and so does an ability that is an action (an agenda's Resign, an
+// asset's Fight): the choice's own title is the card's name, already the heading. The action's
+// name is what the top bar's badge reads too (ScenarioTopBar extractCardActions).
+function actionName(c: InterpretedChoice): string | null {
+  if (!c.ability || !c.actionCategory || c.actions.length === 0) return null
+  const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
+  return te(primary) ? t(primary) : null
+}
 const labelOf = (c: InterpretedChoice) =>
-  c.kind === 'commit' ? t('hud.skillTest.commit') : c.kind === 'uncommit' ? t('hud.skillTest.uncommit') : formatChoiceTitle(c, props.game, dbCards, t)
+  c.kind === 'commit'
+    ? t('hud.skillTest.commit')
+    : c.kind === 'uncommit'
+      ? t('hud.skillTest.uncommit')
+      : (actionName(c) ?? formatChoiceTitle(c, props.game, dbCards, t))
 const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c) })))
 
 /* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
