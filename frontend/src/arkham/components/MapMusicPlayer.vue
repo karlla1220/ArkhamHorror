@@ -55,8 +55,8 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
         :aria-label="t('hud.music.volume')"
         @input="setUserVolume(Number(($event.target as HTMLInputElement).value))"
       />
-      <a class="map-music__credit" :href="link" target="_blank" rel="noopener" :title="t('hud.music.credit', { artist: 'Romain Giovanni' })">
-        Romain Giovanni
+      <a class="map-music__credit" :href="link" target="_blank" rel="noopener" :title="t('hud.music.credit', { artist: nowPlaying.cue?.artist })">
+        {{ nowPlaying.cue?.artist }}
       </a>
     </div>
   </section>

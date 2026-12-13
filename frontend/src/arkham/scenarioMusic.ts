@@ -1,5 +1,5 @@
 /*
- * Scenario soundtracks played from YouTube (youtubeMusic.ts): Romain Giovanni's
+ * Scenario soundtracks played from YouTube (youtubeMusic.ts): mostly Romain Giovanni's
  * "Arkham Horror Music" mixes, one video per scenario, cut by its own chapters into
  * the places and threats of that scenario. Nothing is downloaded; the video is embedded.
  *
@@ -12,6 +12,8 @@
 
 type Chapter = readonly [start: number, title: string]
 interface Mix {
+  /** Who made it, credited on the player. Romain Giovanni unless said. */
+  artist?: string
   video: string
   duration: number
   chapters: readonly Chapter[]
@@ -111,6 +113,14 @@ const DUNWICH_5: Mix = {
   ],
 }
 
+// Luke S. Doveson's Carcosa mix: chapters by the scenario's turns, one by its enemy (Royal Emissary).
+const CARCOSA_1: Mix = {
+  artist: 'Luke S. Doveson',
+  video: 'YsISYjzWxPY',
+  duration: 1636,
+  chapters: [[0, 'The King in Yellow'], [519, 'Awakening'], [803, 'After the Stranger'], [1178, 'Royal Emissary'], [1268, 'Mounting Corruption']],
+}
+
 /** By scenario code, the Return to box included (it tells the same scenario). */
 const MIXES: Readonly<Record<string, Mix>> = {
   '01104': NIGHT_OF_THE_ZEALOT_1, '50011': NIGHT_OF_THE_ZEALOT_1,
@@ -122,6 +132,7 @@ const MIXES: Readonly<Record<string, Mix>> = {
   '02159': DUNWICH_3, '51025': DUNWICH_3,
   '02195': DUNWICH_4, '51032': DUNWICH_4,
   '02236': DUNWICH_5, '51041': DUNWICH_5,
+  '03043': CARCOSA_1, '52014': CARCOSA_1,
 }
 
 export interface YoutubeCue {
@@ -130,6 +141,7 @@ export interface YoutubeCue {
   start: number
   end: number
   title: string
+  artist: string
 }
 
 // Words, lower case, without "the", possessives or punctuation: "Southside's Church" -> southside church.
@@ -166,6 +178,7 @@ export function scenarioCue(board: BoardForMusic, playing: YoutubeCue | null): Y
     start: mix.chapters[i][0],
     end: mix.chapters[i + 1]?.[0] ?? mix.duration,
     title: mix.chapters[i][1],
+    artist: mix.artist ?? 'Romain Giovanni',
   })
   const find = (name: string | null) => (name ? mix.chapters.findIndex(([, title]) => names(title, name)) : -1)
   if (board.story) return at(0)
