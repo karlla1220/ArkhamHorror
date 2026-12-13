@@ -96,6 +96,7 @@ import ActionCommandDock from '@/arkham/components/ActionCommandDock.vue';
 import ActionPickerModal from '@/arkham/components/ActionPickerModal.vue';
 import AgendaActAdvanceSpotlight from '@/arkham/components/AgendaActAdvanceSpotlight.vue';
 import GenericChoiceModal from '@/arkham/components/GenericChoiceModal.vue';
+import ForcedTriggerFocusModal from '@/arkham/components/ForcedTriggerFocusModal.vue';
 import TargetPromptBar from '@/arkham/components/TargetPromptBar.vue';
 import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight';
 import { provideSkillTestIntro } from '@/arkham/composables/useSkillTestIntro';
@@ -2565,6 +2566,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="GenericChoiceModal" :resetKey="game.scenarioSteps">
       <GenericChoiceModal :game="game" :playerId="playerId" @choose="choose" />
+    </FocusSurfaceBoundary>
+    <FocusSurfaceBoundary name="ForcedTriggerFocusModal" :resetKey="game.scenarioSteps">
+      <ForcedTriggerFocusModal :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="AgendaActAdvanceSpotlight" :resetKey="game.scenarioSteps">
       <AgendaActAdvanceSpotlight :game="game" :playerId="playerId" @choose="choose" />

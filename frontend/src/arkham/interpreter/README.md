@@ -25,7 +25,7 @@ type ChoiceKind =
   | 'fallback'    // nothing above fits: shown as a plain button, never dropped
 
 type Surface =
-  | 'idle' | 'actions' | 'triggers'
+  | 'idle' | 'actions' | 'triggers' | 'forcedTriggers'
   | 'skillTest' | 'damageAssignment' | 'cardReveal' | 'structuredPicker'
   | 'dedicatedScreen' | 'agendaAct' | 'targetPrompt' | 'genericChoice'
 ```
@@ -90,7 +90,7 @@ type Surface =
 | 6 | no choices | as row 1 |
 | 7 | a test is open and the question is the test's (`questionConcernsSkillTest`: its controls, a commit, an ability at a skill-test window, the test's fast window) | skillTest |
 | 8 | PlayerWindowChooseOne | genericChoice if an option or fallback is in it, else actions |
-| 9 | a timing window, or a trigger in it | genericChoice if an option or fallback, else targetPrompt if a target, else triggers |
+| 9 | a timing window, or a trigger in it | genericChoice if an option or fallback, else targetPrompt if a target, else forcedTriggers if every choice is a forced trigger, else triggers |
 | 10 | an action in it, no option but Done | actions (a triggered action: Ursula's investigate, also inside a test) |
 | 11 | a target, no fallback, no option but Done | targetPrompt |
 | 12 | the only choice finishes the mulligan | targetPrompt |

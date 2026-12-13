@@ -42,8 +42,11 @@ const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
 // While the skill test owns the screen it shows the reaction/timing UI itself,
-// so the right-rail duplicate panel stays out (one place for triggers).
-const skillTestOwnsReactions = computed(() => !uiLock.value && hub.value.surface === 'skillTest')
+// so the right-rail duplicate panel stays out (one place for triggers). Forced-only
+// questions are the centre modal's (ForcedTriggerFocusModal).
+const skillTestOwnsReactions = computed(
+  () => !uiLock.value && (hub.value.surface === 'skillTest' || hub.value.surface === 'forcedTriggers'),
+)
 
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
