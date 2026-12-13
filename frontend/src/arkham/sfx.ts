@@ -50,12 +50,13 @@ const VARIANTS = {
   calm: 1,
   cancel: 1,
   remove: 1,
-  reelTick: 1,
+  tokenRattle: 1,
   reelStop: 1,
   beam: 1,
-  beamDown: 1,
-  pass: 1,
-  fail: 1,
+  pluck: 1,
+  riser: 1,
+  pass: 2,
+  fail: 2,
 } as const
 
 export type Sfx = keyof typeof VARIANTS
@@ -66,10 +67,13 @@ export const SFX_NAMES = Object.keys(VARIANTS) as Sfx[]
 const GAIN: Partial<Record<Sfx, number>> = {
   select: 0.45,
   pen: 0.7,
-  reelTick: 0.25,
-  reelStop: 0.6,
-  beam: 0.5,
-  beamDown: 0.45,
+  tokenRattle: 0.55,
+  reelStop: 0.7,
+  beam: 0.3,
+  pluck: 0.8,
+  riser: 0.6,
+  pass: 0.8,
+  fail: 0.8,
   step: 0.6,
   token: 0.6,
   ability: 0.5,
@@ -127,8 +131,21 @@ export function soundsDisabled(): boolean {
   }
 }
 
-/** Plays an effect `delay` seconds from now, at `gain` of its own level. */
-export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1 } = {}) {
+interface SfxOptions {
+  /** Seconds from now. */
+  delay?: number
+  /** Of the effect's own level. */
+  gain?: number
+  /** Playback rate: 2 an octave up, 0.5 an octave down (pitch and length together). */
+  rate?: number
+  /** Seconds into the file to start from. */
+  offset?: number
+  /** Seconds to play, fading over the last 0.15. */
+  duration?: number
+}
+
+/** Plays an effect (see SfxOptions). */
+export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1, rate = 1, offset = 0, duration }: SfxOptions = {}) {
   if (!name || soundsDisabled()) return
   const c = audioContext()
   if (!c || c.state === 'closed') return
@@ -140,9 +157,18 @@ export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1 } = 
     if (!buffer) return
     const source = c.createBufferSource()
     source.buffer = buffer
+    source.playbackRate.value = rate
     const level = c.createGain()
-    level.gain.value = MASTER * (GAIN[name] ?? 1) * gain
+    const peak = MASTER * (GAIN[name] ?? 1) * gain
+    level.gain.value = peak
     source.connect(level).connect(c.destination)
-    source.start(Math.max(at, c.currentTime))
+    const start = Math.max(at, c.currentTime)
+    source.start(start, offset)
+    if (duration !== undefined) {
+      const end = start + Math.max(0.05, duration)
+      level.gain.setValueAtTime(peak, Math.max(start, end - 0.15))
+      level.gain.linearRampToValueAtTime(0, end)
+      source.stop(end + 0.02)
+    }
   })
 }
