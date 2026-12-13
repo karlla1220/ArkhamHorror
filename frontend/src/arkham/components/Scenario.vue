@@ -3920,6 +3920,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   display: grid;
   grid-area: 1 / 1;
   justify-self: center;
+  /* Never stretched by a stage taller than the map (the music player's min-height): its
+     offsetHeight sets its zoom margin (updateScrollMargins), and a stretched one inflates it. */
+  align-self: center;
   position: relative;
   z-index: var(--z-board-locations);
   transition: transform 0.2s ease;
