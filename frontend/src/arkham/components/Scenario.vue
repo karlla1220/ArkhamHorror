@@ -3920,11 +3920,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   /* The music player's width: about three location tiles (a tile is
      (--card-width + 4px) / --card-aspect / 0.735 wide, Location.vue), 356px on a wide screen. */
   --map-music-width: calc(2.9 * (var(--card-width) + 4px) / var(--card-aspect) / 0.735);
+  /* ...and a whole location tile of empty map between it and the last card, so it never crowds the play. */
+  --map-music-gap: calc(var(--map-music-width) / 2.9);
 }
 .location-cards-stage:has(> .map-music--shown) {
   /* Past the grid's whole box, its own side padding included: a phone's grid pads 140px there,
      and a location set off its cell (layoutPadding) can sit inside that padding. */
-  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + 24px) * var(--map-zoom, 1));
+  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + var(--map-music-gap)) * var(--map-zoom, 1));
   min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
 }
 
