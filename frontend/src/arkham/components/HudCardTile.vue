@@ -141,6 +141,13 @@ function activate() {
       @click="activate"
       @keydown.enter.prevent="activate"
     >
+      <!-- The log's card chip (a tiny art token and the name). Hidden here; the phone's
+           threat strip shows it in place of the art (InvestigatorHudDock). -->
+      <span class="hud-slot-cell__chip" aria-hidden="true"
+        ><span class="card-chip-thumb"
+          ><img :src="thumbOf(tile.image, 48)" alt="" class="card-token-art" :style="{ '--art-crop': artCrop(tile.kind) }" draggable="false" /></span
+        >{{ tile.name ?? tile.title ?? tile.tag }}</span
+      >
       <div class="hud-slot-cell__art">
         <img :src="thumbOf(tile.image, 300)" :alt="tile.name ?? ''" class="hud-slot-cell__thumb" :style="{ objectPosition: artCrop(tile.kind) }" draggable="false" />
         <div class="hud-slot-cell__scrim" aria-hidden="true" />
@@ -256,6 +263,10 @@ function activate() {
   overflow: hidden;
   cursor: default;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+}
+
+.hud-slot-cell__chip {
+  display: none;
 }
 
 .hud-slot-cell:hover {

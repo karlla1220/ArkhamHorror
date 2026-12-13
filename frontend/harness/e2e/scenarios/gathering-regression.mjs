@@ -5,7 +5,7 @@
 //   advance and three encounter reveals → round 2 → an undo from Wendy's seat
 // Moves click what a player would click. The engine is read only to wait for it
 // and to check its side; every screen check reads all three windows.
-import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw, recordShown, shown, fight } from '../steps.mjs'
+import { id, surface, tokens, enemy, thumb, everyWindow, ringEverywhere, expectEngine, soak, encounterDraw, recordShown, shown, fight, endTurn } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -112,7 +112,7 @@ export const steps = [
   {
     name: 'Roland: end turn → the lead choice of who goes next, in every window',
     run: async (c) => {
-      await c.answer('roland', '.cmd-btn--end-turn')
+      await endTurn(c, 'roland')
       await c.decides('roland')
       // Everyone sees the lead's choice; only the lead's copy answers it.
       await everyWindow(c, 'the lead choice', (s) => surface(s, 'genericChoice'))
@@ -123,9 +123,9 @@ export const steps = [
     run: async (c) => {
       await c.answer('roland', (p) => p.locator('.gc-backdrop .gc-portrait-tile', { hasText: '데이지' }))
       await c.decides('daisy')
-      await c.answer('daisy', '.cmd-btn--end-turn')
+      await endTurn(c, 'daisy')
       await c.decides('wendy')
-      await c.answer('wendy', '.cmd-btn--end-turn')
+      await endTurn(c, 'wendy')
     },
   },
   {

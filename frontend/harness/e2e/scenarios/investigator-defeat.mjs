@@ -2,7 +2,7 @@
 // one damage short of his health with a Ghoul Minion engaged; taking a resource
 // provokes its attack of opportunity, which defeats him. His window and the
 // others must agree on who decides next, and the game goes on without him.
-import { id, surface, tokens, enemy, everyWindow, expectEngine, agreeEverywhere } from '../steps.mjs'
+import { id, surface, tokens, enemy, everyWindow, expectEngine, agreeEverywhere, endTurn } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -92,7 +92,7 @@ export const steps = [
   {
     name: "Wendy ends her turn → Daisy's turn in every window; the round goes on with two investigators",
     run: async (c) => {
-      await c.answer('wendy', '.cmd-btn--end-turn')
+      await endTurn(c, 'wendy')
       await c.decides('daisy')
       await everyWindow(c, 'no focus screen', (s) => s.surfaces.length === 0)
       await agreeEverywhere(c)

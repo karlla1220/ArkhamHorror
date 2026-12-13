@@ -11,6 +11,8 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import { choicesOf, type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
 import { investigatorPortrait } from '@/arkham/cardImages'
+import { imgsrc } from '@/arkham/helpers'
+import { TokenType } from '@/arkham/types/Token'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -51,6 +53,10 @@ const investigatorName = computed(() => {
 const portrait = computed(() =>
   investigator.value ? investigatorPortrait(props.game, investigator.value.id, '', 47) : null,
 )
+
+// The phone's row draws resource and draw as their piles (CSS hides these wider).
+const resourcesCount = computed(() => investigator.value?.tokens?.[TokenType.Resource] ?? 0)
+const deckCount = computed(() => investigator.value?.deckSize ?? investigator.value?.deck?.length ?? 0)
 
 const cardAbilities = computed(() => choicesForCategory('cardAbility'))
 const endTurn = computed(() => choicesForCategory('endTurn')[0] ?? null)
@@ -247,6 +253,12 @@ function choiceTitle(item: InterpretedChoice): string {
         >
           <span class="cmd-btn__label">{{ actionCategoryLabel(cat, t) }}</span>
           <span v-if="choicesForCategory(cat).length > 1" class="cmd-btn__count">{{ choicesForCategory(cat).length }}</span>
+          <span v-if="cat === 'resource' || cat === 'draw'" class="cmd-btn__pile" :class="`cmd-btn__pile--${cat}`" aria-hidden="true">
+            <template v-if="cat === 'draw'"><i class="cmd-btn__back" /><i class="cmd-btn__back" /></template>
+            <img :src="imgsrc(cat === 'resource' ? 'tokens/resource.png' : 'backs/back_player.jpg')" alt="" draggable="false" />
+            <b class="cmd-btn__pile-count">{{ cat === 'resource' ? resourcesCount : deckCount }}</b>
+            <em class="cmd-btn__plus">+</em>
+          </span>
         </button>
       </div>
 
@@ -302,11 +314,12 @@ function choiceTitle(item: InterpretedChoice): string {
         :disabled="!endTurn"
         @click="endTurn && onClickSingleChoice(endTurn)"
       >
-        {{
+        <span class="cmd-btn__end-full">{{
           investigatorName
             ? t('hud.actions.endInvestigatorTurn', { name: investigatorName })
             : actionCategoryLabel('endTurn', t)
-        }}
+        }}</span>
+        <span class="cmd-btn__end-short">{{ actionCategoryLabel('endTurn', t) }}</span>
       </button>
     </template>
   </aside>
@@ -571,36 +584,197 @@ function choiceTitle(item: InterpretedChoice): string {
   flex-shrink: 0;
 }
 
-/* Phone: the docked bar is one row under the investigator row. Investigate, move,
-   fight and evade are reached on the map, card abilities on their card (the card view),
-   a hand card in the hand; what is left is draw, resource and ending the turn. */
+.cmd-btn__pile,
+.cmd-btn__end-short {
+  display: none;
+}
+
+/* Phone (the mockup's board): the docked dock lies over the investigator row's right
+   end (InvestigatorHudDock places the row; distances from the right edge match it):
+   resource and draw as their piles with a +, over the resource pile at 92px and in the
+   draw slot at 40px, while either is offered; once neither is, the end-turn button in
+   their place. While the portrait's sheet is open, the end-turn button also sits at the
+   sheet's foot beside the piles. Investigate, move, fight and evade are on the map, card
+   abilities on their card (the card view), a hand card in the hand. */
 @media (max-width: 800px) {
   .action-command-dock--docked {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: stretch;
-    gap: 6px;
-    padding: 6px 8px;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 46px;
+    height: 70px;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    z-index: 4;
+    pointer-events: none;
   }
   .action-command-dock--docked .dock-header,
-  .action-command-dock--docked [data-dock-category='investigate'],
-  .action-command-dock--docked [data-dock-category='fight'],
-  .action-command-dock--docked [data-dock-category='move'],
-  .action-command-dock--docked [data-dock-category='evade'],
-  .action-command-dock--docked [data-dock-category='playCard'],
-  .action-command-dock--docked .ability-stack {
+  .action-command-dock--docked .ability-stack,
+  .action-command-dock--docked .cmd-btn {
     display: none;
   }
-  .action-command-dock--docked .core-grid,
-  .action-command-dock--docked .contextual-stack {
+  .action-command-dock--docked .core-grid {
     display: contents;
   }
   .action-command-dock--docked .cmd-btn {
-    flex: 1 1 0;
-    min-height: 40px;
+    pointer-events: auto;
   }
-  .action-command-dock--docked .cmd-btn--end-turn {
-    flex: 1.6 1 0;
+
+  .action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active:not(:disabled) {
+    display: block;
+    position: absolute;
+    top: 12px;
+    width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(10, 12, 18, 0.92);
+    box-shadow: 0 0 0 2px var(--gothic-gold-bright), 0 0 14px rgba(243, 217, 153, 0.45);
+  }
+  .action-command-dock--docked [data-dock-category='resource'] {
+    right: 92px;
+  }
+  .action-command-dock--docked [data-dock-category='draw'] {
+    right: 40px;
+  }
+  .action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']) :is(.cmd-btn__label, .cmd-btn__count) {
+    display: none;
+  }
+  .cmd-btn__pile {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .cmd-btn__pile--resource img {
+    width: 40px;
+    height: 40px;
+    margin: 2px;
+    object-fit: contain;
+    display: block;
+  }
+  .cmd-btn__pile--draw img,
+  .cmd-btn__back {
+    position: absolute;
+    top: 4px;
+    width: 26px;
+    height: 36px;
+    border-radius: 3px;
+  }
+  .cmd-btn__pile--draw img {
+    left: 7px;
+    object-fit: cover;
+  }
+  .cmd-btn__back {
+    background: #2a2f3b;
+    border: 1px solid rgba(214, 184, 122, 0.4);
+  }
+  .cmd-btn__back:nth-child(1) {
+    left: 13px;
+    transform: rotate(8deg);
+  }
+  .cmd-btn__back:nth-child(2) {
+    left: 10px;
+    transform: rotate(4deg);
+  }
+  .cmd-btn__pile-count {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: #0b0e15;
+    border: 1px solid rgba(243, 217, 153, 0.7);
+    color: #fff2cc;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .cmd-btn__plus {
+    position: absolute;
+    right: -5px;
+    top: -5px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--gothic-gold-bright);
+    color: #1d1608;
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 900;
+    line-height: 17px;
+    text-align: center;
+  }
+
+  /* End turn: in the two piles' place once neither is offered. */
+  .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
+    display: inline-flex;
+    position: absolute;
+    top: 13px;
+    right: 40px;
+    width: 96px;
+    height: 44px;
+    min-height: 0;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid #f7e3b4;
+    background: linear-gradient(180deg, #8a7a52, #5e5236);
+    color: #fff2cc;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 0 16px rgba(243, 217, 153, 0.35);
+  }
+  .action-command-dock--docked:has(:is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active) .cmd-btn--end-turn {
+    display: none;
+  }
+  /* ...and at the open sheet's foot, beside the piles, whatever else is offered. */
+  .left-hud-column:has(.hud--phone-open) .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
+    display: inline-flex;
+    top: auto;
+    bottom: calc(100% + 12px);
+    right: 14px;
+    width: 136px;
+    height: 40px;
+  }
+  .cmd-btn__end-full {
+    display: none;
+  }
+  .cmd-btn__end-short {
+    display: inline;
+  }
+
+  /* Engage, parley, resign, explore: a row of pills just above the investigator row. */
+  .action-command-dock--docked .contextual-stack {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 6px);
+    display: flex;
+    gap: 6px;
+  }
+  .action-command-dock--docked .contextual-stack [data-dock-category='playCard'] {
+    display: none;
+  }
+  .action-command-dock--docked .contextual-stack .cmd-btn:not([data-dock-category='playCard']) {
+    display: inline-flex;
+    width: auto;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 17px;
+  }
+  .left-hud-column:has(.hud--phone-open) .action-command-dock--docked .contextual-stack {
+    display: none;
   }
 }
 </style>

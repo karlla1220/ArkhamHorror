@@ -3627,9 +3627,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 }
 
 /* Phone (--layout-compact-max): the same column, laid flat above the hand fan (which
-   takes the foot of the screen, Player.vue): the investigator row, the threat strip,
-   one row of actions. Investigate, move, fight and evade are on the map (a tap on a
-   location or enemy opens its actions). */
+   takes the foot of the screen, 132px, Player.vue): the investigator row (70px) over
+   the threat strip (46px), the action dock on the row's right end, the sheet the
+   portrait opens above them (InvestigatorHudDock). Investigate, move, fight and evade
+   are on the map (a tap on a location or enemy opens its actions). */
 @media (max-width: 800px) {
   .left-hud-column {
     position: fixed;
@@ -3638,10 +3639,12 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     bottom: 132px;
     width: auto;
     height: auto;
-    max-height: 60vh;
     z-index: 880;
     border-right: 0;
-    border-top: 2px solid var(--gothic-brass-strong);
+    background: none;
+    overflow: visible;
+  }
+  .left-hud-column__top {
     overflow: visible;
   }
 }
@@ -4930,10 +4933,12 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   .player-info {
     flex: 1;
   }
-  /* Phone: the investigator row and the hand fan are fixed at the foot of the screen
-     (the left HUD column, Player.vue); the zone (seat tabs, deck dock) ends above them. */
+  /* Phone: the hand (132px), the threat strip (46px) and the investigator row (70px)
+     are fixed at the foot of the screen (the left HUD column, Player.vue); the seat
+     tabs ride on the row and the deck dock is in the portrait's sheet, so the zone is
+     only this room and the map ends above it. */
   @media (max-width: 800px) {
-    padding-bottom: 264px;
+    padding-bottom: 248px;
   }
 }
 

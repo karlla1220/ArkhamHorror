@@ -142,6 +142,18 @@ export async function fight(c, seat, enemyId, tile = '기본 공격') {
   await c.press(p.locator('.action-picker-backdrop .wide-tile', { hasText: tile }).first())
 }
 
+// End the seat's turn. A phone shows the button in the row only once draw and resource
+// are no longer offered; before that it is at the foot of the portrait's sheet.
+export async function endTurn(c, seat) {
+  const p = c.page(seat)
+  const button = p.locator('.cmd-btn--end-turn').first()
+  await button.waitFor({ state: 'attached', timeout: 30000 })
+  const opened = c.touch && !(await button.isVisible())
+  if (opened) await c.press(p.locator('.hud-phone-toggle').first())
+  await c.answer(seat, () => button)
+  if (opened && (await p.locator('.hud--phone-open').count())) await c.press(p.locator('.hud-phone-toggle').first())
+}
+
 // Answer the one choice a card offers (a commit, an uncommit): a mouse clicks the card;
 // a finger taps it, which opens the card view, and presses the view's button.
 export async function answerCard(c, seat, card) {
