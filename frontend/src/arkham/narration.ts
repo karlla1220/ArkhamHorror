@@ -2,7 +2,7 @@
  * The narration voice: a story passage read aloud as it is shown. Off unless
  * "Narration" is switched on in this browser; the music ducks under it.
  *
- * Korean is read by our TTS server (Qwen3-TTS, voice "sohee") through the site's
+ * Korean is read by our TTS server (Qwen3-TTS, voice "minjoon") through the site's
  * /tts relay (ko/macmini/nginx: signed-in players only, each phrase generated once and
  * cached, so every seat gets the same audio and the GPU says it once). The passage goes
  * a few sentences at a time, in order, the next fetched while one plays: the first words
@@ -18,7 +18,7 @@ export const NARRATION_KEY = 'arkhamNarrationEnabled'
 
 // What every seat sends for the same phrase must be byte-identical: it is the cache key.
 // The style is one short English line, as the model card writes them ("Very happy."); no "trembling", which drifted bright.
-const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: 'Speak quietly and calmly, like reading a horror story aloud.', response_format: 'pcm', stream_format: 'audio' }
+const VOICE = { model: 'qwen3-tts', voice: 'minjoon', language: 'Korean', instructions: 'Speak quietly and calmly, like reading a horror story aloud.', response_format: 'pcm', stream_format: 'audio' }
 const SAMPLE_RATE = 24000 // 16-bit signed LE mono PCM
 const MAX_CHARS = 150
 const MIN_CHARS = 20
