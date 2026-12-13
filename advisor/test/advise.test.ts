@@ -168,6 +168,10 @@ test('a swap writing a card by its English name instead of its placeholder is as
 
 test('names replace placeholders; the Korean particle after a name fits its ending', () => {
   const ko = (code: string) => korean.get(code)
+  // Both forms written: in parentheses before or after; one form stays, fitted to the name.
+  assert.equal(substituteNames('[[01029]](은)는 [[01027]]은(는) [[01018]](으)로 [[01029]]는(는)', ko, 'ko'), '산탄총은 경찰 배지는 순찰 경찰로 산탄총은')
+  // Parentheses that are not a particle stay.
+  assert.equal(substituteNames('[[01029]](레벨 4)를', ko, 'ko'), '산탄총(레벨 4)를')
   // 산탄총 ends in a final consonant, 경찰 배지 in none, 순찰 경찰 in ㄹ.
   assert.equal(substituteNames('[[01029]]를 쓰고 [[01027]]은 버려요. [[01018]]으로 막고 [[01029]]와 함께.', ko, 'ko'),
     '산탄총을 쓰고 경찰 배지는 버려요. 순찰 경찰로 막고 산탄총과 함께.')
