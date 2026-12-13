@@ -11,7 +11,7 @@ Kenney (www.kenney.nl), CC0:
 OpenGameArt.org, CC0:
   gunshot    "Gunshots" by kurt (Black Powder.wav, first shot)      opengameart.org/content/gunshots
   horror     "Heartbeat single sound" by Independent.nu             opengameart.org/content/heartbeat-single-sound
-  evade, beam "Swishes Sound Pack" by artisticdude                  opengameart.org/content/swishes-sound-pack
+  evade      "Swishes Sound Pack" by artisticdude                  opengameart.org/content/swishes-sound-pack
   spawn, treachery, phase  "Dark Ambiences" by Ogrebane             opengameart.org/content/dark-ambiences
 
 Freesound.org, CC0 (HQ previews):
@@ -25,9 +25,10 @@ The skill test (after BG3's check: a low bed, the roll, a rising note per modifi
   tokenRattle "Marbles & dices - Roll" by Vrymaa                         freesound.org/s/734546
   reelStop    + "Double bass (gut stringed) pizzicato ponticello" by giac.biagi (the ring)   freesound.org/s/567145
   pluck       "Standup_Bass_Normal_F4.wav" by pjcohen                    freesound.org/s/383711
-  riser       "Dark Crescendo 3" by nomiqbomi (its last second)          freesound.org/s/578577
+  riser       "Dark Crescendo 3" by nomiqbomi (its last 1.04 s, the beam's TO_HIT + 220ms)          freesound.org/s/578577
   fail        "Orchestral Hits 3 in C minor" by MathewHenry (hits 4, 6)  freesound.org/s/683256
 
 Sonniss GDC Game Audio Bundles (royalty free, no attribution required; via gamesounds.xyz):
   pass        CB Sound Design, ACTIVATION UI & HUD -- Bell_10_b.wav, struck and then a fifth up (띠링)
+  stream      Sound Spark LLC, Magic Spells, Buffs and Attacks -- Ice_Spell_Buff_Positive_02 (a beam's light; pitched down for red)
   glow        The Chris Alan, Musical Oddities -- BELL TREE UP DOWN ERIE STYLISTIC (its first run)

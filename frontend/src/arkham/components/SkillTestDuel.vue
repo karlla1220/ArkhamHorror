@@ -36,7 +36,7 @@ import {
   reelFaces,
   type BagFace,
 } from '@/arkham/skillTestPlayback'
-import { CHARGE, createBeamLayer, STEP, TRAVEL } from '@/arkham/skillTestBeam'
+import { createBeamLayer, STEP } from '@/arkham/skillTestBeam'
 
 const props = defineProps<{
   game: Game
@@ -303,6 +303,8 @@ interface Source {
   note?: string
   // Red whatever the step (an automatic failure striking a number already at 0).
   red?: boolean
+  // The last before the verdict.
+  last?: boolean
 }
 
 /* The sources fire STEP apart, the next charging while the previous stream is still in
@@ -321,7 +323,8 @@ async function fireAll(list: Source[], from: number, g: number) {
       wait(i * STEP).then(() => {
         if (g !== gen) return
         const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
-        playSfx('beam')
+        // The last source to fire swells into the verdict, which lands skillTestBeam's TO_HIT + 220ms on (play): the riser is that long.
+        if (s.last) playSfx('riser')
         const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
         return shot.hit.then(() => {
           if (g !== gen) return
@@ -359,15 +362,6 @@ async function settle(to: number) {
 
 const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.card-row-card') ?? [])]
 const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
-
-/* The swell into the verdict (BG3's riser before its burst): timed to end as the verdict
- * lands, `firing` sources from now -- each STEP apart, CHARGE + TRAVEL to land, then the
- * verdict 220ms on (play). Starts part-way in when there is less time than its length. */
-const RISER_S = 1.07
-function riseToVerdict(firing: number) {
-  const left = ((firing - 1) * STEP + CHARGE + TRAVEL + 220) / 1000
-  playSfx('riser', { delay: Math.max(0, left - RISER_S), offset: Math.max(0, RISER_S - left) })
-}
 
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
   stopBed()
@@ -419,8 +413,7 @@ async function play(r: SkillTestResults, g: number) {
     if (g !== gen) return
     discs = tokenDiscs()
     const autoFail = discs.filter((d) => d.tk.face === 'AutoFail')
-    riseToVerdict(autoFail.length)
-    await fireAll(autoFail.map((d) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value })), shown.value ?? end, g)
+    await fireAll(autoFail.map((d, i) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value, last: i === autoFail.length - 1 })), shown.value ?? end, g)
   } else {
     // The source row fires while the reels turn: the number climbs as the token is drawn,
     // and the token fires once it has landed.
@@ -453,13 +446,13 @@ async function play(r: SkillTestResults, g: number) {
         : faces.reduce((a, b) => a + b, 0) === tokensValue
           ? sums(withIcons, faces)
           : evenly(withIcons, tokensValue, discs.length)
-    riseToVerdict(discs.length)
     await fireAll(
       discs.map((d, i) => ({
         el: d.el,
         to: i === discs.length - 1 ? end : tokenTo[i],
         row: false,
         note: i === discs.length - 1 ? noteFinal.value : '',
+        last: i === discs.length - 1,
       })),
       withIcons,
       g,

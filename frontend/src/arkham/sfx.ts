@@ -52,7 +52,7 @@ const VARIANTS = {
   remove: 1,
   tokenRattle: 1,
   reelStop: 1,
-  beam: 1,
+  stream: 1,
   pluck: 1,
   riser: 1,
   pass: 1,
@@ -70,7 +70,7 @@ const GAIN: Partial<Record<Sfx, number>> = {
   pen: 0.7,
   tokenRattle: 0.55,
   reelStop: 0.7,
-  beam: 0.3,
+  stream: 0.6,
   pluck: 0.8,
   riser: 0.6,
   pass: 0.8,
@@ -146,6 +146,15 @@ interface SfxOptions {
   duration?: number
 }
 
+/* Dev only: every sound as it starts, on the page's clock (window.__sfxTrace), so a recording
+ * can lay the exact sounds under its frames (the e2e recorder renders them offline: a headless
+ * browser's audio clock can't be trusted against its screencast). */
+export function trace(entry: { file: string; at: number; gain: number; rate?: number; offset?: number; duration?: number; loop?: boolean; fade?: number }) {
+  if (!import.meta.env.DEV) return
+  const w = window as unknown as { __sfxTrace?: unknown[] }
+  ;(w.__sfxTrace ??= []).push(entry)
+}
+
 /** Plays an effect (see SfxOptions). */
 export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1, rate = 1, offset = 0, duration }: SfxOptions = {}) {
   if (!name || soundsDisabled()) return
@@ -166,6 +175,7 @@ export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1, rat
     source.connect(level).connect(c.destination)
     const start = Math.max(at, c.currentTime)
     source.start(start, offset)
+    trace({ file: n === 0 ? name : `${name}-${n + 1}`, at: performance.now() + (start - c.currentTime) * 1000, gain: peak, rate, offset, duration })
     if (duration !== undefined) {
       const end = start + Math.max(0.05, duration)
       level.gain.setValueAtTime(peak, Math.max(start, end - 0.15))
