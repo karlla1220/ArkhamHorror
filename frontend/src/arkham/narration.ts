@@ -20,6 +20,7 @@ export const NARRATION_KEY = 'arkhamNarrationEnabled'
 const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: 'Speak quietly and calmly, like reading a horror story aloud.', response_format: 'pcm', stream_format: 'audio' }
 const SAMPLE_RATE = 24000 // 16-bit signed LE mono PCM
 const MAX_CHARS = 150
+const MIN_CHARS = 20
 
 export function narrationEnabled(): boolean {
   try {
@@ -30,17 +31,22 @@ export function narrationEnabled(): boolean {
 }
 
 /* The passage cut into phrases of one to three whole sentences, at most MAX_CHARS unless
- * one sentence is longer. The first is one sentence alone, so the voice starts soonest. */
+ * one sentence is longer. The first is one sentence alone, so the voice starts soonest.
+ * A fragment shorter than MIN_CHARS (a title, "1장: 회합") never goes alone: the model reading
+ * one often runs on past it, babbling for seconds (2 of 8 tries; 0 of 8 joined to the next
+ * sentence). A line without a closing mark gets a full stop, so the title ends as a sentence. */
 export function phrases(text: string): string[] {
   const sentences = text
     .replace(/[-]/g, '') // icon-font glyphs (tokens, skill icons) have no reading
     .split(/(?<=[.!?。…])\s+|\n+/)
     .map((s) => s.trim())
     .filter((s) => /[\p{L}\p{N}]/u.test(s))
+    .map((s) => (/[.!?。…]["'”’)]*$/.test(s) ? s : `${s}.`))
   const out: string[][] = []
   for (const s of sentences) {
     const last = out[out.length - 1]
-    if (out.length > 1 && last.length < 3 && [...last, s].join(' ').length <= MAX_CHARS) last.push(s)
+    const prev = last?.join(' ') ?? ''
+    if (last && (prev.length < MIN_CHARS || (out.length > 1 && last.length < 3 && `${prev} ${s}`.length <= MAX_CHARS))) last.push(s)
     else out.push([s])
   }
   return out.map((p) => p.join(' '))
@@ -58,6 +64,8 @@ async function streamPhrase(c: AudioContext, input: string, at: number, signal: 
   const token = getToken()
   for (let attempt = 0; ; attempt++) {
     let played = false
+    // Reading takes 0.17-0.3 s a character; audio past this is the model running on, cut off.
+    let left = Math.round((2 + 0.3 * input.length) * SAMPLE_RATE)
     try {
       const response = await fetch('/tts', {
         method: 'POST',
@@ -76,7 +84,8 @@ async function streamPhrase(c: AudioContext, input: string, at: number, signal: 
         carry = even < bytes.byteLength ? bytes.slice(even) : null
         if (even === 0) continue
         // Little-endian like every browser's platform.
-        const pcm = new Int16Array(bytes.slice(0, even).buffer)
+        const pcm = new Int16Array(bytes.slice(0, even).buffer).subarray(0, left)
+        left -= pcm.length
         const buffer = c.createBuffer(1, pcm.length, SAMPLE_RATE)
         const data = buffer.getChannelData(0)
         for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768
@@ -90,6 +99,10 @@ async function streamPhrase(c: AudioContext, input: string, at: number, signal: 
         at += buffer.duration
         played = true
         duckMusic(true)
+        if (left <= 0) {
+          void reader.cancel()
+          return at
+        }
       }
     } catch (error) {
       // A phrase already half heard is not repeated; one that never started is tried once more.
