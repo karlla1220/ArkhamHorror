@@ -10,6 +10,7 @@
  * chapter by chapter as the board moves (youtubeMusic.ts); the local tracks are for the rest.
  * Its own switch, "Music", in this browser.
  */
+import { ref } from 'vue'
 import type { Game } from '@/arkham/types/Game'
 import { audioContext } from '@/arkham/sfx'
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
@@ -38,6 +39,8 @@ const tracks = new Map<Track, RainAudioInstance>()
 let rain: RainAudioInstance | null = null
 let mood: Mood | null = null
 let stories = 0
+// A story passage is on screen (storyMusic): read by what must not talk over one (useFrontNarration).
+export const storyOpen = ref(false)
 // What holds the music down now: the narration voice, an open skill test (its own bed plays).
 const ducking = new Set<string>()
 let board: Omit<BoardForMusic, 'story'> = { scenario: null, location: [], enemies: [] }
@@ -94,6 +97,7 @@ export function setMusicBoard(next: Omit<BoardForMusic, 'story'>) {
 /** A story passage opened (true) or closed (false). */
 export function storyMusic(open: boolean) {
   stories = Math.max(0, stories + (open ? 1 : -1))
+  storyOpen.value = stories > 0
   update()
 }
 
