@@ -38,7 +38,8 @@ const tracks = new Map<Track, RainAudioInstance>()
 let rain: RainAudioInstance | null = null
 let mood: Mood | null = null
 let stories = 0
-let ducked = false
+// What holds the music down now: the narration voice, an open skill test (its own bed plays).
+const ducking = new Set<string>()
 let board: Omit<BoardForMusic, 'story'> = { scenario: null, location: [], enemies: [] }
 let cue: YoutubeCue | null = null
 const YOUTUBE_VOLUME = 35 // of 100
@@ -54,7 +55,7 @@ function musicDisabled(): boolean {
 function update() {
   const off = mood === null || musicDisabled()
   cue = off || !hasHost() ? null : scenarioCue({ ...board, story: stories > 0 }, cue)
-  void playCue(cue, ducked ? YOUTUBE_VOLUME * 0.35 : YOUTUBE_VOLUME)
+  void playCue(cue, ducking.size > 0 ? YOUTUBE_VOLUME * 0.35 : YOUTUBE_VOLUME)
   const track: Track | null = off || cue ? null : stories > 0 ? 'story' : mood
   for (const [name, loop] of tracks) if (name !== track) loop.stop()
   if (!track) return rain?.stop()
@@ -67,7 +68,7 @@ function update() {
     tracks.set(track, loop)
   }
   void loop.start()
-  loop.setVolume(ducked ? VOLUME * 0.35 : VOLUME)
+  loop.setVolume(ducking.size > 0 ? VOLUME * 0.35 : VOLUME)
 }
 
 /** The game's mood (musicMood); null when the game screen closes, which stops the music. */
@@ -96,10 +97,11 @@ export function storyMusic(open: boolean) {
   update()
 }
 
-/** Quieter under the narration voice. */
-export function duckMusic(on: boolean) {
-  if (on === ducked) return
-  ducked = on
+/** Quieter while something speaks over it: the narration voice, an open skill test. */
+export function duckMusic(on: boolean, reason = 'narration') {
+  if (on === ducking.has(reason)) return
+  if (on) ducking.add(reason)
+  else ducking.delete(reason)
   update()
 }
 

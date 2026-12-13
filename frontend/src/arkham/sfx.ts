@@ -50,11 +50,13 @@ const VARIANTS = {
   calm: 1,
   cancel: 1,
   remove: 1,
-  reelTick: 1,
+  tokenRattle: 1,
   reelStop: 1,
-  beam: 1,
-  beamDown: 1,
+  stream: 1,
+  pluck: 1,
+  riser: 1,
   pass: 1,
+  glow: 1,
   fail: 1,
 } as const
 
@@ -66,10 +68,14 @@ export const SFX_NAMES = Object.keys(VARIANTS) as Sfx[]
 const GAIN: Partial<Record<Sfx, number>> = {
   select: 0.45,
   pen: 0.7,
-  reelTick: 0.25,
-  reelStop: 0.6,
-  beam: 0.5,
-  beamDown: 0.45,
+  tokenRattle: 0.55,
+  reelStop: 0.7,
+  stream: 0.6,
+  pluck: 0.8,
+  riser: 0.6,
+  pass: 0.8,
+  glow: 0.55,
+  fail: 1,
   step: 0.6,
   token: 0.6,
   ability: 0.5,
@@ -127,8 +133,30 @@ export function soundsDisabled(): boolean {
   }
 }
 
-/** Plays an effect `delay` seconds from now, at `gain` of its own level. */
-export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1 } = {}) {
+interface SfxOptions {
+  /** Seconds from now. */
+  delay?: number
+  /** Of the effect's own level. */
+  gain?: number
+  /** Playback rate: 2 an octave up, 0.5 an octave down (pitch and length together). */
+  rate?: number
+  /** Seconds into the file to start from. */
+  offset?: number
+  /** Seconds to play, fading over the last 0.15. */
+  duration?: number
+}
+
+/* Dev only: every sound as it starts, on the page's clock (window.__sfxTrace), so a recording
+ * can lay the exact sounds under its frames (the e2e recorder renders them offline: a headless
+ * browser's audio clock can't be trusted against its screencast). */
+export function trace(entry: { file: string; at: number; gain: number; rate?: number; offset?: number; duration?: number; loop?: boolean; fade?: number }) {
+  if (!import.meta.env.DEV) return
+  const w = window as unknown as { __sfxTrace?: unknown[] }
+  ;(w.__sfxTrace ??= []).push(entry)
+}
+
+/** Plays an effect (see SfxOptions). */
+export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1, rate = 1, offset = 0, duration }: SfxOptions = {}) {
   if (!name || soundsDisabled()) return
   const c = audioContext()
   if (!c || c.state === 'closed') return
@@ -140,9 +168,19 @@ export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1 } = 
     if (!buffer) return
     const source = c.createBufferSource()
     source.buffer = buffer
+    source.playbackRate.value = rate
     const level = c.createGain()
-    level.gain.value = MASTER * (GAIN[name] ?? 1) * gain
+    const peak = MASTER * (GAIN[name] ?? 1) * gain
+    level.gain.value = peak
     source.connect(level).connect(c.destination)
-    source.start(Math.max(at, c.currentTime))
+    const start = Math.max(at, c.currentTime)
+    source.start(start, offset)
+    trace({ file: n === 0 ? name : `${name}-${n + 1}`, at: performance.now() + (start - c.currentTime) * 1000, gain: peak, rate, offset, duration })
+    if (duration !== undefined) {
+      const end = start + Math.max(0.05, duration)
+      level.gain.setValueAtTime(peak, Math.max(start, end - 0.15))
+      level.gain.linearRampToValueAtTime(0, end)
+      source.stop(end + 0.02)
+    }
   })
 }

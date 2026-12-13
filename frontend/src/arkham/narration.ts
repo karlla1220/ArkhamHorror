@@ -16,7 +16,8 @@ import { getToken } from '@/authToken'
 export const NARRATION_KEY = 'arkhamNarrationEnabled'
 
 // What every seat sends for the same phrase must be byte-identical: it is the cache key.
-const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: '차분하고 낮은 목소리로, 공포 소설을 낭독하듯', response_format: 'pcm', stream_format: 'audio' }
+// The style is one short English line, as the model card writes them ("Very happy."); no "trembling", which drifted bright.
+const VOICE = { model: 'qwen3-tts', voice: 'sohee', language: 'Korean', instructions: 'Speak quietly and calmly, like reading a horror story aloud.', response_format: 'pcm', stream_format: 'audio' }
 const SAMPLE_RATE = 24000 // 16-bit signed LE mono PCM
 const MAX_CHARS = 150
 
@@ -47,11 +48,16 @@ export function phrases(text: string): string[] {
 
 let generation = 0
 let aborter: AbortController | null = null
-let playing: AudioBufferSourceNode | null = null
+// Everything scheduled to sound, so a skip stops it all.
+const sources = new Set<AudioBufferSourceNode>()
 
-async function fetchPhrase(c: AudioContext, input: string, signal: AbortSignal): Promise<AudioBuffer> {
+/* Streams one phrase: each chunk of PCM is scheduled the moment it arrives, right after the
+ * last one (`at`, the context time the voice is booked up to), so the voice starts about
+ * 0.1 s after the request and never waits for a whole phrase. Returns the new `at`. */
+async function streamPhrase(c: AudioContext, input: string, at: number, signal: AbortSignal, g: number): Promise<number> {
   const token = getToken()
   for (let attempt = 0; ; attempt++) {
+    let played = false
     try {
       const response = await fetch('/tts', {
         method: 'POST',
@@ -59,29 +65,37 @@ async function fetchPhrase(c: AudioContext, input: string, signal: AbortSignal):
         body: JSON.stringify({ ...VOICE, input }),
         signal,
       })
-      if (!response.ok) throw new Error(`tts ${response.status}`)
-      const bytes = await response.arrayBuffer()
-      // Little-endian like every browser's platform; an odd trailing byte is dropped.
-      const pcm = new Int16Array(bytes, 0, bytes.byteLength >> 1)
-      const buffer = c.createBuffer(1, Math.max(1, pcm.length), SAMPLE_RATE)
-      const data = buffer.getChannelData(0)
-      for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768
-      return buffer
+      if (!response.ok || !response.body) throw new Error(`tts ${response.status}`)
+      const reader = response.body.getReader()
+      let carry: Uint8Array | null = null // an odd byte waits for its pair
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done || g !== generation) return at
+        const bytes: Uint8Array = carry ? new Uint8Array([...carry, ...value]) : value
+        const even = bytes.byteLength & ~1
+        carry = even < bytes.byteLength ? bytes.slice(even) : null
+        if (even === 0) continue
+        // Little-endian like every browser's platform.
+        const pcm = new Int16Array(bytes.slice(0, even).buffer)
+        const buffer = c.createBuffer(1, pcm.length, SAMPLE_RATE)
+        const data = buffer.getChannelData(0)
+        for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768
+        const source = c.createBufferSource()
+        source.buffer = buffer
+        source.connect(c.destination)
+        source.onended = () => sources.delete(source)
+        sources.add(source)
+        at = Math.max(at, c.currentTime + 0.05)
+        source.start(at)
+        at += buffer.duration
+        played = true
+        duckMusic(true)
+      }
     } catch (error) {
-      if (signal.aborted || attempt >= 1) throw error
+      // A phrase already half heard is not repeated; one that never started is tried once more.
+      if (signal.aborted || played || attempt >= 1) throw error
     }
   }
-}
-
-function playBuffer(c: AudioContext, buffer: AudioBuffer): Promise<void> {
-  return new Promise((resolve) => {
-    const source = c.createBufferSource()
-    source.buffer = buffer
-    source.connect(c.destination)
-    source.onended = () => resolve()
-    playing = source
-    source.start()
-  })
 }
 
 async function speakWithServer(text: string) {
@@ -90,19 +104,15 @@ async function speakWithServer(text: string) {
   const g = ++generation
   aborter = new AbortController()
   const { signal } = aborter
-  const list = phrases(text)
+  let at = 0
   try {
-    let next = list.length > 0 ? fetchPhrase(c, list[0], signal) : null
-    for (let i = 0; next; i++) {
-      const buffer = await next
-      if (g !== generation) return
-      // The next phrase is generated while this one plays (about 2.4x faster than it plays).
-      next = i + 1 < list.length ? fetchPhrase(c, list[i + 1], signal) : null
-      next?.catch(() => {}) // awaited next turn; an abort must not surface as unhandled
-      duckMusic(true)
-      await playBuffer(c, buffer)
+    // One request at a time, back to back: generation runs ~2.4x faster than speech, so the
+    // next phrase is booked before the last one has finished sounding.
+    for (const phrase of phrases(text)) {
+      at = await streamPhrase(c, phrase, at, signal, g)
       if (g !== generation) return
     }
+    await new Promise((r) => setTimeout(r, Math.max(0, (at - c.currentTime) * 1000)))
   } catch (error) {
     if (!signal.aborted) console.warn('Narration unavailable', error)
   } finally {
@@ -132,12 +142,14 @@ export function stopSpeaking() {
   generation++
   aborter?.abort()
   aborter = null
-  try {
-    playing?.stop()
-  } catch {
-    /* not started or already stopped */
+  for (const source of sources) {
+    try {
+      source.stop()
+    } catch {
+      /* not started or already stopped */
+    }
   }
-  playing = null
+  sources.clear()
   window.speechSynthesis?.cancel()
   duckMusic(false)
 }
