@@ -19,10 +19,12 @@
  *  - the verdict.
  * A reload, or a seat that arrives late, sees the end state at once: nothing here
  * decides what the test is, only how fast its end state is shown (AGENTS.md). */
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Token from '@/arkham/components/Token.vue'
-import { playSfx } from '@/arkham/sfx'
+import { audioContext, playSfx, soundsDisabled } from '@/arkham/sfx'
+import { duckMusic } from '@/arkham/music'
+import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
 import type { Game } from '@/arkham/types/Game'
 import type { SkillTest, SkillTestResults } from '@/arkham/types/SkillTest'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
@@ -34,7 +36,7 @@ import {
   reelFaces,
   type BagFace,
 } from '@/arkham/skillTestPlayback'
-import { createBeamLayer, STEP } from '@/arkham/skillTestBeam'
+import { CHARGE, createBeamLayer, STEP, TRAVEL } from '@/arkham/skillTestBeam'
 
 const props = defineProps<{
   game: Game
@@ -211,11 +213,8 @@ async function spin(id: string, order: number, again: boolean, g: number) {
     { offset: 1, transform: `translateY(${-dist}px)` },
   )
   const ms = again ? 1000 : 2100 + order * STOP_GAP
-  /* A tick as each cell passes the window, on the strip's own curve: cell k is passed at
-   * 1 - (1 - u)^4 = k / (n - 1), over the first 90% of the run.
-   * shortcut: ticks already scheduled still sound if the screen closes mid-spin (~2 s),
-   * cancel them by `gen` if that is ever noticed. */
-  for (let k = 1; k < n; k++) playSfx('reelTick', { delay: (1 - Math.pow(1 - k / (n - 1), 0.25)) * 0.9 * ms / 1000 })
+  // The bag's tokens tumbling while the reel turns, gone as it settles (the land is stopFx's).
+  playSfx('tokenRattle', { duration: (0.9 * ms) / 1000 })
   await anim(strip, frames, ms, { easing: 'linear' })
   if (g !== gen) return
   spinning.delete(id)
@@ -307,7 +306,13 @@ interface Source {
 }
 
 /* The sources fire STEP apart, the next charging while the previous stream is still in
- * flight; the number turns on each landing. A step down is red, with the laser. */
+ * flight; the number turns on each landing. A step down is red, with the laser.
+ * Each landing plucks an upright bass, a rung higher on a minor-pentatonic ladder for a
+ * step up, a tritone under the current rung for a step down -- the number heard climbing
+ * (BG3's rising chime per modifier, in a 1920s bass). */
+const LADDER = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]
+let rung = 0
+const pluck = (semitones: number) => playSfx('pluck', { rate: Math.pow(2, semitones / 12) })
 async function fireAll(list: Source[], from: number, g: number) {
   const target = numberEl.value
   if (!target) return
@@ -316,10 +321,13 @@ async function fireAll(list: Source[], from: number, g: number) {
       wait(i * STEP).then(() => {
         if (g !== gen) return
         const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
-        playSfx(down ? 'beamDown' : 'beam')
+        playSfx('beam')
         const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
         return shot.hit.then(() => {
-          if (g === gen) void turn(s.to, s.note)
+          if (g !== gen) return
+          if (down) pluck(LADDER[rung] - 6)
+          else pluck(LADDER[(rung = Math.min(rung + 1, LADDER.length - 1))])
+          void turn(s.to, s.note)
         })
       }),
     ),
@@ -352,7 +360,17 @@ async function settle(to: number) {
 const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.card-row-card') ?? [])]
 const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
 
+/* The swell into the verdict (BG3's riser before its burst): timed to end as the verdict
+ * lands, `firing` sources from now -- each STEP apart, CHARGE + TRAVEL to land, then the
+ * verdict 220ms on (play). Starts part-way in when there is less time than its length. */
+const RISER_S = 1.07
+function riseToVerdict(firing: number) {
+  const left = ((firing - 1) * STEP + CHARGE + TRAVEL + 220) / 1000
+  playSfx('riser', { delay: Math.max(0, left - RISER_S), offset: Math.max(0, RISER_S - left) })
+}
+
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
+  stopBed()
   playSfx(success ? 'pass' : 'fail')
   if (success) {
     for (const el of discs) {
@@ -370,6 +388,7 @@ async function verdictFx(success: boolean, discs: HTMLElement[]) {
 
 async function play(r: SkillTestResults, g: number) {
   playing.value = true
+  rung = 0
   // The token of this update reaches here through the parent, possibly later in the same
   // flush than the results: let the flush end; then the reels may still be turning.
   await nextTick()
@@ -398,6 +417,7 @@ async function play(r: SkillTestResults, g: number) {
     if (g !== gen) return
     discs = tokenDiscs()
     const autoFail = discs.filter((d) => d.tk.face === 'AutoFail')
+    riseToVerdict(autoFail.length)
     await fireAll(autoFail.map((d) => ({ el: d.el, to: end, row: false, red: true, note: noteFinal.value })), shown.value ?? end, g)
   } else {
     // The source row fires while the reels turn: the number climbs as the token is drawn,
@@ -431,6 +451,7 @@ async function play(r: SkillTestResults, g: number) {
         : faces.reduce((a, b) => a + b, 0) === tokensValue
           ? sums(withIcons, faces)
           : evenly(withIcons, tokensValue, discs.length)
+    riseToVerdict(discs.length)
     await fireAll(
       discs.map((d, i) => ({
         el: d.el,
@@ -472,7 +493,28 @@ watch(results, (r, prev) => {
   void play(r, gen)
 })
 
+/* The bed under an open test (BG3's low drone under its check): a suspense cello line
+ * from the test's opening to its verdict, the music held down meanwhile. A test seen
+ * already decided (a reload) gets none. */
+let bed: RainAudioInstance | null = null
+function stopBed() {
+  if (!bed) return
+  const b = bed
+  bed = null
+  b.stop()
+  setTimeout(() => b.destroy(), 2000)
+  duckMusic(false, 'skillTest')
+}
+onMounted(() => {
+  if (results.value || soundsDisabled()) return
+  bed = createRainAudio({ src: '/audio/sfx/testBed.m4a', volume: 0.22, fade: 1.2, context: audioContext() })
+  if (!bed) return
+  void bed.start()
+  duckMusic(true, 'skillTest')
+})
+
 onBeforeUnmount(() => {
+  stopBed()
   gen++
   beams.clear()
   for (const e of [...fxEls]) drop(e)

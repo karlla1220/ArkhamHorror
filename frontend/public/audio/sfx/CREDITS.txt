@@ -2,11 +2,11 @@ Sound effects. All CC0 1.0 (public domain); no attribution required, listed for 
 Built by trimming and peak-normalising to -3 dBFS, encoded as AAC (.m4a).
 
 Kenney (www.kenney.nl), CC0:
-  Casino Audio     cardDraw, cardPlay, cardFlip, cardDiscard, encounter, token, spend, reelStop
+  Casino Audio     cardDraw, cardPlay, cardFlip, cardDiscard, encounter, token, spend, reelStop (the clack)
   RPG Audio        step, door, resign, clue, coins, swing, haunted, heal
   Impact Sounds    enemyStep, hit, engage, doom, stamp
-  Interface Sounds act, ability, forced, calm, cancel, remove, reelTick, pass, fail
-  Sci-Fi Sounds    agenda, loss, beamDown
+  Interface Sounds act, ability, forced, calm, cancel, remove
+  Sci-Fi Sounds    agenda, loss
 
 OpenGameArt.org, CC0:
   gunshot    "Gunshots" by kurt (Black Powder.wav, first shot)      opengameart.org/content/gunshots
@@ -19,3 +19,12 @@ Freesound.org, CC0 (HQ previews):
   pen        "Writing with Fountain Pen Nib" by black_trillium           freesound.org/s/397282
              "Fountainpen_Write_1_Texture" by hanasmusic                 freesound.org/s/841413
   page       "PageRustle" by Tomoyo Ichijouji                            freesound.org/s/211246
+
+The skill test (after BG3's check: a low bed, the roll, a rising note per modifier, a swell, the hit):
+  testBed     "Cinematic Suspence Violoncelo.wav" by Johnnie_Holiday     freesound.org/s/547963
+  tokenRattle "Marbles & dices - Roll" by Vrymaa                         freesound.org/s/734546
+  reelStop    + "Double bass (gut stringed) pizzicato ponticello" by giac.biagi (the ring)   freesound.org/s/567145
+  pluck       "Standup_Bass_Normal_F4.wav" by pjcohen                    freesound.org/s/383711
+  riser       "Dark Crescendo 3" by nomiqbomi (its last second)          freesound.org/s/578577
+  pass        "Orchestral Hits 2 in C major" by MathewHenry (hits 4, 6)  freesound.org/s/683255
+  fail        "Orchestral Hits 3 in C minor" by MathewHenry (hits 4, 6)  freesound.org/s/683256
