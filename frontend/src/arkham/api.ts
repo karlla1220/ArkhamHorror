@@ -1690,20 +1690,56 @@ export type UpgradeAdviceRequest = {
   preset: 'balanced' | 'combat' | 'clues' | 'survive' | 'economy' | 'guide'
   note?: string
   guide?: string
+  trauma?: { physical: number; mental: number }
+  team?: { code: string; name: string }[]
+  campaign?: { name?: string; played?: string; next?: string }
   candidates: string[]
 }
 
-export type UpgradeAdvice = {
-  swaps: { group: 'core' | 'scenario'; in: string; out: string; reason: string; how: string; alternatives: { out: string; note: string; reason: string }[] }[]
-  model: string
-  calls: number
+export type AdvisedSwap = { group: 'core' | 'scenario'; in: string; out: string; reason: string; how: string; alternatives: { out: string; note: string; reason: string }[] }
+
+/* One line of the advisor's answer (advisor/src/advise.ts). */
+export type AdviceEvent =
+  | { type: 'swap'; swap: AdvisedSwap }
+  | { type: 'retry'; n: number }
+  | { type: 'dropped'; in: string; out: string; why: string }
+  | { type: 'done'; model: string; calls: number; cached?: boolean; usage: { input: number; output: number; cacheRead: number; cacheWrite: number } }
+  | { type: 'error'; errorMsg: string }
+
+export class AdviceError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
 }
 
-/* The deck-upgrade advisor (advisor/), served beside the API at /advisor/. It
- * checks the caller with the same token, so it goes through the same client. */
-export const fetchUpgradeAdvice = (body: UpgradeAdviceRequest): Promise<UpgradeAdvice> =>
-  api.post('advise', body, { baseURL: (api.defaults.baseURL ?? '').replace(/\/api\/v1$/, '/advisor'), timeout: 200_000 })
-    .then((r) => r.data)
+/* The deck-upgrade advisor (advisor/), served beside the API at /advisor/, with
+ * the same login token. Its answer is NDJSON: each event is handed on as it
+ * arrives. A refusal before the stream (401/400/429, or no advisor: 404/502/503)
+ * rejects with its status. */
+export async function streamUpgradeAdvice(body: UpgradeAdviceRequest, onEvent: (e: AdviceEvent) => void): Promise<void> {
+  const base = (api.defaults.baseURL ?? '').replace(/\/api\/v1$/, '/advisor')
+  const auth = api.defaults.headers.common.Authorization
+  const res = await fetch(`${base}/advise`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(auth ? { Authorization: String(auth) } : {}) },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok || !res.body) {
+    const msg = await res.json().then((d) => d?.errorMsg).catch(() => null)
+    throw new AdviceError(res.status, typeof msg === 'string' ? msg : res.statusText)
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (value) buffer += value
+    let nl
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, nl).trim()
+      buffer = buffer.slice(nl + 1)
+      if (line) onEvent(JSON.parse(line))
+    }
+    if (done) break
+  }
+}
 
 /* `xpSpent` only from the in-app upgrade, which prices the swaps itself: the
  * server then keeps the unspent rest. Without it the upgrade spends all XP. */

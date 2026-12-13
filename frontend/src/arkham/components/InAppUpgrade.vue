@@ -5,7 +5,8 @@
  * no AI). Prices and rules come from deckUpgrade/, never from a recommendation. */
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { fetchDecks, fetchUpgradeAdvice, upgradeDeck, type UpgradeAdviceRequest } from '@/arkham/api'
+import { AdviceError, fetchDecks, streamUpgradeAdvice, upgradeDeck, type UpgradeAdviceRequest } from '@/arkham/api'
+import { campaignStepName, type CampaignStep } from '@/arkham/types/CampaignStep'
 import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { tabooListToId } from '@/arkham/taboo'
@@ -32,6 +33,28 @@ const asking = ref(false)
 // 'off': no advisor behind /advisor/ (or it is not configured), so the AI part hides.
 const aiState = ref<'idle' | 'off' | 'error'>('idle')
 const aiError = ref<string | null>(null)
+const progress = ref<string | null>(null)
+
+/* Where the campaign stands, for the advice. Read once here: campaignStepName needs
+ * the component's i18n, which a click handler does not have. */
+const campaignInfo = (() => {
+  const c = props.game.campaign
+  if (!c) return undefined
+  const named = (step: CampaignStep | undefined) => {
+    try {
+      return step ? campaignStepName(props.game, step) : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const isScenario = (step: CampaignStep) => ['ScenarioStep', 'ScenarioStepWithOptions', 'StandaloneScenarioStep', 'StandaloneScenarioStepWithOptions'].includes(step.tag)
+  const next = c.step?.tag === 'UpgradeDeckStep' ? c.step.contents : undefined
+  return {
+    name: c.name,
+    played: named([...(c.completedSteps ?? [])].reverse().find(isScenario)),
+    next: named(next?.tag === 'ContinueCampaignStep' ? next.contents.nextStep : next),
+  }
+})()
 
 /* The deck guide its author wrote on ArkhamDB / arkham.build, when the deck came from there. */
 async function deckGuide(): Promise<string | undefined> {
@@ -50,33 +73,65 @@ async function askAdvice() {
   if (!s || asking.value) return
   asking.value = true
   aiError.value = null
+  recommendations.value = []
+  progress.value = t('upgrade.inApp.ai.asking')
+  let got = 0
   try {
     const list = savedDeck.value?.list
-    const advice = await fetchUpgradeAdvice({
+    const inv = props.investigator
+    await streamUpgradeAdvice({
       gameId: props.game.id,
-      investigatorId: props.investigator.id,
+      investigatorId: inv.id,
       lang: locale.value,
-      investigator: { code: props.investigator.cardCode.replace(/^c/, ''), name: props.investigator.name.title },
+      investigator: { code: inv.cardCode.replace(/^c/, ''), name: inv.name.title },
       deck: { investigator_code: s.prev.investigator_code, slots: s.prev.slots, meta: s.prev.meta, taboo_id: s.prev.taboo_id, sideSlots: list?.sideSlots },
       xpAvailable: s.xp,
       preset: preset.value,
       note: note.value.trim() || undefined,
       guide: await deckGuide(),
+      trauma: { physical: inv.physicalTrauma, mental: inv.mentalTrauma },
+      team: Object.values(props.game.investigators)
+        .filter((other) => other.id !== inv.id)
+        .map((other) => ({ code: other.cardCode.replace(/^c/, ''), name: other.name.title })),
+      campaign: campaignInfo,
       candidates: s.pool,
+    }, (e) => {
+      switch (e.type) {
+        case 'swap':
+          got += 1
+          recommendations.value = [...recommendations.value, {
+            in: e.swap.in, group: e.swap.group, how: e.swap.how,
+            outs: [{ out: e.swap.out, reason: e.swap.reason }, ...e.swap.alternatives],
+          }]
+          progress.value = t('upgrade.inApp.ai.received', { n: got })
+          break
+        case 'retry':
+          progress.value = t('upgrade.inApp.ai.retrying', { n: got, retry: e.n })
+          break
+        case 'dropped':
+          break
+        case 'done':
+          progress.value = got > 0 ? null : t('upgrade.inApp.ai.none')
+          break
+        case 'error':
+          aiError.value = e.errorMsg
+          progress.value = null
+          break
+        default: {
+          const never: never = e
+          return never
+        }
+      }
     })
-    recommendations.value = advice.swaps.map((r) => ({
-      in: r.in,
-      group: r.group,
-      how: r.how,
-      outs: [{ out: r.out, reason: r.reason }, ...r.alternatives],
-    }))
     aiState.value = 'idle'
   } catch (e) {
-    const status = (e as { response?: { status?: number } })?.response?.status
+    const status = e instanceof AdviceError ? e.status : 0
+    progress.value = null
+    // No advisor behind /advisor/ (or a network failure): the AI part hides.
     if (!status || status === 404 || status === 502 || status === 503) aiState.value = 'off'
     else {
       aiState.value = 'error'
-      aiError.value = (e as { response?: { data?: { errorMsg?: string } } })?.response?.data?.errorMsg ?? t('upgrade.inApp.ai.failed')
+      aiError.value = (e as Error).message || t('upgrade.inApp.ai.failed')
     }
   } finally {
     asking.value = false
@@ -305,6 +360,7 @@ async function submit() {
                   <input v-model="note" class="search" maxlength="200" :placeholder="t('upgrade.inApp.ai.note')" :aria-label="t('upgrade.inApp.ai.note')" />
                   <button class="primary ask" :disabled="asking" @click="askAdvice">{{ asking ? t('upgrade.inApp.ai.asking') : t('upgrade.inApp.ai.ask') }}</button>
                 </div>
+                <p v-if="progress" class="hint" role="status">{{ progress }}</p>
                 <p v-if="aiError" class="error">{{ aiError }}</p>
                 <section v-for="g in recGroups" :key="g.group" class="in-app-section">
                   <h4>{{ t(`upgrade.inApp.ai.groups.${g.group}`) }}</h4>
