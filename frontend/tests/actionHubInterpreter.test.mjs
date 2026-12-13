@@ -271,6 +271,28 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(engageChoice.targetRef?.locationId, 'loc-1')
   })
 
+  await t.test('a question of only forced abilities is the centre modal, one or several', () => {
+    const forced = (index, contents) => ({
+      tag: 'AbilityLabel',
+      investigatorId: 'inv-1',
+      windows: [],
+      ability: {
+        type: { tag: 'ForcedAbility', window: null },
+        source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents },
+        cardCode: 'c01074',
+        tooltip: null,
+        displayAs: null,
+        index,
+        target: null,
+        basic: false,
+      },
+    })
+    for (const choices of [[forced(1, 'a-1')], [forced(1, 'a-1'), forced(1, 'a-2')]]) {
+      const game = makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', isWindow: true, choices } } })
+      assert.equal(interpretGameChoices(game, PLAYER_1).surface, 'forcedTriggers')
+    }
+  })
+
   await t.test('routes reaction windows, ghost forced abilities, fast hand events, and SkipTriggers to ReactionStack', () => {
     const choices = [
       // 0: Ghost forced ability (event left play, #5743)

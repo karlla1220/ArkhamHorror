@@ -60,6 +60,7 @@
     "triggerBadge": "Trigger",
     "resolving": "Resolving",
     "forcedHeader": "Forced Effect",
+    "forcedOrder": "Several forced effects. Choose which resolves first.",
     "reactionHeader": "Reaction Window",
     "objectiveHeader": "Objective Ready",
     "fastHeader": "Fast Abilities",
