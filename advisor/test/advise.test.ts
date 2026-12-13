@@ -544,7 +544,7 @@ test('a failing answer cache does not take the advisor down: the answer still ar
   t.after(() => server.close())
   await new Promise((r) => server.once('listening', r))
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/advise`
-  const ask = async () => (await (await fetch(url, { method: 'POST', headers: { Authorization: `Token ${sign({ jwt: 7 })}` }, body: JSON.stringify(request) })).text()).trim().split('\n').map((l) => JSON.parse(l))
+  const ask = async () => (await (await fetch(url, { method: 'POST', headers: { Authorization: `Token ${sign({ jwt: 7 })}` }, body: JSON.stringify(request), signal: AbortSignal.timeout(10_000) })).text()).trim().split('\n').map((l) => JSON.parse(l))
   // Nothing can be read or stored, so each ask is answered fresh, and the process lives on.
   assert.deepEqual((await ask()).map((l) => l.type), ['pick', 'detail', 'done'])
   assert.deepEqual((await ask()).map((l) => l.type), ['pick', 'detail', 'done'])
