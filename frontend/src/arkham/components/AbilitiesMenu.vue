@@ -95,6 +95,14 @@ function verifyAnchorPlacement() {
   nextTick(() => calculatePosition());
 }
 
+// The map clips its cards; a card scrolled out of the map takes its menu with it, or the
+// fixed menu would hang over the top bar and its menu (as the anchored path's
+// position-visibility does).
+function clippedOut(frame: HTMLElement, rect: DOMRect) {
+  const clip = frame.closest('.location-cards-scroller')?.getBoundingClientRect()
+  return !!clip && (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right)
+}
+
 function calculatePosition() {
   if (useAnchor.value) return;
   if (props.frame) {
@@ -134,6 +142,7 @@ function calculatePosition() {
         break;
     }
 
+    if (clippedOut(props.frame, rect)) positionStyle.visibility = 'hidden';
     abilitiesPosition.value = positionStyle;
     measured.value = true;
   }
@@ -294,6 +303,9 @@ onUnmounted(() => {
 .abilities.anchored {
   position: fixed;
   position-try-fallbacks: flip-block, flip-inline;
+  /* Fixed and above the board, it followed its card even when the map scrolled the card out
+     of view, and sat over the top bar and its menu: it hides while its card is clipped. */
+  position-visibility: anchors-visible;
 }
 
 .abilities.anchored.top { position-area: top span-right; }
