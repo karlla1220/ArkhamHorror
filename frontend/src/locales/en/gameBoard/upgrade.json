@@ -38,6 +38,7 @@
         "loading": "Loading card data...",
         "loadFailed": "Could not load card data, so in-app upgrades are unavailable. Use the External deckbuilder tab.",
         "overlay": "This deck has an investigator overlay, which in-app upgrades do not support yet. Use the External deckbuilder tab.",
+        "deckBuilderXp": "This deck was loaded from ArkhamDB or arkham.build. If it has XP left there, turn on debug on the campaign screen and add that much with the XP + button before upgrading.",
         "noSavedDeck": "The saved deck was not found, and this deck has customizable or attachment choices that an in-app change would lose. Use the External deckbuilder tab.",
         "upgradesTitle": "Upgrade your cards",
         "upgradesHint": "higher levels of cards in your deck, for the level difference",

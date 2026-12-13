@@ -263,6 +263,10 @@ async function submit() {
     <p v-if="unavailable" class="error">{{ unavailable }}</p>
     <p v-else-if="!session" class="info">{{ t('upgrade.inApp.loading') }}</p>
     <template v-else>
+      <!-- A deck still loaded from a deck builder may have XP left there, which this
+           game never saw; the roster's debug XP + adds it, like ArkhamDB's xp_adjustment.
+           An in-app upgrade clears deckUrl, so this shows only on the switch. -->
+      <p v-if="investigator.deckUrl" class="hint">{{ t('upgrade.inApp.deckBuilderXp') }}</p>
       <div class="in-app-body">
         <div class="in-app-main">
           <template v-if="tab === 'rec'">
