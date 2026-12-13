@@ -33,9 +33,10 @@ const slots = {
 // Guardian 0-4, Seeker 0-2 and Neutral 0-4 player cards from the core set and The Dunwich Legacy.
 const PACKS = new Set(['core', 'dwl', 'tmm', 'tece', 'bota', 'uau', 'wda', 'litas'])
 const MAX_LEVEL = { guardian: 4, seeker: 2, neutral: 4 }
+// TRY_ALL_PACKS=1 sends every player card, as the app does; the advisor keeps what Roland may take.
 const candidates = cards
-  .filter((c) => PACKS.has(c.pack_code) && ['asset', 'event', 'skill'].includes(c.type_code))
-  .filter((c) => c.xp != null && !c.subtype_code && !c.restrictions && c.xp <= (MAX_LEVEL[c.faction_code] ?? -1))
+  .filter((c) => (process.env.TRY_ALL_PACKS === '1' || PACKS.has(c.pack_code)) && ['asset', 'event', 'skill'].includes(c.type_code))
+  .filter((c) => c.xp != null && !c.subtype_code && !c.restrictions && (process.env.TRY_ALL_PACKS === '1' || c.xp <= (MAX_LEVEL[c.faction_code] ?? -1)))
   .map((c) => c.code)
 
 const body = {
@@ -64,6 +65,9 @@ if (!res.ok) {
 const decoder = new TextDecoder()
 let buffer = ''
 let usage
+let firstPick
+let lastDetail
+const picks = new Map()
 for await (const chunk of res.body) {
   buffer += decoder.decode(chunk, { stream: true })
   let nl
@@ -72,27 +76,35 @@ for await (const chunk of res.body) {
     buffer = buffer.slice(nl + 1)
     if (!line.trim()) continue
     const event = JSON.parse(line)
-    if (event.type === 'done') usage = event
-    if (event.type !== 'swap') {
+    if (event.type === 'pick') {
+      firstPick ??= ms()
+      picks.set(event.id, event)
+      console.log(`${ms()} pick #${event.id} ${event.out} -> ${event.in}`)
+    } else if (event.type === 'detail') {
+      lastDetail = ms()
+      // The model's English with [[code]] placeholders, then what the player reads.
+      const pick = picks.get(event.id)
+      const { raw } = event
+      console.log(`${ms()} detail #${event.id} ${pick?.out} -> ${pick?.in}`)
+      console.log(`         reason (raw):   ${raw.reason}`)
+      console.log(`         reason (final): ${event.reason}`)
+      console.log(`         how (raw):      ${raw.how}`)
+      console.log(`         how (final):    ${event.how}`)
+      event.alternatives.forEach((a, i) => {
+        console.log(`         alt ${a.out} (raw):   ${raw.alternatives[i]?.note}`)
+        console.log(`         alt ${a.out} (final): ${a.note}`)
+      })
+    } else {
+      if (event.type === 'done') usage = event
       console.log(`${ms()} ${JSON.stringify(event)}`)
-      continue
     }
-    // The model's English with [[code]] placeholders, then what the player reads.
-    const { raw, ...swap } = event.swap
-    console.log(`${ms()} swap ${swap.out} -> ${swap.in} (${swap.group})`)
-    console.log(`         reason (raw):   ${raw.reason}`)
-    console.log(`         reason (final): ${swap.reason}`)
-    console.log(`         how (raw):      ${raw.how}`)
-    console.log(`         how (final):    ${swap.how}`)
-    swap.alternatives.forEach((a, i) => {
-      console.log(`         alt ${a.out} (raw):   ${raw.alternatives[i]?.note} | ${raw.alternatives[i]?.reason}`)
-      console.log(`         alt ${a.out} (final): ${a.note} | ${a.reason}`)
-    })
   }
 }
-const tokens = (u) => `in ${u.input} (cache read ${u.cacheRead}, write ${u.cacheWrite}), out ${u.output}`
+const tokens = (u) => `in ${u.input} (cache read ${u.cacheRead}, write ${u.cacheWrite}), out ${u.output} (reasoning ${u.reasoning ?? '?'})`
+// ADVISOR_THINKING is the server's setting; compare runs by restarting it with another level.
+console.log(`first pick at ${firstPick ?? '-'}, last detail at ${lastDetail ?? '-'}`)
 if (usage) {
-  console.log(`${ms()} model ${usage.model}, ${usage.calls} call(s)${usage.cached ? ' (cached)' : ''}`)
-  console.log(`         advise tokens:    ${tokens(usage.usage.advise)}`)
-  console.log(`         translate tokens: ${tokens(usage.usage.translate)}`)
+  console.log(`model ${usage.model}, ${usage.calls} call(s)${usage.cached ? ' (cached)' : ''}`)
+  console.log(`  advise tokens:    ${tokens(usage.usage.advise)}`)
+  console.log(`  translate tokens: ${tokens(usage.usage.translate)}`)
 }

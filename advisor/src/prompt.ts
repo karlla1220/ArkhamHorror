@@ -149,7 +149,11 @@ export function systemPrompt(): string {
     '- Exceptional cards cost double. A taboo list may add XP. Myriad copies are paid once.',
     '- Replacing a card with a higher level of the same name costs only the difference; the app lists those itself, so they are not in CANDIDATES and you must not suggest them.',
     '- "XP to swap in" in CANDIDATES is what the app charges for that card. Each swap must fit within XP AVAILABLE on its own.',
-    '- "Resource cost" is what a card costs to play during a scenario. It has nothing to do with XP.',
+    '- "Resource cost" (DECK) is what a card costs to play during a scenario. It has nothing to do with XP.',
+    '',
+    'Answer in two parts, in this order:',
+    '- "picks": the swaps, most important first, each only { out, in }.',
+    '- "details": one entry per pick, in the same order as "picks".',
     '',
     'Writing:',
     '- Write "reason", "how" and alternative notes in plain English for someone new to the game.',
@@ -157,10 +161,9 @@ export function systemPrompt(): string {
     '- Investigators are cards too: write the investigator and teammates as their placeholder (e.g. "[[01001]]"), never as a plain name like "Roland"; a plain name cannot be translated to the official one.',
     '- Do NOT write XP amounts or resource numbers in reason, how or notes: the app shows its own numbers next to your text.',
     '- Do not invent card stats or effects: use only what the tables say.',
-    '- "reason" is ONE paragraph that says both why the removed card is the one to give up and why the added card does better in that spot, for this investigator and team.',
-    '- "how" says in one or two sentences how to play the added card.',
-    '- "alternatives": up to two other DECK cards that could be removed for the same added card, each with a short note on when to prefer it and its own reason paragraph.',
-    '- group "core" = swaps for the chosen direction; group "scenario" = swaps that prepare for the next scenario (only when one is named).',
+    '- "reason": at most two sentences: why give up [[out]], and why [[in]] does better in that spot, for this investigator and team.',
+    '- "how": one sentence on how to play [[in]].',
+    '- "alternatives": up to two other DECK cards that could be removed for the same [[in]], each with a note of at most 12 words on when to remove that card instead. No reason for alternatives.',
   ].join('\n')
 }
 
@@ -188,7 +191,7 @@ function teamBlock(ctx: PromptContext, cards: PromptCards): string {
 function campaignBlock(ctx: PromptContext): string {
   const c = ctx.campaign
   if (!c || (!c.name && !c.played && !c.next)) return '## Campaign\nUnknown.'
-  return ['## Campaign', c.name && `Campaign: ${c.name}`, c.played && `Just played: ${c.played}`, `Next scenario: ${c.next ?? 'unknown (suggest core swaps only)'}`].filter(Boolean).join('\n')
+  return ['## Campaign', c.name && `Campaign: ${c.name}`, c.played && `Just played: ${c.played}`, `Next scenario: ${c.next ?? 'unknown'}`].filter(Boolean).join('\n')
 }
 
 function deckSummary(session: Session, cards: PromptCards): string {
@@ -223,12 +226,22 @@ export function deckTable(session: Session, cards: PromptCards): string {
   return `## DECK\n${table(['code', 'name', 'level', 'copies', ...CARD_COLUMNS], rows)}`
 }
 
+/* The first sentence of a card's text, at most `max` characters: enough to tell
+ * candidates apart, while hundreds of them stay affordable to send. */
+export function firstSentence(text: string | null | undefined, max = 120): string {
+  const plain = plainText(text).replace(/\s*\n\s*/g, ' / ')
+  const end = plain.search(/[.!?](\s|$)|\s\/\s/)
+  const first = (end >= 0 ? plain.slice(0, end + 1) : plain).replace(/\s\/$/, '').trim()
+  return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first
+}
+
+/* Compact: no resource cost or soak, text cut to its first sentence (the DECK table keeps all of it). */
 export function candidateTable(codes: string[], xp: Map<string, number>, cards: PromptCards): string {
   const rows = codes.flatMap((code) => {
     const c = cards.card(code)
-    return c ? [[code, c.real_name, c.xp, xp.get(code) ?? '-', ...cardColumns(c)]] : []
+    return c ? [[code, c.real_name, c.xp, xp.get(code) ?? '-', classOf(c), c.type_code, c.real_slot, c.real_traits, icons(c), firstSentence(c.real_text)]] : []
   })
-  return `## CANDIDATES (higher levels of cards already in the deck are left out: the app lists those itself)\n${table(['code', 'name', 'level', 'XP to swap in', ...CARD_COLUMNS], rows)}`
+  return `## CANDIDATES (higher levels of cards already in the deck are left out: the app lists those itself; text is the first sentence only)\n${table(['code', 'name', 'level', 'XP to swap in', 'class', 'type', 'slot', 'traits', 'skill icons', 'text'], rows)}`
 }
 
 /* Candidates worth showing: not a higher level of a deck card, affordable. */
@@ -263,6 +276,6 @@ export function requestPrompt(ctx: PromptContext, session: Session): string {
     `XP AVAILABLE: ${session.xp}`,
     `DIRECTION: ${PRESET_TEXT[ctx.preset] ?? ctx.preset}`,
     ctx.note ? `PLAYER'S REQUEST: ${ctx.note}` : '',
-    'Suggest 3 to 5 swaps.',
+    'Give 3 to 5 picks, then their details in the same order.',
   ].filter(Boolean).join('\n')
 }

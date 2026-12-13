@@ -104,6 +104,7 @@ services:
       - ADVISOR_API_KEY=${ADVISOR_API_KEY:-}
       - ADVISOR_DUMP_PROMPT=${ADVISOR_DUMP_PROMPT:-}
       - ADVISOR_TRANSLATE_MODEL=${ADVISOR_TRANSLATE_MODEL:-openrouter:google/gemma-4-31b-it}
+      - ADVISOR_THINKING=${ADVISOR_THINKING:-}
   fetch-images:
     profiles: ["fetch-images"]
     image: amazon/aws-cli

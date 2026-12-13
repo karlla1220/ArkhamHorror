@@ -1,9 +1,11 @@
 /* Asks a model for deck-upgrade swaps and passes on only those our own rule code
- * accepts. The model writes English and names cards as [[code]]; each accepted
- * swap is translated (translate.ts) and given real card names (names.ts) while
- * the model goes on writing the next, and is sent when ready. Rejected swaps go
- * back to the model with the reason, at most `maxCalls` model calls in all; what
- * still fails is reported as dropped. */
+ * accepts. One call answers in two parts: "picks" ({ out, in }, most important
+ * first) and then "details" (the text for each pick, in the same order). Each
+ * pick is checked as soon as it is complete and sent as a `pick` event; each
+ * detail is translated (translate.ts), given card names (names.ts) and sent as a
+ * `detail` event while the model goes on writing. Rejected picks go back to the
+ * model with the reason, at most `maxCalls` model calls in all; what still fails
+ * is reported as dropped. */
 
 import { Output, streamText, type LanguageModel, type ModelMessage } from 'ai'
 import { z } from 'zod'
@@ -15,6 +17,8 @@ import { requestPrompt, shownCandidates, stablePrompt, systemPrompt, type Prompt
 import type { Translator } from './translate'
 
 export const PRESETS = ['balanced', 'combat', 'clues', 'survive', 'economy', 'guide'] as const
+export const THINKING = ['low', 'medium', 'high'] as const
+export type Thinking = (typeof THINKING)[number]
 
 export type AdviseRequest = PromptContext & {
   gameId: string
@@ -28,31 +32,42 @@ export type AdviseRequest = PromptContext & {
 }
 
 const PLAIN = 'Plain English. Refer to every card, investigators included, ONLY as [[code]] with its code from the tables, never by name.'
-const altSchema = z.object({
-  out: z.string().describe('Code of another DECK card that could be removed instead.'),
-  note: z.string().describe(`When to prefer this one. ${PLAIN}`),
-  reason: z.string().describe(`One paragraph: why remove this card for the added one. ${PLAIN}`),
-})
-const swapSchema = z.object({
-  group: z.enum(['core', 'scenario']),
-  in: z.string().describe('Code of the CANDIDATES card to add.'),
-  out: z.string().describe('Code of the DECK card to remove.'),
-  reason: z.string().describe(`One paragraph: why remove "out" and why "in" does better. ${PLAIN}`),
-  how: z.string().describe(`One or two sentences on how to play "in". ${PLAIN}`),
-  alternatives: z.array(altSchema),
-})
 
-type ModelSwap = z.infer<typeof swapSchema>
-/* What the browser gets: final text in its language with card names, and the
- * model's English with [[code]] placeholders as `raw`, for debugging. */
-export type AdvisedSwap = ModelSwap & { raw: { reason: string; how: string; alternatives: { out: string; note: string; reason: string }[] } }
+/* The answer's shape, with this request's codes as enums: "out" only a card the
+ * deck may lose, "in" only a candidate the table shows. */
+export function answerSchema(removable: string[], candidates: string[]) {
+  const out = z.enum(removable as [string, ...string[]]).describe('Code of the DECK card to remove.')
+  const inn = z.enum(candidates as [string, ...string[]]).describe('Code of the CANDIDATES card to add.')
+  return z.object({
+    picks: z.array(z.object({ out, in: inn })).min(1).max(10).describe('The swaps, most important first.'),
+    details: z.array(z.object({
+      reason: z.string().describe(`At most two sentences: why give up [[out]] and why [[in]] does better there. ${PLAIN}`),
+      how: z.string().describe(`One sentence: how to play [[in]]. ${PLAIN}`),
+      alternatives: z.array(z.object({
+        out,
+        note: z.string().describe(`At most 12 words: when to remove this card instead. ${PLAIN}`),
+      })).max(2).describe('Other DECK cards that could be removed for the same [[in]].'),
+    })).describe('One entry per pick, in the same order as picks.'),
+  })
+}
+
+type Answer = z.infer<ReturnType<typeof answerSchema>>
+type Pick = Answer['picks'][number]
+type Detail = Answer['details'][number]
+const pickShape = z.object({ out: z.string(), in: z.string() })
+const detailShape = z.object({ reason: z.string(), how: z.string(), alternatives: z.array(z.object({ out: z.string(), note: z.string() })) })
+
 export type Dropped = { in: string; out: string; why: string }
-export type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number }
+export type Usage = { input: number; output: number; reasoning: number; cacheRead: number; cacheWrite: number }
+export type DetailText = { reason: string; how: string; alternatives: { out: string; note: string }[] }
 
 export type AdviseEvent =
-  | { type: 'swap'; swap: AdvisedSwap }
+  | { type: 'pick'; id: number; out: string; in: string }
+  /** Final text in the player's language with card names; `raw` is the model's English with [[code]], for debugging. */
+  | ({ type: 'detail'; id: number; raw: DetailText } & DetailText)
   | { type: 'retry'; n: number }
-  | ({ type: 'dropped' } & Dropped)
+  /** `id` when a pick already sent is taken back (its text broke a rule). */
+  | ({ type: 'dropped'; id?: number } & Dropped)
   | { type: 'done'; model: string; calls: number; usage: { advise: Usage; translate: Usage }; cached?: boolean }
 
 export type AdviseDeps = {
@@ -64,9 +79,17 @@ export type AdviseDeps = {
   cards: PromptCards
   /** Puts the English advice into the player's language; none for English. */
   translator?: Translator
+  /** ADVISOR_THINKING, for the advice call only; unset = the provider's default. */
+  thinking?: Thinking
   maxCalls?: number
   /** Receives the exact system prompt and messages of every model call (ADVISOR_DUMP_PROMPT). */
   dump?: (prompt: { system: string; messages: ModelMessage[] }) => void
+}
+
+/* ADVISOR_THINKING as each provider spells it. */
+export function thinkingOptions(level: Thinking | undefined) {
+  if (!level) return undefined
+  return { google: { thinkingConfig: { thinkingLevel: level } }, anthropic: { effort: level } }
 }
 
 function describeError(e: DeckValidationError): string {
@@ -104,8 +127,8 @@ const escapeRegExp = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /* Every [[code]] the advice names must be a card from the tables (or an investigator),
  * and a card from the tables must not appear by its English name: plain text is
  * translated as a word, so the official localized name would be lost. */
-function unknownMention(s: ModelSwap, allowed: Set<string>, names: [string, string][]): string | null {
-  const texts = [s.reason, s.how, ...s.alternatives.flatMap((a) => [a.note, a.reason])]
+function unknownMention(d: Detail, allowed: Set<string>, names: [string, string][]): string | null {
+  const texts = [d.reason, d.how, ...d.alternatives.map((a) => a.note)]
   const unknown = [...new Set(texts.flatMap(placeholders))].filter((code) => !allowed.has(code))
   if (unknown.length) return `the text names [[${unknown.join(']], [[')}]], which are not in the DECK or CANDIDATES tables`
   const plain = texts.join('\n').replace(/\[\[[^\]]*\]\]/g, ' ')
@@ -115,20 +138,13 @@ function unknownMention(s: ModelSwap, allowed: Set<string>, names: [string, stri
     : null
 }
 
-/* Final text for one accepted swap: translated (if not English), then real names. */
-async function finish(s: ModelSwap, req: AdviseRequest, deps: AdviseDeps): Promise<AdvisedSwap> {
-  const raw = { reason: s.reason, how: s.how, alternatives: s.alternatives.map((a) => ({ ...a })) }
-  let texts = [{ id: 'reason', text: s.reason }, { id: 'how', text: s.how }, ...s.alternatives.flatMap((a, i) => [{ id: `alt${i}.note`, text: a.note }, { id: `alt${i}.reason`, text: a.reason }])]
+/* Final text for one detail: translated (if not English), then real names. */
+async function finishDetail(d: DetailText, req: AdviseRequest, deps: AdviseDeps): Promise<DetailText> {
+  let texts = [{ id: 'reason', text: d.reason }, { id: 'how', text: d.how }, ...d.alternatives.map((a, i) => ({ id: `alt${i}`, text: a.note }))]
   if (deps.translator && req.lang !== 'en') texts = await deps.translator.translate(texts)
   const name = (code: string) => deps.cards.name(code) ?? deps.cards.card(code)?.name
   const text = (id: string) => substituteNames(texts.find((t) => t.id === id)?.text ?? '', name, req.lang)
-  return {
-    ...s,
-    reason: text('reason'),
-    how: text('how'),
-    alternatives: s.alternatives.map((a, i) => ({ ...a, note: text(`alt${i}.note`), reason: text(`alt${i}.reason`) })),
-    raw,
-  }
+  return { reason: text('reason'), how: text('how'), alternatives: d.alternatives.map((a, i) => ({ out: a.out, note: text(`alt${i}`) })) }
 }
 
 /* Events pushed from several places (the model stream, translations finishing), read in order. */
@@ -153,13 +169,21 @@ function channel<T>() {
   }
 }
 
-function retryPrompt(rejected: Dropped[], accepted: ModelSwap[]): string {
+function retryPrompt(rejected: Dropped[], accepted: Pick[]): string {
   return [
-    'Some swaps were rejected by the rules check:',
+    'Some picks were rejected by the rules check:',
     ...rejected.map((r) => `- out ${r.out} -> in ${r.in}: ${r.why}`),
     `Already accepted (do not repeat): ${accepted.map((a) => `${a.out}->${a.in}`).join(', ') || 'none'}.`,
-    `Suggest ${rejected.length} replacement swap(s) only, following the same rules.`,
+    `Give ${rejected.length} replacement pick(s) only, then their details in the same order, following the same rules.`,
   ].join('\n')
+}
+
+const addUsage = (sum: Usage, u: { inputTokens?: number; outputTokens?: number; outputTokenDetails?: { reasoningTokens?: number }; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number } }) => {
+  sum.input += u.inputTokens ?? 0
+  sum.output += u.outputTokens ?? 0
+  sum.reasoning += u.outputTokenDetails?.reasoningTokens ?? 0
+  sum.cacheRead += u.inputTokenDetails?.cacheReadTokens ?? 0
+  sum.cacheWrite += u.inputTokenDetails?.cacheWriteTokens ?? 0
 }
 
 export async function* adviseStream(req: AdviseRequest, deps: AdviseDeps): AsyncGenerator<AdviseEvent> {
@@ -171,8 +195,20 @@ export async function* adviseStream(req: AdviseRequest, deps: AdviseDeps): Async
 async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typeof channel<AdviseEvent>>): Promise<void> {
   const session = createSession(req.deck, req.xpAvailable, deps.source, req.candidates)
   const maxCalls = deps.maxCalls ?? 3
-  const system = systemPrompt()
+  const usage: Usage = { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 }
+  const translateUsage = (): Usage => ({ ...(deps.translator?.usage ?? { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 }) })
   const shown = shownCandidates(session)
+  const removable = Object.keys(session.prev.slots).filter((code) => {
+    const c = session.source.card(code)
+    return c && c.xp != null && !c.subtype_code
+  })
+  if (removable.length === 0 || shown.codes.length === 0) {
+    // Nothing to remove or nothing affordable to add: no question to ask.
+    out.push({ type: 'done', model: deps.modelName, calls: 0, usage: { advise: usage, translate: translateUsage() } })
+    return
+  }
+  const schema = answerSchema(removable, shown.codes)
+  const system = systemPrompt()
   const allowed = new Set([...Object.keys(session.prev.slots), ...shown.codes, req.investigator.code, ...(req.team ?? []).map((m) => m.code)])
   // Case-sensitive English names, long enough not to be an ordinary word; first names stand for investigators.
   const names: [string, string][] = [...allowed].flatMap((code) => {
@@ -189,42 +225,92 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
       { type: 'text', text: requestPrompt(req, session) },
     ],
   }]
-  const accepted: ModelSwap[] = []
+  const accepted: (Pick & { id: number })[] = []
   const finishing: Promise<void>[] = []
-  const usage: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
-  let rejected: Dropped[] = []
+  let nextId = 0
+  let rejected: (Dropped & { id?: number })[] = []
   let calls = 0
 
   while (calls < maxCalls) {
     calls += 1
     deps.dump?.({ system, messages })
-    const answered: ModelSwap[] = []
-    const fresh: Dropped[] = []
+    const fresh: (Dropped & { id?: number })[] = []
+    // This call's pick index -> the id sent, or null when the pick was rejected.
+    const local: (number | null)[] = []
+    let picksSeen = 0
+    let detailsSeen = 0
     let failure: unknown
-    const result = streamText({ model: deps.model, instructions: system, messages, output: Output.array({ element: swapSchema }), onError: ({ error }) => { failure = error } })
-    try {
-      for await (const s of result.elementStream) {
-        answered.push(s)
-        const why = rejectReason(session, accepted, s) ?? unknownMention(s, allowed, names)
-        if (why) {
-          fresh.push({ in: s.in, out: s.out, why })
-          continue
-        }
-        const alternatives = s.alternatives.filter((a) => a.out !== s.out && !rejectReason(session, [...accepted, s], { in: s.in, out: a.out }))
-        const swap = { ...s, alternatives }
-        accepted.push(swap)
-        // Translated while the model writes the next one; sent when ready.
-        finishing.push(finish(swap, req, deps).then((final) => out.push({ type: 'swap', swap: final })))
+    let last: Partial<Answer> = {}
+
+    const takePick = (raw: unknown, i: number) => {
+      const p = pickShape.safeParse(raw)
+      if (!p.success) {
+        local[i] = null
+        return
       }
-      const u = await result.usage
-      usage.input += u.inputTokens ?? 0
-      usage.output += u.outputTokens ?? 0
-      usage.cacheRead += u.inputTokenDetails?.cacheReadTokens ?? 0
-      usage.cacheWrite += u.inputTokenDetails?.cacheWriteTokens ?? 0
+      const why = rejectReason(session, accepted, p.data)
+      if (why) {
+        local[i] = null
+        fresh.push({ ...p.data, why })
+        return
+      }
+      const id = nextId++
+      local[i] = id
+      accepted.push({ ...p.data, id })
+      out.push({ type: 'pick', id, out: p.data.out, in: p.data.in })
+    }
+    const takeDetail = (raw: unknown, i: number) => {
+      const id = local[i]
+      if (id == null) return
+      const pick = accepted.find((a) => a.id === id)
+      const d = detailShape.safeParse(raw)
+      if (!pick || !d.success) return
+      const why = unknownMention(d.data, allowed, names)
+      if (why) {
+        // The pick was already sent: take it back and ask for another.
+        accepted.splice(accepted.indexOf(pick), 1)
+        fresh.push({ in: pick.in, out: pick.out, why, id })
+        out.push({ type: 'dropped', id, in: pick.in, out: pick.out, why })
+        return
+      }
+      const others = accepted.filter((a) => a !== pick)
+      const alternatives = d.data.alternatives.filter((a) => a.out !== pick.out && !rejectReason(session, [...others, pick], { in: pick.in, out: a.out }))
+      const raw2 = { ...d.data, alternatives }
+      finishing.push(finishDetail(raw2, req, deps).then((final) => out.push({ type: 'detail', id, ...final, raw: raw2 })))
+    }
+
+    const result = streamText({
+      model: deps.model, instructions: system, messages,
+      output: Output.object({ schema }),
+      providerOptions: thinkingOptions(deps.thinking),
+      onError: ({ error }) => { failure = error },
+    })
+    try {
+      for await (const partial of result.partialOutputStream) {
+        last = partial as Partial<Answer>
+        const picks = (last.picks ?? []) as unknown[]
+        // An element is complete once the next one has started (or the picks have ended).
+        const picksDone = last.details !== undefined ? picks.length : picks.length - 1
+        while (picksSeen < picksDone) takePick(picks[picksSeen], picksSeen++)
+        const details = (last.details ?? []) as unknown[]
+        while (detailsSeen < details.length - 1) takeDetail(details[detailsSeen], detailsSeen++)
+      }
+      const final = await result.output
+      last = final
+      while (picksSeen < final.picks.length) takePick(final.picks[picksSeen], picksSeen++)
+      while (detailsSeen < final.details.length) takeDetail(final.details[detailsSeen], detailsSeen++)
     } catch (e) {
       failure ??= e
+      // A cut-off or off-schema answer: keep what was complete, the last detail included if it parses.
+      const details = (last.details ?? []) as unknown[]
+      while (detailsSeen < details.length) takeDetail(details[detailsSeen], detailsSeen++)
     }
-    if (failure && answered.length === 0) {
+    try {
+      addUsage(usage, await result.usage)
+    } catch {
+      // No usage for a failed call.
+    }
+    if (failure && picksSeen === 0) {
       // A broken answer costs one call; the next call repeats the same ask.
       if (calls >= maxCalls) {
         await Promise.all(finishing)
@@ -234,13 +320,13 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
     }
     rejected = fresh
     if (rejected.length === 0 || calls >= maxCalls) break
-    messages.push({ role: 'assistant', content: JSON.stringify({ elements: answered }) })
+    messages.push({ role: 'assistant', content: JSON.stringify(last) })
     messages.push({ role: 'user', content: retryPrompt(rejected, accepted) })
     out.push({ type: 'retry', n: calls })
   }
 
   await Promise.all(finishing)
-  for (const d of rejected) out.push({ type: 'dropped', ...d })
-  const none: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
-  out.push({ type: 'done', model: deps.modelName, calls, usage: { advise: usage, translate: deps.translator ? { ...deps.translator.usage } : none } })
+  // Picks taken back were reported when it happened.
+  for (const d of rejected) if (d.id === undefined) out.push({ type: 'dropped', in: d.in, out: d.out, why: d.why })
+  out.push({ type: 'done', model: deps.modelName, calls, usage: { advise: usage, translate: translateUsage() } })
 }
