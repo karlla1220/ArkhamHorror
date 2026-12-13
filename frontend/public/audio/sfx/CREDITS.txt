@@ -4,7 +4,7 @@ Built by trimming and peak-normalising to -3 dBFS, encoded as AAC (.m4a).
 Kenney (www.kenney.nl), CC0:
   Casino Audio     cardDraw, cardPlay, cardFlip, cardDiscard, encounter, token, spend, reelStop (the clack)
   RPG Audio        door, resign, clue, coins, swing, haunted, heal
-  Impact Sounds    enemyStep, hit, engage, doom, stamp; step (four strides, a snow crunch over a wooden heel: 저벅저벅)
+  Impact Sounds    enemyStep, hit, engage, doom, stamp; step (one stride or two, a snow crunch over a wooden heel: 저벅)
   Interface Sounds act, ability, forced, calm, cancel, remove
   Sci-Fi Sounds    agenda, loss
 
