@@ -1,0 +1,12 @@
+[
+ {"id": "reason-1", "text": "[[01029]] hits hard but you can afford it; [[01017]] rarely matters for Roland.", "expected": "[[01029]]는 피해를 크게 주면서도 비용 부담이 적어요. [[01017]]는 Roland에게 거의 도움이 안 돼요."},
+ {"id": "how-1", "text": "Play [[02020]] early, then exhaust it before each fight action for +2 combat.", "expected": "[[02020]]를 일찍 플레이하고, 전투 행동을 하기 전마다 소진해서 힘 +2를 받으세요."},
+ {"id": "note-1", "text": "[[03030]] is a cheaper alternative if you are short on XP.", "expected": "경험치가 부족하면 [[03030]]가 더 싼 대안이에요."},
+ {"id": "reason-2", "text": "Upgrade [[01039]] to [[01039u]] for 2 XP: it costs 1 fewer resource and finds your Seeker more clues.", "expected": "경험치 2로 [[01039]]를 [[01039u]]로 향상하세요. 자원 비용이 1 적고, 탐구자가 단서를 더 많이 찾게 해 줘요."},
+ {"id": "reason-3", "text": "Your willpower is low, so [[01088]] helps you pass treachery tests and keeps horror off you.", "expected": "의지가 낮아서 [[01088]]가 음모 카드의 능력 테스트를 통과하도록 돕고 공포도 막아 줘요."},
+ {"id": "note-2", "text": "[[02185]] and [[02186]] both take a hand slot, so keep only one.", "expected": "[[02185]]와 [[02186]]는 둘 다 손 슬롯을 쓰니 하나만 남기세요."},
+ {"id": "how-2", "text": "[[06023]] is fast, so playing it costs no action.", "expected": "[[06023]]는 신속이라 플레이해도 행동을 쓰지 않아요."},
+ {"id": "reason-4", "text": "Keep [[01006]]: signature cards can't be swapped out, and your basic weakness stays too.", "expected": "[[01006]]는 그대로 두세요. 전용 카드는 바꿀 수 없고, 기본 약점도 남아요."},
+ {"id": "how-3", "text": "Take a Spell with charges instead of another Weapon; [[05316]] works well with your Ritual cards.", "expected": "무기를 하나 더 넣는 대신 충전이 있는 마법을 고르세요. [[05316]]는 의식 카드와 잘 어울려요."},
+ {"id": "note-3", "text": "The best upgrade here is [[60112a]].", "expected": "여기서 가장 좋은 향상은 [[60112a]]예요."}
+]

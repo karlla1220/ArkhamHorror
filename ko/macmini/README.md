@@ -60,6 +60,26 @@ CARDS_DIR=~/arkham-deploy/img/arkham/cards KO_CARDS_DIR=~/arkham-ko-cards/out_nw
 
 한국어 카드 이미지를 새로 구웠다면 `frontend/src/digests/ko.json`을 다시 만들어 커밋하고 private에 올린 뒤 위 순서를 밟습니다. 프론트는 이 목록에 있는 카드만 `/img/arkham/ko/`에서 찾으므로, 이미지만 늘려서는 화면이 바뀌지 않습니다.
 
+## 덱 향상 AI 추천 (advisor, 선택)
+
+`advisor`(저장소 `advisor/`)는 compose 프로필로만 뜹니다. 끄면 덱 향상 화면의 AI 부분만 숨고 나머지는 그대로입니다.
+`.env`에 더합니다 (모델은 `제공자:모델`, 키는 그 제공자 것만 있으면 됩니다):
+
+```
+COMPOSE_PROFILES=advisor
+GOOGLE_GENERATIVE_AI_API_KEY=<키>   # 추천: 기본 ADVISOR_MODEL=google:gemini-4-hydrogen
+OPENROUTER_API_KEY=<키>             # 번역: 기본 ADVISOR_TRANSLATE_MODEL=openrouter:google/gemma-4-31b-it
+# 바꾸려면 ADVISOR_MODEL / ADVISOR_TRANSLATE_MODEL=<제공자:모델> (anthropic:, google:, openai:, deepseek:,
+#   openrouter:<vendor/model>, compatible:<모델> + ADVISOR_BASE_URL/ADVISOR_API_KEY) 과 그 제공자의 키.
+# 선택: ADVISOR_MAX_CALLS=5 (향상 한 번에 조사자당 요청 수)
+```
+
+모델에 보내는 프롬프트를 보려면 `ADVISOR_DUMP_PROMPT=-`(advisor 로그로)를 더합니다.
+받은 추천은 볼륨 `advisor-cache`(`/data/advisor-cache.sqlite`)에 남아 재시작 뒤에도 같은 요청에 바로 답합니다(최대 `ADVISOR_CACHE_MAX`=2000건, 30일).
+추천 호출의 생각 정도는 `ADVISOR_THINKING=low|medium|high`, compose 기본값은 high입니다(Gemini 4 Hydrogen, 후보 469장 측정: 첫 추천/마지막 글이 low 15/20초, medium 26/35초, high 45/51초).
+빌드와 실행은 `docker compose build web advisor && docker compose up -d`. 모델만 바꿀 때는 `.env`를 고치고 `docker compose up -d advisor`.
+브라우저는 web의 nginx를 거쳐 `/advisor/`로 닿고, advisor는 로그인 토큰의 서명만 web과 같은 `JWT_SECRET`으로 확인합니다(백엔드에 묻지 않음). `.env`의 `JWT_SECRET`이 advisor에도 그대로 넘어갑니다.
+
 ## WSL DB 옮기기
 
 WSL에서 `pg_dump ... | gzip > arkham.sql.gz`로 덤프를 받아 맥미니로 옮긴 뒤(`tailscale file cp`):
