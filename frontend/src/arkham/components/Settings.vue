@@ -91,14 +91,17 @@ const onOffOptions = computed(() => [
 
 /* The sound switches, kept in this browser and announced on `arkham-setting-change`
  * for their readers (sfx.ts, music.ts, narration.ts, Game.vue). The first two store
- * 'true' for off, narration 'true' for on (it starts off). */
+ * 'true' for off, narration 'true' for on; all three start on. */
 const audioSwitches = [
   { key: 'arkhamSoundsDisabled', name: 'sounds', storedOff: true },
   { key: MUSIC_KEY, name: 'music', storedOff: true },
   { key: NARRATION_KEY, name: 'narration', storedOff: false },
 ]
 const audioOn = ref<Record<string, boolean>>(
-  Object.fromEntries(audioSwitches.map((s) => [s.key, (localStorage.getItem(s.key) === 'true') !== s.storedOff])),
+  Object.fromEntries(audioSwitches.map((s) => {
+    const stored = localStorage.getItem(s.key)
+    return [s.key, stored === null || (stored === 'true') !== s.storedOff]
+  })),
 )
 function setAudio(s: (typeof audioSwitches)[number], on: boolean) {
   audioOn.value = { ...audioOn.value, [s.key]: on }
