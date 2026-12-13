@@ -914,7 +914,8 @@ const investigatorTarotCards = computed<TarotCard[]>(() => {
 const hasDreamZone = computed(() => {
   const inv = investigator.value
   if (!inv) return false
-  return (inv.dreamingCards?.length ?? 0) > 0 || (inv.dreamingCardLimit ?? 0) > 0
+  // DreamZone draws nothing without a card, and every investigator has a limit: a limit alone left an empty heading.
+  return (inv.dreamingCards?.length ?? 0) > 0
 })
 
 const hasSpecialInPlaySection = computed(() => {
@@ -1527,7 +1528,7 @@ const tileViewChoices = computed(() =>
     <div class="hud-piles-row">
       <button
         type="button"
-        class="hud-pile-btn"
+        class="hud-pile-btn hud-pile-btn--deck"
         :class="{ 'hud-pile-btn--open': viewingKind === 'deck' }"
         :disabled="deckCount === 0"
         :title="t('hud.investigatorHud.deckTitle')"
@@ -1538,7 +1539,7 @@ const tileViewChoices = computed(() =>
       </button>
       <button
         type="button"
-        class="hud-pile-btn"
+        class="hud-pile-btn hud-pile-btn--discard"
         :class="{ 'hud-pile-btn--open': viewingKind === 'discard' }"
         :disabled="discardCount === 0"
         @click="toggleCardViewer('discard')"
@@ -2362,9 +2363,48 @@ button.hud-act--extra.hud-act--on {
     border-radius: 14px 14px 0 0;
     box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.7);
   }
-  /* The end-turn button sits beside the piles while the sheet is open (ActionCommandDock). */
+  /* A scrolling flex column shrinks its children instead of scrolling: the card was cut. */
+  .hud--phone-open .hud-sheet > * {
+    flex-shrink: 0;
+  }
+  /* Assets as low tiles, three or four to a row; a tap opens the card view. */
+  .hud-sheet .hud-slots-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+  .hud-sheet :deep(.hud-slot-cell__art) {
+    aspect-ratio: auto;
+    height: 64px;
+  }
+  /* Empty slots as their icons, in one line (the label stays as the icon's alt and title). */
+  .hud-empty-slots {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .hud-empty-chip > span:not(.hud-empty-chip__count) {
+    display: none;
+  }
+  .hud-empty-chip .hud-slot-icon {
+    width: 14px;
+    height: 14px;
+  }
+  /* The deck dock above, the piles last: the end-turn button sits at their right
+     (ActionCommandDock). With the dock here, the discard button repeats the dock's
+     discard (same cards, same choices), so it goes; the deck button stays for its list
+     of the remaining deck, and the dock shows the count. */
+  .hud-sheet-decks {
+    order: 1;
+  }
   .hud-piles-row {
+    order: 2;
+    min-height: 40px;
+    align-items: center;
     padding-right: 150px;
+  }
+  .hud-sheet:has(.bottom-deck-dock) :is(.hud-pile-btn--discard, .hud-pile-btn--deck strong) {
+    display: none;
+  }
+  .hud-pile-btn--deck {
+    flex: 0 0 auto;
   }
 
   /* The row: portrait, name over health and sanity, then clues and resources. */
