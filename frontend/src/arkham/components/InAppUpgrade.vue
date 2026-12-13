@@ -10,6 +10,7 @@ import { campaignStepName } from '@/arkham/types/CampaignStep'
 import { useDbCardStore } from '@/stores/dbCards'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import HudCardTile, { type HudTile } from '@/arkham/components/HudCardTile.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import type { Game } from '@/arkham/types/Game'
 import type { Investigator } from '@/arkham/types/Investigator'
 import type { ArkhamDbDecklist, Deck } from '@/arkham/types/Deck'
@@ -149,6 +150,8 @@ const cardName = (code: string | null) => {
 }
 // One HUD cell per card: its data-image-id lets CardOverlay show the whole card on hover.
 const tileOf = (code: string): HudTile => ({ key: code, artId: cardArt(code), image: cardImage(code), name: cardName(code), tag: '' })
+// Touch has no hover: a tap on a tile opens the card view (HudCardTile's view), closed by its button.
+const viewing = ref<string | null>(null)
 const factionStyle = (code: string | null) => ({ '--faction': `var(--${(code && card(code)?.faction_code) || 'neutral'})` })
 
 const spent = computed(() => session.value ? xpSpent(session.value, swaps.value) : 0)
@@ -278,9 +281,9 @@ async function submit() {
               <h3>{{ t('upgrade.inApp.upgradesTitle') }} <span class="hint">{{ t('upgrade.inApp.upgradesHint') }}</span></h3>
               <p v-if="upgrades.length === 0" class="hint">{{ t('upgrade.inApp.noUpgrades') }}</p>
               <div v-for="p in upgrades" :key="`${p.out}>${p.in}`" class="pair-row">
-                <HudCardTile class="swap-card out" :style="factionStyle(p.out)" :tile="tileOf(p.out)" :game="game" :playerId="investigator.playerId" />
+                <HudCardTile class="swap-card out" :style="factionStyle(p.out)" :tile="tileOf(p.out)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                 <span aria-hidden="true">→</span>
-                <HudCardTile class="swap-card" :style="factionStyle(p.in)" :tile="tileOf(p.in)" :game="game" :playerId="investigator.playerId" />
+                <HudCardTile class="swap-card" :style="factionStyle(p.in)" :tile="tileOf(p.in)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                 <span class="xp">{{ t('upgrade.inApp.xp', { n: p.cost }) }}</span>
                 <button class="apply" :disabled="isApplied(p) || pairBlocked(p)" @click="addPair(p)">
                   {{ isApplied(p) ? t('upgrade.inApp.applied') : t('upgrade.inApp.apply') }}
@@ -301,9 +304,9 @@ async function submit() {
                     <template v-for="(o, k) in r.outs" :key="o.out">
                       <div v-if="k === 0 || openRec === r.in" class="pair-row" :class="{ alt: k > 0 }">
                         <span v-if="k > 0" class="hint">{{ o.note }}</span>
-                        <HudCardTile class="swap-card out" :style="factionStyle(o.out)" :tile="tileOf(o.out)" :game="game" :playerId="investigator.playerId" />
+                        <HudCardTile class="swap-card out" :style="factionStyle(o.out)" :tile="tileOf(o.out)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                         <span aria-hidden="true">→</span>
-                        <HudCardTile class="swap-card" :style="factionStyle(r.in)" :tile="tileOf(r.in)" :game="game" :playerId="investigator.playerId" />
+                        <HudCardTile class="swap-card" :style="factionStyle(r.in)" :tile="tileOf(r.in)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                         <span class="xp">{{ t('upgrade.inApp.xp', { n: pairCost({ out: o.out, in: r.in }) }) }}</span>
                         <button class="apply" :disabled="isApplied({ out: o.out, in: r.in }) || pairBlocked({ out: o.out, in: r.in })" @click="addPair({ out: o.out, in: r.in })">
                           {{ isApplied({ out: o.out, in: r.in }) ? t('upgrade.inApp.applied') : t('upgrade.inApp.apply') }}
@@ -329,13 +332,13 @@ async function submit() {
               <div class="swap-line">
                 <button class="slot out" :class="{ active: edit?.i === i && edit.side === 'out' }" :style="factionStyle(s.out)" @click="edit = { i, side: 'out' }">
                   <span class="slot-label">{{ t('upgrade.inApp.out') }}</span>
-                  <HudCardTile v-if="s.out" class="swap-card out" :tile="tileOf(s.out)" :game="game" :playerId="investigator.playerId" />
+                  <HudCardTile v-if="s.out" class="swap-card out" :tile="tileOf(s.out)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                   <span v-else>{{ cardName(null) }}</span>
                 </button>
                 <span aria-hidden="true">→</span>
                 <button class="slot" :class="{ active: edit?.i === i && edit.side === 'in' }" :style="factionStyle(s.in)" @click="edit = { i, side: 'in' }">
                   <span class="slot-label">{{ t('upgrade.inApp.in') }}</span>
-                  <HudCardTile v-if="s.in" class="swap-card" :tile="tileOf(s.in)" :game="game" :playerId="investigator.playerId" />
+                  <HudCardTile v-if="s.in" class="swap-card" :tile="tileOf(s.in)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                   <span v-else>{{ cardName(null) }}</span>
                 </button>
                 <span class="xp">{{ rowCost(s) != null ? t('upgrade.inApp.xp', { n: rowCost(s) }) : '' }}</span>
@@ -385,6 +388,7 @@ async function submit() {
         <button class="primary" :disabled="!canSubmit" @click="submit">{{ t('upgrade.inApp.submit') }}</button>
       </div>
     </template>
+    <CardSheet v-if="viewing" :game="game" :code="viewing" @close="viewing = null" />
   </div>
 </template>
 
