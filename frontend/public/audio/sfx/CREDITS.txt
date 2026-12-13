@@ -26,5 +26,8 @@ The skill test (after BG3's check: a low bed, the roll, a rising note per modifi
   reelStop    + "Double bass (gut stringed) pizzicato ponticello" by giac.biagi (the ring)   freesound.org/s/567145
   pluck       "Standup_Bass_Normal_F4.wav" by pjcohen                    freesound.org/s/383711
   riser       "Dark Crescendo 3" by nomiqbomi (its last second)          freesound.org/s/578577
-  pass        "Orchestral Hits 2 in C major" by MathewHenry (hits 4, 6)  freesound.org/s/683255
   fail        "Orchestral Hits 3 in C minor" by MathewHenry (hits 4, 6)  freesound.org/s/683256
+
+Sonniss GDC Game Audio Bundles (royalty free, no attribution required; via gamesounds.xyz):
+  pass        CB Sound Design, ACTIVATION UI & HUD -- Bell_10_b.wav, struck and then a fifth up (띠링)
+  glow        The Chris Alan, Musical Oddities -- BELL TREE UP DOWN ERIE STYLISTIC (its first run)

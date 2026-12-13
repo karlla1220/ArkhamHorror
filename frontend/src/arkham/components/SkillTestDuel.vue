@@ -371,7 +371,9 @@ function riseToVerdict(firing: number) {
 
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
   stopBed()
+  // A pass rings (띠링) and its light breaks over the tokens with a bell tree's run; a fail is a minor hit.
   playSfx(success ? 'pass' : 'fail')
+  if (success) playSfx('glow')
   if (success) {
     for (const el of discs) {
       const b = document.createElement('div')
