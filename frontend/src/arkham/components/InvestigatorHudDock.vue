@@ -2594,6 +2594,10 @@ button.hud-act--extra.hud-act--on {
     flex: 1;
     min-width: 0;
     display: flex;
+    /* The desktop list is a column; here one line from the left. */
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
     flex-wrap: nowrap;
     gap: 6px;
     overflow-x: auto;
@@ -2601,7 +2605,10 @@ button.hud-act--extra.hud-act--on {
   }
   .hud-threats-section .hud-threats-list > * {
     flex: 0 0 auto;
+    width: auto;
     display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
     align-items: center;
     height: 100%;
   }

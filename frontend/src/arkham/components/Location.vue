@@ -42,7 +42,8 @@ import * as Arkham from '@/arkham/types/Location'
 import { TokenType } from '@/arkham/types/Token'
 import { cardFacedown, referenceCard, Card } from '../types/Card'
 import useHighlighter from '@/composable/useHighlighter'
-import { useCompactLayout } from '@/arkham/composables/useLayout'
+import { useCompactLayout, useFinePointer } from '@/arkham/composables/useLayout'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
@@ -63,6 +64,10 @@ const abilitiesEl = ref<HTMLElement | null>(null)
 const highlighter = useHighlighter()
 const boardHighlight = useBoardHighlight()
 const compact = useCompactLayout()
+// A finger has no hover overlay to read a place by: a tap that answers nothing opens its card
+// view (the card, its text, and this seat's choices on it), as a hand card's tap does.
+const finePointer = useFinePointer()
+const sheetOpen = ref(false)
 const dbCards = useDbCardStore()
 const settings = useSettings()
 
@@ -194,6 +199,8 @@ async function clicked(e: MouseEvent) {
         } else {
           abilitiesEl.value?.blur()
         }
+      } else if (!finePointer.value) {
+        sheetOpen.value = true
       }
     }
 
@@ -978,6 +985,15 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       :location="location"
       :playerId="playerId"
       @close="debugging = false"
+    />
+    <CardSheet
+      v-if="sheetOpen"
+      :game="game"
+      :code="cardArt(location.cardCode)"
+      :flipped="!location.revealed && !location.enemyLocation"
+      :choices="choicesForEntity(id)"
+      @choose="(idx) => { sheetOpen = false; choose(idx) }"
+      @close="sheetOpen = false"
     />
   </div>
 </template>
