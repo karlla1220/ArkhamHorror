@@ -11,6 +11,7 @@ import { abilityNeedsGhostModal } from '@/arkham/ghostAbility';
 import { investigatorPortraitChoices } from '@/arkham/investigatorChoices';
 import { choiceRequiresModal, MessageType, CardLabel, ChaosTokenLabel, type Message, type TargetLabel } from '@/arkham/types/Message';
 import { computed, inject, ref, watch, onMounted } from 'vue';
+import { useNarration } from '@/arkham/composables/useNarration';
 import { imgsrc, formatContent } from '@/arkham/helpers';
 import { cardArt, cardImage as cardCodeImage, investigatorPortrait } from '@/arkham/cardImages';
 import { AmountChoice, QuestionType, amountTargetUnmet } from '@/arkham/types/Question';
@@ -671,6 +672,10 @@ const readCards = computed(() => question.value?.readCards || [])
 
 const suppressReadInSkillTest = computed(() => props.isSkillTest && isRead.value)
 
+// A scenario's own story passage (a Read) is read aloud like the story screen's (useNarration).
+const readEl = ref<HTMLElement | null>(null)
+useNarration(readEl, () => (question.value?.tag === QuestionType.READ && !suppressReadInSkillTest.value ? question.value.flavorText : null))
+
 const chooseAmountsChoices = computed<AmountChoice[]>(() => {
   if (question.value?.tag === QuestionType.CHOOSE_AMOUNTS) {
     return question.value.amountChoices
@@ -975,7 +980,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
       </template>
     </div>
 
-    <div class="intro-text" v-if="question && question.tag === QuestionType.READ && !suppressReadInSkillTest">
+    <div ref="readEl" class="intro-text" v-if="question && question.tag === QuestionType.READ && !suppressReadInSkillTest">
       <div v-if="readCards.length > 0" class="story-with-card">
         <img :src="cardCodeImage(cardCode)" v-for="cardCode in readCards" :key="cardCode" class="card no-overlay" />
         <div>
