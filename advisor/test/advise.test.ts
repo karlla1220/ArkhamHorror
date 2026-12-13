@@ -159,6 +159,13 @@ test('a swap naming a card outside the tables is asked again', async () => {
   assert.deepEqual(events.map((e) => e.type), ['retry', 'swap', 'done'])
 })
 
+test('a swap writing a card by its English name instead of its placeholder is asked again', async () => {
+  const bad = { ...swap('01088', '01026'), reason: '[[01088]] is weak; Extra Ammunition refills [[01016]].' }
+  const { model } = scripted([[bad], [{ ...swap('01088', '01026'), reason: '[[01088]] runs dry; [[01026]] refills [[01016]].' }]])
+  const events = await collect(adviseStream(request, deps(model)))
+  assert.deepEqual(events.map((e) => e.type), ['retry', 'swap', 'done'])
+})
+
 test('names replace placeholders; the Korean particle after a name fits its ending', () => {
   const ko = (code: string) => korean.get(code)
   // 산탄총 ends in a final consonant, 경찰 배지 in none, 순찰 경찰 in ㄹ.
@@ -218,6 +225,13 @@ test('translation keeps the placeholders, or retries once and falls back to Engl
   assert.deepEqual((await t.translate(items)).map((x) => x.text), ['번역 [[01029]] hits hard.', '번역 Keep [[01018]] and [[01018]].'])
   assert.equal(flaky.calls(), 2)
   assert.deepEqual(t.usage, { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 })
+
+  // A number written as a word may come back as a digit; a number of the original may not go missing.
+  const numbers = [{ id: 'n', text: 'Gain three resources, then 2 more.' }]
+  const digitAdded = translateModel((xs) => xs.map((x) => ({ id: x.id, text: '자원 3개를 얻고, 2개를 더 얻어요.' })))
+  assert.equal((await createTranslator(digitAdded.model, prompts).translate(numbers))[0].text, '자원 3개를 얻고, 2개를 더 얻어요.')
+  const digitLost = translateModel((xs) => xs.map((x) => ({ id: x.id, text: '자원을 얻어요.' })))
+  assert.equal((await createTranslator(digitLost.model, prompts).translate(numbers))[0].text, numbers[0].text)
 
   // Always dropping placeholders: English after one retry.
   const broken = translateModel((xs) => xs.map((x) => ({ id: x.id, text: '카드 이름 없음' })))
