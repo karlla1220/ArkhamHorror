@@ -1,0 +1,20 @@
+{
+ "investigator_code": "01004",
+ "meta": "{\"alternate_back\":\"90017\"}",
+ "slots": {
+  "60425": 2,
+  "01000": 1,
+  "01012": 1,
+  "01013": 1,
+  "08059": 1,
+  "02154": 2,
+  "04109": 2
+ },
+ "sideSlots": {},
+ "ignoreDeckLimitSlots": {},
+ "exile_string": null,
+ "taboo_id": null,
+ "xp": null,
+ "xp_adjustment": null,
+ "xp_spent": null
+}
