@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { generateText, Output, type LanguageModel, type ModelMessage } from 'ai'
 import { z } from 'zod'
-import { placeholderBag } from './names'
+import { placeholders } from './names'
 
 export type TranslateItem = { id: string; text: string }
 export type TranslateUsage = { input: number; output: number; cacheRead: number; cacheWrite: number }
@@ -75,8 +75,15 @@ export function createTranslator(model: LanguageModel, prompts: TranslatePrompts
     const left = [...digits(to)]
     return digits(from).every((d) => { const i = left.indexOf(d); if (i < 0) return false; left.splice(i, 1); return true })
   }
+  // The same cards, none lost or added. A card named again where English said "it" is fine:
+  // models do that even when told not to, and the sentence still names the right card.
+  const keepsCards = (from: string, to: string) => {
+    const want = placeholders(from)
+    const got = placeholders(to)
+    return want.every((c) => got.filter((g) => g === c).length >= want.filter((w) => w === c).length) && got.every((c) => want.includes(c))
+  }
   const keeps = (item: TranslateItem, text: string | undefined) =>
-    text !== undefined && text.trim() !== '' && placeholderBag(text) === placeholderBag(item.text) && keepsNumbers(item.text, text)
+    text !== undefined && text.trim() !== '' && keepsCards(item.text, text) && keepsNumbers(item.text, text)
 
   return {
     usage,
