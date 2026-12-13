@@ -3508,9 +3508,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         <!-- The soundtrack's player: past the map's right edge at its middle, whatever the
              layout (see .location-cards-stage:has(.map-music--shown)). It moves with the map
              but keeps its size at any zoom. The stage's last child and always rendered, so no
-             diff moves it (moving its iframe would reload the video). A phone's map has no room:
-             the local tracks play there (music.ts). -->
-        <MapMusicPlayer v-if="!isMobile" />
+             diff moves it (moving its iframe would reload the video). A phone's map too. -->
+        <MapMusicPlayer />
         </div>
         </div>
       </div>
