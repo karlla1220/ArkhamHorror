@@ -45,7 +45,7 @@ const body = {
   investigator: { code: '01001', name: 'Roland Banks' },
   deck: { investigator_code: '01001', slots, meta: '{}', taboo_id: null },
   xpAvailable: 4,
-  preset: 'combat',
+  preset: process.env.TRY_PRESET ?? 'combat',
   team: [{ code: '01002', name: 'Daisy Walker' }, { code: '01005', name: 'Wendy Adams' }],
   campaign: { name: 'The Night of the Zealot', played: 'The Gathering', next: 'The Midnight Masks' },
   candidates,
