@@ -410,3 +410,128 @@ test('an answer that ended in an error is not stored', async (t) => {
   // Asked the model again instead of replaying the failure.
   assert.ok(calls > before)
 })
+
+/* A model whose answer stops after the picks until `release()` (or fails then, with `fail`). */
+function gated(opts: { fail?: boolean } = {}) {
+  let calls = 0
+  let release!: () => void
+  const gate = new Promise<void>((r) => { release = r })
+  const text = JSON.stringify({ picks: [{ out: '01088', in: '01026' }], details: [{ reason: '[[01088]] runs dry.', how: 'h', alternatives: [] }] })
+  // Cut inside "details": the picks are complete there, so the pick goes out before the gate.
+  const cut = text.indexOf('"details":[') + '"details":['.length
+  const model = new MockLanguageModelV4({
+    doStream: async () => {
+      calls += 1
+      if (opts.fail) {
+        await gate
+        throw new Error('provider down')
+      }
+      return {
+        stream: new ReadableStream({
+          async start(c) {
+            c.enqueue({ type: 'text-start', id: 't' })
+            c.enqueue({ type: 'text-delta', id: 't', delta: text.slice(0, cut) })
+            await gate
+            c.enqueue({ type: 'text-delta', id: 't', delta: text.slice(cut) })
+            c.enqueue({ type: 'text-end', id: 't' })
+            c.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage })
+            c.close()
+          },
+        }),
+      }
+    },
+  })
+  return { model, calls: () => calls, release }
+}
+
+/* An NDJSON response read line by line as it arrives. */
+function lineReader(res: Response) {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  return async function next(): Promise<Record<string, unknown> | null> {
+    for (;;) {
+      const nl = buffer.indexOf('\n')
+      if (nl >= 0) {
+        const line = buffer.slice(0, nl)
+        buffer = buffer.slice(nl + 1)
+        return JSON.parse(line)
+      }
+      const { value, done } = await reader.read()
+      if (done) return null
+      buffer += value
+    }
+  }
+}
+const readRest = async (next: () => Promise<Record<string, unknown> | null>) => {
+  const out: Record<string, unknown>[] = []
+  for (let l = await next(); l; l = await next()) out.push(l)
+  return out
+}
+
+async function serve(t: { after: (f: () => void) => void }, model: MockLanguageModelV4, maxRequests = 1): Promise<(body?: unknown, signal?: AbortSignal) => Promise<Response>> {
+  const handler = createHandler({ modelName: 'mock', jwtSecret: 's3cret', maxRequests, deps: () => deps(model) })
+  const server = createServer((req, res) => void handler(req, res)).listen(0)
+  t.after(() => server.close())
+  await new Promise((r) => server.once('listening', r))
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/advise`
+  return (body: unknown = request, signal?: AbortSignal) => fetch(url, { method: 'POST', headers: { Authorization: `Token ${sign({ jwt: 7 })}` }, body: JSON.stringify(body), signal })
+}
+
+test('the same ask while the first is still being answered joins it: one model call, every line, not counted', async (t) => {
+  const { model, calls, release } = gated()
+  const post = await serve(t, model, 1)
+  const first = lineReader(await post())
+  const firstPick = await first() // the pick is out; the details wait on the gate
+  assert.equal(firstPick?.type, 'pick')
+
+  const joinRes = await post() // the limit is 1: a second fresh ask would be 429
+  assert.equal(joinRes.status, 200)
+  const joiner = lineReader(joinRes)
+  assert.deepEqual(await joiner(), firstPick) // what was produced so far, replayed
+
+  release()
+  const restFirst = await readRest(first)
+  const restJoin = await readRest(joiner)
+  assert.deepEqual(restFirst.map((l) => l.type), ['detail', 'done'])
+  assert.deepEqual(restJoin.slice(0, -1), restFirst.slice(0, -1))
+  assert.equal(restJoin.at(-1)?.joined, true)
+  assert.equal(restFirst.at(-1)?.joined, undefined)
+  assert.equal(calls(), 1)
+
+  // Finished, it is in the cache: a third ask replays it without a model call.
+  const third = await readRest(lineReader(await post()))
+  assert.equal(third.at(-1)?.cached, true)
+  assert.equal(calls(), 1)
+})
+
+test('a failure reaches the joiner too and is not cached', async (t) => {
+  const { model, calls, release } = gated({ fail: true })
+  const post = await serve(t, model, 5)
+  const first = lineReader(await post())
+  // Let the first request's flight start before the second asks.
+  await new Promise((r) => setTimeout(r, 50))
+  const joiner = lineReader(await post())
+  release()
+  const a = await readRest(first)
+  const b = await readRest(joiner)
+  assert.deepEqual(a.map((l) => l.type), ['error'])
+  assert.deepEqual(b, a)
+  const before = calls()
+  assert.deepEqual((await readRest(lineReader(await post()))).map((l) => l.type), ['error'])
+  assert.ok(calls() > before) // asked again, not replayed
+})
+
+test('a reader going away does not stop the answer: it finishes and is cached', async (t) => {
+  const { model, calls, release } = gated()
+  const post = await serve(t, model, 5)
+  const controller = new AbortController()
+  const next = lineReader(await post(request, controller.signal))
+  await next()
+  controller.abort()
+  await new Promise((r) => setTimeout(r, 50))
+  release()
+  await new Promise((r) => setTimeout(r, 100))
+  // The aborted ask's answer was finished and stored: replayed, no second model call.
+  assert.equal((await readRest(lineReader(await post()))).at(-1)?.cached, true)
+  assert.equal(calls(), 1)
+})

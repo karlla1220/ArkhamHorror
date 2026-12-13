@@ -65,14 +65,62 @@ export function requestKey(r: AdviseRequest): string {
   return createHash('sha256').update(stable({ ...r, candidates: [...r.candidates].sort() })).digest('hex')
 }
 
+type Line = AdviseEvent | { type: 'error'; errorMsg: string }
+
+/* An answer still being generated: the lines so far, and who is reading it now. */
+type Flight = { lines: Line[]; readers: Set<{ push(line: Line): void; end(): void }>; finished: boolean }
+
 export function createHandler(opts: AppOptions) {
   const requests = new Map<string, number>()
   // Finished answers by request, so asking again replays instead of paying again.
   const answers = opts.cache ?? openAnswerCache(':memory:')
+  // Answers being generated, so the same ask joins instead of paying twice (one process only).
+  const flights = new Map<string, Flight>()
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' })
     res.end(JSON.stringify(body))
+  }
+
+  /* Generate apart from any response: a reader going away never cancels it, so it
+   * runs to the end and is cached for whoever asks next. */
+  function fly(key: string, request: AdviseRequest): Flight {
+    const flight: Flight = { lines: [], readers: new Set(), finished: false }
+    flights.set(key, flight)
+    const emit = (line: Line) => {
+      flight.lines.push(line)
+      for (const r of flight.readers) r.push(line)
+    }
+    void (async () => {
+      let ok = false
+      try {
+        for await (const e of adviseStream(request, opts.deps(request.lang))) emit(e)
+        ok = true
+      } catch (e) {
+        console.error(e)
+        emit({ type: 'error', errorMsg: `The AI recommendation failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` })
+      }
+      // Stored before the flight is dropped, so a new ask always finds one or the other.
+      // A failed answer is never stored.
+      if (ok) answers.set(key, flight.lines as AdviseEvent[])
+      flight.finished = true
+      flights.delete(key)
+      for (const r of flight.readers) r.end()
+    })()
+    return flight
+  }
+
+  /* Write a flight to one response: what it has so far, then the rest as it comes. */
+  function follow(res: ServerResponse, flight: Flight, joined: boolean) {
+    const write = (line: Line) => {
+      if (res.writableEnded || res.destroyed) return
+      res.write(`${JSON.stringify(joined && line.type === 'done' ? { ...line, joined: true } : line)}\n`)
+    }
+    for (const line of flight.lines) write(line)
+    if (flight.finished) return res.end()
+    const reader = { push: write, end: () => res.end() }
+    flight.readers.add(reader)
+    res.on('close', () => flight.readers.delete(reader))
   }
 
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -92,9 +140,11 @@ export function createHandler(opts: AppOptions) {
 
     const key = requestKey(parsed)
     const cached = answers.get(key)
-    if (!cached) {
+    const flying = cached ? undefined : flights.get(key)
+    if (!cached && !flying) {
       /* Requests per user, game, investigator and upgrade: the XP on hand only changes
-       * between upgrades, so it tells one upgrade window from the next.
+       * between upgrades, so it tells one upgrade window from the next. A replayed or
+       * joined answer is not counted.
        * shortcut: per-process counts, reset by a restart; a client can vary the XP it sends,
        * as it can every other field, since the token is the only check. */
       const limitKey = `${user}:${parsed.gameId}:${parsed.investigatorId}:${parsed.xpAvailable}`
@@ -104,23 +154,12 @@ export function createHandler(opts: AppOptions) {
     }
 
     res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
-    const write = (e: unknown) => res.write(`${JSON.stringify(e)}\n`)
+    // Send the 200 now: the first line can be a long model call away.
+    res.flushHeaders()
     if (cached) {
-      for (const e of cached) write(e.type === 'done' ? { ...e, cached: true } : e)
+      for (const e of cached) res.write(`${JSON.stringify(e.type === 'done' ? { ...e, cached: true } : e)}\n`)
       return res.end()
     }
-    const events: AdviseEvent[] = []
-    try {
-      for await (const e of adviseStream(parsed, opts.deps(parsed.lang))) {
-        events.push(e)
-        write(e)
-      }
-      // Reached only when the stream ended without an error: a failed answer is never stored.
-      answers.set(key, events)
-    } catch (e) {
-      console.error(e)
-      write({ type: 'error', errorMsg: `The AI recommendation failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}` })
-    }
-    res.end()
+    follow(res, flying ?? fly(key, parsed), !!flying)
   }
 }
