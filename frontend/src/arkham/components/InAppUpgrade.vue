@@ -97,20 +97,31 @@ async function askAdvice() {
       candidates: s.pool,
     }, (e) => {
       switch (e.type) {
-        case 'swap':
+        case 'pick':
           got += 1
-          recommendations.value = [...recommendations.value, {
-            in: e.swap.in, group: e.swap.group, how: e.swap.how,
-            outs: [{ out: e.swap.out, reason: e.swap.reason }, ...e.swap.alternatives],
-          }]
+          recommendations.value = [...recommendations.value, { id: e.id, in: e.in, outs: [{ out: e.out, reason: '' }], pending: true }]
           progress.value = t('upgrade.inApp.ai.received', { n: got })
+          break
+        case 'detail':
+          recommendations.value = recommendations.value.map((r) => (r.id !== e.id ? r : {
+            ...r,
+            how: e.how,
+            outs: [{ out: r.outs[0].out, reason: e.reason }, ...e.alternatives.map((a) => ({ out: a.out, reason: '', note: a.note }))],
+            pending: false,
+          }))
           break
         case 'retry':
           progress.value = t('upgrade.inApp.ai.retrying', { n: got, retry: e.n })
           break
         case 'dropped':
+          // A pick already shown that the advisor took back.
+          if (e.id !== undefined) {
+            recommendations.value = recommendations.value.filter((r) => r.id !== e.id)
+            got = recommendations.value.length
+          }
           break
         case 'done':
+          recommendations.value = recommendations.value.map((r) => ({ ...r, pending: false }))
           progress.value = got > 0 ? null : t('upgrade.inApp.ai.none')
           break
         case 'error':
@@ -137,9 +148,6 @@ async function askAdvice() {
     asking.value = false
   }
 }
-const recGroups = computed(() => (['core', 'scenario'] as const)
-  .map((group) => ({ group, items: recommendations.value.filter((r) => r.group === group) }))
-  .filter((g) => g.items.length > 0))
 
 const dbCards = useDbCardStore()
 const cardStore = useCardStore()
@@ -362,9 +370,8 @@ async function submit() {
                 </div>
                 <p v-if="progress" class="hint" role="status">{{ progress }}</p>
                 <p v-if="aiError" class="error">{{ aiError }}</p>
-                <section v-for="g in recGroups" :key="g.group" class="in-app-section">
-                  <h4>{{ t(`upgrade.inApp.ai.groups.${g.group}`) }}</h4>
-                  <div v-for="r in g.items" :key="`${r.outs[0].out}>${r.in}`" class="rec-row">
+                <section v-if="recommendations.length > 0" class="in-app-section">
+                  <div v-for="r in recommendations" :key="r.id ?? `${r.outs[0].out}>${r.in}`" class="rec-row">
                     <template v-for="(o, k) in r.outs" :key="o.out">
                       <div v-if="k === 0 || openRec === r.in" class="pair-row" :class="{ alt: k > 0 }">
                         <span v-if="k > 0" class="hint">{{ o.note }}</span>
@@ -375,7 +382,8 @@ async function submit() {
                         <button class="apply" :disabled="isApplied({ out: o.out, in: r.in }) || pairBlocked({ out: o.out, in: r.in })" @click="addPair({ out: o.out, in: r.in })">
                           {{ isApplied({ out: o.out, in: r.in }) ? t('upgrade.inApp.applied') : t('upgrade.inApp.apply') }}
                         </button>
-                        <p class="reason">{{ o.reason }}</p>
+                        <p v-if="k === 0 && r.pending" class="reason hint">{{ t('upgrade.inApp.ai.writing') }}</p>
+                        <p v-else-if="o.reason" class="reason">{{ o.reason }}</p>
                       </div>
                     </template>
                     <p v-if="r.how" class="hint">{{ t('upgrade.inApp.ai.how', { card: cardName(r.in) }) }} {{ r.how }}</p>
