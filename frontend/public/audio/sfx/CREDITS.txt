@@ -26,8 +26,7 @@ The skill test (after BG3's check: a low bed, the roll, a rising note per modifi
   reelStop    + "Double bass (gut stringed) pizzicato ponticello" by giac.biagi (the ring)   freesound.org/s/567145
   pluck       "Standup_Bass_Normal_F4.wav" by pjcohen                    freesound.org/s/383711
   riser       "Dark Crescendo 3" by nomiqbomi (its last 1.04 s, the beam's TO_HIT + 220ms)          freesound.org/s/578577
-  fail        the doom bell's kin (Kenney Impact Sounds impactBell_heavy_000/001, four semitones down) over the low end of
-              "Orchestral Hits 3 in C minor" by MathewHenry (hits 4, 6)  freesound.org/s/683256
+  fail        the doom bell (Kenney Impact Sounds impactBell_heavy_000), tolled again a fourth down
 
 Sonniss GDC Game Audio Bundles (royalty free, no attribution required; via gamesounds.xyz):
   pass        CB Sound Design, ACTIVATION UI & HUD -- Bell_10_b.wav, struck and then a fifth up (띠링)
