@@ -378,7 +378,6 @@
       "investigatorDefeated": "조사자 쓰러짐",
       "phase": "단계"
     },
-    "drewCards": "카드 {count}장 뽑음 | 카드 {count}장 뽑음",
     "cause": {
       "actionPassed": "{verb} 성공으로",
       "actionFailed": "{verb} 실패로",
