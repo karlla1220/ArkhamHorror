@@ -104,7 +104,10 @@
             "groups": {
                 "core": "Core picks",
                 "scenario": "For the next scenario"
-            }
+            },
+            "received": "{n} swap(s) so far · still receiving…",
+            "retrying": "{n} swap(s) so far · asking again for the ones that broke the rules (retry {retry})",
+            "none": "No recommendation passed the rules. You can build swaps on the Edit swaps tab."
         }
     }
 }
