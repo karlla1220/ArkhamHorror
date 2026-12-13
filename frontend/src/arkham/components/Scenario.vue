@@ -2522,7 +2522,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   </div>
   <div v-else-if="!gameOver" id="scenario" class="scenario" :class="focusKind && ['scenario--focus', `scenario--focus-${focusKind}`]" :data-scenario="scenario.id">
     <SmokePuffLayer />
-    <aside class="left-hud-column">
+    <aside class="left-hud-column" :style="{ '--hud-seat-count': Math.max(0, playerOrder.length - 1) }">
       <div class="left-hud-column__top">
         <FocusSurfaceBoundary name="InvestigatorHudDock" :resetKey="game.scenarioSteps">
           <InvestigatorHudDock :game="game" :playerId="playerId" @choose="choose" />
@@ -3646,6 +3646,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   }
   .left-hud-column__top {
     overflow: visible;
+  }
+  /* The other seats' portraits in one line at the row's right end (PlayerTabs); the row's
+     buttons stand left of them (InvestigatorHudDock, ActionCommandDock). */
+  .left-hud-column {
+    --hud-seats-w: calc(var(--hud-seat-count, 0) * 28px);
   }
   /* The hand folded to its 48px strip (Player.vue): the column comes down with it. */
   .scenario:has(.hand-area--collapsed) .left-hud-column {

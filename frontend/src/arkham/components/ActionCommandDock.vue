@@ -590,9 +590,9 @@ function choiceTitle(item: InterpretedChoice): string {
 }
 
 /* Phone (the mockup's board): the docked dock lies over the investigator row's right
-   end (InvestigatorHudDock places the row; distances from the right edge match it):
-   resource and draw as their piles with a +, over the resource pile at 92px and in the
-   draw slot at 40px, while either is offered; once neither is, the end-turn button in
+   end (InvestigatorHudDock places the row; distances from the seat portraits,
+   --hud-seats-w, match it): resource and draw as their piles with a +, over the resource
+   pile and in the draw slot, while either is offered; once neither is, the end-turn button in
    their place. While the portrait's sheet is open, the end-turn button also sits at the
    sheet's foot beside the piles. Investigate, move, fight and evade are on the map, card
    abilities on their card (the card view), a hand card in the hand. */
@@ -638,10 +638,10 @@ function choiceTitle(item: InterpretedChoice): string {
     box-shadow: 0 0 0 2px var(--gothic-gold-bright), 0 0 14px rgba(243, 217, 153, 0.45);
   }
   .action-command-dock--docked [data-dock-category='resource'] {
-    right: 86px;
+    right: calc(var(--hud-seats-w, 0px) + 66px);
   }
   .action-command-dock--docked [data-dock-category='draw'] {
-    right: 40px;
+    right: calc(var(--hud-seats-w, 0px) + 14px);
   }
   .action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']) :is(.cmd-btn__label, .cmd-btn__count) {
     display: none;
@@ -722,8 +722,8 @@ function choiceTitle(item: InterpretedChoice): string {
     display: inline-flex;
     position: absolute;
     top: calc((var(--foot-row) - 40px) / 2);
-    right: 40px;
-    width: 86px;
+    right: calc(var(--hud-seats-w, 0px) + 14px);
+    width: 92px;
     height: 40px;
     min-height: 0;
     justify-content: center;
