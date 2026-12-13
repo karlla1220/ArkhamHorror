@@ -312,13 +312,18 @@ export function formatChoiceDescriptionHtml(
 
 /** A card's forced ability out of its whole text (paragraphs joined by ' · ', as
  *  formatChoiceDescriptionHtml gives it without an engine tooltip): what follows the forced
- *  keyword in each paragraph that opens with one of `words` ('강제 -', 'Forced -'), or the
- *  text unchanged when no paragraph does. */
+ *  keyword in each paragraph that opens with one of `words` ('강제 -', 'Forced -', keeping a
+ *  '(Night) ' before it), else the forced ability the card grants in quotes (“… gains: “<b>Forced</b>
+ *  - …””), else the text unchanged. */
 export function forcedParagraphsHtml(html: string, words: string[]): string {
-  const alt = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-  const lead = new RegExp(`^\\s*(?:<b>)?\\s*(?:${alt})\\s*(?:</b>)?\\s*[-–—:]\\s*`)
-  const forced = html.split(' · ').filter((p) => lead.test(p)).map((p) => p.replace(lead, ''))
-  return forced.length > 0 ? forced.join('<br>') : html
+  const kw = `(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`
+  const lead = new RegExp(`^\\s*(?:<b>)?\\s*(\\([^)]*\\)\\s*)?${kw}\\s*(?:</b>)?\\s*[-–—:]\\s*`)
+  const forced = html.split(' · ').filter((p) => lead.test(p)).map((p) => p.replace(lead, '$1'))
+  if (forced.length > 0) return forced.join('<br>')
+  // Up to the closing quote: ” or a " that is no tag attribute's (=" opens one, "> closes one).
+  const granted = new RegExp(`<b>\\s*${kw}\\s*</b>\\s*[-–—]\\s*(.+?)\\s*(?:”|(?<!=)"(?!>)|$)`, 'g')
+  const quoted = [...html.matchAll(granted)].map((m) => m[1])
+  return quoted.length > 0 ? quoted.join('<br>') : html
 }
 
 export function formatWindowTag(tag: string, t: TranslateFn): string {
