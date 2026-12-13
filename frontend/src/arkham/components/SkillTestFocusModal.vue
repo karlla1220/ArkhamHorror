@@ -2455,5 +2455,23 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   .st-commit-slot :deep(.hybrid-card__text) {
     display: none;
   }
+  /* Every row on the column's centre line, as the dial row is: on a fold the column is
+     640px and its heading, commit row and button at the left made it read off-centre. */
+  :global(.fs.skill-test-focus-wrapper .fs-heading),
+  :global(.fs.skill-test-focus-wrapper .fs-tools),
+  :global(.fs.skill-test-focus-wrapper .fs-actions) {
+    justify-content: center;
+  }
+  :global(.fs.skill-test-focus-wrapper .fs-titles) {
+    flex: 0 1 auto;
+    align-items: center;
+    text-align: center;
+  }
+  .st-cause {
+    justify-content: center;
+  }
+  .st-commit-hand-list {
+    justify-content: safe center;
+  }
 }
 </style>

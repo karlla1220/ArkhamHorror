@@ -121,8 +121,10 @@ export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? 
 export async function investigate(c, seat, tile = '기본 조사') {
   const p = c.page(seat)
   if (c.touch) {
-    // A phone has no dock buttons for it: tap the location, its action list opens.
+    // A phone has no dock buttons for it: tap the location, its card view opens with its
+    // choices as buttons.
     await c.press(p.locator('.location-cards-container .card-frame-inner').first())
+    return c.answer(seat, (q) => q.locator('[data-card-sheet] .card-sheet__action', { hasText: tile }).first())
   } else {
     await c.press(p.locator('[data-dock-category="investigate"]').first())
     await c.press(p.locator('.card-frame-inner.focus-target').first())
