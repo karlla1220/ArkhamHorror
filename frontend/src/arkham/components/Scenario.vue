@@ -1044,7 +1044,7 @@ function onStageClick(event: MouseEvent) {
  * it stays under it, so the same gesture also pans. One finger stays the browser's own scroll;
  * the scroller's touch-action (pan-x pan-y) keeps the page itself from zooming. */
 const PINCH_ZOOM_MIN = 0.25
-const PINCH_ZOOM_MAX = 4
+const PINCH_ZOOM_MAX = 6  // the zoom slider's range
 let pinch: { dist: number, zoom: number, natX: number, natY: number } | null = null
 const mapGrid = () => ((locationMap.value as any)?.$el ?? locationMap.value) as HTMLElement | null
 function touchPair(t: TouchList) {
@@ -1079,7 +1079,9 @@ async function onStageTouchMove(event: TouchEvent) {
   scroller.scrollTop += r.top + p.natY * locationsZoom.value - m.y
 }
 function onStageTouchEnd(event: TouchEvent) {
-  if (!pinch || event.touches.length === 2) return
+  // Two left of three: a new pair, so the pinch starts again from it.
+  if (event.touches.length === 2) return onStageTouchStart(event)
+  if (!pinch) return
   pinch = null
   if (scrollerRef.value) delete scrollerRef.value.dataset.panning
 }
