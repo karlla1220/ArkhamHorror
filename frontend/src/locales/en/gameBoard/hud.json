@@ -378,7 +378,6 @@
       "investigatorDefeated": "Investigator defeated",
       "phase": "Phase"
     },
-    "drewCards": "Drew {count} card | Drew {count} cards",
     "cause": {
       "actionPassed": "{verb}: passed",
       "actionFailed": "{verb}: failed",

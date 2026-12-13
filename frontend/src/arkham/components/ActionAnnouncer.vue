@@ -59,7 +59,8 @@ const KILL_SCENE_MS = SCENE_MS + 600
 const FAST_AT = 3
 const FADE_MS = 220
 
-// A draw names the card to the drawer alone, so the big card says only that one was drawn.
+// Both draw keys read as one verb. The row is addressed to the drawer alone (audience), so it
+// names the card and shows its art; another seat never gets it.
 const DRAW_KEYS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
 const DAMAGE_KEYS = new Set([
   'log.takesDamage',
@@ -80,7 +81,7 @@ interface Announcement {
   portrait: string | null
   verb: string
   sentence: string
-  // The row's own parts, drawn by LogPart as the log panel draws them (icons, tokens); none for a draw.
+  // The row's own parts, drawn by LogPart as the log panel draws them (icons, tokens).
   parts: LogPart[] | null
   // What set it off, when its block says: the skill test whose results it is.
   cause: string | null
@@ -181,13 +182,11 @@ function toAnnouncement(entry: LogEntry, log: readonly LogEntry[], fresh: readon
     actor: actor ? localizedInvestigatorName(actor.name.title) : null,
     portrait: actor ? portraitThumb(actor.cardCode, '', 54) : null,
     verb: verb === verbKey ? '' : verb,
-    sentence: draw
-      ? t('hud.announce.drewCards', { count: 1 }, 1)
-      : entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
-    parts: draw ? null : entry.body,
+    sentence: entry.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join(''),
+    parts: entry.body,
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
-    image: out ? cardImage(out.cardCode) : art && !draw ? cardImage(art) : null,
+    image: out ? cardImage(out.cardCode) : art ? cardImage(art) : null,
     ids: Object.values(vars).flatMap((part) => logRefId(part) ?? []),
     primary: logPrimaryId(vars),
     effect,
