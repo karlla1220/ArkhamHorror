@@ -102,10 +102,13 @@ export function audioContext(): AudioContext | null {
     ctx = null
   }
   if (ctx) {
-    // Made outside a click it starts suspended: the next click or key wakes it.
+    // Made outside a click it starts suspended: the next click or key wakes it. A finger's
+    // pointerdown is not a user activation (it may become a scroll), its pointerup/touchend is.
     const wake = () => void ctx?.resume()
-    window.addEventListener('pointerdown', wake, { capture: true })
-    window.addEventListener('keydown', wake, { capture: true })
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(type, wake, { capture: true })
+    // iOS mutes Web Audio under the silent switch while the YouTube music plays on; as media, both sound.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
   }
   return ctx
 }
