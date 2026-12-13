@@ -1217,6 +1217,23 @@ img.card.source-highlight {
   }
 }
 
+/* Phone: the investigators stand side by side, two to a row (a third or fifth starts the
+   next), not in a tall column beside the place; each one's action pips stay on one line. */
+@media (max-width: 800px) {
+  .location-investigator-column {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    align-content: start;
+    justify-items: center;
+    gap: 3px;
+  }
+  .location-investigator-column :deep(.portrait-container > .compact-only) {
+    display: block;
+    white-space: nowrap;
+    text-align: center;
+  }
+}
+
 .location-asset-column,
 .location-vehicle-asset-column {
   justify-self: start;

@@ -4,5 +4,7 @@
 export const DEVICES = {
   desktop: { viewport: { width: 1600, height: 900 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  // A foldable opened (Galaxy Z Fold inner screen, ~700 CSS px wide): still the phone layout, wider.
+  fold: { viewport: { width: 700, height: 840 }, deviceScaleFactor: 2.5, hasTouch: true, isMobile: true },
 }
 export const isTouch = (device) => Boolean(DEVICES[device]?.hasTouch)

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs scenarios against a running frontend, one after another:
-//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|both] [--headed] [--until <n>]
+//   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|fold|both|all, or a comma list] [--headed] [--until <n>]
 //   node harness/e2e/run.mjs all --base …            (every file in scenarios/)
 // Exit 0 when every step of every scenario passed. Each scenario writes its
 // report and screenshots to harness/e2e/out/<scenario>-<time>/; a run of more
@@ -33,9 +33,9 @@ const scenarioNames = asked.includes('all')
 const until = Number(opt('until', Infinity))
 // desktop (1600×900, mouse) by default; phone is 390×844 with touch; both runs each scenario twice.
 const deviceArg = opt('device', 'desktop')
-const devices = deviceArg === 'both' ? Object.keys(DEVICES) : [deviceArg]
+const devices = deviceArg === 'both' ? ['desktop', 'phone'] : deviceArg === 'all' ? Object.keys(DEVICES) : deviceArg.split(',')
 if (!devices.every((d) => DEVICES[d])) {
-  console.error(`--device must be ${Object.keys(DEVICES).join(', ')} or both`)
+  console.error(`--device must be ${Object.keys(DEVICES).join(', ')}, both, all or a comma list`)
   process.exit(2)
 }
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')

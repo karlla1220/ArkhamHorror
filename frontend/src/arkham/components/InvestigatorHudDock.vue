@@ -2276,9 +2276,9 @@ button.hud-act--extra.hud-act--on {
 /* Phone (--layout-compact-max), the mockup's board, from the foot up: the hand
    (Player.vue), the threat strip, the investigator row, and the sheet its portrait
    opens above it (heights: --foot-* in tokens.css). The row's right end is shared by
-   place, measured from the right edge: the seat portraits (PlayerTabs, 40px), draw at
-   40px and resources at 86px (ActionCommandDock lays its 40px buttons over these two),
-   clues at 132px. */
+   place, measured from the right edge: the seat portraits in one line (PlayerTabs,
+   --hud-seats-w, set by Scenario.vue from the seat count), then 12px apart for a finger:
+   draw, resources (ActionCommandDock lays its 40px buttons over these two), clues. */
 @media (max-width: 800px) {
   .investigator-hud-dock {
     position: relative;
@@ -2379,7 +2379,7 @@ button.hud-act--extra.hud-act--on {
     align-content: center;
     column-gap: 10px;
     row-gap: 1px;
-    padding: 0 180px 0 58px;
+    padding: 0 calc(var(--hud-seats-w, 0px) + 168px) 0 58px;
     border: 0;
     border-top: 2px solid var(--gothic-gold-bright, #f3d999);
     border-radius: 0;
@@ -2452,10 +2452,10 @@ button.hud-act--extra.hud-act--on {
     justify-content: center;
   }
   .hud-foot__item--clue {
-    right: 132px;
+    right: calc(var(--hud-seats-w, 0px) + 118px);
   }
   .hud-foot__item--resource {
-    right: 86px;
+    right: calc(var(--hud-seats-w, 0px) + 66px);
   }
   .hud-foot__item--clue img,
   .hud-foot__item--resource img {
