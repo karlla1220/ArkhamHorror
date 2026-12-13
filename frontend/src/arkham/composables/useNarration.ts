@@ -10,6 +10,24 @@ import { playSfx } from '@/arkham/sfx'
  * track plays while it is open (music.ts), and it is read aloud as the page renders it
  * (narration.ts), title and paragraphs. `passage` is null while no passage is shown;
  * a new one re-reads. */
+/* The passage as read: without its struck-out entries (FormattedEntry's `.invalid`, an
+ * option not taken, with any list nested under it), which show greyed but are not the story. */
+function spokenText(root: HTMLElement): string {
+  const struck = '.invalid, li:has(> .invalid)'
+  if (!root.querySelector(struck)) return root.innerText
+  const copy = root.cloneNode(true) as HTMLElement
+  copy.querySelectorAll(struck).forEach((n) => n.remove())
+  // innerText keeps paragraph breaks only on a rendered element: lay the copy out off screen,
+  // beside the original so its scoped styles still apply.
+  copy.style.cssText = 'position:fixed;left:-10000px;top:0;width:600px'
+  root.after(copy)
+  try {
+    return copy.innerText
+  } finally {
+    copy.remove()
+  }
+}
+
 export function useNarration(el: Ref<HTMLElement | null>, passage: () => unknown) {
   const { locale } = useI18n()
   let open = false
@@ -17,7 +35,7 @@ export function useNarration(el: Ref<HTMLElement | null>, passage: () => unknown
   async function narrate() {
     if (!open || !narrationEnabled()) return stopSpeaking()
     await nextTick()
-    if (el.value) speak(el.value.innerText, locale.value)
+    if (el.value) speak(spokenText(el.value), locale.value)
   }
   function setOpen(next: boolean) {
     if (next === open) return
