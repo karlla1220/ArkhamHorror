@@ -2352,7 +2352,8 @@ button.hud-act--extra.hud-act--on {
     gap: 10px;
     max-height: 52vh;
     overflow-y: auto;
-    align-self: center;
+    /* At the left, over the portrait that opened it; no wider than --layout-foot-max. */
+    align-self: flex-start;
     width: min(100%, var(--layout-foot-max));
     box-sizing: border-box;
     padding: 10px 12px;

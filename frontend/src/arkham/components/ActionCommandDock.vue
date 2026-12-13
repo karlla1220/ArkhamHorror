@@ -744,8 +744,8 @@ function choiceTitle(item: InterpretedChoice): string {
     display: inline-flex;
     top: auto;
     bottom: calc(100% + 10px);
-    /* The sheet is centred and at most --layout-foot-max wide: sit at its right edge. */
-    right: calc(max(0px, (100% - var(--layout-foot-max)) / 2) + 12px);
+    /* The sheet is at the left and at most --layout-foot-max wide: sit at its right edge. */
+    right: calc(max(0px, 100% - var(--layout-foot-max)) + 12px);
     width: 136px;
     height: 40px;
   }
