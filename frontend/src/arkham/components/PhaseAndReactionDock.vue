@@ -661,9 +661,12 @@ function triggerChoice(index: number) {
    holds (the phase list is hidden above), so the investigator row and the
    hand below keep the full width. */
 @media (max-width: 1100px) {
+  /* Anchored to the foot, not the top: the top bar's height varies (cards hanging under an
+     agenda, off-map cards), and a fixed top let the panel ride over it and its menu. */
   .phase-reaction-dock {
     position: fixed;
-    top: 166px;
+    top: auto;
+    bottom: calc(var(--foot-hand) + var(--foot-strip) + var(--foot-row) + 8px);
     right: 6px;
     width: auto;
     height: auto;
@@ -673,10 +676,12 @@ function triggerChoice(index: number) {
     z-index: 870;
   }
   /* The dock has no height here, so the desktop's top offset and max-height (from the
-     column's height) crushed the panel to its padding; it hangs from the dock's top and
-     stops above the investigator row. */
+     column's height) crushed the panel to its padding; it stands on the dock's foot, just
+     above the investigator row, and grows up. */
   .reaction-stack-panel {
-    top: 0;
+    top: auto;
+    bottom: 0;
+    right: 0;
     width: 220px;
     max-height: 45dvh;
   }
