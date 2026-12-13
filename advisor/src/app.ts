@@ -3,7 +3,7 @@
 
 import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { adviseStream, PRESETS, type AdviseDeps, type AdviseEvent, type AdviseRequest } from './advise'
+import { adviseStream, type AdviseDeps, type AdviseEvent, type AdviseRequest } from './advise'
 import { userFromAuthorization } from './auth'
 
 export type AppOptions = {
@@ -41,13 +41,11 @@ export function parseRequest(raw: unknown): AdviseRequest | string {
   if (!r.investigator || !isCode(r.investigator.code)) return 'investigator.code is required'
   if (!Array.isArray(r.candidates) || !r.candidates.every(isCode)) return 'candidates must be card codes'
   if (r.team !== undefined && (!Array.isArray(r.team) || r.team.length > 5 || !r.team.every((m) => isCode(m?.code)))) return 'team must be investigators'
-  if (!PRESETS.includes(r.preset)) return `preset must be one of ${PRESETS.join(', ')}`
   const text = (s: unknown, max: number) => (typeof s === 'string' ? s.slice(0, max) : undefined)
   return {
     ...r,
     lang: typeof r.lang === 'string' ? r.lang : 'en',
     investigator: { code: r.investigator.code, name: String(r.investigator.name ?? r.investigator.code) },
-    note: text(r.note, 300),
     guide: text(r.guide, 8000),
     campaign: r.campaign && { name: text(r.campaign.name, 120), played: text(r.campaign.played, 120), next: text(r.campaign.next, 120) },
     deck: { ...r.deck, investigator_code: r.deck.investigator_code ?? r.investigator.code },
