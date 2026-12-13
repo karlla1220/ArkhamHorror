@@ -397,7 +397,7 @@ onBeforeUnmount(() => finishDrag())
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .cards-under-indicator {
     gap: 0;
     padding: 0 5px;
@@ -437,7 +437,7 @@ onBeforeUnmount(() => finishDrag())
   max-height: 14em;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .cards-under-indicator--vertical {
     padding: 5px 0;
   }

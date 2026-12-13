@@ -596,7 +596,7 @@ function choiceTitle(item: InterpretedChoice): string {
    their place. While the portrait's sheet is open, the end-turn button also sits at the
    sheet's foot beside the piles. Investigate, move, fight and evade are on the map, card
    abilities on their card (the card view), a hand card in the hand. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .action-command-dock--docked {
     position: absolute;
     left: 0;

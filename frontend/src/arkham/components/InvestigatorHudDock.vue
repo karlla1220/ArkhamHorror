@@ -2279,7 +2279,7 @@ button.hud-act--extra.hud-act--on {
    place, measured from the right edge: the seat portraits in one line (PlayerTabs,
    --hud-seats-w, set by Scenario.vue from the seat count), then 12px apart for a finger:
    draw, resources (ActionCommandDock lays its 40px buttons over these two), clues. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .investigator-hud-dock {
     position: relative;
     gap: 0;

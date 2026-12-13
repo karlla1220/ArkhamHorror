@@ -4383,7 +4383,7 @@ onUnmounted(() => {
   flex-direction: column;
   background: #d0d9dc;
 
-  @media (max-width: 800px) {
+  @media (max-width: 1100px) {
     position: fixed;
     top: 0;
     right: 0;
@@ -4408,7 +4408,7 @@ onUnmounted(() => {
 .sidebar-backdrop {
   display: none;
 
-  @media (max-width: 800px) {
+  @media (max-width: 1100px) {
     display: block;
     position: fixed;
     inset: 0;
@@ -4450,7 +4450,7 @@ onUnmounted(() => {
     margin-bottom: 20px;
     font-size: 1.3em;
   }
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     width: 100%;
   }
 }
@@ -5849,7 +5849,7 @@ dialog {
 
 /* Phone: the game screen never scrolls sideways as a page; the map pans inside its own box.
    (Something wider than the screen otherwise let a tap's scroll-into-view shift the page.) */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   :global(html),
   :global(body) {
     overflow-x: clip;
@@ -5863,8 +5863,9 @@ dialog {
 /* Phone (the mockup's top bar): the site bar is not drawn over a game, and the game bar
    is one 44px row of its icons (each keeps its label for a screen reader as text at size
    0; a menu's items get their size back). */
-@media (max-width: 800px) {
-  :global(body:has(.game-bar) #nav) {
+@media (max-width: 1100px) {
+  :global(body:has(.game-bar) #nav),
+  :global(body:has(.game-bar) footer) {
     display: none;
   }
   .game-bar {

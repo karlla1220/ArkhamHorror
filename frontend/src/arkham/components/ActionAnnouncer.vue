@@ -708,7 +708,7 @@ onBeforeUnmount(() => {
 
 /* Phone: a compact panel, narrower than the screen, so it can sit beside its place on the
    map (min-width 400px never fit a phone and always fell back to the middle). */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .action-announcer {
     min-width: 0;
     max-width: min(340px, 92vw);

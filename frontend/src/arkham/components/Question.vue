@@ -1340,7 +1340,7 @@ section {
   gap: 10px;
   background-image: v-bind(grunge);
   background-size: cover;
-  @media (max-width: 800px) {
+  @media (max-width: 1100px) {
     max-width: 100%;
     font-size: 1.2em;
     text-justify: inter-character;
@@ -2159,7 +2159,7 @@ h2 {
       border-image-width: 50px;
       content: "";
     }
-    @media (max-width: 800px) and (orientation: portrait)  {
+    @media (max-width: 1100px) and (orientation: portrait)  {
       padding: 10px;
       &::before {
         border-image-width: 20px;
@@ -2204,7 +2204,7 @@ h2 {
       border-image-width: 50px;
       content: "";
     }
-    @media (max-width: 800px) and (orientation: portrait)  {
+    @media (max-width: 1100px) and (orientation: portrait)  {
       padding: 10px;
       &::before {
         border-image-width: 20px;
@@ -2296,7 +2296,7 @@ h2 {
 }
 
 .question-content {
-  @media (max-width: 800px) and (orientation: portrait)  {
+  @media (max-width: 1100px) and (orientation: portrait)  {
     :deep(.card) {
       width: 10.71vw ;
       height: 14.994vw;

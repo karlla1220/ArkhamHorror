@@ -163,7 +163,7 @@ const show = computed(() => dreamingCards.value.length > 0 || leaving.value > 0)
 /* Narrow portrait: the row is already scrolling sideways past the assets, so the
    empty cells are spent space. The slot's tooltip goes with them; the panel is
    what still says the cards are dreaming. */
-@media (max-width: 800px) and (orientation: portrait) {
+@media (max-width: 1100px) and (orientation: portrait) {
   .dream-slot {
     display: none;
   }

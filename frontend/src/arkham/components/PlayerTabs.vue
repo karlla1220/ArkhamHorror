@@ -637,7 +637,7 @@ ul.tabs__header {
   padding-left: 8px;
   padding-top: 8px;
   font-size: clamp(12px, 1.35vw, 15px);
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     font-size: min(16px, 3vw);
   }
 }
@@ -816,7 +816,7 @@ ul.tabs__header > li > img.tab-portrait {
 /* Phone (the mockup's board): the other seats are round portraits at the right end of
    the investigator row (teleported into InvestigatorHudDock's slot there); a tap shows that seat
    in the row. The seat in the row is the selected tab, so its own portrait is left out. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   ul.tabs__header {
     flex: none;
     flex-direction: row;

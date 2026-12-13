@@ -47,10 +47,10 @@ const CARD_RATIO = 0.705        // width / height (portrait)
    sibling of the card, so its width is part of the overlay's real width. */
 const MODIFIER_PANEL_W = 236
 const MODIFIER_PANEL_GAP = 4
-/* Mirrors the `max-width: 800px` rule on `.card-modifiers` below, where the
+/* Mirrors the `max-width: 1100px` rule on `.card-modifiers` below, where the
    panel stops sitting beside the card and goes underneath it: beside, it adds
    to the overlay's width; underneath, to its height. */
-const PANEL_STACKS_BELOW_CARD = '(max-width: 800px)'
+const PANEL_STACKS_BELOW_CARD = '(max-width: 1100px)'
 
 /* How much of a modifier list the magnified card may show.
  *
@@ -1995,7 +1995,7 @@ watchEffect(() => {
 }
 
 /* On a phone the card already fills the width, so the list goes under it. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .card-overlay {
     flex-wrap: wrap;
     /* The panel below takes its width from this one, and `width: max-content`
@@ -2029,7 +2029,7 @@ watchEffect(() => {
 
 .card-overlay.sideways {
   /* on narrow portrait screens, allow horizontal scroll if both SVGs visible */
-  @media (max-width: 800px) and (orientation: portrait){
+  @media (max-width: 1100px) and (orientation: portrait){
     overflow: auto;
   }
 }

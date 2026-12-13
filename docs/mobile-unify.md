@@ -8,7 +8,7 @@ Design mockups: the "Skill test mobile UI mockup" canvas.
 
 | Question | Decides | Where |
 |---|---|---|
-| How wide is the screen? | where things go | `--layout-compact-max: 800px` in `styles/tokens.css`; CSS writes `@media (max-width: 800px)`; JS: `useCompactLayout()` (`composables/useLayout.ts`) |
+| How wide is the screen? | where things go | `--layout-compact-max: 1100px` in `styles/tokens.css` (the board only; a fold opened sideways broke the desktop board at ~1000px); board CSS writes `@media (max-width: 1100px)`; JS: `useCompactLayout()` (`composables/useLayout.ts`) |
 | How does the player point? | hover overlay vs tap-to-open card view | `useFinePointer()` = `(hover: hover) and (pointer: fine)` |
 
 A tablet is the wide layout with touch input; there is no third case. `--layout-narrow-max: 1100px`

@@ -430,7 +430,7 @@ watch(choices, async (newChoices) => {
     text-wrap: pretty;
   }
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -439,7 +439,7 @@ watch(choices, async (newChoices) => {
     }
   }
 
-  @media (min-width: 801px) {
+  @media (min-width: 1101px) {
     width: var(--card-width);
     :deep(button) {
       display: block;
@@ -457,7 +457,7 @@ watch(choices, async (newChoices) => {
     box-shadow: none;
     filter: grayscale(.85);
     width: var(--card-width);
-    @media (max-width: 800px) and (orientation: portrait)  {
+    @media (max-width: 1100px) and (orientation: portrait)  {
       width: calc(var(--pool-token-width)*1.2);
     }
   }
@@ -500,7 +500,7 @@ watch(choices, async (newChoices) => {
   text-align: center;
   pointer-events: none;
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     display: none;
   }
 }
@@ -508,7 +508,7 @@ watch(choices, async (newChoices) => {
 .deck, .card {
   border-radius: 6px;
   max-width: var(--card-width);
-  @media (max-width: 800px) and (orientation: portrait)  {
+  @media (max-width: 1100px) and (orientation: portrait)  {
     max-width: calc(var(--pool-token-width)*1.2);
   }
 }
@@ -520,7 +520,7 @@ watch(choices, async (newChoices) => {
 
 .view-discard-button {
   width: 100%;
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     width: fit-content;
   }
 }
@@ -530,7 +530,7 @@ watch(choices, async (newChoices) => {
   width: var(--card-width);
   max-width: var(--card-width);
 
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     width: calc(var(--pool-token-width)*1.2);
     max-width: calc(var(--pool-token-width)*1.2);
   }
@@ -539,7 +539,7 @@ watch(choices, async (newChoices) => {
 .deck-container {
   display: flex;
   flex-direction: column;
-  @media (max-width: 800px) and (orientation: portrait)  {
+  @media (max-width: 1100px) and (orientation: portrait)  {
     margin-left: auto;
   }
 }

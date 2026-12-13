@@ -432,7 +432,7 @@ function onOpenChaosBag() {
 
 
 /* Phone: the same piles at half size, so the map keeps the screen (one layout, scaled). */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .bottom-deck-dock {
     zoom: 0.5;
   }

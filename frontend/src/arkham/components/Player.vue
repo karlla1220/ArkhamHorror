@@ -1071,7 +1071,7 @@ function pageHand(step: 1 | -1) {
   align-items: flex-start;
   padding: 10px;
   background: var(--background-dark);
-  @media (max-width: 800px) and (orientation: portrait) {
+  @media (max-width: 1100px) and (orientation: portrait) {
     padding-bottom: 0;
   }
 }
@@ -1165,7 +1165,7 @@ function pageHand(step: 1 | -1) {
 }
 
 /* Phone: the hand is a fan along the foot of the screen, one card in the middle. */
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   /* Everything here is fixed (the hand) or in the HUD's sheet (the deck dock): no room in the page. */
   .player {
     padding: 0;
