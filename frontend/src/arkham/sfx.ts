@@ -55,7 +55,8 @@ const VARIANTS = {
   beam: 1,
   pluck: 1,
   riser: 1,
-  pass: 2,
+  pass: 1,
+  glow: 1,
   fail: 2,
 } as const
 
@@ -73,6 +74,7 @@ const GAIN: Partial<Record<Sfx, number>> = {
   pluck: 0.8,
   riser: 0.6,
   pass: 0.8,
+  glow: 0.55,
   fail: 0.8,
   step: 0.6,
   token: 0.6,
