@@ -23,11 +23,17 @@ export async function setup({ engine, debug }) {
 }
 
 // The parts of the test screen that must not move, as one window has them (left, top).
+// Measured with the scroll added back: on a small phone the screen scrolls to show a
+// card below the fold, which is a finger's scroll, not the layout moving.
 const FIXED = ['.fs-title', '.st-verdict-slot', '.fs-actions']
 const layoutOf = (c, seat) =>
   c.page(seat).evaluate((sels) => Object.fromEntries(sels.map((s) => {
-    const r = document.querySelector(`.skill-test-focus-wrapper ${s}`)?.getBoundingClientRect()
-    return [s, r ? [Math.round(r.left), Math.round(r.top)] : null]
+    const el = document.querySelector(`.skill-test-focus-wrapper ${s}`)
+    if (!el) return [s, null]
+    const r = el.getBoundingClientRect()
+    let [x, y] = [r.left, r.top]
+    for (let a = el.parentElement; a; a = a.parentElement) [x, y] = [x + a.scrollLeft, y + a.scrollTop]
+    return [s, [Math.round(x), Math.round(y)]]
   })), FIXED)
 
 // The first layout each window showed; every later step compares against it.
