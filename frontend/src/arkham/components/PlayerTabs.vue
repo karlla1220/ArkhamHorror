@@ -819,7 +819,7 @@ ul.tabs__header > li > img.tab-portrait {
 @media (max-width: 800px) {
   ul.tabs__header {
     flex: none;
-    height: 62px;
+    height: calc(var(--foot-row) - 4px);
     flex-direction: column;
     flex-wrap: wrap-reverse;
     justify-content: center;
@@ -828,8 +828,8 @@ ul.tabs__header > li > img.tab-portrait {
     padding: 0;
   }
   ul.tabs__header > li {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     margin: 0;
     padding: 0;
     border-radius: 50%;

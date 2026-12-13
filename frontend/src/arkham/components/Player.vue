@@ -1172,12 +1172,12 @@ function pageHand(step: 1 | -1) {
   }
   .player > .hand-area {
     position: fixed;
-    left: max(0px, calc(50% - var(--layout-foot-max) / 2));
-    right: max(0px, calc(50% - var(--layout-foot-max) / 2));
+    left: 0;
+    right: 0;
     bottom: 0;
     /* Over the floating action dock (880) until the dock moves into the investigator row. */
     z-index: 890;
-    height: 132px;
+    height: var(--foot-hand);
     overflow: visible;
     background: radial-gradient(70% 90% at 50% 100%, #1a2030 0%, rgba(10, 13, 20, 0.96) 75%);
     border-top: 1px solid rgba(196, 169, 118, 0.24);

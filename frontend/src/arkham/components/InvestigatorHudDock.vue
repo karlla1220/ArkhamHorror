@@ -2275,9 +2275,10 @@ button.hud-act--extra.hud-act--on {
 
 /* Phone (--layout-compact-max), the mockup's board, from the foot up: the hand
    (Player.vue), the threat strip, the investigator row, and the sheet its portrait
-   opens above it. The row's right end is shared by place, measured from the right
-   edge: the seat portraits (PlayerTabs, 40px), draw at 40px and resources at 92px
-   (ActionCommandDock lays its buttons over these two), clues at 144px. */
+   opens above it (heights: --foot-* in tokens.css). The row's right end is shared by
+   place, measured from the right edge: the seat portraits (PlayerTabs, 40px), draw at
+   40px and resources at 86px (ActionCommandDock lays its 40px buttons over these two),
+   clues at 132px. */
 @media (max-width: 800px) {
   .investigator-hud-dock {
     position: relative;
@@ -2351,7 +2352,10 @@ button.hud-act--extra.hud-act--on {
     gap: 10px;
     max-height: 52vh;
     overflow-y: auto;
-    padding: 12px 14px;
+    align-self: center;
+    width: min(100%, var(--layout-foot-max));
+    box-sizing: border-box;
+    padding: 10px 12px;
     background: rgba(12, 15, 22, 0.98);
     border-top: 2px solid var(--gothic-brass-strong);
     border-radius: 14px 14px 0 0;
@@ -2367,15 +2371,15 @@ button.hud-act--extra.hud-act--on {
     position: relative;
     order: 0;
     aspect-ratio: auto;
-    height: 70px;
+    height: var(--foot-row);
     box-sizing: border-box;
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: center;
     column-gap: 10px;
-    row-gap: 3px;
-    padding: 0 198px 0 66px;
+    row-gap: 1px;
+    padding: 0 180px 0 58px;
     border: 0;
     border-top: 2px solid var(--gothic-gold-bright, #f3d999);
     border-radius: 0;
@@ -2441,21 +2445,21 @@ button.hud-act--extra.hud-act--on {
   .hud-foot__item--clue,
   .hud-foot__item--resource {
     position: absolute;
-    top: 12px;
-    width: 44px;
-    height: 44px;
+    top: calc((var(--foot-row) - 40px) / 2);
+    width: 40px;
+    height: 40px;
     padding: 0;
     justify-content: center;
   }
   .hud-foot__item--clue {
-    right: 144px;
+    right: 132px;
   }
   .hud-foot__item--resource {
-    right: 92px;
+    right: 86px;
   }
   .hud-foot__item--clue img,
   .hud-foot__item--resource img {
-    width: 40px;
+    width: 36px;
   }
   .hud-foot__item--clue .hud-num,
   .hud-foot__item--resource .hud-num {
@@ -2477,9 +2481,9 @@ button.hud-act--extra.hud-act--on {
   .hud-row-seats {
     position: absolute;
     right: 6px;
-    bottom: 46px;
+    bottom: var(--foot-strip);
     z-index: 3;
-    height: 70px;
+    height: var(--foot-row);
     display: flex;
     align-items: center;
   }
@@ -2488,11 +2492,11 @@ button.hud-act--extra.hud-act--on {
   .hud-phone-toggle {
     display: block;
     position: absolute;
-    left: 10px;
-    bottom: 58px;
+    left: 8px;
+    bottom: calc(var(--foot-strip) + (var(--foot-row) - 42px) / 2);
     z-index: 3;
-    width: 46px;
-    height: 46px;
+    width: 42px;
+    height: 42px;
     padding: 0;
     border: 1px solid rgba(243, 217, 153, 0.6);
     border-radius: 6px;
@@ -2526,7 +2530,7 @@ button.hud-act--extra.hud-act--on {
     justify-content: flex-start;
     align-items: center;
     gap: 6px;
-    height: 46px;
+    height: var(--foot-strip);
     box-sizing: border-box;
     padding: 0 8px;
     /* Quiet, so the chips on it are what is seen. */
@@ -2558,7 +2562,7 @@ button.hud-act--extra.hud-act--on {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    height: 44px;
+    height: 100%;
   }
   .hud-threats-section :deep(.hud-slot-cell) {
     display: inline-flex;

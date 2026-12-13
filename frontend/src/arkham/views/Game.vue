@@ -5868,8 +5868,9 @@ dialog {
     display: none;
   }
   .game-bar {
-    height: 44px;
+    height: 40px;
     flex-shrink: 0;
+    align-items: stretch;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -5877,24 +5878,37 @@ dialog {
   .game-bar :deep(button) {
     font-size: 0;
   }
-  /* Every bar item one 44px cell with its icon in the middle (a menu's trigger is drawn
-     by Menu.vue, hence the deep selector). */
-  .game-bar > div {
+  /* Every bar item one 40px cell with its icon in the middle. A menu's trigger sits in
+     Menu.vue's own div, which `.game-bar div` makes inline: that box set the trigger's
+     height by the browser's line box, so it is a flex cell too (deep: Menu.vue draws it). */
+  .game-bar > div,
+  .game-bar > div > :deep(div) {
     display: flex;
     align-items: center;
-    height: 44px;
+    height: 40px;
   }
   .game-bar > div > button,
   .game-bar > div > :deep(div > button),
   .game-bar > .right > button {
-    height: 44px;
-    padding: 0 10px;
+    height: 40px;
+    padding: 0 8px;
     line-height: 0;
     align-items: center;
+    justify-content: center;
   }
   .game-bar :deep(.menu-items),
   .game-bar :deep(.menu-items button) {
     font-size: 0.9rem;
+  }
+  /* A menu opens under the bar at the left, whatever cell it came from: the bar scrolls
+     sideways, so a dropdown placed in it would be clipped or start off the screen. */
+  .game-bar :deep(.menu-items) {
+    position: fixed;
+    top: 40px;
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    max-height: 70vh;
+    overflow-y: auto;
   }
   .game-bar-home {
     display: flex;
@@ -5903,11 +5917,13 @@ dialog {
   .game-bar > .game-bar-home > a {
     display: flex;
     align-items: center;
-    height: 44px;
-    padding: 0 10px;
+    height: 40px;
+    padding: 0 8px;
     color: inherit;
   }
   .game-bar :deep(svg) {
+    display: block;
+    flex: none;
     width: 20px;
     height: 20px;
   }
