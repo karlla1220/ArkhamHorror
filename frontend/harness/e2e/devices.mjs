@@ -10,7 +10,7 @@ export const DEVICES = {
   foldWide: { viewport: { width: 1000, height: 840 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   // A small Android phone (360×640): the least height a focus screen and the hand must share.
   phoneSmall: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
-  // The phone held sideways: the phone layout (under --layout-compact-max) with 390px of height.
-  phoneLand: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
+  // Not here: a phone held sideways (844×390). Not supported (decided 2026-12-13): the board
+  // leaves the map 57px of height there and focus screens fall under the hand.
 }
 export const isTouch = (device) => Boolean(DEVICES[device]?.hasTouch)
