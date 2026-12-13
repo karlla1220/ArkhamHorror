@@ -5,7 +5,8 @@ import { NARRATION_KEY, narrationEnabled, speak, stopSpeaking } from '@/arkham/n
 import { playSfx } from '@/arkham/sfx'
 
 /* A story passage on screen, whichever surface shows it (StoryEntry for the campaign's
- * story screen, Question for a scenario's own Read): a page turns as it opens, the story
+ * story screen, Question for a scenario's own Read, AgendaActAdvanceSpotlight for an act or
+ * agenda's back): a page turns as it opens, the story
  * track plays while it is open (music.ts), and it is read aloud as the page renders it
  * (narration.ts), title and paragraphs. `passage` is null while no passage is shown;
  * a new one re-reads. */
@@ -29,10 +30,17 @@ export function useNarration(el: Ref<HTMLElement | null>, passage: () => unknown
     if ((event as CustomEvent<{ key?: string }>).detail?.key === NARRATION_KEY) void narrate()
   }
 
-  watch(passage, (p) => {
-    setOpen(p != null)
-    void narrate()
-  })
+  // By content: every game update hands over new objects, and a passage is re-read only when it changes.
+  watch(
+    () => {
+      const p = passage()
+      return p == null ? null : JSON.stringify(p)
+    },
+    (p) => {
+      setOpen(p != null)
+      void narrate()
+    },
+  )
   onMounted(() => {
     setOpen(passage() != null)
     void narrate()

@@ -9,6 +9,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { replaceArkhamDbText } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useNarration } from '@/arkham/composables/useNarration'
 
 const props = defineProps<{
   game: Game
@@ -90,6 +91,10 @@ const showTextPanel = computed(() => {
   return Boolean(backFlavorHtml.value || backTextHtml.value)
 })
 
+// The back's story and rules read aloud while it is shown, as a story passage is (useNarration).
+const textEl = ref<HTMLElement | null>(null)
+useNarration(textEl, () => (visible.value && showTextPanel.value ? [backFlavorHtml.value, cardDisplayTitle.value] : null))
+
 const headerLabel = computed(() =>
   advance.value?.kind === 'agenda'
     ? t('hud.advanceSpotlight.agendaTitle')
@@ -132,7 +137,7 @@ function confirmAdvance() {
         />
       </div>
 
-      <div v-if="showTextPanel" class="aas-text-panel">
+      <div v-if="showTextPanel" ref="textEl" class="aas-text-panel">
         <div v-if="backFlavorHtml" class="aas-text-panel__flavor" v-html="backFlavorHtml" />
         <div v-if="backTextHtml" class="aas-text-panel__rules" v-html="backTextHtml" />
       </div>
