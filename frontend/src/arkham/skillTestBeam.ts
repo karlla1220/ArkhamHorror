@@ -19,9 +19,13 @@
  * revealed by clip-path (scaleX squashes its glow into a knot). Red dust blends normally:
  * plus-lighter adds next to nothing on the dark stage, so it would vanish.
  *
+ * Sound follows the same phases in this window (sfx.ts): the stream's light sounds as it
+ * leaves (a shimmer, lower and darker for red); the caller sounds the hit.
+ *
  * This is playback only (AGENTS.md): nothing here decides a value; the caller says what
  * the number turns to on each hit. */
 import tuftSheet from '@/assets/beam-tufts.png'
+import { playSfx } from '@/arkham/sfx'
 
 /** The dust tufts are one sheet baked by scripts/bake-beam-tufts.mjs: a row per palette
  *  (gold for a + or 0, red for a −), eight sprites each. */
@@ -259,6 +263,7 @@ export function createBeamLayer() {
       const from = centre(source)
       const to = centre(target)
       const path = beamPath(from, to, o.curved)
+      playSfx('stream', { rate: o.palette === 'gold' ? 1 : 0.62 })
       const parts: Promise<unknown>[] = [stream(path, o.palette)]
       if (o.laser) parts.push(laserBeam(from, to))
       return { from, to, parts }

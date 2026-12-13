@@ -12,6 +12,8 @@
  * never sees rain pays for the download.
  */
 
+import { trace } from '@/arkham/sfx'
+
 export interface RainAudioOptions {
   /** Overall level, 0 to 1. Ambient, so this wants to stay low. */
   volume?: number
@@ -133,6 +135,8 @@ export function createRainAudio(options: RainAudioOptions = {}): RainAudioInstan
     master.gain.cancelScheduledValues(now)
     master.gain.setValueAtTime(master.gain.value, now)
     master.gain.linearRampToValueAtTime(value, now + seconds)
+    // A loop is traced as its level over time (sfx.ts trace).
+    trace({ file: config.src, at: performance.now(), gain: value, fade: seconds, loop: true })
   }
 
   return {
