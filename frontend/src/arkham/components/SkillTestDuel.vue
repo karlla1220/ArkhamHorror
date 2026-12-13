@@ -634,7 +634,8 @@ onBeforeUnmount(() => {
 }
 .st-duel__number {
   display: inline-block;
-  font: 700 4.6rem/1 var(--font-serif, Georgia, serif);
+  /* Albertus: lining figures (ink 0..771 for every digit), so 3 and 5 sit level on the success band; Georgia's 3 4 5 7 9 hang ~180/1000 below. */
+  font: 400 4.6rem/1 Albertus, Georgia, serif;
   font-variant-numeric: tabular-nums;
   color: var(--hovered);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
