@@ -431,6 +431,7 @@
     }
   },
   "cardSheet": {
+    "play": "Play",
     "close": "Close",
     "prev": "Previous card",
     "next": "Next card"

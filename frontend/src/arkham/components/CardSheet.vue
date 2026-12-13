@@ -45,6 +45,8 @@ const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boo
 // asset's Fight): the choice's own title is the card's name, already the heading. The action's
 // name is what the top bar's badge reads too (ScenarioTopBar extractCardActions).
 function actionName(c: InterpretedChoice): string | null {
+  // A hand card's play (an action or a fast play in a window) reads as its verb.
+  if (c.targetRef?.inHand && c.actions.includes('Play')) return t('hud.cardSheet.play')
   if (!c.ability || !c.actionCategory || c.actions.length === 0) return null
   const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
   return te(primary) ? t(primary) : null

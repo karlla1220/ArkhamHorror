@@ -11,7 +11,7 @@
      (FocusStage.vue, SkillTestFocusModal.vue). Same rule: CSS writes 1100px. */
   --layout-narrow-max: 1100px;
   /* The phone's portrait sheet (the investigator's slots, piles and decks) is no wider
-     than this; on a fold or a tablet held upright it is centred over the full-width foot. */
+     than this; on a fold or a tablet held upright it keeps to the left, over the portrait. */
   --layout-foot-max: 480px;
   /* The phone's foot, from the bottom: the hand, the threat strip, the investigator row.
      Shared by Player.vue, Scenario.vue, InvestigatorHudDock.vue and ActionCommandDock.vue. */
