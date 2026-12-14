@@ -170,6 +170,8 @@
     "skipChip": "Skipping triggers"
   },
   "investigatorHud": {
+    "hideCard": "Hide",
+    "showCard": "Take out",
     "extraAction": "{source}: additional action",
     "restrictedExtraAction": "{source}: restricted additional action",
     "actionsLeft": "Actions left {n}/{max}",

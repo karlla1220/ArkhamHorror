@@ -403,7 +403,8 @@ onBeforeUnmount(() => finishDrag())
     padding: 0 5px;
   }
 
-  .cards-under-indicator__icon {
+  /* A supplied icon stays: it is the only thing saying what the count counts (the Hidden stack). */
+  .cards-under-indicator__icon:not(.cards-under-indicator__icon--custom) {
     display: none;
   }
 }

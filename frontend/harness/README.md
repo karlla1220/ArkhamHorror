@@ -173,6 +173,7 @@ before/after view. A run of more than one scenario also writes
 | `act-advance` | 2 clues each, Daisy spends them on Trapped from her window, the act spotlight, Roland resolves it | ~45 s |
 | `investigator-defeat` | an attack of opportunity defeats Roland; new lead, the enemy re-engages, play goes on | ~25 s |
 | `card-commit` | Roland, Daisy and Wendy commit to Roland's test (Wendy takes hers back); the result counts them | ~25 s |
+| `hide-card` | Roland hides Guard Dog from its HUD tile (a phone: from its card view), it stays hidden over a reload, and comes back out from the Hidden popover | ~7 s |
 
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped
 by `all` (for probes while writing one).
