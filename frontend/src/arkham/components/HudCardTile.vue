@@ -166,16 +166,6 @@ function activate() {
           />
           <span>{{ tile.tag }}</span>
         </span>
-        <button
-          v-if="hideLabel && finePointer"
-          type="button"
-          class="hud-slot-cell__hide"
-          :title="hideLabel"
-          :aria-label="hideLabel"
-          @click.stop="emit('hide', tile)"
-        >
-          <EyeSlashIcon aria-hidden="true" />
-        </button>
         <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
         <div v-if="tile.name" class="hud-slot-cell__ribbon">
           <span class="hud-slot-cell__name">{{ tile.name }}</span>
@@ -214,6 +204,17 @@ function activate() {
         <b>{{ tile.name }}</b>
         <div v-html="tile.text" />
       </div>
+      <!-- After the hover text and above it: the pointer is on the tile exactly when that text shows. -->
+      <button
+        v-if="hideLabel && finePointer"
+        type="button"
+        class="hud-slot-cell__hide"
+        :title="hideLabel"
+        :aria-label="hideLabel"
+        @click.stop="emit('hide', tile)"
+      >
+        <EyeSlashIcon aria-hidden="true" />
+      </button>
     </div>
 
     <div v-if="tile.attachments" class="hud-attach-strip">
@@ -424,12 +425,12 @@ function activate() {
   width: 18px;
 }
 
-/* Top right, opposite the slot tag; only while the pointer is over the tile. */
+/* Top right, opposite the slot tag, over the hover text; only while the pointer is on the tile. */
 .hud-slot-cell__hide {
   position: absolute;
   top: 4px;
   right: 4px;
-  z-index: 2;
+  z-index: 5;
   display: grid;
   place-items: center;
   width: 22px;

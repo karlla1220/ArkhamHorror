@@ -28,7 +28,20 @@ export const steps = [
         await c.press(p.locator('.card-sheet__action', { hasText: '숨김 더미로' }))
       } else {
         await tile(p).hover()
+        await c.sleep(300) // the button fades in
         await p.screenshot({ path: `${c.outDir}/hover.png` })
+        await p.locator('.investigator-hud-dock').first().screenshot({ path: `${c.outDir}/hover-hud.png` })
+        // Shown and on top: the hover text once covered it, and a click still got through.
+        const onTop = await p.locator('.hud-slot-cell__hide').first().evaluate((b) => {
+          // The hover text lets clicks through (pointer-events: none), so hit-test it as drawn.
+          const covers = [...document.querySelectorAll('.hud-slot-cell__hover')]
+          covers.forEach((el) => (el.style.pointerEvents = 'auto'))
+          const r = b.getBoundingClientRect()
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          covers.forEach((el) => (el.style.pointerEvents = ''))
+          return getComputedStyle(b).opacity === '1' && b.contains(hit)
+        })
+        if (!onTop) throw new Error('the hide button is not shown on top of the hovered tile')
         await p.locator('.hud-slot-cell__hide').first().click()
       }
       await c.until('tile gone, stack shown', async () =>
@@ -51,6 +64,7 @@ export const steps = [
       await c.press(stack(p).first())
       await c.until('take-out button', async () => ((await p.locator('.hud-untuck-btn').count()) ? true : 'no button'), 3000)
       await p.screenshot({ path: `${c.outDir}/popover.png` })
+      if (!c.touch) await p.locator('.cards-under-popover').first().screenshot({ path: `${c.outDir}/popover-zoom.png` })
       await c.press(p.locator('.hud-untuck-btn').first())
       await c.until('tile back', async () => ((await tile(p).count()) ? true : 'no tile'), 5000)
       return 'back as a tile'
