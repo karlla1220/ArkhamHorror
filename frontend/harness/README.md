@@ -178,13 +178,17 @@ Times are on a loaded machine; a scenario whose name starts with `_` is skipped
 by `all` (for probes while writing one).
 
 **UI catalog** (`catalog.mjs`): every screen side by side on every device, grouped
-by the focus screen it shows, for unifying the theme. It shoots each protocol
-fixture (`?hudFixture`: one per backend Question and UI constructor) on each
-device, then adds the latest e2e run of each scenario × device (each run's
-`shots.json` notes what every screenshot shows). Run `run.mjs all --device all`
-first, then `node harness/e2e/catalog.mjs --base http://127.0.0.1:8301` (or
-`--build` to rebuild the page from the shots already there) and open
-`out/ui-catalog/index.html`.
+by the focus screen it shows, for unifying the theme. It shoots, on each device:
+each protocol fixture (`?hudFixture`: one per backend Question and UI
+constructor), playing a card (the action picker with a mouse, the card view with
+a finger) and a pill; the pages outside a game; and the screens before a game
+starts (one Gathering walked from its deck choice to the first turn, every
+device shooting each step, and a campaign's first screens). Then it adds the
+latest e2e run of each scenario × device (each run's `shots.json` notes what
+every screenshot shows). Run `run.mjs all --device all` first, then
+`node harness/e2e/catalog.mjs --base http://127.0.0.1:8301` (`--only
+fixtures|pages|setup` for one part, `--build` to rebuild the page from the shots
+already there) and open `out/ui-catalog/index.html`.
 
 **How a run is made repeatable**
 - **Start state:** `fixtures/gathering-3p.json` is a game export (The
