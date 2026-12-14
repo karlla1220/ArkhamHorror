@@ -6,7 +6,9 @@
  * `skillTestResults`; the tokens are the ones in the test. On top of that it plays,
  * for whoever is watching when the backend's update lands:
  *  - a slot reel for each token that appears, stopping left to right; a token
- *    revealed later in the same test (a bless's extra draw, a redraw) spins briefly;
+ *    revealed later in the same test (a bless's extra draw, a redraw) spins briefly,
+ *    after the one before it has landed even when both came in one update
+ *    (revealedTogether says which came out together);
  *  - when the results arrive (the reels may still be turning): the number slides from
  *    skill-plus-what-adds down to the skill alone -- or to the printed skill when the
  *    modifiers on the source row account for the rest -- then each source fires a beam
@@ -37,6 +39,7 @@ import {
   type BagFace,
 } from '@/arkham/skillTestPlayback'
 import { createBeamLayer, STEP } from '@/arkham/skillTestBeam'
+import { revealBatch, revealedTogether } from '@/arkham/interpreter/chaosTokenReveal'
 
 const props = defineProps<{
   game: Game
@@ -120,6 +123,10 @@ const faceValue = (face: TokenFace) =>
 /* ---- what has been seen, and which reels are turning ---- */
 let seen = new Set<string>(props.tokens.map((tk) => tk.id))
 const spinning = reactive(new Set<string>())
+// A later "reveal another" waits off the row (and counts as spinning) until the reveal
+// before it has landed.
+const waiting = reactive(new Set<string>())
+const shownTokens = computed(() => props.tokens.filter((tk) => !waiting.has(tk.id)))
 let pendingReveal: Promise<unknown> = Promise.resolve()
 // Sync, so the screen hears it in the same flush the token arrives: nothing names the face before its reel lands.
 watch(() => spinning.size > 0, (v) => emit('reeling', v), { flush: 'sync' })
@@ -142,6 +149,7 @@ watch(
     gen++
     seen = new Set(props.tokens.map((tk) => tk.id))
     spinning.clear()
+    waiting.clear()
     pendingReveal = Promise.resolve()
     shown.value = null
     shownNote.value = null
@@ -167,11 +175,28 @@ watch(
     const again = seen.size > 0
     for (const id of ids) seen.add(id)
     if (fresh.length === 0 || reduce) return
+    const together = revealedTogether(props.skillTest.revealStrategy)
+    const byBatch: string[][] = []
+    for (const id of fresh) (byBatch[revealBatch(ids.indexOf(id), together)] ??= []).push(id)
+    const batches = byBatch.filter(Boolean)
     for (const id of fresh) spinning.add(id)
+    for (const batch of batches.slice(1)) for (const id of batch) waiting.add(id)
     const g = gen
+    const reveal = async () => {
+      for (const [k, batch] of batches.entries()) {
+        if (k > 0) {
+          await wait(REVEAL_GAP)
+          if (g !== gen) return
+          for (const id of batch) waiting.delete(id)
+        }
+        await nextTick()
+        await Promise.all(batch.map((id, i) => spin(id, i, again || k > 0, g)))
+        if (g !== gen) return
+      }
+    }
     // Set before the reels mount: the results watcher runs in the same flush, right after
     // this one, and its playback must wait for these reels to stop.
-    pendingReveal = Promise.all([pendingReveal, nextTick().then(() => Promise.all(fresh.map((id, i) => spin(id, i, again, g))))])
+    pendingReveal = Promise.all([pendingReveal, reveal()])
   },
 )
 
@@ -179,6 +204,8 @@ watch(
  * slowing on a fourth-power curve, overshooting a little and settling back. Several
  * reels start together and stop left to right. */
 const STOP_GAP = 300
+// A beat to see a landed token before the one it made the test reveal next.
+const REVEAL_GAP = 450
 async function spin(id: string, order: number, again: boolean, g: number) {
   const el = discEls.get(id)
   const tk = props.tokens.find((x) => x.id === id)
@@ -544,7 +571,7 @@ onBeforeUnmount(() => {
     <div class="st-duel__center">
       <TransitionGroup tag="div" name="st-disc" class="st-duel__reels" :style="{ '--d': `${discSize}px` }">
         <div
-          v-for="tk in tokens"
+          v-for="tk in shownTokens"
           :key="tk.id"
           :ref="(el) => setDisc(tk.id, el)"
           class="st-disc"
