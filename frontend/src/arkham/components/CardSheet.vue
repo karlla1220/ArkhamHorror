@@ -145,6 +145,7 @@ function choose(index: number) {
           >
             {{ b.label }}
           </button>
+          <slot name="actions" />
           <button type="button" class="card-sheet__close" @click="emit('close')">{{ t('hud.cardSheet.close') }}</button>
         </div>
       </div>

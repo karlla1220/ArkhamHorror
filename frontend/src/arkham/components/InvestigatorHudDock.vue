@@ -22,7 +22,7 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
 import { assetTarget, cardDropHandlers, enemyTarget, investigatorTarget, treacheryTarget } from '@/arkham/debugCardDrop'
 import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
-import { getGameLocalStorageItem } from '@/arkham/localStorage'
+import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import {
@@ -34,6 +34,7 @@ import {
 import { usePendingDraws } from '@/arkham/pendingDraws'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import type { Asset } from '@/arkham/types/Asset'
+import type { Treachery } from '@/arkham/types/Treachery'
 import { asCardCode, cardId, cardImage as cardModelImage, toCardContents, type Card, type CardContents } from '@/arkham/types/Card'
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import type { Enemy } from '@/arkham/types/Enemy'
@@ -422,9 +423,10 @@ function describeSlotOccupancy(slotTags: string[]): {
 const nameOf = (code: string, fallback: string = code) => lookupCardName(dbCards, code, fallback)
 const hasChoices = (id: string) => choicesForEntity(id).length > 0
 
-// Inert-card tucking, as Player.vue does it: once setup is over, cards whose text
-// has nothing left to do go into a Hidden stack instead of taking a tile. The
-// per-game drag overrides Player.vue saves are honoured here but only edited there.
+// Inert-card tucking: once setup is over, cards whose text has nothing left to do go
+// into a Hidden stack instead of taking a tile (the hideInertCards setting). A card is
+// also hidden or taken out by hand, remembered for this game in this browser; that
+// works with the setting off too.
 const INERT_CARD_TAGS = ['no-gameplay-effect', 'setup-only']
 const tuckInertCards = computed(() => settingsStore.hideInertCards && !props.game.inSetup)
 const codesTagged = (tags: string[]) =>
@@ -441,19 +443,45 @@ function storedIds(key: string): string[] {
   }
 }
 
-const tuckOverrides = computed(() => ({ hidden: storedIds('hiddenCards'), shown: storedIds('shownCards') }))
+const tuckOverrides = ref<{ hidden: string[]; shown: string[] }>({ hidden: [], shown: [] })
+watch(
+  () => investigator.value?.id,
+  () => {
+    tuckOverrides.value = { hidden: storedIds('hiddenCards'), shown: storedIds('shownCards') }
+  },
+  { immediate: true },
+)
 // A tucked card the engine is asking about has to come back, or the question has no answer.
 const choiceBlob = computed(() => JSON.stringify(choices.value))
 
-function isTucked(entity: { id: string; cardCode: string }): boolean {
-  if (!tuckInertCards.value || choiceBlob.value.includes(entity.id)) return false
-  if (tuckOverrides.value.shown.includes(entity.id)) return false
-  if (tuckOverrides.value.hidden.includes(entity.id)) return true
+type Tuckable = { id: string; cardCode: string }
+
+function autoTucked(entity: Tuckable): boolean {
+  if (!tuckInertCards.value) return false
   if (inertCardCodes.value.has(entity.cardCode)) return true
   return (
     hideWhenUsedCardCodes.value.has(entity.cardCode) &&
     (investigator.value?.usedAbilityCardCodes ?? []).includes(entity.cardCode)
   )
+}
+
+function isTucked(entity: Tuckable): boolean {
+  if (choiceBlob.value.includes(entity.id)) return false
+  if (tuckOverrides.value.shown.includes(entity.id)) return false
+  if (tuckOverrides.value.hidden.includes(entity.id)) return true
+  return autoTucked(entity)
+}
+
+function setTucked(entity: Tuckable, tucked: boolean) {
+  const inv = investigator.value
+  if (!inv) return
+  const hidden = tuckOverrides.value.hidden.filter((id) => id !== entity.id)
+  const shown = tuckOverrides.value.shown.filter((id) => id !== entity.id)
+  if (tucked) hidden.push(entity.id)
+  else if (autoTucked(entity)) shown.push(entity.id) // or the setting tucks it straight back
+  tuckOverrides.value = { hidden, shown }
+  setGameLocalStorageItem(props.game.id, `hiddenCards:${inv.id}`, JSON.stringify(hidden))
+  setGameLocalStorageItem(props.game.id, `shownCards:${inv.id}`, JSON.stringify(shown))
 }
 
 function attachmentsOf(
@@ -731,18 +759,33 @@ const threatTreacheries = computed(() => {
     .filter((tr): tr is NonNullable<typeof tr> => Boolean(tr))
 })
 
-// Cards in play that the Hidden stack holds instead of a tile.
-const inertCards = computed(() => {
+// What can go into the Hidden stack: this seat's assets and threat-area cards, by entity id.
+const tuckables = computed(() => {
   const inv = investigator.value
-  if (!inv || !tuckInertCards.value) return []
-  return [
-    ...(inv.assets ?? []).map((aid) => props.game.assets?.[aid]).filter((a): a is Asset => Boolean(a)),
-    ...threatTreacheries.value,
-  ]
-    .filter(isTucked)
-    .map((e) => props.game.cards?.[e.cardId])
-    .filter((c): c is Card => Boolean(c))
+  if (!inv) return new Map<string, Asset | Treachery>()
+  return new Map<string, Asset | Treachery>(
+    [
+      ...(inv.assets ?? []).map((aid) => props.game.assets?.[aid]).filter((a): a is Asset => Boolean(a)),
+      ...threatTreacheries.value,
+    ].map((e) => [e.id, e]),
+  )
 })
+// Hidden by hand from its tile (or its card view on touch); the controller only.
+const tuckableTile = (tile: HudTile | null) =>
+  isControllingViewed.value && tile?.id ? (tuckables.value.get(tile.id) ?? null) : null
+
+// Cards in play that the Hidden stack holds instead of a tile, and whose they are.
+const tuckedEntries = computed(() =>
+  [...tuckables.value.values()]
+    .filter(isTucked)
+    .map((e) => ({ entity: e, card: props.game.cards?.[e.cardId] }))
+    .filter((x): x is { entity: Asset | Treachery; card: Card } => Boolean(x.card)),
+)
+const inertCards = computed(() => tuckedEntries.value.map((x) => x.card))
+function untuckCard(card: Card | CardContents) {
+  const entry = tuckedEntries.value.find((x) => x.card === card)
+  if (entry) setTucked(entry.entity, false)
+}
 
 // Ephemeral / resolving cards & threat-area gimmicks (migrated from desktop Player.vue .in-play)
 const drawnCards = computed(() => {
@@ -1443,7 +1486,9 @@ const tileViewChoices = computed(() =>
             :game="game"
             :playerId="playerId"
             @activate="activate"
-          @view="(tile) => (tileView = tile)"
+            @view="(tile) => (tileView = tile)"
+            :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
+            @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
             @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
             @choose="(idx) => emit('choose', idx)"
           />
@@ -1494,6 +1539,8 @@ const tileViewChoices = computed(() =>
           :playerId="playerId"
           @activate="activate"
           @view="(tile) => (tileView = tile)"
+          :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
+          @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1593,6 +1640,11 @@ const tileViewChoices = computed(() =>
         @choose="(idx) => emit('choose', idx)"
       >
         <template #icon><EyeSlashIcon /></template>
+        <template v-if="isControllingViewed" #cardOverlay="{ card }">
+          <button type="button" class="hud-untuck-btn" @click.stop.prevent="untuckCard(card)">
+            {{ t('hud.investigatorHud.showCard') }}
+          </button>
+        </template>
       </CardsUnderIndicator>
     </div>
 
@@ -1620,6 +1672,8 @@ const tileViewChoices = computed(() =>
           :playerId="playerId"
           @activate="activate"
           @view="(tile) => (tileView = tile)"
+          :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
+          @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1668,11 +1722,41 @@ const tileViewChoices = computed(() =>
       :choices="tileViewChoices"
       @choose="(idx) => emit('choose', idx)"
       @close="tileView = null"
-    />
+    >
+      <template v-if="tuckableTile(tileView)" #actions>
+        <button
+          type="button"
+          class="card-sheet__action"
+          @click="setTucked(tuckableTile(tileView)!, true); tileView = null"
+        >
+          {{ t('hud.investigatorHud.hideCard') }}
+        </button>
+      </template>
+    </CardSheet>
   </section>
 </template>
 
 <style scoped>
+/* On each card in the Hidden popover: takes it back out to a tile. */
+.hud-untuck-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  z-index: var(--z-index-3);
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hud-untuck-btn:hover {
+  border-color: var(--usable);
+}
+
 .investigator-hud-dock {
   display: flex;
   flex-direction: column;

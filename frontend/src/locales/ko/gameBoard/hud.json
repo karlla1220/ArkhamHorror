@@ -170,6 +170,8 @@
     "skipChip": "격발 건너뛰기"
   },
   "investigatorHud": {
+    "hideCard": "숨김 더미로",
+    "showCard": "꺼내기",
     "extraAction": "{source}: 추가 행동",
     "restrictedExtraAction": "{source}: 사용처가 제한된 추가 행동",
     "actionsLeft": "남은 행동 {n}/{max}",

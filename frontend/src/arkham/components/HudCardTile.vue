@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
+import { EyeSlashIcon } from '@heroicons/vue/20/solid'
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
 import { artCrop, thumbOf } from '@/arkham/cardImages'
@@ -79,7 +80,9 @@ export interface HudTile {
 }
 
 // compact: a low strip of the same tile, for somewhere it only names the card.
-const props = defineProps<{ tile: HudTile; game: Game; playerId: string; compact?: boolean }>()
+// hideLabel: the tile can go into the Hidden stack; a mouse gets this button on hover
+// (a finger gets it in the card view, InvestigatorHudDock).
+const props = defineProps<{ tile: HudTile; game: Game; playerId: string; compact?: boolean; hideLabel?: string }>()
 
 const emit = defineEmits<{
   activate: [entityId: string]
@@ -87,6 +90,7 @@ const emit = defineEmits<{
   view: [tile: HudTile]
   openPile: [pile: HudPile]
   choose: [index: number]
+  hide: [tile: HudTile]
 }>()
 
 const { t } = useI18n()
@@ -162,6 +166,16 @@ function activate() {
           />
           <span>{{ tile.tag }}</span>
         </span>
+        <button
+          v-if="hideLabel && finePointer"
+          type="button"
+          class="hud-slot-cell__hide"
+          :title="hideLabel"
+          :aria-label="hideLabel"
+          @click.stop="emit('hide', tile)"
+        >
+          <EyeSlashIcon aria-hidden="true" />
+        </button>
         <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
         <div v-if="tile.name" class="hud-slot-cell__ribbon">
           <span class="hud-slot-cell__name">{{ tile.name }}</span>
@@ -408,6 +422,38 @@ function activate() {
 
 .hud-slot-icon--wide {
   width: 18px;
+}
+
+/* Top right, opposite the slot tag; only while the pointer is over the tile. */
+.hud-slot-cell__hide {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.hud-slot-cell__hide svg {
+  width: 13px;
+  height: 13px;
+}
+.hud-tile:hover .hud-slot-cell__hide,
+.hud-slot-cell__hide:focus-visible {
+  opacity: 1;
+}
+.hud-slot-cell__hide:hover {
+  border-color: var(--usable);
+  color: #fff;
 }
 
 .hud-slot-cell__stamp {

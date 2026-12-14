@@ -2,7 +2,7 @@
 import type { CardContents } from '@/arkham/types/Card';
 import * as CardT from '@/arkham/types/Card';
 import gsap from 'gsap';
-import { computed, inject, Ref, ref, ComputedRef, reactive, watch } from 'vue';
+import { computed, inject, Ref, ref, ComputedRef, reactive } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSettings } from '@/stores/settings';
 import { useDebug } from '@/arkham/debug'
@@ -14,7 +14,6 @@ import { Game } from '@/arkham/types/Game';
 import { toCardContents } from '@/arkham/types/Card';
 import { imgsrc } from '@/arkham/helpers';
 import * as ArkhamCard from '@/arkham/types/Card';
-import * as ArkhamGame from '@/arkham/types/Game';
 import EnemyView from '@/arkham/components/Enemy.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
 import HandCard from '@/arkham/components/HandCard.vue';
@@ -42,8 +41,6 @@ import type { Source } from '@/arkham/types/Source';
 import * as Api from '@/arkham/api';
 import type { CardDef } from '@/arkham/types/CardDef';
 import { fullName } from '@/arkham/types/Name';
-import { useCardStore } from '@/stores/cards';
-import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage';
 const { t, te } = useI18n();
 /* Card-row titles arrive as English labels from the cards that open them
  * ("Cards Underneath") or as a scenario deck's key ("ExplorationDeck"). */
@@ -80,134 +77,8 @@ function backForEnemy(enemy: Enemy) {
   return ENCOUNTER_BACK
 }
 
-const assets = computed(() => {
-  const xs = props.investigator.assets.map(a => props.game.assets[a])
-  xs.sort((a, b) =>
-    (b.permanent as any) - (a.permanent as any) ||
-    a.cardCode.localeCompare(b.cardCode) ||
-    a.cardId.localeCompare(b.cardId)
-  )
-  return xs
-})
-
-const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
-
-// A tucked card the engine is currently asking about has to come back to the
-// table, or the question has no clickable answer and the game cannot continue
-// (Charisma is `setup-only` but is still a legal ExhaustAssetCost target). A
-// substring hit that is not really a target only un-tucks a card, which is safe.
-const choiceBlob = computed(() => JSON.stringify(choices.value))
 
 const settings = useSettings()
-const cardStore = useCardStore()
-
-// Cards whose whole text resolved at deck creation or during setup. They stay
-// in play, but once setup is over they only take up room, so the setting tucks
-// them into a stack beside the play area.
-const INERT_CARD_TAGS = ['no-gameplay-effect', 'setup-only']
-
-const inertCardCodes = computed(() =>
-  new Set(
-    cardStore.cards
-      .filter(c => c.tags?.some(tag => INERT_CARD_TAGS.includes(tag)))
-      .map(c => c.cardCode)
-  )
-)
-
-// Cards that only go quiet once their once-per-game ability has been spent, so
-// the tag alone is not enough — Short Supply is live until its forced ability
-// fires on your first turn.
-const hideWhenUsedCardCodes = computed(() =>
-  new Set(
-    cardStore.cards
-      .filter(c => c.tags?.includes('hide-when-used'))
-      .map(c => c.cardCode)
-  )
-)
-
-const spentCardCodes = computed(() => new Set(props.investigator.usedAbilityCardCodes))
-
-const tuckInertCards = computed(() => settings.hideInertCards && !props.game.inSetup)
-
-// Per-player overrides on top of the tags, dragged in and out of the stack and
-// remembered for this game only. `shown` exists so a tagged card can be dragged
-// back out and stay out.
-const hiddenKey = computed(() => `hiddenCards:${investigatorId.value}`)
-const shownKey = computed(() => `shownCards:${investigatorId.value}`)
-
-function loadIds(key: string): string[] {
-  try {
-    const raw = getGameLocalStorageItem(props.game.id, key)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-const manuallyHidden = ref<string[]>(loadIds(hiddenKey.value))
-const manuallyShown = ref<string[]>(loadIds(shownKey.value))
-
-watch(manuallyHidden, v => setGameLocalStorageItem(props.game.id, hiddenKey.value, JSON.stringify(v)))
-watch(manuallyShown, v => setGameLocalStorageItem(props.game.id, shownKey.value, JSON.stringify(v)))
-
-function isCardHidden(entity: { id: string, cardCode: string }) {
-  if (choiceBlob.value.includes(entity.id)) return false
-  if (manuallyShown.value.includes(entity.id)) return false
-  if (manuallyHidden.value.includes(entity.id)) return true
-  if (inertCardCodes.value.has(entity.cardCode)) return true
-  return hideWhenUsedCardCodes.value.has(entity.cardCode) && spentCardCodes.value.has(entity.cardCode)
-}
-
-const threatTreacheries = computed(() =>
-  props.investigator.treacheries.map(id => props.game.treacheries[id]).filter(Boolean)
-)
-
-// One list so the popover order and the drag-out index line up across both
-// entity kinds.
-const hiddenEntries = computed(() => {
-  if (!tuckInertCards.value) return []
-  return [
-    ...assets.value.filter(isCardHidden).map(a => ({ tag: 'AssetTarget', id: a.id, cardId: a.cardId })),
-    ...threatTreacheries.value.filter(isCardHidden).map(t => ({ tag: 'TreacheryTarget', id: t.id, cardId: t.cardId })),
-  ].filter(e => props.game.cards[e.cardId])
-})
-
-const inertCards = computed(() => hiddenEntries.value.map(e => props.game.cards[e.cardId]))
-
-// Silencing drops a card's free triggers and reactions from the windows it
-// would otherwise interrupt; forced abilities still fire. Unlike the stack
-// itself it is real game state (`cardSilenced` in PerCardSettings), because the
-// engine is the one that has to stop offering the ability.
-const controlsInvestigator = computed(() => props.playerId === props.investigator.playerId)
-
-const perCardSettings = computed(() => props.investigator.settings.perCardSettings ?? {})
-
-const isSilenced = (cardCode: string) => perCardSettings.value[cardCode]?.cardSilenced === true
-
-function setSilenced(cardCode: string, silenced: boolean) {
-  if (!controlsInvestigator.value || isSilenced(cardCode) === silenced) return
-  Api.setCardSilenced(props.game.id, investigatorId.value, cardCode, silenced)
-}
-
-const silenceCodeOf = (card: CardT.Card | CardContents) => toCardContents(card).cardCode
-// A card is only silenced for as long as it is hidden, so dragging one back out
-// of the stack — or losing it from play — turns its triggers back on. Left
-// alone while the stack is off entirely, so toggling the view setting doesn't
-// throw the choices away, and held off until the card defs land, since the
-// inert tags they carry are half of what decides the stack's contents.
-const hiddenCardCodes = computed(() => new Set(inertCards.value.map(silenceCodeOf)))
-
-const reconcileSilenced = computed(
-  () => tuckInertCards.value && controlsInvestigator.value && cardStore.loaded
-)
-
-watch([hiddenCardCodes, perCardSettings, reconcileSilenced], () => {
-  if (!reconcileSilenced.value) return
-  for (const [cardCode, setting] of Object.entries(perCardSettings.value)) {
-    if (setting.cardSilenced && !hiddenCardCodes.value.has(cardCode)) setSilenced(cardCode, false)
-  }
-}, { immediate: true })
 
 const inHandEnemies = computed(() =>
   Object.values(props.game.enemies).filter((e) => (e.placement.tag === "StillInHand" || e.placement.tag === "HiddenInHand") && e.placement.contents === investigatorId.value)
@@ -1258,48 +1129,6 @@ function pageHand(step: 1 | -1) {
 .deck {
   width: auto;
   box-shadow: var(--card-shadow);
-}
-
-/* Pinned to the right edge of the play area, so it stays put while the assets
-   themselves scroll horizontally underneath. Carries the same background and
-   top/bottom rules as .in-play so it reads as part of that strip rather than a
-   control floating beside it. */
-/* Overlaid on each card in the Hidden popover. Muted grey while the card still
-   speaks, teal once it is silenced — the same "you changed a default" teal the
-   card-options gear uses, never the usable gold that means the game wants you. */
-.silence-toggle {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  z-index: var(--z-index-3);
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.62);
-  color: rgba(255, 255, 255, 0.62);
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-.silence-toggle :deep(svg) {
-  width: 13px;
-  height: 13px;
-}
-
-.silence-toggle:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.38);
-}
-
-.silence-toggle--on {
-  color: var(--highlight);
-  border-color: color-mix(in srgb, var(--highlight) 60%, transparent);
-  background: color-mix(in srgb, var(--highlight) 22%, rgba(0, 0, 0, 0.72));
 }
 
 .in-play {
