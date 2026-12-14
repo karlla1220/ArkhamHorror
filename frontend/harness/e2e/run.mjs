@@ -76,6 +76,7 @@ async function runScenario(name, device) {
   const errors = []
   const reloads = []
   const flagged = []
+  const shots = []
 
   const { gameId, tokens } = await importFixture(resolve(here, 'fixtures', scenario.fixture))
   const engine = makeEngine(gameId, tokens)
@@ -237,8 +238,12 @@ async function runScenario(name, device) {
       const paths = []
       for (const n of only) {
         const path = resolve(outDir, `${String(results.length + 1).padStart(2, '0')}-${label}-${n}.png`)
+        // What the window shows, for the UI catalog (catalog.mjs groups shots by it).
+        const screen = await table.read(n).catch(() => null)
+        const modals = await table.modals(n).catch(() => [])
         await table.seats[n].page.screenshot({ path })
         paths.push(path)
+        shots.push({ file: path.split('/').pop(), step: results.length + 1, stepName: scenario.steps[results.length]?.name ?? '', label, seat: n, surfaces: screen?.surfaces ?? [], modals, pills: screen?.pills ?? 0, playback: screen?.playback ?? false })
       }
       return paths
     },
@@ -329,6 +334,7 @@ async function runScenario(name, device) {
     ...[...layoutWarnings].map(([w, at]) => `- ${at}: ${w.replace(/\|/g, '\\|')}`),
   ]
   writeFileSync(resolve(outDir, 'report.md'), lines.join('\n') + '\n')
+  writeFileSync(resolve(outDir, 'shots.json'), JSON.stringify(shots, null, 1))
   console.log(`\n${name} [${device}]: ${failed ? 'FAIL' : 'PASS'} in ${total}s — ${resolve(outDir, 'report.md')}`)
   return {
     name, device, failed, total, report: resolve(outDir, 'report.md'),
