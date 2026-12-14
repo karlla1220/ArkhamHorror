@@ -177,6 +177,15 @@ before/after view. A run of more than one scenario also writes
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped
 by `all` (for probes while writing one).
 
+**UI catalog** (`catalog.mjs`): every screen side by side on every device, grouped
+by the focus screen it shows, for unifying the theme. It shoots each protocol
+fixture (`?hudFixture`: one per backend Question and UI constructor) on each
+device, then adds the latest e2e run of each scenario × device (each run's
+`shots.json` notes what every screenshot shows). Run `run.mjs all --device all`
+first, then `node harness/e2e/catalog.mjs --base http://127.0.0.1:8301` (or
+`--build` to rebuild the page from the shots already there) and open
+`out/ui-catalog/index.html`.
+
 **How a run is made repeatable**
 - **Start state:** `fixtures/gathering-3p.json` is a game export (The
   Gathering, Roland/Daisy/Wendy, round 1, Roland's first action). It is
