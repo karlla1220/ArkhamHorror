@@ -9,7 +9,7 @@
 set -euo pipefail
 seeds=$1 out=$2 n=${3:-400} k=${4:-4}
 replay=${REPLAY:-$(cd "$(dirname "$0")/../../../backend" && stack path --local-install-root)/bin/arkham-replay}
-jobs_max=${JOBS:-$(( $(nproc) / 2 ))}
+jobs_max=${JOBS:-$(( $(getconf _NPROCESSORS_ONLN) / 2 ))}
 
 walk() {
   local f=$1 s=$2 d
@@ -19,10 +19,9 @@ walk() {
   echo "$(basename "$d"): $(grep -E '^random-walk|^HasCallStack' "$d/walk.log" | tail -1)"
 }
 
+# xargs -P, not `wait -n`: macOS ships bash 3.2, which has no `wait -n`.
+export -f walk
+export out n replay
 for f in "$seeds"/*.json; do
-  for s in $(seq 1 "$k"); do
-    walk "$f" "$s" &
-    while [ "$(jobs -rp | wc -l)" -ge "$jobs_max" ]; do wait -n; done
-  done
-done
-wait
+  for s in $(seq 1 "$k"); do printf '%s\n%s\n' "$f" "$s"; done
+done | xargs -n 2 -P "$jobs_max" bash -c 'walk "$0" "$1"'

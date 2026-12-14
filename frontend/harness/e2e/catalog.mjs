@@ -3,12 +3,17 @@
 // grouped by the focus screen it shows (서피스). The groundwork for unifying the theme.
 // Two sources:
 //  - protocol fixtures (Game.vue `?hudFixture`, HudFixtureGallery): one shot per backend
-//    Question and UI constructor, drawn on the Gathering board as roland. Captured here.
+//    Question and UI constructor, drawn on the Gathering board as roland. Synthetic: the
+//    ChooseOne family carries every UI kind at once, so these show that every combination
+//    has a screen, not how a real one looks. Plus a pill, playing a card, and a mockup of
+//    Investigator.vue's full-card mode (no caller uses it; kept to look at).
+//  - the question corpus (`?hudCorpus`: harness/corpus/view, one captured game state per
+//    signature from triage.mjs --view): the combinations real play reaches, on their own board.
 //  - the latest e2e run of each scenario on each device (its shots.json, written by run.mjs):
 //    the screens only real flows reach (reels, playback, reveals, scenes).
 //  - the pages outside a game (lobby, decks, cards, settings…), signed in as roland or as a guest.
 //  - the screens before a game starts (settings, deck choice, setup questions), walked on the API.
-//   node harness/e2e/catalog.mjs --base http://localhost:8301 [--device all|<list>] [--only fixtures|pages|setup]   capture, then build
+//   node harness/e2e/catalog.mjs --base http://localhost:8301 [--device all|<list>] [--only fixtures|corpus|pages|setup]   capture, then build
 //   node harness/e2e/catalog.mjs --build                                             build only
 // Writes out/ui-catalog/index.html; the images stay where the runs wrote them.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -35,8 +40,8 @@ async function retry(fn) {
 const deviceArg = opt('device', 'all')
 const devices = deviceArg === 'all' ? Object.keys(DEVICES) : deviceArg.split(',')
 
-async function captureFixtures(base, device) {
-  const dir = resolve(out, `ui-fixtures-${device}`)
+async function captureFixtures(base, device, mode = 'protocol') {
+  const dir = resolve(out, `${CAPTURES[mode].prefix}-${device}`)
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const { gameId, tokens } = await importFixture(resolve(here, 'fixtures', 'gathering-3p.json'))
@@ -44,7 +49,8 @@ async function captureFixtures(base, device) {
   const table = await openTable({ base, gameId, device, seats: [{ ...seat, token: tokens[seat.name] }] })
   const page = table.seats[seat.name].page
   const shots = []
-  async function snap(name) {
+  // `kind` names the shot's section outright (a mockup), instead of reading it off the screen.
+  async function snap(name, kind) {
     // Settled: two reads 600 ms apart agree (a stage's entrance runs a few hundred ms).
     let prev = ''
     for (let t = 0; t < 10; t++) {
@@ -55,12 +61,28 @@ async function captureFixtures(base, device) {
     }
     const screen = await retry(() => table.read(seat.name))
     const modals = await retry(() => table.modals(seat.name))
-    const file = `${String(shots.length + 1).padStart(2, '0')}-${name.replace(/[^\w@-]+/g, '_')}.png`
+    const file = `${String(shots.length + 1).padStart(2, '0')}-${name.replace(/[^\w@-]+/g, '_').slice(0, 80)}.png`
     await page.screenshot({ path: resolve(dir, file) })
-    shots.push({ file, step: shots.length + 1, stepName: name, label: name, seat: seat.name, surfaces: screen.surfaces, modals, pills: screen.pills, playback: screen.playback })
+    shots.push({ file, step: shots.length + 1, stepName: name, label: name, seat: seat.name, surfaces: kind ? [{ kind, label: name }] : screen.surfaces, modals: kind ? [] : modals, pills: screen.pills, playback: screen.playback })
     console.log(`${device} ${name}: ${kindOf(shots.at(-1))}`)
   }
   const missed = (what) => (e) => console.log(`${device}: no ${what} (${e.message.split('\n')[0]})`)
+  if (mode === 'corpus') {
+    // The gallery replaces the whole game with each captured state (Game.vue `replace`).
+    const url = (q) => `${base}/#/games/${gameId}?hudCorpus&hudFixture=${encodeURIComponent(q)}`
+    const names = JSON.parse(readFileSync(resolve(here, '../corpus/view/index.json'), 'utf8')).map((e) => e.name)
+    await page.goto(url(names[0]))
+    await page.reload()
+    await page.waitForSelector('[data-testid=hud-fixture-gallery] option', { state: 'attached', timeout: 60000 })
+    await page.addStyleTag({ content: '.hud-fixture-gallery{display:none!important}' })
+    for (const name of names) {
+      await retry(() => page.goto(url(name)))
+      await snap(name)
+    }
+    writeFileSync(resolve(dir, 'shots.json'), JSON.stringify(shots, null, 1))
+    await table.close()
+    return
+  }
   // Playing a card, on the real game (fixture mode has no dock): Roland's turn. A mouse opens the
   // action picker from the dock's play-card button; a finger (the dock folded away) taps the
   // card in hand, which opens its card view instead.
@@ -71,6 +93,27 @@ async function captureFixtures(base, device) {
   } else {
     await page.locator('[data-dock-category="playCard"]').first().click({ timeout: 10000 }).then(() => snap('Board/ActionPicker'), missed('action picker'))
   }
+  // Investigator.vue's full-card mode, which no caller uses (all pass `portrait`): drawn with
+  // Roland's own props over the board (dev server only: the page imports the component).
+  const mock = await page.evaluate(async () => {
+    let inst = document.querySelector('.portrait-container')?.__vueParentComponent
+    while (inst && inst.type.__name !== 'Investigator') inst = inst.parent
+    if (!inst) return 'no Investigator portrait on the board'
+    const src = await (await fetch('/src/arkham/components/Investigator.vue')).text()
+    const vueUrl = src.match(/from "([^"]*\/deps\/vue\.js\?v=[^"]+)"/)?.[1]
+    if (!vueUrl) return 'no vue import in the served component'
+    const { h, render } = await import(vueUrl)
+    const { default: Investigator } = await import('/src/arkham/components/Investigator.vue')
+    const box = document.createElement('div')
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;overflow:auto;padding:16px;background:#1c1c22'
+    document.body.append(box)
+    const vnode = h(Investigator, { ...inst.props, portrait: false })
+    vnode.appContext = inst.appContext
+    render(vnode, box)
+    return true
+  }).catch((e) => e.message)
+  if (mock === true) await snap('Mockup/Investigator full card', 'mockup')
+  else console.log(`${device}: no investigator mockup (${mock})`)
   const url = (q) => `${base}/#/games/${gameId}?hudFixture=${encodeURIComponent(q)}`
   // The gallery mode is read once when the game view mounts: load the page with it.
   await page.goto(url('0'))
@@ -94,6 +137,8 @@ async function captureFixtures(base, device) {
 // The pages outside a game. `:deck` and `:game` stand for roland's first deck and a fresh game.
 const PAGES = ['/', '/new-game', '/watch', '/decks', '/deck/:deck', '/cards', '/campaigns/new', '/achievements', '/settings', '/reports', '/reports/new', '/about', '/card-builder', '/card-builder/marketplace', '/games/:game/log', '/games/:game/replay']
 const GUEST_PAGES = ['/sign-in', '/sign-up', '/password-reset']
+// As e2e-admin, whom the dev database marks admin by hand (README); without it they are skipped.
+const ADMIN_PAGES = ['/admin', '/admin/rooms', '/admin/archives', '/admin/stats', '/admin/notifications', '/admin/users', '/admin/submissions', '/admin/board', '/admin/board-3ed']
 
 async function capturePages(base, device) {
   const dir = resolve(out, `ui-pages-${device}`)
@@ -105,9 +150,10 @@ async function capturePages(base, device) {
   const deckId = (Array.isArray(decks) ? decks : decks?.decks ?? [])[0]?.id
   const browser = await chromium.launch()
   const shots = []
-  for (const [seat, list] of [[SEATS[0].name, PAGES], ['guest', GUEST_PAGES]]) {
+  const adminToken = await loginSeat('admin')
+  for (const [seat, list] of [[SEATS[0].name, PAGES], ['guest', GUEST_PAGES], ['admin', ADMIN_PAGES]]) {
     const ctx = await browser.newContext({ ...DEVICES[device], locale: 'ko-KR' })
-    if (seat !== 'guest') await ctx.addCookies([{ name: 'arkham-token', value: token, url: base }])
+    if (seat !== 'guest') await ctx.addCookies([{ name: 'arkham-token', value: seat === 'admin' ? adminToken : token, url: base }])
     await ctx.addInitScript(() => localStorage.setItem('language', 'ko'))
     const page = await ctx.newPage()
     for (const p of list) {
@@ -115,6 +161,8 @@ async function capturePages(base, device) {
       await retry(() => page.goto(`${base}/#${p.replace(':deck', deckId).replace(':game', gameId)}`))
       await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {})
       await sleep(1500)
+      // The router sends a non-admin home.
+      if (seat === 'admin' && !page.url().includes('#/admin')) { console.log(`${device}: e2e-admin is not an admin; admin pages skipped`); break }
       const file = `${String(shots.length + 1).padStart(2, '0')}-${p.replace(/[^\w-]+/g, '_')}.png`
       await page.screenshot({ path: resolve(dir, file) })
       const modals = await page.evaluate(() => [...document.querySelectorAll('.draggable, [data-card-sheet]')].filter((el) => el.getBoundingClientRect().width > 0).map((el) => ({ kind: el.matches('[data-card-sheet]') ? 'cardSheet' : 'draggable', label: (el.querySelector('.header-title')?.textContent ?? el.getAttribute('aria-label') ?? '').trim() })))
@@ -240,13 +288,15 @@ const KINDS = {
   board: '보드 (포커스 화면 없음)',
   page: '게임 밖 페이지',
   setup: '게임 시작 전 (설정·덱 선택·준비)',
+  mockup: '목업 (쓰이지 않는 분기, 참고용)',
 }
 
 // This script's own captures (the rest are e2e runs), in the order their rows come after the e2e ones.
 const CAPTURES = {
-  protocol: { prefix: 'ui-fixtures', name: '프로토콜 샘플' },
-  pages: { prefix: 'ui-pages', name: '게임 밖 페이지' },
-  setup: { prefix: 'ui-setup', name: '게임 시작 전 (API로 진행)' },
+  corpus: { prefix: 'ui-corpus', name: '실제 조합 (코퍼스)', about: '백엔드 실제 플레이(무작위 진행)에서 나온 질문 조합마다 하나, 그 게임 보드 그대로' },
+  protocol: { prefix: 'ui-fixtures', name: '전체 조합 샘플 (합성)', about: '백엔드 Question/UI 생성자마다 하나를 개모임 보드 위 roland 화면에. ChooseOne 계열은 모든 UI 종류를 한꺼번에 담은 합성 질문이라 실제로는 오지 않는 모양이지만, 모든 조합에 화면이 있는지 보는 용도. 행동 선택·카드 보기·알약·목업도 여기서' },
+  pages: { prefix: 'ui-pages', name: '게임 밖 페이지', about: 'roland로 로그인, 로그인 화면들은 손님, 관리자 화면은 e2e-admin' },
+  setup: { prefix: 'ui-setup', name: '게임 시작 전 (API로 진행)', about: '개모임 단독 게임을 덱 선택부터 첫 차례까지, 밤의 열성 캠페인의 첫 화면들. 모두 첫 선택지로 진행' },
 }
 const rank = (source) => Object.keys(CAPTURES).indexOf(source)
 
@@ -318,15 +368,12 @@ a{color:#c9b98a}nav.filter{position:sticky;top:0;background:#16161acc;backdrop-f
 .cell img{height:var(--h,300px);border:1px solid #333;border-radius:4px;background:#000}
 .cell.none{height:var(--h,300px);width:120px;border:1px dashed #333;border-radius:4px;justify-content:center;align-items:center;color:#666}
 .cell.fail img{border-color:#c44}.tag{color:#e0a050;font-weight:normal}
-body.hide-protocol [data-source=protocol],body.hide-pages [data-source=pages],body.hide-setup [data-source=setup],body.hide-e2e [data-source=e2e]{display:none}
+${['e2e', ...Object.keys(CAPTURES)].map((k) => `body.hide-${k} [data-source=${k}]`).join(',')}{display:none}
 </style></head><body><main>
 <h1>UI 카탈로그 — 기기별 화면</h1>
 <p class="meta">${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC 생성 · 기기: ${devs.map((d) => `${d} ${DEVICES[d].viewport.width}×${DEVICES[d].viewport.height}`).join(', ')}<br>
-행 하나 = 같은 장면을 기기별로. 출처는 네 가지: <b>프로토콜 샘플</b>(백엔드 Question/UI 생성자마다 하나, 개모임 보드 위 roland 화면. 행동 선택·알약도 여기서), <b>e2e</b>(시나리오별 최신 실행의 단계 스크린샷), <b>게임 밖 페이지</b>(roland로 로그인, 로그인 화면들은 손님), <b>게임 시작 전</b>(개모임 단독 게임을 설정부터 첫 차례까지, 밤의 열성 캠페인의 첫 화면들. 모두 첫 선택지로 진행). 기기마다 다른 서피스가 뜨면 칸 아래 주황 글씨로 표시합니다. 이미지를 누르면 원본이 열립니다.</p>
-<nav class="filter"><label><input type="checkbox" checked onchange="document.body.classList.toggle('hide-protocol',!this.checked)"> 프로토콜 샘플</label>
-<label><input type="checkbox" checked onchange="document.body.classList.toggle('hide-e2e',!this.checked)"> e2e</label>
-<label><input type="checkbox" checked onchange="document.body.classList.toggle('hide-pages',!this.checked)"> 게임 밖 페이지</label>
-<label><input type="checkbox" checked onchange="document.body.classList.toggle('hide-setup',!this.checked)"> 게임 시작 전</label>
+행 하나 = 같은 장면을 기기별로. 출처: <b>e2e</b>(시나리오별 최신 실행의 단계 스크린샷)${Object.values(CAPTURES).map((c) => `, <b>${c.name}</b>(${c.about})`).join('')}. 기기마다 다른 서피스가 뜨면 칸 아래 주황 글씨로 표시합니다. 이미지를 누르면 원본이 열립니다.</p>
+<nav class="filter">${[['e2e', 'e2e'], ...Object.entries(CAPTURES).map(([k, c]) => [k, c.name])].map(([k, name]) => `<label><input type="checkbox" checked onchange="document.body.classList.toggle('hide-${k}',!this.checked)"> ${esc(name)}</label>`).join('\n')}
 · 크기 <input type="range" min="140" max="700" value="300" oninput="document.body.style.setProperty('--h',this.value+'px')">
 · ${present.map((k) => `<a href="#${k}">${esc(KINDS[k] ? KINDS[k].split(' (')[0] : k)}</a>`).join(' · ')}</nav>
 ${coverage}
@@ -348,6 +395,8 @@ if (!args.includes('--build')) {
   const only = opt('only')
   for (const d of devices) {
     if (!only || only === 'fixtures') await captureFixtures(base, d)
+    // Only once harness/corpus/view holds a triage (README: Question corpus triage).
+    if ((!only || only === 'corpus') && existsSync(resolve(here, '../corpus/view/index.json'))) await captureFixtures(base, d, 'corpus')
     if (!only || only === 'pages') await capturePages(base, d)
   }
   if (!only || only === 'setup') await captureSetup(base, devices)
