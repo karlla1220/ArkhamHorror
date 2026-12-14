@@ -16,6 +16,7 @@ The frontend is an interpreter of backend messages. The Haskell backend implemen
 - Classify each backend sum type (Question, Message, AbilityType, Source, Target…) once, in `frontend/src/arkham/interpreter/`, with an exhaustive `switch` on `tag` (a `never` check, no silent `default`).
 - Components render `ActionHubViewModel` (`useActionHub`); they don't re-classify raw `game.question` or Message tags. Which surface owns a question is `hub.surface`; what a choice is, its `kind`.
 - Prefer one display path explained in its code over a new rule here: when a case needs special handling, unify the path and comment the why where it lives.
+- Answer every combination the backend can send, whether or not a real game has reached it yet: each Question shape with any mix of choice kinds has a screen that draws it, a fallback included. The protocol samples (`tests/fixtures/protocol/samples.json`, one per constructor; the `ChooseOne` family carries every UI kind at once) check this; the question corpus (`harness/corpus`) shows the combinations real play reaches.
 
 ## Terms
 Use these words in code comments, threads and review requests. Code names stay as they are.
@@ -26,11 +27,13 @@ From backend state (reproducible):
 |---|---|---|
 | 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
-| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` |
+| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
+| 선택 창 (choice window) | Upstream's draggable window: the fallback for every question no redesigned surface draws (story reads, amounts, searches, focused cards and tokens, a skill test's buttons outside its screen) | `ChoiceModal.vue` → `Question.vue` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
 | 판정 기록 (test feed) | The log rows inside the skill-test screen | `SkillTestFocusModal.vue` |
+| UI 카탈로그 (UI catalog) | Every screen on every device side by side, grouped by surface: the reference for unifying the theme | `harness/e2e/catalog.mjs` → `out/ui-catalog/index.html` |
 
 Transient, not reproduced on reload (the two exceptions above):
 
