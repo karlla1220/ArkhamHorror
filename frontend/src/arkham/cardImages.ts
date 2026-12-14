@@ -36,6 +36,21 @@ export function artCrop(type?: string | null): string {
   return ART_CROP[type ?? ''] ?? '50% 22%'
 }
 
+// Square miniature seal crops (LogPart inline refs): centred on each card frame's
+// illustration window so zoomed square thumbnails clear cost circles, crests, and text boxes.
+const SEAL_ART_CROP: Record<string, string> = {
+  enemy: '50% 80%',
+  location: '50% 31%',
+  treachery: '50% 24%',
+  event: '50% 28%',
+  skill: '52% 28%',
+  asset: '52% 30%',
+}
+
+export function sealArtCrop(type?: string | null): string {
+  return SEAL_ART_CROP[type ?? ''] ?? '52% 30%'
+}
+
 // A handful of acts and agendas end their id in a letter that disambiguates two
 // printings rather than naming a side, so the generic strip-the-side rule below
 // would resolve them onto a different card's front.

@@ -8,13 +8,13 @@
  * lines were hardcoded English.
  */
 import { computed } from 'vue'
-import { artCrop, cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { cardArt, cardImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
 import { useDbCardStore } from '@/stores/dbCards'
 import { logRefName as sharedRefName } from '@/arkham/logRefName'
 import type { LogPart, LogRef } from '@/arkham/types/GameLog'
 import { formatKey, logKeyTitle } from '@/arkham/types/Log'
-import { investigatorClass, splitRunes, type CssClassFlags } from '@/arkham/helpers'
+import { investigatorClass, splitRunes, type CssClassFlags, type RuneSegment } from '@/arkham/helpers'
 import { useI18n } from 'vue-i18n'
 import { renderLogPart } from '@/arkham/logTranscript'
 
@@ -54,12 +54,77 @@ function refImageId(ref: LogRef): string | undefined {
   return ref.cardId ?? ref.entityId ?? undefined
 }
 
-/* A card ref reads as a chip: a tiny art token (a round portrait for an investigator) before its name. */
-function refThumb(ref: LogRef): { src: string; round: boolean; crop: string } | null {
-  if (!ref.cardCode) return null
-  if (ref.kind === 'RefInvestigator') return { src: portraitThumb(ref.cardCode, '', 30), round: true, crop: '' }
-  return { src: cardImage(ref.cardCode, ref.faceDown ? 'b' : ''), round: false, crop: artCrop(ref.kind.slice(3).toLowerCase()) }
+/* Resolve the card's actual type when the backend sends a generic RefCard (draws, plays,
+ * discards): without this, an enemy card referenced as RefCard crops the top text box
+ * instead of its bottom illustration and loses its crimson semantic tone. */
+function refCardType(ref: LogRef): string | null {
+  if (ref.kind === 'RefCard' && ref.cardCode) {
+    return dbCards.getDbCard(cardArt(ref.cardCode))?.type_code ?? null
+  }
+  const kind = ref.kind.slice(3).toLowerCase()
+  return kind || null
 }
+
+/* A card ref carries a miniature sepia-rimmed seal (a round portrait for an investigator)
+ * beside its underlined name. */
+function refThumb(ref: LogRef, type: string | null): { src: string; round: boolean; crop: string } | null {
+  if (!ref.cardCode) return null
+  if (ref.kind === 'RefInvestigator') return { src: portraitThumb(ref.cardCode, '', 60), round: true, crop: '' }
+  return {
+    src: thumbOf(cardImage(ref.cardCode, ref.faceDown ? 'b' : ''), 150),
+    round: false,
+    crop: sealArtCrop(type),
+  }
+}
+
+/* Glue the miniature seal to the first visible character (plus any leading rune) inside a
+ * nowrap lead span so the seal can never orphan alone at a line end, while keeping the
+ * rest of the ref pure inline so Korean particles stay attached and long names wrap cleanly. */
+function splitLeadSegments(name: string): { lead: RuneSegment[]; rest: RuneSegment[] } {
+  const segs = splitRunes(name)
+  const lead: RuneSegment[] = []
+  const rest: RuneSegment[] = []
+  let locked = false
+  for (const seg of segs) {
+    if (locked) {
+      rest.push(seg)
+      continue
+    }
+    if (seg.text === undefined) {
+      lead.push(seg)
+      continue
+    }
+    const chars = Array.from(seg.text)
+    const firstNonSpace = chars.findIndex((ch) => !/\s/.test(ch))
+    if (firstNonSpace === -1) {
+      lead.push(seg)
+      continue
+    }
+    lead.push({ text: chars.slice(0, firstNonSpace + 1).join('') })
+    const tail = chars.slice(firstNonSpace + 1).join('')
+    if (tail) rest.push({ text: tail })
+    locked = true
+  }
+  return { lead, rest }
+}
+
+const refView = computed(() => {
+  if (props.part.tag !== 'LogRefPart') return null
+  const ref = props.part.contents
+  const type = refCardType(ref)
+  const thumb = refThumb(ref, type)
+  const name = refName(ref)
+  const { lead, rest } = thumb ? splitLeadSegments(name) : { lead: [], rest: splitRunes(name) }
+  return {
+    kind: ref.kind,
+    type,
+    investigatorClass: refClass(ref),
+    imageId: refImageId(ref),
+    thumb,
+    lead,
+    rest,
+  }
+})
 
 const i18nKey = computed(() =>
   props.part.tag === 'LogI18n' ? props.part.contents[0] : '',
@@ -110,25 +175,39 @@ const plural = computed(() => {
   </i18n-t>
 
   <span
-    v-else-if="part.tag === 'LogRefPart'"
+    v-else-if="refView"
     class="log-ref"
-    :class="[`log-ref--${part.contents.kind}`, refClass(part.contents), { 'log-ref--chip': refThumb(part.contents) }]"
-    :data-image-id="refImageId(part.contents)"
-    ><span
-      v-if="refThumb(part.contents)"
-      class="card-chip-thumb"
-      :class="{ 'card-chip-thumb--round': refThumb(part.contents)?.round }"
-      aria-hidden="true"
-      ><img
-        :src="thumbOf(refThumb(part.contents)?.src ?? '', 48) || undefined"
-        alt=""
-        :class="{ 'card-token-art': !refThumb(part.contents)?.round }"
-        :style="{ '--art-crop': refThumb(part.contents)?.crop }"
-        draggable="false" /></span
-    ><template v-for="(seg, i) in splitRunes(refName(part.contents))" :key="i"
-      ><i v-if="seg.rune" class="log-rune" :class="`rune-${seg.rune}`" /><template v-else>{{
-        seg.text
-      }}</template></template
+    :class="[
+      `log-ref--${refView.kind}`,
+      refView.type && `log-ref--type-${refView.type}`,
+      refView.investigatorClass,
+      { 'log-ref--chip': refView.thumb },
+    ]"
+    :data-image-id="refView.imageId"
+    ><span v-if="refView.thumb" class="log-ref__lead"
+      ><span
+        class="card-chip-thumb"
+        :class="{ 'card-chip-thumb--round': refView.thumb.round }"
+        aria-hidden="true"
+        ><img
+          :src="refView.thumb.src || undefined"
+          alt=""
+          :class="{ 'card-token-art': !refView.thumb.round }"
+          :style="{ '--art-crop': refView.thumb.crop, '--art-zoom': '1.9' }"
+          draggable="false" /></span
+      ><span v-if="refView.lead.length" class="log-ref__name"
+        ><template v-for="(seg, i) in refView.lead" :key="i"
+          ><i v-if="seg.rune" class="log-rune" :class="`rune-${seg.rune}`" /><template v-else>{{
+            seg.text
+          }}</template></template
+        ></span
+      ></span
+    ><span v-if="refView.rest.length" class="log-ref__name"
+      ><template v-for="(seg, i) in refView.rest" :key="i"
+        ><i v-if="seg.rune" class="log-rune" :class="`rune-${seg.rune}`" /><template v-else>{{
+          seg.text
+        }}</template></template
+      ></span
     ></span
   >
 
@@ -170,40 +249,153 @@ const plural = computed(() => {
 </template>
 
 <style scoped>
+/* Journal Ink & Seal: inline card/entity references read as illustrated prose marginalia
+   (antique ink, fine underline beneath the text only, and a miniature sepia-rimmed seal)
+   rather than boxed chat-app mention pills. Pure `display: inline` keeps Korean particles
+   attached and lets long card names wrap cleanly across lines. */
 .log-ref {
-  color: #bbb;
+  --ref-ink: #f2e2be;
+  --ref-rule: rgba(208, 180, 124, 0.56);
+  --ref-ring: rgba(208, 180, 124, 0.68);
+  --ref-glow: color-mix(in oklch, var(--usable) 38%, transparent);
+
+  display: inline;
+  color: var(--ref-ink);
+  font-weight: 700;
   cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+  transition: color 120ms ease;
 }
 
-.log-ref--chip {
-  padding: 0 0.3em 0 0.12em;
-  border-radius: 4px;
-  border: 1px solid rgba(196, 169, 118, 0.28);
-  background: rgba(255, 255, 255, 0.05);
+.log-ref__lead {
   white-space: nowrap;
 }
 
-/* Lightened class colours, not the --guardian/--survivor tokens themselves.
-   Those are built to be fills and borders; as text on this panel they fail
-   badly -- survivor is 3.45:1 on the plain background and 2.28:1 on the green
-   result band, where a name is read most often.
+.log-ref__name {
+  text-decoration-line: underline;
+  text-decoration-color: var(--ref-rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  text-decoration-skip-ink: auto;
+  transition: text-decoration-color 120ms ease;
+}
 
-   These are the smallest lift toward white that clears 4.5:1 on every surface a
-   name can land on: the panel, a group block, its header and its result band
-   (green, red or neutral), a chat card, a Record entry and the turn banner. The
-   green pass band is the binding case at 4.5; everything else is 5+. The
-   fallback keeps --multiclass, which already passes.
+.log-ref .card-chip-thumb {
+  position: relative;
+  width: clamp(14px, 1.24em, 26px);
+  height: clamp(14px, 1.24em, 26px);
+  margin-right: 0.28em;
+  border-radius: 2px;
+  vertical-align: -0.24em;
+  box-shadow:
+    0 0 0 1px var(--ref-ring),
+    0 1px 3px rgba(0, 0, 0, 0.82);
+  filter: sepia(0.16) contrast(1.06);
+  transition: box-shadow 120ms ease, filter 120ms ease;
+}
 
-   If a new tinted surface gets an investigator name on it, re-check these. */
-.log-ref--RefInvestigator { color: var(--multiclass); }
-.log-ref--RefInvestigator.guardian { color: #81c5fd; }
-.log-ref--RefInvestigator.seeker { color: #f2b263; }
-.log-ref--RefInvestigator.rogue { color: #8cce90; }
-.log-ref--RefInvestigator.mystic { color: #d4b0f7; }
-.log-ref--RefInvestigator.survivor { color: #f7acb0; }
-.log-ref--RefInvestigator.neutral { color: var(--neutral); }
-.log-ref--RefLocation { color: #9ecbe8; }
-.log-ref--RefEnemy { color: #e39b94; }
+.log-ref .card-chip-thumb--round {
+  border-radius: 50%;
+}
+
+.log-ref .card-chip-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+.log-ref:hover {
+  color: var(--hovered);
+}
+
+.log-ref:hover .log-ref__name {
+  text-decoration-color: var(--usable);
+  text-decoration-thickness: 1.5px;
+}
+
+.log-ref:hover .card-chip-thumb {
+  box-shadow:
+    0 0 0 1px var(--usable),
+    0 0 8px var(--ref-glow),
+    0 1px 3px rgba(0, 0, 0, 0.82);
+  filter: sepia(0) contrast(1.08);
+}
+
+/* Muted antique ink tones that clear WCAG AA (4.5:1+) on every surface a log ref can land
+   on: the dark log panel, group blocks, green pass / red fail bands, playing highlights,
+   Record entries, and the obsidian playback modal. The olive pass band is the binding case. */
+.log-ref--RefInvestigator {
+  --ref-ink: #f2e2be;
+  --ref-rule: rgba(212, 184, 128, 0.6);
+  --ref-ring: rgba(212, 184, 128, 0.72);
+}
+.log-ref--RefInvestigator.guardian {
+  --ref-ink: #b8d8f4;
+  --ref-rule: rgba(136, 184, 224, 0.62);
+  --ref-ring: rgba(136, 184, 224, 0.72);
+}
+.log-ref--RefInvestigator.seeker {
+  --ref-ink: #f4cfa0;
+  --ref-rule: rgba(224, 168, 92, 0.64);
+  --ref-ring: rgba(224, 168, 92, 0.74);
+}
+.log-ref--RefInvestigator.rogue {
+  --ref-ink: #b8ddb4;
+  --ref-rule: rgba(144, 198, 138, 0.6);
+  --ref-ring: rgba(144, 198, 138, 0.7);
+}
+.log-ref--RefInvestigator.mystic {
+  --ref-ink: #dcc4f2;
+  --ref-rule: rgba(182, 144, 222, 0.64);
+  --ref-ring: rgba(182, 144, 222, 0.74);
+}
+.log-ref--RefInvestigator.survivor {
+  --ref-ink: #f5bcc0;
+  --ref-rule: rgba(224, 134, 140, 0.64);
+  --ref-ring: rgba(224, 134, 140, 0.74);
+}
+.log-ref--RefInvestigator.neutral {
+  --ref-ink: #e8e0cf;
+  --ref-rule: rgba(200, 194, 180, 0.56);
+  --ref-ring: rgba(200, 194, 180, 0.68);
+}
+
+.log-ref--RefLocation,
+.log-ref--type-location {
+  --ref-ink: #bdd8ea;
+  --ref-rule: rgba(148, 186, 212, 0.62);
+  --ref-ring: rgba(148, 186, 212, 0.68);
+}
+
+.log-ref--RefLocation .log-ref__name,
+.log-ref--type-location .log-ref__name {
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.4px;
+}
+
+.log-ref--RefEnemy,
+.log-ref--type-enemy {
+  --ref-ink: #f3b8b0;
+  --ref-rule: rgba(208, 86, 76, 0.76);
+  --ref-ring: rgba(208, 86, 76, 0.8);
+}
+
+.log-ref--RefTreachery,
+.log-ref--type-treachery {
+  --ref-ink: #dec9f0;
+  --ref-rule: rgba(168, 126, 202, 0.66);
+  --ref-ring: rgba(168, 126, 202, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-ref,
+  .log-ref__name,
+  .log-ref .card-chip-thumb {
+    transition: none;
+  }
+}
 
 .log-num {
   font-variant-numeric: tabular-nums;
