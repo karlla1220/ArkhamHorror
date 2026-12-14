@@ -205,7 +205,8 @@ function requestUndo() {
   overflow: hidden;
   color: white;
   font-size: 0.8em;
-  line-height: 1.5;
+  line-height: 1.65;
+  word-break: keep-all;
 }
 
 .log-group--good { --tone: var(--spooky-green); }

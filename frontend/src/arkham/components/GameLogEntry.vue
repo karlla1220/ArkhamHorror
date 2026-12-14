@@ -407,7 +407,8 @@ function requestUndo() {
   margin: 0;
   color: white;
   font-size: 0.8em;
-  line-height: 1.5;
+  line-height: 1.65;
+  word-break: keep-all;
   border-bottom: 1px solid rgba(255, 255, 255, 0.055);
 }
 
@@ -543,6 +544,26 @@ button.log-test__band:focus-visible {
 .log-chat__who.mystic { background: var(--mystic); }
 .log-chat__who.survivor { background: var(--survivor); }
 .log-chat__who.neutral { background: var(--neutral); }
+
+/* Keep dark speaker text and clean badge chrome when the speaker is a LogRefPart. */
+.log-chat__who.log-ref,
+.log-chat__who.log-ref.log-ref--RefInvestigator,
+.log-chat__who.log-ref:hover {
+  color: #12151b;
+  text-shadow: none;
+}
+
+.log-chat__who :deep(.log-ref__name) {
+  text-decoration: none;
+}
+
+.log-chat__who :deep(.card-chip-thumb) {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  filter: none;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
 
 .log-chat__words {
   margin: 0;

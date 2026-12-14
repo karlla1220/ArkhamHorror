@@ -500,7 +500,7 @@ h2.title {
   height: 100%;
   object-fit: cover;
   object-position: var(--art-crop, 50% 22%);
-  transform: scale(2.2);
+  transform: scale(var(--art-zoom, 2.2));
   transform-origin: var(--art-crop, 50% 22%);
 }
 

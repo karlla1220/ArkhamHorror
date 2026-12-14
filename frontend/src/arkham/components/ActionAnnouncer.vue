@@ -497,9 +497,30 @@ onBeforeUnmount(() => {
 }
 
 .action-announcer__sentence {
-  margin-top: 4px;
+  margin-top: 6px;
+  font-family: "BonMyeongjo", "Noto Sans", Georgia, serif;
   font-size: 0.95rem;
+  line-height: 1.75;
   color: #d8ccb0;
+  word-break: keep-all;
+}
+
+/* Playback modals are non-interactive (pointer-events: none), so inline refs keep
+   their antique prose look without advertising a hover pointer. */
+.action-announcer :deep(.log-ref) {
+  cursor: default;
+}
+
+/* Display headlines (markers and title scenes) drop the inline prose underline so the
+   miniature seal sits beside a clean monumental title. */
+.action-announcer--marker .action-announcer__sentence :deep(.log-ref__name),
+.action-announcer--title .fs-title :deep(.log-ref__name) {
+  text-decoration: none;
+}
+
+.action-announcer--marker .action-announcer__sentence :deep(.card-chip-thumb),
+.action-announcer--title .fs-title :deep(.card-chip-thumb) {
+  vertical-align: -0.18em;
 }
 
 .action-announcer__art-wrap {
