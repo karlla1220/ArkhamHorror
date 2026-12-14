@@ -1558,12 +1558,14 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
       // back mid-drain; putting it on the board would show the table an older state.
       if (seq < boardUpdate) return
       boardUpdate = seq
-      /* The log first: new rows that play back (ActionAnnouncer) take uiLock as they
-       * arrive, or wait their turn in front of this update, so the question it brings
-       * waits for them like it waits for a reveal. */
-      lockQueue.applying(seq, () => updateGameLog(updatedGame.log, updatedGame.scenarioSteps))
-      // And a screen about to play what this update brings (the test screen's reel) takes it here.
+      /* First a screen about to play what this update brings takes uiLock (the test
+       * screen's reel: the drawn tokens are told before anything they set off). Then the
+       * log: new rows that play back (ActionAnnouncer) take uiLock as they arrive, or wait
+       * their turn in front of this update, and so does a reveal or draw spotlight held
+       * for these rows (placed in `applying`), so the question it brings waits for them
+       * all like it waits for a reveal. */
       for (const hold of beforeApply) hold(updatedGame)
+      lockQueue.applying(seq, () => updateGameLog(updatedGame.log, updatedGame.scenarioSteps))
       const locked = uiLock.value
       // The lock was taken after this arrived: queue it, so the unlock restores the question.
       if (locked && !queued) qPush({ tag: 'GameUpdate', contents: payload, seq })
@@ -2056,6 +2058,10 @@ const handleResult = (result: ServerResult) => {
        * draw nobody asked to see must not stall this client's queue even for the
        * length of a decode. */
       if (settings.drawSpotlight === 'off') return
+      /* So are whose draw it is and its kind (plain strings): a draw this seat won't show
+       * never takes the lock, which would fold a skill test's screen while it decodes. */
+      if (!(solo.value === true || result.player === playerId.value)) return
+      if (settings.drawSpotlight === 'upkeep' && result.kind !== 'upkeep') return
       if (holdForRows(result, result.cards)) return
       if (uiLock.value) {
         qPush(result)
@@ -2072,14 +2078,6 @@ const handleResult = (result: ServerResult) => {
       gameDrewCardsDecoder
         .decodePromise(result as any)
         .then((r) => {
-          if (!(solo.value === true || r.player === playerId.value)) {
-            uiLock.value = false
-            return
-          }
-          if (settings.drawSpotlight === 'upkeep' && r.kind !== 'upkeep') {
-            uiLock.value = false
-            return
-          }
           // Re-takes the lock, and leaves it alone if it has nothing to show.
           if (!showDrawSpotlight({ title: format(r.title), cards: r.cards })) {
             uiLock.value = false
