@@ -516,6 +516,8 @@ onBeforeUnmount(() => {
   beams.clear()
   for (const e of [...fxEls]) drop(e)
   if (playing.value) emit('playing', false)
+  // A reel cut off mid-turn (the screen minimised) still lets go of the question it held.
+  if (spinning.size > 0) emit('reeling', false)
 })
 </script>
 

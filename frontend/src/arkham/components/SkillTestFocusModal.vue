@@ -6,7 +6,7 @@ import HybridCard from '@/arkham/components/HybridCard.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Card from '@/arkham/components/Card.vue'
@@ -97,6 +97,8 @@ const highlight = useBoardHighlight()
 const solo = inject<Ref<boolean>>('solo')
 const switchInvestigator = inject<((playerId: string) => void)>('switchInvestigator')
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
+// uiLock taken by this screen's own playback of a draw (below): it holds the question, not this screen.
+const reelLock = ref(false)
 
 const showSteps = ref(false)
 
@@ -301,8 +303,7 @@ const hasStorySpotlight = computed(() =>
 const SURFACES_OVER_TEST = new Set<Surface>(['damageAssignment', 'dedicatedScreen', 'cardReveal', 'agendaAct'])
 const modalVisible = computed(
   () =>
-    !skillTestResolving(props.game) &&
-    !uiLock.value &&
+    (reelLock.value || (!skillTestResolving(props.game) && !uiLock.value)) &&
     !hasStorySpotlight.value &&
     !SURFACES_OVER_TEST.has(hub.value.surface),
 )
@@ -625,19 +626,55 @@ const focusedInMedallion = computed(
   () => focusedChaosTokens.value.length > 0 && props.game.skillTestChaosTokens.length === 0,
 )
 // The tokens the duel row shows: the test's, or the one drawn and still in its window.
-const duelTokens = computed(() =>
-  props.game.skillTestChaosTokens.length > 0
-    ? props.game.skillTestChaosTokens
-    : focusedInMedallion.value
-      ? focusedChaosTokens.value
-      : [],
-)
+const duelTokensOf = (g: Game) => (g.skillTestChaosTokens.length > 0 ? g.skillTestChaosTokens : g.focusedChaosTokens)
+const duelTokens = computed(() => duelTokensOf(props.game))
 const committedBoxEl = ref<HTMLElement | null>(null)
 // The duel's playback: "continue" waits for it, and the stamp shows when it has played.
 const duelPlaying = ref(false)
 const duelVerdict = ref<'success' | 'failure' | null>(null)
 // A reel is turning: the drawn face isn't told yet (its effect row waits for the landing).
 const duelReeling = ref(false)
+/* A draw this screen shows is played before anything it led to: the update bringing the
+ * tokens takes uiLock before Game.vue applies it (beforeApply), so its question waits off
+ * the board as behind a reveal, and this screen stays up even if the test already moved on
+ * to applying its results, until the reels have landed and the verdict has played.
+ * Otherwise a choice asked with the token (Dexter Drake's elder sign) comes over a reel
+ * still turning, or with the screen gone and the face it is about never seen. */
+function setReelLock(on: boolean) {
+  if (on && !uiLock.value) uiLock.value = reelLock.value = true
+  else if (!on && reelLock.value) uiLock.value = reelLock.value = false
+}
+const duelEl = ref<unknown>(null)
+const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
+function holdForDraw(next: Game) {
+  const shown = new Set(duelTokens.value.map((tk) => tk.id))
+  // Only a duel on screen plays the draw (not a pill, not a minimised stage).
+  if (!duelEl.value || !duelTokensOf(next).some((tk) => !shown.has(tk.id))) return
+  setReelLock(true)
+  // Nothing to play (reduced motion): let go once the duel has had its look.
+  void nextTick(() => {
+    if (!duelReeling.value && !duelPlaying.value) setReelLock(false)
+  })
+}
+beforeApply.add(holdForDraw)
+let lingering: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => duelReeling.value || duelPlaying.value,
+  (busy) => {
+    clearTimeout(lingering)
+    if (busy) return
+    // A verdict just played and the screen folds once let go (the test is applying its
+    // results): a beat to read it first.
+    if (props.game.skillTestResults && skillTestResolving(props.game)) lingering = setTimeout(() => setReelLock(false), 1200)
+    else setReelLock(false)
+  },
+  { flush: 'sync' },
+)
+onBeforeUnmount(() => {
+  beforeApply.delete(holdForDraw)
+  clearTimeout(lingering)
+  setReelLock(false)
+})
 const skillNamesLabel = computed(() => skills.value.map(skillNameLabel).join(' / '))
 
 const revealedFaceSet = computed(() => {
@@ -1002,6 +1039,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
       <!-- Skill · chaos tokens · difficulty, and the playback of a reveal (SkillTestDuel). -->
       <SkillTestDuel
+        ref="duelEl"
         :game="game"
         :skillTest="skillTest"
         :chaosBag="chaosBag"

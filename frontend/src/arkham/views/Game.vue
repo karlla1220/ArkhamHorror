@@ -1562,6 +1562,8 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
        * arrive, or wait their turn in front of this update, so the question it brings
        * waits for them like it waits for a reveal. */
       lockQueue.applying(seq, () => updateGameLog(updatedGame.log, updatedGame.scenarioSteps))
+      // And a screen about to play what this update brings (the test screen's reel) takes it here.
+      for (const hold of beforeApply) hold(updatedGame)
       const locked = uiLock.value
       // The lock was taken after this arrived: queue it, so the unlock restores the question.
       if (locked && !queued) qPush({ tag: 'GameUpdate', contents: payload, seq })
@@ -3018,6 +3020,11 @@ provide('processing', processing)
 provide('chooseOrdered', chooseOrdered)
 provide('storyAnswerPending', storyAnswerPending)
 provide('uiLock', uiLock)
+/* Called with each update before the lock is sampled for it: a screen that will play what
+ * the update brings takes uiLock here, so the update's question waits for the playback
+ * the way it waits for a reveal (removed from the board, replayed on unlock). */
+const beforeApply = new Set<(next: Arkham.Game) => void>()
+provide('beforeApply', beforeApply)
 provideLockQueue(lockQueue)
 provide('backendQuestion', backendQuestion)
 provide('gameLog', gameLog)
