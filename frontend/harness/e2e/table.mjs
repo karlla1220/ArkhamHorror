@@ -236,11 +236,14 @@ export async function openTable({ base, gameId, seats, headed = false, onError, 
     seats: table,
     read: (name) => table[name].page.evaluate(readScreen, SURFACE_CLASSES),
     view: (name) => table[name].page.evaluate(readView, { surfaceClasses: SURFACE_CLASSES, readScreenSrc: readScreen.toString() }),
-    // Upstream's draggable windows (ChoiceModal, card windows): not a focus screen, so not in
-    // `surfaces`, but a modal on the screen all the same (the UI catalog groups shots by it).
-    modals: (name) => table[name].page.evaluate(() => [...document.querySelectorAll('.draggable')]
+    // Modals that are not focus screens, so not in `surfaces`, but on the screen all the same (the
+    // UI catalog groups shots by them): upstream's draggable windows (ChoiceModal, card windows)
+    // and a card's view (CardSheet: a tap on a phone).
+    modals: (name) => table[name].page.evaluate(() => [...document.querySelectorAll('.draggable, [data-card-sheet]')]
       .filter((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden')
-      .map((el) => ({ kind: 'draggable', label: (el.querySelector('.header-title')?.textContent ?? '').replace(/\s+/g, ' ').trim() }))),
+      .map((el) => el.matches('[data-card-sheet]')
+        ? { kind: 'cardSheet', label: el.getAttribute('aria-label') ?? '' }
+        : { kind: 'draggable', label: (el.querySelector('.header-title')?.textContent ?? '').replace(/\s+/g, ' ').trim() })),
     layout: (name) => table[name].page.evaluate(readLayout, { touch: Boolean(DEVICES[device].hasTouch) }),
     async reload(name) {
       segments[name].push(await current(name))
