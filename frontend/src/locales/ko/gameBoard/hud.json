@@ -309,8 +309,8 @@
   },
   "prompts": {
     "withSource": "{source} — {prompt}",
-    "withCountExact": "{prompt} ({count}개 선택)",
-    "withCountUpTo": "{prompt} (최대 {count}개 선택)",
+    "withCountExact": "{prompt} ({count}개 남음)",
+    "withCountUpTo": "{prompt} (최대 {count}개 남음)",
     "withSome": "{prompt} (원하는 만큼 선택)",
     "payCost": "비용 지불 — {cost}",
     "payCostGeneric": "비용을 지불할 대상을 선택하세요",

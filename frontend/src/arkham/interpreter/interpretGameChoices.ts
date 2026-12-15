@@ -994,9 +994,14 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   // The source the question names; failing that, the enemy whose attack is being resolved.
   const namedSource = envelope?.sources[0] ? resolveSourceEntity(game, envelope.sources[0]) : null
   const attacker = game.enemyAttackTargets?.[0]?.enemy
+  // A search's picks name no source; the searching investigator's open search does (Backpack).
+  const searchSource = investigatorId ? game.investigators?.[investigatorId]?.searchSource : null
+  const searching = searchSource ? resolveSourceEntity(game, searchSource, null) : null
   const promptSourceRef =
     (namedSource?.kind !== 'unknown' ? namedSource : null) ??
-    (attacker && game.enemies?.[attacker] ? resolveEntityByTagAndId(game, 'EnemyTarget', attacker) : namedSource)
+    (attacker && game.enemies?.[attacker] ? resolveEntityByTagAndId(game, 'EnemyTarget', attacker) : null) ??
+    (searching?.kind !== 'unknown' ? searching : null) ??
+    namedSource
 
   return {
     playerId,

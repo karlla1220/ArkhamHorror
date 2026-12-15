@@ -225,6 +225,8 @@ export type Investigator = {
   cardsUnderneath: Card[];
   sealedChaosTokens: ChaosToken[];
   foundCards: Record<string, Card[]>;
+  /** What is searching, while a search is open (Search.searchSource). */
+  searchSource: Source | null;
   xp: number;
   spentXp: number;
   physicalTrauma: number;
@@ -396,7 +398,7 @@ export const investigatorDecoder = JsonDecoder.object({
   usedAdditionalActions: JsonDecoder.failover([], additionalActionsDecoder),
   cardsUnderneath: JsonDecoder.array<Card>(cardDecoder, 'CardUnderneath'),
   sealedChaosTokens: JsonDecoder.array<ChaosToken>(chaosTokenDecoder, 'ChaosToken[]'),
-  search: JsonDecoder.nullable(searchDecoder).map((search) => search?.searchFoundCards || {}),
+  search: JsonDecoder.nullable(searchDecoder),
   xp: JsonDecoder.number(),
   spentXp: JsonDecoder.fallback(0, JsonDecoder.number()),
   physicalTrauma: JsonDecoder.number(),
@@ -423,7 +425,8 @@ export const investigatorDecoder = JsonDecoder.object({
   dreamingCards: dreamingCardsDecoder,
   dreamingCardLimit: v2Optional(JsonDecoder.number()),
 }, 'Investigator').map(({search, placement, usedAbilities, ...rest}) => ({
-  foundCards: search,
+  foundCards: search?.searchFoundCards || {},
+  searchSource: search?.searchSource ?? null,
   usedAbilityCardCodes: usedAbilities.map((u) => u.cardCode),
   usedAbilityTimes: Object.fromEntries(usedAbilities.flatMap((u) => (u.key ? [[u.key, u.times]] : []))),
   location: placement.tag === "AtLocation" ? placement.contents : "00000000-0000-0000-0000-000000000000",
