@@ -484,9 +484,10 @@ i.iconSkillAgility:before {
 .fs .question-choices button,
 .fs .question-choices a.button {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
+  grid-template-columns: 2.6rem minmax(0, 1fr);
   align-items: center;
-  min-height: 4.25rem;
+  /* The old bar's height and type: the paper changed the colour, not how much it reads. */
+  min-height: 3.25rem;
   padding: 6px 14px 6px 0;
   border: 1px solid rgba(60, 32, 10, 0.6);
   border-radius: 5px;
@@ -498,9 +499,9 @@ i.iconSkillAgility:before {
     var(--paper-base);
   box-shadow: inset 0 0 14px rgba(50, 24, 6, 0.7), 0 3px 10px rgba(0, 0, 0, 0.8);
   color: var(--paper-ink);
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 1.2em;
+  font-weight: 800;
+  line-height: 1.25;
   text-transform: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -511,7 +512,8 @@ i.iconSkillAgility:before {
   place-items: center;
   margin: 0 12px 0 0;
   border-right: 1px solid rgba(60, 32, 10, 0.28);
-  color: rgba(60, 32, 10, 0.75);
+  color: #3c200a;
+  font-size: 1.1em;
 }
 .fs .question-choices button:hover,
 .fs .question-choices a.button:hover {
