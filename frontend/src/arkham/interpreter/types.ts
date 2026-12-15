@@ -202,6 +202,11 @@ export interface AgendaActSpotlight {
   readOnly: boolean
   /** The back side's choice put to the lead; [] for the advance itself (`card.choiceIndex`). */
   choices: InterpretedChoice[]
+  /** The cards that choice is about (its QuestionLabel's labelCards: the card to add to a deck);
+   * [] for the advance itself. */
+  cards: string[]
+  /** That choice's own label (a QuestionLabel's "$...label..." key or words); null for the advance. */
+  prompt: string | null
 }
 
 export interface ActionHubViewModel {
