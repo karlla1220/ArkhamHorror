@@ -959,11 +959,10 @@ function agendaActSpotlight(
   if (viewerId !== lead && viewerAsked) return null
   if (!isGenericChoiceModalQuestion(game, lead, leadSeat)) return null
   if (pointsAtHidden(leadSeat.allChoices)) return null
-  // A card to add to a campaign deck is the scenario's resolution asking, after its story, not
-  // the act's back: the act that pushed the resolution (The Gathering's act 3, Spreading Flames'
-  // Blaze of Glory) stays on its back side in the state while the resolution runs. It is the
-  // generic choice screen's, which shows the card.
-  if (leadSeat.allChoices.some((c) => collectMessageTags((c.message as { messages?: unknown[] }).messages, 2).includes('AddCampaignCardToDeck'))) return null
+  // While a resolution runs, every question it asks (a card to add to a deck, a record, a
+  // choice) is the scenario's, not the act's: the act that pushed the resolution (The Gathering's
+  // act 3, Spreading Flames' Blaze of Glory) stays on its back side in the state until the end.
+  if (game.scenario?.inResolution) return null
   const card = findResolvingAgendaAct(game)
   if (!card) return null
   // The question's own words and cards go with it: the back side asks about a card (Dr. Henry
