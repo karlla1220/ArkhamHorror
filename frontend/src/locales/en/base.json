@@ -543,6 +543,7 @@
     "join": "Join"
   },
   "clickToViewDeck": "{base} — click to view deck",
+  "stackRemaining": "{count} more to come",
   "cardTitle": {
       "revelation": "Revelation",
       "revealed": "Revealed",

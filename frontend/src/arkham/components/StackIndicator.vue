@@ -14,10 +14,17 @@ const props = defineProps<{
 }>()
 
 const pips = computed(() => props.groups.map((group) => group.state))
-const popoverGroups = computed(() => props.groups)
+// Only the cards already seen (completed, current) show their faces: a card still to come is a
+// spoiler (a later act's title and text, a branch not taken), so the popover counts them instead.
+// That includes one sharing the current card's stage.
+const seen = (image: StackIndicatorGroup['images'][number]) => image.current || image.passed
+const popoverGroups = computed(() =>
+  props.groups.map((group) => ({ ...group, images: group.images.filter(seen) })).filter((group) => group.images.length > 0),
+)
+const toCome = computed(() => props.groups.reduce((n, group) => n + group.images.filter((image) => !seen(image)).length, 0))
 const hasCardGroups = computed(() => popoverGroups.value.some((group) => group.images.length > 1))
-// Anything to see beyond the current card: another stage, or several cards in one.
-const expandable = computed(() => popoverGroups.value.length > 1 || hasCardGroups.value)
+// Anything to see beyond the current card: a card already passed, or the count still to come.
+const expandable = computed(() => popoverGroups.value.length > 1 || hasCardGroups.value || toCome.value > 0)
 const placement = computed(() => props.placement ?? 'bottom')
 
 const currentPosition = computed(() => pips.value.findIndex((state) => state === 'current') + 1)
@@ -77,6 +84,7 @@ const tooltip = computed(() => {
             />
           </div>
         </div>
+        <div v-if="toCome > 0" class="stack-popover__to-come">{{ t('gameUi.stackRemaining', { count: toCome }) }}</div>
       </div>
     </template>
   </Dropdown>
@@ -180,6 +188,15 @@ const tooltip = computed(() => {
   flex-direction: row;
   align-items: flex-start;
   gap: 6px;
+}
+
+/* The cards still to come, as a count beside the faces already seen. */
+.stack-popover__to-come {
+  padding: 0 6px;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
 }
 </style>
 
