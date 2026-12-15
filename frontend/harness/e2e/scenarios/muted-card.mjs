@@ -2,7 +2,8 @@
 // brings the window back to be answered by hand. Roland holds Lucky! and has muted it; his
 // Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
 // His window passes it on its own (a toast says so) and the test fails; he undoes, and the
-// same window is his to answer this time.
+// same window is his to answer this time: the redo the backend now offers says the table was
+// undone (every device reads it), and the passing waits until the next answer spends it.
 import { id, surface, everyWindow } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -62,12 +63,28 @@ export const steps = [
       const box = await p.getByRole('button', { name: '되돌리기' }).first().boundingBox()
       await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
       await p.locator('.menu-items button', { hasText: '되돌리기' }).first().click()
-      await c.until('the undo to reach the engine', async () => (await c.engine.get()).scenarioSteps < before || 'not yet')
+      // Polled fast: a pass sent right after the undo would lift the step back up between two reads.
+      const stepsSeen = [before]
+      let polling = true
+      const poll = (async () => { while (polling) { const n = (await c.engine.get()).scenarioSteps; if (stepsSeen.at(-1) !== n) stepsSeen.push(n); await c.sleep(30) } })()
+      await c.until('the undo to reach the engine', async () => stepsSeen.some((n) => n < before) || `not yet: ${stepsSeen.join(',')}`)
+      polling = false
+      await poll
       await c.until('the Lucky! window back', async () => (luckyOffered(await rolandsQuestion(c)) ? true : 'not yet'), 10000)
       await c.sleep(3000) // long enough for a pass to have gone out, if one were sent
       if (!luckyOffered(await rolandsQuestion(c))) throw new Error('the window was passed again after the undo')
       await p.screenshot({ path: `${c.outDir}/after-undo.png` })
       return 'the window waits for Roland'
+    },
+  },
+  {
+    name: 'a reload (another device alike) reads the same redo from the backend: the window still waits',
+    run: async (c) => {
+      const p = c.page('roland')
+      await p.reload()
+      await c.sleep(4000) // the page is up and settled; a pass would have gone out by now
+      if (!luckyOffered(await rolandsQuestion(c))) throw new Error('the window was passed after a reload')
+      return 'still waiting after the reload'
     },
   },
 ]
