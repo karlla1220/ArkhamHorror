@@ -3,7 +3,7 @@
  * investigator card, or gone from the table), read off the backend's setting, so it works
  * where the card itself is out of sight (the skill-test screen covers the hand). The owner's
  * player turns one back on from here. */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
 import { SpeakerXMarkIcon } from '@heroicons/vue/20/solid'
@@ -12,6 +12,8 @@ import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { mutedCodesOf, setMuted } from '@/arkham/muteCard'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useMenu } from '@/composable/menu'
+import { useSettingsFocus } from '@/composable/settingsFocus'
 
 const props = withDefaults(
   defineProps<{ game: Game; playerId: string; investigatorId: string; placement?: 'top' | 'bottom' | 'left' | 'right' }>(),
@@ -19,6 +21,16 @@ const props = withDefaults(
 )
 const { t } = useI18n()
 const dbCards = useDbCardStore()
+
+const { menuItems } = useMenu()
+const { focusSetting } = useSettingsFocus()
+// Every card of the deck, to mute ahead of its window: Settings › Cards.
+const open = ref(false)
+function openSettings() {
+  open.value = false
+  focusSetting('muteCards')
+  menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
+}
 
 const codes = computed(() => mutedCodesOf(props.game, props.investigatorId))
 const owner = computed(() => props.game.investigators[props.investigatorId]?.playerId === props.playerId)
@@ -32,7 +44,7 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <Dropdown v-if="codes.length > 0" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
+  <Dropdown v-if="codes.length > 0" v-model:shown="open" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
     <button type="button" class="muted-chip" :title="t('hud.mute.listTitle', { count: codes.length })" :aria-label="t('hud.mute.listTitle', { count: codes.length })">
       <SpeakerXMarkIcon class="muted-chip__icon" aria-hidden="true" />
       <span class="muted-chip__count">{{ codes.length }}</span>
@@ -48,6 +60,7 @@ const rows = computed(() =>
             {{ t('hud.mute.unmute') }}
           </button>
         </div>
+        <button v-if="owner" type="button" class="muted-list__more" @click="openSettings">{{ t('hud.mute.allCards') }}</button>
       </div>
     </template>
   </Dropdown>
@@ -113,6 +126,16 @@ const rows = computed(() =>
   color: #fff;
   font-size: 11px;
   white-space: nowrap;
+  cursor: pointer;
+}
+.muted-list__more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--usable);
+  font-size: 0.75rem;
+  text-decoration: underline;
   cursor: pointer;
 }
 .muted-list__unmute:hover {

@@ -178,6 +178,7 @@ before/after view. A run of more than one scenario also writes
 | `muted-card` | Roland has muted Lucky! in his hand: its "would fail" window passes without asking (a toast says so); an undo brings the window back and it waits for him | ~14 s |
 | `mute-from-window` | Roland presses 🔇 beside the skip of his Lucky! window: Lucky! is muted and the window passes; the skill-test header's 🔇 list then turns it back on | ~10 s |
 | `mute-hand` | a muted Lucky! carries 🔇 in Roland's hand and in the HUD's list; turned back on from its card view (touch) or the list (mouse) | ~5 s |
+| `mute-settings` | the HUD's 🔇 list links to Settings › Cards, which lists Roland's reactions and fast cards; checking Guard Dog mutes it, unchecking Lucky! asks it again | ~6 s |
 
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped
 by `all` (for probes while writing one).

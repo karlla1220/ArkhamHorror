@@ -57,7 +57,10 @@
     "skipAndMute": "Skip and don't ask again",
     "listTitle": "Muted cards ({count})",
     "listNote": "These cards' reactions and fast plays are passed without asking. Undo to choose one that was passed.",
-    "badge": "Muted"
+    "badge": "Muted",
+    "settingsTitle": "Muted cards (reactions and fast)",
+    "settingsNote": "Checked cards' reactions and fast plays are passed without asking (forced ones never are). Undo to choose one that was passed. Every card of this investigator's deck is listed.",
+    "allCards": "All of the deck's cards (settings)"
   },
   "dock": {
     "ariaLabel": "Phase and Reaction Stack",

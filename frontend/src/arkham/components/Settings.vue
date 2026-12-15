@@ -13,6 +13,7 @@ import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useSettings, type DrawSpotlightMode, type CardOverlaySize } from '@/stores/settings'
 import { keybindingProfile, setKeybindingProfile, type KeybindingProfile } from '@/arkham/keybindings'
 import CardOptionsSettings from '@/arkham/components/CardOptionsSettings.vue'
+import MuteCardsSettings from '@/arkham/components/MuteCardsSettings.vue'
 import ScopedSetting from '@/arkham/components/ScopedSetting.vue'
 import { MUSIC_KEY } from '@/arkham/music'
 import { NARRATION_KEY } from '@/arkham/narration'
@@ -254,6 +255,7 @@ const activeTab = ref<TabId>('table')
 const settingTabs: Record<string, TabId> = {
   skipTriggers: 'pacing',
   drawSpotlight: 'pacing',
+  muteCards: 'cards',
 }
 
 function navigateTabs(event: KeyboardEvent) {
@@ -536,6 +538,7 @@ onBeforeUnmount(() => {
           <h3 class="section-title">{{$t('gameBar.settings.customCardsTitle')}}</h3>
           <CustomWeaknessPool :game="game" :playerId="playerId" />
         </section>
+        <MuteCardsSettings :ref="setSettingRef('muteCards')" :game="game" :playerId="playerId" />
         <CardOptionsSettings :game="game" :playerId="playerId" />
       </div>
 
