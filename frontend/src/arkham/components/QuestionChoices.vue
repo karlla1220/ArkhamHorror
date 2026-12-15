@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { inject } from 'vue'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import { cardImage } from '@/arkham/cardImages'
 import { ghostCardCode } from '@/arkham/ghostAbility'
@@ -10,6 +11,8 @@ import { connectionImage, costSkill, formatCost, labelSkill } from '@/arkham/cos
 import { useI18n } from 'vue-i18n';
 import type { Game } from '@/arkham/types/Game';
 
+// The choice window's foot (ChoiceModal), when these stand in one: Done goes there.
+const choiceFoot = inject<string | null>('choiceFoot', null)
 defineProps<{
   game: Game
   choices: [Message, number][]
@@ -182,9 +185,11 @@ const drownedCityTaskRecommendation = (body: string) => {
       <div v-else-if="choice.tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON" class="message-label">
         <button @click="choose(index)">{{ $t('hud.skillTest.continue') }}</button>
       </div>
-      <div v-else-if="choice.tag === MessageType.DONE" class="message-label">
-        <button @click="choose(index)" v-html="label(choice.label)"></button>
-      </div>
+      <Teleport v-else-if="choice.tag === MessageType.DONE" defer :to="choiceFoot ?? 'body'" :disabled="!choiceFoot">
+        <div class="message-label">
+          <button @click="choose(index)" v-html="label(choice.label)"></button>
+        </div>
+      </Teleport>
 
       <a
         v-if="choice.tag === MessageType.SKILL_LABEL"
@@ -471,5 +476,66 @@ i.iconSkillAgility:before {
 .question-choices button,
 .question-choices :deep(.button) {
   min-height: 3.25rem;
+}
+
+/* On the 전체 선택 화면 a text choice is a parchment row, as on the generic choice screen
+   (WideCardTile's icon rows): one height, its icon in a narrow slot, dark ink on the paper
+   lit on the dark panel (AGENTS.md, Screen rules: text choices, dark candlelit). */
+.fs .question-choices button,
+.fs .question-choices a.button {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 4.25rem;
+  padding: 6px 14px 6px 0;
+  border: 1px solid rgba(60, 32, 10, 0.6);
+  border-radius: 5px;
+  background:
+    var(--paper-candle-light),
+    var(--paper-candle-dark),
+    var(--paper-grain),
+    var(--paper-stains),
+    var(--paper-base);
+  box-shadow: inset 0 0 14px rgba(50, 24, 6, 0.7), 0 3px 10px rgba(0, 0, 0, 0.8);
+  color: var(--paper-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.fs .question-choices button::before,
+.fs .question-choices a.button::before {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  margin: 0 12px 0 0;
+  border-right: 1px solid rgba(60, 32, 10, 0.28);
+  color: rgba(60, 32, 10, 0.75);
+}
+.fs .question-choices button:hover,
+.fs .question-choices a.button:hover {
+  background:
+    var(--paper-candle-light),
+    var(--paper-candle-dark),
+    var(--paper-grain),
+    var(--paper-stains),
+    var(--paper-base);
+  border-color: var(--usable);
+  box-shadow: inset 0 0 14px rgba(50, 24, 6, 0.7), 0 0 14px color-mix(in oklch, var(--usable) 45%, transparent);
+}
+.fs .question-choices button :deep(strong) {
+  color: inherit;
+}
+.fs .question-choices button[disabled],
+.fs .question-choices button[disabled]:hover {
+  background: var(--paper-base) !important;
+  opacity: 0.5;
+  filter: grayscale(0.6);
+}
+/* A skill's own choice keeps its colour as the row's edge. */
+.fs .question-choices button.skill-cost {
+  border-color: var(--skill-cost);
+  border-left-width: 4px;
 }
 </style>

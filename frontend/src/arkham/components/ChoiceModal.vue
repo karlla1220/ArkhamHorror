@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties, type Ref } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch, type CSSProperties, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Game } from '@/arkham/types/Game';
 import * as ArkhamGame from '@/arkham/types/Game';
@@ -23,6 +23,8 @@ import {
   isTargetPromptHandledByHud,
 } from '@/arkham/interpreter';
 import { useActionHub } from '@/arkham/composables/useActionHub';
+import { resolvePromptHeader } from '@/arkham/interpreter/promptHeader';
+import { useDbCardStore } from '@/stores/dbCards';
 
 export interface Props {
   game: Game
@@ -32,6 +34,11 @@ export interface Props {
 
 const props = withDefaults(defineProps<Props>(), { noStory: false })
 const { hub } = useActionHub(() => props.game, () => props.playerId)
+const dbCards = useDbCardStore()
+// The question's own way out (done, confirm an amount) stands in the stage's foot, which does not
+// scroll (AGENTS.md, Screen rules: fixed head and foot): Question.vue and QuestionChoices teleport
+// it here. Elsewhere (the deck screens) there is no foot and it stays in place.
+provide('choiceFoot', '#choice-modal-foot')
 const emit = defineEmits(['choose'])
 const { t, te } = useI18n()
 const processing = inject<Ref<boolean>>('processing')
@@ -361,7 +368,10 @@ const title = computed(() => {
     return ""
   }
 
-  return t("Choose")
+  // Otherwise the heading every choice screen reads (resolvePromptHeader): the source, what
+  // is chosen, and for a ChooseN / ChooseUpToN how many are left -- the engine asks again with
+  // the count down by one after each pick, so the number is always what is left to pick.
+  return resolvePromptHeader(hub.value, props.game, dbCards, t, { defaultStyle: 'choice' })
 })
 </script>
 
@@ -457,10 +467,55 @@ const title = computed(() => {
       <p class="body" v-if="body" v-html="label(body)"></p>
       <Question v-if="question" :game="game" :playerId="playerId" @choose="choose" />
     </div>
+    <template #actions>
+      <div id="choice-modal-foot" class="choice-modal-foot" />
+    </template>
   </FocusStage>
 </template>
 
 <style scoped>
+/* The foot holds what the question teleports to it; with nothing there it takes no room. */
+:global(.fs-actions:has(> .choice-modal-foot):not(:has(.choice-modal-foot > *))) {
+  display: none;
+}
+.choice-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+/* Its buttons, whichever component they come from: the way out in gold, as the deck list's. */
+.choice-modal-foot :deep(button) {
+  width: auto;
+  min-width: 140px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #f7e3b4;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #8a7a52, #5e5236);
+  color: #fff2cc;
+  font: 800 1rem/1.2 "Noto Sans", sans-serif;
+  text-transform: none;
+  cursor: pointer;
+}
+.choice-modal-foot :deep(button::before) {
+  content: none;
+}
+.choice-modal-foot :deep(button:hover) {
+  filter: brightness(1.12);
+}
+.choice-modal-foot :deep(button[disabled]) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.choice-modal-foot :deep(> *) {
+  display: contents;
+}
 .cthulhu-enact {
   position: fixed;
   inset: 0;

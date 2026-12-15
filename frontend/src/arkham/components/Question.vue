@@ -44,6 +44,8 @@ const grunge = `url(${imgsrc('grunge.png')})`
 const black_fleur = `url(${imgsrc('fleurs/fleur.png')})`
 const checkpoint_fleur = `url(${imgsrc('fleurs/checkpoint_fleur.png')})`
 const resolution_fleur = `url(${imgsrc('fleurs/resolution_fleur.png')})`
+// The choice window's foot (ChoiceModal), when this question stands in one.
+const choiceFoot = inject<string | null>('choiceFoot', null)
 const props = withDefaults(defineProps<Props>(), { isSkillTest: false })
 const emit = defineEmits(['choose'])
 const { t } = useI18n()
@@ -1120,7 +1122,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
           </div>
           <div v-if="paymentAmountsLabel" class="modal amount-modal">
             <div class="modal-contents amount-contents">
-              <form class="amount-form" @submit.prevent="submitPaymentAmounts" :disabled="unmetAmountRequirements">
+              <form id="payment-amounts-form" class="amount-form" @submit.prevent="submitPaymentAmounts" :disabled="unmetAmountRequirements">
                 <legend v-html="paymentAmountsLabel"></legend>
                 <div class="amount-choice-list">
                   <template v-for="amountChoice in paymentAmountsChoices" :key="amountChoice.choiceId">
@@ -1149,7 +1151,9 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                     </div>
                   </template>
                 </div>
-                <button class="amount-submit" :disabled="unmetAmountRequirements">{{ t('submit') }}</button>
+                <Teleport defer :to="choiceFoot ?? 'body'" :disabled="!choiceFoot">
+                  <button class="amount-submit" form="payment-amounts-form" :disabled="unmetAmountRequirements">{{ t('submit') }}</button>
+                </Teleport>
               </form>
             </div>
           </div>
@@ -1174,7 +1178,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
               </div>
             </div>
             <div class="modal-contents amount-contents">
-              <form class="amount-form" @submit.prevent="submitAmounts" :disabled="unmetAmountRequirements">
+              <form id="amounts-form" class="amount-form" @submit.prevent="submitAmounts" :disabled="unmetAmountRequirements">
                 <legend v-html="amountsLabel"></legend>
                 <div class="amount-choice-list">
                   <template v-for="paymentChoice in chooseAmountsChoices" :key="paymentChoice.choiceId">
@@ -1204,7 +1208,9 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                     </div>
                   </template>
                 </div>
-                <button class="amount-submit" :disabled="unmetAmountRequirements">{{ t('submit') }}</button>
+                <Teleport defer :to="choiceFoot ?? 'body'" :disabled="!choiceFoot">
+                  <button class="amount-submit" form="amounts-form" :disabled="unmetAmountRequirements">{{ t('submit') }}</button>
+                </Teleport>
               </form>
             </div>
           </div>
@@ -1234,13 +1240,73 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
         <CardImage v-for="c in questionCards" :key="c.cardCode" :card="c" class="card" />
       </div>
     </template>
-    <div v-if="doneLabel && doneIsFooter" class="done-choice">
-      <button class="done" @click="$emit('choose', doneLabel.index)" v-html="label(doneLabel.label)"></button>
-    </div>
+    <Teleport defer :to="choiceFoot ?? 'body'" :disabled="!choiceFoot">
+      <div v-if="doneLabel && doneIsFooter" class="done-choice">
+        <button class="done" @click="$emit('choose', doneLabel.index)" v-html="label(doneLabel.label)"></button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
+/* On the 전체 선택 화면 (ChoiceModal) the old window's purple and grey panels are the stage's
+   own dark, and what is chosen on them is lit parchment, as everywhere on it (AGENTS.md,
+   Screen rules: dark candlelit). Elsewhere (the deck screens) they stay as they were. */
+.fs .amount-contents,
+.fs .dropdown {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+.fs .amount-form {
+  padding: 0;
+}
+.fs .amount-contents legend,
+.fs .dropdown legend {
+  color: var(--gothic-gold-bright);
+}
+.fs .amount-choice {
+  border: 1px solid rgba(60, 32, 10, 0.6);
+  border-radius: 5px;
+  background:
+    var(--paper-candle-light),
+    var(--paper-candle-dark),
+    var(--paper-grain),
+    var(--paper-stains),
+    var(--paper-base);
+  box-shadow: inset 0 0 14px rgba(50, 24, 6, 0.7), 0 3px 10px rgba(0, 0, 0, 0.8);
+}
+.fs .amount-choice label {
+  color: var(--paper-ink);
+}
+.fs .dropdown :deep(form) {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.fs .dropdown :deep(select) {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid rgba(60, 32, 10, 0.6);
+  border-radius: 5px;
+  background: var(--paper-base);
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+.fs .dropdown :deep(button) {
+  min-width: 120px;
+  min-height: 44px;
+  border: 1px solid #f7e3b4;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #8a7a52, #5e5236);
+  color: #fff2cc;
+  font-weight: 800;
+}
+.fs .exchange-tokens :deep(section.main) {
+  background: transparent;
+}
+
 i {
   font-family: 'Arkham';
   font-style: normal;

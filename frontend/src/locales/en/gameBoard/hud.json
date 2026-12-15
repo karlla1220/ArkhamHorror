@@ -309,8 +309,8 @@
   },
   "prompts": {
     "withSource": "{source} — {prompt}",
-    "withCountExact": "{prompt} (choose {count})",
-    "withCountUpTo": "{prompt} (up to {count})",
+    "withCountExact": "{prompt} ({count} left)",
+    "withCountUpTo": "{prompt} (up to {count} left)",
     "withSome": "{prompt} (choose any)",
     "payCost": "Pay cost — {cost}",
     "payCostGeneric": "Choose a target to pay the cost",

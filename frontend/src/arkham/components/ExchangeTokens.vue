@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, inject } from 'vue'
 import { Token } from '@/arkham/types/Token'
 import { Source } from '@/arkham/types/Source'
 import type { Game } from '@/arkham/types/Game';
@@ -8,6 +8,8 @@ import PoolItem from '@/arkham/components/PoolItem.vue';
 import { useI18n } from 'vue-i18n';
 import { exchangeTokens } from '@/arkham/api';
 
+// The choice window's foot (ChoiceModal), when this stands in one.
+const choiceFoot = inject<string | null>('choiceFoot', null)
 const props = defineProps<{
   game: Game
   investigator1: string
@@ -67,9 +69,12 @@ async function adjustAmount(delta: number) {
         <span class="amount">{{amount2}}</span>
       </div>
     </section>
-    <section class='actions'>
-      <button class="button close" :disabled="disabled" @click="submit">{{ t('exchange') }}</button>
-    </section>
+    <!-- The way out stands in the choice window's foot when there is one (ChoiceModal). -->
+    <Teleport defer :to="choiceFoot ?? 'body'" :disabled="!choiceFoot">
+      <section class='actions'>
+        <button class="button close" :disabled="disabled" @click="submit">{{ t('exchange') }}</button>
+      </section>
+    </Teleport>
   </div>
 </template>
 
