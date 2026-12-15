@@ -76,6 +76,7 @@
     "forcedOrder": "Several forced effects. Choose which resolves first.",
     "mutedSkipped": "{cards}: muted, so passed.",
     "mutedSkippedUndo": "Undo",
+    "mutedSkippedTakeBack": "Take back",
     "reactionHeader": "Reaction Window",
     "objectiveHeader": "Objective Ready",
     "fastHeader": "Fast Abilities",

@@ -175,12 +175,12 @@ before/after view. A run of more than one scenario also writes
 | `card-commit` | Roland, Daisy and Wendy commit to Roland's test (Wendy takes hers back); the result counts them | ~25 s |
 | `hide-card` | Roland hides Guard Dog from its HUD tile (a phone: from its card view), it stays hidden over a reload, and comes back out from the Hidden popover | ~7 s |
 | `forced-triggers` | two Dissonant Voices on Roland fire together at the end of the round: the centre modal with one tile each (the reaction dock stays empty), then the one left as its card and 계속; both discarded | ~19 s |
-| `muted-card` | Roland has muted Lucky! in his hand: its "would fail" window passes without asking, with a toast; the toast's 되돌리기 brings the window back and it waits for him, also over a reload | ~18 s |
+| `muted-card` | Roland has muted Lucky! in his hand: its "would fail" window (after the token) passes without asking, said in the test screen; 되돌려서 고르기 there brings it back with the same token out (nothing redrawn), it waits for him also over a reload, and Lucky! played then turns that token's failure into a success | ~20 s |
 | `muted-in-play` | Roland has muted his own investigator card: his reaction after defeating a Swarm of Rats passes without asking; an undo brings it back and it waits for him | ~25 s |
 | `mute-from-window` | Roland picks Lucky! from 🔕▾ beside the skip of his Lucky! window: Lucky! is muted and the window passes; the skill-test header's 🔕 list then turns it back on | ~10 s |
 | `mute-hand` | a muted Lucky! carries 🔕 in Roland's hand and in the HUD's list; turned back on from its card view (touch) or the list (mouse) | ~5 s |
 | `mute-settings` | the HUD's 🔕 list links to Settings › Cards, which lists Roland's reactions and fast cards; checking Guard Dog mutes it, unchecking Lucky! asks it again | ~6 s |
-| `mute-turn-fast` | Working a Hunch and Mind over Matter ("play during your turn") muted: one investigation passes both windows they stop on without a click, one toast names both, the action window still offers them | ~11 s |
+| `mute-turn-fast` | Working a Hunch and Mind over Matter ("play during your turn") muted: the window before the token passes on its own and the test screen says so above its draw; 되돌려서 고르기 brings it back with no token drawn; the window after the token passes too, and the action window still offers both | ~18 s |
 
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped
 by `all` (for probes while writing one).

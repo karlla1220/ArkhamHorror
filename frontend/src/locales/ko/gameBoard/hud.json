@@ -76,6 +76,7 @@
     "forcedOrder": "강제 효과가 여럿입니다. 먼저 해결할 것을 고르세요.",
     "mutedSkipped": "{cards}: 묻지 않는 카드라 넘겼습니다.",
     "mutedSkippedUndo": "되돌리기",
+    "mutedSkippedTakeBack": "되돌려서 고르기",
     "reactionHeader": "반응 격발 기회",
     "objectiveHeader": "주요목적 달성 가능",
     "fastHeader": "신속 격발 가능",

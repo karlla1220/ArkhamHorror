@@ -1,8 +1,8 @@
 // A muted hand card (🔕, the frontend's uiMuted card option) is passed without asking, and an undo
 // brings the window back to be answered by hand. Roland holds Lucky! and has muted it; his
 // Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
-// His window passes it on its own (a toast says so) and the test fails; he presses the toast's
-// 되돌리기, and the
+// His window passes it on its own (the test screen says so above its buttons) and the test
+// fails; he presses 되돌려서 고르기 there, and the
 // same window is his to answer this time: the redo the backend now offers says the table was
 // undone (every device reads it), and the passing waits until the next answer spends it.
 import { id, surface, everyWindow } from '../steps.mjs'
@@ -21,6 +21,9 @@ export async function setup({ engine, debug }) {
   ]) await engine.raw(m)
 }
 
+// The revealed tokens of the open test, by id and face: the same string means nothing was redrawn.
+const tokensOf = (g) => JSON.stringify((g.skillTest?.revealedChaosTokens ?? []).map((t) => [t.chaosTokenId, t.chaosTokenFace]))
+let tokensBefore = null
 const luckyOffered = (q) =>
   JSON.stringify(q ?? {}).includes('SkipTriggersButton') && JSON.stringify(q ?? {}).includes(LUCKY)
 const rolandsQuestion = async (c) => {
@@ -46,7 +49,7 @@ export const steps = [
         }
       })()
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
-      await c.until('the toast', async () => ((await p.locator('.muted-skip-toast').count()) ? true : `no toast; asked: ${seen.asked.join(' || ').slice(0, 1500)}`), 15000)
+      await c.until('the toast', async () => ((await p.locator('.st-pass-notice').count()) ? true : `no toast; asked: ${seen.asked.join(' || ').slice(0, 1500)}`), 15000)
       await c.sleep(600) // past the toast's fade-in
       await p.screenshot({ path: `${c.outDir}/toast.png` })
       await everyWindow(c, 'the failure stamp', (s) => s.testResult === 'failure')
@@ -62,8 +65,9 @@ export const steps = [
       await c.until('the playback to end', async () => !(await c.read('roland')).playback || 'playing', 15000)
       await c.sleep(1200)
       const before = (await c.engine.get()).scenarioSteps
-      // The toast's own 되돌리기 (it stays up 7 s; the pass was the last answer).
-      await c.press(p.locator('.muted-skip-toast__undo').first())
+      tokensBefore = tokensOf(await c.engine.get())
+      // The test screen's own 되돌려서 고르기 (there while the pass is the last answer).
+      await c.press(p.locator('.st-pass-notice__undo').first())
       // Polled fast: a pass sent right after the undo would lift the step back up between two reads.
       const stepsSeen = [before]
       let polling = true
@@ -74,8 +78,11 @@ export const steps = [
       await c.until('the Lucky! window back', async () => (luckyOffered(await rolandsQuestion(c)) ? true : 'not yet'), 10000)
       await c.sleep(3000) // long enough for a pass to have gone out, if one were sent
       if (!luckyOffered(await rolandsQuestion(c))) throw new Error('the window was passed again after the undo')
+      // The window after the token comes back with that same token out: nothing is drawn again.
+      const tokensAfter = tokensOf(await c.engine.get())
+      if (!tokensBefore || tokensBefore === '[]' || tokensBefore.includes('null') || tokensAfter !== tokensBefore) throw new Error(`the token changed over the undo: ${tokensBefore} -> ${tokensAfter}`)
       await p.screenshot({ path: `${c.outDir}/after-undo.png` })
-      return 'the window waits for Roland'
+      return `the window waits for Roland, the same token out (${tokensAfter})`
     },
   },
   {
@@ -86,6 +93,22 @@ export const steps = [
       await c.sleep(4000) // the page is up and settled; a pass would have gone out by now
       if (!luckyOffered(await rolandsQuestion(c))) throw new Error('the window was passed after a reload')
       return 'still waiting after the reload'
+    },
+  },
+  {
+    name: 'he plays Lucky! in the window brought back: +2 on that same token turns the failure into a success, nothing redrawn',
+    run: async (c) => {
+      const p = c.page('roland')
+      await c.press(p.locator('.skill-test-focus-wrapper .wide-tile', { hasText: '요행' }).first())
+      await c.until('the test a success', async () => {
+        const g = await c.engine.get()
+        const r = JSON.stringify(g.skillTest?.result ?? g.skillTestResults ?? null)
+        return (await c.read('roland')).testResult === 'success' || `not yet: ${r}`
+      }, 15000)
+      const tokensNow = tokensOf(await c.engine.get())
+      if (tokensNow !== tokensBefore) throw new Error(`a token was drawn again: ${tokensBefore} -> ${tokensNow}`)
+      await p.screenshot({ path: `${c.outDir}/lucky-played.png` })
+      return `success on the same token ${tokensNow}`
     },
   },
 ]
