@@ -184,7 +184,8 @@
     "noteFinal": "final",
     "emptyToken": "Chaos token",
     "oddsChip": "Success {percent}%",
-    "skipChip": "Skipping triggers"
+    "tools": "Tools",
+    "skipChip": "Unrelated triggers hidden"
   },
   "investigatorHud": {
     "hideCard": "Hide",

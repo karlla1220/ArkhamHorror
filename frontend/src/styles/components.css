@@ -594,3 +594,51 @@ h2.title {
   pointer-events: none;
   text-shadow: none;
 }
+
+/* Journal Ink & Seal (LogPart.vue's .log-ref): a card named in running words, a miniature
+   sepia-rimmed seal of its art beside an underlined name. As a button (.seal-ref) a press opens
+   that card's view: the skill test's cause sentence. Sized by the text it sits in. */
+.seal-ref {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #f2e2be;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seal-ref:disabled {
+  cursor: default;
+}
+.seal-ref__seal {
+  position: relative;
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.3em;
+  border-radius: 2px;
+  overflow: hidden;
+  vertical-align: -0.26em;
+  box-shadow: 0 0 0 1px rgba(208, 180, 124, 0.68), 0 1px 3px rgba(0, 0, 0, 0.82);
+  filter: sepia(0.16) contrast(1.06);
+}
+.seal-ref__seal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.seal-ref__name {
+  text-decoration-line: underline;
+  text-decoration-color: rgba(208, 180, 124, 0.56);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+}
+.seal-ref:not(:disabled):hover {
+  color: var(--hovered);
+}
+.seal-ref:not(:disabled):hover .seal-ref__name {
+  text-decoration-color: var(--usable);
+}
