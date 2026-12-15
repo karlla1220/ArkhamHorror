@@ -1343,7 +1343,8 @@ section {
   background-size: cover;
   @media (max-width: 1100px) {
     max-width: 100%;
-    font-size: 1.2em;
+    /* body size on a phone: 1.2em (19px, 33px lines) left a story a few words a line */
+    font-size: 1em;
   }
   &:deep(.resolution) {
     padding: 20px;
