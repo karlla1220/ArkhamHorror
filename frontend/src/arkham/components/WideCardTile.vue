@@ -58,7 +58,7 @@ const paperStyle = computed(() => {
     :class="[
       kind && `wide-tile--${kind}`,
       tone && `wide-tile--tone-${tone}`,
-      { 'wide-tile--dashed': dashed, 'wide-tile--sub': meta || descHtml },
+      { 'wide-tile--dashed': dashed, 'wide-tile--sub': meta || descHtml, 'wide-tile--icon': !image },
     ]"
     :data-image-id="overlayId"
     :data-sideways="sideways ? 'true' : undefined"
@@ -165,6 +165,25 @@ const paperStyle = computed(() => {
   max-width: none;
   height: 100%;
   object-fit: cover;
+}
+
+/* No card: a narrow slot for the icon, not the art's width left empty, so the words start
+   where a reader looks for them. */
+.wide-tile--icon {
+  grid-template-columns: 3rem 1fr;
+}
+.wide-tile--icon .wide-tile__art {
+  min-height: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+  border-right: 1px solid rgba(60, 32, 10, 0.28);
+}
+.wide-tile--icon .wide-tile__icon {
+  padding-right: 0;
+  font-size: 1rem;
+}
+.wide-tile--icon .wide-tile__body {
+  padding-left: 12px;
 }
 
 .wide-tile__icon {
