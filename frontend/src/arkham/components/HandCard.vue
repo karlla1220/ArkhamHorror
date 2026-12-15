@@ -8,7 +8,7 @@ import { imgsrc } from '@/arkham/helpers'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { cardProhibition, isProhibited } from '@/arkham/cardProhibitions'
 import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue'
-import { SpeakerXMarkIcon } from '@heroicons/vue/20/solid'
+import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { isMuted } from '@/arkham/muteCard'
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -48,7 +48,7 @@ const cardContents = computed<CardContents>(() =>
 )
 
 const id = computed(() => cardContents.value.id)
-// Muted by its owner (🔇): its fast play is passed without asking.
+// Muted by its owner (🔕): its fast play is passed without asking.
 const muted = computed(() => isMuted(props.game, props.ownerId, cardContents.value.cardCode))
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
@@ -319,7 +319,7 @@ function oilPaintEffect(canvas, radius, intensity) {
     />
 
     <ProhibitedBadge :game="game" :ownerId="ownerId" :cardId="id" :suppressed="onOffer" />
-    <SpeakerXMarkIcon v-if="muted" class="hand-card-muted" :aria-label="$t('hud.mute.badge')" />
+    <BellSlashIcon v-if="muted" class="hand-card-muted" :aria-label="$t('hud.mute.badge')" />
 
     <button
       v-if="canDebugCustomize"

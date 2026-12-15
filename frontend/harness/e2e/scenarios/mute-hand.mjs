@@ -1,5 +1,5 @@
 // A muted hand card on the board, outside any window: Roland holds Lucky!, muted. The card in
-// his hand carries 🔇 and the HUD's 🔇 list names it. A finger opens the card's view and
+// his hand carries 🔕 and the HUD's 🔕 list names it. A finger opens the card's view and
 // turns it back on there (다시 묻기); a mouse does it from the HUD's list.
 import { id } from '../steps.mjs'
 
@@ -19,13 +19,13 @@ const luckyInHand = (p) => p.locator(`.card-container[data-index="${LUCKY}"]`).f
 
 export const steps = [
   {
-    name: 'the muted card carries 🔇 in the hand, and the HUD lists it',
+    name: 'the muted card carries 🔕 in the hand, and the HUD lists it',
     run: async (c) => {
       const p = c.page('roland')
       await c.until('Lucky! marked in the hand', async () => ((await luckyInHand(p).locator('.hand-card-muted').count()) ? true : 'no mark'), 15000)
       if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
       const chip = p.locator('.investigator-hud-dock .muted-chip').first()
-      await c.until('the HUD 🔇 chip', async () => ((await chip.isVisible()) ? true : 'no chip'), 5000)
+      await c.until('the HUD 🔕 chip', async () => ((await chip.isVisible()) ? true : 'no chip'), 5000)
       await p.screenshot({ path: `${c.outDir}/hand.png` })
       if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
       return 'marked and listed'

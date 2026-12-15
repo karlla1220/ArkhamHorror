@@ -1013,7 +1013,7 @@ export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }): React
   }
 }
 
-/* Muting (🔇): a seat's "don't ask me about this card". The list is kept in the backend as a
+/* Muting (🔕): a seat's "don't ask me about this card". The list is kept in the backend as a
  * card option of the frontend's own (`uiMuted`, written with SetCardOption): the engine stores
  * any key but only ever reads the options a card declares, so it filters nothing and every
  * device and reload reads the same list. Passing is the frontend's alone, the same for a hand

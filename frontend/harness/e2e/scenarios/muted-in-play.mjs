@@ -45,7 +45,7 @@ export const steps = [
       // Draw the token, then apply the results: the rats fall as the results apply.
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
       await c.until('the toast', async () => {
-        if (await p.locator('.toast', { hasText: '🔇' }).count()) return true
+        if (await p.locator('.toast', { hasText: '🔕' }).count()) return true
         await p.locator('.skill-test-focus-wrapper .fs-primary', { hasText: '결과 적용' }).first().click({ timeout: 200 }).catch(() => {})
         return 'no toast'
       }, 25000)

@@ -1,4 +1,4 @@
-// A muted hand card (🔇, the frontend's uiMuted card option) is passed without asking, and an undo
+// A muted hand card (🔕, the frontend's uiMuted card option) is passed without asking, and an undo
 // brings the window back to be answered by hand. Roland holds Lucky! and has muted it; his
 // Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
 // His window passes it on its own (a toast says so) and the test fails; he undoes, and the
@@ -45,7 +45,7 @@ export const steps = [
         }
       })()
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
-      await c.until('the toast', async () => ((await p.locator('.toast', { hasText: '🔇' }).count()) ? true : `no toast; asked: ${seen.asked.join(' || ').slice(0, 1500)}`), 15000)
+      await c.until('the toast', async () => ((await p.locator('.toast', { hasText: '🔕' }).count()) ? true : `no toast; asked: ${seen.asked.join(' || ').slice(0, 1500)}`), 15000)
       await p.screenshot({ path: `${c.outDir}/toast.png` })
       await everyWindow(c, 'the failure stamp', (s) => s.testResult === 'failure')
       await watch

@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-/* Settings › Cards: "don't ask me" (🔇) for every card of this investigator worth it -- their
+/* Settings › Cards: "don't ask me" (🔕) for every card of this investigator worth it -- their
  * own investigator card and the deck's reactions and fast cards, wherever they are now (deck,
  * hand, discard, play) -- plus anything already muted. The place to mute ahead of a window,
- * which a mouse has nowhere else (a finger also has each card's view). Written to the backend's
- * own setting (cardSilenced), as every other mute control. */
+ * which a mouse has nowhere else (a finger also has each card's view). Written as every other
+ * mute control is (muteCard.ts setMuted). */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardImage, thumbOf } from '@/arkham/cardImages'

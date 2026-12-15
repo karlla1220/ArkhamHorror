@@ -7,7 +7,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
-import { ChevronDownIcon, SpeakerXMarkIcon } from '@heroicons/vue/20/solid'
+import { ChevronDownIcon, BellSlashIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { isMuted, muteCodesOf, setMuted } from '@/arkham/muteCard'
@@ -42,7 +42,7 @@ function mute(codes: string[]) {
 <template>
   <Dropdown v-if="unmuted.length > 0" v-model:shown="open" :placement="placement" :distance="6" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
     <button type="button" class="mute-skip-btn" :title="t('hud.mute.menu')" :aria-label="t('hud.mute.menu')">
-      <SpeakerXMarkIcon class="mute-skip-btn__icon" aria-hidden="true" />
+      <BellSlashIcon class="mute-skip-btn__icon" aria-hidden="true" />
       <ChevronDownIcon class="mute-skip-btn__caret" aria-hidden="true" />
     </button>
     <template #popper>
