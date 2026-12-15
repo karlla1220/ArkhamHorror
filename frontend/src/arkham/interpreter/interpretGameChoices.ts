@@ -947,11 +947,11 @@ function agendaActSpotlight(
   solo: boolean,
 ): AgendaActSpotlight | null {
   const own = findAgendaActAdvance(game, viewerId)
-  if (own) return { card: own, resolver: viewerId, readOnly: false, choices: [] }
+  if (own) return { card: own, resolver: viewerId, readOnly: false, choices: [], cards: [], prompt: null }
   const viewerAsked = (seats.get(viewerId)?.allChoices.length ?? 0) > 0
   for (const pid of seats.keys()) {
     const card = findAgendaActAdvance(game, pid)
-    if (card) return viewerAsked || solo ? null : { card, resolver: pid, readOnly: true, choices: [] }
+    if (card) return viewerAsked || solo ? null : { card, resolver: pid, readOnly: true, choices: [], cards: [], prompt: null }
   }
   const lead = game.investigators[game.leadInvestigatorId]?.playerId
   const leadSeat = lead ? seats.get(lead) : undefined
@@ -960,7 +960,18 @@ function agendaActSpotlight(
   if (!isGenericChoiceModalQuestion(game, lead, leadSeat)) return null
   if (pointsAtHidden(leadSeat.allChoices)) return null
   const card = findResolvingAgendaAct(game)
-  return card ? { card, resolver: lead, readOnly: viewerId !== lead, choices: leadSeat.allChoices } : null
+  if (!card) return null
+  // The question's own words and cards go with it: the back side asks about a card (Dr. Henry
+  // Armitage to add to a deck) that the spotlight must show, as the generic screen would.
+  const label = leadSeat.envelope?.labels[0]
+  return {
+    card,
+    resolver: lead,
+    readOnly: viewerId !== lead,
+    choices: leadSeat.allChoices,
+    cards: leadSeat.envelope?.promptCards ?? [],
+    prompt: label && label !== '@none' ? label : null,
+  }
 }
 
 function interpretSeat(game: Game, playerId: string): SeatInterpretation {

@@ -10,6 +10,11 @@ import type { Game } from '@/arkham/types/Game'
 import { replaceArkhamDbText } from '@/arkham/helpers'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useNarration } from '@/arkham/composables/useNarration'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { cardArt, cardImage } from '@/arkham/cardImages'
+import { handleEmbeddedI18n } from '@/arkham/i18n'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import LineIcon from '@/arkham/components/LineIcon.vue'
 
 const props = defineProps<{
   game: Game
@@ -42,6 +47,20 @@ const resolverName = computed(() => {
   return inv?.name?.title ? localizedInvestigatorName(inv.name.title) : ''
 })
 const visible = computed(() => !uiLock.value && advance.value !== null)
+
+// What the back side's choice is about: its own words (a QuestionLabel's label) and the cards
+// it names (labelCards: the card to add to a deck), shown beside the card as the generic
+// choice screen would. A finger presses a card for its card view (AGENTS.md, Screen rules).
+const promptText = computed(() => {
+  const raw = spotlight.value?.prompt
+  return raw ? handleEmbeddedI18n(raw, t) : null
+})
+const promptCards = computed(() => (spotlight.value?.cards ?? []).map((code) => ({ code, image: cardImage(code), art: cardArt(code), name: lookupCardName(dbCards, code, code) })))
+const finePointer = useFinePointer()
+const sheetCode = ref<string | null>(null)
+function pressPromptCard(code: string) {
+  if (!finePointer.value) sheetCode.value = code
+}
 
 
 function formatCardHtml(raw: string | null | undefined): string | null {
@@ -127,7 +146,7 @@ function confirmAdvance() {
     :title="cardDisplayTitle"
     :question="game.question?.[spotlight?.resolver ?? playerId]"
   >
-    <div class="aas-spread" :class="{ 'aas-spread--with-text': showTextPanel }">
+    <div class="aas-spread" :class="{ 'aas-spread--with-text': showTextPanel, 'aas-spread--with-prompt': promptText || promptCards.length }">
       <div class="aas-card-frame">
         <img
           :src="advance.backImageUrl"
@@ -141,7 +160,27 @@ function confirmAdvance() {
         <div v-if="backFlavorHtml" class="aas-text-panel__flavor" v-html="backFlavorHtml" />
         <div v-if="backTextHtml" class="aas-text-panel__rules" v-html="backTextHtml" />
       </div>
+
+      <!-- The choice's own question and the cards it is about. -->
+      <div v-if="promptText || promptCards.length" class="aas-prompt">
+        <p v-if="promptText" class="aas-prompt__text">{{ promptText }}</p>
+        <button
+          v-for="c in promptCards"
+          :key="c.code"
+          type="button"
+          class="aas-prompt__card"
+          :class="{ 'aas-prompt__card--sheet': !finePointer }"
+          :data-image-id="c.art"
+          data-card-overlay-above="true"
+          :aria-label="c.name"
+          @click="pressPromptCard(c.code)"
+        >
+          <img :src="c.image" :alt="c.name" draggable="false" />
+          <span v-if="!finePointer" class="fs-card-zoom"><LineIcon name="zoom" /> {{ t('hud.cardSheet.view') }}</span>
+        </button>
+      </div>
     </div>
+    <CardSheet v-if="sheetCode" :game="game" :code="sheetCode" @close="sheetCode = null" />
 
     <template #actions>
       <div v-if="backChoices.length > 0" class="aas-actions aas-actions--choices">
@@ -255,6 +294,50 @@ function confirmAdvance() {
   line-height: 1.64;
 }
 
+.aas-spread--with-prompt .aas-card-frame {
+  width: min(440px, 40vw);
+}
+.aas-spread--with-prompt .aas-text-panel {
+  width: min(320px, 28vw);
+}
+.aas-prompt {
+  flex: 0 0 auto;
+  width: min(220px, 22vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.aas-prompt__text {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+  word-break: keep-all;
+}
+.aas-prompt__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.aas-prompt__card--sheet {
+  cursor: pointer;
+}
+.aas-prompt__card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 2px solid var(--gothic-brass-strong);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.75);
+}
+
 @keyframes aasCardReveal {
   from {
     opacity: 0;
@@ -277,10 +360,23 @@ function confirmAdvance() {
   }
   /* Under the card the text takes the column's whole width (a narrow panel wrapped every few
      words on a phone) and scrolls with the card as one page, not in a box of its own. */
-  .aas-text-panel {
+  .aas-text-panel,
+  .aas-spread--with-prompt .aas-text-panel {
     width: 100%;
     max-height: none;
     overflow-y: visible;
+  }
+  .aas-spread--with-prompt .aas-card-frame {
+    width: min(520px, 90vw);
+  }
+  /* A phone: what is asked comes right under the act's card, before its text (the card
+     already prints it): the question and its card, small and pressable for its card view. */
+  .aas-prompt {
+    order: 1;
+    width: min(160px, 46vw);
+  }
+  .aas-text-panel {
+    order: 2;
   }
 }
 </style>
