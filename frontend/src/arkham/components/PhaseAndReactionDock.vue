@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
+import MuteSkipButton from '@/arkham/components/MuteSkipButton.vue'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ForwardIcon } from '@heroicons/vue/20/solid'
@@ -235,6 +236,7 @@ function triggerChoice(index: number) {
         >
           <ForwardIcon class="skip-all-btn__icon" aria-hidden="true" />
         </button>
+        <MuteSkipButton :game="game" :playerId="playerId" />
       </div>
 
       <div v-if="otherSeatAlerts.length > 0" class="other-seat-alerts">

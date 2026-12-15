@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { EyeSlashIcon } from '@heroicons/vue/20/solid'
+import { EyeSlashIcon, SpeakerXMarkIcon } from '@heroicons/vue/20/solid'
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
 import { artCrop, thumbOf } from '@/arkham/cardImages'
@@ -71,6 +71,10 @@ export interface HudTile {
   tokens?: Tokens
   tokenOverrides?: Partial<Record<Token, TokenPoolOverride>>
   tokenTarget?: RemoveTarget
+  /** The card's code: a card view's mute toggle reads it. */
+  cardCode?: string
+  /** Muted by its investigator (🔇): its reactions and fast plays are passed without asking. */
+  muted?: boolean
   /** Translated traits / rules text (HTML) from the card database. */
   traits?: string | null
   text?: string | null
@@ -168,7 +172,9 @@ function activate() {
         </span>
         <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
         <div v-if="tile.name" class="hud-slot-cell__ribbon">
-          <span class="hud-slot-cell__name">{{ tile.name }}</span>
+          <span class="hud-slot-cell__name"
+            ><SpeakerXMarkIcon v-if="tile.muted" class="hud-slot-cell__muted" :aria-label="t('hud.mute.badge')" />{{ tile.name }}</span
+          >
           <span class="hud-slot-cell__subline">
             <span v-if="tile.traits" class="hud-slot-cell__traits">{{ tile.traits }}</span>
             <template v-if="!tile.span2">
@@ -423,6 +429,15 @@ function activate() {
 
 .hud-slot-icon--wide {
   width: 18px;
+}
+
+/* 🔇 before the name: its reactions and fast plays are passed without asking. */
+.hud-slot-cell__muted {
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 3px;
+  vertical-align: -0.1em;
+  opacity: 0.85;
 }
 
 /* Top right, opposite the slot tag, over the hover text; only while the pointer is on the tile. */
