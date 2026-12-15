@@ -2116,10 +2116,20 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-commit-slot {
   position: relative;
   min-width: 0;
+  transition: transform 0.12s ease;
 }
 
+/* A committed card stands a little out of the row. A transform: its place in the grid, and
+   every other card's, stays (AGENTS.md, Screen rules: no shift). */
 .st-commit-slot--in {
+  transform: translateY(-8px);
   filter: drop-shadow(0 0 10px color-mix(in oklch, var(--usable) 45%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-commit-slot {
+    transition: none;
+  }
 }
 
 .st-commit-slot :deep(.hybrid-card:hover) {
