@@ -1013,6 +1013,43 @@ export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }): React
   }
 }
 
+/* Muting (🔇): a seat's "don't ask me about this card", kept as the backend's own per-card
+ * setting (PerCardSettings.cardSilenced) so every device and every reload sees the same list.
+ * The engine already leaves a muted card's in-play abilities out of the windows it opens;
+ * what still reaches the seat -- a hand card's fast play, a window asked before the mute --
+ * the frontend passes with the window's own skip (Game.vue), and an undo brings it back to
+ * be answered by hand. */
+
+/** The card codes this seat has muted. */
+export function mutedCardCodes(game: Game, playerId: string): Set<string> {
+  const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
+  const settings = inv?.settings?.perCardSettings ?? {}
+  return new Set(Object.keys(settings).filter((code) => settings[code]?.cardSilenced))
+}
+
+/** The card a trigger can be muted by: an ability's own card, or the hand card a fast play puts
+ *  down. Forced abilities and objectives are never optional, so they have none. */
+export function muteCardCode(choice: InterpretedChoice): string | null {
+  if (choice.kind !== 'trigger') return null
+  if (choice.triggerKind !== 'reaction' && choice.triggerKind !== 'fast') return null
+  return (choice.ability ? choice.sourceRef : choice.targetRef)?.cardCode ?? null
+}
+
+/** The skip to send when everything else the seat is offered is a muted card; null when the seat
+ *  has something to decide. */
+export function mutedSkip(hub: { allChoices: InterpretedChoice[] }, muted: Set<string>): InterpretedChoice | null {
+  const [skip, ...otherSkips] = choicesOf(hub, 'skip')
+  if (!skip || otherSkips.length > 0) return null
+  const rest = hub.allChoices.filter((c) => c !== skip)
+  if (rest.length === 0) return null
+  return rest.every((c) => {
+    const code = muteCardCode(c)
+    return code !== null && muted.has(code)
+  })
+    ? skip
+    : null
+}
+
 function hasSearchedCards(game: Game, playerId: string): boolean {
   const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
   if (Object.values(inv?.foundCards ?? {}).some((cards) => cards.length > 0)) return true

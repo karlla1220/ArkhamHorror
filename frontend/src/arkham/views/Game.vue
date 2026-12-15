@@ -91,6 +91,8 @@ import { cardImg, imgsrc, isTypingTarget } from '@/arkham/helpers'
 import { cardFaceImages, cardHasDistinctBack } from '@/arkham/cardImages'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
+import { interpretSeatOf, muteCardCode, mutedCardCodes, mutedSkip } from '@/arkham/interpreter'
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { questionBehindReveal } from '@/arkham/composables/useActionHub'
@@ -1670,6 +1672,45 @@ function sendSkipFor(targetPlayerId: string, choiceIdx: number) {
     }),
   )
 }
+
+/* A window that offers this browser's seat nothing but muted cards (🔇) is passed for it: a
+ * hand card's fast play, which the engine still asks about, or a window asked before the mute.
+ * Each question is passed once per browser (by its version, remembered for the game): one that
+ * comes back is an undo, and the player went back to answer it by hand. */
+const MUTED_SKIPPED_KEY = 'mutedSkipped'
+const mutedSkipped = new Set<string>(
+  (() => {
+    try {
+      const v = JSON.parse(getGameLocalStorageItem(props.gameId, MUTED_SKIPPED_KEY) ?? '[]')
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })(),
+)
+watch(
+  () => [game.value?.scenarioSteps, game.value?.question, game.value?.investigators, processing.value] as const,
+  () => {
+    const g = game.value
+    if (!g || props.spectate || hudFixtureMode || processing.value || !playerId.value) return
+    const seats = solo.value ? Object.keys(g.question ?? {}) : [playerId.value]
+    for (const pid of seats) {
+      if (!g.question?.[pid]) continue
+      const hub = interpretSeatOf(g, pid)
+      const skip = mutedSkip(hub, mutedCardCodes(g, pid))
+      if (!skip) continue
+      const key = `${g.scenarioSteps}:${pid}`
+      if (mutedSkipped.has(key)) continue
+      mutedSkipped.add(key)
+      setGameLocalStorageItem(props.gameId, MUTED_SKIPPED_KEY, JSON.stringify([...mutedSkipped].slice(-200)))
+      const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
+        .map((code) => lookupCardName(dbCards, code, code))
+      toast.info(t('hud.dock.mutedSkipped', { cards: names.join(', ') }), { timeout: 6000 })
+      sendSkipFor(pid, skip.index)
+      return // one answer at a time: the next update looks again
+    }
+  },
+)
 
 function skipAllTriggers() {
   if (!game.value || props.spectate) return
