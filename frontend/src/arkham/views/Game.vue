@@ -7,6 +7,7 @@ import {
   onMounted,
   onUnmounted,
   provide,
+  reactive,
   ref,
   shallowRef,
   watch,
@@ -93,6 +94,8 @@ import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
 import { interpretSeatOf, muteCardCode, mutedCardCodes, mutedSkip } from '@/arkham/interpreter'
 import { isHeld } from '@/arkham/muteCard'
+import MutedSkipToast from '@/arkham/components/MutedSkipToast.vue'
+import { toasts } from '@/toasts'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -1851,6 +1854,7 @@ async function resyncGame() {
 // Every path that answers a question goes through here, so there is one place to
 // change if answering ever needs to do more than flip `processing`.
 function sendAnswer(payload: string) {
+  mutedToast.undoable = false // a pass's 되돌리기 no longer takes back just the pass
   if (hudFixtureMode) {
     // Kept for the reachability probe: which choice a click on the board answered.
     ;((window as unknown as { __hudFixtureAnswers?: string[] }).__hudFixtureAnswers ??= []).push(payload)
@@ -2567,6 +2571,25 @@ const toggleSidebar = function () {
 // Undo
 const undoLock = ref(false)
 
+/* One toast for the passes in a row (a turn can pass two windows per action), names merged.
+ * Its 되돌리기 lasts only while a pass is the last answer: any other answer hides it (an undo
+ * then would take back that answer instead), though the toast stays to say what was passed. */
+const mutedToast = reactive({ cards: [] as string[], undoable: false })
+let mutedToastId: number | null = null
+const mutedToastUp = () => mutedToastId !== null && toasts.some((x) => x.id === mutedToastId)
+function showMutedSkipped(names: string[]) {
+  const cards = mutedToastUp() ? [...new Set([...mutedToast.cards, ...names])] : names
+  if (mutedToastId !== null) toast.dismiss(mutedToastId)
+  mutedToast.cards = cards
+  mutedToast.undoable = true
+  const id = toast.custom(
+    MutedSkipToast,
+    { state: mutedToast, onUndo: () => { toast.dismiss(id); undo() } },
+    { timeout: 7000 },
+  )
+  mutedToastId = id
+}
+
 /* A window that offers this browser's seat nothing but muted cards (🔕) is passed for it, a
  * hand card's fast play and a card in play alike (the engine asks about both; see the
  * interpreter's mutedCardCodes). Not the window that was on screen when the mute was set
@@ -2586,8 +2609,8 @@ watch(
       if (!skip || isHeld(pid, g.question[pid])) continue
       const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
         .map((code) => lookupCardName(dbCards, code, code))
-      toast.info(t('hud.dock.mutedSkipped', { cards: names.join(', ') }), { timeout: 6000 })
       sendSkipFor(pid, skip.index)
+      showMutedSkipped(names)
       return // one answer at a time: the next update looks again
     }
   },
