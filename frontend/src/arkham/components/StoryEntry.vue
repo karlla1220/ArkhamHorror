@@ -861,6 +861,9 @@ a.button {
 
   &:deep(.resolution) {
     padding: 40px;
+    /* a resolution inside a resolution (the ModifyEntry around its body) is one frame: pad once */
+    .resolution { padding: 0; }
+    @media (max-width: 1100px) and (orientation: portrait) { padding: 0; }
   }
   &:has(.resolution) {
     background: #BAA898;
