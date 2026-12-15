@@ -32,13 +32,32 @@ const commitTile = (seat) => (p) => p.locator(`.skill-test-focus-wrapper .st-com
 
 // Where the fixed parts of the test screen sit in one window: the title, the verdict's
 // slot and the commit row. What comes and goes during the test must not move them.
-const FIXED = ['.fs-title', '.st-verdict-slot', '.st-committed-box']
+const FIXED = ['.fs-title', '.st-cause', '.st-tools-row', '.st-verdict-slot', '.st-committed-box']
 const layoutOf = (c, seat) =>
   c.page(seat).evaluate((sels) => Object.fromEntries(sels.map((s) => {
-    const r = document.querySelector(`.skill-test-focus-wrapper ${s}`)?.getBoundingClientRect()
-    return [s, r ? [Math.round(r.left), Math.round(r.top)] : null]
+    const el = document.querySelector(`.skill-test-focus-wrapper ${s}`)
+    const r = el?.getBoundingClientRect()
+    // Scroll taken out: a short screen scrolls the test, and a scroll clamped when the question
+    // changes moves everything alike; what is checked is the layout.
+    let scrolled = 0
+    for (let a = el?.parentElement; a; a = a.parentElement) scrolled += a.scrollTop
+    return [s, r ? [Math.round(r.left), Math.round(r.top + scrolled)] : null]
   })), FIXED)
 let layoutAtCommit = null
+// Where each card of the commit grid sits, by its image (the duplicate copy of a card gets its
+// own entry by order), from the grid's corner: what must not move when one card goes in.
+const slotPlaces = (c, seat) =>
+  c.page(seat).evaluate(() => {
+    const seen = {}
+    return Object.fromEntries([...document.querySelectorAll('.skill-test-focus-wrapper .st-commit-slot')].map((el) => {
+      const src = el.querySelector('img')?.getAttribute('src')?.match(/(\d{5}[a-z]?)/)?.[1] ?? '?'
+      const n = (seen[src] = (seen[src] ?? 0) + 1)
+      // Measured from the grid itself: a tap may scroll the screen, which moves the grid, not a card in it.
+      const r = el.getBoundingClientRect()
+      const g = el.parentElement.getBoundingClientRect()
+      return [`${src}#${n}`, [Math.round(r.left - g.left), Math.round(r.top - g.top)]]
+    }))
+  })
 
 export const steps = [
   {
@@ -58,10 +77,15 @@ export const steps = [
     },
   },
   {
-    name: 'Roland commits Perception → every window shows it committed',
+    name: 'Roland commits Perception → every window shows it committed; in his window no card of the grid moved (AGENTS.md, Screen rules: no shift)',
     run: async (c) => {
+      const before = await slotPlaces(c, 'roland')
       await answerCard(c, 'roland', commitTile('roland'))
       await committedEverywhere(c, ['01090'])
+      const after = await slotPlaces(c, 'roland')
+      const moved = Object.keys(before).filter((k) => after[k] && JSON.stringify(after[k]) !== JSON.stringify(before[k]))
+      if (moved.length) throw new Error(`commit grid moved: ${moved.map((k) => `${k} ${JSON.stringify(before[k])} → ${JSON.stringify(after[k])}`).join(', ')}`)
+      return `${Object.keys(before).length} cards, none moved`
     },
   },
   {

@@ -1684,14 +1684,6 @@ h2 {
   flex-wrap: wrap;
 }
 
-.focused-cards .group-cards {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
-.focused-cards .searched-card {
-  flex: 0 0 auto;
-}
 
 .question-label:has(.amount-modal),
 .question-content:has(.amount-modal) {
@@ -1934,23 +1926,29 @@ h2 {
 }
 
 .group .group-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  /* Cards are chosen as cards (AGENTS.md, Screen rules): their faces in a grid, as the
+     mulligan and the commit are, whole rows that wrap rather than a strip that scrolls. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
   padding-top: 2px;
 }
 
 .searched-card {
   display: flex;
+  min-width: 0;
 }
-/* Phone and fold: the question's portrait rule below (10.71vw, 42px on a phone) left a
-   searched card too small to tell apart; a tap picks it, a long press shows it whole
-   (CardOverlay). Classes enough to outrank that rule wherever it stands. */
+/* The card fills its cell: the question's portrait rule (10.71vw, 42px on a phone) left a
+   searched card too small to tell apart. Classes enough to outrank it wherever it stands. */
+.question-content .searched-cards .searched-card :deep(.card),
+.searched-cards .searched-card :deep(.card) {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
 @media (max-width: 1100px) {
-  .question-content .searched-cards .searched-card :deep(.card) {
-    width: 80px;
-    max-width: 80px;
-    height: auto;
+  .group .group-cards {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   }
 }
 
@@ -2420,6 +2418,13 @@ h2 {
 }
 
 
+/* On the 전체 선택 화면 the question's boxes take the stage's width. */
+.fs .modal,
+.fs .modal-contents {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
 /* On the 전체 선택 화면 the stage scrolls: the story runs its full length in it, no box scrolling inside a scroll. */
 .fs .intro-text {
   max-height: none;

@@ -1645,6 +1645,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
 }
 
+/* The row keeps the taller slot's height: the cause's card turns sideways or upright during
+   the test (a location's art, then its card), and the verdict under it must not move. */
+.st-cause {
+  min-height: calc(62px + 11px); /* the upright slot, its padding and rule */
+}
+
 .st-cause-slot {
   display: block;
   width: 48px;

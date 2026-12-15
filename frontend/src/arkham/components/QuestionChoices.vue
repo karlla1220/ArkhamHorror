@@ -465,4 +465,11 @@ i.iconSkillAgility:before {
     }
   }
 }
+
+/* One row height for every choice of the list, a label's or an ability's (AGENTS.md, Screen
+   rules: text choices): a one-line label no longer sits short beside a two-line ability. */
+.question-choices button,
+.question-choices :deep(.button) {
+  min-height: 3.25rem;
+}
 </style>

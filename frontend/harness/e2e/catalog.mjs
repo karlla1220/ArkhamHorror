@@ -17,7 +17,7 @@
 //   node harness/e2e/catalog.mjs --build                                             build only
 // Writes out/ui-catalog/index.html; the images stay where the runs wrote them.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { importFixture } from './fixture.mjs'
 import { openTable } from './table.mjs'
@@ -302,32 +302,39 @@ const CAPTURES = {
 }
 const rank = (source) => Object.keys(CAPTURES).indexOf(source)
 
-function build() {
-  // Latest e2e run of each scenario × device that wrote shots.json, plus the fixture captures.
+// Every shot under `root`, as rows: the latest e2e run of each scenario × device that wrote
+// shots.json, plus this script's captures. A cell's `src` is relative to `root`.
+function collect(root) {
   const stamp = new RegExp(`^(.+)-(${Object.keys(DEVICES).join('|')})-(\\d{4}-.+)$`)
   const latest = new Map()
-  for (const d of readdirSync(out, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+  for (const d of readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory())) {
     const m = d.name.match(stamp)
-    if (!m || !existsSync(resolve(out, d.name, 'shots.json'))) continue
+    if (!m || !existsSync(resolve(root, d.name, 'shots.json'))) continue
     const key = `${m[1]}|${m[2]}`
     if (!latest.has(key) || latest.get(key).stamp < m[3]) latest.set(key, { source: m[1], device: m[2], stamp: m[3], dir: d.name })
   }
   for (const [source, { prefix }] of Object.entries(CAPTURES)) {
     for (const device of Object.keys(DEVICES)) {
       const dir = `${prefix}-${device}`
-      if (existsSync(resolve(out, dir, 'shots.json'))) latest.set(`${source}|${device}`, { source, device, stamp: '', dir })
+      if (existsSync(resolve(root, dir, 'shots.json'))) latest.set(`${source}|${device}`, { source, device, stamp: '', dir })
     }
   }
   // row key → { source, title, seat, kind, cells: { device: {src, surfaces} } }
   const rows = new Map()
   for (const run of latest.values()) {
-    for (const s of JSON.parse(readFileSync(resolve(out, run.dir, 'shots.json'), 'utf8'))) {
+    for (const s of JSON.parse(readFileSync(resolve(root, run.dir, 'shots.json'), 'utf8'))) {
       // Captures match across devices by name (a device can miss a shot, shifting the numbers); e2e steps by number.
       const key = CAPTURES[run.source] ? `${run.source}|${s.label}|${s.seat}` : `${run.source}|${s.step}|${s.label}|${s.seat}`
       if (!rows.has(key)) rows.set(key, { source: run.source, step: s.step, stepName: s.stepName, label: s.label, seat: s.seat, cells: {} })
-      rows.get(key).cells[run.device] = { src: `../${run.dir}/${s.file}`, kind: kindOf(s), surfaces: s.surfaces, modals: s.modals ?? [], fail: s.label === 'FAIL' }
+      rows.get(key).cells[run.device] = { src: `${run.dir}/${s.file}`, kind: kindOf(s), surfaces: s.surfaces, modals: s.modals ?? [], fail: s.label === 'FAIL' }
     }
   }
+  return rows
+}
+
+function build() {
+  const rows = collect(out)
+  for (const r of rows.values()) for (const c of Object.values(r.cells)) c.src = `../${c.src}`
   // A row sits in the section of what desktop shows (else the first device that has it). Of a
   // step's seats, only those showing something another seat of that step doesn't are kept.
   const sections = new Map()
@@ -386,6 +393,85 @@ ${present.map((k) => `<section id="${k}"><h2>${esc(kindName(k))} <small class="m
   const file = resolve(out, 'ui-catalog', 'index.html')
   writeFileSync(file, html)
   console.log(`${[...sections.values()].flat().length} rows in ${present.length} sections — ${file}`)
+}
+
+// Before and after, side by side: `--compare <before root> <after root> [--notes <html file>]`
+// writes <after root>/../ui-compare/index.html. A row is one scene (the same key as the
+// catalog's), its devices across, the before shot over the after one; a row whose screen
+// changed kind says from what to what. The notes, if given, head the page.
+function compare(beforeRoot, afterRoot, notesFile) {
+  const outDir = resolve(afterRoot, '..', 'ui-compare')
+  mkdirSync(outDir, { recursive: true })
+  const rel = (root, src) => relative(outDir, resolve(root, src))
+  const before = collect(beforeRoot)
+  const after = collect(afterRoot)
+  const devs = Object.keys(DEVICES)
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const kindName = (k) => (k ? KINDS[k] ?? k : '없음')
+  const kindOfRow = (r) => (r ? (r.cells.desktop ?? Object.values(r.cells)[0]).kind : null)
+  const keys = [...new Set([...after.keys(), ...before.keys()])]
+  // Of an e2e step, one seat per screen kind (as the catalog keeps); captures are one seat.
+  const seen = new Set()
+  const rows = []
+  for (const key of keys) {
+    const a = after.get(key)
+    const b = before.get(key)
+    const r = a ?? b
+    const stepKey = `${r.source}|${r.step}|${r.label}|${kindOfRow(a)}|${kindOfRow(b)}`
+    if (seen.has(stepKey)) continue
+    seen.add(stepKey)
+    rows.push({ key, r, a, b, ka: kindOfRow(a), kb: kindOfRow(b) })
+  }
+  const order = [...Object.keys(KINDS)]
+  const sectionOf = (row) => row.ka ?? row.kb
+  rows.sort((x, y) => (order.indexOf(sectionOf(x)) + 1 || 99) - (order.indexOf(sectionOf(y)) + 1 || 99) || rank(x.r.source) - rank(y.r.source) || x.r.source.localeCompare(y.r.source) || x.r.step - y.r.step)
+  const cell = (side, root, row, d) => {
+    const c = row[side]?.cells[d]
+    if (!c) return `<div class="cell none">${side === 'b' ? '전' : '후'} 없음</div>`
+    const src = esc(rel(root, c.src))
+    return `<a class="cell" href="${src}" target="_blank"><img loading="lazy" src="${src}" alt=""></a>`
+  }
+  const changed = rows.filter((x) => x.ka !== x.kb)
+  const sections = new Map()
+  for (const x of rows) {
+    const k = sectionOf(x)
+    if (!sections.has(k)) sections.set(k, [])
+    sections.get(k).push(x)
+  }
+  const title = (x) => (CAPTURES[x.r.source] ? `${CAPTURES[x.r.source].name} · ${x.r.label}` : `${x.r.source} · ${x.r.step}. ${x.r.stepName}`)
+  const block = (x) => `<article class="row">
+  <header><strong>${esc(title(x))}</strong> <small>${esc(x.r.seat)} 화면${x.ka !== x.kb ? ` · <b class="tag">${esc(kindName(x.kb))} → ${esc(kindName(x.ka))}</b>` : ''}</small></header>
+  <div class="grid" style="grid-template-columns: 2.2em repeat(${devs.length}, max-content)">
+    <span></span>${devs.map((d) => `<span class="dev">${d}</span>`).join('')}
+    <span class="side">전</span>${devs.map((d) => cell('b', beforeRoot, x, d)).join('')}
+    <span class="side">후</span>${devs.map((d) => cell('a', afterRoot, x, d)).join('')}
+  </div></article>`
+  const notes = notesFile && existsSync(notesFile) ? readFileSync(notesFile, 'utf8') : ''
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>UI 전·후 비교</title><style>
+body{margin:0;font:14px/1.5 system-ui,sans-serif;background:#16161a;color:#e8e6e1}main{padding:20px 28px;max-width:none}
+h1{margin:0 0 6px}h2{margin:36px 0 10px;padding-top:8px;border-top:1px solid #333}a{color:#c9b98a}
+.meta{color:#9a978f}.notes{max-width:1100px}.notes table{border-collapse:collapse}.notes td,.notes th{border:1px solid #333;padding:4px 10px;text-align:left;vertical-align:top}
+nav{position:sticky;top:0;background:#16161acc;backdrop-filter:blur(6px);padding:8px 0;z-index:2}
+.row{margin:14px 0 26px}.row header small{color:#9a978f}.tag{color:#e0a050}
+.grid{display:grid;gap:6px 10px;align-items:start;overflow-x:auto;padding:6px 0}
+.dev{font-size:12px;color:#9a978f}.side{writing-mode:vertical-rl;color:#c9b98a;font-weight:700;align-self:center}
+.cell img{height:var(--h,240px);border:1px solid #333;border-radius:4px;background:#000;display:block}
+.cell.none{height:var(--h,240px);width:110px;border:1px dashed #333;border-radius:4px;display:grid;place-items:center;color:#666;font-size:12px}
+</style></head><body><main>
+<h1>UI 전·후 비교 — 화면 규칙 적용</h1>
+<p class="meta">${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · 전: ${esc(relative(outDir, beforeRoot))} · 후: ${esc(relative(outDir, afterRoot))} · ${rows.length}행, 화면 종류가 바뀐 행 ${changed.length}</p>
+<div class="notes">${notes}</div>
+<nav>크기 <input type="range" min="120" max="600" value="240" oninput="document.body.style.setProperty('--h',this.value+'px')"> · ${[...sections.keys()].map((k) => `<a href="#${esc(k)}">${esc(kindName(k).split(' (')[0])}</a>`).join(' · ')}</nav>
+${[...sections].map(([k, xs]) => `<section id="${esc(k)}"><h2>${esc(kindName(k))} <small class="meta">${xs.length}</small></h2>${xs.map(block).join('\n')}</section>`).join('\n')}
+</main></body></html>`
+  writeFileSync(resolve(outDir, 'index.html'), html)
+  console.log(`${rows.length} rows, ${changed.length} changed kind — ${resolve(outDir, 'index.html')}`)
+}
+
+if (args.includes('--compare')) {
+  const at = args.indexOf('--compare')
+  compare(resolve(args[at + 1]), resolve(args[at + 2]), opt('notes'))
+  process.exit(0)
 }
 
 if (!args.includes('--build')) {
