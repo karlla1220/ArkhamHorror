@@ -950,6 +950,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <div v-if="sourceCard" class="st-source-subcard">
             <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
           </div>
+          <!-- A finger presses it for its card view; the card says so (FocusStage's source card wears the same). -->
+          <span v-if="!finePointer && targetCard" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')">🔍</span>
         </div>
       </template>
 
@@ -969,7 +971,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 
       <div v-if="cause.image || cause.name" class="st-cause">
-        <span v-if="cause.image" class="st-cause-slot" :class="{ 'st-cause-slot--sideways': cause.sideways }">
+        <span
+          v-if="cause.image"
+          class="st-cause-slot"
+          :class="{ 'st-cause-slot--sideways': cause.sideways, 'st-cause-slot--sheet': !finePointer && cause.art }"
+          @click="!finePointer && cause.art && openSheet(cause.art, [])"
+        >
           <img
             :src="thumbOf(cause.image, 150)"
             alt=""
@@ -977,6 +984,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             :style="{ '--art-crop': causeCrop }"
             :data-image-id="cause.art ?? undefined"
           />
+          <span v-if="!finePointer && cause.art" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')">🔍</span>
         </span>
         <div class="st-cause__text">
           <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
@@ -1651,7 +1659,24 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   min-height: calc(62px + 11px); /* the upright slot, its padding and rule */
 }
 
+/* The 🔍 on a small card a finger presses for its card view: a corner badge, not a label,
+   where the card is a thumbnail (the cause, the heading's target on a phone). */
+.st-card-zoom {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  margin: 0;
+  min-height: 22px;
+  padding: 2px 5px;
+  font-size: 0.7rem;
+  z-index: 3;
+}
+.st-cause-slot--sheet {
+  cursor: pointer;
+}
+
 .st-cause-slot {
+  position: relative;
   display: block;
   width: 48px;
   height: 62px;
@@ -1707,6 +1732,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-card-pane {
+  position: relative;
   flex: 0 0 210px;
   display: flex;
   flex-direction: column;

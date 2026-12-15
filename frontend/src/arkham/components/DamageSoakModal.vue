@@ -157,6 +157,8 @@ function pick(index: number) {
     :z="960"
     :label="modalHeading"
     :title="modalHeading"
+    :card-code="effectiveSourceRef?.cardCode ?? null"
+    :game="game"
     :question="game.question?.[playerId]"
   >
     <!-- the whole card, not the scene card: the player needs its text to choose where damage goes -->
@@ -295,7 +297,7 @@ function pick(index: number) {
   margin: 0;
   text-align: center;
   font-size: 0.82rem;
-  color: var(--gothic-parchment-muted);
+  color: var(--fs-panel-muted, var(--gothic-brass));
 }
 
 .soak-recipients {
@@ -309,8 +311,15 @@ function pick(index: number) {
   width: 158px;
   padding: 10px;
   border-radius: 8px;
-  border: 1px solid rgba(214, 178, 112, 0.65);
-  background: rgba(255, 251, 240, 0.72);
+  border: 1px solid rgba(60, 32, 10, 0.6);
+  /* Candle-lit paper, as every choice row (WideCardTile): the panel around it is dark. */
+  background:
+    var(--paper-candle-light),
+    var(--paper-candle-dark),
+    var(--paper-grain),
+    var(--paper-stains),
+    var(--paper-base);
+  color: var(--paper-ink);
   display: flex;
   flex-direction: column;
   align-items: center;

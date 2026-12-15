@@ -4,7 +4,7 @@
  * opens again. What sits in it is each screen's own.
  *  - 'scene' is for the scenario's own moments (a card revealed, an agenda or act
  *    turning): it covers the board and floats the card, heading and text on it.
- *  - 'modal' is for the player's choices: the board stays live around a parchment
+ *  - 'modal' is for the player's choices: the board stays live around a dark
  *    panel, clear of the HUD columns, since it is what the choice is about.
  *  - 'full' is the 전체 선택 화면 (AGENTS.md, Screen rules): the choices are the point.
  *    The whole screen under the game bar on a phone, a large centred panel on PC; the
@@ -15,6 +15,9 @@
 import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import type { Game } from '@/arkham/types/Game'
 
 defineOptions({ inheritAttrs: false })
 
@@ -33,6 +36,10 @@ const props = withDefaults(
     question?: unknown
     // Stand beside a board element as a small panel instead.
     anchor?: CSSProperties | null
+    // The card the `card` slot shows: with a finger, a press on it opens its card view (the
+    // slot's card is small on a phone; the view shows it whole). Needs the game.
+    cardCode?: string | null
+    game?: Game | null
   }>(),
   {
     eyebrow: undefined,
@@ -44,6 +51,8 @@ const props = withDefaults(
     z: 930,
     question: undefined,
     anchor: null,
+    cardCode: null,
+    game: null,
   },
 )
 const minimized = defineModel<boolean>('minimized', { default: false })
@@ -55,6 +64,18 @@ watch(questionKey, () => {
 })
 
 const anchored = computed(() => Boolean(props.anchor?.left))
+
+// The source card: a mouse reads it at size (and its hover overlay); a finger presses it for
+// its card view, and the card says so (🔍 카드 보기) so it is clear where to press.
+const finePointer = useFinePointer()
+const cardSheetable = computed(() => Boolean(props.cardCode && props.game && !finePointer.value))
+const cardSheetOpen = ref(false)
+function pressCard() {
+  if (cardSheetable.value) cardSheetOpen.value = true
+}
+watch(questionKey, () => {
+  cardSheetOpen.value = false
+})
 
 // 👁: the board for a look, the choice back on the next press. A new question shows the choice again.
 const peeking = ref(false)
@@ -87,7 +108,15 @@ watch(questionKey, () => {
       :aria-label="label"
     >
       <div class="fs-stage" :style="anchored ? anchor! : undefined" data-game-actionable="true">
-        <div v-if="$slots.card && !anchored && variant !== 'full'" class="fs-card"><slot name="card" /></div>
+        <div
+          v-if="$slots.card && !anchored && variant !== 'full'"
+          class="fs-card"
+          :class="{ 'fs-card--sheet': cardSheetable }"
+          @click="pressCard"
+        >
+          <slot name="card" />
+          <span v-if="cardSheetable" class="fs-card-zoom">🔍 {{ t('hud.cardSheet.view') }}</span>
+        </div>
 
         <div class="fs-column" :class="{ 'fs-column--ruled': $slots.card && !anchored }">
           <header class="fs-heading">
@@ -123,12 +152,24 @@ watch(questionKey, () => {
 
           <div class="fs-body">
             <!-- On the 전체 선택 화면 the card heads the choices and scrolls with them: the head and foot stay put. -->
-            <div v-if="$slots.card && variant === 'full'" class="fs-card fs-card--inline"><slot name="card" /></div>
+            <div
+              v-if="$slots.card && variant === 'full'"
+              class="fs-card fs-card--inline"
+              :class="{ 'fs-card--sheet': cardSheetable }"
+              @click="pressCard"
+            >
+              <slot name="card" />
+              <span v-if="cardSheetable" class="fs-card-zoom">🔍 {{ t('hud.cardSheet.view') }}</span>
+            </div>
             <slot />
           </div>
 
           <div v-if="$slots.actions" class="fs-actions"><slot name="actions" /></div>
         </div>
+      </div>
+      <!-- Pressable whatever the shell lets through (a sheet's backdrop passes presses to the board). -->
+      <div v-if="cardSheetOpen && cardCode && game" class="fs-card-sheet-host">
+        <CardSheet :game="game" :code="cardCode" @close="cardSheetOpen = false" />
       </div>
       <button v-if="peeking" type="button" class="fs-peek-return" @click="peeking = false">
         👁 {{ t('hud.genericChoice.peekReturn') }}
@@ -146,6 +187,21 @@ watch(questionKey, () => {
   align-items: center;
   justify-content: center;
   transition: opacity 0.25s ease;
+}
+/* The panels the player chooses on (sheet, 전체 선택 화면): dark, as the table is, lit at the
+   top as by a candle. Parchment is for what is lit on them (the choice rows, the cards), not
+   the panel itself: a bright panel broke the candlelit-in-the-dark look. */
+.fs--modal,
+.fs--anchored,
+.fs--full {
+  --fs-panel-bg:
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255, 186, 104, 0.1), transparent 70%),
+    linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+  --fs-panel-header: linear-gradient(180deg, rgba(255, 214, 150, 0.07), rgba(0, 0, 0, 0));
+  --fs-panel-ink: #eadfc6;
+  --fs-panel-muted: var(--gothic-brass);
+  --fs-panel-rule: var(--gothic-brass-subtle);
+  --fs-panel-shadow: var(--gothic-frame-shadow);
 }
 .fs--act { --fs-accent: var(--outcome-won); }
 .fs--threat {
@@ -357,9 +413,9 @@ watch(questionKey, () => {
   border: 2px solid var(--gothic-brass-strong);
   border-top: 3px solid var(--fs-accent);
   border-radius: 10px;
-  background: var(--gothic-parchment-bg);
-  color: var(--gothic-parchment-ink);
-  box-shadow: var(--gothic-parchment-shadow);
+  background: var(--fs-panel-bg);
+  color: var(--fs-panel-ink);
+  box-shadow: var(--fs-panel-shadow);
   overflow: hidden;
 }
 .fs--modal .fs-column::before,
@@ -370,24 +426,24 @@ watch(questionKey, () => {
 .fs--anchored .fs-heading {
   align-items: center;
   padding: 11px 12px 10px 16px;
-  border-bottom: 2px solid var(--gothic-parchment-rule);
-  background: var(--gothic-parchment-header);
+  border-bottom: 2px solid var(--fs-panel-rule);
+  background: var(--fs-panel-header);
 }
 .fs--modal .fs-eyebrow,
 .fs--anchored .fs-eyebrow {
-  color: var(--gothic-parchment-muted);
+  color: var(--fs-panel-muted);
 }
 .fs--modal .fs-title,
 .fs--anchored .fs-title {
   font-size: 1.2rem;
   letter-spacing: 0.02em;
-  color: var(--gothic-parchment-ink);
+  color: var(--gothic-gold-bright);
 }
 .fs--modal .fs-dismiss,
 .fs--anchored .fs-dismiss {
-  background: rgba(255, 250, 238, 0.72);
-  border-color: var(--gothic-parchment-rule);
-  color: var(--gothic-parchment-ink);
+  background: rgba(10, 12, 18, 0.72);
+  border-color: var(--fs-panel-rule);
+  color: var(--gothic-gold-bright);
 }
 .fs--modal .fs-body,
 .fs--anchored .fs-body {
@@ -399,7 +455,7 @@ watch(questionKey, () => {
 .fs--anchored .fs-actions {
   justify-content: center;
   padding: 10px 16px 12px;
-  border-top: 1px solid var(--gothic-parchment-rule);
+  border-top: 1px solid var(--fs-panel-rule);
 }
 
 .fs--anchored .fs-stage {
@@ -433,9 +489,9 @@ watch(questionKey, () => {
   border: 2px solid var(--gothic-brass-strong);
   border-top: 3px solid var(--fs-accent);
   border-radius: 10px;
-  background: var(--gothic-parchment-bg);
-  color: var(--gothic-parchment-ink);
-  box-shadow: var(--gothic-parchment-shadow);
+  background: var(--fs-panel-bg);
+  color: var(--fs-panel-ink);
+  box-shadow: var(--fs-panel-shadow);
   overflow: hidden;
 }
 .fs--full .fs-column::before {
@@ -445,21 +501,21 @@ watch(questionKey, () => {
   flex: none;
   align-items: center;
   padding: 11px 12px 10px 16px;
-  border-bottom: 2px solid var(--gothic-parchment-rule);
-  background: var(--gothic-parchment-header);
+  border-bottom: 2px solid var(--fs-panel-rule);
+  background: var(--fs-panel-header);
 }
 .fs--full .fs-eyebrow {
-  color: var(--gothic-parchment-muted);
+  color: var(--fs-panel-muted);
 }
 .fs--full .fs-title {
   font-size: 1.2rem;
   letter-spacing: 0.02em;
-  color: var(--gothic-parchment-ink);
+  color: var(--gothic-gold-bright);
 }
 .fs--full .fs-dismiss {
-  background: rgba(255, 250, 238, 0.72);
-  border-color: var(--gothic-parchment-rule);
-  color: var(--gothic-parchment-ink);
+  background: rgba(10, 12, 18, 0.72);
+  border-color: var(--fs-panel-rule);
+  color: var(--gothic-gold-bright);
 }
 .fs--full .fs-body {
   gap: 10px;
@@ -469,8 +525,17 @@ watch(questionKey, () => {
   flex: none;
   justify-content: center;
   padding: 10px 16px 12px;
-  border-top: 1px solid var(--gothic-parchment-rule);
+  border-top: 1px solid var(--fs-panel-rule);
 }
+/* A card a finger opens: it says so under it. (.fs-card-zoom is components.css: the skill
+   test's own cards wear the same label.) */
+.fs-card--sheet {
+  cursor: pointer;
+}
+.fs-card-sheet-host {
+  pointer-events: auto;
+}
+
 .fs-card--inline {
   align-self: center;
   max-width: min(220px, 60%);
@@ -504,10 +569,10 @@ watch(questionKey, () => {
   min-height: 44px;
   border-radius: 999px;
   border: 1px solid var(--gothic-brass-strong);
-  background: var(--gothic-parchment-header);
-  color: var(--gothic-parchment-ink);
+  background: linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+  color: var(--gothic-gold-bright);
   font-weight: 800;
-  box-shadow: var(--gothic-parchment-shadow);
+  box-shadow: var(--fs-panel-shadow);
   cursor: pointer;
 }
 
@@ -587,6 +652,10 @@ watch(questionKey, () => {
   .fs--full .fs-stage {
     width: 100%;
     height: 100%;
+  }
+  /* A phone: the card heads the choices as a small press-to-read card, not a big one. */
+  .fs-card--inline {
+    max-width: 120px;
   }
   .fs--full .fs-column {
     height: 100%;
