@@ -333,15 +333,12 @@ export const keyLabelDecoder = JsonDecoder.object<KeyLabel>(
 export type PortraitLabel = {
   tag: MessageType.PORTRAIT_LABEL
   investigatorId: string
-  // The engine messages this choice will run, undecoded (the interpreter sniffs their tags).
-  messages?: unknown[]
 }
 
 export const portraitLabelDecoder = JsonDecoder.object<PortraitLabel>(
   {
     tag: JsonDecoder.literal(MessageType.PORTRAIT_LABEL),
     investigatorId: JsonDecoder.string(),
-    messages: v2Optional(JsonDecoder.array(JsonDecoder.succeed(), 'unknown[]')),
   }, 'PortraitLabel')
 
 export type AbilityLabelWindow = {

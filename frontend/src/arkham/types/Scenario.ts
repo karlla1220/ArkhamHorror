@@ -67,6 +67,9 @@ export type ScenarioDetails = {
 export type Scenario = {
   name: ScenarioName;
   id: string;
+  /** A resolution is being read and resolved (the backend's scenarioInResolution, set when
+   * ScenarioResolution arrives): its questions are the scenario's, not an act's or agenda's. */
+  inResolution: boolean;
   reference: string;
   additionalReferences: string[];
   difficulty: Difficulty;
@@ -222,6 +225,7 @@ type DecodedScenario = Omit<Scenario, 'foundCards'> & { search: Record<string, C
 export const scenarioDecoder = JsonDecoder.object<DecodedScenario>({
   name: scenarioNameDecoder,
   id: JsonDecoder.string(),
+  inResolution: withDefault(false, JsonDecoder.boolean()),
   meta: JsonDecoder.succeed().map((meta: unknown) => meta as Record<string, unknown>),
   reference: JsonDecoder.string(),
   additionalReferences: JsonDecoder.array(JsonDecoder.string(), 'string[]'),

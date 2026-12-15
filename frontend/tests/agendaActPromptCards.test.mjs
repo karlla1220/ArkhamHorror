@@ -1,12 +1,14 @@
 // Which screen asks the lead while an act is on its back side.
-//  - A card to add to a campaign deck (Lita Chantler after The Gathering; Dr. Henry Armitage in
-//    Spreading Flames) is the scenario's resolution asking after its story: the act that pushed
-//    the resolution stays on its back side in the state, but the question is not the act's. It is
-//    the generic choice screen's, which shows the card.
-//  - A choice the act's back side itself asks, about a card it names (labelCards), is the 진행
-//    장면's, and the spotlight carries that card and the question's words.
+//  - While a resolution runs (scenario.inResolution), every question it asks is the scenario's:
+//    the act that pushed the resolution (The Gathering's act 3, Spreading Flames' Blaze of Glory)
+//    stays on its back side in the state, but a card to add to a deck (Lita Chantler, Dr. Henry
+//    Armitage) or a plain choice (Spreading Flames' r2/r3) is not the act's. The card one goes
+//    to the generic choice screen, which shows the card.
+//  - Outside a resolution, a choice the act's back side asks about a card it names (labelCards:
+//    Huntress of the Eztli 1b asks who takes control of Alejandro Vela) is the 진행 장면's, and the
+//    spotlight carries that card and the question's words.
 // The fixture is a real state from a random walk (harness/corpus): Lita's choice after The
-// Gathering. The test turns its act to the back side.
+// Gathering, inResolution set. The tests turn its act to the back side.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -24,22 +26,37 @@ const setup = async (t) => {
   const { interpretGameChoices } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const raw = JSON.parse(readFileSync(new URL('./fixtures/agendaAct/add-card-to-deck.json', import.meta.url), 'utf8'))
   for (const act of Object.values(raw.acts)) act.sequence = [act.sequence[0], 'B']
-  return { raw, lead: Object.keys(raw.question)[0], decode: (r) => gameDecoder.decodePromise(r), interpretGameChoices }
+  const lead = Object.keys(raw.question)[0]
+  return { raw, lead, hub: async (r) => interpretGameChoices(await gameDecoder.decodePromise(r), lead) }
 }
 
-test('a card to add to a campaign deck is the resolution asking, not the act on its back side', async (t) => {
-  const { raw, lead, decode, interpretGameChoices } = await setup(t)
-  const hub = interpretGameChoices(await decode(raw), lead)
-  assert.equal(hub.agendaAct, null, "the act's spotlight leaves it alone")
-  assert.equal(hub.surface, 'genericChoice')
-  assert.deepEqual(hub.envelope.promptCards, ['c01117'], 'the generic screen has the card to show')
+test('a card to add to a deck during a resolution is the scenario asking, not the act on its back side', async (t) => {
+  const { raw, hub } = await setup(t)
+  assert.equal(raw.mode.That.inResolution, true)
+  const h = await hub(raw)
+  assert.equal(h.agendaAct, null, "the act's spotlight leaves it alone")
+  assert.equal(h.surface, 'genericChoice')
+  assert.deepEqual(h.envelope.promptCards, ['c01117'], 'the generic screen has the card to show')
 })
 
-test("an act's back-side choice carries the cards and words its question names", async (t) => {
-  const { raw, lead, decode, interpretGameChoices } = await setup(t)
-  // The same question as one the act's back side asks itself: no campaign deck in its messages.
-  for (const choice of raw.question[lead].question.choices) choice.messages = []
-  const spotlight = interpretGameChoices(await decode(raw), lead).agendaAct
+test("a resolution's plain choice (Spreading Flames' r2/r3) is not the act's either", async (t) => {
+  const { raw, lead, hub } = await setup(t)
+  raw.question[lead] = {
+    tag: 'ChooseOne',
+    choices: [
+      { tag: 'Label', label: 'r2', messages: [] },
+      { tag: 'Label', label: 'r3', messages: [] },
+    ],
+  }
+  const h = await hub(raw)
+  assert.equal(h.agendaAct, null)
+  assert.equal(h.surface, 'genericChoice')
+})
+
+test("outside a resolution, an act's back-side choice carries the cards and words its question names", async (t) => {
+  const { raw, hub } = await setup(t)
+  raw.mode.That.inResolution = false
+  const spotlight = (await hub(raw)).agendaAct
   assert.ok(spotlight, "the act on its back side owns the lead's question")
   assert.equal(spotlight.card.kind, 'act')
   assert.deepEqual(spotlight.cards, ['c01117'])
