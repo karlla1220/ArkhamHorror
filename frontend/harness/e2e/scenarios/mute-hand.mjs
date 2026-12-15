@@ -1,6 +1,6 @@
 // A muted hand card on the board, outside any window: Roland holds Lucky!, muted. The card in
-// his hand carries 🔕 and the HUD's 🔕 list names it. A finger opens the card's view and
-// turns it back on there (다시 묻기); a mouse does it from the HUD's list.
+// his hand carries 🔕 and the HUD's 🔕 list names it; 다시 묻기 there turns it back on, the
+// one way back (muting is done from the window's 🔕▾).
 import { id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -32,22 +32,16 @@ export const steps = [
     },
   },
   {
-    name: 'turned back on: from the card view on touch, from the HUD list with a mouse',
+    name: "turned back on from the HUD's 🔕 list (the one way back, on any device)",
     run: async (c) => {
       const p = c.page('roland')
-      if (c.touch) {
-        await c.press(luckyInHand(p).locator('img.card'))
-        const btn = p.locator('[data-card-sheet] .card-sheet__action', { hasText: '다시 묻기' })
-        await c.until('다시 묻기 in the card view', async () => ((await btn.count()) ? true : 'no button'), 5000)
-        await p.screenshot({ path: `${c.outDir}/sheet.png` })
-        await c.press(btn)
-      } else {
-        await c.press(p.locator('.investigator-hud-dock .muted-chip').first())
-        const row = p.locator('.muted-list__row', { hasText: '요행' })
-        await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
-        await p.screenshot({ path: `${c.outDir}/list.png` })
-        await c.press(row.locator('.muted-list__unmute'))
-      }
+      if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
+      await c.press(p.locator('.investigator-hud-dock .muted-chip').first())
+      const row = p.locator('.muted-list__row', { hasText: '요행' })
+      await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
+      await p.screenshot({ path: `${c.outDir}/list.png` })
+      await c.press(row.locator('.muted-list__unmute'))
+      if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
       await c.until('the mark gone', async () => ((await luckyInHand(p).locator('.hand-card-muted').count()) === 0 ? true : 'still marked'), 5000)
       return 'unmuted'

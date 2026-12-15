@@ -12,7 +12,6 @@ import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
 import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
-import MuteCardButton from '@/arkham/components/MuteCardButton.vue'
 import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
 import { isMuted } from '@/arkham/muteCard'
 import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpretGameChoices'
@@ -1651,7 +1650,7 @@ const tileViewChoices = computed(() =>
           </button>
         </template>
       </CardsUnderIndicator>
-      <MutedCardsChip v-if="investigator" :game="game" :playerId="playerId" :investigatorId="investigator.id" />
+      <MutedCardsChip v-if="investigator" :game="game" :playerId="playerId" :investigatorId="investigator.id" placement="top" />
     </div>
 
     <div v-if="!isControllingViewed" class="hud-spectating-banner">
@@ -1730,13 +1729,6 @@ const tileViewChoices = computed(() =>
       @close="tileView = null"
     >
       <template #actions>
-        <MuteCardButton
-          v-if="investigator && tileView.cardCode"
-          :game="game"
-          :playerId="playerId"
-          :investigatorId="investigator.id"
-          :cardCode="tileView.cardCode"
-        />
         <button
           v-if="tuckableTile(tileView)"
           type="button"
