@@ -1,4 +1,7 @@
 {
+  "cardRow": {
+    "count": "{count} cards"
+  },
   "drewCard": "{iname} drew",
   "drewCards": "{iname} drew {count} cards",
   "serviceUnavailable": "Service Unavailable",

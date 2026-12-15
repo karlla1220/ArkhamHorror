@@ -1450,7 +1450,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'Threat treacheries should render in 1-column full-bleed art card style',
       )
       assert.ok(html.includes('data-image-id="01015"'), 'Threat treachery card should render with CardOverlay art ID')
-      assert.ok(html.includes('남은 덱 카드 (순서 무관)'), 'Deck button should expose deck list inspection title')
+      // The deck's list is the deck's own (Draw.vue: a press on the deck), not a HUD button.
+      assert.equal(html.includes('hud-pile-btn--deck'), false, 'The HUD has no deck button')
       assert.equal(
         html.includes('hud-pile-btn--actionable'),
         false,
