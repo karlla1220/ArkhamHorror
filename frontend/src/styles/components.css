@@ -573,3 +573,24 @@ h2.title {
   letter-spacing: 0.05em;
   color: var(--gothic-gold-bright);
 }
+
+/* The label on a card a finger presses for its card view (FocusStage's source card, the skill
+   test's target and cause): what to press to read a card too small to read on a phone. */
+.fs-card-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  margin-top: 4px;
+  padding: 3px 10px;
+  min-height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--gothic-brass);
+  background: rgba(10, 12, 18, 0.82);
+  color: var(--gothic-gold-bright);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: none;
+}

@@ -447,6 +447,7 @@
     }
   },
   "cardSheet": {
+    "view": "View card",
     "play": "Play",
     "close": "Close",
     "prev": "Previous card",
