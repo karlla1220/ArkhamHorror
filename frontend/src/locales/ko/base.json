@@ -537,6 +537,7 @@
       "join": "참가하기"
     },
     "clickToViewDeck": "{base} — 클릭하여 덱 보기",
+    "stackRemaining": "남은 카드 {count}장",
     "cardTitle": {
       "revelation": "폭로",
       "revealed": "공개됨",
