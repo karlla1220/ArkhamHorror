@@ -61,6 +61,8 @@ One set of rules for every screen, phone and PC alike (decided 2026-12-15). The 
 - **Cards are chosen as cards.** Card choices show the card's face in a grid, the picked ones marked. Mulligan, commit and search share this one form.
 - **Text choices.** One row height, at most two lines, the same thumbnail slot on every row (an icon where there is no card). Wording `동사 · 대상 (비용)`; the engine's own label goes underneath; window tags and other engine terms are never shown. Order: basic actions, card abilities, others, then done / skip under a rule.
 - **No flicker, no shift.** Marking or unmarking a choice changes only its mark: nothing remounts, nothing reflows, no row or panel moves, counts update in place. Layout only changes when the question changes.
+- **Dark, candlelit.** The paper colours imagine a table lit by a candle in the dark: panels and screens are dark (the obsidian tokens, a warm glow at most), parchment is only for what is lit on them (a choice row, a card, a recipient). No bright panel.
+- **Say what to press to read a card.** A card shown too small to read (a phone's source card, a thumbnail) wears 🔍 (with 카드 보기 where there is room), and a press on it opens its card view (CardSheet). With a mouse the hover overlay does this.
 - **Type.** Korean body text is left-aligned with `word-break: keep-all`, never justified. Three roles only (decorative title, body, numbers), from the tokens.
 
 ## Working rules
