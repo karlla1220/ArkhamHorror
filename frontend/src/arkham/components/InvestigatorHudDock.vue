@@ -1071,6 +1071,15 @@ function toggleCardViewer(kind: Exclude<PileViewerKind, 'custom'>) {
   viewingKind.value = viewingKind.value === kind ? null : kind
 }
 
+/* A phone has the deck dock here (Player.vue teleports it into the sheet). There a press on the
+   deck opens its list instead of drawing (Draw.vue): drawing is the row's draw button, so a
+   press meant to look never spends an action; and the sheet's own deck button goes. */
+function onSheetDeckPress(e: MouseEvent) {
+  if (!(e.target as Element | null)?.closest?.('.bdd-player-piles .top-of-deck img.deck')) return
+  e.stopPropagation()
+  toggleCardViewer('deck')
+}
+
 function openCustomCardPile(cards: Card[], title: string) {
   forcedShowUnder.value = false
   customPile.value = { cards, title }
@@ -1658,7 +1667,7 @@ const tileViewChoices = computed(() =>
     </div>
     <!-- Player.vue teleports the seat's deck dock (decks, encounter piles, victory, chaos
          bag) here on a phone; empty wider. -->
-    <div id="hud-sheet-decks" class="hud-sheet-decks" />
+    <div id="hud-sheet-decks" class="hud-sheet-decks" @click.capture="onSheetDeckPress" />
     </div>
 
     <!-- Active Threats & Resolving Cards (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
@@ -1990,9 +1999,10 @@ button.hud-act--extra.hud-act--on {
 .hud-skill__icon--combat { color: #e06a5c; }
 .hud-skill__icon--agility { color: #70c068; }
 
-/* Lining, tabular figures: Georgia's old-style digits read as uneven heights. */
+/* Arkham, the investigator card's own figures, as the skill test's numbers (SkillTestDuel):
+   every digit sits level, where Georgia's old-style ones read as uneven heights. One weight. */
 .hud-num {
-  font: 800 20px 'Times New Roman', 'Noto Serif KR', serif;
+  font: 400 20px Arkham, Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
   color: #f6ecd4;
   text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.14), 2px 2px 3px rgba(0, 0, 0, 0.95);
@@ -2483,8 +2493,8 @@ button.hud-act--extra.hud-act--on {
   }
   /* The deck dock above, the piles last: the end-turn button sits at their right
      (ActionCommandDock). With the dock here, the discard button repeats the dock's
-     discard (same cards, same choices), so it goes; the deck button stays for its list
-     of the remaining deck, and the dock shows the count. */
+     discard (same cards, same choices), so it goes, and so does the deck button: a press
+     on the dock's deck opens the same list (onSheetDeckPress). */
   .hud-sheet-decks {
     order: 1;
   }
@@ -2494,7 +2504,7 @@ button.hud-act--extra.hud-act--on {
     align-items: center;
     padding-right: 150px;
   }
-  .hud-sheet:has(.bottom-deck-dock) :is(.hud-pile-btn--discard, .hud-pile-btn--deck strong) {
+  .hud-sheet:has(.bottom-deck-dock) :is(.hud-pile-btn--discard, .hud-pile-btn--deck) {
     display: none;
   }
   .hud-pile-btn--deck {
@@ -2574,7 +2584,6 @@ button.hud-act--extra.hud-act--on {
   }
   .hud-foot__item .hud-num {
     font-size: 14px;
-    font-weight: 800;
   }
   /* Clues and resources as their tokens, the count on a badge (the mockup's piles). */
   .hud-foot__item--clue,

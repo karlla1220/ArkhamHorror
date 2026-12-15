@@ -695,9 +695,8 @@ function choiceTitle(item: InterpretedChoice): string {
     background: #0b0e15;
     border: 1px solid rgba(243, 217, 153, 0.7);
     color: #fff2cc;
-    font-size: 12px;
-    font-weight: 800;
-    line-height: 16px;
+    /* the row's figures (.hud-num): the investigator card's Arkham */
+    font: 400 12px/16px Arkham, Georgia, serif;
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
@@ -738,6 +737,11 @@ function choiceTitle(item: InterpretedChoice): string {
   }
   .action-command-dock--docked:has(:is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active) .cmd-btn--end-turn {
     display: none;
+  }
+  /* Where the end turn stands in the row, the row's resource pile under it goes too: its badge
+     showed below the button, a resource button that seemed to stay. */
+  :global(.left-hud-column:not(:has(.hud--phone-open)):has(.action-command-dock--docked .cmd-btn--end-turn:not(:disabled)):not(:has(.action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active)) .hud-foot__item--resource) {
+    visibility: hidden;
   }
   /* ...and at the open sheet's foot, beside the piles, whatever else is offered. */
   .left-hud-column:has(.hud--phone-open) .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
