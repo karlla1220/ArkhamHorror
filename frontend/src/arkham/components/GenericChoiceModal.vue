@@ -319,25 +319,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
       />
     </div>
 
-    <!-- Investigator PortraitLabel grid -->
-    <div v-if="portraitChoices.length > 0" class="gc-portrait-grid">
-      <button
+    <!-- Investigators to choose: rows like every text choice, the portrait in the art slot. -->
+    <div v-if="portraitChoices.length > 0" class="gc-option-list">
+      <WideCardTile
         v-for="item in portraitChoices"
         :key="item.index"
-        type="button"
         class="gc-portrait-tile"
+        kind="investigator"
+        :title="formatChoiceTitle(item, game, dbCards, t)"
+        :image="portraitSrc(item.message.investigatorId)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectIndex(item.index)"
-      >
-        <img
-          :src="portraitSrc(item.message.investigatorId)"
-          alt=""
-          class="gc-portrait-tile__img"
-          draggable="false"
-        />
-        <span class="gc-portrait-tile__name">{{ formatChoiceTitle(item, game, dbCards, t) }}</span>
-      </button>
+      />
     </div>
 
     <!-- ChaosTokenLabel grid -->
@@ -445,7 +439,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 /* The lead's to choose: everyone else sees the same options, not as buttons to press. */
 .gc-backdrop--readonly .gc-option-list,
 .gc-backdrop--readonly .gc-card-grid,
-.gc-backdrop--readonly .gc-portrait-grid,
 .gc-backdrop--readonly .gc-token-grid,
 .gc-backdrop--readonly .gc-connection-row {
   pointer-events: none;
@@ -453,7 +446,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 .gc-backdrop--readonly .gc-option-list :deep(button),
 .gc-backdrop--readonly .gc-option-list > *,
 .gc-backdrop--readonly .gc-card-grid > *,
-.gc-backdrop--readonly .gc-portrait-grid > *,
 .gc-backdrop--readonly .gc-token-grid > *,
 .gc-backdrop--readonly .gc-connection-row > * {
   filter: grayscale(0.7) brightness(0.8);
@@ -529,41 +521,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   font-size: 0.74rem;
   font-weight: 700;
   text-align: center;
-}
-
-.gc-portrait-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.gc-portrait-tile {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
-  border-radius: 8px;
-  border: 1px solid rgba(196, 169, 118, 0.45);
-  background: rgba(24, 30, 42, 0.92);
-  color: #f4ebd6;
-  cursor: pointer;
-}
-
-.gc-portrait-tile:hover {
-  border-color: var(--usable);
-  background: rgba(48, 42, 28, 0.92);
-}
-
-.gc-portrait-tile__img {
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.gc-portrait-tile__name {
-  font-size: 0.88rem;
-  font-weight: 700;
 }
 
 .gc-token-grid {
