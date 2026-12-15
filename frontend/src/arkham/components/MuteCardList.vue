@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-/* Rows of cards with a checkbox each: checked, the card is not asked about (🔕). The one look
- * for muting, so the window's 🔕▾ and the 🔕 list read the same without words: check to mute,
- * uncheck to ask again. */
+/* Rows of cards, each with its bell as its checkbox: 🔕 lit, the card is not asked about; a dim
+ * 🔔, it is. The one look for muting, so the window's 🔕▾ and the 🔕 list read the same without
+ * words. A row with no image (a setting, not a card) keeps the thumbnail's slot empty. */
 import { useI18n } from 'vue-i18n'
-import { BellSlashIcon } from '@heroicons/vue/20/solid'
+import { BellIcon, BellSlashIcon } from '@heroicons/vue/20/solid'
 
-defineProps<{ title: string; cards: { code: string; name: string; image: string; muted: boolean }[]; readonly?: boolean }>()
+defineProps<{ title: string; cards: { code: string; name: string; image: string | null; muted: boolean }[]; readonly?: boolean }>()
 const emit = defineEmits<{ toggle: [code: string, muted: boolean] }>()
 const { t } = useI18n()
 </script>
@@ -16,15 +16,19 @@ const { t } = useI18n()
     <label v-for="c in cards" :key="c.code" class="mute-row" :class="{ 'mute-row--on': c.muted }">
       <input
         type="checkbox"
-        class="mute-row__check"
+        class="mute-row__input"
         :checked="c.muted"
         :disabled="readonly"
         :aria-label="t('hud.mute.badge')"
         @change="emit('toggle', c.code, ($event.target as HTMLInputElement).checked)"
       />
-      <img :src="c.image" alt="" class="mute-row__thumb" draggable="false" />
+      <span class="mute-row__check" aria-hidden="true">
+        <BellSlashIcon v-if="c.muted" class="mute-row__bell" />
+        <BellIcon v-else class="mute-row__bell" />
+      </span>
+      <img v-if="c.image" :src="c.image" alt="" class="mute-row__thumb" draggable="false" />
+      <span v-else class="mute-row__thumb" />
       <span class="mute-row__name">{{ c.name }}</span>
-      <BellSlashIcon v-if="c.muted" class="mute-row__mark" aria-hidden="true" />
     </label>
   </div>
 </template>
@@ -55,8 +59,9 @@ const { t } = useI18n()
   color: var(--usable);
 }
 .mute-row {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 30px 1fr auto;
+  grid-template-columns: auto 30px 1fr;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
@@ -73,11 +78,36 @@ const { t } = useI18n()
 .mute-row--on {
   border-color: color-mix(in oklch, var(--usable) 60%, transparent);
 }
+/* The bell is the checkbox: the input stays for the keyboard and a screen reader, out of sight. */
+.mute-row__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
 .mute-row__check {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.45);
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.mute-row--on .mute-row__check {
+  border-color: var(--usable);
+  background: var(--usable);
+  color: rgb(18, 21, 28);
+}
+.mute-row__input:focus-visible + .mute-row__check {
+  outline: 2px solid var(--usable);
+  outline-offset: 2px;
+}
+.mute-row__bell {
   width: 16px;
   height: 16px;
-  accent-color: var(--usable);
-  cursor: pointer;
 }
 .mute-row__thumb {
   width: 30px;
@@ -86,10 +116,5 @@ const { t } = useI18n()
 .mute-row__name {
   font-size: 0.85rem;
   font-weight: 600;
-}
-.mute-row__mark {
-  width: 14px;
-  height: 14px;
-  color: var(--usable);
 }
 </style>

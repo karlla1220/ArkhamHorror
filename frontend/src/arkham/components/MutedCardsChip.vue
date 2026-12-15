@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-/* The list of an investigator's muted cards (🔕): every one, wherever it is (hand, play, its
- * investigator card, or gone from the table), read off the backend's setting, so it works
+/* The list of what an investigator is not asked about (🔕): the engine's "skip triggers that
+ * can't change a test" first, then every muted card, wherever it is (hand, play, its
+ * investigator card, or gone from the table), read off the backend's settings, so it works
  * where the card itself is out of sight (the skill-test screen covers the hand). The one place
  * a muted card is turned back on: muting itself is done where the card is asked, from the
- * window's 🔕▾ (MuteSkipButton). One way in, one way out. */
+ * window's 🔕▾ (MuteSkipButton). One way in, one way out. The count is the rows that are on. */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
@@ -11,7 +12,7 @@ import MuteCardList from '@/arkham/components/MuteCardList.vue'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
-import { mutedCodesOf, setMuted } from '@/arkham/muteCard'
+import { mutedCodesOf, setMuted, setSkipsUnrelated, skipsUnrelated } from '@/arkham/muteCard'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -24,32 +25,38 @@ const dbCards = useDbCardStore()
 
 const open = ref(false)
 const codes = computed(() => mutedCodesOf(props.game, props.investigatorId))
+const unrelated = computed(() => skipsUnrelated(props.game, props.investigatorId))
+const UNRELATED = '*unrelated'
+const count = computed(() => codes.value.length + (unrelated.value ? 1 : 0))
 const owner = computed(() => props.game.investigators[props.investigatorId]?.playerId === props.playerId)
 // While open, a card unchecked stays in the list (unchecked) so it can be checked again.
 const opened = ref<string[]>([])
 watch(open, (o) => (opened.value = o ? [...codes.value] : []))
-const rows = computed(() =>
-  [...new Set([...opened.value, ...codes.value])].map((code) => ({
+const rows = computed(() => [
+  { code: UNRELATED, name: t('hud.mute.unrelated'), image: null, muted: unrelated.value },
+  ...[...new Set([...opened.value, ...codes.value])].map((code) => ({
     code,
     name: lookupCardName(dbCards, code, code),
     image: thumbOf(cardImage(code), 80),
     muted: codes.value.includes(code),
   })),
-)
+])
+const toggle = (code: string, on: boolean) =>
+  code === UNRELATED ? setSkipsUnrelated(props.game, props.investigatorId, on) : setMuted(props.game, props.investigatorId, code, on)
 </script>
 
 <template>
-  <Dropdown v-if="codes.length > 0 || open" v-model:shown="open" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
-    <button type="button" class="muted-chip" :title="t('hud.mute.listTitle', { count: codes.length })" :aria-label="t('hud.mute.listTitle', { count: codes.length })">
+  <Dropdown v-if="count > 0 || open" v-model:shown="open" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
+    <button type="button" class="muted-chip" :title="t('hud.mute.listTitle')" :aria-label="t('hud.mute.listTitle')">
       <BellSlashIcon class="muted-chip__icon" aria-hidden="true" />
-      <span class="muted-chip__count">{{ codes.length }}</span>
+      <span class="muted-chip__count">{{ count }}</span>
     </button>
     <template #popper>
       <MuteCardList
-        :title="t('hud.mute.listTitle', { count: codes.length })"
+        :title="t('hud.mute.listTitle')"
         :cards="rows"
         :readonly="!owner"
-        @toggle="(code, muted) => setMuted(game, investigatorId, code, muted)"
+        @toggle="toggle"
       />
     </template>
   </Dropdown>

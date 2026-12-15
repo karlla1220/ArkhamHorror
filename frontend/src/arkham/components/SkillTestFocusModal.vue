@@ -24,8 +24,6 @@ import { artCrop, cardArt, cardImage, portraitThumb, sealArtCrop, sourceCardCode
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useMenu } from '@/composable/menu'
-import { useSettingsFocus } from '@/composable/settingsFocus'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
 import { signedValue } from '@/arkham/skillTestPlayback'
@@ -148,17 +146,6 @@ const testedInvestigatorName = computed(() =>
 )
 
 // Skip Triggers hides fast triggers unrelated to the test; say so, or the player hunts for them.
-const { menuItems } = useMenu()
-const { focusSetting } = useSettingsFocus()
-const skipTriggersEnabled = computed(() =>
-  Object.values(props.game.investigators).some(
-    (i) => i.playerId === props.playerId && i.settings?.globalSettings?.ignoreUnrelatedSkillTestTriggers,
-  ),
-)
-function openSkipTriggersSetting() {
-  focusSetting('skipTriggers')
-  menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
-}
 
 // This seat's investigator: its muted cards (🔕) are listed in the header, the hand being out of sight.
 const seatInvestigatorId = computed(
@@ -1368,8 +1355,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
         <!-- Boosts live in the pinned footer: in their window the skip is the way on. -->
         <div class="st-footer">
-          <!-- The test's tools, labelled, beside the draw they are about: the odds, the hidden-triggers
-               notice, muted cards, a supporter's seats (the step bar only while debugging). -->
+          <!-- The test's tools, labelled, beside the draw they are about: the odds, what is not asked
+               (🔕: unrelated triggers, muted cards), a supporter's seats (the step bar only while debugging). -->
           <div class="st-tools-row st-foot-tools">
         <button
           v-for="seat in supportSwitchSeats"
@@ -1392,15 +1379,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           @click="showOdds = true"
         >
           {{ showOdds ? t('hud.skillTest.oddsChip', { percent: oddsPercent }) : t('gameBar.chaosBagStats.showOdds') }}
-        </button>
-        <button
-          v-if="skipTriggersEnabled"
-          type="button"
-          class="st-tool-chip st-skip-notice"
-          :title="t('skillTest.skipTriggersActiveNotice')"
-          @click="openSkipTriggersSetting"
-        >
-          {{ t('hud.skillTest.skipChip') }}
         </button>
         <MutedCardsChip v-if="seatInvestigatorId" :game="game" :playerId="playerId" :investigatorId="seatInvestigatorId" placement="bottom" />
 
@@ -1890,12 +1868,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-tool-chip--open {
   border-color: var(--fs-accent);
   background: color-mix(in srgb, var(--fs-accent) 18%, rgba(10, 12, 18, 0.8));
-}
-
-/* Skipping triggers is a setting in force, not news: dashed, and a click opens it. */
-.st-skip-notice {
-  border-style: dashed;
-  opacity: 0.85;
 }
 
 .st-icon-btn {

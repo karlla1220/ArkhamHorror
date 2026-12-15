@@ -52,7 +52,8 @@
     "costHint": "비용 {cost}"
   },
   "mute": {
-    "listTitle": "묻지 않는 카드",
+    "listTitle": "묻지 않는 격발",
+    "unrelated": "테스트와 관련 없는 격발",
     "badge": "묻지 않음",
     "menu": "다음부터 묻지 않기 메뉴",
     "menuTitle": "다음부터 묻지 않기"
@@ -178,8 +179,7 @@
     "noteFinal": "최종",
     "emptyToken": "혼돈 토큰",
     "oddsChip": "성공 확률 {percent}%",
-    "tools": "도구",
-    "skipChip": "관련 없는 격발 숨김"
+    "tools": "도구"
   },
   "investigatorHud": {
     "hideCard": "숨김 더미로",
