@@ -160,12 +160,6 @@ function openSkipTriggersSetting() {
   menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
 }
 
-// The head's ⋯ menu of tools; shut again when the question changes.
-const toolsOpen = ref(false)
-watch(() => JSON.stringify(props.game.question?.[props.playerId] ?? null), () => {
-  toolsOpen.value = false
-})
-
 // This seat's investigator: its muted cards (🔕) are listed in the header, the hand being out of sight.
 const seatInvestigatorId = computed(
   () => Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)?.id ?? null,
@@ -1001,73 +995,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </template>
 
-      <!-- The test's tools at the head's start (minimise at its end): the odds, the hidden-triggers
-           notice, muted cards, a supporter's seats, the steps. A tool that comes or goes moves
-           nothing under the head. -->
-      <template #lead>
-        <!-- One fixed-size ⋯ (as minimise is at the other end): a tool that comes or goes, or an
-             odds chip that grows, would move the title beside it. -->
-        <div class="st-tools">
-          <button
-            type="button"
-            class="st-tools__toggle"
-            :class="{ 'st-tools__toggle--open': toolsOpen }"
-            :aria-expanded="toolsOpen"
-            :aria-label="t('hud.skillTest.tools')"
-            :title="t('hud.skillTest.tools')"
-            @click="toolsOpen = !toolsOpen"
-          >⋯</button>
-        <div v-if="toolsOpen" class="st-tools-row st-tools__menu">
-        <button
-          v-for="seat in supportSwitchSeats"
-          :key="seat.playerId"
-          type="button"
-          class="st-switch-btn"
-          :class="{ 'st-switch-btn--active': seat.hasQuestion }"
-          :title="t('hud.skillTest.switchSeat', { name: seat.name })"
-          @click="switchToSeat(seat.playerId)"
-        >
-          <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
-          <span>{{ seat.name }}</span>
-        </button>
-
-        <!-- Beside the title: the odds and the skip setting. The bag, with every symbol's
-             effect, is the game bar's. -->
-        <button
-          v-if="oddsPercent !== null"
-          type="button"
-          class="st-tool-chip st-odds-chip"
-          :class="{ 'st-tool-chip--open': showOdds }"
-          @click="showOdds = true"
-        >
-          {{ showOdds ? t('hud.skillTest.oddsChip', { percent: oddsPercent }) : t('gameBar.chaosBagStats.showOdds') }}
-        </button>
-        <button
-          v-if="skipTriggersEnabled"
-          type="button"
-          class="st-tool-chip st-skip-notice"
-          :title="t('skillTest.skipTriggersActiveNotice')"
-          @click="openSkipTriggersSetting"
-        >
-          {{ t('hud.skillTest.skipChip') }}
-        </button>
-        <MutedCardsChip v-if="seatInvestigatorId" :game="game" :playerId="playerId" :investigatorId="seatInvestigatorId" placement="bottom" />
-
-        <button
-          type="button"
-          class="st-icon-btn"
-          :title="t('hud.skillTest.showSteps')"
-          @click="showSteps = !showSteps"
-        >
-          ST
-        </button>
-              </div>
-        </div>
-      </template>
-
-
-      <!-- The cause as one sentence of seals, as wide as the column lets it be: which card a press
-           opens is the name pressed (AGENTS.md, Screen rules: say what to press to read a card). -->
+      <!-- Under the title, the cause as one sentence of seals (mockup C), as large as the head's
+           width lets it be: which card a press opens is the name pressed. On a phone the card
+           itself stands at the head's start (mockup D). -->
+      <template #heading>
       <p v-if="cause.name" class="st-cause-line">
         <template v-for="(ref, i) in [causeSeal ?? { code: null, name: cause.name, image: null, crop: '' }, causeTarget].filter(Boolean)" :key="i">
           <button
@@ -1080,6 +1011,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </template>
         <span class="st-cause-line__verb">{{ causeVerb }}</span>
       </p>
+      </template>
 
       <!-- Optional ST.1~ST.8 bar -->
       <div v-if="showSteps || debug.active" class="st-steps-bar">
@@ -1436,6 +1368,52 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
         <!-- Boosts live in the pinned footer: in their window the skip is the way on. -->
         <div class="st-footer">
+          <!-- The test's tools, labelled, beside the draw they are about: the odds, the hidden-triggers
+               notice, muted cards, a supporter's seats (the step bar only while debugging). -->
+          <div class="st-tools-row st-foot-tools">
+        <button
+          v-for="seat in supportSwitchSeats"
+          :key="seat.playerId"
+          type="button"
+          class="st-switch-btn"
+          :class="{ 'st-switch-btn--active': seat.hasQuestion }"
+          :title="t('hud.skillTest.switchSeat', { name: seat.name })"
+          @click="switchToSeat(seat.playerId)"
+        >
+          <img :src="seat.portrait" alt="" class="st-switch-btn__img" />
+          <span>{{ seat.name }}</span>
+        </button>
+
+        <button
+          v-if="oddsPercent !== null"
+          type="button"
+          class="st-tool-chip st-odds-chip"
+          :class="{ 'st-tool-chip--open': showOdds }"
+          @click="showOdds = true"
+        >
+          {{ showOdds ? t('hud.skillTest.oddsChip', { percent: oddsPercent }) : t('gameBar.chaosBagStats.showOdds') }}
+        </button>
+        <button
+          v-if="skipTriggersEnabled"
+          type="button"
+          class="st-tool-chip st-skip-notice"
+          :title="t('skillTest.skipTriggersActiveNotice')"
+          @click="openSkipTriggersSetting"
+        >
+          {{ t('hud.skillTest.skipChip') }}
+        </button>
+        <MutedCardsChip v-if="seatInvestigatorId" :game="game" :playerId="playerId" :investigatorId="seatInvestigatorId" placement="bottom" />
+
+        <button
+          v-if="debug.active"
+          type="button"
+          class="st-icon-btn"
+          :title="t('hud.skillTest.showSteps')"
+          @click="showSteps = !showSteps"
+        >
+          ST
+        </button>
+          </div>
           <!-- A muted card's window passed in this test: said here, above the draw, and taken back
                from here before any token is drawn (the draw, an answer, ends it). -->
           <div v-if="passNotice.inTest && passNotice.undoable && passNotice.cards.length > 0" class="st-pass-notice">
@@ -1747,14 +1725,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 /* The cause sentence: as large as the column's width lets it be (a phone's 360px to a desk's
    640px), wrapping between names, never inside one; a rule under it as the cause row had. */
 .st-cause-line {
-  margin: 0;
-  padding: 0 4px 12px;
-  text-align: center;
+  margin: 2px 0 0;
   font-size: clamp(1.05rem, 4.4vw, 1.45rem);
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--gothic-gold-bright);
   word-break: keep-all;
-  border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
+  text-shadow: none;
 }
 .st-cause-line__word {
   color: #f2e2be;
@@ -2137,39 +2113,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   align-items: center;
   gap: 6px;
 }
-/* The ⋯ at the head's start and its menu, which drops over the stage: nothing under the head
-   moves when it opens or a tool in it changes. */
-.st-tools {
-  position: relative;
-  flex: none;
-  z-index: 6;
+.st-foot-tools {
+  flex-basis: 100%;
+  min-height: 30px;
 }
-.st-tools__toggle {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--fs-accent, var(--usable)) 50%, transparent);
-  background: rgba(10, 12, 18, 0.72);
-  color: var(--gothic-gold-bright);
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-}
-.st-tools__toggle--open {
-  border-color: var(--usable);
-}
-.st-tools__menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 200px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--gothic-brass);
-  background: linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+.st-foot-tools:empty {
+  display: none;
 }
 
 .st-committed-box {
@@ -2607,25 +2556,35 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   :global(.fs.skill-test-focus-wrapper .fs-titles) {
     min-width: 140px;
   }
-  .st-tools__toggle {
-    width: 40px;
-    height: 40px;
-  }
-  /* No thumbnail at the head's start on a phone: the cause sentence names both cards and opens them. */
+  /* Mockup D on a phone: the card the test is against stands at the head's start (a press
+     opens its card view), the card used for it over its corner; the title and the cause
+     sentence beside them. */
   .st-card-pane {
-    display: none;
+    flex: none;
+    cursor: pointer;
   }
   .st-target-card :deep(.card),
   .st-target-card--concealed {
-    width: 34px !important;
-    border-radius: 4px;
-    box-shadow: none;
+    width: 64px !important;
+    border-radius: 5px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
   }
   .st-target-card--swarm > img.card {
     display: none;
   }
   .st-source-subcard {
-    display: none;
+    position: absolute;
+    right: -10px;
+    bottom: -8px;
+    width: 34px;
+  }
+  .st-source-subcard :deep(.card) {
+    width: 34px !important;
+    border-radius: 3px;
+  }
+  :global(.fs.skill-test-focus-wrapper:has(.st-card-pane) .fs-heading) {
+    padding-left: 84px;
+    min-height: 96px;
   }
   :global(.fs.skill-test-focus-wrapper .fs-title) {
     font-size: 1.35rem;
@@ -2641,15 +2600,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   }
   /* Every row on the column's centre line, as the dial row is: on a fold the column is
      640px and its heading, commit row and button at the left made it read off-centre. */
-  :global(.fs.skill-test-focus-wrapper .fs-heading),
-  :global(.fs.skill-test-focus-wrapper .fs-tools),
   :global(.fs.skill-test-focus-wrapper .fs-actions) {
     justify-content: center;
-  }
-  :global(.fs.skill-test-focus-wrapper .fs-titles) {
-    flex: 0 1 auto;
-    align-items: center;
-    text-align: center;
   }
   .st-cause {
     justify-content: center;
