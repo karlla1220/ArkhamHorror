@@ -115,22 +115,19 @@ export const steps = [
     },
   },
   {
-    name: "The test shows no bag, only the odds on request (the head's ⋯ menu); Roland asks → the chance shows in his window only",
+    name: "The test shows no bag, only the odds on request (a chip beside the draw); Roland asks → the chance shows in his window only",
     run: async (c) => {
       const bags = await Promise.all(c.names.map((n) => c.page(n).locator('.skill-test-focus-wrapper .token-preview').count()))
       if (bags.some(Boolean)) throw new Error(`the bag's tokens show in the test: ${JSON.stringify(bags)}`)
       const chip = (n) => c.page(n).locator('.skill-test-focus-wrapper .st-odds-chip')
-      // The odds are in the head's ⋯ menu: open it in every window to read the chip there.
-      for (const n of c.names) await c.press(c.page(n).locator('.skill-test-focus-wrapper .st-tools__toggle'))
       await chip('roland').click()
       await c.until("the odds in Roland's window only", async () => {
-        const texts = await Promise.all(c.names.map((n) => chip(n).innerText()))
+        // The chip stands in the tester's foot; a supporter's window may have none.
+        const texts = await Promise.all(c.names.map(async (n) => ((await chip(n).count()) ? chip(n).innerText() : '')))
         const shown = texts.map((x) => /성공 확률 \d+%/.test(x))
         return shown.every((v, i) => v === (c.names[i] === 'roland')) || JSON.stringify(texts)
       })
       const odds = (await chip('roland').innerText()).trim()
-      // Shut the menus again: an open menu lies over the cause sentence.
-      for (const n of c.names) await c.press(c.page(n).locator('.skill-test-focus-wrapper .st-tools__toggle'))
       layoutAtCommit = Object.fromEntries(await Promise.all(c.names.map(async (n) => [n, await layoutOf(c, n)])))
       return odds
     },
