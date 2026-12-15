@@ -130,6 +130,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     questionConcernsSkillTest,
     resolvePromptHeader,
     unwrapQuestion,
+    mutedCardCodes,
+    mutedSkip,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
   const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
@@ -269,6 +271,46 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(engageChoice.targetRef?.kind, 'enemy')
     assert.deepEqual(engageChoice.targetRef?.engagedInvestigatorIds, ['inv-2'])
     assert.equal(engageChoice.targetRef?.locationId, 'loc-1')
+  })
+
+  await t.test('a window of nothing but muted cards is passed with its skip; anything else is asked', () => {
+    const play = { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'hand-card-2' } } // c01088, a fast play
+    const reaction = {
+      tag: 'AbilityLabel',
+      investigatorId: 'inv-1',
+      windows: [],
+      ability: {
+        type: { tag: 'ReactionAbility', cost: { tag: 'Free' } },
+        source: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-dog' },
+        cardCode: 'c01021',
+        tooltip: null,
+        displayAs: null,
+        index: 1,
+        target: null,
+        basic: false,
+      },
+    }
+    const forced = { ...reaction, ability: { ...reaction.ability, type: { tag: 'ForcedAbility', window: null } } }
+    const skip = { tag: 'SkipTriggersButton', investigatorId: 'inv-1' }
+    const muted = (codes) => ({ 'inv-1': { ...makeBaseGame().investigators['inv-1'], settings: {
+      globalSettings: { ignoreUnrelatedSkillTestTriggers: false },
+      perCardSettings: Object.fromEntries(codes.map((c) => [c, { cardIgnoreUnrelatedSkillTestTriggers: false, cardSilenced: true }])),
+    } } })
+    const at = (choices, codes) => {
+      const base = makeBaseGame()
+      const game = makeBaseGame({
+        investigators: { ...base.investigators, ...muted(codes) },
+        assets: { 'asset-dog': { id: 'asset-dog', cardId: 'card-dog', cardCode: 'c01021', controller: 'inv-1', placement: { tag: 'InPlayArea', contents: 'inv-1' } } },
+        question: { [PLAYER_1]: { tag: 'ChooseOne', isWindow: true, choices } },
+      })
+      return mutedSkip(interpretGameChoices(game, PLAYER_1), mutedCardCodes(game, PLAYER_1))?.index ?? null
+    }
+    assert.equal(at([play, skip], ['c01088']), 1, 'a muted hand card: passed')
+    assert.equal(at([play, reaction, skip], ['c01088', 'c01021']), 2, 'every card muted: passed')
+    assert.equal(at([play, reaction, skip], ['c01088']), null, 'one card still asks')
+    assert.equal(at([play, skip], []), null, 'nothing muted')
+    assert.equal(at([forced, skip], ['c01021']), null, 'a forced ability is never muted')
+    assert.equal(at([play], ['c01088']), null, 'no skip to send')
   })
 
   await t.test('a question of only forced abilities is the centre modal, one or several', () => {

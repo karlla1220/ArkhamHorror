@@ -175,6 +175,7 @@ before/after view. A run of more than one scenario also writes
 | `card-commit` | Roland, Daisy and Wendy commit to Roland's test (Wendy takes hers back); the result counts them | ~25 s |
 | `hide-card` | Roland hides Guard Dog from its HUD tile (a phone: from its card view), it stays hidden over a reload, and comes back out from the Hidden popover | ~7 s |
 | `forced-triggers` | two Dissonant Voices on Roland fire together at the end of the round: the centre modal with one tile each (the reaction dock stays empty), then the one left as its card and 계속; both discarded | ~19 s |
+| `muted-card` | Roland has muted Lucky! in his hand: its "would fail" window passes without asking (a toast says so); an undo brings the window back and it waits for him | ~14 s |
 
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped
 by `all` (for probes while writing one).

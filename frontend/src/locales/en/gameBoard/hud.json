@@ -61,6 +61,7 @@
     "resolving": "Resolving",
     "forcedHeader": "Forced Effect",
     "forcedOrder": "Several forced effects. Choose which resolves first.",
+    "mutedSkipped": "🔇 {cards}: muted, so passed. Undo to choose again.",
     "reactionHeader": "Reaction Window",
     "objectiveHeader": "Objective Ready",
     "fastHeader": "Fast Abilities",
