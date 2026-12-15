@@ -51,6 +51,14 @@
     "investigateHint": "지식 {skillValue} vs 장막값 {shroud} · 단서 {clues}",
     "costHint": "비용 {cost}"
   },
+  "mute": {
+    "mute": "다음부터 묻지 않기",
+    "unmute": "다시 묻기",
+    "skipAndMute": "넘기고 다음부터 묻지 않기",
+    "listTitle": "묻지 않는 카드 ({count})",
+    "listNote": "이 카드들의 반응·신속은 묻지 않고 넘깁니다. 넘어간 것은 되돌리기로 다시 고를 수 있습니다.",
+    "badge": "묻지 않음"
+  },
   "dock": {
     "ariaLabel": "단계 및 반응 스택",
     "forcedBadge": "강제 격발",

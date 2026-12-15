@@ -51,6 +51,14 @@
     "investigateHint": "Intellect {skillValue} vs Shroud {shroud} · Clues {clues}",
     "costHint": "Cost {cost}"
   },
+  "mute": {
+    "mute": "Don't ask again",
+    "unmute": "Ask again",
+    "skipAndMute": "Skip and don't ask again",
+    "listTitle": "Muted cards ({count})",
+    "listNote": "These cards' reactions and fast plays are passed without asking. Undo to choose one that was passed.",
+    "badge": "Muted"
+  },
   "dock": {
     "ariaLabel": "Phase and Reaction Stack",
     "forcedBadge": "Forced",

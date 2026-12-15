@@ -4,6 +4,8 @@ import FocusStage from '@/arkham/components/FocusStage.vue'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
+import MuteSkipButton from '@/arkham/components/MuteSkipButton.vue'
+import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
@@ -154,6 +156,11 @@ function openSkipTriggersSetting() {
   focusSetting('skipTriggers')
   menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
 }
+
+// This seat's investigator: its muted cards (🔇) are listed in the header, the hand being out of sight.
+const seatInvestigatorId = computed(
+  () => Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)?.id ?? null,
+)
 
 const isSupportingOther = computed(() => {
   const activeInv = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)
@@ -995,6 +1002,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         >
           {{ t('hud.skillTest.skipChip') }}
         </button>
+        <MutedCardsChip v-if="seatInvestigatorId" :game="game" :playerId="playerId" :investigatorId="seatInvestigatorId" placement="bottom" />
 
         <button
           type="button"
@@ -1414,6 +1422,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           >
             {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
           </button>
+          <MuteSkipButton v-if="midTestSkipChoice" :game="game" :playerId="playerId" />
           <button
             v-if="startSkillTestAction !== -1"
             type="button"

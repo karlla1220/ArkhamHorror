@@ -18,6 +18,7 @@ import EnemyView from '@/arkham/components/Enemy.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
 import HandCard from '@/arkham/components/HandCard.vue';
 import CardSheet from '@/arkham/components/CardSheet.vue';
+import MuteCardButton from '@/arkham/components/MuteCardButton.vue';
 import { useActionHub } from '@/arkham/composables/useActionHub';
 import { useCompactLayout } from '@/arkham/composables/useLayout';
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe';
@@ -920,7 +921,11 @@ function pageHand(step: 1 | -1) {
       @prev="pageHand(-1)"
       @next="pageHand(1)"
       @close="handView = null"
-    />
+    >
+      <template #actions>
+        <MuteCardButton :game="game" :playerId="playerId" :investigatorId="investigator.id" :cardCode="toCardContents(handViewCard).cardCode" />
+      </template>
+    </CardSheet>
     <CardRow
       v-if="showCards.ref.length > 0"
       :game="game"

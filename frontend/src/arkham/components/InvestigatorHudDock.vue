@@ -12,6 +12,9 @@ import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
 import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
+import MuteCardButton from '@/arkham/components/MuteCardButton.vue'
+import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
+import { isMuted } from '@/arkham/muteCard'
 import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpretGameChoices'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
@@ -540,6 +543,8 @@ function tile(
     key: entity.id,
     id: entity.id,
     cardId: entity.cardId,
+    cardCode: entity.cardCode,
+    muted: investigator.value ? isMuted(props.game, investigator.value.id, entity.cardCode) : false,
     artId: cardArt(entity.cardCode),
     image: cardImage(entity.cardCode),
     name: nameOf(entity.cardCode),
@@ -1183,7 +1188,7 @@ const tileView = ref<HudTile | null>(null)
 // The sheet's investigator card (phone): its card view is this seat's choices on the investigator.
 const identityTile = computed<HudTile | null>(() => {
   const inv = investigator.value
-  return inv ? { key: 'identity', id: inv.id, artId: cardArt(inv.art || inv.cardCode), image: fullCardImageUrl.value, tag: '' } : null
+  return inv ? { key: 'identity', id: inv.id, cardCode: inv.cardCode, artId: cardArt(inv.art || inv.cardCode), image: fullCardImageUrl.value, tag: '' } : null
 })
 const actionsLeftText = computed(() => {
   const inv = investigator.value
@@ -1646,6 +1651,7 @@ const tileViewChoices = computed(() =>
           </button>
         </template>
       </CardsUnderIndicator>
+      <MutedCardsChip v-if="investigator" :game="game" :playerId="playerId" :investigatorId="investigator.id" />
     </div>
 
     <div v-if="!isControllingViewed" class="hud-spectating-banner">
@@ -1723,8 +1729,16 @@ const tileViewChoices = computed(() =>
       @choose="(idx) => emit('choose', idx)"
       @close="tileView = null"
     >
-      <template v-if="tuckableTile(tileView)" #actions>
+      <template #actions>
+        <MuteCardButton
+          v-if="investigator && tileView.cardCode"
+          :game="game"
+          :playerId="playerId"
+          :investigatorId="investigator.id"
+          :cardCode="tileView.cardCode"
+        />
         <button
+          v-if="tuckableTile(tileView)"
           type="button"
           class="card-sheet__action"
           @click="setTucked(tuckableTile(tileView)!, true); tileView = null"
