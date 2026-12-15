@@ -11,6 +11,7 @@ import {
   type VNodeRef,
 } from 'vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
+import { fullOf } from '@/arkham/thumbs'
 import { ARKHAMDB_TOKEN_MAP, arkhamDbTokenRE, cardImg, formatContent, imgsrc, isLocalized, replaceArkhamDbText, toCamelCase, withoutLanguageRoot } from '@/arkham/helpers'
 import { useUnwatermarked, warmCards } from '@/arkham/unwatermark'
 import { originalArt } from '@/arkham/artVariants'
@@ -552,7 +553,8 @@ onUnmounted(() => { hoveredObserver?.disconnect(); hoveredObserver = null })
 const card = computed<string | null>(() => {
   void hoveredVersion.value
   const raw = hoveredElement.value ? getImage(hoveredElement.value) : null
-  const src = raw ? resolveRedirect(raw) : null
+  // The magnifier always shows the card image: a card drawn small hands over its thumbnail.
+  const src = raw ? resolveRedirect(fullOf(raw)) : null
   // Every part of the overlay hangs off this, so a URL known to 404 turns the
   // whole magnifier off rather than framing a broken image. See `imgBroken`.
   return src && imgBroken.has(src) ? null : src
