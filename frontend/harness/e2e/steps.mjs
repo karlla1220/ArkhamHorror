@@ -71,7 +71,7 @@ export async function revealSeen(c, drawer, title, { reload = false } = {}) {
 
 // An encounter draw from the mythos prompt: the drawer clicks it, then the reveal.
 export async function encounterDraw(c, drawer, title, opts) {
-  await c.answer(drawer, '.target-prompt-bar .wide-tile')
+  await c.answer(drawer, '.target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile')
   return revealSeen(c, drawer, title, opts)
 }
 
@@ -118,32 +118,33 @@ export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? 
 
 // Investigate: the dock's button lights every location some investigate reaches; the lit
 // location opens its ways to investigate it, and the tile picks one.
-export async function investigate(c, seat, tile = '기본 조사') {
+export async function investigate(c, seat, tile = null) {
   const p = c.page(seat)
+  // No tile: the basic investigation, marked on its row (data-basic) whatever its words.
+  const row = (q, sel) => (tile ? q.locator(sel, { hasText: tile }) : q.locator(`${sel}[data-basic]`)).first()
   if (c.touch) {
     // A phone has no dock buttons for it: tap the location, its card view opens with its
     // choices as buttons.
     await c.press(p.locator('.location-cards-container .card-frame-inner').first())
-    // The card view names the basic investigate by its verb (조사); another way by its tile's words.
-    const label = tile === '기본 조사' ? /^\s*조사\s*$/ : tile
-    return c.answer(seat, (q) => q.locator('[data-card-sheet] .card-sheet__action', { hasText: label }).first())
+    return c.answer(seat, (q) => row(q, '[data-card-sheet] .card-sheet__action'))
   } else {
     await c.press(p.locator('[data-dock-category="investigate"]').first())
     await c.press(p.locator('.card-frame-inner.focus-target').first())
   }
-  await c.answer(seat, (q) => q.locator('.action-picker-backdrop .wide-tile', { hasText: tile }))
+  await c.answer(seat, (q) => row(q, '.action-picker-backdrop .wide-tile'))
 }
 
 // Fight an enemy: the dock's Fight then the enemy with a mouse; on a phone, tap the
-// enemy and its action list opens. `tile` names the row to pick.
-export async function fight(c, seat, enemyId, tile = '기본 공격') {
+// enemy and its action list opens. `tile` names the row to pick; none, the basic attack.
+export async function fight(c, seat, enemyId, tile = null) {
   const p = c.page(seat)
   if (!c.touch) await c.press(p.locator('[data-dock-category="fight"]').first())
   // The dock button waits for the action window by being disabled until then; the
   // enemy says the same with its actionable mark.
   else await p.locator(`${thumb(enemyId)}.engaged-enemy-thumb--actionable`).first().waitFor({ timeout: 30000 })
   await c.press(p.locator(thumb(enemyId)).first())
-  await c.press(p.locator('.action-picker-backdrop .wide-tile', { hasText: tile }).first())
+  const rows = p.locator('.action-picker-backdrop .wide-tile')
+  await c.press((tile ? rows.filter({ hasText: tile }) : p.locator('.action-picker-backdrop .wide-tile[data-basic]')).first())
 }
 
 // End the seat's turn. A phone shows the button in the row only once draw and resource

@@ -14,14 +14,14 @@
     "drawCard": "Draw Card",
     "takeResource": "Take Resource",
     "basicFight": "Basic Fight",
-    "basicFightTarget": "Basic Fight — {name}",
+    "basicFightTarget": "Fight · {name}",
     "basicEvade": "Basic Evade",
-    "basicEvadeTarget": "Basic Evade — {name}",
+    "basicEvadeTarget": "Evade · {name}",
     "basicInvestigate": "Basic Investigate",
-    "basicInvestigateTarget": "Basic Investigate — {name}",
-    "moveToTarget": "Move to {name}",
-    "engageTarget": "Engage {name}",
-    "engageFromHost": "Engage {name} (from {host})"
+    "basicInvestigateTarget": "Investigate · {name}",
+    "moveToTarget": "Move · {name}",
+    "engageTarget": "Engage · {name}",
+    "engageFromHost": "Engage · {name} (from {host})"
   },
   "picker": {
     "basicFight": "Basic attack",
@@ -114,6 +114,8 @@
     "addHorror": "Horror"
   },
   "genericChoice": {
+    "peek": "Look at the board",
+    "peekReturn": "Back to the choice",
     "ariaLabel": "Choice Prompt",
     "selectCount": "Choose {count}",
     "minimize": "Minimize (peek board)",

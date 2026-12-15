@@ -287,6 +287,38 @@ export function formatChoiceTitle(
   return message.tag
 }
 
+/** The verb a choice does, for the `동사 · 대상` wording of every choice row (AGENTS.md,
+ * Screen rules): a commit or a take-back, a hand card's play, an ability's action, 사용 for
+ * an ability that is no action. Null for a basic action, whose title already starts with its
+ * verb (hud.actions.*Target), and for a choice that does nothing of its own (a target pick). */
+export function choiceVerb(
+  c: InterpretedChoice,
+  t: TranslateFn,
+  te: (key: string) => boolean,
+): string | null {
+  if (c.kind === 'commit') return t('hud.skillTest.commit')
+  if (c.kind === 'uncommit') return t('hud.skillTest.uncommit')
+  if (c.targetRef?.inHand && c.actions.includes('Play')) return t('hud.cardSheet.play')
+  if (!c.ability || c.isBasic) return null
+  if (!c.actionCategory || c.actions.length === 0) return t('Use')
+  const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
+  return te(primary) ? t(primary) : null
+}
+
+/** A choice row's title, `동사 · 대상`: the same words on the action menu, the card sheet,
+ * the generic choice screen and the trigger lists. */
+export function choiceRowTitle(
+  c: InterpretedChoice,
+  game: Game,
+  dbCards: CardLookup | null | undefined,
+  t: TranslateFn,
+  te: (key: string) => boolean,
+): string {
+  const base = formatChoiceTitle(c, game, dbCards, t)
+  const verb = choiceVerb(c, t, te)
+  return verb && !base.startsWith(verb) ? `${verb} · ${base}` : base
+}
+
 export function formatChoiceDescriptionHtml(
   choice: InterpretedChoice,
   t: TranslateFn,

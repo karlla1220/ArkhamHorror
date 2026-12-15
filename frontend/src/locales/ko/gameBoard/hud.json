@@ -14,14 +14,14 @@
     "drawCard": "카드 뽑기",
     "takeResource": "자원 획득",
     "basicFight": "기본 전투",
-    "basicFightTarget": "기본 전투 — {name}",
+    "basicFightTarget": "전투 · {name}",
     "basicEvade": "기본 회피",
-    "basicEvadeTarget": "기본 회피 — {name}",
+    "basicEvadeTarget": "회피 · {name}",
     "basicInvestigate": "기본 조사",
-    "basicInvestigateTarget": "기본 조사 — {name}",
-    "moveToTarget": "{name}(으)로 이동",
-    "engageTarget": "{name} 교전",
-    "engageFromHost": "{name} 교전 ({host}에게서 데려오기)"
+    "basicInvestigateTarget": "조사 · {name}",
+    "moveToTarget": "이동 · {name}",
+    "engageTarget": "교전 · {name}",
+    "engageFromHost": "교전 · {name} ({host}에게서 데려오기)"
   },
   "picker": {
     "basicFight": "기본 공격",
@@ -114,6 +114,8 @@
     "addHorror": "공포"
   },
   "genericChoice": {
+    "peek": "보드 보기",
+    "peekReturn": "선택으로 돌아가기",
     "ariaLabel": "선택 창",
     "selectCount": "{count}개 선택",
     "minimize": "최소화 (보드 보기)",

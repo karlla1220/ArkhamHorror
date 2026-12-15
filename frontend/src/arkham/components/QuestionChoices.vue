@@ -263,7 +263,8 @@ button, a.button {
   font-weight: bold;
   font-family: "Noto Sans", sans-serif;
   padding: 10px;
-  text-align: justify;
+  text-align: start; /* never justified: Korean spaced out its letters (AGENTS.md, Screen rules: type) */
+  word-break: keep-all;
   transition: all 0.3s ease-in;
   white-space: break-spaces;
   width: 100%;

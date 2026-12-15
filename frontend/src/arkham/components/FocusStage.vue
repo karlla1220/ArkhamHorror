@@ -6,9 +6,13 @@
  *    turning): it covers the board and floats the card, heading and text on it.
  *  - 'modal' is for the player's choices: the board stays live around a parchment
  *    panel, clear of the HUD columns, since it is what the choice is about.
+ *  - 'full' is the 전체 선택 화면 (AGENTS.md, Screen rules): the choices are the point.
+ *    The whole screen under the game bar on a phone, a large centred panel on PC; the
+ *    head and the foot stay put and only the choices scroll. Its 👁 steps the stage aside
+ *    to show the board and brings it back; nothing is answered by it.
  * A minimised stage opens again when `question` changes (the backend question it
  * answers) or when it is hidden, since then its state goes with it. */
-import { computed, watch, type CSSProperties } from 'vue'
+import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 
@@ -23,7 +27,7 @@ const props = withDefaults(
     pillTitle?: string
     // The pill's badge; the eyebrow by default, '' for none.
     pillBadge?: string
-    variant?: 'scene' | 'modal'
+    variant?: 'scene' | 'modal' | 'full'
     tone?: 'default' | 'threat' | 'act'
     z?: number
     question?: unknown
@@ -51,6 +55,12 @@ watch(questionKey, () => {
 })
 
 const anchored = computed(() => Boolean(props.anchor?.left))
+
+// 👁: the board for a look, the choice back on the next press. A new question shows the choice again.
+const peeking = ref(false)
+watch(questionKey, () => {
+  peeking.value = false
+})
 </script>
 
 <template>
@@ -70,14 +80,14 @@ const anchored = computed(() => Boolean(props.anchor?.left))
     <div
       v-bind="$attrs"
       class="fs"
-      :class="[`fs--${anchored ? 'anchored' : variant}`, `fs--${tone}`, { 'fs-backdrop': !anchored && variant === 'scene' }]"
+      :class="[`fs--${anchored ? 'anchored' : variant}`, `fs--${tone}`, { 'fs-backdrop': !anchored && variant === 'scene', 'fs--peeking': peeking }]"
       :style="{ zIndex: z }"
       role="dialog"
       :aria-modal="variant === 'scene'"
       :aria-label="label"
     >
       <div class="fs-stage" :style="anchored ? anchor! : undefined" data-game-actionable="true">
-        <div v-if="$slots.card && !anchored" class="fs-card"><slot name="card" /></div>
+        <div v-if="$slots.card && !anchored && variant !== 'full'" class="fs-card"><slot name="card" /></div>
 
         <div class="fs-column" :class="{ 'fs-column--ruled': $slots.card && !anchored }">
           <header class="fs-heading">
@@ -90,6 +100,16 @@ const anchored = computed(() => Boolean(props.anchor?.left))
             <div class="fs-tools">
               <slot name="tools" />
               <button
+                v-if="variant === 'full' && !anchored"
+                type="button"
+                class="fs-dismiss fs-peek"
+                :title="t('hud.genericChoice.peek')"
+                :aria-label="t('hud.genericChoice.peek')"
+                @click="peeking = true"
+              >
+                👁
+              </button>
+              <button
                 type="button"
                 class="fs-dismiss"
                 :title="t('hud.genericChoice.minimize')"
@@ -101,11 +121,18 @@ const anchored = computed(() => Boolean(props.anchor?.left))
             </div>
           </header>
 
-          <div class="fs-body"><slot /></div>
+          <div class="fs-body">
+            <!-- On the 전체 선택 화면 the card heads the choices and scrolls with them: the head and foot stay put. -->
+            <div v-if="$slots.card && variant === 'full'" class="fs-card fs-card--inline"><slot name="card" /></div>
+            <slot />
+          </div>
 
           <div v-if="$slots.actions" class="fs-actions"><slot name="actions" /></div>
         </div>
       </div>
+      <button v-if="peeking" type="button" class="fs-peek-return" @click="peeking = false">
+        👁 {{ t('hud.genericChoice.peekReturn') }}
+      </button>
     </div>
   </Teleport>
 </template>
@@ -384,13 +411,114 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   min-width: 0;
 }
 
+/* ---- full: the 전체 선택 화면. The choices are the point; the board waits behind a dim. ---- */
+.fs--full {
+  padding: 74px 24px 24px;
+  background: rgba(5, 7, 11, 0.72);
+  animation: fs-fade-in 0.2s ease-out;
+}
+.fs--full .fs-stage {
+  align-items: stretch;
+  /* PC: a large panel as tall as its choices up to the screen; a screen of cards sets it wider. */
+  width: min(var(--fs-full-width, 760px), 100%);
+  max-width: none;
+  max-height: 100%;
+}
+.fs--full .fs-column {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  max-height: 100%;
+  gap: 0;
+  border: 2px solid var(--gothic-brass-strong);
+  border-top: 3px solid var(--fs-accent);
+  border-radius: 10px;
+  background: var(--gothic-parchment-bg);
+  color: var(--gothic-parchment-ink);
+  box-shadow: var(--gothic-parchment-shadow);
+  overflow: hidden;
+}
+.fs--full .fs-column::before {
+  display: none;
+}
+.fs--full .fs-heading {
+  flex: none;
+  align-items: center;
+  padding: 11px 12px 10px 16px;
+  border-bottom: 2px solid var(--gothic-parchment-rule);
+  background: var(--gothic-parchment-header);
+}
+.fs--full .fs-eyebrow {
+  color: var(--gothic-parchment-muted);
+}
+.fs--full .fs-title {
+  font-size: 1.2rem;
+  letter-spacing: 0.02em;
+  color: var(--gothic-parchment-ink);
+}
+.fs--full .fs-dismiss {
+  background: rgba(255, 250, 238, 0.72);
+  border-color: var(--gothic-parchment-rule);
+  color: var(--gothic-parchment-ink);
+}
+.fs--full .fs-body {
+  gap: 10px;
+  padding: 12px var(--fs-gutter, 16px);
+}
+.fs--full .fs-actions {
+  flex: none;
+  justify-content: center;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--gothic-parchment-rule);
+}
+.fs-card--inline {
+  align-self: center;
+  max-width: min(220px, 60%);
+}
+.fs-card--inline::before {
+  display: none;
+}
+.fs-card--inline :slotted(img) {
+  max-width: 100%;
+  height: auto;
+}
+.fs-peek {
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+/* 👁: the stage and its dim step aside; only the way back stays. */
+.fs--peeking {
+  background: transparent;
+  pointer-events: none;
+}
+.fs--peeking .fs-stage {
+  visibility: hidden;
+}
+.fs-peek-return {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  padding: 10px 22px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--gothic-brass-strong);
+  background: var(--gothic-parchment-header);
+  color: var(--gothic-parchment-ink);
+  font-weight: 800;
+  box-shadow: var(--gothic-parchment-shadow);
+  cursor: pointer;
+}
+
 @keyframes fs-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fs--scene { animation: none; }
+  .fs--scene,
+  .fs--full { animation: none; }
 }
 
 @media (max-width: 1400px) {
@@ -415,6 +543,57 @@ const anchored = computed(() => Boolean(props.anchor?.left))
   .fs :slotted(.fs-btn),
   .fs :slotted(.fs-primary) {
     min-height: 40px;
+  }
+  /* The 대상 시트 (the action menu: 'modal', or 'anchored' beside its target on PC) comes up
+     from the bottom on a phone, its card above the rows (AGENTS.md, Screen rules). */
+  .fs--modal,
+  .fs--anchored {
+    padding: 40px 0 0;
+    align-items: flex-end;
+  }
+  .fs--modal .fs-stage,
+  .fs--anchored .fs-stage {
+    position: relative;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none;
+    max-height: 82dvh;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .fs--modal .fs-card,
+  .fs--anchored .fs-card {
+    align-self: center;
+    max-height: 26dvh;
+    margin-bottom: 8px;
+  }
+  .fs--modal .fs-card :slotted(img) {
+    max-height: 26dvh;
+    width: auto;
+  }
+  .fs--modal .fs-column,
+  .fs--anchored .fs-column {
+    min-width: 0;
+    max-height: 82dvh;
+    border-radius: 14px 14px 0 0;
+    border-bottom: 0;
+  }
+  /* The phone layout: the whole screen under the game bar's 40px row, edge to edge. */
+  .fs--full {
+    padding: 40px 0 0;
+  }
+  /* A fixed size on a phone: the foot stays at the screen's bottom whatever the choices do. */
+  .fs--full .fs-stage {
+    width: 100%;
+    height: 100%;
+  }
+  .fs--full .fs-column {
+    height: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
   }
 }
 /* A phone's width: no room for the card beside the column, so it stands above it. */

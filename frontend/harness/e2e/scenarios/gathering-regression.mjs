@@ -88,7 +88,7 @@ export const steps = [
     name: 'Roland: Ghoul Priest attacks → damage assignment; threat ring in every window',
     shot: 'aoo-ring',
     run: async (c) => {
-      await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile', { hasText: '구울 사제' }))
+      await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile', { hasText: '구울 사제' }))
       await c.until("damage assignment in Roland's window", async () => !!surface(await c.read('roland'), 'damageAssignment'))
       await ringEverywhere(c)
       await c.reloadSame('roland')
@@ -133,7 +133,7 @@ export const steps = [
     shot: 'enemy-phase',
     run: async (c) => {
       await c.decides('roland')
-      await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile', { hasText: '구울 사제' }))
+      await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile', { hasText: '구울 사제' }))
       await ringEverywhere(c)
     },
   },

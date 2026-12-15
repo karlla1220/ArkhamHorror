@@ -281,6 +281,8 @@ const KINDS = {
   triggers: '반응 스택 (triggers)',
   drawSpotlight: '뽑은 카드 (spotlight)',
   actionPicker: '행동 선택 (actionPicker)',
+  choiceWindow: '선택 창 (ChoiceModal)',
+  forcedTriggers: '강제 능력 (forcedTriggers)',
   cardSheet: '카드 보기 (CardSheet: 폰에서 카드 탭)',
   draggable: '드래그 창 (Draggable: FocusStage 밖의 업스트림 모달)',
   playback: '재생 (재생 모달·단계진행·장면)',

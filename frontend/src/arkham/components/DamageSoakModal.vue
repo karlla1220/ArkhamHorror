@@ -152,7 +152,7 @@ function pick(index: number) {
   <FocusStage
     v-if="visible && damageSummary"
     class="damage-soak-backdrop"
-    variant="modal"
+    variant="full"
     tone="threat"
     :z="960"
     :label="modalHeading"

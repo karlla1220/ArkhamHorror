@@ -104,7 +104,8 @@ const scrollToRule = (i: number) => {
 
 .intro-text {
   color: var(--neutral-extra-dark);
-  text-align: justify;
+  text-align: start; /* never justified: Korean spaced out its letters (AGENTS.md, Screen rules: type) */
+  word-break: keep-all;
   background: linear-gradient(#DFDAD8, #c9c4c2);
   background-image: v-bind(grunge);
   background-size: cover;
