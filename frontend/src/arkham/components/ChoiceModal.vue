@@ -280,11 +280,18 @@ const amountsLabel = computed(() => {
 
 const minimized = ref(false)
 // The heading as plain words: a "$key" resolved, markup left out (FocusStage prints text).
-const headingText = computed(() => {
-  const el = document.createElement('div')
-  el.innerHTML = label(title.value)
-  return el.textContent ?? ''
-})
+// Tags dropped and the few entities markup leaves decoded; no DOM (the stage also renders server-side).
+const headingText = computed(() =>
+  label(title.value)
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim(),
+)
 
 const label = function(body: string) {
   return formatContent(handleEmbeddedI18n(body, t))
