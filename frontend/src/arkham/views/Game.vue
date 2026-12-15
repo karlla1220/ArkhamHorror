@@ -92,6 +92,7 @@ import { cardFaceImages, cardHasDistinctBack } from '@/arkham/cardImages'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
 import { interpretSeatOf, muteCardCode, mutedCardCodes, mutedSkip } from '@/arkham/interpreter'
+import { isHeld } from '@/arkham/muteCard'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -2568,7 +2569,8 @@ const undoLock = ref(false)
 
 /* A window that offers this browser's seat nothing but muted cards (🔕) is passed for it, a
  * hand card's fast play and a card in play alike (the engine asks about both; see the
- * interpreter's mutedCardCodes). Not while a redo is on offer: that is the backend saying the table was just undone, and the
+ * interpreter's mutedCardCodes). Not the window that was on screen when the mute was set
+ * (muteCard.ts isHeld): that one is the player's to answer. Not while a redo is on offer: that is the backend saying the table was just undone, and the
  * player went back to answer by hand. The redo goes with the next answer, so the passing
  * resumes from there, on every device alike. */
 watch(
@@ -2581,7 +2583,7 @@ watch(
       if (!g.question?.[pid]) continue
       const hub = interpretSeatOf(g, pid)
       const skip = mutedSkip(hub, mutedCardCodes(g, pid))
-      if (!skip) continue
+      if (!skip || isHeld(pid, g.question[pid])) continue
       const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
         .map((code) => lookupCardName(dbCards, code, code))
       toast.info(t('hud.dock.mutedSkipped', { cards: names.join(', ') }), { timeout: 6000 })

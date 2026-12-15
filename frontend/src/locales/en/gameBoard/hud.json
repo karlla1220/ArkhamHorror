@@ -61,9 +61,8 @@
     "settingsNote": "Checked cards' reactions and fast plays are passed without asking (forced ones never are). Undo to choose one that was passed. Every card of this investigator's deck is listed.",
     "allCards": "All of the deck's cards (settings)",
     "menu": "Don't ask again menu",
-    "menuOne": "{card}: don't ask again",
-    "menuAll": "Don't ask again for any card here",
-    "menuNote": "With no card left to ask about, this window passes now. Undo to choose one that was passed."
+    "menuNote": "Checked cards' reactions and fast plays are passed from the next window on. This window stays.",
+    "menuTitle": "Don't ask again about"
   },
   "dock": {
     "ariaLabel": "Phase and Reaction Stack",

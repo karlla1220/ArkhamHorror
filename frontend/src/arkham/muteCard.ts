@@ -2,6 +2,7 @@
  * option of the frontend's own in the backend's settings (MUTE_OPTION; see the interpreter's
  * mutedCardCodes for why not cardSilenced), so it is game state; what a muted card does to a
  * window is the interpreter's (mutedSkip) and Game.vue's. */
+import { reactive } from 'vue'
 import * as Api from '@/arkham/api'
 import { MUTE_OPTION, muteCardCode, mutedCardCodes, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
@@ -19,7 +20,24 @@ export const mutedCodesOf = (game: Game, investigatorId: string): string[] => [
   ...mutedCardCodes(game, playerOf(game, investigatorId)),
 ]
 
+/* The window on screen when a card is muted stays there: muting says "from the next one on",
+ * and a window taken away by the click that set an option reads as a misclick. Held by the
+ * seat's question as it stands, until that question changes (an answer, or a new window).
+ * Screen state only, like a menu being open: a reload forgets it and the window then passes. */
+const heldWindows = reactive(new Map<string, string>())
+
+/** Whether the passing waits on this seat's question (it was on screen when a mute was set). */
+export function isHeld(playerId: string, question: unknown): boolean {
+  const held = heldWindows.get(playerId)
+  if (held === undefined) return false
+  if (held === JSON.stringify(question)) return true
+  heldWindows.delete(playerId)
+  return false
+}
+
 export async function setMuted(game: Game, investigatorId: string, cardCode: string, muted: boolean): Promise<void> {
+  const playerId = playerOf(game, investigatorId)
+  if (muted && game.question?.[playerId]) heldWindows.set(playerId, JSON.stringify(game.question[playerId]))
   await Api.setCardOption(game.id, investigatorId, cardCode, MUTE_OPTION, muted)
   // A card muted the older way (the engine's cardSilenced) is let go of as well.
   if (!muted && game.investigators[investigatorId]?.settings?.perCardSettings?.[cardCode]?.cardSilenced) {
