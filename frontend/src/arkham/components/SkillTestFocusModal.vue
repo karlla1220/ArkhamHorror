@@ -2,6 +2,7 @@
 import { playerBack } from '@/arkham/cardArt'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
+import LineIcon from '@/arkham/components/LineIcon.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import MuteSkipButton from '@/arkham/components/MuteSkipButton.vue'
@@ -951,7 +952,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
           </div>
           <!-- A finger presses it for its card view; the card says so (FocusStage's source card wears the same). -->
-          <span v-if="!finePointer && targetCard" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')">🔍</span>
+          <span v-if="!finePointer && targetCard" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')"><LineIcon name="zoom" /></span>
         </div>
       </template>
 
@@ -984,7 +985,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             :style="{ '--art-crop': causeCrop }"
             :data-image-id="cause.art ?? undefined"
           />
-          <span v-if="!finePointer && cause.art" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')">🔍</span>
+          <span v-if="!finePointer && cause.art" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')"><LineIcon name="zoom" /></span>
         </span>
         <div class="st-cause__text">
           <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
@@ -1671,7 +1672,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   min-height: calc(62px + 11px); /* the upright slot, its padding and rule */
 }
 
-/* The 🔍 on a small card a finger presses for its card view: a corner badge, not a label,
+/* The magnifier on a small card a finger presses for its card view: a corner badge, not a label,
    where the card is a thumbnail (the cause, the heading's target on a phone). */
 .st-card-zoom {
   position: absolute;

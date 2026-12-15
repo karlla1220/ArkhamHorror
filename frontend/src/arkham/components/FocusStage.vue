@@ -8,7 +8,7 @@
  *    panel, clear of the HUD columns, since it is what the choice is about.
  *  - 'full' is the 전체 선택 화면 (AGENTS.md, Screen rules): the choices are the point.
  *    The whole screen under the game bar on a phone, a large centred panel on PC; the
- *    head and the foot stay put and only the choices scroll. Its 👁 steps the stage aside
+ *    head and the foot stay put and only the choices scroll. Its eye (👁, drawn as a line) steps the stage aside
  *    to show the board and brings it back; nothing is answered by it.
  * A minimised stage opens again when `question` changes (the backend question it
  * answers) or when it is hidden, since then its state goes with it. */
@@ -16,6 +16,7 @@ import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
+import LineIcon from '@/arkham/components/LineIcon.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import type { Game } from '@/arkham/types/Game'
 
@@ -66,7 +67,7 @@ watch(questionKey, () => {
 const anchored = computed(() => Boolean(props.anchor?.left))
 
 // The source card: a mouse reads it at size (and its hover overlay); a finger presses it for
-// its card view, and the card says so (🔍 카드 보기) so it is clear where to press.
+// its card view, and the card says so (a magnifier and 카드 보기) so it is clear where to press.
 const finePointer = useFinePointer()
 const cardSheetable = computed(() => Boolean(props.cardCode && props.game && !finePointer.value))
 const cardSheetOpen = ref(false)
@@ -77,7 +78,7 @@ watch(questionKey, () => {
   cardSheetOpen.value = false
 })
 
-// 👁: the board for a look, the choice back on the next press. A new question shows the choice again.
+// The eye: the board for a look, the choice back on the next press. A new question shows the choice again.
 const peeking = ref(false)
 watch(questionKey, () => {
   peeking.value = false
@@ -115,7 +116,7 @@ watch(questionKey, () => {
           @click="pressCard"
         >
           <slot name="card" />
-          <span v-if="cardSheetable" class="fs-card-zoom">🔍 {{ t('hud.cardSheet.view') }}</span>
+          <span v-if="cardSheetable" class="fs-card-zoom"><LineIcon name="zoom" /> {{ t('hud.cardSheet.view') }}</span>
         </div>
 
         <div class="fs-column" :class="{ 'fs-column--ruled': $slots.card && !anchored }">
@@ -136,7 +137,7 @@ watch(questionKey, () => {
                 :aria-label="t('hud.genericChoice.peek')"
                 @click="peeking = true"
               >
-                👁
+                <LineIcon name="eye" />
               </button>
               <button
                 type="button"
@@ -159,7 +160,7 @@ watch(questionKey, () => {
               @click="pressCard"
             >
               <slot name="card" />
-              <span v-if="cardSheetable" class="fs-card-zoom">🔍 {{ t('hud.cardSheet.view') }}</span>
+              <span v-if="cardSheetable" class="fs-card-zoom"><LineIcon name="zoom" /> {{ t('hud.cardSheet.view') }}</span>
             </div>
             <slot />
           </div>
@@ -172,7 +173,7 @@ watch(questionKey, () => {
         <CardSheet :game="game" :code="cardCode" @close="cardSheetOpen = false" />
       </div>
       <button v-if="peeking" type="button" class="fs-peek-return" @click="peeking = false">
-        👁 {{ t('hud.genericChoice.peekReturn') }}
+        <LineIcon name="eye" /> {{ t('hud.genericChoice.peekReturn') }}
       </button>
     </div>
   </Teleport>
@@ -548,10 +549,11 @@ watch(questionKey, () => {
   height: auto;
 }
 .fs-peek {
-  font-size: 0.95rem;
-  font-weight: 400;
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.05rem;
 }
-/* 👁: the stage and its dim step aside; only the way back stays. */
+/* The eye: the stage and its dim step aside; only the way back stays. */
 .fs--peeking {
   background: transparent;
   pointer-events: none;
@@ -560,6 +562,9 @@ watch(questionKey, () => {
   visibility: hidden;
 }
 .fs-peek-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   position: fixed;
   left: 50%;
   bottom: 24px;
