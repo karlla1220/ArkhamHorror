@@ -1,14 +1,21 @@
 <script lang="ts" setup>
-/* A target / trigger choice drawn like a HUD tile: the card art crop on the
- * left (same 1.9 box as HudCardTile), the translated name and a status line on
- * the right. Shared by every "pick a target" surface. */
+/* A choice row (AGENTS.md, Screen rules: text choices): the card art crop on the
+ * left (same 1.9 box as HudCardTile), or an icon where the choice has no card, then
+ * the title and one line under it. One height for every row whatever it holds, so
+ * lists line up and a row never grows: the title takes two lines when nothing is
+ * under it, one when something is; the line under it is cut, the hover overlay
+ * shows the card. Shared by every list of choices. */
 import { computed } from 'vue'
 import { artCrop } from '@/arkham/cardImages'
 
 const props = withDefaults(
   defineProps<{
     title: string
+    /** The title as rich text (icons, a label's markup); `title` still names the row. */
+    titleHtml?: string | null
     image?: string | null
+    /** A glyph in the art slot when there is no image: every row keeps the slot. */
+    icon?: string | null
     meta?: string | null
     kind?: string | null
     overlayId?: string
@@ -21,7 +28,9 @@ const props = withDefaults(
     descHtml?: string | null
   }>(),
   {
+    titleHtml: null,
     image: null,
+    icon: null,
     meta: null,
     kind: null,
     overlayId: undefined,
@@ -49,7 +58,7 @@ const paperStyle = computed(() => {
     :class="[
       kind && `wide-tile--${kind}`,
       tone && `wide-tile--tone-${tone}`,
-      { 'wide-tile--dashed': dashed, 'wide-tile--desc': descHtml, 'wide-tile--meta': meta },
+      { 'wide-tile--dashed': dashed, 'wide-tile--sub': meta || descHtml },
     ]"
     :data-image-id="overlayId"
     :data-sideways="sideways ? 'true' : undefined"
@@ -59,15 +68,20 @@ const paperStyle = computed(() => {
   >
     <span class="wide-tile__art">
       <img v-if="image" :src="image" alt="" draggable="false" :style="{ objectPosition: artCrop(kind) }" />
+      <span v-else class="wide-tile__icon" aria-hidden="true">{{ icon ?? '◆' }}</span>
     </span>
     <span class="wide-tile__body">
-      <span v-if="badge || note" class="wide-tile__badges">
+      <span class="wide-tile__head">
         <span v-if="badge" class="wide-tile__badge">{{ badge }}</span>
-        <span v-if="note" class="wide-tile__note">{{ note }}</span>
+        <span v-if="titleHtml" class="wide-tile__title" v-html="titleHtml" />
+        <span v-else class="wide-tile__title">{{ title }}</span>
       </span>
-      <span class="wide-tile__title">{{ title }}</span>
-      <span v-if="meta" class="wide-tile__meta">{{ meta }}</span>
-      <span v-if="descHtml" class="wide-tile__desc" v-html="descHtml" />
+      <span v-if="meta || descHtml || note" class="wide-tile__sub">
+        <span v-if="note" class="wide-tile__note">{{ note }}</span>
+        <span v-if="meta">{{ meta }}</span>
+        <span v-if="meta && descHtml"> · </span>
+        <span v-if="descHtml" v-html="descHtml" />
+      </span>
       <slot />
     </span>
   </button>
@@ -94,18 +108,9 @@ const paperStyle = computed(() => {
   overflow: hidden;
   cursor: pointer;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
-  /* A few fixed heights, not the content's: the target list and the action picker can be
-     open together (a target question while an engaged enemy's picker is open), and their
-     rows must line up. A longer description is cut; the hover overlay shows the card. */
-  height: 3.9rem;
-}
-
-.wide-tile--desc {
-  height: 5rem;
-}
-
-.wide-tile--desc.wide-tile--meta {
-  height: 6rem;
+  /* One height, not the content's: lists line up and a row never grows. */
+  flex-shrink: 0;
+  height: 4.25rem;
 }
 
 .wide-tile:hover,
@@ -162,6 +167,16 @@ const paperStyle = computed(() => {
   object-fit: cover;
 }
 
+.wide-tile__icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-right: 18%;
+  font-size: 1.3rem;
+  color: color-mix(in srgb, var(--paper-ink) 55%, transparent);
+}
+
 .wide-tile__body {
   display: flex;
   flex-direction: column;
@@ -171,24 +186,33 @@ const paperStyle = computed(() => {
   padding: 5px 10px 5px 26px;
 }
 
+.wide-tile__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Two lines when nothing is under it, one when something is. */
 .wide-tile__title {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-size: 0.86rem;
   font-weight: 700;
   line-height: 1.2;
   color: var(--paper-ink);
   text-shadow: var(--paper-press);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: keep-all;
 }
-
-.wide-tile__badges {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.wide-tile--sub .wide-tile__title {
+  -webkit-line-clamp: 1;
 }
 
 .wide-tile__badge {
+  flex: none;
   padding: 0 6px;
   border-radius: 999px;
   background: rgba(36, 20, 6, 0.78);
@@ -219,29 +243,23 @@ const paperStyle = computed(() => {
 }
 
 .wide-tile__note {
-  font-size: 0.6rem;
-  font-weight: 600;
+  margin-right: 5px;
+  font-weight: 700;
   color: #5a4020;
 }
 
-.wide-tile__desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 0.7rem;
+/* One line under the title: a status, a cost, the rules text; cut where it runs out. */
+.wide-tile__sub {
+  font-size: 0.72rem;
   font-weight: 500;
   line-height: 1.3;
-  color: var(--paper-ink-soft);
-  word-break: keep-all;
-}
-
-.wide-tile__meta {
-  font-size: 0.7rem;
-  font-weight: 500;
   color: var(--paper-ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.wide-tile__sub :deep(p),
+.wide-tile__sub :deep(br) {
+  display: inline;
 }
 </style>

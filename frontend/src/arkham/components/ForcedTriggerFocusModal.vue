@@ -12,7 +12,7 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import {
   forcedParagraphsHtml,
   formatChoiceDescriptionHtml,
-  formatChoiceTitle,
+  choiceRowTitle,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
@@ -29,7 +29,7 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const highlight = useBoardHighlight()
 const minimized = ref(false)
@@ -41,7 +41,7 @@ const items = computed(() => (visible.value ? choicesOf(hub.value, 'trigger') : 
 const single = computed(() => (items.value.length === 1 ? items.value[0] : null))
 
 function title(item: InterpretedChoice): string {
-  return formatChoiceTitle(item, props.game, dbCards, t)
+  return choiceRowTitle(item, props.game, dbCards, t, te)
 }
 // Most forced abilities come with no engine tooltip, so the description is the source card's
 // whole text, its paragraphs joined by ' · ' (spawn, forced, ...). Here it is the forced
@@ -72,7 +72,8 @@ function choose(index: number) {
   <FocusStage
     v-if="visible && items.length > 0"
     v-model:minimized="minimized"
-    :variant="single ? 'scene' : 'modal'"
+    class="forced-trigger-stage"
+    :variant="single ? 'scene' : 'full'"
     tone="threat"
     :label="t('hud.dock.forcedHeader')"
     :eyebrow="t('hud.dock.forcedBadge')"

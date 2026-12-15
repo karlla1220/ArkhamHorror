@@ -10,7 +10,7 @@ import { formatCost } from '@/arkham/cost'
 import {
   actionCategoryLabel,
   formatChoiceDescriptionHtml,
-  formatChoiceTitle,
+  choiceRowTitle,
   resolveEntityDisplayName,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
@@ -35,7 +35,7 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const cardStore = useCardStore()
 const activeInvestigator = computed(() => {
@@ -441,7 +441,7 @@ function itemTitle(item: InterpretedChoice): string {
   // From the fight focus, the enemy is already the header: name the attack, not the enemy again.
   if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'fight') return t('hud.picker.basicFight')
   if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'evade') return t('hud.picker.basicEvade')
-  return formatChoiceTitle(item, props.game, dbCards, t)
+  return choiceRowTitle(item, props.game, dbCards, t, te)
 }
 
 function itemDescHtml(item: InterpretedChoice): string | null {
@@ -653,9 +653,9 @@ onBeforeUnmount(() => {
         v-for="item in pickerChoices"
         :key="item.index"
         :title="itemTitle(item)"
+        :data-basic="item.isBasic || undefined"
         :image="itemThumb(item)"
         :overlay-id="itemOverlayId(item)"
-        :badge="item.actionCategory ? actionCategoryLabel(item.actionCategory, t) : null"
         :meta="itemStatHints(item).join(' · ') || null"
         :desc-html="itemDescHtml(item)"
         @mouseenter="hoveredOption = item; highlight.setHoverIds(item.highlightIds)"
@@ -666,9 +666,9 @@ onBeforeUnmount(() => {
         v-for="row in attackRows"
         :key="`attack-${row.key}`"
         :title="attackTitle(row)"
+        :data-basic="row.choice.isBasic || undefined"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
-        :badge="actionCategoryLabel(enemyAction, t)"
         :meta="attackNote(row)"
         :dashed="row.state !== 'ok'"
         :class="{ 'attack-row--blocked': row.state === 'blocked' }"
@@ -680,9 +680,9 @@ onBeforeUnmount(() => {
         v-for="row in investigateRows"
         :key="`investigate-${row.choice.index}`"
         :title="attackTitle({ key: '', choice: row.choice, mode: row.mode, state: 'ok' })"
+        :data-basic="row.choice.isBasic || undefined"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
-        :badge="actionCategoryLabel('investigate', t)"
         :meta="investigateNote(row)"
         :desc-html="itemDescHtml(row.choice)"
         :dashed="row.state !== 'ok'"

@@ -197,18 +197,6 @@ const testTitle = computed(() => {
 })
 
 const startSkillTestChoice = computed(() => choicesOf(hub.value, 'startTest')[0] ?? null)
-const investigatorPortrait = computed(() => {
-  const invId = startSkillTestChoice.value?.sourceRef?.id ?? props.skillTest.investigator
-  const player = props.game.investigators[invId]
-  if (!player) return null
-  const code =
-    player.form?.tag === 'YithianForm' ||
-    player.form?.tag === 'HomunculusForm' ||
-    player.form?.tag === 'ShatteredForm'
-      ? invId
-      : player.cardCode
-  return portraitThumb(code, '', 60)
-})
 
 // Co-located teammate switchers (Solo / multi-hand support commits).
 // Only show seats that actually have pending choices/questions in this test window.
@@ -239,10 +227,12 @@ const availableCommitChoices = computed(() => choicesOf(hub.value, 'commit'))
 const uncommitChoices = computed(() => choicesOf(hub.value, 'uncommit'))
 const committedCards = computed(() => props.skillTest.committedCards)
 
-/* The commit as one grid: the cards committed (checked, every seat's, in commit order),
- * then the hand cards this seat can put in. A committed card is a button only when the
- * engine offers to take it back (uncommit); an uncommit whose card the test does not list
- * still gets a slot, so no choice is lost. */
+/* The commit as one grid (AGENTS.md, Screen rules: cards chosen as cards, no shift): every
+ * card that is in the test or can go in, the committed ones checked. A card keeps its place
+ * when it goes in or comes out: the order is read from state alone (seat order, then name,
+ * then id), never from which group it is in, and each slot is keyed by its card. A committed
+ * card is a button only when the engine offers to take it back (uncommit); an uncommit whose
+ * card the test does not list still gets a slot, so no choice is lost. */
 const commitSlots = computed(() => {
   const uncommitByCard = new Map(uncommitChoices.value.map((c) => [c.targetRef?.cardId ?? c.targetRef?.id, c]))
   // Another seat's commit carries its committer's portrait: two copies of one card read apart.
@@ -270,7 +260,17 @@ const commitSlots = computed(() => {
   for (const item of availableCommitChoices.value) {
     slots.push({ key: `card-${item.targetRef?.cardId ?? item.targetRef?.id ?? `hand-${item.index}`}`, cardId: null, code: item.targetRef?.cardCode ?? '', committed: false, item, portrait: null })
   }
-  return slots
+  // Whose card: the committer's seat for a card in the test, this seat's for one in its hand.
+  const order = props.game.playerOrder ?? []
+  const mine = Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)?.id ?? ''
+  const seatOf = (slot: (typeof slots)[number]) => {
+    const id = slot.key.slice('card-'.length)
+    const owner = slot.committed ? (props.skillTest.committedBy[id] ?? mine) : mine
+    const at = order.indexOf(owner)
+    return at === -1 ? order.length : at
+  }
+  const name = (code: string) => lookupCardName(dbCards, code, code)
+  return slots.sort((a, b) => seatOf(a) - seatOf(b) || name(a.code).localeCompare(name(b.code)) || a.key.localeCompare(b.key))
 })
 
 /* Each committed card's own share of the icons, for the playback to step the number by:
@@ -964,11 +964,30 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </template>
 
-      <template v-if="investigatorPortrait" #lead>
-        <img :src="investigatorPortrait" alt="" class="st-investigator-portrait" />
-      </template>
+      <!-- No portrait in the head: whose test is its source line (the eyebrow), the head is
+           one source line, the title and minimise (AGENTS.md, Screen rules). -->
 
-      <template #tools>
+
+      <div v-if="cause.image || cause.name" class="st-cause">
+        <span v-if="cause.image" class="st-cause-slot" :class="{ 'st-cause-slot--sideways': cause.sideways }">
+          <img
+            :src="thumbOf(cause.image, 150)"
+            alt=""
+            :class="{ 'card-token-art': !cause.sideways }"
+            :style="{ '--art-crop': causeCrop }"
+            :data-image-id="cause.art ?? undefined"
+          />
+        </span>
+        <div class="st-cause__text">
+          <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
+          <span class="st-cause__name">{{ cause.name }}</span>
+          <span v-if="causeTargetName" class="st-cause__target">→ {{ causeTargetName }}</span>
+        </div>
+      </div>
+
+      <!-- The test's tools, one row under its cause: the head keeps only whose test, what it is
+           and minimise (AGENTS.md, Screen rules: fixed head). -->
+      <div class="st-tools-row">
         <button
           v-for="seat in supportSwitchSeats"
           :key="seat.playerId"
@@ -1012,23 +1031,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         >
           ST
         </button>
-      </template>
-
-      <div v-if="cause.image || cause.name" class="st-cause">
-        <span v-if="cause.image" class="st-cause-slot" :class="{ 'st-cause-slot--sideways': cause.sideways }">
-          <img
-            :src="thumbOf(cause.image, 150)"
-            alt=""
-            :class="{ 'card-token-art': !cause.sideways }"
-            :style="{ '--art-crop': causeCrop }"
-            :data-image-id="cause.art ?? undefined"
-          />
-        </span>
-        <div class="st-cause__text">
-          <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
-          <span class="st-cause__name">{{ cause.name }}</span>
-          <span v-if="causeTargetName" class="st-cause__target">→ {{ causeTargetName }}</span>
-        </div>
       </div>
 
       <!-- Optional ST.1~ST.8 bar -->
@@ -1129,7 +1131,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
            the hand when the same card is also in a hand. The duel fires a shot from each source:
            a .st-source-mod with its value, then each committed .card-row-card. -->
       <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box">
-        <TransitionGroup tag="div" name="st-commit" class="st-commit-hand-list">
+        <div class="st-commit-hand-list">
           <div v-if="skillMods.length > 0" key="mods" class="st-source-mods">
             <div
               v-for="m in skillMods"
@@ -1178,7 +1180,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             <!-- What a click does, on hover: + puts it in, − takes it back. -->
             <span v-if="slot.item" class="st-commit-slot__mark" aria-hidden="true">{{ slot.committed ? '−' : '+' }}</span>
           </div>
-        </TransitionGroup>
+        </div>
       </div>
 
       <!-- Below the commit row: what comes and goes during the test. It only grows downward. -->
@@ -1991,6 +1993,18 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   .st-result-stamp { animation: none; }
 }
 
+.st-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+/* Kept even when empty: a chip that comes or goes never moves what is under it. */
+.st-tools-row {
+  min-height: 30px;
+}
+
 .st-committed-box {
   padding: 8px 10px;
   border-radius: 8px;
@@ -1999,60 +2013,37 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   text-shadow: none;
 }
 
-/* One row whatever the count: the cards shrink to fit rather than wrap. */
+/* A grid of card faces, as every card choice is (mulligan, search). Room above a card for its committer. */
 .st-commit-hand-list {
-  display: flex;
-  justify-content: flex-start;
-  align-items: flex-end;
-  gap: 6px;
-  padding-top: 30px; /* room for the raised committed cards and the committer above them */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-items: end;
+  gap: 18px 8px;
+  padding-top: 18px;
 }
 
-/* Committed: raised, lit and checked. In the hand: at full light, so it reads as playable,
-   and still on hover (the border and the + say a click commits it). A dashed rule parts the two. */
+/* Committed: lit and checked, in its place. Nothing moves or grows when a card goes in or
+   comes out (no raise, no slide): only its mark changes. In the hand: at full light, so it
+   reads as playable (the border and the + say a click commits it). */
 .st-commit-slot {
   position: relative;
-  flex: 0 1 92px;
   min-width: 0;
-  transition: transform 0.18s ease, filter 0.18s ease;
-}
-
-/* A card committed or taken back slides to its place (and up or down); one that comes in
-   rises into place. One that goes just goes, so the rest close up at once. */
-.st-commit-move {
-  transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.18s ease;
-}
-
-.st-commit-enter-active {
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
-}
-
-.st-commit-enter-from {
-  opacity: 0;
-  transform: translateY(16px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .st-commit-move,
-  .st-commit-enter-active { transition: none; }
 }
 
 .st-commit-slot--in {
-  transform: translateY(-12px);
-  filter: drop-shadow(0 8px 14px color-mix(in oklch, var(--usable) 38%, transparent));
+  filter: drop-shadow(0 0 10px color-mix(in oklch, var(--usable) 45%, transparent));
 }
 
 .st-commit-slot :deep(.hybrid-card:hover) {
   transform: none;
 }
 
-.st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in) {
-  margin-left: 14px;
-}
 
 /* The modifiers: round chips of their cards' art, in their own group before the cards,
    parted from them by a solid rule. */
 .st-source-mods {
+  grid-column: 1 / -1;
+  justify-self: center;
   flex: none;
   align-self: center;
   display: flex;
@@ -2119,14 +2110,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   color: #fff;
 }
 
-.st-commit-slot--in + .st-commit-slot:not(.st-commit-slot--in)::before {
-  content: '';
-  position: absolute;
-  left: -11px;
-  top: 6%;
-  bottom: 6%;
-  border-left: 1px dashed color-mix(in srgb, var(--gothic-gold-bright) 45%, transparent);
-}
 
 .st-commit-slot__by {
   position: absolute;
@@ -2457,17 +2440,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   :global(.fs.skill-test-focus-wrapper:has(.st-card-pane) .fs-heading) {
     padding-left: 44px;
   }
-  /* The tool chips take a row of their own under the title, always, so a chip that
-     comes or goes during the test never moves what is under the heading. */
-  :global(.fs.skill-test-focus-wrapper .fs-heading) {
-    flex-wrap: wrap;
-  }
-  :global(.fs.skill-test-focus-wrapper .fs-tools) {
-    flex: 1 0 100%;
-    order: 3;
-    min-height: 30px;
-    flex-wrap: wrap;
-  }
   :global(.fs.skill-test-focus-wrapper .fs-titles) {
     min-width: 140px;
   }
@@ -2491,14 +2463,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     font-size: 1.35rem;
     line-height: 1.2;
   }
-  /* The commit row scrolls sideways at a card's width instead of squeezing every card;
-     the name ribbon goes, a tap opens the card view with the whole card. */
+  /* A phone's grid: smaller faces, the name ribbon goes, a tap opens the card view. */
   .st-commit-hand-list {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-  .st-commit-slot {
-    flex: 0 0 60px;
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
   }
   .st-commit-slot :deep(.hybrid-card__ribbon),
   .st-commit-slot :deep(.hybrid-card__text) {
@@ -2518,9 +2485,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   }
   .st-cause {
     justify-content: center;
-  }
-  .st-commit-hand-list {
-    justify-content: safe center;
   }
 }
 </style>

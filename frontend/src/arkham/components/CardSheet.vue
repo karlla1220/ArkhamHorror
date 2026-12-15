@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardText } from '@/arkham/composables/useCardText'
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
-import { formatChoiceTitle } from '@/arkham/interpreter/choiceDisplay'
+import { choiceRowTitle } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -42,25 +42,10 @@ const text = useCardText(toRef(props, 'code'), toRef(props, 'flipped'))
 // The face the table shows: a flipped card (an unrevealed place) never shows the side it hides.
 const image = computed(() => cardImage(text.cleanCode.value, props.flipped ? 'b' : ''))
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
-// A commit names its verb, and so does an ability that is an action (an agenda's Resign, an
-// asset's Fight): the choice's own title is the card's name, already the heading. The action's
-// name is what the top bar's badge reads too (ScenarioTopBar extractCardActions).
-function actionName(c: InterpretedChoice): string | null {
-  // A hand card's play (an action or a fast play in a window) reads as its verb.
-  if (c.targetRef?.inHand && c.actions.includes('Play')) return t('hud.cardSheet.play')
-  if (!c.ability) return null
-  // An ability that is no action (a fast or reaction trigger) has no verb of its own: 사용.
-  if (!c.actionCategory || c.actions.length === 0) return t('Use')
-  const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
-  return te(primary) ? t(primary) : null
-}
-const labelOf = (c: InterpretedChoice) =>
-  c.kind === 'commit'
-    ? t('hud.skillTest.commit')
-    : c.kind === 'uncommit'
-      ? t('hud.skillTest.uncommit')
-      : (actionName(c) ?? formatChoiceTitle(c, props.game, dbCards, t))
-const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c) })))
+// The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
+// and a press on its menu row read alike (AGENTS.md, Screen rules).
+const labelOf = (c: InterpretedChoice) => choiceRowTitle(c, props.game, dbCards, t, te)
+const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c), basic: c.isBasic })))
 
 /* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
  * would bring waits underneath; past 70px it flies off that side and the neighbour takes
@@ -140,6 +125,7 @@ function choose(index: number) {
             :key="b.index"
             type="button"
             class="card-sheet__action"
+            :data-basic="b.basic || undefined"
             :data-choice-index="b.index"
             @click="choose(b.index)"
           >

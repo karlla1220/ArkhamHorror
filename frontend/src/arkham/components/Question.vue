@@ -1324,7 +1324,8 @@ section {
 
   color: var(--neutral-extra-dark);
   max-width: 50vw;
-  text-align: justify;
+  text-align: start; /* never justified: Korean spaced out its letters (AGENTS.md, Screen rules: type) */
+  word-break: keep-all;
   background: linear-gradient(#DFDAD8, #c9c4c2);
   border-radius: 5px;
   font-size: 1.1em;
@@ -1343,7 +1344,6 @@ section {
   @media (max-width: 1100px) {
     max-width: 100%;
     font-size: 1.2em;
-    text-justify: inter-character;
   }
   &:deep(.resolution) {
     padding: 20px;
@@ -1463,7 +1463,8 @@ button {
   border: 0;
   padding: 10px;
   background-color: var(--button-2);
-  text-align: justify;
+  text-align: start; /* never justified: Korean spaced out its letters (AGENTS.md, Screen rules: type) */
+  word-break: keep-all;
   border-radius: 0.6em;
   color: #EEE;
   font: Arial, sans-serif;
@@ -2418,4 +2419,11 @@ h2 {
   }
 }
 
+
+/* On the 전체 선택 화면 the stage scrolls: the story runs its full length in it, no box scrolling inside a scroll. */
+.fs .intro-text {
+  max-height: none;
+  max-width: none;
+  overflow: visible;
+}
 </style>

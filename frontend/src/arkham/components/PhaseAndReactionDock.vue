@@ -8,8 +8,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import {
   formatChoiceDescriptionHtml,
-  formatChoiceTitle,
-  formatWindowTag,
+  choiceRowTitle,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
@@ -27,7 +26,7 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const dbCards = useDbCardStore()
 const { hub } = useActionHub(
   () => props.game,
@@ -104,10 +103,9 @@ const showSkipAll = computed(
   () => Boolean(stack.value.skipChoice && skipAllAvailable?.value && !skipAllInProgress?.value),
 )
 
+// What the stack offers, not the engine's window names ("차례 중 · 신속 플레이어 행동 기회"):
+// engine terms are never shown (AGENTS.md, Screen rules: text choices).
 const windowHeader = computed(() => {
-  if (stack.value.windowTags.length > 0) {
-    return stack.value.windowTags.map((tag) => formatWindowTag(tag, t)).join(' · ')
-  }
   if (stack.value.forced.length > 0) return t('hud.dock.forcedHeader')
   if (stack.value.reactions.length > 0) return t('hud.dock.reactionHeader')
   if (stack.value.objectives.length > 0) return t('hud.dock.objectiveHeader')
@@ -165,7 +163,7 @@ function itemOverlayId(item: InterpretedChoice): string | undefined {
 }
 
 function itemTitle(item: InterpretedChoice): string {
-  return formatChoiceTitle(item, props.game, dbCards, t)
+  return choiceRowTitle(item, props.game, dbCards, t, te)
 }
 
 function itemDescHtml(item: InterpretedChoice): string | null {

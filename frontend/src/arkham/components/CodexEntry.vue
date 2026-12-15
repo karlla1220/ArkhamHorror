@@ -136,7 +136,8 @@ export default defineComponent({
   font-family: 'ArkhamFlavor';
   font-size: 32px;
   line-height: 1.4;
-  text-align: justify;
+  text-align: start; /* never justified: Korean spaced out its letters (AGENTS.md, Screen rules: type) */
+  word-break: keep-all;
   hyphens: auto;
   overflow: visible;
 }

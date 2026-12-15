@@ -11,7 +11,7 @@ import { cardImage } from '@/arkham/cardImages';
 import { toCardContents } from '@/arkham/types/Card';
 import { handleEmbeddedI18n } from '@/arkham/i18n';
 import { QuestionType } from '@/arkham/types/Question';
-import Draggable from '@/components/Draggable.vue';
+import FocusStage from '@/arkham/components/FocusStage.vue';
 import Question from '@/arkham/components/Question.vue';
 import DrawSpotlight from '@/arkham/components/DrawSpotlight.vue';
 import { abilityNeedsGhostModal } from '@/arkham/ghostAbility';
@@ -278,11 +278,18 @@ const amountsLabel = computed(() => {
   return null
 })
 
+const minimized = ref(false)
+// The heading as plain words: a "$key" resolved, markup left out (FocusStage prints text).
+const headingText = computed(() => {
+  const el = document.createElement('div')
+  el.innerHTML = label(title.value)
+  return el.textContent ?? ''
+})
+
 const label = function(body: string) {
   return formatContent(handleEmbeddedI18n(body, t))
 }
 
-const skillTestResults = computed(() => props.game.skillTestResults)
 
 const body = computed(() => {
   if (question.value && question.value.tag === 'QuestionLabel') {
@@ -295,10 +302,8 @@ const body = computed(() => {
 })
 
 const title = computed(() => {
-  if (skillTestResults.value) {
-    return t("Results")
-  }
-
+  // Not "Results" while a test's results are on the game: the skill test screen shows them, and
+  // what asks here then (Eureka!'s search after a success) is a choice of its own.
   // The put-back panel is wordless by design, so the instruction lives here.
   if (putBackInAnyOrderPicks(props.game, props.playerId)) {
     return t("putBackInAnyOrder.title")
@@ -429,21 +434,23 @@ const title = computed(() => {
       </span>
     </button>
   </div>
-  <Draggable
+  <!-- The 선택 창 on the 전체 선택 화면 (AGENTS.md, Screen rules): full screen on a phone, a
+       large panel on PC, its heading fixed and the question scrolling under it. -->
+  <FocusStage
     v-else-if="requiresModal"
-    :key="collectionSearch ? 'collection-search' : 'choice'"
-    :flush="collectionSearch"
-    :width="collectionSearch ? 'min(1100px, calc(100vw - 32px))' : undefined"
-    center-in-selector=".scenario-body"
-    avoid-selector=".location-cell--can-interact, .location-cell--can-interact .location-wrapper, .location-cell--can-interact .card-frame"
-    click-through-chrome
+    v-model:minimized="minimized"
+    class="choice-modal-stage"
+    variant="full"
+    :style="{ '--fs-full-width': collectionSearch ? '1100px' : '980px' }"
+    :label="headingText"
+    :title="headingText"
+    :question="question"
   >
-    <template #handle><h1 v-html="collectionSearch ? t('questionFilter.collectionTitle') : label(title)"></h1></template>
     <div class="choice-modal-wrapper" :class="{ 'choice-modal-wrapper--processing': isProcessing }">
       <p class="body" v-if="body" v-html="label(body)"></p>
       <Question v-if="question" :game="game" :playerId="playerId" @choose="choose" />
     </div>
-  </Draggable>
+  </FocusStage>
 </template>
 
 <style scoped>

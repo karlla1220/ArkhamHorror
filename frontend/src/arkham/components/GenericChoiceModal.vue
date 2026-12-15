@@ -3,7 +3,7 @@ import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
+import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import FormattedEntry from '@/arkham/components/FormattedEntry.vue'
 import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -21,6 +21,8 @@ import {
 } from '@/arkham/interpreter'
 import {
   choiceForm,
+  choiceRowTitle,
+  formatChoiceDescriptionHtml,
   formatChoiceTitle,
   lookupCardName,
   resolveEntityDisplayName,
@@ -207,6 +209,42 @@ function entityOverlayId(item: InterpretedChoice): string | undefined {
   )
 }
 
+// Each text choice as one row (WideCardTile): its words as rich text where the label carries
+// icons, a glyph in the art slot where there is no card.
+type Row = { title: string; titleHtml: string | null; icon: string | null; image: string | null; overlayId?: string; desc: string | null; dashed: boolean; disabled: boolean; note: string | null; tooltip?: string; highlight: boolean }
+const TOKEN_LABELS: Record<string, string> = { 'Choose {skull}': 'iconSkull', 'Choose {cultist}': 'iconCultist', 'Choose {tablet}': 'iconTablet', 'Choose {elderThing}': 'iconElderThing' }
+function rowOf(item: ShownChoice): Row {
+  const base = { image: null, desc: null, dashed: false, disabled: false, note: null, highlight: false, icon: null, titleHtml: null } as const
+  switch (item.form) {
+    case 'label':
+    case 'tooltip': {
+      const token = TOKEN_LABELS[item.message.label]
+      const html = token ? `${t('gameUi.choose')} <i class="${token}"></i>` : formatRichLabel(item.message.label)
+      return { ...base, title: item.message.label, titleHtml: html, tooltip: item.form === 'tooltip' ? item.message.tooltip : undefined }
+    }
+    case 'cost':
+      return { ...base, title: formatCost(item.message.cost, t), titleHtml: formatRichLabel(formatCost(item.message.cost, t)) }
+    case 'invalid':
+      return { ...base, title: item.message.label, titleHtml: formatRichLabel(item.message.label), dashed: true, disabled: true }
+    case 'skill':
+      return { ...base, title: item.message.skillType, titleHtml: `<i class="icon${item.message.skillType}"></i> ${t('gameUi.use')} ${t(`log.icon.${item.message.skillType.replace(/^Skill/, '').toLowerCase()}`)}` }
+    case 'skillWithLabel':
+      return { ...base, title: item.message.label, titleHtml: `<i class="icon${item.message.skillType}"></i> ${formatRichLabel(item.message.label)}` }
+    default:
+      // An ability or a target (an entity, a fallback): named `동사 · 대상`, with its card.
+      return {
+        ...base,
+        title: choiceRowTitle(item, props.game, dbCards, t, te),
+        image: entityThumb(item),
+        overlayId: entityOverlayId(item),
+        desc: formatChoiceDescriptionHtml(item, t, dbCards),
+        dashed: item.isFallback,
+        note: item.isFallback ? t('hud.genericChoice.fallbackBadge') : null,
+        highlight: true,
+      }
+  }
+}
+
 function selectIndex(index: number) {
   if (readOnly.value) return
   highlight.clearHover()
@@ -232,7 +270,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     v-model:minimized="minimized"
     class="gc-backdrop"
     :class="{ 'gc-backdrop--readonly': readOnly }"
-    variant="modal"
+    variant="full"
+    :style="{ '--fs-full-width': cardChoices.length || tarotChoices.length ? '980px' : '760px' }"
     :label="t('hud.genericChoice.ariaLabel')"
     :title="modalTitle"
     :eyebrow="selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined"
@@ -351,126 +390,28 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
       </button>
     </div>
 
-    <!-- Button / Label / Skill / Cost / Ability / Mixed Target / Fallback choices -->
+    <!-- Every text choice (a label, a cost, a skill, an ability, a target, a fallback): one row each. -->
     <div v-if="buttonChoices.length > 0" class="gc-option-list">
       <template v-for="item in buttonChoices" :key="item.index">
-        <!-- LABEL -->
-        <button
-          v-if="item.form === 'label'"
-          type="button"
-          class="gc-option-btn"
-          :class="skillLabelClass(item.message.label)"
-          @click="selectIndex(item.index)"
-        >
-          <span v-if="item.message.label === 'Choose {skull}'">
-            {{ t('gameUi.choose') }} <i class="iconSkull" />
-          </span>
-          <span v-else-if="item.message.label === 'Choose {cultist}'">
-            {{ t('gameUi.choose') }} <i class="iconCultist" />
-          </span>
-          <span v-else-if="item.message.label === 'Choose {tablet}'">
-            {{ t('gameUi.choose') }} <i class="iconTablet" />
-          </span>
-          <span v-else-if="item.message.label === 'Choose {elderThing}'">
-            {{ t('gameUi.choose') }} <i class="iconElderThing" />
-          </span>
-          <span v-else v-html="formatRichLabel(item.message.label)" />
-        </button>
-
-        <!-- TOOLTIP_LABEL -->
-        <button
-          v-else-if="item.form === 'tooltip'"
-          type="button"
-          class="gc-option-btn"
-          :class="skillLabelClass(item.message.label)"
-          v-tooltip="item.message.tooltip"
-          @click="selectIndex(item.index)"
-        >
-          <span v-html="formatRichLabel(item.message.label)" />
-        </button>
-
-        <!-- COST_LABEL -->
-        <button
-          v-else-if="item.form === 'cost'"
-          type="button"
-          class="gc-option-btn"
-          :class="skillCostClass(item.message.cost)"
-          @click="selectIndex(item.index)"
-        >
-          <span v-html="formatRichLabel(formatCost(item.message.cost, t))" />
-        </button>
-
-        <!-- INVALID_LABEL -->
-        <button
-          v-else-if="item.form === 'invalid'"
-          type="button"
-          class="gc-option-btn gc-option-btn--invalid"
-          :class="skillLabelClass(item.message.label)"
-          disabled
-        >
-          <span v-html="formatRichLabel(item.message.label)" />
-        </button>
-
-        <!-- SKILL_LABEL -->
-        <button
-          v-else-if="item.form === 'skill'"
-          type="button"
-          class="gc-option-btn gc-option-btn--skill"
-          @click="selectIndex(item.index)"
-        >
-          <i :class="`icon${item.message.skillType}`" />
-          <span>{{ t('gameUi.use') }} {{ t(`log.icon.${item.message.skillType.replace(/^Skill/, '').toLowerCase()}`) }}</span>
-        </button>
-
-        <!-- SKILL_LABEL_WITH_LABEL -->
-        <button
-          v-else-if="item.form === 'skillWithLabel'"
-          type="button"
-          class="gc-option-btn gc-option-btn--skill"
-          @click="selectIndex(item.index)"
-        >
-          <i :class="`icon${item.message.skillType}`" />
-          <span v-html="formatRichLabel(item.message.label)" />
-        </button>
-
-        <!-- ABILITY_LABEL -->
-        <div
-          v-else-if="item.form === 'ability'"
-          class="gc-ability-row"
-          @mouseenter="highlight.setHoverIds(item.highlightIds)"
-          @mouseleave="highlight.clearHover()"
-        >
-          <AbilityButton
-            :ability="item.message"
-            :game="game"
-            @click="selectIndex(item.index)"
-          />
-        </div>
-
-        <!-- Mixed TargetLabel / Fallback choice -->
-        <button
-          v-else
-          type="button"
-          class="gc-option-btn gc-option-btn--entity"
-          :class="{ 'gc-option-btn--fallback': item.isFallback }"
-          :data-image-id="entityOverlayId(item)"
-          data-card-overlay-above="true"
-          @mouseenter="highlight.setHoverIds(item.highlightIds)"
-          @mouseleave="highlight.clearHover()"
-          @click="selectIndex(item.index)"
-        >
-          <img
-            v-if="entityThumb(item)"
-            :src="entityThumb(item)!"
-            alt=""
-            class="gc-option-thumb"
-            draggable="false"
-          />
-          <span class="gc-option-text">{{ formatChoiceTitle(item, game, dbCards, t) }}</span>
-          <span v-if="item.isFallback" class="gc-fallback-tag">
-            {{ t('hud.genericChoice.fallbackBadge') }}
-          </span>
-        </button>
+        <WideCardTile
+          v-for="row in [rowOf(item)]"
+          :key="item.index"
+          class="gc-option-row"
+          :class="[...skillLabelClass(item.form === 'label' || item.form === 'tooltip' ? item.message.label : ''), ...(item.form === 'cost' ? skillCostClass(item.message.cost) : [])]"
+          :title="row.title"
+          :title-html="row.titleHtml"
+          :image="row.image"
+          :icon="row.icon"
+          :overlay-id="row.overlayId"
+          :desc-html="row.desc"
+          :note="row.note"
+          :dashed="row.dashed"
+          :disabled="row.disabled || undefined"
+          v-tooltip="row.tooltip"
+          @mouseenter="row.highlight && highlight.setHoverIds(item.highlightIds)"
+          @mouseleave="row.highlight && highlight.clearHover()"
+          @click="!row.disabled && selectIndex(item.index)"
+        />
       </template>
     </div>
 
@@ -674,78 +615,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   gap: 8px;
 }
 
-.gc-option-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: 7px;
-  border: 1px solid rgba(196, 169, 118, 0.42);
-  background: linear-gradient(180deg, rgba(34, 41, 56, 0.94), rgba(24, 30, 42, 0.96));
-  color: #f5ecd8;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.gc-option-btn:hover:not(:disabled) {
-  border-color: var(--usable);
-  background: linear-gradient(180deg, rgba(64, 54, 34, 0.95), rgba(44, 37, 24, 0.96));
-  color: #fff6d6;
-}
-
-.gc-option-btn--invalid {
-  opacity: 0.48;
+.gc-option-row:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-.gc-option-btn--fallback {
-  border-style: dashed;
-}
-
-.gc-skill-tint--willpower {
-  border-left: 4px solid #7aa6f0;
-}
-
-.gc-skill-tint--intellect {
-  border-left: 4px solid #e6a944;
-}
-
-.gc-skill-tint--combat {
-  border-left: 4px solid #d95b54;
-}
-
-.gc-skill-tint--agility {
-  border-left: 4px solid #4ebd84;
-}
-
-.gc-option-thumb {
-  width: 28px;
-  height: 38px;
-  border-radius: 4px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.gc-option-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.gc-fallback-tag {
-  font-size: 0.68rem;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #d6cbb4;
-}
-
-.gc-ability-row {
-  display: flex;
-}
+/* A skill's label or cost: its colour down the row's left edge. */
+.gc-skill-tint--willpower { border-left: 4px solid #7aa6f0; }
+.gc-skill-tint--intellect { border-left: 4px solid #e6a944; }
+.gc-skill-tint--combat { border-left: 4px solid #d95b54; }
+.gc-skill-tint--agility { border-left: 4px solid #4ebd84; }
 
 .gc-footer {
   display: flex;

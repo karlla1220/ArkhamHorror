@@ -12,6 +12,12 @@ const SURFACE_CLASSES = {
   'crf-backdrop': 'cardReveal',
   'aas-backdrop': 'agendaAct',
   'action-picker-backdrop': 'actionPicker',
+  // The target prompt's list in front (TargetPromptBar), on the 전체 선택 화면.
+  'target-prompt-stage': 'targetPrompt',
+  // Only forced abilities in the question (ForcedTriggerFocusModal).
+  'forced-trigger-stage': 'forcedTriggers',
+  // The 선택 창 (ChoiceModal), on the 전체 선택 화면.
+  'choice-modal-stage': 'choiceWindow',
 }
 
 // Runs in the page. Kept dependency-free: it is serialised into each window.

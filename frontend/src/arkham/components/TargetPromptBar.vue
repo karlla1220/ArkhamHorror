@@ -3,6 +3,8 @@ import { encounterBack } from '@/arkham/cardArt'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
+import FocusStage from '@/arkham/components/FocusStage.vue'
+import HybridCard from '@/arkham/components/HybridCard.vue'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -259,6 +261,13 @@ function doneLabel(item: InterpretedChoice): string {
   return chipTitle(item)
 }
 
+/* Cards in a hand are chosen as cards (AGENTS.md, Screen rules): a mulligan, a discard from
+ * hand. Their faces in a grid on the 전체 선택 화면, each keyed by its card so a pick patches
+ * the grid in place. */
+const handCardChoices = computed(
+  () => displayChoices.value.length > 0 && displayChoices.value.every((c) => c.targetRef?.inHand && c.targetRef.cardCode),
+)
+
 function selectItem(item: InterpretedChoice) {
   highlight.clearHover()
   highlight.clearFocusedTargets()
@@ -328,6 +337,51 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       <button type="button" class="target-prompt-bar__cancel" @click="cancelMoveMode">{{ t('cancel') }}</button>
     </div>
   </template>
+  <!-- Not on the map: the choices are the point, on the 전체 선택 화면 (Screen rules). -->
+  <FocusStage
+    v-else-if="visible && !onMap"
+    v-model:minimized="minimized"
+    class="target-prompt-stage"
+    variant="full"
+    :style="{ '--fs-full-width': handCardChoices ? '980px' : '760px' }"
+    :label="headerText"
+    :title="headerText"
+    :eyebrow="isMulliganPrompt && mulliganRedrawCount > 0 ? t('hud.target.mulliganSelectedCount', { count: mulliganRedrawCount }) : undefined"
+    :question="game.question?.[playerId]"
+  >
+    <div v-if="handCardChoices" class="target-card-grid">
+      <HybridCard
+        v-for="item in displayChoices"
+        :key="item.targetRef!.cardId ?? item.targetRef!.id"
+        :code="item.targetRef!.cardCode!"
+        :name="chipTitle(item)"
+        @mouseenter="highlight.setHoverIds(item.highlightIds)"
+        @mouseleave="highlight.clearHover()"
+        @click="selectItem(item)"
+      />
+    </div>
+    <div v-else class="target-prompt-stage__list">
+      <WideCardTile
+        v-for="item in displayChoices"
+        :key="item.index"
+        :title="chipTitle(item)"
+        :meta="chipMeta(item)"
+        :image="chipThumb(item)"
+        :kind="(item.targetRef ?? item.sourceRef)?.kind"
+        :overlay-id="chipOverlayId(item)"
+        :sideways="chipIsSideways(item)"
+        :dashed="item.isFallback"
+        @mouseenter="highlight.setHoverIds(item.highlightIds)"
+        @mouseleave="highlight.clearHover()"
+        @click="selectItem(item)"
+      />
+    </div>
+    <template v-if="doneChoice" #actions>
+      <button type="button" class="fs-primary target-chip--done" @click="selectItem(doneChoice)">
+        {{ doneLabel(doneChoice) }}
+      </button>
+    </template>
+  </FocusStage>
   <template v-else-if="visible">
   <MinimizedPill
     v-if="minimized"
@@ -401,6 +455,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 </template>
 
 <style scoped>
+.target-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 1100px) {
+  .target-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+}
+.target-prompt-stage__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .target-focus-tab {
   position: absolute;
   z-index: 950;

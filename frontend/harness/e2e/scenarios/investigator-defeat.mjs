@@ -34,7 +34,7 @@ export const steps = [
   {
     name: 'Roland picks the Ghoul Minion → damage assignment for 1 damage and 1 horror; threat ring in every window',
     run: async (c) => {
-      await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile', { hasText: '구울 하수인' }))
+      await c.answer('roland', (p) => p.locator('.target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile', { hasText: '구울 하수인' }))
       await c.until("damage assignment in Roland's window", async () => !!surface(await c.read('roland'), 'damageAssignment'))
       await everyWindow(c, "the attacker's threat ring", (s) => s.attacking === 1)
     },
@@ -72,7 +72,7 @@ export const steps = [
       await c.answer('daisy', (p) => p.locator('.gc-backdrop .gc-portrait-tile', { hasText: '데이지' }))
       await c.decides('daisy')
       await c.until("the engage prompt in Daisy's window", async () => !!surface(await c.read('daisy'), 'targetPrompt'))
-      await c.answer('daisy', (p) => p.locator('.target-prompt-bar .wide-tile', { hasText: '웬디' }))
+      await c.answer('daisy', (p) => p.locator('.target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile', { hasText: '웬디' }))
       const g = await c.engine.get()
       return expectEngine(c, 'Roland eliminated / lead / Ghoul Minion engaged with',
         `${g.investigators.c01001.eliminated} / ${g.leadInvestigatorId} / ${(await enemy(c, '01160'))?.placement?.contents}`, 'true / c01002 / c01005')
