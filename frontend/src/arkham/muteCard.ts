@@ -45,6 +45,18 @@ export async function setMuted(game: Game, investigatorId: string, cardCode: str
   }
 }
 
+/* What the last passes in a row were, and the way back to them (Game.vue fills it; a toast
+ * shows it outside a skill test, the skill-test screen inline above its draw inside one).
+ * `undoable` holds while a pass is the last answer: the next answer of any kind -- the token
+ * draw included -- ends it, so taking a passed card back never means having seen the token
+ * first. Screen state, like the toast it stands for. */
+export const passNotice = reactive({
+  cards: [] as string[],
+  undoable: false,
+  inTest: false,
+  undo: null as null | (() => void),
+})
+
 /** The cards a window's optional triggers come from, each once. */
 export const muteCodesOf = (choices: InterpretedChoice[]): string[] => [
   ...new Set(choices.map(muteCardCode).filter((code): code is string => code !== null)),

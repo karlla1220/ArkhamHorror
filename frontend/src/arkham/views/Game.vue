@@ -7,7 +7,6 @@ import {
   onMounted,
   onUnmounted,
   provide,
-  reactive,
   ref,
   shallowRef,
   watch,
@@ -92,8 +91,8 @@ import { cardImg, imgsrc, isTypingTarget } from '@/arkham/helpers'
 import { cardFaceImages, cardHasDistinctBack } from '@/arkham/cardImages'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
-import { interpretSeatOf, muteCardCode, mutedCardCodes, mutedSkip } from '@/arkham/interpreter'
-import { isHeld } from '@/arkham/muteCard'
+import { interpretSeatOf, muteCardCode, mutedCardCodes, mutedSkip, skillTestResolving } from '@/arkham/interpreter'
+import { isHeld, passNotice } from '@/arkham/muteCard'
 import MutedSkipToast from '@/arkham/components/MutedSkipToast.vue'
 import { toasts } from '@/toasts'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
@@ -1854,7 +1853,7 @@ async function resyncGame() {
 // Every path that answers a question goes through here, so there is one place to
 // change if answering ever needs to do more than flip `processing`.
 function sendAnswer(payload: string) {
-  mutedToast.undoable = false // a pass's 되돌리기 no longer takes back just the pass
+  passNotice.undoable = false // a pass's 되돌리기 no longer takes back just the pass
   if (hudFixtureMode) {
     // Kept for the reachability probe: which choice a click on the board answered.
     ;((window as unknown as { __hudFixtureAnswers?: string[] }).__hudFixtureAnswers ??= []).push(payload)
@@ -2571,26 +2570,25 @@ const toggleSidebar = function () {
 // Undo
 const undoLock = ref(false)
 
-/* One toast for the passes in a row, names merged. Its 되돌리기 lasts only while a pass is the
- * last answer: any other answer hides it (an undo then would take back that answer instead,
- * and could step back over a token already seen), though the toast stays to say what was
- * passed. */
-const mutedToast = reactive({ cards: [] as string[], undoable: false })
+/* What a pass leaves on screen (muteCard.ts passNotice): inside a skill test, a line in the
+ * test screen above its draw, where the player is looking and before any token is drawn;
+ * elsewhere one toast. Passes in a row merge their names only when no answer came between
+ * them, so 되돌리기 always names just what it brings back; any answer ends it. */
 let mutedToastId: number | null = null
+let pendingPass: string[] = []
 const mutedToastUp = () => mutedToastId !== null && toasts.some((x) => x.id === mutedToastId)
-function showMutedSkipped(names: string[]) {
-  // Merged only with passes no answer came between: 되돌리기 then reaches every window it names
-  // (after a token draw it must not read as reaching a window from before the draw).
-  const cards = mutedToastUp() && mutedToast.undoable ? [...new Set([...mutedToast.cards, ...names])] : names
+passNotice.undo = () => {
   if (mutedToastId !== null) toast.dismiss(mutedToastId)
-  mutedToast.cards = cards
-  mutedToast.undoable = true
-  const id = toast.custom(
-    MutedSkipToast,
-    { state: mutedToast, onUndo: () => { toast.dismiss(id); undo() } },
-    { timeout: 7000 },
-  )
-  mutedToastId = id
+  passNotice.undoable = false
+  undo()
+}
+function showMutedSkipped(names: string[], inTest: boolean) {
+  const going = passNotice.undoable && (inTest ? passNotice.inTest : mutedToastUp())
+  passNotice.cards = going ? [...new Set([...passNotice.cards, ...names])] : names
+  passNotice.undoable = true
+  passNotice.inTest = inTest
+  if (mutedToastId !== null) toast.dismiss(mutedToastId)
+  mutedToastId = inTest ? null : toast.custom(MutedSkipToast, { state: passNotice, onUndo: () => passNotice.undo?.() }, { timeout: 7000 })
 }
 
 /* A window that offers this browser's seat nothing but muted cards (🔕) is passed for it, a
@@ -2603,6 +2601,13 @@ watch(
   () => [game.value?.scenarioSteps, game.value?.question, game.value?.investigators, processing.value, canRedo.value, undoLock.value] as const,
   () => {
     const g = game.value
+    // A pass is said once the screen after it is in: inline if that screen is the test's,
+    // else a toast (a pass can end the test, so the moment of the pass cannot tell).
+    if (g && !processing.value && pendingPass.length > 0) {
+      const testScreen = Boolean(g.skillTest) && !skillTestResolving(g) && !!playerId.value && interpretSeatOf(g, playerId.value).surface === 'skillTest'
+      showMutedSkipped(pendingPass, testScreen)
+      pendingPass = []
+    }
     if (!g || props.spectate || hudFixtureMode || processing.value || canRedo.value || undoLock.value || !playerId.value) return
     const seats = solo.value ? Object.keys(g.question ?? {}) : [playerId.value]
     for (const pid of seats) {
@@ -2613,7 +2618,7 @@ watch(
       const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
         .map((code) => lookupCardName(dbCards, code, code))
       sendSkipFor(pid, skip.index)
-      showMutedSkipped(names)
+      pendingPass = [...new Set([...pendingPass, ...names])]
       return // one answer at a time: the next update looks again
     }
   },

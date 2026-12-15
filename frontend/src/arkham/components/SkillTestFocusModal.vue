@@ -7,6 +7,8 @@ import HybridCard from '@/arkham/components/HybridCard.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import MuteSkipButton from '@/arkham/components/MuteSkipButton.vue'
 import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
+import { passNotice } from '@/arkham/muteCard'
+import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
@@ -1434,6 +1436,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         <!-- Primary Action Bar (div, not footer, to avoid base.css global fixed footer rule!) -->
         <!-- Boosts live in the pinned footer: in their window the skip is the way on. -->
         <div class="st-footer">
+          <!-- A muted card's window passed in this test: said here, above the draw, and taken back
+               from here before any token is drawn (the draw, an answer, ends it). -->
+          <div v-if="passNotice.inTest && passNotice.undoable && passNotice.cards.length > 0" class="st-pass-notice">
+            <BellSlashIcon class="st-pass-notice__icon" aria-hidden="true" />
+            <span class="st-pass-notice__text">{{ t('hud.dock.mutedSkipped', { cards: passNotice.cards.join(', ') }) }}</span>
+            <button type="button" class="st-pass-notice__undo" @click="passNotice.undo?.()">{{ t('hud.dock.mutedSkippedTakeBack') }}</button>
+          </div>
           <div v-if="pumps.length > 0" class="st-pumps">
             <span class="st-pumps__title">{{ t('hud.skillTest.pumpTitle') }}</span>
             <button
@@ -1594,6 +1603,38 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-radius: 8px;
   font-size: 0.96rem;
   font-weight: 800;
+}
+.st-pass-notice {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklch, var(--usable) 45%, transparent);
+  background: rgba(0, 0, 0, 0.35);
+  color: #ebe0c8;
+  font-size: 0.85rem;
+}
+.st-pass-notice__icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--usable);
+}
+.st-pass-notice__undo {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklch, var(--usable) 70%, transparent);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--usable);
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-pass-notice__undo:hover {
+  background: rgba(0, 0, 0, 0.55);
 }
 .st-footer__mute :deep(.mute-skip-btn) {
   min-height: 44px;

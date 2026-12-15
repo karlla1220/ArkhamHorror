@@ -44,7 +44,7 @@ export const steps = [
       // "From the next window on": this one must not be pulled away by the click.
       await c.sleep(2500)
       if (!luckyOffered(await rolandsQuestion(c))) throw new Error('the window passed by itself after the mute')
-      if (await p.locator('.muted-skip-toast').count()) throw new Error('a pass toast for a window the player still holds')
+      if (await p.locator('.muted-skip-toast, .st-pass-notice').count()) throw new Error('a pass toast for a window the player still holds')
       await p.keyboard.press('Escape')
       await c.answer('roland', '.skill-test-focus-wrapper .st-footer__skip')
       await everyWindow(c, 'the failure stamp', (s) => s.testResult === 'failure')
@@ -56,7 +56,12 @@ export const steps = [
     run: async (c) => {
       const p = c.page('roland')
       const chip = p.locator('.skill-test-focus-wrapper .muted-chip').first()
-      await c.until('the 🔕 chip', async () => ((await chip.count()) ? true : 'no chip'), 10000)
+      // The header's tools may sit behind its ··· toggle.
+      await c.until('the 🔕 chip', async () => {
+        if (await chip.isVisible()) return true
+        await p.locator('.skill-test-focus-wrapper .st-tools__toggle').first().click({ timeout: 300 }).catch(() => {})
+        return 'no chip'
+      }, 10000)
       await c.press(chip)
       const row = p.locator('.muted-list__row', { hasText: '요행' })
       await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)

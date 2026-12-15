@@ -1,10 +1,12 @@
 // The cards that made muting worth building: Working a Hunch and Mind over Matter ("Fast. Play
 // during your turn") are offered in every window that opens on the player's turn, so one
 // investigation stops twice for them (the window after the action is chosen, and the one after
-// the token) with nothing else to decide. Roland holds both, muted, and investigates once
-// (forced 0): both windows pass without a click, one toast names both cards (not one toast per
-// pass; its 되돌리기 gone once he answers anything else), and his action window comes back
-// still offering both to play.
+// the token) with nothing else to decide. Roland holds both, muted, and investigates (forced 0).
+// The window before the token passes on its own, and the test screen says so above its draw
+// with 되돌려서 고르기: taking it back brings that window again with no token drawn yet, so
+// recovering a passed card never means having seen the token. He skips it himself, draws and
+// applies the results; the window after the token passes too, and his action window comes back
+// still offering both cards.
 import { id, investigate } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -20,60 +22,64 @@ export async function setup({ engine, debug }) {
   ]) await engine.raw(m)
 }
 
+const rolandsQuestion = async (c) => {
+  const g = await c.engine.get()
+  return g.question?.[g.investigators.c01001.playerId]
+}
 // A window offering one of the two with a skip, and nothing to decide besides.
 const turnFastWindow = (q) => {
   const s = JSON.stringify(q ?? {})
   return s.includes('SkipTriggersButton') && (s.includes(HUNCH) || s.includes(MIND)) && !s.includes('StartSkillTestButton')
 }
+const tokenDrawn = async (c) => ((await c.engine.get()).skillTest?.revealedChaosTokens?.length ?? 0) > 0
+const notice = (p) => p.locator('.skill-test-focus-wrapper .st-pass-notice')
 
 export const steps = [
   {
-    name: 'one investigation: both "during your turn" windows pass on their own, one toast names both',
+    name: 'the window before the token passes on its own; the test screen names both cards above the draw',
     run: async (c) => {
       const p = c.page('roland')
-      const pid = (await c.engine.get()).investigators.c01001.playerId
-      let windows = 0
-      let last = false
-      let on = true
-      const poll = (async () => {
-        while (on) {
-          const now = turnFastWindow((await c.engine.get()).question?.[pid])
-          if (now && !last) windows++
-          last = now
-          await c.sleep(40)
-        }
-      })()
       await c.sleep(800)
       await investigate(c, 'roland')
-      // Only the test's own buttons are pressed: draw, then apply the results. Never a skip.
-      // The window before the token passed with a 되돌리기 (the draw, an answer, takes it away:
-      // checked at the end, after the results are applied).
-      await c.until('the pre-token pass toast with 되돌리기', async () => ((await p.locator('.muted-skip-toast__undo').count()) ? true : 'no button'), 15000)
-      await c.sleep(1200) // a player's pace: a draw within a second of the test showing reads as a flicker to the recorder
-      await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
-      const toast = p.locator('.muted-skip-toast')
-      await c.until('the results to apply and his turn to come back', async () => {
-        await p.locator('.skill-test-focus-wrapper .fs-primary', { hasText: '결과 적용' }).first().click({ timeout: 200 }).catch(() => {})
-        const q = (await c.engine.get()).question?.[pid]
-        return JSON.stringify(q ?? {}).includes('EndTurnButton') || 'not yet'
-      }, 30000)
-      on = false
-      await poll
-      const toasts = await toast.count()
-      const text = toasts ? await toast.first().innerText() : ''
-      await p.screenshot({ path: `${c.outDir}/toast.png` })
-      if (toasts !== 1) throw new Error(`${toasts} pass toasts (one expected): ${text}`)
-      if (await toast.locator('.muted-skip-toast__undo').count()) throw new Error('되돌리기 still offered after his own answers')
-      for (const name of ['직감에 따라 움직이다', '정신력에 달린 문제']) if (!text.includes(name)) throw new Error(`the toast does not name ${name}: ${text}`)
-      return `${windows} window(s) passed; toast: ${text.replace(/\s+/g, ' ')}`
+      await c.until('the pass notice', async () => ((await notice(p).count()) ? true : 'none'), 15000)
+      const text = await notice(p).innerText()
+      for (const name of ['직감에 따라 움직이다', '정신력에 달린 문제']) if (!text.includes(name)) throw new Error(`the notice does not name ${name}: ${text}`)
+      if (await tokenDrawn(c)) throw new Error('a token is out already')
+      if (await p.locator('.muted-skip-toast').count()) throw new Error('a toast as well as the notice')
+      await c.sleep(600)
+      await p.screenshot({ path: `${c.outDir}/notice.png` })
+      return text.replace(/\s+/g, ' ')
     },
   },
   {
-    name: 'his action window still offers both cards to play',
+    name: '되돌려서 고르기 brings that window back with no token drawn, and it waits for him',
     run: async (c) => {
-      const pid = (await c.engine.get()).investigators.c01001.playerId
-      const q = JSON.stringify((await c.engine.get()).question?.[pid] ?? {})
-      if (!q.includes('EndTurnButton') || !q.includes(HUNCH) || !q.includes(MIND)) throw new Error('the action window lacks a muted card')
+      const p = c.page('roland')
+      await c.sleep(1200) // a player's pace: an undo within a second of the screen reads as a flicker to the recorder
+      await c.press(notice(p).locator('.st-pass-notice__undo'))
+      await c.until('the window back', async () => (turnFastWindow(await rolandsQuestion(c)) ? true : 'not yet'), 10000)
+      if (await tokenDrawn(c)) throw new Error('the token is out: taking back went past the draw')
+      await c.sleep(2500)
+      if (!turnFastWindow(await rolandsQuestion(c))) throw new Error('the window passed again after being taken back')
+      await p.screenshot({ path: `${c.outDir}/taken-back.png` })
+      return 'back on the window before the token'
+    },
+  },
+  {
+    name: 'he skips it himself, draws and applies; the window after the token passes, his turn comes back with both cards',
+    run: async (c) => {
+      const p = c.page('roland')
+      await c.press(p.locator('.skill-test-focus-wrapper .st-footer__skip, .skip-trigger-btn').first())
+      await c.until('the draw on offer', async () => ((await p.locator('.skill-test-focus-wrapper .st-primary-btn').count()) ? true : 'not yet'), 10000)
+      await c.sleep(1200) // a player's pace: a draw within a second of the test showing reads as a flicker to the recorder
+      await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
+      if (await notice(p).count()) throw new Error('the notice outlived the draw')
+      await c.until('the results applied and his turn back', async () => {
+        await p.locator('.skill-test-focus-wrapper .fs-primary', { hasText: '결과 적용' }).first().click({ timeout: 200 }).catch(() => {})
+        return JSON.stringify((await rolandsQuestion(c)) ?? {}).includes('EndTurnButton') || 'not yet'
+      }, 30000)
+      const q = JSON.stringify((await rolandsQuestion(c)) ?? {})
+      if (!q.includes(HUNCH) || !q.includes(MIND)) throw new Error('the action window lacks a muted card')
       return 'both playable from his own action window'
     },
   },
