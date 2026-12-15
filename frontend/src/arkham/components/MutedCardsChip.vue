@@ -4,7 +4,8 @@
  * investigator card, or gone from the table), read off the backend's settings, so it works
  * where the card itself is out of sight (the skill-test screen covers the hand). The one place
  * a muted card is turned back on: muting itself is done where the card is asked, from the
- * window's 🔕▾ (MuteSkipButton). One way in, one way out. The count is the rows that are on. */
+ * window's 🔕▾ (MuteSkipButton). One way in, one way out. The chip shows while any row is on; its
+ * number counts cards only (the setting is on by default, so it would always be there). */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
@@ -27,7 +28,6 @@ const open = ref(false)
 const codes = computed(() => mutedCodesOf(props.game, props.investigatorId))
 const unrelated = computed(() => skipsUnrelated(props.game, props.investigatorId))
 const UNRELATED = '*unrelated'
-const count = computed(() => codes.value.length + (unrelated.value ? 1 : 0))
 const owner = computed(() => props.game.investigators[props.investigatorId]?.playerId === props.playerId)
 // While open, a card unchecked stays in the list (unchecked) so it can be checked again.
 const opened = ref<string[]>([])
@@ -46,10 +46,10 @@ const toggle = (code: string, on: boolean) =>
 </script>
 
 <template>
-  <Dropdown v-if="count > 0 || open" v-model:shown="open" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
+  <Dropdown v-if="codes.length > 0 || unrelated || open" v-model:shown="open" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
     <button type="button" class="muted-chip" :title="t('hud.mute.listTitle')" :aria-label="t('hud.mute.listTitle')">
       <BellSlashIcon class="muted-chip__icon" aria-hidden="true" />
-      <span class="muted-chip__count">{{ count }}</span>
+      <span v-if="codes.length > 0" class="muted-chip__count">{{ codes.length }}</span>
     </button>
     <template #popper>
       <MuteCardList
