@@ -157,7 +157,7 @@ function openSkipTriggersSetting() {
   menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
 }
 
-// This seat's investigator: its muted cards (🔇) are listed in the header, the hand being out of sight.
+// This seat's investigator: its muted cards (🔕) are listed in the header, the hand being out of sight.
 const seatInvestigatorId = computed(
   () => Object.values(props.game.investigators).find((i) => i.playerId === props.playerId)?.id ?? null,
 )
@@ -1432,7 +1432,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           >
             {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
           </button>
-          <MuteSkipButton v-if="midTestSkipChoice" :game="game" :playerId="playerId" />
+          <MuteSkipButton v-if="midTestSkipChoice" class="st-footer__mute" :game="game" :playerId="playerId" />
           <button
             v-if="startSkillTestAction !== -1"
             type="button"
@@ -1547,8 +1547,20 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-radius: 3px;
   object-fit: cover;
 }
-.st-footer__skip {
+/* The skip that moves the test on stands as large as the draw and the continue beside it
+   (fs-primary's size), only quieter: a skip is a real answer, not a side link. Doubled class:
+   .st-skip-btn's own size comes later in this sheet. */
+.st-skip-btn.st-footer__skip {
   align-self: center;
+  padding: 11px 28px;
+  border-radius: 8px;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+.st-footer__mute :deep(.mute-skip-btn) {
+  min-height: 44px;
+  min-width: 52px;
+  border-radius: 8px;
 }
 .st-pumps__skip {
   margin-left: auto;

@@ -1,4 +1,4 @@
-/* Muting (🔇) from the screen: turning a card's "don't ask me" on and off. The list is a card
+/* Muting (🔕) from the screen: turning a card's "don't ask me" on and off. The list is a card
  * option of the frontend's own in the backend's settings (MUTE_OPTION; see the interpreter's
  * mutedCardCodes for why not cardSilenced), so it is game state; what a muted card does to a
  * window is the interpreter's (mutedSkip) and Game.vue's. */

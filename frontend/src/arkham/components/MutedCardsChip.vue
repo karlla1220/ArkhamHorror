@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-/* The list of an investigator's muted cards (🔇): every one, wherever it is (hand, play, its
+/* The list of an investigator's muted cards (🔕): every one, wherever it is (hand, play, its
  * investigator card, or gone from the table), read off the backend's setting, so it works
  * where the card itself is out of sight (the skill-test screen covers the hand). The owner's
  * player turns one back on from here. */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
-import { SpeakerXMarkIcon } from '@heroicons/vue/20/solid'
+import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { mutedCodesOf, setMuted } from '@/arkham/muteCard'
@@ -46,7 +46,7 @@ const rows = computed(() =>
 <template>
   <Dropdown v-if="codes.length > 0" v-model:shown="open" :placement="placement" :distance="8" :triggers="['click']" :auto-hide="true" theme="cards-under-popover">
     <button type="button" class="muted-chip" :title="t('hud.mute.listTitle', { count: codes.length })" :aria-label="t('hud.mute.listTitle', { count: codes.length })">
-      <SpeakerXMarkIcon class="muted-chip__icon" aria-hidden="true" />
+      <BellSlashIcon class="muted-chip__icon" aria-hidden="true" />
       <span class="muted-chip__count">{{ codes.length }}</span>
     </button>
     <template #popper>
