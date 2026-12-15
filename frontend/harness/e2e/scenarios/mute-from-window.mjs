@@ -1,7 +1,7 @@
 // Muting from the window that asks (🔕▾ beside its skip, a menu of the window's cards), and turning it back on from the
 // skill-test screen's list, where the hand is out of sight. Roland holds Lucky! (not muted);
 // his Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
-// He picks Lucky! from 🔕▾: Lucky! is muted in the engine and the window passes without another click.
+// He checks Lucky! in 🔕▾: Lucky! is muted, and this window stays (from the next one on) until his own skip.
 // The header's 🔕 list then names Lucky!, and 다시 묻기 there turns it back on.
 import { id, surface, everyWindow } from '../steps.mjs'
 
@@ -18,12 +18,17 @@ export async function setup({ engine, debug }) {
   ]) await engine.raw(m)
 }
 
+const rolandsQuestion = async (c) => {
+  const g = await c.engine.get()
+  return g.question?.[g.investigators.c01001.playerId]
+}
+const luckyOffered = (q) => JSON.stringify(q ?? {}).includes('SkipTriggersButton') && JSON.stringify(q ?? {}).includes(LUCKY)
 const luckyMuted = async (c) =>
   (await c.engine.get()).investigators.c01001.settings.perCardSettings?.c01080?.cardOptions?.uiMuted === true
 
 export const steps = [
   {
-    name: 'the Lucky! window: Lucky! picked from 🔕▾ beside the skip is muted and the window passes',
+    name: 'the Lucky! window: checking Lucky! in 🔕▾ mutes it, and the window stays until he skips',
     run: async (c) => {
       await everyWindow(c, 'the agility test', (s) => surface(s, 'skillTest'))
       const p = c.page('roland')
@@ -31,14 +36,19 @@ export const steps = [
       await c.until('🔕▾ beside the skip', async () => ((await p.locator('.mute-skip-btn').count()) ? true : 'no button'), 15000)
       await c.sleep(400)
       await c.press(p.locator('.mute-skip-btn').first())
-      const item = p.locator('.mute-menu__item', { hasText: '요행' })
-      await c.until('the menu names Lucky!', async () => ((await item.count()) ? true : 'no item'), 5000)
-      await p.screenshot({ path: `${c.outDir}/window.png` })
-      await c.press(item)
+      const row = p.locator('.mute-menu__row', { hasText: '요행' })
+      await c.until('the menu names Lucky!', async () => ((await row.count()) ? true : 'no row'), 5000)
+      await c.press(row)
       await c.until('Lucky! muted in the engine', async () => ((await luckyMuted(c)) ? true : 'not yet'), 10000)
-      await c.until('the toast', async () => ((await p.locator('.toast', { hasText: '🔕' }).count()) ? true : 'no toast'), 10000)
+      await p.screenshot({ path: `${c.outDir}/window.png` })
+      // "From the next window on": this one must not be pulled away by the click.
+      await c.sleep(2500)
+      if (!luckyOffered(await rolandsQuestion(c))) throw new Error('the window passed by itself after the mute')
+      if (await p.locator('.toast', { hasText: '🔕' }).count()) throw new Error('a pass toast for a window the player still holds')
+      await p.keyboard.press('Escape')
+      await c.answer('roland', '.skill-test-focus-wrapper .st-footer__skip')
       await everyWindow(c, 'the failure stamp', (s) => s.testResult === 'failure')
-      return 'muted and passed'
+      return 'muted; the window stayed until his own skip'
     },
   },
   {
