@@ -28,7 +28,7 @@ From backend state (reproducible):
 | 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
 | 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
-| 선택 창 (choice window) | Upstream's draggable window: the fallback for every question no redesigned surface draws (story reads, amounts, searches, focused cards and tokens, a skill test's buttons outside its screen) | `ChoiceModal.vue` → `Question.vue` |
+| 선택 창 (choice window) | The fallback for every question no other surface draws (story reads, amounts, searches, focused cards and tokens, a skill test's buttons outside its screen), on the 전체 선택 화면 (it was upstream's draggable window until 2026-12-15) | `ChoiceModal.vue` → `Question.vue` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
@@ -56,7 +56,7 @@ One set of rules for every screen, phone and PC alike (decided 2026-12-15). The 
   - 전체 선택 화면: the choices are the point (mulligan, commit, search, story, amounts, deck choice, the generic choice screen). Full screen on a phone, a large centred panel on PC; same content and order. A 👁 toggle steps it aside to show the board.
   - 대상 시트: the few things one target offers. It is the action menu: the same component, beside the target on PC, from the bottom on a phone.
   - 바: picking a target on the board itself (a location, a spawn). An instruction bar at the top; the board stays the point.
-  All three stand on FocusStage; the 선택 창 (`ChoiceModal`) moves into them.
+  All three stand on FocusStage (`variant` 'full', 'modal' for the sheet or `anchor` beside a target; the bar is TargetPromptBar's stacked list). A scene (`variant` 'scene': a reveal, an agenda turning, the skill test) is the scenario speaking, not one of these.
 - **Fixed head and foot.** Head: one source line, the title (what is chosen), tools (👁, minimise). Foot: confirm / done / skip. Neither scrolls; only the choices between them do. A button never hides under the list or the hand.
 - **Cards are chosen as cards.** Card choices show the card's face in a grid, the picked ones marked. Mulligan, commit and search share this one form.
 - **Text choices.** One row height, at most two lines, the same thumbnail slot on every row (an icon where there is no card). Wording `동사 · 대상 (비용)`; the engine's own label goes underneath; window tags and other engine terms are never shown. Order: basic actions, card abilities, others, then done / skip under a rule.
