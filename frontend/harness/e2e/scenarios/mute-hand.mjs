@@ -9,12 +9,12 @@ export async function setup({ engine, debug }) {
   for (const m of [
     debug.createCard(LUCKY, '01080'),
     debug.toHand(LUCKY, 'c01001'),
-    { tag: 'SetCardSilenced', contents: ['c01001', 'c01080', true] },
+    { tag: 'SetCardOption', contents: ['c01001', 'c01080', 'uiMuted', true] }, // the frontend's own mute (MUTE_OPTION)
   ]) await engine.raw(m)
 }
 
 const luckyMuted = async (c) =>
-  (await c.engine.get()).investigators.c01001.settings.perCardSettings?.c01080?.cardSilenced === true
+  (await c.engine.get()).investigators.c01001.settings.perCardSettings?.c01080?.cardOptions?.uiMuted === true
 const luckyInHand = (p) => p.locator(`.card-container[data-index="${LUCKY}"]`).first()
 
 export const steps = [

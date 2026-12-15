@@ -1013,18 +1013,24 @@ export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }): React
   }
 }
 
-/* Muting (🔇): a seat's "don't ask me about this card", kept as the backend's own per-card
- * setting (PerCardSettings.cardSilenced) so every device and every reload sees the same list.
- * The engine already leaves a muted card's in-play abilities out of the windows it opens;
- * what still reaches the seat -- a hand card's fast play, a window asked before the mute --
- * the frontend passes with the window's own skip (Game.vue), and an undo brings it back to
- * be answered by hand. */
+/* Muting (🔇): a seat's "don't ask me about this card". The list is kept in the backend as a
+ * card option of the frontend's own (`uiMuted`, written with SetCardOption): the engine stores
+ * any key but only ever reads the options a card declares, so it filters nothing and every
+ * device and reload reads the same list. Passing is the frontend's alone, the same for a hand
+ * card and a card in play: a window offering nothing but muted cards is answered with its own
+ * skip (Game.vue), and an undo brings it back to be answered by hand.
+ * (The engine's own cardSilenced, which drops in-play abilities before asking, is still read as
+ * muted, for games muted before this; it is not written any more, since a window it drops is
+ * one no undo can bring back.) */
+export const MUTE_OPTION = 'uiMuted'
 
 /** The card codes this seat has muted. */
 export function mutedCardCodes(game: Game, playerId: string): Set<string> {
   const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
   const settings = inv?.settings?.perCardSettings ?? {}
-  return new Set(Object.keys(settings).filter((code) => settings[code]?.cardSilenced))
+  return new Set(
+    Object.keys(settings).filter((code) => settings[code]?.cardOptions?.[MUTE_OPTION] === true || settings[code]?.cardSilenced),
+  )
 }
 
 /** The card a trigger can be muted by: an ability's own card, or the hand card a fast play puts

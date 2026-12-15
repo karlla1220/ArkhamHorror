@@ -1,4 +1,4 @@
-// A muted hand card (🔇, the backend's cardSilenced) is passed without asking, and an undo
+// A muted hand card (🔇, the frontend's uiMuted card option) is passed without asking, and an undo
 // brings the window back to be answered by hand. Roland holds Lucky! and has muted it; his
 // Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
 // His window passes it on its own (a toast says so) and the test fails; he undoes, and the
@@ -13,7 +13,7 @@ export async function setup({ engine, debug }) {
   for (const m of [
     debug.createCard(LUCKY, '01080'),
     debug.toHand(LUCKY, 'c01001'),
-    { tag: 'SetCardSilenced', contents: ['c01001', 'c01080', true] },
+    { tag: 'SetCardOption', contents: ['c01001', 'c01080', 'uiMuted', true] }, // the frontend's own mute (MUTE_OPTION)
     debug.createCard(HANDS, '01162'),
     debug.forceTokens(['MinusOne']), // agility 2 - 1 vs 3: fails by 2, which Lucky! (+2) would save
     debug.placeCard('c01001', HANDS),
