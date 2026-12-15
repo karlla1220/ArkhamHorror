@@ -52,13 +52,10 @@
     "costHint": "Cost {cost}"
   },
   "mute": {
-    "unmute": "Ask again",
-    "listTitle": "Muted cards ({count})",
-    "listNote": "These cards' reactions and fast plays are passed without asking. Ask again turns one back on here; muting is done from 🔕▾ beside the skip when the card is asked.",
+    "listTitle": "Muted cards",
     "badge": "Muted",
     "menu": "Don't ask again menu",
-    "menuNote": "Checked cards' reactions and fast plays are passed from the next window on. This window stays.",
-    "menuTitle": "Don't ask again about"
+    "menuTitle": "Don't ask again"
   },
   "dock": {
     "ariaLabel": "Phase and Reaction Stack",
@@ -70,9 +67,9 @@
     "resolving": "Resolving",
     "forcedHeader": "Forced Effect",
     "forcedOrder": "Several forced effects. Choose which resolves first.",
-    "mutedSkipped": "{cards}: muted, so passed.",
+    "mutedSkipped": "{cards} passed",
     "mutedSkippedUndo": "Undo",
-    "mutedSkippedTakeBack": "Take back",
+    "mutedSkippedTakeBack": "Undo",
     "reactionHeader": "Reaction Window",
     "objectiveHeader": "Objective Ready",
     "fastHeader": "Fast Abilities",

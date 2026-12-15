@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
 import { ChevronDownIcon, BellSlashIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import MuteCardList from '@/arkham/components/MuteCardList.vue'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { isMuted, muteCodesOf, setMuted } from '@/arkham/muteCard'
@@ -54,16 +55,7 @@ function toggle(code: string, muted: boolean) {
       <ChevronDownIcon class="mute-skip-btn__caret" aria-hidden="true" />
     </button>
     <template #popper>
-      <div class="mute-menu">
-        <div class="mute-menu__title">{{ t('hud.mute.menuTitle') }}</div>
-        <label v-for="c in cards" :key="c.code" class="mute-menu__row" :class="{ 'mute-menu__row--on': c.muted }">
-          <input type="checkbox" class="mute-menu__check" :checked="c.muted" @change="toggle(c.code, ($event.target as HTMLInputElement).checked)" />
-          <img :src="c.image" alt="" class="mute-menu__thumb" draggable="false" />
-          <span class="mute-menu__name">{{ c.name }}</span>
-          <BellSlashIcon v-if="c.muted" class="mute-menu__mark" aria-hidden="true" />
-        </label>
-        <p class="mute-menu__note">{{ t('hud.mute.menuNote') }}</p>
-      </div>
+      <MuteCardList :title="t('hud.mute.menuTitle')" :cards="cards" @toggle="toggle" />
     </template>
   </Dropdown>
 </template>
@@ -100,64 +92,5 @@ function toggle(code: string, muted: boolean) {
 .mute-skip-btn--on {
   border-color: color-mix(in oklch, var(--usable) 70%, transparent);
   color: var(--usable);
-}
-.mute-menu {
-  /* Solid: the popover's theme lets the board show through, which a list of names cannot afford. */
-  background: rgb(18, 21, 28);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px;
-  max-width: min(320px, 90vw);
-  color: #fff;
-}
-.mute-menu__title {
-  margin: 0 2px 4px;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-.mute-menu__row {
-  display: grid;
-  grid-template-columns: auto 30px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
-  cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
-}
-.mute-menu__row:hover {
-  border-color: var(--usable);
-  background: rgba(255, 255, 255, 0.1);
-}
-.mute-menu__row--on {
-  border-color: color-mix(in oklch, var(--usable) 60%, transparent);
-}
-.mute-menu__check {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--usable);
-  cursor: pointer;
-}
-.mute-menu__thumb {
-  width: 30px;
-  border-radius: 3px;
-}
-.mute-menu__name {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.mute-menu__mark {
-  width: 14px;
-  height: 14px;
-  color: var(--usable);
-}
-.mute-menu__note {
-  margin: 4px 2px 0;
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.65);
 }
 </style>
