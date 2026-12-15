@@ -18,6 +18,9 @@ import * as DebugMove from '@/arkham/debugCardMove';
 import { cardDropInFlight } from '@/arkham/debugCardDrop';
 import * as DebugInPlay from '@/arkham/debugInPlay';
 import DeckDebugWindow from '@/arkham/components/debug/DeckDebugWindow.vue';
+import CardRow from '@/arkham/components/CardRow.vue';
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay';
+import { useDbCardStore } from '@/stores/dbCards';
 
 const { t } = useI18n();
 
@@ -317,6 +320,20 @@ function onDragLeaveDeck(event: DragEvent) {
   deckDropPosition.value = null
 }
 
+/* A press on the deck opens its list (the cards left, by name: the order is not told), on a
+ * phone and a PC alike; drawing is offered at the list's foot when it is offered at all, and
+ * in the action dock. A press meant to look never spends an action. */
+const dbCards = useDbCardStore()
+const viewingDeck = ref(false)
+const sortedDeck = computed(() =>
+  [...(props.investigator.deck ?? [])].sort((a, b) =>
+    lookupCardName(dbCards, a.cardCode, a.cardCode).localeCompare(lookupCardName(dbCards, b.cardCode, b.cardCode)) || a.cardCode.localeCompare(b.cardCode)),
+)
+function drawFromList() {
+  viewingDeck.value = false
+  emit('choose', drawCardsAction.value)
+}
+
 const discards = computed<ArkhamCard.Card[]>(() => props.investigator.discard.map(c => { return { tag: 'PlayerCard', contents: c }}))
 const discardPopoverShown = ref(false)
 
@@ -393,7 +410,7 @@ watch(choices, async (newChoices) => {
         :data-customizations="topOfDeckCard ? JSON.stringify(topOfDeckCard.customizations) : undefined"
         :data-chained="topOfDeckCard?.chained || undefined"
         width="150px"
-        @click="emit('choose', drawCardsAction)"
+        @click="viewingDeck = true"
       />
       <span class="deck-size">{{investigator.deckSize}}</span>
       <div
@@ -414,6 +431,20 @@ watch(choices, async (newChoices) => {
         @click="emit('choose', ability.index)"
       />
     </div>
+    <CardRow
+      v-if="viewingDeck"
+      :game="game"
+      :cards="sortedDeck"
+      :playerId="playerId"
+      :title="t('hud.investigatorHud.deckTitle')"
+      revealed
+      readOnly
+      @close="viewingDeck = false"
+    >
+      <template v-if="drawCardsAction !== -1" #actions>
+        <button type="button" class="deck-list-draw" @click="drawFromList">{{ t('hud.investigatorHud.drawFromList') }}</button>
+      </template>
+    </CardRow>
     <template v-if="debug.active">
       <button class="debug-open" @click="debuggingDeck = true">{{ $t('enemy.debug') }}</button>
       <DeckDebugWindow v-if="debuggingDeck" :game="game" :investigator="investigator" @close="debuggingDeck = false" />
@@ -638,4 +669,15 @@ watch(choices, async (newChoices) => {
   white-space: nowrap;
 }
 
+.deck-list-draw {
+  min-width: 140px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #f7e3b4;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #8a7a52, #5e5236);
+  color: #fff2cc;
+  font-weight: 800;
+  cursor: pointer;
+}
 </style>

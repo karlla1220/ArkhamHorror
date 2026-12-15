@@ -4,15 +4,17 @@ import type { Card as ArkhamCard, CardContents } from '@/arkham/types/Card';
 import type { Source } from '@/arkham/types/Source';
 import * as CardT from '@/arkham/types/Card';
 import Card from '@/arkham/components/Card.vue';
-import Draggable from '@/components/Draggable.vue';
+import FocusStage from '@/arkham/components/FocusStage.vue';
 import CardSheet from '@/arkham/components/CardSheet.vue';
 import { useFinePointer } from '@/arkham/composables/useLayout';
 import { useDebug } from '@/arkham/debug'
 import * as DebugMove from '@/arkham/debugCardMove';
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import * as ArkhamGame from '@/arkham/types/Game';
 
 const debug = useDebug()
+const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   game: Game
@@ -85,89 +87,70 @@ function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
 </script>
 
 <template>
-  <Draggable>
-    <template #handle>
-      <h2>{{title}}</h2>
-    </template>
+  <!-- A pile to look through (a deck, a discard, the cards under something): the 전체 선택 화면,
+       its cards as a grid; it closes with 닫기 or a press beside the panel. A caller may put
+       what the pile offers beside 닫기 (#actions: the deck's draw). -->
+  <FocusStage
+    variant="full"
+    class="card-row"
+    :label="title"
+    :title="title"
+    :eyebrow="t('cardRow.count', { count: cards.length })"
+    :z="960"
+    @click.self="emit('close')"
+  >
     <div class="card-row-container">
       <div class="card-row-cards">
         <div v-for="card in cards" :key="CardT.toCardContents(card).id" class="card-row-card" :class="{ discard: isDiscards && !isCardInChoices(card)}">
-          <Card 
+          <Card
             :draggable="debug.active && !readOnly"
             @dragstart="startDrag($event, card)"
             :game="game" :card="card" :playerId="playerId" :revealed="revealed" :allowInteractions="!readOnly" :allowAbilityButtons="!readOnly" @choose="onChoose(card, $event)" />
         </div>
       </div>
-      <button class="button close" @click="emit('close')">{{ $t('close') }}</button>
     </div>
-    <CardSheet v-if="viewing" :game="game" :code="viewing.cardCode" @close="viewing = null" />
-  </Draggable>
+    <template #actions>
+      <slot name="actions" />
+      <button type="button" class="card-row-close" @click="emit('close')">{{ $t('close') }}</button>
+    </template>
+  </FocusStage>
+  <CardSheet v-if="viewing" :game="game" :code="viewing.cardCode" @close="viewing = null" />
 </template>
 
 <style scoped>
-.card-row {
-  background: #759686;
-  width: 100%;
-  overflow-x: auto;
-  text-align: center;
-}
-
+/* The cards as cards (AGENTS.md, Screen rules), as many to a row as fit. */
 .card-row-cards {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  gap: 2px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
 }
 
 .card-row-card {
   position: relative;
+  --card-width: 100%;
+}
+
+.card-row-card :deep(.card) {
+  width: 100%;
+  border-radius: 6px;
 }
 
 .discard {
   filter: grayscale(0.85);
 }
 
-.card {
-  width: var(--card-width);
-  border-radius: 6px;
-  margin: 2px;
+.card-row-close {
+  min-width: 120px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--fs-panel-rule, rgba(201, 164, 92, 0.4));
+  border-radius: 8px;
+  background: rgba(10, 12, 18, 0.72);
+  color: var(--gothic-gold-bright);
+  font-weight: 700;
+  cursor: pointer;
 }
-
-button {
-  border: 0;
-  padding: 10px;
-  text-transform: uppercase;
-  background-color: var(--button-2);
-  font-weight: bold;
-  border-radius: 0.6em;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  color: #EEE;
-  font: Arial, sans-serif;
-  width: 100%;
-  &:hover {
-    background-color: var(--button-2-highlight);
-  }
+.card-row-close:hover {
+  border-color: var(--usable);
 }
-
-.card-row {
-  position: absolute;
-  width: fit-content;
-  max-width: 80%;
-  top: 50%;
-  left: 50%;
-  background: hsl(150.9 13.6% 52.4% / 80%);
-  transform: translateX(-50%) translateY(-50%);
-
-  background: rgba(94,123,115,0.5);
-  border-radius: 16px;
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  z-index: var(--z-index-9998);
-}
-
 </style>

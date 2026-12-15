@@ -205,6 +205,7 @@
     "usable": "사용 가능",
     "deck": "덱",
     "deckTitle": "남은 덱 카드 (순서 무관)",
+    "drawFromList": "카드 뽑기",
     "discard": "버림",
     "discardTitle": "버린 카드 더미",
     "bonded": "결속",

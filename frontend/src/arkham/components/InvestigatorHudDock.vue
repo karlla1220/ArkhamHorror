@@ -1008,27 +1008,17 @@ function keyLabel(key: ArkhamKey): string {
   return key.tag.replace(/Key$/, '')
 }
 
-// CardRow viewer for Deck (unordered) / Discard / Bonded / Underneath / Devoured / Asset Sub-Piles
-type PileViewerKind = 'deck' | 'discard' | 'bonded' | 'under' | 'devoured' | 'custom'
+// CardRow viewer for Discard / Bonded / Underneath / Devoured / Asset Sub-Piles. The deck's list is
+// the deck's own (Draw.vue: a press on the deck opens it, on every screen).
+type PileViewerKind = 'discard' | 'bonded' | 'under' | 'devoured' | 'custom'
 const viewingKind = ref<PileViewerKind | null>(null)
 const customPile = ref<{ cards: Card[]; title: string } | null>(null)
 const forcedShowUnder = ref(false)
-
-const sortedDeckCards = computed<CardContents[]>(() => {
-  const deck = investigator.value?.deck ?? []
-  return [...deck].sort((a, b) => {
-    const nameA = lookupCardName(dbCards, a.cardCode, a.cardCode)
-    const nameB = lookupCardName(dbCards, b.cardCode, b.cardCode)
-    return nameA.localeCompare(nameB) || a.cardCode.localeCompare(b.cardCode)
-  })
-})
 
 const viewingCards = computed<(Card | CardContents)[]>(() => {
   const inv = investigator.value
   if (!inv || !viewingKind.value) return []
   switch (viewingKind.value) {
-    case 'deck':
-      return sortedDeckCards.value
     case 'discard':
       return inv.discard ?? []
     case 'bonded':
@@ -1044,8 +1034,6 @@ const viewingCards = computed<(Card | CardContents)[]>(() => {
 
 const viewingTitle = computed(() => {
   switch (viewingKind.value) {
-    case 'deck':
-      return t('hud.investigatorHud.deckTitle')
     case 'discard':
       return t('hud.investigatorHud.discardTitle')
     case 'bonded':
@@ -1062,22 +1050,11 @@ const viewingTitle = computed(() => {
 })
 
 const viewingDiscard = computed(() => viewingKind.value === 'discard')
-const viewingRevealed = computed(() => viewingKind.value === 'deck')
-const viewingReadOnly = computed(() => viewingKind.value === 'deck')
 
 function toggleCardViewer(kind: Exclude<PileViewerKind, 'custom'>) {
   forcedShowUnder.value = false
   customPile.value = null
   viewingKind.value = viewingKind.value === kind ? null : kind
-}
-
-/* A phone has the deck dock here (Player.vue teleports it into the sheet). There a press on the
-   deck opens its list instead of drawing (Draw.vue): drawing is the row's draw button, so a
-   press meant to look never spends an action; and the sheet's own deck button goes. */
-function onSheetDeckPress(e: MouseEvent) {
-  if (!(e.target as Element | null)?.closest?.('.bdd-player-piles .top-of-deck img.deck')) return
-  e.stopPropagation()
-  toggleCardViewer('deck')
 }
 
 function openCustomCardPile(cards: Card[], title: string) {
@@ -1092,11 +1069,6 @@ function closeCardViewer() {
   forcedShowUnder.value = false
 }
 
-const deckCount = computed(() => {
-  const inv = investigator.value
-  if (!inv) return 0
-  return inv.deckSize ?? inv.deck?.length ?? 0
-})
 const discardCount = computed(() => investigator.value?.discard?.length ?? 0)
 const bondedCount = computed(() => investigator.value?.bondedCards?.length ?? 0)
 const underneathCount = computed(() => investigator.value?.cardsUnderneath?.length ?? 0)
@@ -1592,17 +1564,6 @@ const tileViewChoices = computed(() =>
     <div class="hud-piles-row">
       <button
         type="button"
-        class="hud-pile-btn hud-pile-btn--deck"
-        :class="{ 'hud-pile-btn--open': viewingKind === 'deck' }"
-        :disabled="deckCount === 0"
-        :title="t('hud.investigatorHud.deckTitle')"
-        @click="toggleCardViewer('deck')"
-      >
-        <span>{{ t('hud.investigatorHud.deck') }}</span>
-        <strong>{{ deckCount }}</strong>
-      </button>
-      <button
-        type="button"
         class="hud-pile-btn hud-pile-btn--discard"
         :class="{ 'hud-pile-btn--open': viewingKind === 'discard' }"
         :disabled="discardCount === 0"
@@ -1667,7 +1628,7 @@ const tileViewChoices = computed(() =>
     </div>
     <!-- Player.vue teleports the seat's deck dock (decks, encounter piles, victory, chaos
          bag) here on a phone; empty wider. -->
-    <div id="hud-sheet-decks" class="hud-sheet-decks" @click.capture="onSheetDeckPress" />
+    <div id="hud-sheet-decks" class="hud-sheet-decks" />
     </div>
 
     <!-- Active Threats & Resolving Cards (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
@@ -1700,8 +1661,6 @@ const tileViewChoices = computed(() =>
       :game="game"
       :cards="viewingCards"
       :isDiscards="viewingDiscard"
-      :revealed="viewingRevealed"
-      :readOnly="viewingReadOnly"
       :title="viewingTitle"
       :playerId="playerId"
       @choose="(idx) => emit('choose', idx)"
@@ -2493,8 +2452,7 @@ button.hud-act--extra.hud-act--on {
   }
   /* The deck dock above, the piles last: the end-turn button sits at their right
      (ActionCommandDock). With the dock here, the discard button repeats the dock's
-     discard (same cards, same choices), so it goes, and so does the deck button: a press
-     on the dock's deck opens the same list (onSheetDeckPress). */
+     discard (same cards, same choices), so it goes. */
   .hud-sheet-decks {
     order: 1;
   }
@@ -2504,11 +2462,8 @@ button.hud-act--extra.hud-act--on {
     align-items: center;
     padding-right: 150px;
   }
-  .hud-sheet:has(.bottom-deck-dock) :is(.hud-pile-btn--discard, .hud-pile-btn--deck) {
+  .hud-sheet:has(.bottom-deck-dock) .hud-pile-btn--discard {
     display: none;
-  }
-  .hud-pile-btn--deck {
-    flex: 0 0 auto;
   }
 
   /* The row: portrait, name over health and sanity, then clues and resources. */
@@ -2663,6 +2618,15 @@ button.hud-act--extra.hud-act--on {
     color: var(--gothic-gold-bright, #f3d999);
     font-size: 9px;
     line-height: 1.4;
+  }
+
+  /* No threat in play: the strip goes, and the foot with it -- everything placed on the foot
+     reads --foot-strip (the row, the dock, the board's padding, the reaction dock). */
+  :global(body:has(.left-hud-column .hud-threats-section--empty)) {
+    --foot-strip: 0px;
+  }
+  .hud-threats-section.hud-threats-section--empty {
+    display: none;
   }
 
   /* The threat strip: the log's card chips in one line that scrolls sideways. */

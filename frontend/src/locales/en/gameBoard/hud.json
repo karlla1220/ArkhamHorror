@@ -205,6 +205,7 @@
     "usable": "Usable",
     "deck": "Deck",
     "deckTitle": "Remaining Deck (Unordered)",
+    "drawFromList": "Draw a card",
     "discard": "Disc",
     "discardTitle": "Discard",
     "bonded": "Bond",

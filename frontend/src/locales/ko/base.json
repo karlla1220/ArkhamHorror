@@ -1,4 +1,7 @@
 {
+  "cardRow": {
+    "count": "{count}장"
+  },
   "drewCard": "{iname}: 카드 뽑음",
   "drewCards": "{iname}: 카드 {count}장 뽑음",
   "serviceUnavailable": "서비스 사용불가",
