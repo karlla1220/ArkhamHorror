@@ -184,7 +184,8 @@
     "noteFinal": "최종",
     "emptyToken": "혼돈 토큰",
     "oddsChip": "성공 확률 {percent}%",
-    "skipChip": "격발 건너뛰기"
+    "tools": "도구",
+    "skipChip": "관련 없는 격발 숨김"
   },
   "investigatorHud": {
     "hideCard": "숨김 더미로",

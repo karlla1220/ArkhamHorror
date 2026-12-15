@@ -18,7 +18,7 @@ import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { artCrop, cardArt, cardImage, portraitThumb, sourceCardCode, thumbOf } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitThumb, sealArtCrop, sourceCardCode, thumbOf } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -157,6 +157,12 @@ function openSkipTriggersSetting() {
   focusSetting('skipTriggers')
   menuItems.value?.find((e) => e.id === 'viewSettings')?.action()
 }
+
+// The head's ⋯ menu of tools; shut again when the question changes.
+const toolsOpen = ref(false)
+watch(() => JSON.stringify(props.game.question?.[props.playerId] ?? null), () => {
+  toolsOpen.value = false
+})
 
 // This seat's investigator: its muted cards (🔕) are listed in the header, the hand being out of sight.
 const seatInvestigatorId = computed(
@@ -577,12 +583,38 @@ const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceC
 // Why this test is happening: the header line the intro flies the cause into.
 const introState = useSkillTestIntro()
 const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards))
-const causeCrop = computed(() => artCrop(cause.value.art ? dbCards.getDbCard(cause.value.art.replace(/^c/, ''))?.type_code : null))
 const causeTargetName = computed(() => {
   if (!targetCard.value) return ''
   const name = lookupCardName(dbCards, asCardCode(targetCard.value))
   return name === cause.value.name ? '' : name
 })
+/* The cause as one sentence of seals (AGENTS.md, Screen rules: the log's Journal Ink & Seal
+ * refs): "[.45 자동 권총]으로 [구울 사제] 전투", "[움켜쥐는 손] 폭로". Each name opens its card view, so
+ * with two cards it is plain which one a press opens. */
+const causeTarget = computed(() => {
+  if (!targetCard.value || !causeTargetName.value) return null
+  const code = asCardCode(targetCard.value)
+  return { code, name: causeTargetName.value, image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code) }
+})
+const causeSeal = computed(() =>
+  cause.value.art
+    ? { code: cause.value.art, name: cause.value.name, image: cause.value.image ? thumbOf(cause.value.image, 150) : null, crop: sealArtCrop(dbCards.getDbCard(cause.value.art.replace(/^c/, ''))?.type_code) }
+    : null,
+)
+// 으로 after a final consonant but ㄹ, else 로 (Korean); an English "with" reads around it in the en string.
+function withParticle(name: string): string {
+  const last = name.trim().at(-1) ?? ''
+  const code = last.charCodeAt(0) - 0xac00
+  if (code < 0 || code > 11171) return '(으)로'
+  const jong = code % 28
+  return jong === 0 || jong === 8 ? '로' : '으로'
+}
+const causeVerb = computed(() =>
+  cause.value.kind === 'action' && props.skillTest.action
+    ? t(`hud.skillTest.actionName.${props.skillTest.action}`, props.skillTest.action)
+    : t(`hud.skillTest.cause.${cause.value.kind}`),
+)
+
 const causeChip = computed(() =>
   cause.value.kind === 'action' && props.skillTest.action
     ? `${t('hud.skillTest.cause.action')} · ${t(`hud.skillTest.actionName.${props.skillTest.action}`, props.skillTest.action)}`
@@ -967,36 +999,23 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </template>
 
-      <!-- No portrait in the head: whose test is its source line (the eyebrow), the head is
-           one source line, the title and minimise (AGENTS.md, Screen rules). -->
-
-
-      <div v-if="cause.image || cause.name" class="st-cause">
-        <span
-          v-if="cause.image"
-          class="st-cause-slot"
-          :class="{ 'st-cause-slot--sideways': cause.sideways, 'st-cause-slot--sheet': !finePointer && cause.art }"
-          @click="!finePointer && cause.art && openSheet(cause.art, [])"
-        >
-          <img
-            :src="thumbOf(cause.image, 150)"
-            alt=""
-            :class="{ 'card-token-art': !cause.sideways }"
-            :style="{ '--art-crop': causeCrop }"
-            :data-image-id="cause.art ?? undefined"
-          />
-          <span v-if="!finePointer && cause.art" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')"><LineIcon name="zoom" /></span>
-        </span>
-        <div class="st-cause__text">
-          <span class="st-cause__chip" :class="`st-cause__chip--${cause.kind}`">{{ causeChip }}</span>
-          <span class="st-cause__name">{{ cause.name }}</span>
-          <span v-if="causeTargetName" class="st-cause__target">→ {{ causeTargetName }}</span>
-        </div>
-      </div>
-
-      <!-- The test's tools, one row under its cause: the head keeps only whose test, what it is
-           and minimise (AGENTS.md, Screen rules: fixed head). -->
-      <div class="st-tools-row">
+      <!-- The test's tools at the head's start (minimise at its end): the odds, the hidden-triggers
+           notice, muted cards, a supporter's seats, the steps. A tool that comes or goes moves
+           nothing under the head. -->
+      <template #lead>
+        <!-- One fixed-size ⋯ (as minimise is at the other end): a tool that comes or goes, or an
+             odds chip that grows, would move the title beside it. -->
+        <div class="st-tools">
+          <button
+            type="button"
+            class="st-tools__toggle"
+            :class="{ 'st-tools__toggle--open': toolsOpen }"
+            :aria-expanded="toolsOpen"
+            :aria-label="t('hud.skillTest.tools')"
+            :title="t('hud.skillTest.tools')"
+            @click="toolsOpen = !toolsOpen"
+          >⋯</button>
+        <div v-if="toolsOpen" class="st-tools-row st-tools__menu">
         <button
           v-for="seat in supportSwitchSeats"
           :key="seat.playerId"
@@ -1040,7 +1059,25 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         >
           ST
         </button>
-      </div>
+              </div>
+        </div>
+      </template>
+
+
+      <!-- The cause as one sentence of seals, as wide as the column lets it be: which card a press
+           opens is the name pressed (AGENTS.md, Screen rules: say what to press to read a card). -->
+      <p v-if="cause.name" class="st-cause-line">
+        <template v-for="(ref, i) in [causeSeal ?? { code: null, name: cause.name, image: null, crop: '' }, causeTarget].filter(Boolean)" :key="i">
+          <button
+            type="button"
+            class="seal-ref"
+            :data-image-id="ref!.code ?? undefined"
+            :disabled="!ref!.code"
+            @click="ref!.code && openSheet(ref!.code, [])"
+          ><span v-if="ref!.image" class="seal-ref__seal"><img :src="ref!.image" alt="" class="card-token-art" :style="{ '--art-crop': ref!.crop, '--art-zoom': '1.9' }" draggable="false" /></span><span class="seal-ref__name">{{ ref!.name }}</span></button><span v-if="i === 0 && causeTarget" class="st-cause-line__word">{{ withParticle(ref!.name) }}</span>{{ ' ' }}
+        </template>
+        <span class="st-cause-line__verb">{{ causeVerb }}</span>
+      </p>
 
       <!-- Optional ST.1~ST.8 bar -->
       <div v-if="showSteps || debug.active" class="st-steps-bar">
@@ -1666,10 +1703,24 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
 }
 
-/* The row keeps the taller slot's height: the cause's card turns sideways or upright during
-   the test (a location's art, then its card), and the verdict under it must not move. */
-.st-cause {
-  min-height: calc(62px + 11px); /* the upright slot, its padding and rule */
+/* The cause sentence: as large as the column's width lets it be (a phone's 360px to a desk's
+   640px), wrapping between names, never inside one; a rule under it as the cause row had. */
+.st-cause-line {
+  margin: 0;
+  padding: 0 4px 12px;
+  text-align: center;
+  font-size: clamp(1.05rem, 4.4vw, 1.45rem);
+  line-height: 1.6;
+  color: var(--gothic-gold-bright);
+  word-break: keep-all;
+  border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 22%, transparent);
+}
+.st-cause-line__word {
+  color: #f2e2be;
+}
+.st-cause-line__verb {
+  color: color-mix(in srgb, var(--gothic-gold-bright) 70%, transparent);
+  font-weight: 600;
 }
 
 /* The magnifier on a small card a finger presses for its card view: a corner badge, not a label,
@@ -2045,9 +2096,39 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   align-items: center;
   gap: 6px;
 }
-/* Kept even when empty: a chip that comes or goes never moves what is under it. */
-.st-tools-row {
-  min-height: 30px;
+/* The ⋯ at the head's start and its menu, which drops over the stage: nothing under the head
+   moves when it opens or a tool in it changes. */
+.st-tools {
+  position: relative;
+  flex: none;
+  z-index: 6;
+}
+.st-tools__toggle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--fs-accent, var(--usable)) 50%, transparent);
+  background: rgba(10, 12, 18, 0.72);
+  color: var(--gothic-gold-bright);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.st-tools__toggle--open {
+  border-color: var(--usable);
+}
+.st-tools__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 200px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--gothic-brass);
+  background: linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
 }
 
 .st-committed-box {
@@ -2482,15 +2563,16 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
     min-height: 0;
     max-height: none;
   }
-  :global(.fs.skill-test-focus-wrapper:has(.st-card-pane) .fs-heading) {
-    padding-left: 44px;
-  }
   :global(.fs.skill-test-focus-wrapper .fs-titles) {
     min-width: 140px;
   }
+  .st-tools__toggle {
+    width: 40px;
+    height: 40px;
+  }
+  /* No thumbnail at the head's start on a phone: the cause sentence names both cards and opens them. */
   .st-card-pane {
-    flex: none;
-    cursor: pointer;
+    display: none;
   }
   .st-target-card :deep(.card),
   .st-target-card--concealed {
