@@ -66,14 +66,18 @@ const toggle = (code: string, on: boolean) =>
 .muted-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 7px;
+  justify-content: center;
+  gap: 5px;
+  /* A finger's size: 36px is the least a press lands on reliably. */
+  min-width: 36px;
+  height: 36px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(0, 0, 0, 0.46);
   color: #fff;
-  font-size: 11px;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
@@ -81,7 +85,7 @@ const toggle = (code: string, on: boolean) =>
   border-color: var(--usable);
 }
 .muted-chip__icon {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
 }
 </style>
