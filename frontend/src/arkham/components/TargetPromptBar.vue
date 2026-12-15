@@ -462,7 +462,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 }
 @media (max-width: 1100px) {
   .target-card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   }
 }
 .target-prompt-stage__list {
