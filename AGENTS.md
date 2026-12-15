@@ -53,7 +53,7 @@ One set of rules for every screen, phone and PC alike (decided 2026-12-15). The 
 
 - **One press.** Pressing a target opens its 대상 시트; pressing a choice in it acts. A mark that can be undone (a mulligan pick, a commit) toggles on the target itself. A long press does nothing more than a press; a hover only previews. Nothing relies on the browser's back: every sheet and screen closes with its own 닫기 and a press outside.
 - **Three sizes of screen, no others.**
-  - 전체 선택 화면: the choices are the point (mulligan, commit, search, story, amounts, deck choice, the generic choice screen). Full screen on a phone, a large centred panel on PC; same content and order. A 👁 toggle steps it aside to show the board.
+  - 전체 선택 화면: the choices are the point (mulligan, commit, search, story, amounts, deck choice, the generic choice screen). Full screen on a phone, a large centred panel on PC; same content and order. An eye toggle (a line icon, as every tool glyph: no emoji) steps it aside to show the board.
   - 대상 시트: the few things one target offers. It is the action menu: the same component, beside the target on PC, from the bottom on a phone.
   - 바: picking a target on the board itself (a location, a spawn). An instruction bar at the top; the board stays the point.
   All three stand on FocusStage (`variant` 'full', 'modal' for the sheet or `anchor` beside a target; the bar is TargetPromptBar's stacked list). A scene (`variant` 'scene': a reveal, an agenda turning, the skill test) is the scenario speaking, not one of these.
@@ -62,7 +62,7 @@ One set of rules for every screen, phone and PC alike (decided 2026-12-15). The 
 - **Text choices.** One row height, at most two lines; a row with a card shows its art in the same slot as every other, a row with none a small icon slot (not the art's width left empty). Wording `동사 · 대상 (비용)`; the engine's own label goes underneath; window tags and other engine terms are never shown. Order: basic actions, card abilities, others, then done / skip under a rule.
 - **No flicker, no shift.** Marking or unmarking a choice changes only its mark: nothing remounts, nothing reflows, no row or panel moves, counts update in place. Layout only changes when the question changes.
 - **Dark, candlelit.** The paper colours imagine a table lit by a candle in the dark: panels and screens are dark (the obsidian tokens, a warm glow at most), parchment is only for what is lit on them (a choice row, a card, a recipient). No bright panel.
-- **Say what to press to read a card.** A card shown too small to read (a phone's source card, a thumbnail) wears 🔍 (with 카드 보기 where there is room), and a press on it opens its card view (CardSheet). With a mouse the hover overlay does this.
+- **Say what to press to read a card.** A card shown too small to read (a phone's source card, a thumbnail) wears a magnifier (with 카드 보기 where there is room), and a press on it opens its card view (CardSheet). With a mouse the hover overlay does this.
 - **Type.** Korean body text is left-aligned with `word-break: keep-all`, never justified. Three roles only (decorative title, body, numbers), from the tokens.
 
 ## Working rules
