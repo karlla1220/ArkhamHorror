@@ -53,9 +53,11 @@ const slotPlaces = (c, seat) =>
       const src = el.querySelector('img')?.getAttribute('src')?.match(/(\d{5}[a-z]?)/)?.[1] ?? '?'
       const n = (seen[src] = (seen[src] ?? 0) + 1)
       // Measured from the grid itself: a tap may scroll the screen, which moves the grid, not a card in it.
+      // The lift of a committed card (a transform) is its mark, not a move: taken out.
       const r = el.getBoundingClientRect()
       const g = el.parentElement.getBoundingClientRect()
-      return [`${src}#${n}`, [Math.round(r.left - g.left), Math.round(r.top - g.top)]]
+      const lift = new DOMMatrix(getComputedStyle(el).transform).m42
+      return [`${src}#${n}`, [Math.round(r.left - g.left), Math.round(r.top - g.top - lift)]]
     }))
   })
 
