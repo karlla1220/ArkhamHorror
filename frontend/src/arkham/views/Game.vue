@@ -221,6 +221,8 @@ const debug = useDebug()
  * it on a GameUpdate: an undo publishes the update and then this, and a client
  * that cleared on the former would race its own undo. */
 const canRedo = ref(false)
+// RedoAvailable frames seen: tells runUndo whether the server already said, over the socket.
+let redoFrames = 0
 const showEntityBrowser = ref(false)
 const emitter = useEmitter()
 const router = useRouter()
@@ -1673,45 +1675,6 @@ function sendSkipFor(targetPlayerId: string, choiceIdx: number) {
   )
 }
 
-/* A window that offers this browser's seat nothing but muted cards (🔇) is passed for it: a
- * hand card's fast play, which the engine still asks about, or a window asked before the mute.
- * Each question is passed once per browser (by its version, remembered for the game): one that
- * comes back is an undo, and the player went back to answer it by hand. */
-const MUTED_SKIPPED_KEY = 'mutedSkipped'
-const mutedSkipped = new Set<string>(
-  (() => {
-    try {
-      const v = JSON.parse(getGameLocalStorageItem(props.gameId, MUTED_SKIPPED_KEY) ?? '[]')
-      return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
-    } catch {
-      return []
-    }
-  })(),
-)
-watch(
-  () => [game.value?.scenarioSteps, game.value?.question, game.value?.investigators, processing.value] as const,
-  () => {
-    const g = game.value
-    if (!g || props.spectate || hudFixtureMode || processing.value || !playerId.value) return
-    const seats = solo.value ? Object.keys(g.question ?? {}) : [playerId.value]
-    for (const pid of seats) {
-      if (!g.question?.[pid]) continue
-      const hub = interpretSeatOf(g, pid)
-      const skip = mutedSkip(hub, mutedCardCodes(g, pid))
-      if (!skip) continue
-      const key = `${g.scenarioSteps}:${pid}`
-      if (mutedSkipped.has(key)) continue
-      mutedSkipped.add(key)
-      setGameLocalStorageItem(props.gameId, MUTED_SKIPPED_KEY, JSON.stringify([...mutedSkipped].slice(-200)))
-      const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
-        .map((code) => lookupCardName(dbCards, code, code))
-      toast.info(t('hud.dock.mutedSkipped', { cards: names.join(', ') }), { timeout: 6000 })
-      sendSkipFor(pid, skip.index)
-      return // one answer at a time: the next update looks again
-    }
-  },
-)
-
 function skipAllTriggers() {
   if (!game.value || props.spectate) return
   if (skipAllPending.value.size > 0) {
@@ -1953,6 +1916,7 @@ const handleResult = (result: ServerResult) => {
       return
     case 'RedoAvailable':
       canRedo.value = result.contents
+      redoFrames++
       return
     case 'GameError':
       if (props.spectate) return
@@ -2602,6 +2566,31 @@ const toggleSidebar = function () {
 // Undo
 const undoLock = ref(false)
 
+/* A window that offers this browser's seat nothing but muted cards (🔇) is passed for it: a
+ * hand card's fast play, which the engine still asks about, or a window asked before the mute.
+ * Not while a redo is on offer: that is the backend saying the table was just undone, and the
+ * player went back to answer by hand. The redo goes with the next answer, so the passing
+ * resumes from there, on every device alike. */
+watch(
+  () => [game.value?.scenarioSteps, game.value?.question, game.value?.investigators, processing.value, canRedo.value, undoLock.value] as const,
+  () => {
+    const g = game.value
+    if (!g || props.spectate || hudFixtureMode || processing.value || canRedo.value || undoLock.value || !playerId.value) return
+    const seats = solo.value ? Object.keys(g.question ?? {}) : [playerId.value]
+    for (const pid of seats) {
+      if (!g.question?.[pid]) continue
+      const hub = interpretSeatOf(g, pid)
+      const skip = mutedSkip(hub, mutedCardCodes(g, pid))
+      if (!skip) continue
+      const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
+        .map((code) => lookupCardName(dbCards, code, code))
+      toast.info(t('hud.dock.mutedSkipped', { cards: names.join(', ') }), { timeout: 6000 })
+      sendSkipFor(pid, skip.index)
+      return // one answer at a time: the next update looks again
+    }
+  },
+)
+
 /* An undo the server refused because the history is in cold storage, and the
  * fetch that is putting it back. See `noticeArchive`. */
 const archiveNotice = ref<{ reason: string; archive: GameArchive } | null>(null)
@@ -2688,8 +2677,14 @@ async function runUndo(call: (gameId: string) => Promise<void>) {
      panel never shows a frame of the stale version. */
   loadedOlder.value = Object.freeze([])
   confirmingUndoStep.value = null
+  const framesBefore = redoFrames
   try {
     await call(props.gameId)
+    /* A step back records a redo (Undo.hs), but the socket frame saying so can land after
+       this reply and after the undone game: until it does, the undone question would look
+       like any other to the muted-card passing (🔇), which would answer it straight away.
+       The server's own frame, whenever it comes, has the last word (Epic games get none). */
+    if (redoFrames === framesBefore && call !== redoChoice) canRedo.value = true
   } catch (e) {
     processing.value = false
     if (game.value && oldQuestion) setGameQuestion(oldQuestion)
