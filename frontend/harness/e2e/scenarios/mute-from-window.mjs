@@ -36,7 +36,7 @@ export const steps = [
       await c.until('🔕▾ beside the skip', async () => ((await p.locator('.mute-skip-btn').count()) ? true : 'no button'), 15000)
       await c.sleep(400)
       await c.press(p.locator('.mute-skip-btn').first())
-      const row = p.locator('.mute-menu__row', { hasText: '요행' })
+      const row = p.locator('.mute-list .mute-row', { hasText: '요행' })
       await c.until('the menu names Lucky!', async () => ((await row.count()) ? true : 'no row'), 5000)
       await c.press(row)
       await c.until('Lucky! muted in the engine', async () => ((await luckyMuted(c)) ? true : 'not yet'), 10000)
@@ -63,10 +63,10 @@ export const steps = [
         return 'no chip'
       }, 10000)
       await c.press(chip)
-      const row = p.locator('.muted-list__row', { hasText: '요행' })
+      const row = p.locator('.mute-list .mute-row', { hasText: '요행' })
       await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
       await p.screenshot({ path: `${c.outDir}/list.png` })
-      await c.press(row.locator('.muted-list__unmute'))
+      await c.press(row.locator('.mute-row__check'))
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
       return 'unmuted'
     },
