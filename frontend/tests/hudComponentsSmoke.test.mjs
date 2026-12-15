@@ -834,9 +834,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           },
         },
       })
-      const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
+      const { combined: html, teleportHtml } = await mountAndRender(game, PLAYER_1)
       assert.ok(teleportHtml.includes('st-footer'), 'SkillTestFocusModal owns the question')
-      assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must not repeat the test\'s fallback choice')
+      assert.equal(/target-prompt-(bar|stage)/.test(html), false, 'TargetPromptBar must not repeat the test\'s fallback choice')
     })
 
     await t.test('P2-2: Committed and hand cards share one commit grid; a committed card is its own uncommit, never duplicated', async () => {
@@ -962,8 +962,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         },
       })
 
-      const { html } = await mountAndRender(game, PLAYER_1)
-      assert.ok(html.includes('target-prompt-bar'), 'TargetPromptBar should render')
+      const { combined: html } = await mountAndRender(game, PLAYER_1)
+      assert.ok(/target-prompt-(bar|stage)/.test(html), 'TargetPromptBar should render')
       assert.ok(
         html.includes('공격을 해결할 적을 순서대로 선택하세요'),
         'TargetPromptBar should render contextual enemy attack order header',
@@ -988,8 +988,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       game.investigators['inv-2'].defeated = true
       game.investigators['inv-2'].eliminated = true
 
-      const { html } = await mountAndRender(game, PLAYER_1)
-      assert.ok(html.includes('target-prompt-bar'), 'TargetPromptBar should render for FightLabel target selection')
+      const { combined: html } = await mountAndRender(game, PLAYER_1)
+      assert.ok(/target-prompt-(bar|stage)/.test(html), 'TargetPromptBar should render for FightLabel target selection')
       assert.ok(
         html.includes('로랜드의 38구경 특제 권총 — 공격할 대상을 선택하세요'),
         'TargetPromptBar should include source weapon name in attack target prompt',
@@ -1201,7 +1201,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         },
       })
 
-      const { html } = await mountAndRender(game, PLAYER_1, {
+      const { combined: html } = await mountAndRender(game, PLAYER_1, {
         rememberedSourceRef: {
           kind: 'asset',
           id: 'asset-pistol',
@@ -1209,7 +1209,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           label: '로랜드의 38구경 특제 권총',
         },
       })
-      assert.ok(html.includes('target-prompt-bar'), 'TargetPromptBar should render for ChooseOne[FightLabel]')
+      assert.ok(/target-prompt-(bar|stage)/.test(html), 'TargetPromptBar should render for ChooseOne[FightLabel]')
       assert.ok(
         html.includes('로랜드의 38구경 특제 권총 — 공격할 대상을 선택하세요'),
         'TargetPromptBar must keep remembered weapon name even when game.inAction is false',
@@ -1236,7 +1236,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         },
       })
 
-      const { html, teleportHtml } = await mountAndRender(game, PLAYER_1)
+      const { combined: html, teleportHtml } = await mountAndRender(game, PLAYER_1)
       assert.ok(teleportHtml.includes('gc-backdrop'), 'GenericChoiceModal should teleport to body')
       assert.ok(teleportHtml.includes('방의 문을 여시겠습니까?'), 'GenericChoiceModal should render QuestionLabel prompt')
       assert.ok(teleportHtml.includes('문을 연다'), 'GenericChoiceModal should render Label button')
@@ -1244,7 +1244,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(teleportHtml.includes('배짱'), 'GenericChoiceModal should render CardLabel tile')
       assert.ok(teleportHtml.includes('gc-footer'), 'GenericChoiceModal should render Done in div.gc-footer')
       assert.equal(teleportHtml.includes('<footer'), false, 'GenericChoiceModal must never emit <footer>')
-      assert.equal(html.includes('target-prompt-bar'), false, 'TargetPromptBar must hide while GenericChoiceModal owns focus')
+      assert.equal(/target-prompt-(bar|stage)/.test(html), false, 'TargetPromptBar must hide while GenericChoiceModal owns focus')
     })
 
     await t.test("The chaos symbol reference stays in the hand's deck dock; SkillTestFocusModal shows only drawn faces, so none before the draw", async () => {
@@ -1288,8 +1288,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
       mulliganGame.investigators['inv-1'].discard = [{ id: 'disc-1', cardCode: 'c01036' }]
 
-      const { html, teleportHtml } = await mountAndRender(mulliganGame, PLAYER_1)
-      assert.ok(html.includes('target-prompt-bar'), 'Mulligan should render non-blocking TargetPromptBar')
+      const { combined: html, teleportHtml } = await mountAndRender(mulliganGame, PLAYER_1)
+      assert.ok(/target-prompt-(bar|stage)/.test(html), 'Mulligan should render non-blocking TargetPromptBar')
       assert.ok(html.includes('멀리건 — 다시 뽑을 카드를 손에서 선택하세요'), 'Mulligan bar should show contextual header')
       assert.equal(
         html.includes('다시 뽑을 카드 1장'),
@@ -1593,7 +1593,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       agendaGame.agendas['c01105'].flipped = true
       agendaGame.agendas['c01105'].sequence = { step: 1, side: 'B' }
 
-      const { html, teleportHtml } = await mountAndRender(agendaGame, PLAYER_1)
+      const { combined: html, teleportHtml } = await mountAndRender(agendaGame, PLAYER_1)
       assert.ok(
         teleportHtml.includes('aas-backdrop--agenda'),
         'Flipped Agenda advance should open full-size AgendaActAdvanceSpotlight',
@@ -1607,7 +1607,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'Agenda spotlight should render the flipped back card image (1b)',
       )
       assert.equal(
-        html.includes('target-prompt-bar'),
+        /target-prompt-(bar|stage)/.test(html),
         false,
         'TargetPromptBar must NOT duplicate single-target Agenda advance while spotlight owns it',
       )
@@ -2002,7 +2002,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         },
       })
 
-      const { html, teleportHtml } = await mountAndRender(midTestGame, PLAYER_1)
+      const { combined: html, teleportHtml } = await mountAndRender(midTestGame, PLAYER_1)
       assert.ok(
         teleportHtml.includes('minimized-pill--muted'),
         'SkillTestFocusModal should collapse into paused status pill during nested triggered action',
@@ -2021,7 +2021,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'Bottom-left ActionCommandDock must appear for mid-test triggered actions',
       )
       assert.ok(
-        html.includes('target-prompt-bar'),
+        /target-prompt-(bar|stage)/.test(html),
         'TargetPromptBar must surface direct 1-click triggered action chips above the hand fan',
       )
       assert.ok(
@@ -2029,8 +2029,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'TargetPromptBar should show clear Korean header for triggered investigate action',
       )
       assert.ok(
-        html.includes('기본 조사'),
-        'TargetPromptBar should render direct 1-click Investigate chip for the location',
+        html.includes('조사 · '),
+        'TargetPromptBar should render direct 1-click Investigate chip for the location (동사 · 대상)',
       )
       assert.ok(
         html.includes('장막값 2 · 단서 2'),
