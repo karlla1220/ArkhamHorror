@@ -2566,9 +2566,9 @@ const toggleSidebar = function () {
 // Undo
 const undoLock = ref(false)
 
-/* A window that offers this browser's seat nothing but muted cards (🔇) is passed for it: a
- * hand card's fast play, which the engine still asks about, or a window asked before the mute.
- * Not while a redo is on offer: that is the backend saying the table was just undone, and the
+/* A window that offers this browser's seat nothing but muted cards (🔇) is passed for it, a
+ * hand card's fast play and a card in play alike (the engine asks about both; see the
+ * interpreter's mutedCardCodes). Not while a redo is on offer: that is the backend saying the table was just undone, and the
  * player went back to answer by hand. The redo goes with the next answer, so the passing
  * resumes from there, on every device alike. */
 watch(

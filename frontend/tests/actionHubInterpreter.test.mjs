@@ -294,7 +294,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     const skip = { tag: 'SkipTriggersButton', investigatorId: 'inv-1' }
     const muted = (codes) => ({ 'inv-1': { ...makeBaseGame().investigators['inv-1'], settings: {
       globalSettings: { ignoreUnrelatedSkillTestTriggers: false },
-      perCardSettings: Object.fromEntries(codes.map((c) => [c, { cardIgnoreUnrelatedSkillTestTriggers: false, cardSilenced: true }])),
+      perCardSettings: Object.fromEntries(codes.map((c) => [c, { cardIgnoreUnrelatedSkillTestTriggers: false, cardOptions: { uiMuted: true } }])),
     } } })
     const at = (choices, codes) => {
       const base = makeBaseGame()

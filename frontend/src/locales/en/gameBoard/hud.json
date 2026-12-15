@@ -54,13 +54,16 @@
   "mute": {
     "mute": "Don't ask again",
     "unmute": "Ask again",
-    "skipAndMute": "Skip and don't ask again",
     "listTitle": "Muted cards ({count})",
     "listNote": "These cards' reactions and fast plays are passed without asking. Undo to choose one that was passed.",
     "badge": "Muted",
     "settingsTitle": "Muted cards (reactions and fast)",
     "settingsNote": "Checked cards' reactions and fast plays are passed without asking (forced ones never are). Undo to choose one that was passed. Every card of this investigator's deck is listed.",
-    "allCards": "All of the deck's cards (settings)"
+    "allCards": "All of the deck's cards (settings)",
+    "menu": "Don't ask again menu",
+    "menuOne": "{card}: don't ask again",
+    "menuAll": "Don't ask again for any card here",
+    "menuNote": "With no card left to ask about, this window passes now. Undo to choose one that was passed."
   },
   "dock": {
     "ariaLabel": "Phase and Reaction Stack",

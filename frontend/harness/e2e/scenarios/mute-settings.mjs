@@ -13,12 +13,12 @@ export async function setup({ engine, debug }) {
     debug.toHand(LUCKY, 'c01001'),
     debug.createCard(DOG, '01021'),
     debug.toHand(DOG, 'c01001'),
-    { tag: 'SetCardSilenced', contents: ['c01001', 'c01080', true] },
+    { tag: 'SetCardOption', contents: ['c01001', 'c01080', 'uiMuted', true] }, // the frontend's own mute (MUTE_OPTION)
   ]) await engine.raw(m)
 }
 
 const muted = async (c, code) =>
-  (await c.engine.get()).investigators.c01001.settings.perCardSettings?.[code]?.cardSilenced === true
+  (await c.engine.get()).investigators.c01001.settings.perCardSettings?.[code]?.cardOptions?.uiMuted === true
 const row = (p, name) => p.locator('.mute-settings__row', { hasText: name })
 
 export const steps = [
