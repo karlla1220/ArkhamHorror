@@ -551,7 +551,12 @@ watch(questionKey, () => {
 .fs-peek {
   display: inline-grid;
   place-items: center;
-  font-size: 1.05rem;
+  /* No button padding: in a 30px circle it squeezed the eye to 6px wide. */
+  padding: 0;
+}
+.fs-peek .line-icon {
+  width: 62%;
+  height: 62%;
 }
 /* The eye: the stage and its dim step aside; only the way back stays. */
 .fs--peeking {
