@@ -33,6 +33,7 @@ From backend state (reproducible):
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
 | 판정 기록 (test feed) | The log rows inside the skill-test screen | `SkillTestFocusModal.vue` |
+| 전체 선택 화면 / 대상 시트 / 바 | The three sizes of screen (Screen rules below) | `FocusStage.vue` |
 | UI 카탈로그 (UI catalog) | Every screen on every device side by side, grouped by surface: the reference for unifying the theme | `harness/e2e/catalog.mjs` → `out/ui-catalog/index.html` |
 
 Transient, not reproduced on reload (the two exceptions above):
@@ -46,6 +47,21 @@ Transient, not reproduced on reload (the two exceptions above):
 | 시선 (peer focus) | What another seat is hovering now | `useSharedFocus.ts`, `PeerFocusMarks.vue` |
 
 Reserved: 공지 (announcement) is the admin-written notice (`AnnouncementCard.vue`, `AnnouncementFeed.vue`). Don't use 공지/알림/announcement for anything in a game.
+
+## Screen rules
+One set of rules for every screen, phone and PC alike (decided 2026-12-15). The UI catalog shows where a screen breaks them.
+
+- **One press.** Pressing a target opens its 대상 시트; pressing a choice in it acts. A mark that can be undone (a mulligan pick, a commit) toggles on the target itself. A long press does nothing more than a press; a hover only previews. Nothing relies on the browser's back: every sheet and screen closes with its own 닫기 and a press outside.
+- **Three sizes of screen, no others.**
+  - 전체 선택 화면: the choices are the point (mulligan, commit, search, story, amounts, deck choice, the generic choice screen). Full screen on a phone, a large centred panel on PC; same content and order. A 👁 toggle steps it aside to show the board.
+  - 대상 시트: the few things one target offers. It is the action menu: the same component, beside the target on PC, from the bottom on a phone.
+  - 바: picking a target on the board itself (a location, a spawn). An instruction bar at the top; the board stays the point.
+  All three stand on FocusStage; the 선택 창 (`ChoiceModal`) moves into them.
+- **Fixed head and foot.** Head: one source line, the title (what is chosen), tools (👁, minimise). Foot: confirm / done / skip. Neither scrolls; only the choices between them do. A button never hides under the list or the hand.
+- **Cards are chosen as cards.** Card choices show the card's face in a grid, the picked ones marked. Mulligan, commit and search share this one form.
+- **Text choices.** One row height, at most two lines, the same thumbnail slot on every row (an icon where there is no card). Wording `동사 · 대상 (비용)`; the engine's own label goes underneath; window tags and other engine terms are never shown. Order: basic actions, card abilities, others, then done / skip under a rule.
+- **No flicker, no shift.** Marking or unmarking a choice changes only its mark: nothing remounts, nothing reflows, no row or panel moves, counts update in place. Layout only changes when the question changes.
+- **Type.** Korean body text is left-aligned with `word-break: keep-all`, never justified. Three roles only (decorative title, body, numbers), from the tokens.
 
 ## Working rules
 - Frontend-only unless the user asks for a backend change.
