@@ -452,6 +452,17 @@ const onDragEnd = () => {
   clearOverlay()
 }
 
+/* A finger's long press is this overlay's peek. The browser's own long press opens its context
+ * menu (save the image, select the text) over it, two things on one gesture: on a touch the
+ * menu is not offered, except where text is typed (chat, a search field). A mouse's right
+ * click keeps it. */
+const onTouchContextMenu = (e: MouseEvent) => {
+  if (currentPointerType !== 'touch') return
+  const t = e.target as HTMLElement | null
+  if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+  e.preventDefault()
+}
+
 const onOverlayContextMenu = (e: MouseEvent) => {
   const t = e.target as HTMLElement
   if (t?.tagName.toLowerCase() !== 'input') e.preventDefault()
@@ -472,6 +483,7 @@ onMounted(() => {
   document.addEventListener('dragend', onDragEnd)
   document.addEventListener('drop', onDragEnd)
   document.addEventListener('arkham:clear-card-overlay', clearAndHold)
+  document.addEventListener('contextmenu', onTouchContextMenu)
   // only block context menu inside the overlay, not globally
   cardOverlay.value?.addEventListener('contextmenu', onOverlayContextMenu)
 })
@@ -485,6 +497,7 @@ onUnmounted(() => {
   document.removeEventListener('dragend', onDragEnd)
   document.removeEventListener('drop', onDragEnd)
   document.removeEventListener('arkham:clear-card-overlay', clearAndHold)
+  document.removeEventListener('contextmenu', onTouchContextMenu)
   cardOverlay.value?.removeEventListener('contextmenu', onOverlayContextMenu)
   clearOverlay()
 })
