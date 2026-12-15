@@ -70,12 +70,12 @@ export const steps = [
       await c.press(row.locator('.mute-row__check'))
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
       // The engine's "skip unrelated triggers" (on by default) is the list's first row, the same bell:
-      // lit and counted in the chip while on, and a press flips it.
+      // lit while on, and a press flips it; the chip's number counts cards only (none muted now: no number).
       const skips = async () => (await c.engine.get()).investigators.c01001.settings.globalSettings.ignoreUnrelatedSkillTestTriggers
       const unrelated = p.locator('.mute-list .mute-row', { hasText: '관련 없는' })
       const shows = async (on) =>
         (await unrelated.evaluate((el) => el.classList.contains('mute-row--on'))) === on &&
-        (await chip.innerText()).trim().endsWith(on ? '1' : '0')
+        !/\d/.test(await chip.innerText())
       if (!(await skips()) || !(await shows(true))) throw new Error('unrelated triggers not shown as on')
       await p.screenshot({ path: `${c.outDir}/list-unrelated.png` })
       await c.press(unrelated.locator('.mute-row__check'))
