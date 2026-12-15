@@ -61,6 +61,9 @@ export const steps = [
     name: 'take it out from the Hidden popover',
     run: async (c) => {
       const p = c.page('roland')
+      // A phone's sheet may have closed again as the reloaded page settled: open it if so.
+      if (c.touch && !(await stack(p).first().isVisible())) await c.press(p.locator('.hud-phone-toggle').first())
+      await c.until('the Hidden stack on screen', async () => ((await stack(p).first().isVisible()) ? true : 'not visible'), 5000)
       await c.press(stack(p).first())
       await c.until('take-out button', async () => ((await p.locator('.hud-untuck-btn').count()) ? true : 'no button'), 3000)
       await p.screenshot({ path: `${c.outDir}/popover.png` })
