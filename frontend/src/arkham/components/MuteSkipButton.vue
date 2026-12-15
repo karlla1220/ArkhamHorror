@@ -102,6 +102,9 @@ function toggle(code: string, muted: boolean) {
   color: var(--usable);
 }
 .mute-menu {
+  /* Solid: the popover's theme lets the board show through, which a list of names cannot afford. */
+  background: rgb(18, 21, 28);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
