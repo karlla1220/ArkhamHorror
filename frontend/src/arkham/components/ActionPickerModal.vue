@@ -155,7 +155,8 @@ function investigateNote(row: InvestigateRow): string | null {
 
 function selectInvestigate(row: InvestigateRow) {
   const locationId = pickerLocationId.value
-  if (row.state === 'checking') return
+  // Still checking: pressed as an unknown one (no known mode; the engine asks the rest). A
+  // press is never dropped (AGENTS.md, Screen rules: one press) -- it was, until the preview came.
   if (!row.mode || !enemyFirst || !locationId) {
     selectOption(row.choice)
     return
@@ -236,7 +237,9 @@ function attackNote(row: AttackRow): string | null {
 
 function selectAttack(row: AttackRow) {
   const enemyId = activePickerEnemyId.value
-  if (row.state === 'blocked' || row.state === 'checking' || !enemyId) return
+  // Still checking: pressed as an unknown one, the enemy given and the rest the engine's to ask
+  // (a press is never dropped: it was, until the preview came).
+  if (row.state === 'blocked' || !enemyId) return
   rememberActionSource(row.choice.sourceRef)
   highlight.clearHover()
   highlight.clearFocusedTargets()
