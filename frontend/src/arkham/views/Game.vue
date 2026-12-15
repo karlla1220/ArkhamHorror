@@ -2571,14 +2571,17 @@ const toggleSidebar = function () {
 // Undo
 const undoLock = ref(false)
 
-/* One toast for the passes in a row (a turn can pass two windows per action), names merged.
- * Its 되돌리기 lasts only while a pass is the last answer: any other answer hides it (an undo
- * then would take back that answer instead), though the toast stays to say what was passed. */
+/* One toast for the passes in a row, names merged. Its 되돌리기 lasts only while a pass is the
+ * last answer: any other answer hides it (an undo then would take back that answer instead,
+ * and could step back over a token already seen), though the toast stays to say what was
+ * passed. */
 const mutedToast = reactive({ cards: [] as string[], undoable: false })
 let mutedToastId: number | null = null
 const mutedToastUp = () => mutedToastId !== null && toasts.some((x) => x.id === mutedToastId)
 function showMutedSkipped(names: string[]) {
-  const cards = mutedToastUp() ? [...new Set([...mutedToast.cards, ...names])] : names
+  // Merged only with passes no answer came between: 되돌리기 then reaches every window it names
+  // (after a token draw it must not read as reaching a window from before the draw).
+  const cards = mutedToastUp() && mutedToast.undoable ? [...new Set([...mutedToast.cards, ...names])] : names
   if (mutedToastId !== null) toast.dismiss(mutedToastId)
   mutedToast.cards = cards
   mutedToast.undoable = true

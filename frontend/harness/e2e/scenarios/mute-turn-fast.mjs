@@ -46,6 +46,10 @@ export const steps = [
       await c.sleep(800)
       await investigate(c, 'roland')
       // Only the test's own buttons are pressed: draw, then apply the results. Never a skip.
+      // The window before the token passed with a 되돌리기 (the draw, an answer, takes it away:
+      // checked at the end, after the results are applied).
+      await c.until('the pre-token pass toast with 되돌리기', async () => ((await p.locator('.muted-skip-toast__undo').count()) ? true : 'no button'), 15000)
+      await c.sleep(1200) // a player's pace: a draw within a second of the test showing reads as a flicker to the recorder
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
       const toast = p.locator('.muted-skip-toast')
       await c.until('the results to apply and his turn to come back', async () => {
