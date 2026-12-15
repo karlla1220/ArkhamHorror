@@ -45,6 +45,17 @@ export async function setMuted(game: Game, investigatorId: string, cardCode: str
   }
 }
 
+/* The engine's own "skip triggers that can't change this test" (ignoreUnrelatedSkillTestTriggers),
+ * listed with the muted cards: both are "don't ask me", so one 🔕 list holds both. */
+export const skipsUnrelated = (game: Game, investigatorId: string): boolean =>
+  !!game.investigators[investigatorId]?.settings?.globalSettings?.ignoreUnrelatedSkillTestTriggers
+
+export const setSkipsUnrelated = (game: Game, investigatorId: string, on: boolean) =>
+  Api.updateGameRaw(game.id, {
+    tag: 'UpdateGlobalSetting',
+    contents: [investigatorId, { tag: 'SetIgnoreUnrelatedSkillTestTriggers', contents: on }],
+  })
+
 /* What the last passes in a row were, and the way back to them (Game.vue fills it; a toast
  * shows it outside a skill test, the skill-test screen inline above its draw inside one).
  * `undoable` holds while a pass is the last answer: the next answer of any kind -- the token

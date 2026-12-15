@@ -52,7 +52,8 @@
     "costHint": "Cost {cost}"
   },
   "mute": {
-    "listTitle": "Muted cards",
+    "listTitle": "Not asked",
+    "unrelated": "Triggers unrelated to the test",
     "badge": "Muted",
     "menu": "Don't ask again menu",
     "menuTitle": "Don't ask again"
@@ -178,8 +179,7 @@
     "noteFinal": "final",
     "emptyToken": "Chaos token",
     "oddsChip": "Success {percent}%",
-    "tools": "Tools",
-    "skipChip": "Unrelated triggers hidden"
+    "tools": "Tools"
   },
   "investigatorHud": {
     "hideCard": "Hide",

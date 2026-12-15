@@ -2,7 +2,8 @@
 // skill-test screen's list, where the hand is out of sight. Roland holds Lucky! (not muted);
 // his Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
 // He checks Lucky! in 🔕▾: Lucky! is muted, and this window stays (from the next one on) until his own skip.
-// The header's 🔕 list then names Lucky!, and 다시 묻기 there turns it back on.
+// The header's 🔕 list then names Lucky!, and its bell there turns it back on; the list's first row,
+// the engine's "skip unrelated triggers", turns on the same way.
 import { id, surface, everyWindow } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -68,7 +69,21 @@ export const steps = [
       await p.screenshot({ path: `${c.outDir}/list.png` })
       await c.press(row.locator('.mute-row__check'))
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
-      return 'unmuted'
+      // The engine's "skip unrelated triggers" (on by default) is the list's first row, the same bell:
+      // lit and counted in the chip while on, and a press flips it.
+      const skips = async () => (await c.engine.get()).investigators.c01001.settings.globalSettings.ignoreUnrelatedSkillTestTriggers
+      const unrelated = p.locator('.mute-list .mute-row', { hasText: '관련 없는' })
+      const shows = async (on) =>
+        (await unrelated.evaluate((el) => el.classList.contains('mute-row--on'))) === on &&
+        (await chip.innerText()).trim().endsWith(on ? '1' : '0')
+      if (!(await skips()) || !(await shows(true))) throw new Error('unrelated triggers not shown as on')
+      await p.screenshot({ path: `${c.outDir}/list-unrelated.png` })
+      await c.press(unrelated.locator('.mute-row__check'))
+      await c.until('unrelated triggers asked again, on screen', async () =>
+        !(await skips()) && (await shows(false)) ? true : 'not yet', 8000)
+      await c.press(unrelated.locator('.mute-row__check'))
+      await c.until('and skipped again', async () => ((await skips()) && (await shows(true)) ? true : 'not yet'), 8000)
+      return 'unmuted; unrelated triggers flipped off and on from the same list'
     },
   },
 ]
