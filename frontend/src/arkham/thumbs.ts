@@ -36,3 +36,9 @@ export function thumbOf(url: string, px: number): string {
   if (!m || m[1] !== thumbHost || !sides.length || !cards[m[2]]?.has(m[3])) return url
   return `${thumbHost}thumbs/${sideFor(sides, px)}/${m[2]}/${m[3]}.jpg`
 }
+
+/* The other way: a thumbnail back to its card image, for whatever shows a card at full size from
+ * what is drawn small (the magnifier reads a hand card's own src). Any other url as it is. */
+export function fullOf(url: string): string {
+  return url.replace(/\/img\/arkham\/thumbs\/\d+\/((?:ko\/)?cards)\/([^/?]+)\.jpg$/, '/img/arkham/$1/$2.avif')
+}
