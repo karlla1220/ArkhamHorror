@@ -181,7 +181,30 @@
     "noteFinal": "최종",
     "emptyToken": "혼돈 토큰",
     "oddsChip": "성공 확률 {percent}%",
-    "tools": "도구"
+    "tools": "도구",
+    "keyword": {
+      "Retaliate": {
+        "name": "보복",
+        "text": "이 적이 당신을 공격합니다 (공격 후 소진되지 않음)"
+      },
+      "Elusive": {
+        "name": "도주",
+        "text": "공격 후 교전을 풀고 이어진 장소로 이동해 소진됩니다"
+      },
+      "Alert": {
+        "name": "경계",
+        "text": "교전 여부와 상관없이 이 적이 당신을 공격합니다 (공격 후 소진되지 않음)"
+      },
+      "when": {
+        "fail": "실패 시",
+        "any": "성패 무관"
+      },
+      "off": {
+        "removed": "효과로 제거됨",
+        "ignored": "효과로 무시됨",
+        "exhausted": "소진 상태라 발동 안 함"
+      }
+    }
   },
   "investigatorHud": {
     "hideCard": "숨김 더미로",

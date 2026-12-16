@@ -71,6 +71,7 @@ import { useCardStore } from '@/stores/cards'
 import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { skillTestKeywords } from '@/arkham/interpreter/skillTestKeywords'
 import { asCardCode } from '@/arkham/types/Card'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
@@ -565,6 +566,21 @@ const sourceCard = computed(() => {
 })
 const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceCard))
 
+/* The target enemy's keywords that answer this test (보복 on a fight, 경계 on an evade), under
+ * the cause line so they are read before the tokens. A modifier on the enemy or on the tester
+ * may grant, remove or switch one off. */
+const targetKeywords = computed(() => {
+  const enemy =
+    swarmEnemy.value ??
+    Object.values(props.game.enemies).find((e) => e.cardId === props.skillTest.targetCard)
+  if (!enemy) return []
+  const printed = cardStore.cards.find((d) => d.cardCode === enemy.cardCode)?.keywords ?? []
+  return skillTestKeywords(props.skillTest.action, printed, enemy.exhausted, [
+    ...enemy.modifiers,
+    ...(testedInvestigator.value?.modifiers ?? []),
+  ])
+})
+
 // Why this test is happening: the header line the intro flies the cause into.
 const introState = useSkillTestIntro()
 const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards))
@@ -1000,6 +1016,23 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </template>
         <span class="st-cause-line__verb">{{ causeVerb }}</span>
       </p>
+      <ul v-if="targetKeywords.length > 0" class="st-keywords">
+        <li
+          v-for="k in targetKeywords"
+          :key="k.keyword"
+          class="st-keyword"
+          :class="[`st-keyword--${k.when}`, {
+            'st-keyword--off': k.off,
+            'st-keyword--fired': !k.off && k.when === 'fail' && duelVerdict === 'failure',
+            'st-keyword--spared': !k.off && k.when === 'fail' && duelVerdict === 'success',
+          }]"
+        >
+          <b class="st-keyword__name">{{ t(`hud.skillTest.keyword.${k.keyword}.name`) }}</b>
+          <span v-if="k.off" class="st-keyword__why">{{ t(`hud.skillTest.keyword.off.${k.off}`) }}</span>
+          <span v-else class="st-keyword__text">{{ t(`hud.skillTest.keyword.${k.keyword}.text`) }}</span>
+          <span v-if="!k.off" class="st-keyword__when">{{ t(`hud.skillTest.keyword.when.${k.when}`) }}</span>
+        </li>
+      </ul>
       </template>
 
       <!-- Optional ST.1~ST.8 bar -->
@@ -1718,6 +1751,64 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-cause-line__verb {
   color: color-mix(in srgb, var(--gothic-gold-bright) 70%, transparent);
   font-weight: 600;
+}
+
+/* The target's keywords that answer this test: when each fires on the right, in the verdict's
+   colours (--threat for a failure, --usable for a success). Only the style changes with the
+   verdict, so nothing moves. */
+.st-keywords {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-shadow: none;
+}
+.st-keyword {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(18, 22, 30, 0.86);
+  border: 1px solid rgba(196, 169, 118, 0.28);
+  border-left: 3px solid color-mix(in srgb, var(--usable) 35%, #777);
+  color: #f2e8d2;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  word-break: keep-all;
+  transition: opacity 0.3s, box-shadow 0.3s;
+}
+.st-keyword__name {
+  color: var(--hovered);
+  white-space: nowrap;
+}
+.st-keyword__when {
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 3px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.14);
+}
+.st-keyword--fail { border-left-color: var(--threat); }
+.st-keyword--fail .st-keyword__when { background: var(--threat); color: #fff0ec; }
+.st-keyword--fired {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--threat) 38%, transparent), rgba(18, 22, 30, 0.86) 70%);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--threat) 55%, transparent);
+}
+.st-keyword--spared { opacity: 0.45; }
+.st-keyword--off { opacity: 0.5; border-left-color: #555; }
+.st-keyword--off .st-keyword__name { text-decoration: line-through; color: #bbb; }
+.st-keyword__why { font-size: 0.75rem; color: #c9c9c9; grid-column: 2 / 4; }
+/* Beside the card on a phone the head is ~220px wide: name and when on one line, the text under. */
+@media (max-width: 1100px) {
+  .st-keyword { grid-template-columns: 1fr auto; row-gap: 2px; }
+  .st-keyword__when { grid-row: 1; grid-column: 2; }
+  .st-keyword__text,
+  .st-keyword__why { grid-row: 2; grid-column: 1 / -1; }
 }
 
 /* The magnifier on a small card a finger presses for its card view: a corner badge, not a label,
