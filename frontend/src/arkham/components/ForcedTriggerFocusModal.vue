@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import {
+  forcedFaceHtml,
   forcedParagraphsHtml,
   formatChoiceDescriptionHtml,
   choiceRowTitle,
@@ -50,7 +51,8 @@ function title(item: InterpretedChoice): string {
 function descHtml(item: InterpretedChoice): string | null {
   const html = formatChoiceDescriptionHtml(item, t, dbCards)
   if (!html || item.ability?.tooltip) return html
-  return forcedParagraphsHtml(html, [t('Forced'), 'Forced'])
+  const words = [t('Forced'), 'Forced']
+  return forcedFaceHtml(props.game, dbCards, item.sourceRef, words) ?? forcedParagraphsHtml(html, words)
 }
 function image(item: InterpretedChoice, width?: number): string | null {
   return (
