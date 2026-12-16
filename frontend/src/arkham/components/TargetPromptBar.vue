@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { encounterBack } from '@/arkham/cardArt'
+import { rememberEncounterDraw } from '@/arkham/cardFlight'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
@@ -165,6 +166,7 @@ watch(
   () => JSON.stringify(props.game.question?.[props.playerId] ?? null),
   () => {
     minimized.value = false
+    drawing.value = false
   },
 )
 
@@ -175,6 +177,18 @@ const isEncounterDeckTarget = (item: InterpretedChoice) =>
 const encounterDraw = computed(
   () => displayChoices.value.length > 0 && displayChoices.value.every(isEncounterDeckTarget),
 )
+/* One deck to draw from (the mythos draw, Delve Too Deep): the scenario's own moment, a
+ * scene with the back itself to press, which the reveal then turns over (cardFlight.ts).
+ * Two decks to choose between stay a list. */
+const encounterScene = computed(() => encounterDraw.value && displayChoices.value.length === 1 && !doneChoice.value)
+// Pressed: the back lifts until the question moves on. A second press stays possible: Game.vue
+// drops one while an answer is in flight, and a dropped first press must not leave it dead.
+const drawing = ref(false)
+function drawEncounter(event: MouseEvent) {
+  drawing.value = true
+  rememberEncounterDraw((event.currentTarget as HTMLElement).getBoundingClientRect())
+  selectItem(displayChoices.value[0])
+}
 
 const headerText = computed(() => {
   if (encounterDraw.value) return t('hud.target.encounterDrawHeader')
@@ -353,6 +367,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       <button type="button" class="target-prompt-bar__cancel" @click="cancelMoveMode">{{ t('cancel') }}</button>
     </div>
   </template>
+  <FocusStage
+    v-else-if="visible && encounterScene"
+    v-model:minimized="minimized"
+    class="encounter-draw-stage"
+    tone="threat"
+    :label="headerText"
+    :title="headerText"
+    :question="game.question?.[playerId]"
+  >
+    <button
+      type="button"
+      class="encounter-draw-card"
+      :class="{ 'encounter-draw-card--drawing': drawing }"
+      :aria-label="t('hud.target.encounterDraw')"
+      @click="drawEncounter"
+    >
+      <img :src="encounterBack()" alt="" class="card no-overlay" />
+    </button>
+    <p class="encounter-draw-hint">{{ t('hud.target.encounterDrawHint') }}</p>
+  </FocusStage>
   <!-- Not on the map: the choices are the point, on the 전체 선택 화면 (Screen rules). -->
   <FocusStage
     v-else-if="visible && !onMap"
@@ -484,6 +518,81 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 </template>
 
 <style scoped>
+/* The encounter deck's back, large in the middle of the dark: a red glow flickers round it
+ * unevenly, as a flame in a draught, and the card dims and flares with it until pressed;
+ * pressed, it lifts and the flicker quickens. Sized as the reveal's card, which takes it over. */
+/* Nothing here scrolls: the glow and the lift spill past the body's box instead of being cut.
+ * :global, as the stage is teleported out of this component's scope. */
+:global(.encounter-draw-stage .fs-body) {
+  overflow: visible;
+}
+.encounter-draw-card {
+  --glow: var(--threat);
+  align-self: center;
+  margin: 12px 0;
+  width: 280px;
+  aspect-ratio: var(--card-aspect, 0.705);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 14px;
+  animation: encounter-draw-flicker 3.2s linear infinite;
+  transition: transform 0.25s ease;
+}
+.encounter-draw-card .card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  border: 2px solid var(--threat);
+  animation: encounter-draw-dim 3.2s linear infinite;
+}
+.encounter-draw-card:hover,
+.encounter-draw-card:focus-visible {
+  transform: translateY(-6px) scale(1.02);
+}
+.encounter-draw-card--drawing {
+  transform: translateY(-14px) scale(1.05);
+}
+.encounter-draw-card--drawing,
+.encounter-draw-card--drawing .card {
+  animation-duration: 0.9s;
+}
+.encounter-draw-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+/* Uneven on purpose: long smoulders, sudden flares, a gutter nearly out. */
+@keyframes encounter-draw-flicker {
+  0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 22px 2px color-mix(in oklch, var(--glow) 40%, transparent); }
+  7% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 52px 10px color-mix(in oklch, var(--glow) 85%, transparent); }
+  9% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 14px 0 color-mix(in oklch, var(--glow) 25%, transparent); }
+  13% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 44px 6px color-mix(in oklch, var(--glow) 70%, transparent); }
+  38% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 30px 4px color-mix(in oklch, var(--glow) 50%, transparent); }
+  44% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 70px 16px color-mix(in oklch, var(--glow) 95%, transparent); }
+  46% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 10px 0 color-mix(in oklch, var(--glow) 15%, transparent); }
+  49% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 40px 6px color-mix(in oklch, var(--glow) 65%, transparent); }
+  71% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 26px 3px color-mix(in oklch, var(--glow) 45%, transparent); }
+  73% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 6px 0 color-mix(in oklch, var(--glow) 10%, transparent); }
+  76% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 58px 12px color-mix(in oklch, var(--glow) 90%, transparent); }
+}
+@keyframes encounter-draw-dim {
+  0%, 38%, 49%, 71%, 100% { filter: brightness(0.82) saturate(0.95); }
+  7%, 44%, 76% { filter: brightness(1.08) saturate(1.1); }
+  9%, 46%, 73% { filter: brightness(0.62) saturate(0.8); }
+  13% { filter: brightness(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .encounter-draw-card,
+  .encounter-draw-card .card { animation: none; transition: none; }
+  .encounter-draw-card { box-shadow: 0 0 30px 4px color-mix(in oklch, var(--threat) 60%, transparent); }
+}
+@media (max-width: 1100px) {
+  .encounter-draw-card { width: 200px; }
+}
+
 .target-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
