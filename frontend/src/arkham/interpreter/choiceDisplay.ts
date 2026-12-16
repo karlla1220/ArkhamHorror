@@ -269,6 +269,19 @@ export function formatChoiceTitle(
     return targetName || (choice.labelHint ?? message.tag)
   }
 
+  // A skill to test with: its word, not the engine's SkillCombat (the mirror read it raw).
+  if (message.tag === MessageType.SKILL_LABEL) {
+    const skill = message.skillType.replace(/^Skill/, '').toLowerCase()
+    return `${tryT(t, 'gameUi.use', 'Use')} · ${tryT(t, `log.icon.${skill}`, skill)}`
+  }
+
+  // A chaos bag pick: what the picked tokens will be (cancelled, ignored, resolved).
+  if (message.tag === MessageType.TOKEN_GROUP_CHOICE) {
+    const strategy = 'tokenStrategy' in message.step ? message.step.tokenStrategy : 'ResolveChoice'
+    const verb = strategy === 'CancelChoice' ? 'Cancel' : strategy === 'IgnoreChoice' ? 'Ignore' : 'Resolve'
+    return tryT(t, `gameUi.chooseTokensTo${verb}`, `Choose tokens to ${verb.toLowerCase()}`, { count: 1 })
+  }
+
   if (message.tag === MessageType.SKIP_TRIGGERS_BUTTON) {
     return tryT(t, 'investigator.skipTriggers', 'Skip Triggers')
   }
