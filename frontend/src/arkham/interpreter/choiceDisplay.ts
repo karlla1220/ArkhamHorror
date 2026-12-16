@@ -92,6 +92,12 @@ export function resolveEntityDisplayName(
       return tryT(t, key, ref.id)
     }
   }
+  // An unrevealed place is named as its back names it: its front (name, text) is not known yet.
+  if (ref.kind === 'location' && game.locations?.[ref.id]?.revealed === false) {
+    const norm = normalizeCardCode(ref.cardCode)
+    const back = norm ? dbCards?.getDbCard?.(norm)?.back_name : null
+    if (back) return back
+  }
   const byCode = lookupCardName(dbCards, ref.cardCode)
   if (byCode) return byCode
   return ref.id
