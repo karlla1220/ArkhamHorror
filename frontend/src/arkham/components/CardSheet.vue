@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardText } from '@/arkham/composables/useCardText'
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
-import { choiceRowTitle } from '@/arkham/interpreter/choiceDisplay'
+import { choiceRowTitle, formatChoiceDescriptionHtml } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -45,7 +45,14 @@ const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boo
 // The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
 // and a press on its menu row read alike (AGENTS.md, Screen rules).
 const labelOf = (c: InterpretedChoice) => choiceRowTitle(c, props.game, dbCards, t, te)
-const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c), basic: c.isBasic })))
+// Under the title, what the ability does (engine tooltip, else its paragraph of the card): a
+// card's own ➤ 조사 and the basic 조사 share their title, so this tells them apart.
+const buttons = computed(() => props.choices.map((c) => ({
+  index: c.index,
+  label: labelOf(c),
+  basic: c.isBasic,
+  desc: formatChoiceDescriptionHtml(c, t, dbCards),
+})))
 
 /* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
  * would bring waits underneath; past 70px it flies off that side and the neighbour takes
@@ -129,7 +136,8 @@ function choose(index: number) {
             :data-choice-index="b.index"
             @click="choose(b.index)"
           >
-            {{ b.label }}
+            <span class="card-sheet__action-label">{{ b.label }}</span>
+            <span v-if="b.desc" class="card-sheet__action-desc" v-html="b.desc" />
           </button>
           <slot name="actions" />
           <button type="button" class="card-sheet__close" @click="emit('close')">{{ t('hud.cardSheet.close') }}</button>
@@ -303,6 +311,25 @@ function choose(index: number) {
   border: 1px solid color-mix(in oklch, var(--usable) 80%, white);
   background: linear-gradient(180deg, color-mix(in oklch, var(--usable) 55%, black), color-mix(in oklch, var(--usable) 38%, black));
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 25%, transparent), 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.card-sheet__action {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 16px;
+}
+.card-sheet__action-desc {
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--gothic-gold);
+  text-align: left;
+  word-break: keep-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .card-sheet__close {
   border: 1px solid var(--gothic-brass);
