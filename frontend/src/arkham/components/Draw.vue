@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { discardOwnsChoices, isDiscardChoice as isDiscardChoiceOf } from '@/arkham/discardChoice'
+import { deckTopOwnsChoices, discardOwnsChoices, isDeckTopChoice, isDiscardChoice as isDiscardChoiceOf } from '@/arkham/pileChoice'
 import { useDebug } from '@/arkham/debug'
-import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message'
+import type { Message } from '@/arkham/types/Message'
 import * as ArkhamCard from '@/arkham/types/Card';
 import * as Arkham from '@/arkham/types/Investigator'
 import * as ArkhamGame from '@/arkham/types/Game';
@@ -10,7 +10,6 @@ import {computed, ref, watch} from 'vue'
 import { imgsrc } from '@/arkham/helpers';
 import { cardImage } from '@/arkham/cardImages';
 import { useI18n } from 'vue-i18n';
-import AbilityButton from '@/arkham/components/AbilityButton.vue';
 import Card from '@/arkham/components/Card.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
 import { useCardStore } from '@/stores/cards';
@@ -39,7 +38,6 @@ const cardStore = useCardStore()
 
 const id = computed(() => props.investigator.id)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
-const isPlayerWindow = computed(() => ArkhamGame.activeQuestionIsPlayerWindow(props.game, props.playerId))
 
 const topOfDiscard = computed(() => discards.value[0])
 
@@ -59,51 +57,8 @@ const topOfDeck = computed(() => {
   return cardImage(topCard.cardCode, topCard.mutated ? `_${topCard.mutated}` : '')
 })
 
-const playTopOfDeckAction = computed(() => {
-  if(props.playerId !== props.investigator.playerId) {
-    return -1
-  }
-  // Only offer the deck-side play button inside a genuine play window. Other prompts
-  // (e.g. a Lucky Cigarette Case search) can present the top-of-deck card as a plain
-  // target with the same card id, which must not surface as a "Play" button here.
-  if (!isPlayerWindow.value) {
-    return -1
-  }
-  const topOfDeck = props.investigator.deck[0]
-  if (topOfDeck !== undefined && topOfDeck !== null && topOfDeckTreachery.value === null) {
-    return choices.value.findIndex((c) => c.tag === "TargetLabel" && c.target.contents === props.investigator.deck[0].id)
-  }
-  return -1
-})
 
-function isTopOfDeckAbility(v: Message, cardId: string): v is AbilityLabel {
-  if (v.tag !== 'AbilityLabel') return false
-  const { source } = v.ability
-  if (source.sourceTag === 'ProxySource') {
-    if ("contents" in source.source) {
-      return source.source.contents === cardId
-    }
-    return false
-  }
-  if (source.tag === 'CardIdSource') return source.contents === cardId
-  if (source.tag === 'EventSource') return source.contents === cardId
-  if (source.tag === 'SkillSource') return source.contents === cardId
-  if (source.tag === 'AssetSource') return source.contents === cardId
-  return false
-}
 
-const topOfDeckAbilities = computed<AbilityMessage[]>(() => {
-  if (!topOfDeckRevealed.value) return []
-  const topCard = props.investigator.deck[0]
-  if (!topCard) return []
-  const cardId = topCard.id
-  return choices.value.reduce<AbilityMessage[]>((acc, v, i) => {
-    if (isTopOfDeckAbility(v, cardId)) {
-      return [...acc, { contents: v, displayAsAction: false, index: i }]
-    }
-    return acc
-  }, [])
-})
 
 const drawCardsAction = computed(() => {
   if(props.playerId !== props.investigator.playerId) {
@@ -293,6 +248,19 @@ const sortedDeck = computed(() =>
   [...(props.investigator.deck ?? [])].sort((a, b) =>
     lookupCardName(dbCards, a.cardCode, a.cardCode).localeCompare(lookupCardName(dbCards, b.cardCode, b.cardCode)) || a.cardCode.localeCompare(b.cardCode)),
 )
+/* The revealed top card is a card of the deck's list, pinned at its head (the sorted list would
+ * hide which one is on top); its play and abilities are its choices there, as a discarded card's
+ * are in the discard's list. The deck rings while it has some, and the list opens by itself when
+ * they are all that is asked, the window's skip at its foot. */
+const deckTopCardActions = computed(() => props.playerId === props.investigator.playerId && choices.value.some((c) => isDeckTopChoice(props.investigator, c)))
+const deckTopOwns = computed(() => props.playerId === props.investigator.playerId && deckTopOwnsChoices(props.investigator, choices.value))
+watch(deckTopOwns, (owns) => { if (owns) viewingDeck.value = true }, { immediate: true })
+const deckSkip = computed(() => (deckTopOwns.value ? choices.value.findIndex((c) => c.tag === 'SkipTriggersButton') : -1))
+function chooseFromDeck(idx: number) {
+  if (idx === -1) return
+  viewingDeck.value = false
+  emit('choose', idx)
+}
 function drawFromList() {
   viewingDeck.value = false
   emit('choose', drawCardsAction.value)
@@ -375,11 +343,11 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
       />
       <img
         v-else
-        :class="{ 'card': topOfDeckRevealed }"
         class="deck"
         :src="topOfDeck"
         :data-customizations="topOfDeckCard ? JSON.stringify(topOfDeckCard.customizations) : undefined"
         :data-chained="topOfDeckCard?.chained || undefined"
+        :class="{ 'card': topOfDeckRevealed, 'deck--can-interact': deckTopCardActions }"
         width="150px"
         @click="viewingDeck = true"
       />
@@ -402,14 +370,6 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
         <span class="deck-drop-indicator__icon">{{ deckDropIndicator.icon }}</span>
         <span class="deck-drop-indicator__label">{{ deckDropIndicator.label }}</span>
       </div>
-      <button v-if="playTopOfDeckAction !== -1" @click="emit('choose', playTopOfDeckAction)">{{ $t('label.play') }}</button>
-      <AbilityButton
-        v-for="ability in topOfDeckAbilities"
-        :key="ability.index"
-        :ability="ability.contents"
-        :game="game"
-        @click="emit('choose', ability.index)"
-      />
     </div>
     <CardRow
       v-if="viewingDeck"
@@ -419,10 +379,14 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
       :title="t('hud.investigatorHud.deckTitle')"
       revealed
       readOnly
+      :pinned="topOfDeckTreachery ? null : topOfDeckCard"
+      :pinnedLabel="t('hud.investigatorHud.deckTop')"
+      @choose="chooseFromDeck"
       @close="viewingDeck = false"
     >
-      <template v-if="drawCardsAction !== -1" #actions>
-        <button type="button" class="deck-list-draw" @click="drawFromList">{{ t('hud.investigatorHud.drawFromList') }}</button>
+      <template v-if="drawCardsAction !== -1 || deckSkip !== -1" #actions>
+        <button v-if="deckSkip !== -1" type="button" class="discard-list-skip" @click="chooseFromDeck(deckSkip)">{{ t('investigator.skipTriggers') }}</button>
+        <button v-if="drawCardsAction !== -1" type="button" class="deck-list-draw" @click="drawFromList">{{ t('hud.investigatorHud.drawFromList') }}</button>
       </template>
     </CardRow>
     <template v-if="debug.active">
@@ -554,7 +518,8 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
   cursor: pointer;
 }
 
-.discard-pile--can-interact {
+.discard-pile--can-interact,
+.deck--can-interact {
   box-shadow: 0 0 0 2px var(--usable), 0 0 10px var(--usable);
 }
 

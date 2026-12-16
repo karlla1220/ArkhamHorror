@@ -26,3 +26,29 @@ export function discardOwnsChoices(game: Game, investigator: Investigator, choic
   const actionable = choices.filter((c) => c.tag !== MessageType.SKIP_TRIGGERS_BUTTON)
   return actionable.length > 0 && actionable.every((c) => isDiscardChoice(game, investigator, c))
 }
+
+/** The investigator's deck shows its top card (Norman Withers, Montmartre 209): only then is that
+ *  card on screen, pinned at the head of the deck list (Draw.vue). */
+export function deckTopRevealed(investigator: Investigator): boolean {
+  return (investigator.modifiers ?? []).some((m) => m.type.tag === 'OtherModifier' && m.type.contents === 'TopCardOfDeckIsRevealed')
+}
+
+/** A choice about the revealed top card of this investigator's deck: playing it, or an ability it
+ *  has there. */
+export function isDeckTopChoice(investigator: Investigator, c: Message): boolean {
+  const top = deckTopRevealed(investigator) ? investigator.deck[0] : undefined
+  if (!top) return false
+  if (c.tag === MessageType.TARGET_LABEL) return c.target.contents === top.id
+  if (c.tag === MessageType.ABILITY_LABEL) {
+    const source = c.ability.source
+    if (source.sourceTag === 'ProxySource') return 'contents' in source.source && source.source.contents === top.id
+    return 'contents' in source && source.contents === top.id
+  }
+  return false
+}
+
+/** The deck's revealed top card owns the question, as a discard pile can (discardOwnsChoices). */
+export function deckTopOwnsChoices(investigator: Investigator, choices: readonly Message[]): boolean {
+  const actionable = choices.filter((c) => c.tag !== MessageType.SKIP_TRIGGERS_BUTTON)
+  return actionable.length > 0 && actionable.every((c) => isDeckTopChoice(investigator, c))
+}

@@ -236,6 +236,7 @@
     "usable": "Usable",
     "deck": "Deck",
     "deckTitle": "Remaining Deck (Unordered)",
+    "deckTop": "On top",
     "drawFromList": "Draw a card",
     "discard": "Disc",
     "discardTitle": "Discard",

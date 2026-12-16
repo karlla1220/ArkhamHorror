@@ -24,7 +24,11 @@ const props = withDefaults(defineProps<{
   title: string
   revealed?: boolean
   readOnly?: boolean
-}>(), { isDiscards: false, revealed: false, readOnly: false })
+  /** A card pinned at the head of the list, interactive even when the rest is read-only: the
+   *  deck's revealed top card, whose order the sorted list would hide. */
+  pinned?: ArkhamCard | CardContents | null
+  pinnedLabel?: string
+}>(), { isDiscards: false, revealed: false, readOnly: false, pinned: null, pinnedLabel: '' })
 
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 function sourceMatchesCard(source: Source, cardId: string): boolean {
@@ -100,6 +104,12 @@ function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
     @click.self="emit('close')"
   >
     <div class="card-row-container">
+      <div v-if="pinned" class="card-row-pinned">
+        <span class="card-row-pinned__label">{{ pinnedLabel }}</span>
+        <div class="card-row-card">
+          <Card :game="game" :card="pinned" :playerId="playerId" :revealed="true" @choose="onChoose(pinned, $event)" />
+        </div>
+      </div>
       <div class="card-row-cards">
         <div v-for="card in cards" :key="CardT.toCardContents(card).id" class="card-row-card" :class="{ discard: isDiscards && !isCardInChoices(card)}">
           <Card
@@ -118,6 +128,19 @@ function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
 </template>
 
 <style scoped>
+/* The pinned card stands alone above the grid, at a grid card's width, its label over it. */
+.card-row-pinned {
+  display: grid;
+  grid-template-columns: minmax(104px, 160px);
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.card-row-pinned__label {
+  color: var(--gothic-brass-strong);
+  font-weight: 700;
+  font-size: 14px;
+}
+
 /* The cards as cards (AGENTS.md, Screen rules), as many to a row as fit. */
 .card-row-cards {
   display: grid;

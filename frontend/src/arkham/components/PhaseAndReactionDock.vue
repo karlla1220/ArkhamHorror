@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { discardOwnsChoices } from '@/arkham/discardChoice'
+import { deckTopOwnsChoices, discardOwnsChoices } from '@/arkham/pileChoice'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import MuteSkipButton from '@/arkham/components/MuteSkipButton.vue'
 import { computed, inject, ref, type Ref } from 'vue'
@@ -46,12 +46,14 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 // While the skill test owns the screen it shows the reaction/timing UI itself,
 // so the right-rail duplicate panel stays out (one place for triggers). Forced-only
 // questions are the centre modal's (ForcedTriggerFocusModal).
-// A discard pile whose cards every choice is about owns them too: its list opens and holds them.
+// A pile every choice is about (a discard pile, the deck's revealed top card) owns them too: its
+// list opens and holds them (pileChoice.ts).
 const skillTestOwnsReactions = computed(() => {
   if (uiLock.value) return false
   if (hub.value.surface === 'skillTest' || hub.value.surface === 'forcedTriggers') return true
   const investigator = hub.value.investigatorId ? props.game.investigators[hub.value.investigatorId] : null
-  return !!investigator && discardOwnsChoices(props.game, investigator, ArkhamGame.choices(props.game, props.playerId))
+  const choices = ArkhamGame.choices(props.game, props.playerId)
+  return !!investigator && (discardOwnsChoices(props.game, investigator, choices) || deckTopOwnsChoices(investigator, choices))
 })
 
 const phase = computed(() => props.game.phase)

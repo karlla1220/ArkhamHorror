@@ -13,7 +13,7 @@ const GHOST_SOURCES = {
 
 /**
  * A card in a discard pile is on screen too: the pile's list holds its abilities (Moonstone's
- * reaction), and opens by itself when it owns the question (discardChoice.ts).
+ * reaction), and opens by itself when it owns the question (pileChoice.ts).
  *
  * A card still in a hand is on screen and already carries the button: `HandCard.vue`
  * matches an `EventSource`/`SkillSource`/`CardIdSource` ability by its source id. Only
