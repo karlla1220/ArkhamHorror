@@ -2559,6 +2559,10 @@ button.hud-act--extra.hud-act--on {
     height: 40px;
     padding: 0;
     justify-content: center;
+    border-radius: 8px;
+  }
+  /* The clue token is round: its ring follows it. */
+  .hud-foot__item--clue {
     border-radius: 50%;
   }
   .hud-foot__item--clue {
