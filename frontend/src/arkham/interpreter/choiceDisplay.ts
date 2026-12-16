@@ -343,8 +343,12 @@ export function formatChoiceDescriptionHtml(
   // An investigator's own buttons (end turn, skip triggers...) are not their card's ability.
   if (choice.sourceRef?.kind === 'investigator' && !choice.ability) return null
   // No engine tooltip: show the source card's translated text instead of nothing.
-  const code = normalizeCardCode(choice.sourceRef?.cardCode)
-  const text = code ? dbCards?.getDbCard?.(code)?.text : null
+  const ref = choice.sourceRef
+  const code = normalizeCardCode(ref?.cardCode)
+  const card = code ? dbCards?.getDbCard?.(code) : null
+  // An act or agenda out of play acts from the side it was resolved on, whatever the ability's type.
+  const resolved = (ref?.kind === 'act' || ref?.kind === 'agenda') && ref.isGhost
+  const text = (resolved ? card?.back_text : null) ?? card?.text
   return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
 }
 
