@@ -75,8 +75,19 @@ export async function encounterDraw(c, drawer, title, opts) {
   await c.page(drawer).locator('.encounter-draw-card').first().waitFor()
   await c.page(drawer).waitForTimeout(400) // the stage's fade-in
   await c.shot(`encounter-draw-${drawer}`, [drawer])
+  await recordShown(c)
   await c.answer(drawer, '.encounter-draw-card, .target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile')
-  return revealSeen(c, drawer, title, opts)
+  const note = await revealSeen(c, drawer, title, opts)
+  if (opts?.reload) return note // the drawer's reload wipes what its window recorded
+  // The drawer pressed: its reveal follows at once. The others are told who drew it first
+  // (LOG_ECHOES, logPlayback.ts).
+  for (const n of c.names) {
+    const seen = await shown(c, n)
+    const at = seen.indexOf('reveal')
+    const drew = seen.slice(0, at < 0 ? seen.length : at).some((x) => x.includes('뽑음'))
+    if (drew !== (n !== drawer)) throw new Error(`${n}: the draw row ${drew ? 'played' : 'did not play'} before the reveal: ${JSON.stringify(seen)}`)
+  }
+  return `${note}; the draw row before the reveal only for the others`
 }
 
 // The cards committed to the current skill test, as one window shows them
