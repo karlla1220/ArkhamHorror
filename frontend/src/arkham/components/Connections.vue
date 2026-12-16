@@ -47,10 +47,12 @@ const zoomHeldAt = ref<number | null>(null)
 let heldOrigin: { x: number, y: number } | null = null
 let rasterHolds: (Animation | null)[] = []
 const betweenRef = ref<HTMLElement | null>(null)
-const zoomLayers = () => [svgEl, laserLayerRef.value, betweenRef.value].filter((el): el is HTMLElement | SVGSVGElement => !!el)
+// The lines' layer for a zoom is the div around the svg (see holdZoom's sizes).
+const svgHoldRef = ref<HTMLElement | null>(null)
+const zoomLayers = () => [svgHoldRef.value, laserLayerRef.value, betweenRef.value].filter((el): el is HTMLElement => !!el)
 function gridOrigin(): { x: number, y: number } | null {
   const grid = document.querySelector('.location-cards')
-  const stage = svgEl?.parentElement
+  const stage = svgHoldRef.value?.parentElement
   if (!grid || !stage) return null
   const g = grid.getBoundingClientRect()
   const b = stage.getBoundingClientRect()
@@ -71,6 +73,14 @@ function holdZoom() {
   // of the stage, blur and masks in it, re-rasterised at every frame's scale costs more than the
   // redraws it replaces.
   rasterHolds = zoomLayers().map(holdRaster)
+  // The layers fill the stage, which grows and shrinks with the zoom margins every frame, and a
+  // layer resized is rasterised again whole: they keep the size they had until the end. (On the svg
+  // itself a held size did not stop it; on the div around it, it does.)
+  for (const el of zoomLayers()) {
+    const r = el.getBoundingClientRect()
+    el.style.width = `${r.width}px`
+    el.style.height = `${r.height}px`
+  }
 }
 function followZoom(zoom: number) {
   const from = zoomHeldAt.value
@@ -85,7 +95,11 @@ function followZoom(zoom: number) {
 }
 function releaseZoom() {
   if (zoomHeldAt.value === null) return
-  for (const el of zoomLayers()) el.style.transform = ''
+  for (const el of zoomLayers()) {
+    el.style.transform = ''
+    el.style.width = ''
+    el.style.height = ''
+  }
   for (const a of rasterHolds) a?.cancel()
   rasterHolds = []
   for (const { instance } of lasersByConn.values()) instance.setPaused(false)
@@ -1545,6 +1559,7 @@ onBeforeUnmount(()=> {
 </script>
 
 <template>
+  <div ref="svgHoldRef" class="connections-svg-hold">
   <svg
     ref="svgRef"
     class="connections-svg"
@@ -1560,6 +1575,7 @@ onBeforeUnmount(()=> {
     <path ref="chevronProtoRef" class="chevrons original"/>
     <rect ref="groupFrameProtoRef" class="location-group-frame original"/>
   </svg>
+  </div>
   <div ref="laserLayerRef" class="connections-lasers" aria-hidden="true"></div>
   <div ref="betweenRef" class="connections-between">
     <div
@@ -1579,6 +1595,14 @@ onBeforeUnmount(()=> {
 .location-group-frame {
   fill: var(--location-group-fill, rgba(255, 255, 255, 0.04));
   stroke: var(--location-group-border, rgba(255, 255, 255, 0.28));
+}
+
+/* The svg's box and stacking level, for the zoom's hold (svgHoldRef). */
+.connections-svg-hold{
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-board-connections);
 }
 
 .connections-svg{

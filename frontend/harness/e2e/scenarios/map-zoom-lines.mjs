@@ -17,7 +17,7 @@ const watchLine = (p) => p.evaluate(() => {
       const pt = core.getPointAtLength(0).matrixTransform(core.getScreenCTM())
       // Nearest card to the line's start, and where on that card the start sits (in card widths).
       const near = cells.map((r) => ({ r, d: Math.hypot(pt.x - (r.left + r.width / 2), pt.y - (r.top + r.height / 2)) })).sort((a, b) => a.d - b.d)[0].r
-      window.__a.push([document.querySelector('.location-cards').style.transform, ((pt.x - near.left) / near.width).toFixed(3), ((pt.y - near.top) / near.width).toFixed(3), document.querySelector('.connections-svg').style.transform ? 'held' : '-'])
+      window.__a.push([document.querySelector('.location-cards').style.transform, ((pt.x - near.left) / near.width).toFixed(3), ((pt.y - near.top) / near.width).toFixed(3), document.querySelector('.connections-svg-hold').style.transform ? 'held' : '-'])
     }
     if (window.__a.length < 90) requestAnimationFrame(tick)
   })
