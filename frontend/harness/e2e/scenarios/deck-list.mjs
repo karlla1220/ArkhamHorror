@@ -1,6 +1,7 @@
 // A press on the deck opens its list, on a phone and a PC alike, and never draws by itself:
 // drawing is offered at the list's foot (and in the action dock). The HUD has no deck button
-// of its own any more, and a phone with no threat in play has no threat strip.
+// of its own any more, and a phone with no threat in play has no threat strip. On PC a + on the
+// deck's corner draws without the list; a phone has none (its row's draw button does it).
 export const fixture = 'gathering-3p.json'
 
 export async function setup() {}
@@ -62,6 +63,26 @@ export const steps = [
       })
       const open = await c.page('roland').locator('.card-row').count()
       if (open) throw new Error('the list is still open')
+      return `hand ${before.hand.length} → ${before.hand.length + 1}`
+    },
+  },
+  {
+    name: "PC: the + on Roland's deck draws a card, no list; a phone has no +",
+    run: async (c) => {
+      const p = c.page('roland')
+      const plus = p.locator('.bdd-player-piles .deck-draw-plus').first()
+      if (c.touch) {
+        await deck(c)
+        if (await plus.isVisible()) throw new Error('a + on the phone')
+        return 'no + on the phone'
+      }
+      const before = await roland(c)
+      await c.answer('roland', () => plus)
+      await c.until('the drawn card in hand', async () => {
+        const after = await roland(c)
+        return after.hand.length === before.hand.length + 1 || `hand ${before.hand.length} → ${after.hand.length}`
+      })
+      if (await p.locator('.card-row').count()) throw new Error('a list opened')
       return `hand ${before.hand.length} → ${before.hand.length + 1}`
     },
   },
