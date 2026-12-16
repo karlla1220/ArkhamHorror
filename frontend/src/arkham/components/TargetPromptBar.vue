@@ -8,6 +8,7 @@ import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useCardPages } from '@/arkham/composables/useCardPages'
+import { pageOfRef, useCardView } from '@/arkham/composables/useCardView'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -304,6 +305,22 @@ function chooseFromSheet(index: number) {
   emit('choose', index)
 }
 
+/* A row's art is the card itself to read (AGENTS.md, Screen rules: say what to press to read a
+ * card): a press on it opens the board's card view, which pages through this question's other
+ * targets and can choose too; a press on the rest of the row chooses at once. */
+const cardView = useCardView()
+function viewPage(item: InterpretedChoice) {
+  if (isEncounterDeckTarget(item)) return null
+  const ref = item.targetRef ?? item.sourceRef
+  return ref && !ref.inHand ? pageOfRef(props.game, ref) : null
+}
+function viewItem(item: InterpretedChoice) {
+  const page = viewPage(item)
+  if (!page) return
+  highlight.clearHover()
+  cardView.open(page)
+}
+
 function cancelMoveMode() {
   highlight.clearFocusedTargets()
 }
@@ -434,6 +451,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         :overlay-id="chipOverlayId(item)"
         :sideways="chipIsSideways(item)"
         :dashed="item.isFallback"
+        :zoom="viewPage(item) !== null"
+        @zoom="viewItem(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectItem(item)"
@@ -498,6 +517,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         :overlay-id="chipOverlayId(item)"
         :sideways="chipIsSideways(item)"
         :dashed="item.isFallback"
+        :zoom="viewPage(item) !== null"
+        @zoom="viewItem(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectItem(item)"
@@ -672,17 +693,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   min-height: 34px;
 }
 
-/* Phone: the narrow column keeps the names and drops the art (the map shows it). */
+/* Phone: the narrow column keeps the art as an enemy pick does, for its magnifier: a place is
+   read from its art before it is picked. */
 @media (max-width: 1100px) {
   .target-prompt-bar--stacked {
     max-height: 40vh;
     padding: 6px;
-  }
-  .target-prompt-bar--stacked :deep(.wide-tile) {
-    grid-template-columns: 1fr;
-  }
-  .target-prompt-bar--stacked :deep(.wide-tile__art) {
-    display: none;
   }
   /* A finger's size: the glyph alone was 25×16. */
   .target-prompt-bar__minimize {
