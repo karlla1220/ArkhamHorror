@@ -336,10 +336,29 @@ export function formatChoiceDescriptionHtml(
   }
   // An investigator's own buttons (end turn, skip triggers...) are not their card's ability.
   if (choice.sourceRef?.kind === 'investigator' && !choice.ability) return null
-  // No engine tooltip: show the source card's translated text instead of nothing.
+  // A basic action (investigate, move) is every location's, not its card's: the card's text
+  // would read as the card's own ability beside it (배우 휴게실's ➤ 조사).
+  if (choice.isBasic) return null
+  // No engine tooltip: show the source card's translated text instead of nothing, narrowed
+  // to the paragraphs of this ability's kind (an attached 영혼의 고문's ➤, not its 폭로).
   const code = normalizeCardCode(choice.sourceRef?.cardCode)
   const text = code ? dbCards?.getDbCard?.(code)?.text : null
-  return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
+  return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
+}
+
+/** The paragraphs of a card's text (ArkhamDB markup) that open with this ability's mark,
+ *  or all of them when none does or the kind has no mark.
+ *  shortcut: a card with two abilities of one kind shows both; pick by ability.index if that misleads. */
+function abilityParagraphs(text: string, choice: InterpretedChoice): string[] {
+  const paragraphs = text.split(/\n+/)
+  const lead =
+    choice.kind === 'action' ? /^\[action\]/
+    : choice.triggerKind === 'fast' ? /^\[free\]/
+    : choice.triggerKind === 'reaction' ? /^\[reaction\]/
+    : choice.triggerKind === 'forced' ? /^(?:\([^)]*\)\s*)?<b>\s*(?:강제|Forced)\s*<\/b>/
+    : null
+  const own = lead ? paragraphs.filter((p) => lead.test(p.trim())) : []
+  return own.length > 0 ? own : paragraphs
 }
 
 /** A card's forced ability out of its whole text (paragraphs joined by ' · ', as
