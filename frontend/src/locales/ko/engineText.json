@@ -26,7 +26,7 @@
     "Done revealing cards": "카드 공개 완료",
     "Do not discard any assets": "자산을 버리지 않음",
     "Add Bless Tokens or Remove Curse Tokens": "축복 토큰 추가 또는 저주 토큰 제거",
-    "Cancel up to 4 damage and or horror": "피해와 공포를 합해 최대 4까지 취소",
+    "Cancel up to 4 damage and or horror": "피해 그리고/또는 공포를 도합 4까지 취소",
     "Cards each player should draw": "각 플레이어가 뽑을 카드 수",
     "Choose amount of horror to heal": "회복할 공포 개수",
     "Clues to give": "줄 단서 개수",
@@ -36,7 +36,7 @@
     "Number of bounties to place": "놓을 현상금 개수",
     "Number of cards and resources": "카드와 자원 개수",
     "Card Effect": "카드 효과",
-    "Read Act II": "2막을 읽음",
+    "Read Act II": "제2막을 읽음",
 
     "Spend 1 additional action": "추가 행동 1회 소비",
     "Cancel card effects and discard it": "카드 효과를 취소하고 그 카드를 버립니다",
@@ -116,10 +116,10 @@
     ["^Spend 1-(\\d+) \\{perPlayer\\} clues, as a group$", "조사자들이 함께 단서 1~{1}{perPlayer}개 소비"],
     ["^Spend (\\d+)-(\\d+) clues, as a group$", "조사자들이 함께 단서 {1}~{2}개 소비"],
     ["^Done spending additional actions \\((\\d+) spent so far\\)$", "추가 행동 소비 완료 (지금까지 {1}회 소비)"],
-    ["^Assign (\\d+) damage$", "피해 {1} 배정"],
-    ["^Assign (\\d+) horror$", "공포 {1} 배정"],
-    ["^Assign (\\d+) damage and (\\d+) horror$", "피해 {1}, 공포 {2} 배정"],
+    ["^Assign (\\d+) damage$", "피해 {1} 할당"],
+    ["^Assign (\\d+) horror$", "공포 {1} 할당"],
+    ["^Assign (\\d+) damage and (\\d+) horror$", "피해 {1}, 공포 {2} 할당"],
     ["^Distribute (\\d+) Resources$", "자원 {1}개 분배"],
-    ["^Suffer (\\d+) total physical and/or mental trauma$", "육체적·정신적 트라우마를 합해 {1} 겪기"]
+    ["^Suffer (\\d+) total physical and/or mental trauma$", "육체적·정신적 트라우마 도합 {1} 겪기"]
   ]
 }
