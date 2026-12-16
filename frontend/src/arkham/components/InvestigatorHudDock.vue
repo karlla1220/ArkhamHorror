@@ -1401,7 +1401,45 @@ const tileViewChoices = computed(() =>
             <b class="hud-num">{{ st.value }}</b>
           </span>
         </div>
-        <span class="hud-sheet-card__acts">{{ actionsLeftText }}</span>
+        <!-- The actions as the desktop's row draws them (the same glyphs, extra and spent ones too). -->
+        <div class="hud-acts hud-sheet-card__acts" :title="actionsLeftText">
+          <i
+            v-for="n in actionSlots"
+            :key="n"
+            class="hud-act"
+            :class="{ 'hud-act--on': n <= investigator.remainingActions, 'hud-act--blocked': n <= blockedActions }"
+            :title="n <= blockedActions ? t('gameUi.actionBlocked') : undefined"
+          />
+          <template v-for="(action, idx) in investigator.additionalActions ?? []" :key="`add-${idx}`">
+            <button
+              v-if="action.tag === 'EffectAction'"
+              type="button"
+              class="hud-act hud-act--extra"
+              :class="{ 'hud-act--on': effectActionChoiceIndex(action.contents[1]) !== -1 }"
+              v-tooltip="action.contents[0]"
+              @click.stop="
+                effectActionChoiceIndex(action.contents[1]) !== -1 &&
+                emit('choose', effectActionChoiceIndex(action.contents[1]))
+              "
+            />
+            <i
+              v-else
+              class="hud-act hud-act--extra hud-act--on"
+              :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
+              :title="extraActionTitle(action)"
+              :data-image-id="extraActionArt(action)"
+              :data-card-overlay-above="extraActionArt(action) ? 'true' : undefined"
+            />
+          </template>
+          <!-- Spent additional actions stay as empty slots, so Leo De Luca reads as four. -->
+          <i
+            v-for="(action, idx) in investigator.usedAdditionalActions ?? []"
+            :key="`used-${idx}`"
+            class="hud-act hud-act--extra"
+            :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
+            :title="extraActionTitle(action)"
+          />
+        </div>
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-sheet-card__pip" />
       </div>
     </div>
@@ -2359,7 +2397,8 @@ button.hud-act--extra.hud-act--on {
   /* The investigator on the assets' two columns: the card left, its name and numbers right. */
   .hud-sheet-card {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* The heading's card a little wider than the assets' column below: a heading may break the line. */
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: 10px;
     align-items: start;
   }
@@ -2400,8 +2439,9 @@ button.hud-act--extra.hud-act--on {
   .hud-sheet-card__skills {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px 8px;
+    gap: 2px 12px;
     margin: 2px 0;
+    padding: 0 10px;
   }
   .hud-sheet-card__skills .hud-skill {
     display: inline-flex;
@@ -2414,7 +2454,13 @@ button.hud-act--extra.hud-act--on {
   .hud-sheet-card__skills .hud-skill__icon {
     font-size: 24px;
   }
-  .hud-sheet-card__acts {
+  /* The actions' glyphs, as on the desktop's card (.hud-acts), in the column's flow. */
+  .hud-sheet .hud-sheet-card__acts {
+    position: static;
+    display: flex;
+    align-self: flex-start;
+    gap: 6px;
+    padding: 3px 8px;
     font-size: 15px;
     color: rgba(255, 242, 204, 0.8);
   }
