@@ -1836,6 +1836,26 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   box-shadow: 0 0 12px color-mix(in oklch, var(--threat) 55%, transparent);
 }
 .st-keyword--pass { border-left-color: var(--usable); }
+/* A damage row's source chip gives way first: a long card name ends in "…", its effect stays whole. */
+.st-keyword--pass {
+  grid-template-columns: minmax(0, max-content) 1fr auto;
+}
+.st-keyword--pass .st-keyword__text {
+  min-width: max-content;
+}
+.st-keyword .seal-ref {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.st-keyword .seal-ref__seal {
+  flex: none;
+}
+.st-keyword .seal-ref__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .st-keyword--pass .st-keyword__when { background: var(--usable); color: #2a1f0c; }
 .st-keyword--pass.st-keyword--fired {
   background: linear-gradient(90deg, color-mix(in oklch, var(--usable) 26%, transparent), rgba(18, 22, 30, 0.86) 70%);
