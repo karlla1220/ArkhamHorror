@@ -82,6 +82,7 @@
   "target": {
     "encounterDrawHeader": "조우 카드를 뽑으세요",
     "encounterDraw": "조우 카드 뽑기",
+    "encounterDrawHint": "카드를 눌러 뽑으세요",
     "moveHeader": "이동할 장소를 선택하세요",
     "fightHeader": "싸울 적을 고르세요",
     "fightHint": "빛나는 적을 누르세요 · Esc로 취소",

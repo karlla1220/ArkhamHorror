@@ -3,7 +3,8 @@ import { encounterBack, playerBack } from '@/arkham/cardArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { portraitThumb } from '@/arkham/cardImages'
 import FocusStage from '@/arkham/components/FocusStage.vue'
-import { computed, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, ref, watch, type CSSProperties } from 'vue'
+import { takeEncounterDraw } from '@/arkham/cardFlight'
 import { useI18n } from 'vue-i18n'
 import CardView from '@/arkham/components/Card.vue'
 import SceneEnemyCard from '@/arkham/components/SceneEnemyCard.vue'
@@ -33,6 +34,25 @@ const { t } = useI18n()
 const currentCardId = computed(() => cardId(props.card))
 // Each card revealed turns over with a sound (sfx.ts).
 watch(currentCardId, () => playSfx('cardFlip'), { immediate: true })
+
+// An encounter card this seat drew by pressing the deck's back (TargetPromptBar) flies in
+// from where that back stood, then turns over: the draw and the reveal read as one card.
+const cardPane = ref<HTMLElement | null>(null)
+watch(currentCardId, async () => {
+  if (props.card.tag !== 'EncounterCard') return
+  const from = takeEncounterDraw()
+  await nextTick()
+  const pane = cardPane.value
+  if (!from || !pane || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const to = pane.getBoundingClientRect()
+  if (to.width === 0) return
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2)
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2)
+  pane.animate(
+    [{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: 'none' }],
+    { duration: 420, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' },
+  )
+}, { immediate: true })
 
 // Who drew it: the treachery's own drawnBy in the state.
 const drawer = computed(() => {
@@ -121,7 +141,7 @@ const isTreacheryCard = computed(
   >
     <template #card>
       <!-- Preserves CardView & the card-flight view-transition -->
-      <div class="crf-card-pane">
+      <div ref="cardPane" class="crf-card-pane">
         <div v-if="isEnemyCard && !sceneMissing" class="crf-scene" :style="cardStyle">
           <SceneEnemyCard
             :artId="sceneArtId"

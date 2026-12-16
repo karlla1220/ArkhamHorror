@@ -69,9 +69,13 @@ export async function revealSeen(c, drawer, title, { reload = false } = {}) {
   return `${cueNote}; the reveal is gone after ${drawer}'s reload (GameCard is an event, not state); the log tail names ${title}`
 }
 
-// An encounter draw from the mythos prompt: the drawer clicks it, then the reveal.
+// An encounter draw from the mythos prompt: the drawer presses the back (or a deck tile), then the reveal.
 export async function encounterDraw(c, drawer, title, opts) {
-  await c.answer(drawer, '.target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile')
+  // The back in the middle of the drawer's screen, before it is pressed (UI catalog).
+  await c.page(drawer).locator('.encounter-draw-card').first().waitFor()
+  await c.page(drawer).waitForTimeout(400) // the stage's fade-in
+  await c.shot(`encounter-draw-${drawer}`, [drawer])
+  await c.answer(drawer, '.encounter-draw-card, .target-prompt-bar .wide-tile, .target-prompt-stage .wide-tile')
   return revealSeen(c, drawer, title, opts)
 }
 
