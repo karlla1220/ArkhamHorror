@@ -78,11 +78,11 @@ const stamps = {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--disc) * 0.74);
+  width: calc(var(--disc) * 0.54);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--plate) 62%, transparent);
+  background: radial-gradient(closest-side, var(--plate) 70%, transparent);
 }
 
 /* White Arkham with an ink outline, centred on the disc's centre point as the parchment discs were
@@ -96,7 +96,7 @@ const stamps = {
   transform: translate(-50%, calc(-50% + 0.025em));
   font: 400 calc(var(--disc) * 0.46) / 1 Arkham, Georgia, serif;
   color: #fbf3e2;
-  -webkit-text-stroke: calc(var(--u) * 4) var(--ink);
+  -webkit-text-stroke: calc(var(--u) * 6) var(--ink);
   paint-order: stroke fill;
 }
 
