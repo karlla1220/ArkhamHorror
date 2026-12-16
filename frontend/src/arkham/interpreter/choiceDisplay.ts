@@ -275,9 +275,11 @@ export function formatChoiceTitle(
     return `${tryT(t, 'gameUi.use', 'Use')} · ${tryT(t, `log.icon.${skill}`, skill)}`
   }
 
-  // A chaos bag pick: what the picked tokens will be (cancelled, ignored, resolved).
+  // A chaos bag pick: what the picked tokens will be (cancelled, ignored, resolved). A step
+  // that does not say (ChooseMatchChoice) reads only 선택: never guess the strategy.
   if (message.tag === MessageType.TOKEN_GROUP_CHOICE) {
-    const strategy = 'tokenStrategy' in message.step ? message.step.tokenStrategy : 'ResolveChoice'
+    if (!('tokenStrategy' in message.step)) return tryT(t, 'gameUi.choose', 'Choose')
+    const strategy = message.step.tokenStrategy
     const verb = strategy === 'CancelChoice' ? 'Cancel' : strategy === 'IgnoreChoice' ? 'Ignore' : 'Resolve'
     return tryT(t, `gameUi.chooseTokensTo${verb}`, `Choose tokens to ${verb.toLowerCase()}`, { count: 1 })
   }

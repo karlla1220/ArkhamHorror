@@ -90,11 +90,12 @@ test('a skill pick and a chaos token pick mirror in words, not engine tags', asy
         choices: [
           { tag: 'SkillLabel', skillType: 'SkillCombat', messages: [] },
           { tag: 'ChaosTokenGroupChoice', investigatorId: 'c01001', step: { tag: 'Choose', tokenStrategy: 'CancelChoice', amount: 1, steps: [], tokenGroups: [] } },
+          { tag: 'ChaosTokenGroupChoice', investigatorId: 'c01001', step: { tag: 'ChooseMatchChoice', steps: [], tokenGroups: [] } },
         ],
       },
     },
   }
   setActivePinia(createPinia())
   const rows = seatMirrorRows(game, 'p1', (k) => `«${k}»`, null, 140)
-  assert.deepEqual(rows.map((r) => r.title), ['«gameUi.use» · «log.icon.combat»', '«gameUi.chooseTokensToCancel»'])
+  assert.deepEqual(rows.map((r) => r.title), ['«gameUi.use» · «log.icon.combat»', '«gameUi.chooseTokensToCancel»', '«gameUi.choose»'])
 })
