@@ -193,14 +193,13 @@ const isTreacheryCard = computed(
         :class="{ 'crf-continue-btn--waiting': questionWaiting }"
         @click="emit('continue')"
       >
-        <span v-if="questionWaiting" class="crf-waiting">{{ t('hud.revealModal.questionWaiting') }} ·</span>
         {{ t('hud.revealModal.continue') }} →
       </button>
     </template>
 
     <template #pill>
       <button type="button" @click="emit('continue')">
-        <template v-if="questionWaiting">{{ t('hud.revealModal.questionWaiting') }} · </template>{{ t('hud.revealModal.continue') }}
+        {{ t('hud.revealModal.continue') }}
       </button>
     </template>
   </FocusStage>
@@ -369,12 +368,9 @@ const isTreacheryCard = computed(
   min-width: 170px;
 }
 
-/* A question of this seat's waits behind the reveal: the button says so and calls for the click. */
+/* A question of this seat's waits behind the reveal: the button calls for the click. */
 .crf-continue-btn--waiting {
   animation: crf-waiting-pulse 1.6s ease-in-out infinite;
-}
-.crf-waiting {
-  font-weight: 600;
 }
 @keyframes crf-waiting-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--usable) 70%, transparent); }
