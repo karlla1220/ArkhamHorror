@@ -1,4 +1,4 @@
-import { actCode, agendaCode, cardArt, resolvedSideArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, replaceArkhamDbText, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
@@ -24,6 +24,7 @@ import {
 } from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
 import { localizeEnemyActionLabel } from './enemyActionLabel'
+import { backArt } from './entityFace'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -91,11 +92,9 @@ export function resolveEntityDisplayName(
       return tryT(t, key, ref.id)
     }
   }
-  // An act or agenda out of play speaks from the side it was resolved on (its back).
-  if ((ref.kind === 'act' || ref.kind === 'agenda') && ref.isGhost) {
-    const code = normalizeCardCode(ref.cardCode)
-    const back = code ? dbCards?.getDbCard?.(code) ?? dbCards?.dbCardsIndex?.get(code) : null
-    if (back?.back_name) return back.back_name
+  if (ref.face === 'back') {
+    const back = faceCard(dbCards, ref)?.back_name
+    if (back) return back
   }
   const byCode = lookupCardName(dbCards, ref.cardCode)
   if (byCode) return byCode
@@ -107,41 +106,26 @@ export function resolveEntityArtId(
   ref: EntityRef | null | undefined,
 ): string | null {
   if (!ref?.cardCode) return null
-  if (ref.kind === 'location') {
-    const loc = game.locations?.[ref.id]
-    return cardArt(ref.cardCode, loc?.revealed === false ? 'b' : '')
-  }
-  if (ref.kind === 'agenda') {
-    const agenda = game.agendas?.[ref.id]
-    if (agenda) return agendaCode(agenda)
-    return resolvedSideArt(ref.cardCode)
-  }
-  if (ref.kind === 'act') {
-    const act = game.acts?.[ref.id]
-    return act ? actCode(act) : resolvedSideArt(ref.cardCode)
-  }
-  if (ref.kind === 'story') {
-    const story = game.stories?.[ref.id]
-    if (story?.flipped) {
-      return story.flippedArt ? cardArt(story.flippedArt) : cardArt(ref.cardCode.replace(/a$/, ''), 'b')
+  // An act or agenda in play draws its exact side (four-sided acts, side d reusing b's art).
+  const act = ref.kind === 'act' ? game.acts?.[ref.id] : undefined
+  if (act) return actCode(act)
+  const agenda = ref.kind === 'agenda' ? game.agendas?.[ref.id] : undefined
+  if (agenda) return agendaCode(agenda)
+  if (ref.face === 'front') return cardArt(ref.cardCode)
+  switch (ref.kind) {
+    case 'story': {
+      const story = game.stories?.[ref.id]
+      return story?.flippedArt ? cardArt(story.flippedArt) : backArt('enemy', ref.cardCode)
     }
-    return cardArt(ref.cardCode)
+    case 'location':
+    case 'enemy':
+    case 'asset':
+    case 'act':
+    case 'agenda':
+      return backArt(ref.kind, ref.cardCode)
+    default:
+      return cardArt(ref.cardCode)
   }
-  if (ref.kind === 'enemy') {
-    const enemy = game.enemies?.[ref.id]
-    if (enemy?.flipped) {
-      return cardArt(ref.cardCode.replace(/a$/, ''), 'b')
-    }
-    return cardArt(ref.cardCode)
-  }
-  if (ref.kind === 'asset') {
-    const asset = game.assets?.[ref.id]
-    if (asset?.flipped) {
-      return cardArt(ref.cardCode.replace(/a$/, ''), 'b')
-    }
-    return cardArt(ref.cardCode)
-  }
-  return cardArt(ref.cardCode)
 }
 
 export function resolveEntityThumbnailUrl(
@@ -343,13 +327,14 @@ export function formatChoiceDescriptionHtml(
   // An investigator's own buttons (end turn, skip triggers...) are not their card's ability.
   if (choice.sourceRef?.kind === 'investigator' && !choice.ability) return null
   // No engine tooltip: show the source card's translated text instead of nothing.
-  const ref = choice.sourceRef
-  const code = normalizeCardCode(ref?.cardCode)
-  const card = code ? dbCards?.getDbCard?.(code) : null
-  // An act or agenda out of play acts from the side it was resolved on, whatever the ability's type.
-  const resolved = (ref?.kind === 'act' || ref?.kind === 'agenda') && ref.isGhost
-  const text = (resolved ? card?.back_text : null) ?? card?.text
+  const card = faceCard(dbCards, choice.sourceRef)
+  const text = choice.sourceRef?.face === 'back' ? card?.back_text ?? card?.text : card?.text
   return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
+}
+
+function faceCard(dbCards: CardLookup | null | undefined, ref: EntityRef | null | undefined): ArkhamDBCard | null {
+  const code = normalizeCardCode(ref?.cardCode)
+  return (code ? dbCards?.getDbCard?.(code) ?? dbCards?.dbCardsIndex?.get(code) : null) ?? null
 }
 
 /** A card's forced ability out of its whole text (paragraphs joined by ' · ', as
@@ -366,33 +351,6 @@ export function forcedParagraphsHtml(html: string, words: string[]): string {
   const granted = new RegExp(`<b>\\s*${kw}\\s*</b>\\s*[-–—]\\s*(.+?)\\s*(?:”|(?<!=)"(?!>)|$)`, 'g')
   const quoted = [...html.matchAll(granted)].map((m) => m[1])
   return quoted.length > 0 ? quoted.join('<br>') : html
-}
-
-/** A forced ability's text on the face that prints it. The backend says the ability is forced
- *  (ForcedAbility) but not on which face it is printed, and 45 cards print theirs only on the back
- *  (Curtain Call's The Stranger 2b, many locations' unrevealed side); 28 print one on each face.
- *  So read the face the state shows first (an unrevealed location, an act or agenda out of play:
- *  the back), then the other; null when neither face opens or grants a forced ability. */
-export function forcedFaceHtml(
-  game: Game,
-  dbCards: CardLookup | null | undefined,
-  ref: EntityRef | null | undefined,
-  words: string[],
-): string | null {
-  const code = normalizeCardCode(ref?.cardCode)
-  const card = code ? dbCards?.getDbCard?.(code) ?? dbCards?.dbCardsIndex?.get(code) : null
-  if (!card || !ref) return null
-  const backFirst =
-    (ref.kind === 'location' && game.locations?.[ref.id]?.revealed === false) ||
-    ((ref.kind === 'act' || ref.kind === 'agenda') && ref.isGhost)
-  const faces = backFirst ? [card.back_text, card.text] : [card.text, card.back_text]
-  for (const text of faces) {
-    if (!text) continue
-    const html = replaceArkhamDbText(text.replace(/\n+/g, ' · '))
-    const forced = forcedParagraphsHtml(html, words)
-    if (forced !== html) return forced
-  }
-  return null
 }
 
 export function formatWindowTag(tag: string, t: TranslateFn): string {
