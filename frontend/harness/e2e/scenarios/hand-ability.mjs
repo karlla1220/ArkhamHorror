@@ -1,6 +1,6 @@
 // A hand card that offers something besides being played: Hand Hook fights from the hand by
-// discarding itself. A press on it opens its card view on a mouse as on a finger, playing it and
-// its fight each a row of their own; no ability button sits on the card. A card with nothing
+// discarding itself. A press on it opens its card view on a finger and the action list beside it
+// on a mouse, playing it and its fight each a row of their own; no ability button sits on the card. A card with nothing
 // but its play is still played by a mouse's press (search-picks: Backpack).
 import { id, bringToFanFocus } from '../steps.mjs'
 import { debug } from '../engine.mjs'
@@ -20,7 +20,8 @@ export async function setup({ engine }) {
 }
 
 const card = (p) => p.locator(`.hand-fan > .card-container[data-index="${HOOK}"] .card.in-hand`)
-const rows = (p) => p.locator('[data-card-sheet] .card-sheet__action')
+// A finger's press opens the card view; a mouse's, the action list beside the card (the 대상 시트).
+const rows = (c, p) => p.locator(c.touch ? '[data-card-sheet] .card-sheet__action' : '.action-picker-backdrop .wide-tile')
 
 export const steps = [
   {
@@ -28,7 +29,7 @@ export const steps = [
     run: (c) => c.decides('roland'),
   },
   {
-    name: 'Hand Hook is lit, carries no ability button, and a press opens its card view: playing it and its fight, two rows',
+    name: 'Hand Hook is lit, carries no ability button, and a press opens its choices (a finger: the card view; a mouse: the action list beside it): playing it and its fight, two rows',
     shot: 'card-view',
     run: async (c) => {
       const p = c.page('roland')
@@ -39,9 +40,10 @@ export const steps = [
       const steps = (await c.engine.get()).scenarioSteps
       if (c.touch) await bringToFanFocus(p, card(p))
       await c.press(card(p))
-      await c.until('its card view', async () => (await rows(p).count()) === 2 || `${await rows(p).count()} rows`)
+      await c.until('its card view', async () => (await rows(c, p).count()) === 2 || `${await rows(c, p).count()} rows`)
       if ((await c.engine.get()).scenarioSteps !== steps) throw new Error('the press acted on its own')
-      const labels = await rows(p).allInnerTexts()
+      if (!c.touch && !(await p.locator('.action-picker-backdrop--anchored').count())) throw new Error('the action list is not beside the card')
+      const labels = await rows(c, p).allInnerTexts()
       return labels.map((l) => l.replace(/\s+/g, ' ').trim()).join(' | ')
     },
   },
@@ -49,7 +51,7 @@ export const steps = [
     name: "Its fight row (전투) is its fight: the engine asks Roland which enemy Hand Hook attacks",
     run: async (c) => {
       const p = c.page('roland')
-      await c.answer('roland', () => rows(p).filter({ hasText: '전투' }).first())
+      await c.answer('roland', () => rows(c, p).filter({ hasText: '전투' }).first())
       await c.until('the attack target bar', async () => {
         const s = (await c.read('roland')).surfaces
         return s.some((x) => x.kind === 'targetPrompt' && x.label.includes('주먹 갈고리')) || JSON.stringify(s)

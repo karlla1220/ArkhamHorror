@@ -118,7 +118,7 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const { hub, openEnemyPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker, openEntityPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 // A finger has no hover overlay to read an enemy by: a tap that answers nothing opens its card
 // view, as a place's tap does (Location.vue). An enemy off the map (pursuit) had no other way.
 const finePointer = useFinePointer()
@@ -426,10 +426,11 @@ async function clicked() {
     return
   }
   if (inHand.value) {
-    // As a hand card is pressed (HandCard.vue, Treachery.vue): the card view for a finger,
-    // and for a mouse when it has an ability. A question asking for it: one press.
-    const view = finePointer.value ? abilities.value.length > 0 : isBoardSurface(hub.value.surface) || cardAction.value === -1
-    if (view) sheetOpen.value = true
+    // As a hand card is pressed (HandCard.vue, Treachery.vue): the card view for a finger, the
+    // action list beside it for a mouse when it has an ability. A question asking for it: one press.
+    const board = isBoardSurface(hub.value.surface)
+    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    else if (finePointer.value && abilities.value.length > 0 && (board || cardAction.value === -1)) openEntityPicker(props.enemy.id)
     else if (cardAction.value !== -1) emits('choose', cardAction.value)
     return
   }
