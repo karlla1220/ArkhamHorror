@@ -256,4 +256,12 @@ test('log playback: the rows that only repeat this seat\'s click are found, noth
   const engage = { kind: 'action', actionCategory: 'engage', highlightIds: ['ghoul'] }
   assert.deepEqual(echoes([row(13, 'log.engages', { enemy: ref('RefEnemy', 'ghoul'), investigator: roland })], [engage]), [13])
   assert.deepEqual(echoes([row(14, 'log.engages', { enemy: ref('RefEnemy', 'rat'), investigator: roland })], [engage]), [])
+  // His own press on the encounter deck: the reveal follows. A weakness from his deck, or a
+  // card Daisy drew, is news.
+  const deck = { kind: 'target', targetRef: { kind: 'scenario', id: 'EncounterDeck' }, highlightIds: [] }
+  const ghoul = ref('RefCard', null, 'ghoul-minion')
+  assert.deepEqual(echoes([row(15, 'log.drawsEncounter', { investigator: roland, card: ghoul })], [deck]), [15])
+  assert.deepEqual(echoes([row(16, 'log.drawsTreachery', { investigator: roland, card: ref('RefCard', null, 'grasping') })], [deck]), [16])
+  assert.deepEqual(echoes([row(17, 'log.drawsTreachery', { investigator: roland, card: ref('RefCard', null, 'paranoia') })], [resource]), [])
+  assert.deepEqual(echoes([row(18, 'log.drawsEncounter', { investigator: daisy, card: ghoul })], [deck]), [])
 })
