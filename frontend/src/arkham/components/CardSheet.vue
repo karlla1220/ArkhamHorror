@@ -103,9 +103,10 @@ function choose(index: number) {
     <div class="card-sheet" :class="{ 'card-sheet--sideways': sideways }" role="dialog" aria-modal="true" :aria-label="text.title.value" data-card-sheet>
       <button type="button" class="card-sheet__backdrop" :aria-label="t('hud.cardSheet.close')" @click="emit('close')" />
       <div class="card-sheet__body">
-        <div class="card-sheet__art" :class="{ 'card-sheet__art--nav': hasNav }">
+        <div class="card-sheet__art" :class="{ 'card-sheet__art--nav': hasNav, 'card-sheet__art--swipe': hasNav }" v-on="hasNav ? swipe.handlers : {}">
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--prev" :aria-label="t('hud.cardSheet.prev')" :disabled="!prevCode" @click="fly(-1)">‹</button>
-          <div class="card-sheet__stack" :class="{ 'card-sheet__stack--swipe': hasNav }" v-on="swipe.handlers">
+          <!-- The swipe is the art's, card and margins, not the card's alone: a finger need not hit the card. -->
+          <div class="card-sheet__stack">
             <img v-if="hasNav && underImage" :src="underImage" alt="" class="card-sheet__img card-sheet__img--under" :style="underStyle" draggable="false" />
             <slot name="art"><img :src="image" :alt="text.title.value" class="card-sheet__img card-sheet__img--top" :style="hasNav ? topStyle : undefined" draggable="false" /></slot>
           </div>
@@ -202,7 +203,7 @@ function choose(index: number) {
 .card-sheet__stack {
   position: relative;
 }
-.card-sheet__stack--swipe {
+.card-sheet__art--swipe {
   touch-action: none;
 }
 .card-sheet__img--under {
@@ -332,8 +333,9 @@ function choose(index: number) {
     padding: 56px 22px 18px;
     box-sizing: border-box;
   }
+  /* The whole width: the swipe reaches across the screen, the card centred in it. */
   .card-sheet__art {
-    justify-self: center;
+    justify-self: stretch;
   }
   /* As large as the screen lets it: its width less the arrows' margins, and under half the
      height, the text and buttons below it. */
