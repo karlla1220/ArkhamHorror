@@ -1758,8 +1758,6 @@ watchEffect(() => {
   if (!grid) return
   const z = locationsZoom.value || 1
   grid.style.transform = `scale(${z})`
-  // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
-  grid.style.setProperty('--counter-zoom', String(1 / z))
   // The stage's room for the music player beside the map (Scenario's CSS); the lines set their own.
   grid.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-zoom', String(z))
   if (!zoomBusy()) setMusicZoom()
