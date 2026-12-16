@@ -81,7 +81,7 @@ const normalizeSkill = (skill: string) => {
     </template>
     <template v-else-if="modifier.type.tag === 'DamageDealt'">
       <span>+{{modifier.type.contents}}</span>
-      <img :src="imgsrc(`damage.png`)" />
+      <img :src="imgsrc(`tokens/damage-token.png`)" />
     </template>
     <template v-else-if="modifier.type.tag === 'AddSkillValue'">
       <span>+</span>

@@ -9,25 +9,31 @@ import { EyeSlashIcon, PaperClipIcon } from '@heroicons/vue/20/solid'
 import CardRow from '@/arkham/components/CardRow.vue'
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
+import EntityDebugWindow from '@/arkham/components/debug/EntityDebugWindow.vue'
+import Modifiers from '@/arkham/components/Modifiers.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
+import HudStatusRow from '@/arkham/components/HudStatusRow.vue'
 import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
 import { isMuted } from '@/arkham/muteCard'
 import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpretGameChoices'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import HudActionPips from '@/arkham/components/HudActionPips.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import { cardArt, cardImage, investigatorPortrait, sourceCardCode } from '@/arkham/cardImages'
+import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
 import { assetTarget, cardDropHandlers, enemyTarget, investigatorTarget, treacheryTarget } from '@/arkham/debugCardDrop'
 import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
-import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { actionCategoryLabel, lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import {
+  assetStatReadings,
+  enemyStatReadings,
   investigatorSkillReadings,
   presentableModifiers,
   toWireModifiers,
@@ -42,7 +48,7 @@ import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import type { Enemy } from '@/arkham/types/Enemy'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
-import { emptySlots, type AdditionalActionInfo, type Investigator, type Slot } from '@/arkham/types/Investigator'
+import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investigator'
 import type { ArkhamKey } from '@/arkham/types/Key'
 import type { Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
@@ -53,6 +59,10 @@ import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
+import { assetWillBeDefeated } from '@/arkham/assetDefeat'
+import { isUnvaluedCalculation } from '@/arkham/types/Calculation'
+import type { Modifier } from '@/arkham/types/Modifier'
+import { isResourceProhibited, resourceProhibition } from '@/arkham/resourceProhibitions'
 
 const props = defineProps<{
   game: Game
@@ -73,7 +83,7 @@ const { showBonded } = storeToRefs(settingsStore)
 const { toggleShowBonded } = settingsStore
 const emitter = useEmitter()
 
-const { hub, choicesForEntity, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
+const { hub, choicesForEntity, choicesForCategory, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
@@ -153,17 +163,8 @@ const investigatorSubline = computed(() => {
   return [rec?.subname, rec?.faction_name].filter(Boolean).join(' · ')
 })
 
-const actionSlots = computed(() => Math.max(3, investigator.value?.remainingActions ?? 0))
 
-// Who granted an extra action and whether it is limited (Daisy Walker: Tome abilities only).
-function extraActionTitle(action: AdditionalActionInfo): string {
-  const key = action.tag === 'AnyAdditionalAction' ? 'extraAction' : 'restrictedExtraAction'
-  return t(`hud.investigatorHud.${key}`, { source: action.label })
-}
 
-function extraActionArt(action: AdditionalActionInfo): string | undefined {
-  return action.source ? (sourceCardCode(action.source, props.game) ?? undefined) : undefined
-}
 
 const fullCardImageUrl = computed(() => {
   const inv = investigator.value
@@ -317,6 +318,10 @@ const cannotDiscoverClues = computed(
 const cannotSpendClues = computed(
   () => (investigator.value?.cannotSpendClues?.length ?? 0) > 0,
 )
+// Named, with its cause, in the status row (HudStatusRow); the foot only marks the pool.
+const resourcesProhibited = computed(
+  () => Boolean(investigator.value && isResourceProhibited(resourceProhibition(investigator.value))),
+)
 
 const isAttackTarget = computed(() =>
   Boolean(
@@ -341,10 +346,27 @@ const horrorChoiceIndex = computed(() => findComponentChoice('HorrorToken'))
 const resourceChoiceIndex = computed(() => findComponentChoice('ResourceToken'))
 const clueChoiceIndex = computed(() => findComponentChoice('ClueToken'))
 
-// The interpreter names the effect an EffectActionButton runs as its source.
-function effectActionChoiceIndex(effectId: string): number {
-  return choicesForEntity(effectId)[0]?.index ?? -1
+/* What is asked of the investigator card itself: an action or reaction on it, the investigator
+ * as a target. The engine also names them in their tokens, their deck and their turn (take a
+ * resource, draw, a token to pick, end the turn), but those have their own buttons (the foot, the
+ * piles, end turn), so they don't ring the card and a press on it doesn't stand for them. */
+/* Phone sheet only (CSS): the end turn in the piles row, at its right, scrolling with the sheet.
+ * ActionCommandDock draws it everywhere else and hides its own while the sheet is open. */
+const endTurnChoice = computed(() => (isControllingViewed.value ? choicesForCategory('endTurn')[0] ?? null : null))
+function endTurn() {
+  if (!endTurnChoice.value) return
+  highlight.clearHover()
+  emit('choose', endTurnChoice.value.index)
 }
+
+const FOOT_TOKENS = ['DamageToken', 'HorrorToken', 'ResourceToken', 'ClueToken']
+const identityHasChoices = computed(() => {
+  const inv = investigator.value
+  if (!inv) return false
+  return choicesForEntity(inv.id).some(
+    (c) => !(c.tokenType && FOOT_TOKENS.includes(c.tokenType) && !c.auxiliary) && c.actionCategory !== 'draw' && c.actionCategory !== 'endTurn',
+  )
+})
 
 // Equipment & Asset unified 2-column grid + compact empty slot chips
 const SLOT_META: Record<string, { key: string; icon: string }> = {
@@ -534,11 +556,13 @@ function upgradedTextOf(asset: Asset): string | null {
 }
 
 function tile(
-  entity: { id: string; cardId?: string; cardCode: string },
+  entity: { id: string; cardId?: string; cardCode: string; modifiers?: Modifier[] },
   tag: string,
   extra: Partial<HudTile> = {},
 ): HudTile {
   return {
+    // The board card's corner pip (Asset.vue, Enemy.vue, Treachery.vue): every modifier on it.
+    modifierRows: wireModifierRows(toWireModifiers(presentableModifiers(entity.modifiers), props.game)),
     key: entity.id,
     id: entity.id,
     cardId: entity.cardId,
@@ -590,6 +614,8 @@ function assetTile(
   })
   return tile(asset, slot.label, {
     name,
+    modifierStats: assetStatReadings(asset),
+    doomed: assetWillBeDefeated(asset),
     text: upgradedTextOf(asset),
     tagIcon: slot.icon,
     tagIconWide: slot.isDoubleIcon,
@@ -751,6 +777,8 @@ const engagedEnemies = computed(() => {
   return Object.values(props.game.enemies ?? {}).filter(
     (e) =>
       (e.engagedInvestigators ?? []).includes(inv.id) &&
+      // A massive enemy is engaged but stays at its location, not in this threat area.
+      e.placement?.tag !== 'AtLocation' &&
       !isCthulhuBoardEnemy(e.cardCode),
   )
 })
@@ -875,8 +903,13 @@ function enemyTile(enemy: Enemy): HudTile {
   const { Damage: _damage, ...tokens } = enemy.tokens ?? {}
   const exhausted = enemy.exhausted ? ` · ${t('hud.investigatorHud.exhaustedShort')}` : ''
   // No cardId: CharacterThreatCluster on the map is this enemy's card-flight target.
-  return tile({ id: enemy.id, cardCode: enemy.cardCode }, `${t('hud.investigatorHud.engagedTag')}${exhausted}`, {
+  return tile({ id: enemy.id, cardCode: enemy.cardCode, modifiers: enemy.modifiers }, `${t('hud.investigatorHud.engagedTag')}${exhausted}`, {
     kind: 'enemy',
+    modifierStats: enemyStatReadings(enemy, {
+      fight: isUnvaluedCalculation(enemy.fight),
+      health: isUnvaluedCalculation(enemy.health),
+      evade: isUnvaluedCalculation(enemy.evade),
+    }),
     exhausted: enemy.exhausted,
     stats: ([['combat-icon', 'Fight', enemy.modifiedFight], ['agility-icon', 'Evade', enemy.modifiedEvade]] as const)
       .flatMap(([icon, key, value]) => (value === null || value === undefined ? [] : [{ icon, label: t(key), value }])),
@@ -885,7 +918,7 @@ function enemyTile(enemy: Enemy): HudTile {
     meters: health.max !== null ? [{ kind: 'health', value: `${health.left}/${health.max}` }] : [],
     attack:
       (enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0
-        ? `${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`
+        ? { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
         : null,
     attachments: attachmentsOf(
       { treacheries: enemy.treacheries, assets: enemy.assets, scarletKeys: enemy.scarletKeys },
@@ -994,6 +1027,15 @@ function activate(entityId: string) {
     if (!confirmAction(list[0].index)) emit('choose', list[0].index)
   }
   else openEntityPicker(entityId)
+}
+
+/* The investigator card acts when something is asked of it (an action, a reaction, a target);
+ * otherwise a press opens the phone's sheet, as the portrait does (the sheet is a phone layout:
+ * wider, the HUD is always open and the flag changes nothing). */
+function onIdentityPress() {
+  if (!investigator.value) return
+  if (identityHasChoices.value) activate(investigator.value.id)
+  else phoneOpen.value = !phoneOpen.value
 }
 
 function scarletKeyCode(skId: string): string {
@@ -1121,6 +1163,9 @@ const doShowBonded = computed(
 
 // Debug window & action adjustments
 const debugging = ref(false)
+// A HUD card's debug window (its DBG button) and the investigator's raw modifier list.
+const debugEntityId = ref<string | null>(null)
+const showingModifiers = ref(false)
 function debugGainActions(event: MouseEvent) {
   if (!investigator.value) return
   debug.send(props.game.id, {
@@ -1137,6 +1182,23 @@ function debugLoseActions(event: MouseEvent) {
     contents: [investigator.value.id, { tag: 'TestSource', contents: [] }, -amount],
   })
 }
+
+/* Debug: the investigator's tokens by press, as the full investigator card's ± (Resources.vue)
+ * send them. The HUD had none (only keyboard shortcuts over the card and the drag-only token
+ * panel, neither of which a phone has), so they stand in the sheet on every layout. */
+const debugTokenRows = computed(() => {
+  const inv = investigator.value
+  if (!inv) return []
+  const iid = inv.id
+  const test = { tag: 'TestSource', contents: [] }
+  const you = { tag: 'InvestigatorTarget', contents: iid }
+  return [
+    { key: 'Resource', lose: { tag: 'LoseResources', contents: [iid, { tag: 'GameSource' }, 1] }, gain: { tag: 'TakeResources', contents: [iid, 1, { tag: 'GameSource' }, false] } },
+    { key: 'Clue', lose: { tag: 'GainClues', contents: [iid, { tag: 'GameSource' }, -1] }, gain: { tag: 'GainClues', contents: [iid, { tag: 'GameSource' }, 1] } },
+    { key: 'Damage', lose: { tag: 'HealDamage', contents: [you, test, 1] }, gain: { tag: 'InvestigatorMessage', contents: { tag: 'InvestigatorDirectDamage_', contents: [iid, test, 1, 0] } } },
+    { key: 'Horror', lose: { tag: 'HorrorMessage', contents: { tag: 'HealHorror_', contents: [you, test, 1] } }, gain: { tag: 'InvestigatorMessage', contents: { tag: 'InvestigatorDirectDamage_', contents: [iid, test, 0, 1] } } },
+  ]
+})
 
 function onShowUnderEvent(targetId: string) {
   if (investigator.value && targetId === investigator.value.id) {
@@ -1169,12 +1231,6 @@ const tileView = ref<HudTile | null>(null)
 const identityTile = computed<HudTile | null>(() => {
   const inv = investigator.value
   return inv ? { key: 'identity', id: inv.id, cardCode: inv.cardCode, artId: cardArt(inv.art || inv.cardCode), image: fullCardImageUrl.value, tag: '' } : null
-})
-const actionsLeftText = computed(() => {
-  const inv = investigator.value
-  if (!inv) return ''
-  const extra = inv.additionalActions?.length ?? 0
-  return t('hud.investigatorHud.actionsLeft', { n: inv.remainingActions + extra, max: actionSlots.value + extra + (inv.usedAdditionalActions?.length ?? 0) })
 })
 const tileViewChoices = computed(() =>
   tileView.value ? choicesOnCard(hub.value, tileView.value.id, tileView.value.cardId) : [],
@@ -1214,7 +1270,7 @@ const tileViewChoices = computed(() =>
     <div
       class="hud-identity"
       :class="{
-        'hud-identity--actionable': hasChoices(investigator.id),
+        'hud-identity--actionable': identityHasChoices,
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
         'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !highlight.isPlayingThreat(investigator.id),
         'hud-identity--playing-threat': highlight.isPlayingThreat(investigator.id),
@@ -1225,7 +1281,7 @@ const tileViewChoices = computed(() =>
       :data-modifiers="wireModifiers"
       :data-stats="wireStats"
       v-bind="cardDrop"
-      @click="activate(investigator.id)"
+      @click="onIdentityPress"
     >
       <div class="hud-art">
         <img
@@ -1264,48 +1320,18 @@ const tileViewChoices = computed(() =>
         </div>
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-modifier-pip" />
         <!-- Actions sit top-right; more than four shrink so five or six still fit. -->
-        <div :class="['hud-acts', { 'hud-acts--many': actionSlots + (investigator.additionalActions?.length ?? 0) + (investigator.usedAdditionalActions?.length ?? 0) > 4 }]" :title="t('hud.investigatorHud.actionsLeft', { n: investigator.remainingActions + (investigator.additionalActions?.length ?? 0), max: actionSlots + (investigator.additionalActions?.length ?? 0) + (investigator.usedAdditionalActions?.length ?? 0) })">
-          <i
-            v-for="n in actionSlots"
-            :key="n"
-            class="hud-act"
-            :class="{ 'hud-act--on': n <= investigator.remainingActions, 'hud-act--blocked': n <= blockedActions }"
-            :title="n <= blockedActions ? t('gameUi.actionBlocked') : undefined"
-          />
-          <template v-for="(action, idx) in investigator.additionalActions ?? []" :key="`add-${idx}`">
-            <button
-              v-if="action.tag === 'EffectAction'"
-              type="button"
-              class="hud-act hud-act--extra"
-              :class="{ 'hud-act--on': effectActionChoiceIndex(action.contents[1]) !== -1 }"
-              v-tooltip="action.contents[0]"
-              @click.stop="
-                effectActionChoiceIndex(action.contents[1]) !== -1 &&
-                emit('choose', effectActionChoiceIndex(action.contents[1]))
-              "
-            />
-            <i
-              v-else
-              class="hud-act hud-act--extra hud-act--on"
-              :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-              :title="extraActionTitle(action)"
-              :data-image-id="extraActionArt(action)"
-              :data-card-overlay-above="extraActionArt(action) ? 'true' : undefined"
-            />
-          </template>
-          <!-- Spent additional actions stay as empty slots, so Leo De Luca reads as four. -->
-          <i
-            v-for="(action, idx) in investigator.usedAdditionalActions ?? []"
-            :key="`used-${idx}`"
-            class="hud-act hud-act--extra"
-            :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-            :title="extraActionTitle(action)"
-          />
+        <HudActionPips
+          :game="game"
+          :playerId="playerId"
+          :investigator="investigator"
+          :blocked="blockedActions"
+          @choose="(idx) => emit('choose', idx)"
+        >
           <span v-if="debug.active" class="hud-debug-actions">
             <button type="button" @click.stop="debugLoseActions">−</button>
             <button type="button" @click.stop="debugGainActions">+</button>
           </span>
-        </div>
+        </HudActionPips>
 
         <div class="hud-ribbon">
           <div class="hud-ribbon__name">
@@ -1337,7 +1363,7 @@ const tileViewChoices = computed(() =>
           :title="`${t('token.Damage')}: ${damageTotal} / ${investigator.health}`"
           @click.stop="damageChoiceIndex !== -1 && emit('choose', damageChoiceIndex)"
         >
-          <img :src="imgsrc('health.png')" alt="" />
+          <img :src="imgsrc('tokens/damage-token.png')" alt="" />
           <b class="hud-num">{{ Math.max(0, investigator.health - damageTotal) }}</b><small>/{{ investigator.health }}</small>
         </button>
         <button
@@ -1348,7 +1374,7 @@ const tileViewChoices = computed(() =>
           :title="`${t('token.Horror')}: ${horrorTotal} / ${investigator.sanity}`"
           @click.stop="horrorChoiceIndex !== -1 && emit('choose', horrorChoiceIndex)"
         >
-          <img :src="imgsrc('horror.png')" alt="" />
+          <img :src="imgsrc('tokens/horror-token.png')" alt="" />
           <b class="hud-num">{{ Math.max(0, investigator.sanity - horrorTotal) }}</b><small>/{{ investigator.sanity }}</small>
         </button>
         <button
@@ -1361,6 +1387,7 @@ const tileViewChoices = computed(() =>
         >
           <img :src="imgsrc('tokens/resource.png')" alt="" />
           <b class="hud-num">{{ resourcesCount }}</b>
+          <span v-if="resourcesProhibited" class="hud-clue-ban">⊘</span>
         </button>
         <button
           type="button"
@@ -1401,9 +1428,40 @@ const tileViewChoices = computed(() =>
             <b class="hud-num">{{ st.value }}</b>
           </span>
         </div>
-        <span class="hud-sheet-card__acts">{{ actionsLeftText }}</span>
+        <!-- The actions as the desktop's row draws them (the same glyphs, extra and spent ones too). -->
+        <HudActionPips
+          class="hud-sheet-card__acts"
+          :game="game"
+          :playerId="playerId"
+          :investigator="investigator"
+          :blocked="blockedActions"
+          @choose="(idx) => emit('choose', idx)"
+        />
+        <!-- Debug: the card's own ± (.hud-acts) is hidden on a phone; the sheet carries them. -->
+        <span v-if="debug.active" class="hud-debug-actions">
+          <button type="button" @click.stop="debugLoseActions">−</button>
+          <button type="button" @click.stop="debugGainActions">+</button>
+        </span>
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-sheet-card__pip" />
       </div>
+    </div>
+    <!-- Keys, seals, other tokens, injuries, bans: under the foot wider, under the card in the
+         phone's sheet. -->
+    <HudStatusRow :game="game" :playerId="playerId" :investigator="investigator" @choose="(idx) => emit('choose', idx)" />
+    <div v-if="debug.active" class="hud-debug-tokens">
+      <!-- The DBG badge on the card art is hidden on a phone: the same window opens from here. -->
+      <button type="button" class="hud-debug-btn hud-debug-tokens__dbg hud-debug-tokens__dbg--phone" @click.stop="debugging = true">DBG</button>
+      <button
+        v-if="(investigator.modifiers ?? []).length > 0"
+        type="button"
+        class="hud-debug-btn hud-debug-tokens__dbg"
+        @click.stop="showingModifiers = true"
+      >{{ t('investigatorRow.showModifiers') }}</button>
+      <span v-for="row in debugTokenRows" :key="row.key" class="hud-debug-tokens__row">
+        <span>{{ t(`token.${row.key}`) }}</span>
+        <button type="button" @click.stop="debug.send(game.id, row.lose)">−</button>
+        <button type="button" @click.stop="debug.send(game.id, row.gain)">+</button>
+      </span>
     </div>
     <!-- Pending damage/sealed chaos tokens -->
     <div
@@ -1474,6 +1532,7 @@ const tileViewChoices = computed(() =>
             @view="(tile) => (tileView = tile)"
             :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
             @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
+            @debug="(tile) => (debugEntityId = tile.id ?? null)"
             @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
             @choose="(idx) => emit('choose', idx)"
           />
@@ -1526,6 +1585,7 @@ const tileViewChoices = computed(() =>
           @view="(tile) => (tileView = tile)"
           :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
           @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
+          @debug="(tile) => (debugEntityId = tile.id ?? null)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1621,6 +1681,9 @@ const tileViewChoices = computed(() =>
         </template>
       </CardsUnderIndicator>
       <MutedCardsChip v-if="investigator" :game="game" :playerId="playerId" :investigatorId="investigator.id" placement="top" />
+      <button v-if="endTurnChoice" type="button" class="hud-end-turn" @click="endTurn">
+        {{ actionCategoryLabel('endTurn', t) }}
+      </button>
     </div>
 
     <div v-if="!isControllingViewed" class="hud-spectating-banner">
@@ -1633,6 +1696,12 @@ const tileViewChoices = computed(() =>
 
     <!-- Active Threats & Resolving Cards (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
     <!-- Always drawn: a phone keeps the strip as a row of the board even when empty. -->
+    <!-- Phone only (CSS): the status row as a strip of its own under the row, as the threat
+         strip is; it goes with no chip in it. -->
+    <div class="hud-status-strip">
+      <span class="hud-status-strip__head">{{ t('hud.investigatorHud.status') }}</span>
+      <HudStatusRow :game="game" :playerId="playerId" :investigator="investigator" @choose="(idx) => emit('choose', idx)" />
+    </div>
     <div class="hud-threats-section" :class="{ 'hud-threats-section--empty': threatTiles.length === 0 }">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.activeThreats') }}</span>
@@ -1649,6 +1718,7 @@ const tileViewChoices = computed(() =>
           @view="(tile) => (tileView = tile)"
           :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
           @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
+          @debug="(tile) => (debugEntityId = tile.id ?? null)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1677,6 +1747,19 @@ const tileViewChoices = computed(() =>
       @close="toggleShowBonded"
     />
 
+    <EntityDebugWindow
+      v-if="debug.active && debugEntityId"
+      :game="game"
+      :playerId="playerId"
+      :id="debugEntityId"
+      @close="debugEntityId = null"
+    />
+    <Modifiers
+      v-if="debug.active && showingModifiers"
+      :game="game"
+      :modifiers="investigator.modifiers ?? []"
+      @close="showingModifiers = false"
+    />
     <CardDebugWindow
       v-if="debug.active && debugging"
       :game="game"
@@ -1877,58 +1960,6 @@ const tileViewChoices = computed(() =>
   background: rgba(8, 10, 12, 0.55);
 }
 
-.hud-acts--many .hud-act::before {
-  font-size: 15px;
-}
-
-/* Official action glyph from the Arkham icon font. */
-.hud-act {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: rgba(255, 255, 255, 0.22);
-  font-style: normal;
-  line-height: 1;
-}
-
-.hud-act::before {
-  font-family: 'Arkham';
-  content: '\0049';
-  font-size: 21px;
-}
-
-.hud-act--on {
-  color: var(--usable);
-  text-shadow: 0 0 8px color-mix(in oklch, var(--usable) 55%, transparent);
-}
-
-.hud-act--blocked {
-  color: rgba(214, 90, 80, 0.75);
-  text-shadow: none;
-}
-
-.hud-act--extra {
-  position: relative;
-}
-
-.hud-act--extra::after {
-  content: '+';
-  position: absolute;
-  top: -5px;
-  right: -4px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-/* Limited extra action (spend only on certain abilities / cards): violet, not gold. */
-.hud-act--restricted.hud-act--on {
-  color: #c9a4ff;
-  text-shadow: 0 0 8px rgba(201, 164, 255, 0.55);
-}
-
-button.hud-act--extra.hud-act--on {
-  cursor: pointer;
-}
 
 .hud-skills {
   flex-shrink: 0;
@@ -2001,11 +2032,21 @@ button.hud-act--extra.hud-act--on {
 .hud-foot__item--clickable {
   cursor: pointer;
   border-color: var(--usable);
-  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 45%, transparent);
+  box-shadow: var(--usable-glow);
 }
 
 .hud-foot__item img {
   width: 18px;
+}
+
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.hud-foot__item--health img,
+.hud-foot__item--sanity img {
+  width: auto;
+  height: 22px;
+}
+.hud-foot__item--sanity img {
+  height: calc(22px * var(--horror-token-height));
 }
 
 .hud-foot__item .hud-num {
@@ -2089,6 +2130,33 @@ button.hud-act--extra.hud-act--on {
   background: rgba(30, 36, 48, 0.9);
   color: #fff;
   font-size: 0.68rem;
+  cursor: pointer;
+}
+.hud-debug-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.72rem;
+  color: #e4dac4;
+}
+.hud-debug-tokens__dbg {
+  margin-left: 0;
+  height: 26px;
+  padding: 0 8px;
+}
+.hud-debug-tokens__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hud-debug-tokens__row button {
+  min-width: 28px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(30, 36, 48, 0.9);
+  color: #fff;
   cursor: pointer;
 }
 .hud-special-tokens {
@@ -2276,7 +2344,7 @@ button.hud-act--extra.hud-act--on {
 .hud-tarot-btn--actionable {
   cursor: pointer;
   border-color: var(--usable);
-  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 40%, transparent);
+  box-shadow: var(--usable-glow);
 }
 
 .hud-tarot-btn--reversed .hud-tarot-btn__img {
@@ -2322,12 +2390,19 @@ button.hud-act--extra.hud-act--on {
   border-color: var(--usable);
 }
 
-.hud-phone-toggle {
+.hud-phone-toggle,
+.hud-end-turn,
+.hud-debug-tokens__dbg--phone {
   display: none;
 }
 
 .hud-sheet {
   display: contents;
+}
+
+/* The phone's status strip; wider, the status row stands in the panel. */
+.hud-status-strip {
+  display: none;
 }
 
 .hud-sheet-card,
@@ -2356,14 +2431,27 @@ button.hud-act--extra.hud-act--on {
   .hud-sheet {
     display: none;
   }
+  /* The investigator on the assets' two columns: the card left, its name and numbers right. */
   .hud-sheet-card {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
+    display: grid;
+    /* The heading's card a little wider than the assets' column below: a heading may break the line. */
+    position: relative;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    /* The card with its actions under it; the name and the skills beside: both columns filled,
+       the card well apart from the information (more than any gap inside the skills' group). */
+    grid-template-areas:
+      'art name'
+      'art sub'
+      'art skills'
+      'acts skills';
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 28px;
+    row-gap: 4px;
+    align-items: start;
   }
   .hud-sheet-card__art {
-    flex: none;
-    width: 150px;
+    grid-area: art;
+    width: 100%;
     aspect-ratio: 88 / 63;
     padding: 0;
     border: 1px solid rgba(214, 184, 122, 0.6);
@@ -2378,36 +2466,83 @@ button.hud-act--extra.hud-act--on {
     object-fit: cover;
   }
   .hud-sheet-card__info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    display: contents;
   }
+  /* The right column filled by what is read at a glance (the card itself is read in its view). */
   .hud-sheet-card__name {
-    font-size: 15px;
+    grid-area: name;
+    min-width: 0;
+    font-size: 19px;
     font-weight: 900;
+    line-height: 1.2;
+    padding-right: 26px;
   }
   .hud-sheet-card__info small {
-    font-size: 11px;
+    grid-area: sub;
+    font-size: 13px;
     color: rgba(255, 242, 204, 0.7);
   }
+  /* The four skills two by two, read at a glance: each icon beside its number. */
+  /* The four skills close together, one group (the gap between them smaller than around it). */
   .hud-sheet-card__skills {
-    display: flex;
-    gap: 10px;
+    display: grid;
+    grid-area: skills;
+    align-self: start;
+    grid-template-columns: repeat(2, max-content);
+    /* The column filled by spacing, not size (larger numbers read worse apart): the two columns
+       at its edges less a right margin a little under the card's 28px, the gap between them
+       what is left. */
+    justify-content: space-between;
+    gap: 2px 10px;
+    padding-right: 22px;
+    margin: 2px 0 0;
   }
+  .hud-sheet-card__skills .hud-skill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  /* As large as the column lets the group be: it fills the column's width. */
   .hud-sheet-card__skills .hud-num {
-    font-size: 16px;
+    font-size: 40px;
   }
+  /* Each icon in a slot of one width, against its number: the glyphs differ in width, the
+     numbers line up, and an icon reads as its number's. */
   .hud-sheet-card__skills .hud-skill__icon {
-    font-size: 15px;
+    display: inline-flex;
+    justify-content: flex-end;
+    width: 28px;
+    font-size: 29px;
   }
-  .hud-sheet-card__acts {
-    font-size: 12px;
+  /* The actions' glyphs, as on the desktop's card (.hud-acts), in the column's flow. */
+  .hud-sheet .hud-sheet-card__acts {
+    grid-area: acts;
+    position: static;
+    display: flex;
+    justify-self: start;
+    align-self: start;
+    gap: 8px;
+    padding: 3px 8px;
+    font-size: 15px;
     color: rgba(255, 242, 204, 0.8);
   }
+  /* Debug ± in the actions' cell, at its end (the glyphs keep its start). */
+  .hud-sheet-card__info > .hud-debug-actions {
+    grid-area: acts;
+    justify-self: end;
+    align-self: center;
+    gap: 6px;
+    margin-left: 0;
+  }
+  .hud-sheet-card__info > .hud-debug-actions button {
+    min-width: 32px;
+    height: 28px;
+    font-size: 0.9rem;
+  }
   .hud-sheet-card__pip {
-    align-self: flex-start;
+    position: absolute;
+    top: 0;
+    right: 0;
   }
   .hud--phone-open .hud-sheet {
     order: -1;
@@ -2430,9 +2565,10 @@ button.hud-act--extra.hud-act--on {
   .hud--phone-open .hud-sheet > * {
     flex-shrink: 0;
   }
-  /* Assets as low tiles, three or four to a row; a tap opens the card view. */
+  /* Assets as low tiles, two to a row, the investigator's card above on the same columns;
+     a tap opens the card view. */
   .hud-sheet .hud-slots-grid {
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hud-sheet :deep(.hud-slot-cell__art) {
     aspect-ratio: auto;
@@ -2450,9 +2586,8 @@ button.hud-act--extra.hud-act--on {
     width: 14px;
     height: 14px;
   }
-  /* The deck dock above, the piles last: the end-turn button sits at their right
-     (ActionCommandDock). With the dock here, the discard button repeats the dock's
-     discard (same cards, same choices), so it goes. */
+  /* The deck dock above, the piles last, the end turn at their right. With the dock here, the
+     discard button repeats the dock's discard (same cards, same choices), so it goes. */
   .hud-sheet-decks {
     order: 1;
   }
@@ -2460,7 +2595,25 @@ button.hud-act--extra.hud-act--on {
     order: 2;
     min-height: 40px;
     align-items: center;
-    padding-right: 150px;
+  }
+  .hud-debug-tokens__dbg--phone {
+    display: inline-block;
+  }
+  .hud-end-turn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    min-width: 136px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid #f7e3b4;
+    background: linear-gradient(180deg, #8a7a52, #5e5236);
+    color: #fff2cc;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 0 16px rgba(243, 217, 153, 0.35);
   }
   .hud-sheet:has(.bottom-deck-dock) .hud-pile-btn--discard {
     display: none;
@@ -2481,10 +2634,20 @@ button.hud-act--extra.hud-act--on {
     row-gap: 1px;
     padding: 0 calc(var(--hud-seats-w, 0px) + 168px) 0 58px;
     border: 0;
-    border-top: 2px solid var(--gothic-gold-bright, #f3d999);
+    border-top: 2px solid var(--gothic-brass-strong);
     border-radius: 0;
     box-shadow: none;
     background: linear-gradient(180deg, rgba(16, 20, 30, 0.98), rgba(10, 13, 20, 0.98));
+  }
+  /* The row is a full-width strip: its state rings go inside it, the same colours as a tile's. */
+  .hud-identity--actionable {
+    box-shadow: inset 0 0 0 var(--ring) var(--usable), inset 0 0 12px color-mix(in oklch, var(--usable) 40%, transparent);
+  }
+  .hud-identity--highlighted {
+    box-shadow: inset 0 0 0 var(--ring) var(--hovered), inset 0 0 16px color-mix(in oklch, var(--hovered) 55%, transparent);
+  }
+  .hud-identity--playing-threat {
+    box-shadow: inset 0 0 0 calc(var(--ring) * 2) var(--threat), inset 0 0 18px color-mix(in oklch, var(--threat) 70%, transparent);
   }
   .hud-art {
     display: contents;
@@ -2525,6 +2688,11 @@ button.hud-act--extra.hud-act--on {
   .hud-foot__item small {
     display: none;
   }
+  /* A read-out nothing asks for lets a press through to the row (a disabled button swallows it,
+     and a finger's tap snaps to the nearest button). */
+  .hud-foot__item:disabled {
+    pointer-events: none;
+  }
   .hud-foot__item--health {
     grid-column: 1;
     grid-row: 2;
@@ -2535,7 +2703,11 @@ button.hud-act--extra.hud-act--on {
   }
   .hud-foot__item--health img,
   .hud-foot__item--sanity img {
-    width: 18px;
+    width: auto;
+    height: 20px;
+  }
+  .hud-foot__item--sanity img {
+    height: calc(20px * var(--horror-token-height));
   }
   .hud-foot__item .hud-num {
     font-size: 14px;
@@ -2549,6 +2721,11 @@ button.hud-act--extra.hud-act--on {
     height: 40px;
     padding: 0;
     justify-content: center;
+    border-radius: 8px;
+  }
+  /* The clue token is round: its ring follows it. */
+  .hud-foot__item--clue {
+    border-radius: 50%;
   }
   .hud-foot__item--clue {
     right: calc(var(--hud-seats-w, 0px) + 118px);
@@ -2571,7 +2748,7 @@ button.hud-act--extra.hud-act--on {
     box-sizing: border-box;
     border-radius: 9px;
     background: #0b0e15;
-    border: 1px solid rgba(243, 217, 153, 0.7);
+    border: 1px solid var(--gothic-brass);
     font-size: 12px;
     line-height: 16px;
     text-align: center;
@@ -2597,7 +2774,7 @@ button.hud-act--extra.hud-act--on {
     width: 42px;
     height: 42px;
     padding: 0;
-    border: 1px solid rgba(243, 217, 153, 0.6);
+    border: 1px solid var(--gothic-brass);
     border-radius: 6px;
     overflow: hidden;
     background: #0b0e15;
@@ -2620,10 +2797,49 @@ button.hud-act--extra.hud-act--on {
     line-height: 1.4;
   }
 
-  /* No threat in play: the strip goes, and the foot with it -- everything placed on the foot
-     reads --foot-strip (the row, the dock, the board's padding, the reaction dock). */
+  /* The strips under the row: the status strip while it has a chip, the threat strip while a
+     threat is in play. Everything placed on the foot reads their sum, --foot-strip (the row,
+     the dock, the board's padding, the reaction dock). */
+  :global(body:has(.left-hud-column)) {
+    --foot-strip: calc(var(--foot-threats, var(--foot-strip-line)) + var(--foot-status, 0px));
+  }
   :global(body:has(.left-hud-column .hud-threats-section--empty)) {
-    --foot-strip: 0px;
+    --foot-threats: 0px;
+  }
+  :global(body:has(.left-hud-column .hud-status-strip .hud-status-chip)) {
+    --foot-status: var(--foot-strip-line);
+  }
+  .hud-status-strip {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--foot-strip-line);
+    box-sizing: border-box;
+    padding: 0 8px;
+    background: rgba(12, 15, 22, 0.97);
+    border-top: 1px solid rgba(196, 169, 118, 0.16);
+  }
+  .hud-status-strip:not(:has(.hud-status-chip)) {
+    display: none;
+  }
+  .hud-status-strip__head {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255, 242, 204, 0.45);
+  }
+  /* One line that scrolls sideways, as the threat strip's list. */
+  .hud-status-strip .hud-status-row {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-status-strip .hud-status-row > * {
+    flex: none;
+    max-width: none;
   }
   .hud-threats-section.hud-threats-section--empty {
     display: none;
@@ -2638,7 +2854,7 @@ button.hud-act--extra.hud-act--on {
     justify-content: flex-start;
     align-items: center;
     gap: 6px;
-    height: var(--foot-strip);
+    height: var(--foot-strip-line);
     box-sizing: border-box;
     padding: 0 8px;
     /* Quiet, so the chips on it are what is seen. */
@@ -2695,10 +2911,18 @@ button.hud-act--extra.hud-act--on {
     white-space: nowrap;
     overflow: visible;
   }
+  /* Usable inside the chip, as the status strip's (HudStatusRow): the strip scrolls, and a
+     ring or glow outside the chip is clipped. */
+  .hud-threats-section :deep(.hud-slot-cell--usable) {
+    border-color: transparent;
+    color: var(--usable);
+    background: color-mix(in oklch, var(--usable) 22%, transparent);
+    box-shadow: inset 0 0 0 1px var(--usable);
+  }
   .hud-threats-section :deep(.hud-slot-cell__chip) {
     display: inline;
   }
-  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-strip)) {
+  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__pip, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-strip)) {
     display: none;
   }
   .hud-threats-section :deep(.hud-slot-cell__status) {
@@ -2706,6 +2930,12 @@ button.hud-act--extra.hud-act--on {
     display: flex;
     padding: 0;
     background: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .hud-sheet .hud-sheet-card__acts :deep(.hud-act::before) {
+    font-size: 26px;
   }
 }
 </style>

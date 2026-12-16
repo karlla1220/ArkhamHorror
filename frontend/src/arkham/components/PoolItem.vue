@@ -1,6 +1,28 @@
+<script lang="ts">
+import { imgsrc } from '@/arkham/helpers'
+
+const tokenImages: Record<string, string> = {
+  clue: 'tokens/clue.png',
+  doom: 'tokens/doom.png',
+  resource: 'tokens/resource.png',
+  // Damage and horror as their physical tokens (tokens.css --horror-token-*).
+  health: 'tokens/damage-token.png',
+  damage: 'tokens/damage-token.png',
+  horror: 'tokens/horror-token.png',
+  sanity: 'tokens/horror-token.png',
+  card: 'backs/back_encounter.jpg',
+  player_card: 'backs/back_player.jpg',
+  artifact_card: 'backs/back_artifact.jpg',
+}
+
+/* A pool item's art by its type (TokenPool's tokenConfig names the type). */
+export function poolItemImage(type: string): string {
+  return imgsrc(tokenImages[type] ?? `${type}.png`)
+}
+</script>
+
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { imgsrc } from '@/arkham/helpers'
 
 export interface Props {
   type: string
@@ -12,19 +34,8 @@ const props = defineProps<Props>()
 
 const emit = defineEmits<{ choose: [] }>()
 
-const tokenImages: Record<string, string> = {
-  clue: 'tokens/clue.png',
-  doom: 'tokens/doom.png',
-  resource: 'tokens/resource.png',
-  sanity: 'horror.png',
-  card: 'backs/back_encounter.jpg',
-  player_card: 'backs/back_player.jpg',
-  artifact_card: 'backs/back_artifact.jpg',
-}
 
-const image = computed(() => {
-  return props.image ?? imgsrc(tokenImages[props.type] ?? `${props.type}.png`)
-})
+const image = computed(() => props.image ?? poolItemImage(props.type))
 </script>
 
 <template>
@@ -49,6 +60,11 @@ const image = computed(() => {
   }
   padding: 2px;
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+/* The damage token fills --width; the horror token keeps the same scale (tokens.css). */
+.poolItem.poolItem-horror, .poolItem.poolItem-sanity {
+  --width: calc(var(--pool-token-width) * var(--horror-token-width));
 }
 
 .poolItem.poolItem-clue {

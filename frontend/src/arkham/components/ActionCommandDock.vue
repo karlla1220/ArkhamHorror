@@ -635,7 +635,8 @@ function choiceTitle(item: InterpretedChoice): string {
     border: 0;
     border-radius: 8px;
     background: rgba(10, 12, 18, 0.92);
-    box-shadow: 0 0 0 2px var(--gothic-gold-bright), 0 0 14px rgba(243, 217, 153, 0.45);
+    /* Offered: the usable ring, as on a HUD tile (it wore the hovered colour). */
+    box-shadow: 0 0 0 var(--ring) var(--usable), var(--usable-glow);
   }
   .action-command-dock--docked [data-dock-category='resource'] {
     right: calc(var(--hud-seats-w, 0px) + 66px);
@@ -693,7 +694,7 @@ function choiceTitle(item: InterpretedChoice): string {
     box-sizing: border-box;
     border-radius: 9px;
     background: #0b0e15;
-    border: 1px solid rgba(243, 217, 153, 0.7);
+    border: 1px solid var(--gothic-brass);
     color: #fff2cc;
     /* the row's figures (.hud-num): the investigator card's Arkham */
     font: 400 12px/16px Arkham, Georgia, serif;
@@ -707,7 +708,7 @@ function choiceTitle(item: InterpretedChoice): string {
     width: 17px;
     height: 17px;
     border-radius: 50%;
-    background: var(--gothic-gold-bright);
+    background: var(--usable);
     color: #1d1608;
     font-size: 13px;
     font-style: normal;
@@ -743,15 +744,10 @@ function choiceTitle(item: InterpretedChoice): string {
   :global(.left-hud-column:not(:has(.hud--phone-open)):has(.action-command-dock--docked .cmd-btn--end-turn:not(:disabled)):not(:has(.action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active)) .hud-foot__item--resource) {
     visibility: hidden;
   }
-  /* ...and at the open sheet's foot, beside the piles, whatever else is offered. */
+  /* With the sheet open the end turn stands in its piles row (InvestigatorHudDock), in the
+     sheet's flow: not pinned over it here. */
   .left-hud-column:has(.hud--phone-open) .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
-    display: inline-flex;
-    top: auto;
-    bottom: calc(100% + 10px);
-    /* The sheet is at the left and at most --layout-foot-max wide: sit at its right edge. */
-    right: calc(max(0px, 100% - var(--layout-foot-max)) + 12px);
-    width: 136px;
-    height: 40px;
+    display: none;
   }
   .cmd-btn__end-full {
     display: none;

@@ -3,8 +3,10 @@ import { encounterBack, playerBack } from '@/arkham/cardArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { portraitThumb } from '@/arkham/cardImages'
 import FocusStage from '@/arkham/components/FocusStage.vue'
-import { computed, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, ref, watch, type CSSProperties } from 'vue'
+import { takeEncounterDraw } from '@/arkham/cardFlight'
 import { useI18n } from 'vue-i18n'
+import { imgsrc } from '@/arkham/helpers'
 import CardView from '@/arkham/components/Card.vue'
 import SceneEnemyCard from '@/arkham/components/SceneEnemyCard.vue'
 import { useCardText } from '@/arkham/composables/useCardText'
@@ -34,6 +36,25 @@ const currentCardId = computed(() => cardId(props.card))
 // Each card revealed turns over with a sound (sfx.ts).
 watch(currentCardId, () => playSfx('cardFlip'), { immediate: true })
 
+// An encounter card this seat drew by pressing the deck's back (TargetPromptBar) flies in
+// from where that back stood, then turns over: the draw and the reveal read as one card.
+const cardPane = ref<HTMLElement | null>(null)
+watch(currentCardId, async () => {
+  if (props.card.tag !== 'EncounterCard') return
+  const from = takeEncounterDraw()
+  await nextTick()
+  const pane = cardPane.value
+  if (!from || !pane || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const to = pane.getBoundingClientRect()
+  if (to.width === 0) return
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2)
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2)
+  pane.animate(
+    [{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: 'none' }],
+    { duration: 420, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' },
+  )
+}, { immediate: true })
+
 // Who drew it: the treachery's own drawnBy in the state.
 const drawer = computed(() => {
   const id = Object.values(props.game.treacheries ?? {}).find((tr) => tr.cardId === currentCardId.value)?.drawnBy ?? null
@@ -53,6 +74,14 @@ const isFlipped = computed(() => Boolean(contents.value.isFlipped))
 const { cleanCode, dbCard, title: cardTitle, subname: cardSubname, typeLabel: cardTypeLabel, traits: cardTraits, textHtml: cardTextHtml, flavor: cardFlavor } =
   useCardText(rawCode, isFlipped, computed(() => props.title))
 
+// The revealed enemy's attack, drawn after the stat line as its two tokens (as the threat area does).
+const tokenArt = { damage: imgsrc('tokens/damage-token.png'), horror: imgsrc('tokens/horror-token.png') }
+const liveAttack = computed<{ damage: number; horror: number } | null>(() => {
+  const enemy = Object.values(props.game.enemies ?? {}).find((e) => e.cardId === currentCardId.value)
+  if (!enemy || ((enemy.healthDamage ?? 0) === 0 && (enemy.sanityDamage ?? 0) === 0)) return null
+  return { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
+})
+
 // Live stat line if this card corresponds to an Enemy or Location on the board
 const liveStatsLine = computed<string | null>(() => {
   const cid = currentCardId.value
@@ -69,10 +98,7 @@ const liveStatsLine = computed<string | null>(() => {
     if (enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined) {
       parts.push(t('hud.picker.enemyEvade', { value: enemy.modifiedEvade }))
     }
-    if ((enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0) {
-      parts.push(`${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`)
-    }
-    return parts.length > 0 ? parts.join(' · ') : null
+    return parts.length > 0 || liveAttack.value ? parts.join(' · ') : null
   }
   const location = Object.values(props.game.locations ?? {}).find((l) => l.cardId === cid)
   if (location && location.revealed) {
@@ -121,7 +147,7 @@ const isTreacheryCard = computed(
   >
     <template #card>
       <!-- Preserves CardView & the card-flight view-transition -->
-      <div class="crf-card-pane">
+      <div ref="cardPane" class="crf-card-pane">
         <div v-if="isEnemyCard && !sceneMissing" class="crf-scene" :style="cardStyle">
           <SceneEnemyCard
             :artId="sceneArtId"
@@ -160,11 +186,15 @@ const isTreacheryCard = computed(
       <span v-if="cardTraits" class="crf-meta__traits">{{ cardTraits }}</span>
     </div>
 
-    <div v-if="liveStatsLine" class="crf-stats-pill">{{ liveStatsLine }}</div>
+    <div v-if="liveStatsLine !== null" class="crf-stats-pill">
+      {{ liveStatsLine }}<template v-if="liveAttack"><template v-if="liveStatsLine"> · </template>{{ t('hud.investigatorHud.attackShort') }}
+        <span class="crf-attack"><img :src="tokenArt.damage" alt="" />{{ liveAttack.damage }}</span>
+        <span class="crf-attack crf-attack--horror"><img :src="tokenArt.horror" alt="" />{{ liveAttack.horror }}</span></template>
+    </div>
 
     <div v-if="cardTextHtml" class="crf-rules" v-html="cardTextHtml" />
 
-    <blockquote v-if="cardFlavor" class="crf-flavor">{{ cardFlavor }}</blockquote>
+    <blockquote v-if="cardFlavor" class="crf-flavor" v-html="cardFlavor" />
 
     <template #actions>
       <button
@@ -173,14 +203,13 @@ const isTreacheryCard = computed(
         :class="{ 'crf-continue-btn--waiting': questionWaiting }"
         @click="emit('continue')"
       >
-        <span v-if="questionWaiting" class="crf-waiting">{{ t('hud.revealModal.questionWaiting') }} ·</span>
         {{ t('hud.revealModal.continue') }} →
       </button>
     </template>
 
     <template #pill>
       <button type="button" @click="emit('continue')">
-        <template v-if="questionWaiting">{{ t('hud.revealModal.questionWaiting') }} · </template>{{ t('hud.revealModal.continue') }}
+        {{ t('hud.revealModal.continue') }}
       </button>
     </template>
   </FocusStage>
@@ -329,6 +358,25 @@ const isTreacheryCard = computed(
   text-shadow: none;
 }
 
+.crf-attack {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 400 0.9rem / 1 Arkham, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  vertical-align: -1px;
+}
+
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.crf-attack img {
+  width: auto;
+  height: 14px;
+}
+
+.crf-attack--horror img {
+  height: calc(14px * var(--horror-token-height));
+}
+
 .crf-rules {
   font-size: 0.98rem;
   line-height: 1.62;
@@ -349,12 +397,9 @@ const isTreacheryCard = computed(
   min-width: 170px;
 }
 
-/* A question of this seat's waits behind the reveal: the button says so and calls for the click. */
+/* A question of this seat's waits behind the reveal: the button calls for the click. */
 .crf-continue-btn--waiting {
   animation: crf-waiting-pulse 1.6s ease-in-out infinite;
-}
-.crf-waiting {
-  font-weight: 600;
 }
 @keyframes crf-waiting-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--usable) 70%, transparent); }

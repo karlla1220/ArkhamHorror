@@ -74,3 +74,28 @@ test('a group clue payment mirrors one row per payer and counts as asked', async
   const seat = interpretGameChoices(game, 'p-wendy').seatQuestions.find((s) => s.playerId === 'p-daisy')
   assert.ok(seat && seat.choiceCount > 0)
 })
+
+// Corpus 64 / 79: the mirror read the engine's SkillCombat and ChaosTokenGroupChoice raw.
+test('a skill pick and a chaos token pick mirror in words, not engine tags', async t => {
+  globalThis.localStorage ??= { getItem: () => null, setItem: () => {} }
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { seatMirrorRows } = await server.ssrLoadModule('/src/arkham/seatWaiting.ts')
+  const game = {
+    investigators: { c01001: { id: 'c01001', playerId: 'p1', cardCode: 'c01001', name: { title: 'Roland Banks' }, form: { tag: 'RegularForm' } } },
+    otherInvestigators: {},
+    question: {
+      p1: {
+        tag: 'ChooseOne',
+        choices: [
+          { tag: 'SkillLabel', skillType: 'SkillCombat', messages: [] },
+          { tag: 'ChaosTokenGroupChoice', investigatorId: 'c01001', step: { tag: 'Choose', tokenStrategy: 'CancelChoice', amount: 1, steps: [], tokenGroups: [] } },
+          { tag: 'ChaosTokenGroupChoice', investigatorId: 'c01001', step: { tag: 'ChooseMatchChoice', steps: [], tokenGroups: [] } },
+        ],
+      },
+    },
+  }
+  setActivePinia(createPinia())
+  const rows = seatMirrorRows(game, 'p1', (k) => `«${k}»`, null, 140)
+  assert.deepEqual(rows.map((r) => r.title), ['«gameUi.use» · «log.icon.combat»', '«gameUi.chooseTokensToCancel»', '«gameUi.choose»'])
+})

@@ -27,7 +27,7 @@ From backend state (reproducible):
 |---|---|---|
 | 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
-| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
+| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속; a Hidden card only the seat `GameCardOnly` names | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
 | 선택 창 (choice window) | The fallback for every question no other surface draws (story reads, amounts, searches, focused cards and tokens, a skill test's buttons outside its screen), on the 전체 선택 화면 (it was upstream's draggable window until 2026-12-15) | `ChoiceModal.vue` → `Question.vue` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
@@ -51,7 +51,7 @@ Reserved: 공지 (announcement) is the admin-written notice (`AnnouncementCard.v
 ## Screen rules
 One set of rules for every screen, phone and PC alike (decided 2026-12-15). The UI catalog shows where a screen breaks them.
 
-- **One press.** Pressing a target opens its 대상 시트; pressing a choice in it acts. A mark that can be undone (a mulligan pick, a commit) toggles on the target itself. A long press does nothing more than a press; a hover only previews. Nothing relies on the browser's back: every sheet and screen closes with its own 닫기 and a press outside.
+- **One press.** Pressing a target opens its 대상 시트; pressing a choice in it acts. A mark that can be undone (a commit) toggles on the target itself; a pick that cannot (a mulligan's card, which leaves the hand) is a choice like any other: its card view, then its button. A card view opened from a choice pages left and right through the other cards the same question lets be chosen, and no others; opened only to read, through the group it was read in (`useCardPages`); with no group, it does not page. The board's cards (enemies, locations, in-play cards) share one view, `CardViewHost`: a card asks for it (`useCardView`) rather than drawing its own; it pages only when the question is a pick among cards (a target to choose), not in an action window, where every card can be chosen and each view lists its own choices. A long press does nothing more than a press; a hover only previews. Nothing relies on the browser's back: every sheet and screen closes with its own 닫기 and a press outside.
 - **Three sizes of screen, no others.**
   - 전체 선택 화면: the choices are the point (mulligan, commit, search, story, amounts, deck choice, the generic choice screen). Full screen on a phone, a large centred panel on PC; same content and order. An eye toggle (a line icon, as every tool glyph: no emoji) steps it aside to show the board.
   - 대상 시트: the few things one target offers. It is the action menu: the same component, beside the target on PC, from the bottom on a phone.

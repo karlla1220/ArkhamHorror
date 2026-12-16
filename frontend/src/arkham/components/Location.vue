@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { useI18n } from 'vue-i18n'
 import { onBeforeUnmount, ComputedRef, ref, computed, watch, nextTick } from 'vue'
 import { useDebug } from '@/arkham/debug'
@@ -43,8 +44,8 @@ import { TokenType } from '@/arkham/types/Token'
 import { cardFacedown, referenceCard, Card } from '../types/Card'
 import useHighlighter from '@/composable/useHighlighter'
 import { useCompactLayout, useFinePointer } from '@/arkham/composables/useLayout'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useDbCardStore } from '@/stores/dbCards'
+import { isMassiveCard } from '@/arkham/interpreter/massiveEnemy'
 import { useSettings } from '@/stores/settings'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 
@@ -67,7 +68,9 @@ const compact = useCompactLayout()
 // A finger has no hover overlay to read a place by: a tap that answers nothing opens its card
 // view (the card, its text, and this seat's choices on it), as a hand card's tap does.
 const finePointer = useFinePointer()
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: props.location.id, code: cardArt(props.location.cardCode), flipped: !props.location.revealed && !props.location.enemyLocation })
 const dbCards = useDbCardStore()
 const settings = useSettings()
 
@@ -185,11 +188,13 @@ async function clicked(e: MouseEvent) {
       // Investigate focus: a lit location opens its ways to investigate it (an asset's too).
       if (boardHighlight.activeCategory.value === 'investigate' && boardHighlight.isFocusedTarget(id.value)) {
         openEntityPicker(id.value)
+      } else if (!finePointer.value && isBoardSurface(hub.value.surface) && choicesForEntity(id.value).length > 0) {
+        // A finger in an action window gets the place's target sheet, as a mouse does: its
+        // card as words and every way to use it as a row (move, investigate, its abilities).
+        openEntityPicker(id.value)
       } else if (!finePointer.value && (isBoardSurface(hub.value.surface) || cardAction.value === -1)) {
-        // A finger gets the place's card view, with every choice on it as a button (move,
-        // investigate, its abilities), as a hand card's tap gives; never the mouse's ability
-        // menu. A list that asks for a place (a spawn, a target) still takes it with one tap, below.
-        sheetOpen.value = true
+        // Nothing to do here, only to read: the card view.
+        openView()
       } else if (cardAction.value !== -1) {
         choose(cardAction.value)
       } else if (abilities.value.length > 0 && isBoardSurface(hub.value.surface) && choicesForEntity(id.value).length > 0) {
@@ -296,6 +301,24 @@ const enemies = computed(() => {
       !isCthulhuBoardEnemy(props.game.enemies[e].cardCode),
   )
 })
+
+/* A massive enemy is drawn larger. Engaged, it closes in on the location: it stands over the card's right
+ * side (last in the column, which is its top), the location casts a red shadow and the investigators here
+ * (all engaged with it) wear a red ring. The engine engages only a ready one (Helpers/Enemy.hs
+ * enemyEngagedInvestigators): exhausted, its list is empty and it falls back beside the card. */
+const massiveIds = computed(() =>
+  new Set(enemies.value.filter((e) => isMassiveCard(dbCards.getDbCard(cardArt(props.game.enemies[e].cardCode))))),
+)
+const closingInIds = computed(() =>
+  enemies.value.filter((e) => massiveIds.value.has(e) && (props.game.enemies[e].engagedInvestigators ?? []).length > 0),
+)
+const columnEnemies = computed(() => [
+  ...enemies.value.filter((e) => !closingInIds.value.includes(e)),
+  ...closingInIds.value,
+])
+const massiveEngagedIds = computed(
+  () => new Set(closingInIds.value.flatMap((e) => props.game.enemies[e].engagedInvestigators ?? [])),
+)
 
 const attachedEnemies = computed(() => {
   const enemyIds = props.location.enemies
@@ -676,7 +699,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :data-investigator-mini="investigator.id"
           :style="{ viewTransitionName: investigatorMovementName(investigator, location.id) }"
           class="investigator-mini-mover"
-          :class="{ 'investigator-mini-mover--moving': investigator.id === movingInvestigatorId }"
+          :class="{ 'investigator-mini-mover--moving': investigator.id === movingInvestigatorId, 'investigator-mini-mover--massive': massiveEngagedIds.has(investigator.id) }"
         >
           <span v-if="investigator.id === movingInvestigatorId" class="moving-badge">{{ t('hud.target.movingBadge') }}</span>
           <Investigator
@@ -709,7 +732,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       <div class="location-column">
         <div
           class="card-frame"
-          :class="{ explosion, 'location--objective': hasObjective, 'objective-ring': hasObjective }"
+          :class="{ explosion, 'location--objective': hasObjective, 'objective-ring': hasObjective, 'card-frame--massive': closingInIds.length > 0 }"
           ref="frame"
           @click="clicked"
           @drop="onDrop"
@@ -944,8 +967,9 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           @abilities-hover="abilitiesHovering = $event"
         />
         <Enemy
-          v-for="enemyId in enemies"
+          v-for="enemyId in columnEnemies"
           :key="enemyId"
+          :class="{ 'enemy--massive': massiveIds.has(enemyId), 'enemy--closing-in': closingInIds.includes(enemyId) }"
           :enemy="game.enemies[enemyId]"
           :style="{ viewTransitionName: `enemy-${enemyId}` }"
           :game="game"
@@ -988,15 +1012,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       :location="location"
       :playerId="playerId"
       @close="debugging = false"
-    />
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="cardArt(location.cardCode)"
-      :flipped="!location.revealed && !location.enemyLocation"
-      :choices="choicesForEntity(id)"
-      @choose="(idx) => { sheetOpen = false; choose(idx) }"
-      @close="sheetOpen = false"
     />
   </div>
 </template>
@@ -1342,6 +1357,45 @@ img.card.source-highlight {
 
 .location-asset-column {
   grid-area: assetsAndEnemies;
+}
+
+/* A massive enemy is half as large again; its tokens keep their size (--scene-enemy-token is set on :root). */
+.location-asset-column > .enemy--massive {
+  --scene-enemy-width: var(--scene-enemy-width-massive);
+}
+/* Closing in: raised by 45% of its width (its foot then ends 40-70% down the location, clear of the clue
+   disc at the card's bottom right). The top one (last child: the column is reversed) also slides over the
+   card's right side by 30% of its width, past the column gap (10px; none on a phone); a second one hangs
+   beside it, or it would cover the clue disc. Transforms, so the column keeps its layout. */
+.location-asset-column > .enemy--closing-in {
+  /* above a burning location's card (.card-frame:has(.on-fire), z-index 4), under an expanded
+     sealed-token panel (30000) */
+  position: relative;
+  z-index: var(--z-index-5);
+  transform: translateY(calc(var(--scene-enemy-width-massive) * -0.45));
+  filter: drop-shadow(-8px 8px 12px color-mix(in oklch, #7a1016 80%, transparent));
+}
+.location-asset-column > .enemy--closing-in:last-child {
+  transform: translate(calc(var(--scene-enemy-width-massive) * -0.3 - 10px), calc(var(--scene-enemy-width-massive) * -0.45));
+}
+@media (max-width: 1100px) and (orientation: portrait) {
+  .location-asset-column > .enemy--closing-in:last-child {
+    transform: translate(calc(var(--scene-enemy-width-massive) * -0.3), calc(var(--scene-enemy-width-massive) * -0.45));
+  }
+}
+/* The enemy casts a red shadow over the location from its side (top right), fading before the clue disc:
+   on the card only, no glow around it. */
+.card-frame--massive::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: linear-gradient(to bottom left, color-mix(in oklch, var(--threat) 60%, transparent), color-mix(in oklch, #7a1016 30%, transparent) 40%, transparent 75%);
+  pointer-events: none;
+  z-index: 1;
+}
+.investigator-mini-mover--massive > :deep(.portrait-container .portrait) {
+  box-shadow: 0 0 0 2px var(--threat), 0 0 10px color-mix(in oklch, var(--threat) 80%, transparent);
 }
 
 .location-vehicle-asset-column {

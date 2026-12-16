@@ -1,10 +1,14 @@
 <script lang="ts" setup>
 import { encounterBack } from '@/arkham/cardArt'
+import { rememberEncounterDraw } from '@/arkham/cardFlight'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useCardPages } from '@/arkham/composables/useCardPages'
+import { pageOfRef, useCardView } from '@/arkham/composables/useCardView'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -163,6 +167,7 @@ watch(
   () => JSON.stringify(props.game.question?.[props.playerId] ?? null),
   () => {
     minimized.value = false
+    drawing.value = false
   },
 )
 
@@ -173,6 +178,18 @@ const isEncounterDeckTarget = (item: InterpretedChoice) =>
 const encounterDraw = computed(
   () => displayChoices.value.length > 0 && displayChoices.value.every(isEncounterDeckTarget),
 )
+/* One deck to draw from (the mythos draw, Delve Too Deep): the scenario's own moment, a
+ * scene with the back itself to press, which the reveal then turns over (cardFlight.ts).
+ * Two decks to choose between stay a list. */
+const encounterScene = computed(() => encounterDraw.value && displayChoices.value.length === 1 && !doneChoice.value)
+// Pressed: the back lifts until the question moves on. A second press stays possible: Game.vue
+// drops one while an answer is in flight, and a dropped first press must not leave it dead.
+const drawing = ref(false)
+function drawEncounter(event: MouseEvent) {
+  drawing.value = true
+  rememberEncounterDraw((event.currentTarget as HTMLElement).getBoundingClientRect())
+  selectItem(displayChoices.value[0])
+}
 
 const headerText = computed(() => {
   if (encounterDraw.value) return t('hud.target.encounterDrawHeader')
@@ -274,6 +291,36 @@ function selectItem(item: InterpretedChoice) {
   emit('choose', item.index)
 }
 
+/* A hand card asked for (the mulligan, a card to discard) is pressed twice, as every target
+ * is (AGENTS.md, Screen rules: one press): the press opens its card view, read whole, and
+ * the choice is the view's button. A pick here is not undone by pressing again -- the card
+ * leaves the hand -- and the game has no clock to hurry it. Paged through the grid's cards. */
+const cardPages = useCardPages(() => displayChoices.value, (c) => c.targetRef?.cardCode ?? null)
+function openCard(i: number) {
+  highlight.clearHover()
+  cardPages.open(i)
+}
+function chooseFromSheet(index: number) {
+  cardPages.close()
+  emit('choose', index)
+}
+
+/* A row's art is the card itself to read (AGENTS.md, Screen rules: say what to press to read a
+ * card): a press on it opens the board's card view, which pages through this question's other
+ * targets and can choose too; a press on the rest of the row chooses at once. */
+const cardView = useCardView()
+function viewPage(item: InterpretedChoice) {
+  if (isEncounterDeckTarget(item)) return null
+  const ref = item.targetRef ?? item.sourceRef
+  return ref && !ref.inHand ? pageOfRef(props.game, ref) : null
+}
+function viewItem(item: InterpretedChoice) {
+  const page = viewPage(item)
+  if (!page) return
+  highlight.clearHover()
+  cardView.open(page)
+}
+
 function cancelMoveMode() {
   highlight.clearFocusedTargets()
 }
@@ -337,6 +384,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       <button type="button" class="target-prompt-bar__cancel" @click="cancelMoveMode">{{ t('cancel') }}</button>
     </div>
   </template>
+  <FocusStage
+    v-else-if="visible && encounterScene"
+    v-model:minimized="minimized"
+    class="encounter-draw-stage"
+    tone="threat"
+    :label="headerText"
+    :title="headerText"
+    :question="game.question?.[playerId]"
+  >
+    <button
+      type="button"
+      class="encounter-draw-card"
+      :class="{ 'encounter-draw-card--drawing': drawing }"
+      :aria-label="t('hud.target.encounterDraw')"
+      @click="drawEncounter"
+    >
+      <img :src="encounterBack()" alt="" class="card no-overlay" />
+    </button>
+    <p class="encounter-draw-hint">{{ t('hud.target.encounterDrawHint') }}</p>
+  </FocusStage>
   <!-- Not on the map: the choices are the point, on the 전체 선택 화면 (Screen rules). -->
   <FocusStage
     v-else-if="visible && !onMap"
@@ -351,13 +418,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   >
     <div v-if="handCardChoices" class="target-card-grid">
       <HybridCard
-        v-for="item in displayChoices"
+        v-for="(item, i) in displayChoices"
         :key="item.targetRef!.cardId ?? item.targetRef!.id"
         :code="item.targetRef!.cardCode!"
         :name="chipTitle(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
-        @click="selectItem(item)"
+        @click="openCard(i)"
+      />
+      <CardSheet
+        v-if="cardPages.sheet.value && cardPages.current.value"
+        :game="game"
+        :code="cardPages.sheet.value.code"
+        :choices="[cardPages.current.value]"
+        :pos="cardPages.sheet.value.pos"
+        :prev-code="cardPages.sheet.value.prevCode"
+        :next-code="cardPages.sheet.value.nextCode"
+        @prev="cardPages.page(-1)"
+        @next="cardPages.page(1)"
+        @choose="chooseFromSheet"
+        @close="cardPages.close()"
       />
     </div>
     <div v-else class="target-prompt-stage__list">
@@ -371,6 +451,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         :overlay-id="chipOverlayId(item)"
         :sideways="chipIsSideways(item)"
         :dashed="item.isFallback"
+        :zoom="viewPage(item) !== null"
+        @zoom="viewItem(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectItem(item)"
@@ -435,6 +517,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         :overlay-id="chipOverlayId(item)"
         :sideways="chipIsSideways(item)"
         :dashed="item.isFallback"
+        :zoom="viewPage(item) !== null"
+        @zoom="viewItem(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
         @click="selectItem(item)"
@@ -455,6 +539,58 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 </template>
 
 <style scoped>
+/* The encounter deck's back, large in the middle of the dark: it breathes a red glow until
+ * pressed, then lifts as it is drawn. Sized as the reveal's card, which takes it over.
+ * (A flicker was tried: hard on the eyes on a phone.) */
+/* Nothing here scrolls: the glow and the lift spill past the body's box instead of being cut.
+ * :global, as the stage is teleported out of this component's scope. */
+:global(.encounter-draw-stage .fs-body) {
+  overflow: visible;
+}
+.encounter-draw-card {
+  align-self: center;
+  margin: 12px 0;
+  width: 280px;
+  aspect-ratio: var(--card-aspect, 0.705);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 14px;
+  animation: encounter-draw-breathe 2.4s ease-in-out infinite;
+  transition: transform 0.25s ease;
+}
+.encounter-draw-card .card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  border: 2px solid var(--threat);
+}
+.encounter-draw-card:hover,
+.encounter-draw-card:focus-visible {
+  transform: translateY(-6px) scale(1.02);
+}
+.encounter-draw-card--drawing {
+  transform: translateY(-14px) scale(1.05);
+  animation-duration: 0.8s;
+}
+.encounter-draw-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+@keyframes encounter-draw-breathe {
+  0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 18px color-mix(in oklch, var(--threat) 35%, transparent); }
+  50% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 46px color-mix(in oklch, var(--threat) 75%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .encounter-draw-card { animation: none; transition: none; box-shadow: 0 0 30px 4px color-mix(in oklch, var(--threat) 60%, transparent); }
+}
+@media (max-width: 1100px) {
+  .encounter-draw-card { width: 200px; }
+}
+
 .target-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
@@ -557,17 +693,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   min-height: 34px;
 }
 
-/* Phone: the narrow column keeps the names and drops the art (the map shows it). */
+/* Phone: the narrow column keeps the art as an enemy pick does, for its magnifier: a place is
+   read from its art before it is picked. */
 @media (max-width: 1100px) {
   .target-prompt-bar--stacked {
     max-height: 40vh;
     padding: 6px;
-  }
-  .target-prompt-bar--stacked :deep(.wide-tile) {
-    grid-template-columns: 1fr;
-  }
-  .target-prompt-bar--stacked :deep(.wide-tile__art) {
-    display: none;
   }
   /* A finger's size: the glyph alone was 25×16. */
   .target-prompt-bar__minimize {

@@ -1,5 +1,7 @@
 html {
   color-scheme: dark;
+  /* Mobile browsers paint a grey rectangle over whatever is tapped; every press here has its own state ring. */
+  -webkit-tap-highlight-color: transparent;
   interpolate-size: allow-keywords;
 }
 

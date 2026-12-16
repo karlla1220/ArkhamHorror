@@ -18,6 +18,8 @@ export interface PromptHeaderOptions {
   fallbackSourceRef?: EntityRef | null
   /** Prefer modal-style default ("선택하세요") vs target-bar default ("대상을 선택하세요"). */
   defaultStyle?: 'target' | 'choice'
+  /** The source left out of the prompt: the caller shows it on its own line (promptSourceName). */
+  sourceApart?: boolean
 }
 
 /**
@@ -209,6 +211,23 @@ function formatRawLabel(raw: string, t: TranslateFn): string {
  * 5. All 30 `QuestionType` leaf variants + selection count (`ChooseN`, `ChooseUpToN`, `ChooseSome`)
  * 6. Automatic `{source} — ` prefix when `promptSourceRef` / `fallbackSourceRef` is known
  */
+/** The name of the card the question comes from, as resolvePromptHeader reads it ('' for none). */
+export function promptSourceName(
+  hub: ActionHubViewModel,
+  game: Game,
+  dbCards: ReturnType<typeof useDbCardStore>,
+  t: TranslateFn,
+  options: PromptHeaderOptions = {},
+): string {
+  if (hub.promptTitle && hub.promptTitle !== '@none') return ''
+  const ref =
+    hub.promptSourceRef ??
+    (hub.surface !== 'actions' && !hub.envelope?.isPlayerWindow ? options.fallbackSourceRef ?? null : null)
+  const name = ref ? resolveEntityDisplayName(game, dbCards, ref, t) : ''
+  // A name not found reads back as the bare id: no name is better than that.
+  return name === ref?.id ? '' : name
+}
+
 export function resolvePromptHeader(
   hub: ActionHubViewModel,
   game: Game,
@@ -225,12 +244,7 @@ export function resolvePromptHeader(
     return formatRawLabel(explicitRaw, t)
   }
 
-  const effectiveSourceRef =
-    hub.promptSourceRef ??
-    (hub.surface !== 'actions' && !hub.envelope?.isPlayerWindow ? options.fallbackSourceRef ?? null : null)
-  const sourceName = effectiveSourceRef
-    ? resolveEntityDisplayName(game, dbCards, effectiveSourceRef, t)
-    : ''
+  const sourceName = options.sourceApart ? '' : promptSourceName(hub, game, dbCards, t, options)
 
   const withSource = (prompt: string): string => {
     if (!sourceName || prompt.includes(sourceName)) return prompt
