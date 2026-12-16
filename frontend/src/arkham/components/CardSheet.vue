@@ -15,6 +15,9 @@ import { useCardText } from '@/arkham/composables/useCardText'
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
 import { choiceRowTitle } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice } from '@/arkham/interpreter'
+import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
+import KeywordGuide from '@/arkham/components/KeywordGuide.vue'
+import { useCardStore } from '@/stores/cards'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -23,6 +26,8 @@ const props = withDefaults(
     // Only to name the choices' buttons: a card read with no choice (a modifier's source) needs none.
     game?: Game | null
     code: string
+    /** The entity on the board this is the view of, for the modifiers on it (a keyword granted). */
+    entityId?: string | null
     eyebrow?: string
     choices?: InterpretedChoice[]
     flipped?: boolean
@@ -33,7 +38,7 @@ const props = withDefaults(
     prevCode?: string | null
     nextCode?: string | null
   }>(),
-  { game: null, eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
+  { game: null, entityId: null, eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
 )
 const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [] }>()
 
@@ -43,6 +48,14 @@ const text = useCardText(toRef(props, 'code'), toRef(props, 'flipped'))
 // The face the table shows: a flipped card (an unrevealed place) never shows the side it hides.
 const image = computed(() => cardImage(text.cleanCode.value, props.flipped ? 'b' : ''))
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
+
+// What each of an enemy's keywords does, as the hover overlay tells a mouse.
+const cardStore = useCardStore()
+const keywordGuide = computed(() => {
+  const printed = cardStore.cards.find((d) => d.cardCode === `c${props.code.replace(/^c/, '')}`)?.keywords ?? []
+  const enemy = props.entityId ? props.game?.enemies?.[props.entityId] : null
+  return guidedKeywords(printed, enemy?.modifiers ?? [])
+})
 // The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
 // and a press on its menu row read alike (AGENTS.md, Screen rules).
 const labelOf = (c: InterpretedChoice) => (props.game ? choiceRowTitle(c, props.game, dbCards, t, te) : '')
@@ -119,6 +132,7 @@ function choose(index: number) {
           <span v-if="text.subname.value" class="card-sheet__subname">{{ text.subname.value }}</span>
           <span v-if="meta" class="card-sheet__meta">{{ meta }}</span>
           <div v-if="text.textHtml.value" class="card-sheet__rules" v-html="text.textHtml.value" />
+          <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-sheet__keywords" />
           <blockquote v-if="text.flavor.value" class="card-sheet__flavor">{{ text.flavor.value }}</blockquote>
         </div>
         <div class="card-sheet__actions">
@@ -284,6 +298,10 @@ function choose(index: number) {
 .card-sheet__rules {
   font-size: 0.85rem;
   line-height: 1.55;
+}
+.card-sheet__keywords {
+  --keyword-guide-name: var(--usable);
+  font-size: 0.8rem;
 }
 .card-sheet__flavor {
   margin: 0;
