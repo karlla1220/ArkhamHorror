@@ -115,7 +115,10 @@
     "kindInvestigator": "Investigator",
     "kindAsset": "Asset",
     "addDamage": "Damage",
-    "addHorror": "Horror"
+    "addHorror": "Horror",
+    "pool": "To place",
+    "last": "Last",
+    "willFall": "Will fall"
   },
   "genericChoice": {
     "peek": "Look at the board",
