@@ -1320,6 +1320,13 @@ function chooseFromSheet(index: number) {
 .fs .amount-form {
   padding: 0;
 }
+/* The window's panel is the width; the old window's 75vw cap left the rows short of its right
+   edge (a phone's 358px content cut to 292px). */
+.fs .question-label {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+}
 .fs .amount-contents legend,
 .fs .dropdown legend {
   color: var(--gothic-gold-bright);
