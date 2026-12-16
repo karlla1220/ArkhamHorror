@@ -18,7 +18,7 @@
     "basicEvade": "Basic Evade",
     "basicEvadeTarget": "Evade · {name}",
     "basicInvestigate": "Basic Investigate",
-    "basicInvestigateTarget": "Investigate · {name}",
+    "basicInvestigateTarget": "Basic Investigate · {name}",
     "moveToTarget": "Move · {name}",
     "engageTarget": "Engage · {name}",
     "engageFromHost": "Engage · {name} (from {host})"
