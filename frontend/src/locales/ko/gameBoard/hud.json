@@ -115,7 +115,10 @@
     "kindInvestigator": "조사자",
     "kindAsset": "자산",
     "addDamage": "피해",
-    "addHorror": "공포"
+    "addHorror": "공포",
+    "pool": "놓을 토큰",
+    "last": "마지막",
+    "willFall": "쓰러짐 예정"
   },
   "genericChoice": {
     "peek": "보드 보기",
