@@ -364,6 +364,33 @@ export function forcedParagraphsHtml(html: string, words: string[]): string {
   return quoted.length > 0 ? quoted.join('<br>') : html
 }
 
+/** A forced ability's text on the face that prints it. The backend says the ability is forced
+ *  (ForcedAbility) but not on which face it is printed, and 45 cards print theirs only on the back
+ *  (Curtain Call's The Stranger 2b, many locations' unrevealed side); 28 print one on each face.
+ *  So read the face the state shows first (an unrevealed location, an act or agenda out of play:
+ *  the back), then the other; null when neither face opens or grants a forced ability. */
+export function forcedFaceHtml(
+  game: Game,
+  dbCards: CardLookup | null | undefined,
+  ref: EntityRef | null | undefined,
+  words: string[],
+): string | null {
+  const code = normalizeCardCode(ref?.cardCode)
+  const card = code ? dbCards?.getDbCard?.(code) ?? dbCards?.dbCardsIndex?.get(code) : null
+  if (!card || !ref) return null
+  const backFirst =
+    (ref.kind === 'location' && game.locations?.[ref.id]?.revealed === false) ||
+    ((ref.kind === 'act' || ref.kind === 'agenda') && ref.isGhost)
+  const faces = backFirst ? [card.back_text, card.text] : [card.text, card.back_text]
+  for (const text of faces) {
+    if (!text) continue
+    const html = replaceArkhamDbText(text.replace(/\n+/g, ' · '))
+    const forced = forcedParagraphsHtml(html, words)
+    if (forced !== html) return forced
+  }
+  return null
+}
+
 export function formatWindowTag(tag: string, t: TranslateFn): string {
   return tryT(t, `hud.windows.${tag}`, tag.replace(/([a-z])([A-Z])/g, '$1 $2'))
 }
