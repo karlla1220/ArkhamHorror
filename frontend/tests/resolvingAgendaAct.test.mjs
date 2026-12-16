@@ -23,5 +23,9 @@ test('an agenda or act on its back side is the one being resolved', async t => {
   const resolvingAct = findResolvingAgendaAct({ agendas: { a: agenda('A') }, acts: { b: act('B') } })
   assert.equal(resolvingAct?.kind, 'act')
   assert.equal(resolvingAct?.stepLabel, '1b')
+  const stranger = (id) => findResolvingAgendaAct({ agendas: {}, acts: { b: { id, sequence: { number: 2, side: 'B' } } } })?.backImageUrl
+  assert.match(stranger('c03047b'), /03047bb\./, 'a versioned act shows its own back, not its front')
+  assert.match(stranger('c03047a'), /03047ab\./)
+  assert.match(stranger('c03047c'), /03047cb\./)
   assert.equal(findResolvingAgendaAct({ agendas: { a: agenda('C') }, acts: {} }), null, 'a second chain front is not mid-resolution')
 })
