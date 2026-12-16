@@ -71,7 +71,7 @@ import { useCardStore } from '@/stores/cards'
 import { skillTestCause } from '@/arkham/skillTestCause'
 import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
-import { skillTestKeywords } from '@/arkham/interpreter/skillTestKeywords'
+import { skillTestKeywords } from '@/arkham/interpreter/enemyKeywords'
 import { asCardCode } from '@/arkham/types/Card'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { abilityUseKey } from '@/arkham/types/Investigator'
@@ -1027,7 +1027,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             'st-keyword--spared': !k.off && k.when === 'fail' && duelVerdict === 'success',
           }]"
         >
-          <b class="st-keyword__name">{{ t(`hud.skillTest.keyword.${k.keyword}.name`) }}</b>
+          <b class="st-keyword__name">{{ t(`hud.keyword.${k.keyword}.name`) }}</b>
           <span v-if="k.off" class="st-keyword__why">{{ t(`hud.skillTest.keyword.off.${k.off}`) }}</span>
           <span v-else class="st-keyword__text">{{ t(`hud.skillTest.keyword.${k.keyword}.text`) }}</span>
           <span v-if="!k.off" class="st-keyword__when">{{ t(`hud.skillTest.keyword.when.${k.when}`) }}</span>

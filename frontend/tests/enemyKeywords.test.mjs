@@ -3,10 +3,10 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
-test("the target enemy's keywords that answer a skill test", async t => {
+test("an enemy's keywords: the ones a skill test answers, and the card view's guide", async t => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { skillTestKeywords } = await server.ssrLoadModule('/src/arkham/interpreter/skillTestKeywords.ts')
+  const { skillTestKeywords, guidedKeywords } = await server.ssrLoadModule('/src/arkham/interpreter/enemyKeywords.ts')
   const { modifierDecoder } = await server.ssrLoadModule('/src/arkham/types/Modifier.ts')
   const { cardDefDecoder } = await server.ssrLoadModule('/src/arkham/types/CardDef.ts')
   const mod = (type) => modifierDecoder.decodeToPromise({ type, source: { tag: 'GameSource' }, card: null })
@@ -32,4 +32,12 @@ test("the target enemy's keywords that answer a skill test", async t => {
   assert.deepEqual(on(skillTestKeywords('Evade', [], false, [await mod({ tag: 'AddKeyword', contents: { tag: 'Alert' } })])), ['Alert:fail:on'])
   assert.deepEqual(on(skillTestKeywords('Fight', ['Retaliate'], false, [await mod({ tag: 'RemoveKeyword', contents: { tag: 'Retaliate' } })])), ['Retaliate:fail:removed'])
   assert.deepEqual(on(skillTestKeywords('Fight', ['Retaliate'], false, [await mod({ tag: 'IgnoreRetaliate' })])), ['Retaliate:fail:ignored'])
+
+  // The card view explains every keyword it knows, in its own order, printed or granted.
+  const guide = (printed, mods) => guidedKeywords(printed, mods).map(({ keyword, added, removed }) => `${keyword}${added ? '+' : ''}${removed ? '-' : ''}`)
+  assert.deepEqual(guide(['Retaliate', 'Peril', 'Hunter'], []), ['Hunter', 'Retaliate'])
+  assert.deepEqual(
+    guide(['Hunter', 'Retaliate'], [await mod({ tag: 'AddKeyword', contents: { tag: 'Alert' } }), await mod({ tag: 'RemoveKeyword', contents: { tag: 'Hunter' } })]),
+    ['Hunter-', 'Retaliate', 'Alert+'],
+  )
 })

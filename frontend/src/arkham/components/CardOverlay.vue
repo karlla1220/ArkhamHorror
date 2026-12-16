@@ -33,6 +33,7 @@ import {
 } from '@/arkham/modifierDisplay'
 import { useDbCardStore, ArkhamDBCard } from '@/stores/dbCards'
 import { useCardStore } from '@/stores/cards'
+import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
 import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
 import type { Customization } from '@/arkham/types/Customization'
 import { translateTrait } from '@/arkham/cardDetails'
@@ -1056,6 +1057,15 @@ const upgradeLines = computed<string[] | null>(() => {
   return lines?.map((l) => replaceArkhamDbText(l)) ?? null
 })
 const showSheet = computed(() => !!customizationsCard.value && upgradeLines.value === null)
+
+/* What each of an enemy's keywords does, printed or granted by an effect (read off the
+ * card's `data-modifiers`). A translated image already carries the card's own text, so
+ * then the panel holds this guide alone. */
+const keywordGuide = computed(() => {
+  if (!cardCode.value) return []
+  const printed = cardDefs.cards.find((d) => d.cardCode === `c${cardCode.value}`)?.keywords ?? []
+  return guidedKeywords(printed, jsonDs<WireModifier[]>('modifiers'))
+})
 const hasUpgradePanel = computed(() => !!upgradeLines.value?.length)
 
 /* =============================================================================
@@ -1719,14 +1729,14 @@ watchEffect(() => {
 
     <div
       class="card-data"
-      v-if="dbCardData"
-      :class="{ reversed, Reversed: upsideDown, [`faction-${dbCardFactionCode || 'neutral'}`]: true }"
+      v-if="dbCardData || keywordGuide.length > 0"
+      :class="{ reversed, Reversed: upsideDown, [`faction-${dbCardFactionCode || 'neutral'}`]: true, 'card-data--guide-only': !dbCardData }"
     >
-      <div class="card-data-header">
+      <div v-if="dbCardData" class="card-data-header">
         <p v-if="dbCardName"><b v-html="dbCardNameHtml"></b></p>
       </div>
       <div class="card-data-body">
-        <div class="card-info">
+        <div v-if="dbCardData" class="card-info">
           <div>
             <p v-if="dbCardTypeName">{{ dbCardTypeName }}</p>
             <p v-if="dbCardTraits"><span style="font-style: italic;">{{ dbCardTraits }}</span></p>
@@ -1740,6 +1750,14 @@ watchEffect(() => {
         </div>
         <div v-if="dbCardFlavor" class="card-flavor">
           <p v-html="dbCardFlavor"></p>
+        </div>
+        <div v-if="keywordGuide.length > 0" class="card-keyword-guide">
+          <p v-for="k in keywordGuide" :key="k.keyword" :class="{ 'card-keyword-guide--removed': k.removed }">
+            <b>{{ $t(`hud.keyword.${k.keyword}.name`) }}</b>
+            {{ $t(`hud.keyword.${k.keyword}.rule`) }}
+            <span v-if="k.added" class="card-keyword-guide__tag">{{ $t('hud.keyword.added') }}</span>
+            <span v-if="k.removed" class="card-keyword-guide__tag">{{ $t('hud.keyword.removed') }}</span>
+          </p>
         </div>
       </div>
     </div>
@@ -1924,6 +1942,49 @@ watchEffect(() => {
 
 .card-data-body > *:not(:first-child) {
   margin-top: 8px;
+}
+
+/* The keyword guide: under the card's text, or alone when the image is already translated. */
+.card-data--guide-only {
+  aspect-ratio: auto;
+  align-self: flex-start;
+}
+.card-data--guide-only .card-data-body {
+  border-radius: 12px;
+}
+.card-keyword-guide {
+  font-family: sans-serif;
+  font-size: 0.9em;
+  line-height: 1.45;
+  word-break: keep-all;
+  white-space: normal;
+}
+.card-data-body > .card-keyword-guide:not(:first-child) {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.25);
+}
+.card-keyword-guide p + p {
+  margin-top: 5px;
+}
+.card-keyword-guide b {
+  color: #7a1c1c;
+  margin-right: 4px;
+}
+.card-keyword-guide__tag {
+  font-size: 0.85em;
+  background: #2b5d8a;
+  color: #fff;
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+.card-keyword-guide--removed {
+  opacity: 0.55;
+}
+.card-keyword-guide--removed b {
+  text-decoration: line-through;
 }
 
 .card-data-body :deep(span[class$="-icon"]),
