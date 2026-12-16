@@ -748,18 +748,9 @@ const traumaKind = (text: string) => {
 
 const traumaIcon = (text: string) => {
   switch (traumaKind(text)) {
-    case 'health': return imgsrc('icons/health-icon.png')
-    case 'horror': return imgsrc('icons/horror-icon.png')
+    case 'health': return imgsrc('tokens/damage-token.png')
+    case 'horror': return imgsrc('tokens/horror-token.png')
     default: return null
-  }
-}
-
-const traumaIconStyle = (text: string) => {
-  const icon = traumaIcon(text)
-  if (!icon) return {}
-  return {
-    maskImage: `url(${icon})`,
-    WebkitMaskImage: `url(${icon})`,
   }
 }
 
@@ -1170,11 +1161,12 @@ function chooseFromSheet(index: number) {
                       :class="traumaKind(amountChoice.title) ? `amount-choice--${traumaKind(amountChoice.title)}` : null"
                     >
                       <label :for="`payment-choice-${amountChoice.choiceId}`">
-                        <span
+                        <img
                           v-if="traumaIcon(amountChoice.title)"
                           class="amount-choice-icon"
-                          :style="traumaIconStyle(amountChoice.title)"
-                        ></span>
+                          :src="traumaIcon(amountChoice.title)!"
+                          alt=""
+                        />
                         <span>{{ localizeAmountTitle(amountChoice.title) }}</span>
                       </label>
                       <span class="amount-stepper">
@@ -1230,11 +1222,12 @@ function chooseFromSheet(index: number) {
                       :class="traumaKind(paymentChoice.label) ? `amount-choice--${traumaKind(paymentChoice.label)}` : null"
                     >
                       <label :for="`choice-${paymentChoice.choiceId}`">
-                        <span
+                        <img
                           v-if="traumaIcon(paymentChoice.label)"
                           class="amount-choice-icon"
-                          :style="traumaIconStyle(paymentChoice.label)"
-                        ></span>
+                          :src="traumaIcon(paymentChoice.label)!"
+                          alt=""
+                        />
                         <span v-html="paymentChoiceLabel(paymentChoice.label)"></span>
                       </label>
                       <span class="amount-stepper">
@@ -1938,15 +1931,13 @@ h2 {
 
 .amount-choice-icon {
   flex-shrink: 0;
-  width: 1.15em;
+  width: auto;
   height: 1.15em;
-  background-color: currentColor;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  -webkit-mask-size: contain;
+}
+
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.amount-choice--horror .amount-choice-icon {
+  height: calc(1.15em * var(--horror-token-height));
 }
 
 .amount-input {
