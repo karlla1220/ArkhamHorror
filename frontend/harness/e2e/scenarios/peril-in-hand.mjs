@@ -3,7 +3,10 @@
 // inside the hand area, the fan's --fan-* style on its slot, and no ability button left hanging
 // under it on a phone (its ability goes to the card's own menu). It is Hidden: the other seats
 // are not shown its reveal and never see its face. A reload of Roland's window shows the same.
-import { id } from '../steps.mjs'
+// Its →→ (discard it) is lit in the threat colour, not the gold of his own cards, and a press
+// on it is a press on a place: a finger gets the card view, a mouse the action list beside it,
+// each with the discard as a row (no ability button on or under the card).
+import { id, answerCard } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
 export const fixture = 'curtain-call-3p.json'
@@ -32,8 +35,8 @@ const inFan = (c) =>
       // How far the card stands above the hand area's top edge (the fan lifts the middle card a little).
       above: Math.round(area.top - r.top),
       fanStyle: (slot.getAttribute('style') ?? '').includes('--fan-dx'),
-      // Ability buttons beside the face: a mouse has them over the card; a finger opens the
-      // card's own menu, so on a phone none hangs there (the grey box under the card).
+      // Ability buttons beside the face (the grey box that hung under it): none on any device,
+      // its ability is a row of its choices.
       looseButtons: slot.querySelectorAll('.treachery > .button').length,
     }
   }, WHISPERS)
@@ -66,6 +69,7 @@ export const steps = [
       for (const n of c.names) {
         const ok = c.page(n).locator('.crf-backdrop .crf-continue-btn')
         if (await ok.count()) await c.press(ok.first())
+        if (!c.touch) await c.page(n).mouse.move(2, 898) // off the board: 계속 stood over the hand, whose hover preview would cover it
       }
       await c.decides('roland')
       return 'the reveal in Roland\'s window only'
@@ -75,12 +79,15 @@ export const steps = [
     name: "Whispers stands in Roland's fan as a hand card does: same width, in the hand area, the fan's style, no loose button",
     shot: 'in-hand',
     run: async (c) => {
+      // The card flies from the reveal to its slot (a view transition); measure once it has landed.
+      await c.until('the flight to the hand to end', async () =>
+        !(await c.page('roland').evaluate(() => document.documentElement.matches(':active-view-transition'))) || 'in flight')
       const got = await c.until('Whispers in the fan', async () => {
         const f = await inFan(c)
         if (typeof f === 'string') return f
-        return (Math.abs(f.width - f.handWidth) <= 2 && f.above < 40 && f.fanStyle && (!c.touch || f.looseButtons === 0)) || JSON.stringify(f)
+        return (Math.abs(f.width - f.handWidth) <= 2 && f.above < 40 && f.fanStyle && f.looseButtons === 0) || JSON.stringify(f)
       }, 20000)
-      return `width ${got.width} (a hand card ${got.handWidth}), ${got.above}px above the hand area, fan style, ${c.touch ? 'no loose button' : `${got.looseButtons} ability button over it`}`
+      return `width ${got.width} (a hand card ${got.handWidth}), ${got.above}px above the hand area, fan style, no ability button`
     },
   },
   {
@@ -100,6 +107,39 @@ export const steps = [
       const f = await inFan(c)
       if (typeof f === 'string' || Math.abs(f.width - f.handWidth) > 2 || f.above >= 40 || !f.fanStyle) throw new Error(JSON.stringify(f))
       return `same screen; width ${f.width}, ${f.above}px above the hand area`
+    },
+  },
+  {
+    name: 'Its →→ is lit in the threat colour; a press opens its choices (a finger: the card view; a mouse: the action list), and the discard row spends 2 actions',
+    shot: 'choices',
+    run: async (c) => {
+      const p = c.page('roland')
+      const card = (q) => q.locator(`.hand-fan > .card-container[data-index="${WHISPERS}"] .treachery .card`)
+      const mark = await card(p).evaluate((el) => {
+        const threat = getComputedStyle(document.documentElement).getPropertyValue('--threat').trim()
+        const probe = document.createElement('i')
+        probe.style.color = threat
+        document.body.append(probe)
+        const want = getComputedStyle(probe).color
+        probe.remove()
+        return { lit: el.classList.contains('treachery--can-interact'), border: getComputedStyle(el).borderTopColor, want }
+      })
+      if (!mark.lit || mark.border !== mark.want) throw new Error(`mark ${JSON.stringify(mark)}`)
+      const before = (await c.engine.get()).investigators.c01001.remainingActions
+      if (c.touch) {
+        await answerCard(c, 'roland', card)
+      } else {
+        await c.press(card(p))
+        const row = p.locator('.action-picker-backdrop .wide-tile')
+        await c.until('the action list beside it', async () => (await row.count()) === 1 || `${await row.count()} rows`)
+        await c.answer('roland', () => row.first())
+      }
+      await c.until('Whispers discarded', async () => {
+        const g = await c.engine.get()
+        const t = Object.values(g.treacheries).find((t) => t.cardId === WHISPERS)
+        return (!t && g.investigators.c01001.remainingActions === before - 2) || `treachery ${JSON.stringify(t?.placement ?? null)}, actions ${before} → ${g.investigators.c01001.remainingActions}`
+      }, 20000)
+      return `lit ${mark.border}; discarded for 2 actions (${before} → ${before - 2})`
     },
   },
 ]

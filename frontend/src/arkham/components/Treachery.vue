@@ -13,9 +13,9 @@ import TokenPool from '@/arkham/components/TokenPool.vue';
 import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
-import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
@@ -52,10 +52,7 @@ function startDrag(event: DragEvent) {
 const choose = (idx: number) => emits('choose', idx)
 
 const debug = useDebug()
-// A finger has no hover: an in-hand treachery's abilities open as a menu on a tap.
 const finePointer = useFinePointer()
-const cardFrame = ref<HTMLElement | null>(null)
-const showAbilities = ref(false)
 
 const image = computed(() => cardImage(props.treachery.cardCode))
 const id = computed(() => props.treachery.id)
@@ -109,17 +106,23 @@ const abilities = computed(() => {
 
 const tokenOverrides = { Damage: { type: 'damage' } }
 const cardAction = computed(() => choices.value.findIndex(canInteract))
-const canUseMobileAbilityMenu = computed(() => !finePointer.value && props.isInHand && abilities.value.length > 0)
-const canHighlight = computed(() => cardAction.value !== -1 || canUseMobileAbilityMenu.value)
+// In hand, a card with an ability to use is lit as well (in the threat colour: the scenario's card).
+const canHighlight = computed(() => cardAction.value !== -1 || (!!props.isInHand && abilities.value.length > 0))
 
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
-const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const { hub, choicesForEntity, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
 const sheetOpen = ref(false)
 
 function handleCardClick() {
-  if (canUseMobileAbilityMenu.value) {
-    showAbilities.value = true
+  /* In hand, as a place is pressed (Location.vue): a finger gets the card view with every
+   * choice on it; a mouse, the board's action list beside the card. A question that asks
+   * for this card is still answered with one press. */
+  if (props.isInHand) {
+    const board = isBoardSurface(hub.value.surface)
+    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    else if (cardAction.value !== -1) emits('choose', cardAction.value)
+    else if (board && choicesForEntity(id.value).length > 0) openEntityPicker(id.value)
     return
   }
   if (cardAction.value === -1 && !finePointer.value) {
@@ -176,19 +179,9 @@ const wireModifiers = computed(() =>
       :title="$t('treachery.copyOf')"
       aria-hidden="true"
     />
-    <AbilityButton
-      v-if="isInHand && !canUseMobileAbilityMenu"
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-    />
     <div class="treachery-face">
       <ModifierPip :rows="modifierDisplayRows" />
       <img
-        ref="cardFrame"
         :src="image"
         class="card"
         :data-modifiers="wireModifiers"
@@ -216,15 +209,6 @@ const wireModifiers = computed(() =>
       :data-image="image"
       :game="game"
       @click="$emit('choose', ability.index)"
-    />
-    <AbilitiesMenu
-      v-if="canUseMobileAbilityMenu"
-      v-model="showAbilities"
-      :game="game"
-      :abilities="abilities"
-      :frame="cardFrame"
-      position="top"
-      @choose="$emit('choose', $event)"
     />
 
     <!-- A treachery attached to this one, drawn as a strip under the host card
@@ -275,6 +259,13 @@ const wireModifiers = computed(() =>
   border: var(--ring) solid var(--select);
   box-shadow: var(--select-glow);
   cursor:pointer;
+}
+
+/* An encounter card in hand: the scenario's card, so its usable mark is the threat colour,
+   not the gold of the investigator's own cards. */
+.treachery--can-interact.in-hand {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow);
 }
 
 .card.treachery--playing-threat {
