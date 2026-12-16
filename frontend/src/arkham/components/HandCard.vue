@@ -10,13 +10,14 @@ import { cardProhibition, isProhibited } from '@/arkham/cardProhibitions'
 import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { isMuted } from '@/arkham/muteCard'
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useDebug } from '@/arkham/debug'
 import { useCardStore } from '@/stores/cards'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 
 export interface Props {
   game: Game
@@ -138,16 +139,28 @@ const hubHighlighted = computed(() => highlight.isHighlighted(id.value))
 
 const classObject = computed(() => {
   return {
-    'card--can-interact': cardAction.value !== -1 || (!finePointer.value && abilities.value.length > 0),
+    'card--can-interact': cardAction.value !== -1 || abilities.value.length > 0,
     'card--prohibited': prohibited.value,
     'card--hub-highlighted': hubHighlighted.value,
     'playback-anchor': highlight.isPlayingPrimary(id.value),
   }
 })
 
+const { hub, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
+
+/* A finger always opens the card view (it has no hover to read the card by). A mouse plays a
+ * card at once, unless the card offers something besides being played (an ability from the
+ * hand: Hand Hook's fight, a Tarot's reaction): then the action list beside it (the 대상
+ * 시트), where playing and each ability are rows of their own -- as a place or an enemy is
+ * pressed. A question that asks for the card itself (a commit, a discard) is still answered
+ * with one press. */
 function handleCardClick() {
   if (!finePointer.value) {
     emit('view')
+    return
+  }
+  if (abilities.value.length > 0 && (isBoardSurface(hub.value.surface) || cardAction.value === -1)) {
+    openEntityPicker(id.value)
     return
   }
   emit('choose', cardAction.value)
@@ -331,15 +344,6 @@ function oilPaintEffect(canvas, radius, intensity) {
       <font-awesome-icon icon="bug" />
     </button>
 
-    <AbilityButton
-      v-if="finePointer"
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-    />
 
   </div>
   <div class="card-container" v-else>

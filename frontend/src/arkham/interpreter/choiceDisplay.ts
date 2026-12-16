@@ -24,6 +24,7 @@ import {
 } from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
 import { localizeEnemyActionLabel } from './enemyActionLabel'
+import { collectMessageTags } from './protocolEnvelope'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -90,6 +91,12 @@ export function resolveEntityDisplayName(
     if (key) {
       return tryT(t, key, ref.id)
     }
+  }
+  // An unrevealed place is named as its back names it: its front (name, text) is not known yet.
+  if (ref.kind === 'location' && game.locations?.[ref.id]?.revealed === false) {
+    const norm = normalizeCardCode(ref.cardCode)
+    const back = norm ? dbCards?.getDbCard?.(norm)?.back_name : null
+    if (back) return back
   }
   const byCode = lookupCardName(dbCards, ref.cardCode)
   if (byCode) return byCode
@@ -262,6 +269,21 @@ export function formatChoiceTitle(
     return targetName || (choice.labelHint ?? message.tag)
   }
 
+  // A skill to test with: its word, not the engine's SkillCombat (the mirror read it raw).
+  if (message.tag === MessageType.SKILL_LABEL) {
+    const skill = message.skillType.replace(/^Skill/, '').toLowerCase()
+    return `${tryT(t, 'gameUi.use', 'Use')} · ${tryT(t, `log.icon.${skill}`, skill)}`
+  }
+
+  // A chaos bag pick: what the picked tokens will be (cancelled, ignored, resolved). A step
+  // that does not say (ChooseMatchChoice) reads only 선택: never guess the strategy.
+  if (message.tag === MessageType.TOKEN_GROUP_CHOICE) {
+    if (!('tokenStrategy' in message.step)) return tryT(t, 'gameUi.choose', 'Choose')
+    const strategy = message.step.tokenStrategy
+    const verb = strategy === 'CancelChoice' ? 'Cancel' : strategy === 'IgnoreChoice' ? 'Ignore' : 'Resolve'
+    return tryT(t, `gameUi.chooseTokensTo${verb}`, `Choose tokens to ${verb.toLowerCase()}`, { count: 1 })
+  }
+
   if (message.tag === MessageType.SKIP_TRIGGERS_BUTTON) {
     return tryT(t, 'investigator.skipTriggers', 'Skip Triggers')
   }
@@ -291,6 +313,8 @@ export function formatChoiceTitle(
  * Screen rules): a commit or a take-back, a hand card's play, an ability's action, 사용 for
  * an ability that is no action. Null for a basic action, whose title already starts with its
  * verb (hud.actions.*Target), and for a choice that does nothing of its own (a target pick). */
+const ENEMY_BASIC: ReadonlySet<ActionCategory> = new Set(['fight', 'evade', 'engage', 'parley'])
+
 export function choiceVerb(
   c: InterpretedChoice,
   t: TranslateFn,
@@ -299,7 +323,14 @@ export function choiceVerb(
   if (c.kind === 'commit') return t('hud.skillTest.commit')
   if (c.kind === 'uncommit') return t('hud.skillTest.uncommit')
   if (c.targetRef?.inHand && c.actions.includes('Play')) return t('hud.cardSheet.play')
-  if (!c.ability || c.isBasic) return null
+  // A hand card the mulligan sets aside: the card view's button says so (the grid shows the card).
+  if (c.message.tag === MessageType.TARGET_LABEL && collectMessageTags(c.message.messages).some((tag) => tag.startsWith('InvestigatorMulligan'))) {
+    return t('hud.target.mulliganRedraw')
+  }
+  if (!c.ability) return null
+  // A basic action on an enemy reads as its action (전투 · 구울 사제): its title is the enemy alone,
+  // so its two buttons (fight, evade) read the same without it.
+  if (c.isBasic) return c.actionCategory && ENEMY_BASIC.has(c.actionCategory) ? actionCategoryLabel(c.actionCategory, t) : null
   if (!c.actionCategory || c.actions.length === 0) return t('Use')
   const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
   return te(primary) ? t(primary) : null
@@ -336,10 +367,35 @@ export function formatChoiceDescriptionHtml(
   }
   // An investigator's own buttons (end turn, skip triggers...) are not their card's ability.
   if (choice.sourceRef?.kind === 'investigator' && !choice.ability) return null
-  // No engine tooltip: show the source card's translated text instead of nothing.
-  const code = normalizeCardCode(choice.sourceRef?.cardCode)
-  const text = code ? dbCards?.getDbCard?.(code)?.text : null
-  return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
+  // A basic action (investigate, move) is every location's, not its card's: the card's text
+  // would read as the card's own ability beside it (배우 휴게실's ➤ 조사).
+  if (choice.isBasic) return null
+  // No engine tooltip: show the source card's translated text instead of nothing, narrowed
+  // to the paragraphs of this ability's kind (an attached 영혼의 고문's ➤, not its 폭로).
+  // An ability another card grants (act 2b's “강제 - 이 장소에서 나간 후…” on a location) names
+  // the granting card in its cardCode: read that card, back included, not the location's own text.
+  const own = normalizeCardCode(choice.sourceRef?.cardCode)
+  const granter = normalizeCardCode(choice.ability?.cardCode)
+  // Compared whole: a trailing letter is not always a side (03047a/b/c are three versions of 이방인).
+  const granted = granter && own && granter !== own
+  const card = dbCards?.getDbCard?.((granted ? granter : own) ?? '')
+  const text = granted ? [card?.text, card?.back_text].filter(Boolean).join('\n') : card?.text
+  return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
+}
+
+/** The paragraphs of a card's text (ArkhamDB markup) that open with this ability's mark,
+ *  or all of them when none does or the kind has no mark.
+ *  shortcut: a card with two abilities of one kind shows both; pick by ability.index if that misleads. */
+function abilityParagraphs(text: string, choice: InterpretedChoice): string[] {
+  const paragraphs = text.split(/\n+/)
+  const lead =
+    choice.kind === 'action' ? /^\[action\]/
+    : choice.triggerKind === 'fast' ? /^\[free\]/
+    : choice.triggerKind === 'reaction' ? /^\[reaction\]/
+    : choice.triggerKind === 'forced' ? /^(?:\([^)]*\)\s*)?<b>\s*(?:강제|Forced)\s*<\/b>/
+    : null
+  const own = lead ? paragraphs.filter((p) => lead.test(p.trim())) : []
+  return own.length > 0 ? own : paragraphs
 }
 
 /** A card's forced ability out of its whole text (paragraphs joined by ' · ', as

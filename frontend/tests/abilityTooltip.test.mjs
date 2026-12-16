@@ -31,3 +31,35 @@ test("an investigator's end turn button is not described by their card text", as
   const ability = { message: { tag: 'AbilityLabel' }, ability: { tooltip: null }, sourceRef: roland, isFallback: false }
   assert.match(formatChoiceDescriptionHtml(ability, tr, dbCards), /쓰러뜨린 후/)
 })
+
+test("an ability without a tooltip reads its own paragraph; a basic action reads none", async t => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { formatChoiceDescriptionHtml } = await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
+  const text = '<b>폭로</b> - 당신이 위치한 장소에 부착합니다.\n<b>강제</b> - 나간 후: 공포를 1 받습니다.\n[action] 단서 1개를 부착된 장소에 놓습니다.'
+  const dbCards = { getDbCard: (code) => (code === '03094' ? { text } : null) }
+  const src = { kind: 'treachery', id: 't1', cardCode: 'c03094' }
+  const tr = (key) => key
+  const base = { message: { tag: 'AbilityLabel' }, ability: { tooltip: null }, sourceRef: src, isFallback: false, isBasic: false }
+
+  // 영혼의 고문 attached to 배우 휴게실: its ➤ row described itself with 폭로.
+  const action = formatChoiceDescriptionHtml({ ...base, kind: 'action', triggerKind: null }, tr, dbCards)
+  assert.match(action, /단서 1개/)
+  assert.doesNotMatch(action, /폭로|강제/)
+  const forced = formatChoiceDescriptionHtml({ ...base, kind: 'trigger', triggerKind: 'forced' }, tr, dbCards)
+  assert.match(forced, /공포를 1/)
+  assert.doesNotMatch(forced, /폭로|단서/)
+
+  // 매표소's forced ability granted by act 2b read 매표소's own ➤ (자원 5개): it reads the act's back.
+  const act = { text: '<b>목표</b> - 진행합니다.', back_text: '공포를 놓습니다. 다음 기능을 획득합니다: “<b>강제</b> - 이 장소에서 나간 후: 테스트.”' }
+  const lookup = { getDbCard: (code) => (code === '03047b' ? act : code === '03054' ? { text: '[action]: 자원을 5개 획득합니다.' } : null) }
+  const grantedForced = formatChoiceDescriptionHtml(
+    { ...base, kind: 'trigger', triggerKind: 'forced', ability: { tooltip: null, cardCode: 'c03047b' }, sourceRef: { kind: 'location', id: 'l1', cardCode: 'c03054' } },
+    tr, lookup,
+  )
+  assert.match(grantedForced, /나간 후/)
+  assert.doesNotMatch(grantedForced, /자원/)
+
+  // A basic investigate is the location's, not its card's ability.
+  assert.equal(formatChoiceDescriptionHtml({ ...base, kind: 'action', isBasic: true }, tr, dbCards), null)
+})

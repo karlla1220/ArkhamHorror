@@ -174,11 +174,11 @@ function pick(index: number) {
     <template #heading>
       <div class="soak-totals">
         <span v-if="damageSummary.damage > 0" class="soak-pill soak-pill--damage">
-          <img :src="imgsrc('damage.png')" alt="" class="soak-pill__icon" />
+          <img :src="imgsrc('tokens/damage-token.png')" alt="" class="soak-pill__icon" />
           {{ t('hud.damage.remainingDamage', { count: damageSummary.damage }) }}
         </span>
         <span v-if="damageSummary.horror > 0" class="soak-pill soak-pill--horror">
-          <img :src="imgsrc('horror.png')" alt="" class="soak-pill__icon" />
+          <img :src="imgsrc('tokens/horror-token.png')" alt="" class="soak-pill__icon" />
           {{ t('hud.damage.remainingHorror', { count: damageSummary.horror }) }}
         </span>
       </div>
@@ -213,11 +213,11 @@ function pick(index: number) {
 
         <div class="recipient-card__meters">
           <span v-if="rec.maxHealth !== null" class="meter meter--health">
-            <img :src="imgsrc('damage.png')" alt="" />
+            <img :src="imgsrc('tokens/damage-token.png')" alt="" />
             {{ rec.currentDamage }} / {{ rec.maxHealth }}
           </span>
           <span v-if="rec.maxSanity !== null" class="meter meter--sanity">
-            <img :src="imgsrc('horror.png')" alt="" />
+            <img :src="imgsrc('tokens/horror-token.png')" alt="" />
             {{ rec.currentHorror }} / {{ rec.maxSanity }}
           </span>
         </div>
@@ -279,8 +279,14 @@ function pick(index: number) {
 }
 
 .soak-pill__icon {
-  width: 15px;
-  height: 15px;
+  width: auto;
+  height: 18px;
+}
+
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.soak-pill--horror .soak-pill__icon,
+.meter--sanity img {
+  height: calc(18px * var(--horror-token-height));
 }
 
 .soak-pill--damage {
@@ -363,9 +369,14 @@ function pick(index: number) {
   gap: 3px;
 }
 
+.meter {
+  font: 400 1.05rem Arkham, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 .meter img {
-  width: 14px;
-  height: 14px;
+  width: auto;
+  height: 18px;
 }
 
 .meter--health {
