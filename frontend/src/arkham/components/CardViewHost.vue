@@ -6,9 +6,9 @@ import { useCardView, type CardViewPage } from '@/arkham/composables/useCardView
 import type { EntityRef } from '@/arkham/interpreter/types'
 import type { Game } from '@/arkham/types/Game'
 
-/* The board's card view (useCardView): one, whichever card asked. Opened on a card the
- * question lets be chosen, it pages through the board's other such cards, in the question's
- * order; opened only to read, it shows that card alone. */
+/* The board's card view (useCardView): one, whichever card asked. Opened on a card a target
+ * question offers, it pages through the board's other such cards, in the question's order;
+ * opened anywhere else (an action window, to read), it shows that card alone. */
 const props = defineProps<{ game: Game; playerId: string }>()
 const emit = defineEmits<{ choose: [index: number] }>()
 const { hub, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
@@ -24,8 +24,12 @@ function pageOf(ref: EntityRef): CardViewPage | null {
     : false
   return { entityId: ref.id, code: ref.cardCode, flipped }
 }
-// The board's cards this question lets be chosen, once each, in the question's order.
+// The board's cards this question lets be chosen, once each, in the question's order -- only
+// when the question is a pick among them (a target to choose: targetPrompt). In an action
+// window or a reaction window nearly every card can be chosen and each view already lists its
+// own choices, so a view there shows its card alone.
 const choosable = computed(() => {
+  if (hub.value.surface !== 'targetPrompt') return []
   const seen = new Map<string, CardViewPage>()
   for (const c of hub.value.allChoices) {
     if (c.isSkipOrDone) continue
