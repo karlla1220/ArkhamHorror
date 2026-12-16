@@ -57,6 +57,7 @@ test('backend protocol fixtures', async (t) => {
   const { abilityTypeDecoder } = await load('/src/arkham/types/Ability.ts')
   const { targetDecoder } = await load('/src/arkham/types/Target.ts')
   const { interpretGameChoices } = await load('/src/arkham/interpreter/index.ts')
+  const { surfaceDrawsAbilities } = await load('/src/arkham/interpreter/interpretGameChoices.ts')
   const { fixtureEntries, rebindFixture } = await load('/src/arkham/components/debug/hudFixtures.ts')
 
   await t.test('frontend enums list exactly the backend wire tags', () => {
@@ -79,6 +80,7 @@ test('backend protocol fixtures', async (t) => {
   await t.test('every fixture is interpreted without losing a choice', async () => {
     const failures = []
     const abilityFallbacks = []
+    const unowned = []
     for (const entry of fixtureEntries(samples)) {
       let hub
       try {
@@ -90,9 +92,15 @@ test('backend protocol fixtures', async (t) => {
       }
       if (hub.conservation.missingIndices.length > 0) failures.push(`${entry.name}: lost ${hub.conservation.missingIndices}`)
       if (entry.name.startsWith('AbilityType/') && hub.allChoices.some((c) => c.isFallback)) abilityFallbacks.push(entry.name)
+      for (const c of hub.allChoices) {
+        if ((c.kind === 'action' || c.kind === 'trigger') && !surfaceDrawsAbilities(hub.surface, c.kind)) unowned.push(`${entry.name}: ${c.kind} on ${hub.surface}`)
+      }
     }
     assert.deepEqual(failures, [])
     // Every ability kind must reach a real HUD slot, not the fallback list.
     assert.deepEqual(abilityFallbacks, [])
+    // Every ability goes to a screen that draws it (the docks, the forced modal, the test screen,
+    // a choice screen): a card's own ability button is never its only way in.
+    assert.deepEqual(unowned, [])
   })
 })
