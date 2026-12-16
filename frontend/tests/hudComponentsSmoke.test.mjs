@@ -720,7 +720,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(html.includes('hud-slots-grid'), 'InvestigatorHudDock should render equipment slot mini-grid')
       assert.ok(html.includes('data-image-id="01006"'), 'Equipment slot cell should pass cardArt ID for CardOverlay')
       assert.ok(html.includes('hud-threats-section'), 'InvestigatorHudDock should render Active Threats strip')
-      assert.ok(html.includes('공격 ♥1 🧠1'), 'Threat strip should label enemy attack damage/horror clearly')
+      // The attack is its two tokens, each with its number (HudCardTile's attack meters).
+      assert.match(
+        html,
+        /hud-slot-cell__attack[\s\S]*?damage-token\.png[^>]*>1<[\s\S]*?horror-token\.png[^>]*>1</,
+        'Threat strip should label enemy attack damage/horror clearly',
+      )
       assert.ok(html.includes('action-command-dock--docked'), 'ActionCommandDock should render in docked mode')
       assert.ok(html.includes('character-threat-cluster'), 'CharacterThreatCluster should render')
       assert.ok(teleportHtml.includes('action-picker-backdrop'), 'ActionPickerModal should teleport to body')
