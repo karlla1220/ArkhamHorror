@@ -23,8 +23,13 @@ export function isDiscardChoice(game: Game, investigator: Investigator, c: Messa
  *  aside. Its list opens by itself and carries that skip (Draw.vue); the reaction dock, which
  *  would mirror the same rows, steps aside (PhaseAndReactionDock.vue). */
 export function discardOwnsChoices(game: Game, investigator: Investigator, choices: readonly Message[]): boolean {
+  return ownsChoices(choices, (c) => isDiscardChoice(game, investigator, c))
+}
+
+/** Every choice that does something (a skip aside) is about one place, and there is one. */
+function ownsChoices(choices: readonly Message[], isAbout: (c: Message) => boolean): boolean {
   const actionable = choices.filter((c) => c.tag !== MessageType.SKIP_TRIGGERS_BUTTON)
-  return actionable.length > 0 && actionable.every((c) => isDiscardChoice(game, investigator, c))
+  return actionable.length > 0 && actionable.every(isAbout)
 }
 
 /** The investigator's deck shows its top card (Norman Withers, Montmartre 209): only then is that
@@ -49,6 +54,5 @@ export function isDeckTopChoice(investigator: Investigator, c: Message): boolean
 
 /** The deck's revealed top card owns the question, as a discard pile can (discardOwnsChoices). */
 export function deckTopOwnsChoices(investigator: Investigator, choices: readonly Message[]): boolean {
-  const actionable = choices.filter((c) => c.tag !== MessageType.SKIP_TRIGGERS_BUTTON)
-  return actionable.length > 0 && actionable.every((c) => isDeckTopChoice(investigator, c))
+  return ownsChoices(choices, (c) => isDeckTopChoice(investigator, c))
 }

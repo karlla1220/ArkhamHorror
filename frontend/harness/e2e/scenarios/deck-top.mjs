@@ -1,7 +1,7 @@
 // The deck's revealed top card (Norman Withers, Montmartre 209: here a debug effect gives Roland
 // "the top card of your deck is revealed" and "you may play it"). Its original is the deck: the
 // deck rings and carries no Play or ability button; a press lists the deck with the top card
-// pinned at its head (the rest sorted, read only), and a press on that card plays it.
+// pinned at its head (the rest sorted, read only, without it), and a press on that card plays it.
 import { id } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
@@ -46,6 +46,8 @@ export const steps = [
       await c.press(d)
       await c.until('the pinned top card', async () => (await pinned(p).count()) === 1 || 'not pinned')
       if (!(await pinned(p).evaluate((el) => el.classList.contains('card--can-interact')))) throw new Error('the top card is not lit')
+      const twice = await p.locator(`.card-row-cards .card-container[data-index="${FLASH}"]`).count()
+      if (twice) throw new Error('the pinned card is listed again below')
       await c.sleep(600) // the list fades in over the sheet
       return (await p.locator('.card-row-pinned__label').innerText()).trim()
     },
