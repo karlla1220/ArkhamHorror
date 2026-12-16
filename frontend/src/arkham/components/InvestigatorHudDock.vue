@@ -2408,7 +2408,7 @@ button.hud-act--extra.hud-act--on {
       'art skills'
       'acts skills';
     grid-template-rows: auto auto 1fr auto;
-    column-gap: 28px;
+    column-gap: 40px;
     row-gap: 4px;
     align-items: start;
   }
@@ -2452,20 +2452,28 @@ button.hud-act--extra.hud-act--on {
     grid-area: skills;
     align-self: start;
     grid-template-columns: repeat(2, max-content);
-    gap: 0 16px;
+    /* The column filled by spacing, not size (larger numbers read worse apart): the two columns
+       at its edges, the gap what is left (about 30px on a phone, under the 40px that parts the
+       group from the card). */
+    justify-content: space-between;
+    gap: 2px 12px;
     margin: 2px 0 0;
   }
   .hud-sheet-card__skills .hud-skill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
   /* As large as the column lets the group be: it fills the column's width. */
   .hud-sheet-card__skills .hud-num {
-    font-size: 50px;
+    font-size: 40px;
   }
+  /* Each icon in a slot of one width, centred: the glyphs differ in width, the numbers line up. */
   .hud-sheet-card__skills .hud-skill__icon {
-    font-size: 36px;
+    display: inline-flex;
+    justify-content: center;
+    width: 32px;
+    font-size: 29px;
   }
   /* The actions' glyphs, as on the desktop's card (.hud-acts), in the column's flow. */
   .hud-sheet .hud-sheet-card__acts {
