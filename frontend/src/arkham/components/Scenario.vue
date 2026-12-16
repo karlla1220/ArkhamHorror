@@ -347,8 +347,8 @@ function setDoubleZoomActive(active: boolean) {
   setGameLocalStorageItem(props.game.id, 'doubleZoomActive', String(active))
 }
 watch(locationsZoom, async (value) => {
-  // A pinch places the map itself on every move and saves once on release (onStageTouchEnd).
-  if (pinch) return
+  // A pinch or an ease places the map itself on every frame and saves once at its end (settleZoom).
+  if (zoomBusy()) return
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(value))
   await updateScrollMargins()
 })
@@ -364,12 +364,14 @@ function zoomStep(value: number): number {
 // Zooming by hand takes over from the double-tap toggle, whose saved level is now stale.
 function increaseZoom() {
   setDoubleZoomActive(false)
-  locationsZoom.value = parseFloat((locationsZoom.value + zoomStep(locationsZoom.value)).toFixed(3))
+  const z = zoomTarget()
+  easeZoomTo(parseFloat((z + zoomStep(z)).toFixed(3)))
 }
 
 function decreaseZoom() {
   setDoubleZoomActive(false)
-  locationsZoom.value = parseFloat(Math.max(0.01, locationsZoom.value - zoomStep(locationsZoom.value)).toFixed(3))
+  const z = zoomTarget()
+  easeZoomTo(parseFloat(Math.max(0.01, z - zoomStep(z)).toFixed(3)))
 }
 
 const locationsUnlocked = ref(false)
@@ -1060,6 +1062,7 @@ function onStageTouchStart(event: TouchEvent) {
   if (event.touches.length !== 2 || !scroller || !grid) return
   // The first finger's pointerdown started a pan (onStagePointerDown); the pinch moves the map now.
   stagePan = null
+  stopZoomEase()
   const m = touchPair(event.touches)
   const r = grid.getBoundingClientRect()
   const z = locationsZoom.value || 1
@@ -1087,11 +1090,55 @@ function onStageTouchEnd(event: TouchEvent) {
   if (!pinch) return
   pinch = null
   if (scrollerRef.value) delete scrollerRef.value.dataset.panning
-  // What the zoom watchers skipped during the pinch.
+  settleZoom()
+}
+
+// What the zoom watchers skip while a pinch or an ease runs, done once at its end.
+function settleZoom() {
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
   updateCellDimensions()
   updateLayoutPadding()
   nextTick(requestCosmicEmissaryCompact)
+}
+
+/* The buttons, the wheel and a double tap ease the zoom over ZOOM_EASE_MS, one value a frame, down
+ * the same path a pinch takes (the grid's scale, then the lines' redraw in that frame), so the lines
+ * stay on the cards; a CSS transition would run the cards on the compositor and leave the lines
+ * behind. The slider and a pinch follow the hand and set it at once. A press while one eases
+ * retargets it from where it stands; anything else that sets the zoom (the slider, a pinch) stops it.
+ * `place` sets the scroll for each frame's zoom (a double tap's centring). */
+const ZOOM_EASE_MS = 200
+let zoomEase: { to: number, raf: number } | null = null
+const zoomBusy = () => pinch !== null || zoomEase !== null
+const zoomTarget = () => zoomEase?.to ?? locationsZoom.value
+function stopZoomEase() {
+  if (!zoomEase) return
+  cancelAnimationFrame(zoomEase.raf)
+  zoomEase = null
+}
+function easeZoomTo(to: number, place?: (z: number, k: number) => void) {
+  stopZoomEase()
+  const from = locationsZoom.value
+  const ease = { to, raf: 0 }
+  zoomEase = ease
+  let start: number | null = null
+  let set = from
+  const frame = async (now: number) => {
+    if (zoomEase !== ease) return
+    if (locationsZoom.value !== set) return void (zoomEase = null, settleZoom())
+    start ??= now
+    const k = Math.min(1, (now - start) / ZOOM_EASE_MS)
+    set = parseFloat((from + (to - from) * (1 - (1 - k) ** 3)).toFixed(3))
+    locationsZoom.value = set
+    if (k < 1) ease.raf = requestAnimationFrame(frame)
+    await updateScrollMargins()
+    place?.(set, k)
+    if (k === 1 && zoomEase === ease) {
+      zoomEase = null
+      settleZoom()
+    }
+  }
+  ease.raf = requestAnimationFrame(frame)
 }
 
 function updateHiddenLocationActionEdges() {
@@ -1285,6 +1332,7 @@ onBeforeUnmount(() => {
   hiddenLocationActionRaf = null
   stagePan = null
   pinch = null
+  stopZoomEase()
   suppressNextStageClick = false
   if (cosmicEmissaryCompactRequest !== null) cancelAnimationFrame(cosmicEmissaryCompactRequest)
   cosmicEmissaryCompactRequest = null
@@ -1897,8 +1945,8 @@ const locations = computed(() => Object.values(props.game.locations).
   filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos"))
 watch(locations, updateScrollMargins, { flush: 'post' })
 watch(layoutPadding, updateScrollMargins, { flush: 'post' })
-// Cell size, padding and the emissary's formation are in unzoomed units: a pinch settles them once, on release.
-watch([locations, rotationSteps, locationsZoom], () => { if (!pinch) updateCellDimensions() }, { flush: 'post' })
+// Cell size, padding and the emissary's formation are in unzoomed units: a pinch or an ease settles them once, at its end.
+watch([locations, rotationSteps, locationsZoom], () => { if (!zoomBusy()) updateCellDimensions() }, { flush: 'post' })
 const cosmicEmissaryLayoutSignature = computed(() => {
   if (props.scenario.id !== 'c10651') return ''
   return [
@@ -1906,10 +1954,10 @@ const cosmicEmissaryLayoutSignature = computed(() => {
     enemiesAsLocations.value.map((e) => `${e.id}:${e.asSelfLocation}`).join('|'),
   ].join('::')
 })
-watch([cosmicEmissaryLayoutSignature, rotationSteps, locationsZoom], () => { if (!pinch) nextTick(requestCosmicEmissaryCompact) }, { flush: 'post' })
+watch([cosmicEmissaryLayoutSignature, rotationSteps, locationsZoom], () => { if (!zoomBusy()) nextTick(requestCosmicEmissaryCompact) }, { flush: 'post' })
 watch(
   [locationOffsets, pendingOffsets, locationGridOffsets, rotationSteps, locationsZoom, locations, cellDimensions],
-  () => { if (!pinch) updateLayoutPadding() },
+  () => { if (!zoomBusy()) updateLayoutPadding() },
   { flush: 'post', deep: true },
 )
 const usedLabels = computed(() => locations.value.map((l) => l.label))
@@ -2369,25 +2417,27 @@ function beforeLeave(e: Element) {
   el.querySelectorAll<HTMLElement>('[style*=view-transition-name]').forEach((n) => { n.style.viewTransitionName = '' })
 }
 
-async function toggleZoom(e: MouseEvent) {
+function toggleZoom(e: MouseEvent) {
   const scroller = scrollerRef.value
   const gridEl = (locationMap.value as any)?.$el ?? locationMap.value as HTMLElement | null
   if (!scroller || !gridEl) return
 
   if (doubleZoomActive.value) {
     setDoubleZoomActive(false)
-    locationsZoom.value = doubleZoomPrevValue.value
-    await updateScrollMargins()
-    scroller.scrollLeft = doubleZoomPrevScroll.left
-    scroller.scrollTop = doubleZoomPrevScroll.top
+    const from = { left: scroller.scrollLeft, top: scroller.scrollTop }
+    const to = { ...doubleZoomPrevScroll }
+    easeZoomTo(doubleZoomPrevValue.value, (_z, k) => {
+      const e = 1 - (1 - k) ** 3
+      scroller.scrollLeft = from.left + (to.left - from.left) * e
+      scroller.scrollTop = from.top + (to.top - from.top) * e
+    })
     return
   }
 
   // Already at (or past) the double-zoom level with no toggle to undo. Zooming in again would
   // only re-centre the scroller, leaving the map stuck zoomed in, so zoom out instead.
   if (locationsZoom.value >= DOUBLE_ZOOM_LEVEL) {
-    locationsZoom.value = doubleZoomPrevValue.value < DOUBLE_ZOOM_LEVEL ? doubleZoomPrevValue.value : 1
-    await updateScrollMargins()
+    easeZoomTo(doubleZoomPrevValue.value < DOUBLE_ZOOM_LEVEL ? doubleZoomPrevValue.value : 1)
     return
   }
 
@@ -2433,16 +2483,20 @@ async function toggleZoom(e: MouseEvent) {
   setGameLocalStorageItem(props.game.id, 'doubleZoomPrevScrollLeft', String(doubleZoomPrevScroll.left))
   setGameLocalStorageItem(props.game.id, 'doubleZoomPrevScrollTop', String(doubleZoomPrevScroll.top))
 
-  // Apply new zoom and wait for margins to update
   setDoubleZoomActive(true)
-  locationsZoom.value = DOUBLE_ZOOM_LEVEL
-  await updateScrollMargins()
-
-  // At new zoom (origin 0 0), focus sits at gridLayoutLeft + natX * newZ in content space.
-  // gridLayoutLeft is invariant (flex uses natural dimensions), so it's the same before and after.
-  // Use clientWidth/Height (viewport area, excludes scrollbars) for accurate centering.
-  scroller.scrollLeft = gridLayoutLeft + natX * DOUBLE_ZOOM_LEVEL - scroller.clientWidth / 2
-  scroller.scrollTop = gridLayoutTop + natY * DOUBLE_ZOOM_LEVEL - scroller.clientHeight / 2
+  // At zoom z (origin 0 0), focus sits at gridLayoutLeft + natX * z in content space.
+  // gridLayoutLeft is invariant (flex uses natural dimensions), so it holds at every frame's zoom.
+  // The focus eases from where it is on screen to the centre of the viewport (clientWidth/Height,
+  // which exclude scrollbars) while the zoom eases to the double-zoom level.
+  const fromX = focusRect.left + focusRect.width / 2 - scrollerRect.left
+  const fromY = focusRect.top + focusRect.height / 2 - scrollerRect.top
+  easeZoomTo(DOUBLE_ZOOM_LEVEL, (z, k) => {
+    const e = 1 - (1 - k) ** 3
+    const atX = fromX + (scroller.clientWidth / 2 - fromX) * e
+    const atY = fromY + (scroller.clientHeight / 2 - fromY) * e
+    scroller.scrollLeft = gridLayoutLeft + natX * z - atX
+    scroller.scrollTop = gridLayoutTop + natY * z - atY
+  })
 }
 
 async function handleZoomScroll(e: WheelEvent) {
