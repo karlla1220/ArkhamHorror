@@ -171,7 +171,8 @@ function readLayout({ touch }) {
       fail.push(`${name(el)} is off the screen (${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}) with nothing to scroll it in`)
     } else if (!playback && !el.disabled) {
       const over = covered(el) && !scrollsClear(el) && covered(el)
-      if (over) fail.push(`${name(el)} is under ${name(over)}, and scrolling does not bring it out`)
+      // A card view (CardSheet) opened over a screen covers it on purpose, closed with its own 닫기.
+      if (over && !over.closest('[data-card-sheet]')) fail.push(`${name(el)} is under ${name(over)}, and scrolling does not bring it out`)
     }
     if (touch && Math.min(r.width, r.height) < 24) warn.push(`small target ${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
   }

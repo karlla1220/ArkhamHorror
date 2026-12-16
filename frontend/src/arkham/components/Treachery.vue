@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { computed, ref, watch } from 'vue';
 import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
@@ -10,13 +11,11 @@ import type { Game } from '@/arkham/types/Game';
 import * as ArkhamGame from '@/arkham/types/Game';
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message';
 import TokenPool from '@/arkham/components/TokenPool.vue';
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import * as Arkham from '@/arkham/types/Treachery';
@@ -106,13 +105,15 @@ const abilities = computed(() => {
 
 const tokenOverrides = { Damage: { type: 'damage' } }
 const cardAction = computed(() => choices.value.findIndex(canInteract))
-// In hand, a card with an ability to use is lit as well (in the threat colour: the scenario's card).
-const canHighlight = computed(() => cardAction.value !== -1 || (!!props.isInHand && abilities.value.length > 0))
+// Its own abilities light it too, as an enemy's or an asset's do (in hand or on the board).
+const canHighlight = computed(() => cardAction.value !== -1 || abilities.value.length > 0)
 
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
 const { hub, choicesForEntity, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: id.value, code: props.treachery.cardCode })
 
 function handleCardClick() {
   /* In hand, as a hand card is pressed (HandCard.vue): a finger gets its card view, a mouse
@@ -120,17 +121,19 @@ function handleCardClick() {
    * itself is answered with one press. */
   if (props.isInHand) {
     const board = isBoardSurface(hub.value.surface)
-    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    if (!finePointer.value && (board || cardAction.value === -1)) openView()
     else if (finePointer.value && abilities.value.length > 0 && (board || cardAction.value === -1)) openEntityPicker(id.value)
     else if (cardAction.value !== -1) emits('choose', cardAction.value)
     return
   }
-  if (cardAction.value === -1 && !finePointer.value) {
-    sheetOpen.value = true
+  if (cardAction.value !== -1) {
+    emits('choose', cardAction.value)
     return
   }
-
-  emits('choose', cardAction.value)
+  /* Its abilities are rows of the board's action list beside it on a mouse, as a place's or
+   * an enemy's are; a finger gets its card view, which lists them too. */
+  if (abilities.value.length > 0 && finePointer.value && isBoardSurface(hub.value.surface)) openEntityPicker(id.value)
+  else if (abilities.value.length > 0 || !finePointer.value) openView()
 }
 
 /* A card whose identity has been retargeted is really something else underneath
@@ -201,15 +204,6 @@ const wireModifiers = computed(() =>
         <Token v-for="(sealedToken, index) in treachery.sealedChaosTokens" :key="index" :token="sealedToken" :playerId="playerId" :game="game" @choose="choose" />
       </div>
     </div>
-    <AbilityButton
-      v-if="!isInHand"
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-    />
 
     <!-- A treachery attached to this one, drawn as a strip under the host card
          the way an enemy's attachments are. Recursive by implicit self-reference. -->
@@ -227,14 +221,6 @@ const wireModifiers = computed(() =>
       <button @click="debug.send(game.id, {tag: 'Discard', contents: [null, { tag: 'GameSource' }, { tag: 'TreacheryTarget', contents: id}]})">{{ $t('treachery.discard') }}</button>
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="treachery.cardCode"
-      :choices="choicesForEntity(id)"
-      @choose="(idx) => { sheetOpen = false; choose(idx) }"
-      @close="sheetOpen = false"
-    />
     <CardDebugWindow
       v-if="debugging"
       :game="game"
@@ -255,9 +241,10 @@ const wireModifiers = computed(() =>
   border-radius: 5px;
 }
 
+/* A treachery is the scenario acting on you, so its usable ring is --threat, not --select. */
 .treachery--can-interact {
-  border: var(--ring) solid var(--select);
-  box-shadow: var(--select-glow);
+  border: var(--ring) solid var(--threat);
+  box-shadow: var(--threat-glow);
   cursor:pointer;
 }
 

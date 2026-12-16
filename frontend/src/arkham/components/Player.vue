@@ -19,6 +19,7 @@ import Treachery from '@/arkham/components/Treachery.vue';
 import HandCard from '@/arkham/components/HandCard.vue';
 import CardSheet from '@/arkham/components/CardSheet.vue';
 import { useActionHub } from '@/arkham/composables/useActionHub';
+import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useCompactLayout } from '@/arkham/composables/useLayout';
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe';
 import { choicesForEntity } from '@/arkham/interpreter';
@@ -672,29 +673,34 @@ function handFanCardStyle(index: number): Record<string, string> {
   }
 }
 
-/* The card view of a hand card (a tap on touch): paging walks the hand, and keeps the
- * fan's focus on the card being looked at. */
+/* The card view of a hand card (a tap on touch), paged as every card view (useCardPages):
+ * opened on a card the question lets be chosen, through the hand's other such cards; opened
+ * on one only to read, through the whole hand. It keeps the fan's focus on the card shown. */
 const { hub } = useActionHub(() => props.game, () => props.playerId)
-const handView = ref<number | null>(null)
 // The hand's count folds the hand down to a strip on a phone (screen state; CSS acts on it only there).
 const handCollapsed = ref(false)
-const handViewCard = computed(() => (handView.value === null ? null : playerHand.value[handView.value] ?? null))
+const choosableInHand = (c: CardT.Card) => choicesForEntity(hub.value, toCardContents(c).id).length > 0
+const handPagesChoosable = ref(false)
+const handPageList = computed(() =>
+  playerHand.value.flatMap((card, i) => (!handPagesChoosable.value || choosableInHand(card) ? [{ card, i }] : [])),
+)
+const handPages = useCardPages(() => handPageList.value, (p) => toCardContents(p.card).cardCode)
+const handView = computed(() => handPages.current.value?.i ?? null)
+const handViewCard = computed(() => handPages.current.value?.card ?? null)
 const handViewChoices = computed(() => {
   const c = handViewCard.value
   return c ? choicesForEntity(hub.value, toCardContents(c).id) : []
 })
-const handCode = (i: number) => {
-  const c = playerHand.value[i]
-  return c ? toCardContents(c).cardCode : null
-}
 function openHandView(i: number) {
-  handView.value = i
+  const card = playerHand.value[i]
+  if (!card) return
+  handPagesChoosable.value = choosableInHand(card)
+  handPages.open(Math.max(0, handPageList.value.findIndex((p) => p.i === i)))
   handFocusRaw.value = i
 }
 function pageHand(step: 1 | -1) {
-  const n = playerHand.value.length
-  if (handView.value === null || n === 0) return
-  openHandView((handView.value + step + n) % n)
+  handPages.page(step)
+  if (handView.value !== null) handFocusRaw.value = handView.value
 }
 
 </script>
@@ -913,13 +919,13 @@ function pageHand(step: 1 | -1) {
       :code="toCardContents(handViewCard).cardCode"
       :eyebrow="localizedInvestigatorName(investigator.name.title)"
       :choices="handViewChoices"
-      :pos="`${(handView ?? 0) + 1} / ${playerHand.length}`"
-      :prevCode="playerHand.length > 1 ? handCode(((handView ?? 0) - 1 + playerHand.length) % playerHand.length) : null"
-      :nextCode="playerHand.length > 1 ? handCode(((handView ?? 0) + 1) % playerHand.length) : null"
+      :pos="handPages.sheet.value?.pos ?? ''"
+      :prevCode="handPages.sheet.value?.prevCode ?? null"
+      :nextCode="handPages.sheet.value?.nextCode ?? null"
       @choose="$emit('choose', $event)"
       @prev="pageHand(-1)"
       @next="pageHand(1)"
-      @close="handView = null"
+      @close="handPages.close()"
     />
     <CardRow
       v-if="showCards.ref.length > 0"

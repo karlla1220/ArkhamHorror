@@ -20,6 +20,8 @@ import { cardArt, cardImage } from '@/arkham/cardImages'
 import { isTypingTarget } from '@/arkham/helpers'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
+import CardTextBlock from '@/arkham/components/CardTextBlock.vue'
+import { useCardView } from '@/arkham/composables/useCardView'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import { useCardStore } from '@/stores/cards'
@@ -423,8 +425,23 @@ const enemyStats = computed<string | null>(() => {
   }
   return null
 })
-// The instruction stays in the open panel; the pill says only what it is.
-const modalSubtitle = computed(() => enemyStats.value ?? t('hud.picker.subtitle'))
+/* A target's sheet (an enemy's, a place's, a card's own list) heads with that card as words
+ * (CardTextBlock): its numbers are on the map already, its picture may be untranslated. A list
+ * with no one target (the dock's 카드 사용) has no card head, only its title and rows. */
+const targetHead = computed<{ entityId: string; code: string; flipped: boolean } | null>(() => {
+  const enemy = activePickerEnemyId.value ? props.game.enemies?.[activePickerEnemyId.value] : null
+  if (enemy) return { entityId: enemy.id, code: enemy.cardCode, flipped: false }
+  const ref = activePickerEntityId.value ? spotlightRef.value : null
+  if (!ref?.cardCode) return null
+  const place = ref.kind === 'location' ? props.game.locations?.[ref.id] : null
+  return { entityId: ref.id, code: ref.cardCode, flipped: place ? !place.revealed : false }
+})
+const cardView = useCardView()
+function viewTarget() {
+  if (targetHead.value) cardView.open(targetHead.value)
+}
+// The instruction stays in the open panel of a list; a target's sheet has its card instead.
+const modalSubtitle = computed(() => (targetHead.value ? undefined : t('hud.picker.subtitle')))
 
 function itemThumb(item: InterpretedChoice): string | null {
   return (
@@ -448,6 +465,9 @@ function itemTitle(item: InterpretedChoice): string {
 }
 
 function itemDescHtml(item: InterpretedChoice): string | null {
+  // The head already prints the target's own card (its text): a row about it does not repeat it.
+  const head = targetHead.value?.entityId
+  if (head && (item.sourceRef?.id === head || item.targetRef?.id === head) && item.isBasic) return null
   return formatChoiceDescriptionHtml(item, t, dbCards)
 }
 
@@ -540,7 +560,10 @@ function itemStatHints(item: InterpretedChoice): string[] {
     }
 
     const engagedIds = enemy.engagedInvestigators ?? []
-    if (engagedIds.length > 0) {
+    // Who it is engaged with is on the map; a target's sheet does not repeat it.
+    if (targetHead.value) {
+      // nothing
+    } else if (engagedIds.length > 0) {
       const names = engagedIds
         .map((id) => props.game.investigators?.[id]?.name?.title)
         .filter((n): n is string => Boolean(n))
@@ -612,7 +635,7 @@ const minimized = ref(false)
 watch(isOpen, (open) => { if (!open) minimized.value = false })
 function onPointerDownOutside(e: PointerEvent) {
   if (!isOpen.value || minimized.value) return
-  if (e.target instanceof Element && e.target.closest('.action-picker-backdrop .fs-stage')) return
+  if (e.target instanceof Element && e.target.closest('.action-picker-backdrop .fs-stage, [data-card-sheet]')) return
   closePicker()
 }
 
@@ -636,22 +659,12 @@ onBeforeUnmount(() => {
     :anchor="anchored ? anchorStyle : null"
     :label="modalTitle"
     :title="modalTitle"
-    :card-code="spotlightEnemy?.cardCode ?? spotlightRef?.cardCode ?? null"
     :game="game"
     :eyebrow="modalSubtitle"
-    :pill-badge="enemyStats ?? ''"
+    pill-badge=""
     v-model:minimized="minimized"
   >
-    <template v-if="spotlightImage" #card>
-      <img
-        :src="spotlightImage"
-        :data-image-id="spotlightOverlayId"
-        data-card-overlay-above="true"
-        alt=""
-        class="stage-card-pane__img"
-        draggable="false"
-      />
-    </template>
+    <CardTextBlock v-if="targetHead" :code="targetHead.code" :flipped="targetHead.flipped" class="target-head" @view="viewTarget" />
 
     <div class="option-list">
       <WideCardTile

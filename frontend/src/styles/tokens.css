@@ -156,6 +156,11 @@
   --card-width: min(calc(2.5vw + 20px), 60px);
   --card-height: min(calc(3.545vw + 28.36px), 85.08px);
   --card-aspect: 0.705;
+  /* The map's cards (Scenario.vue .location-cards-stage): never below a wide screen's 60px, so every
+     piece on the map keeps the same size beside the others on a phone as on a PC. Resolved here, on
+     :root, from the --card-width above (the auto-scaled one included). */
+  --map-card-width: max(60px, var(--card-width));
+  --map-card-height: max(85.08px, var(--card-height));
   --tarot-aspec: 0.571429;
   --card-sideways-aspect: 1.41844;
   --card-tarot-aspect: 0.571429;
@@ -215,6 +220,8 @@
   /* An enemy's small scene card on the board and in an engagement: wide (the baked card is 800x656),
      at the width its attack numbers still read. */
   --scene-enemy-width: 64px;
+  /* A massive enemy (Massive keyword): half as large again. */
+  --scene-enemy-width-massive: 96px;
   /* A token (doom, clue…) on an enemy's scene card: near its attack discs' size (30% of the card). */
   --scene-enemy-token: calc(var(--scene-enemy-width) * 0.26);
 

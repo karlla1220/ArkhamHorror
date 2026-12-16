@@ -44,6 +44,8 @@ export type CardDef = {
   stage?: number | null;
   name: Name;
   cardTraits: string[];
+  /* Printed keywords by constructor tag ("Retaliate"); a keyword's value (Swarming 2) is dropped. */
+  keywords?: string[];
   /* The card's printed uses, when it has any. Only the type is decoded: the
    * amount is a GameCalculation and nothing here needs it. */
   uses?: { type: string };
@@ -57,8 +59,6 @@ export type CardDef = {
   options?: CardOption[];
   /* Behavioural markers from the card def's `cdTags`, e.g. "no-gameplay-effect". */
   tags?: string[];
-  /* The card's keywords by name (the engine's `cdKeywords`, each sent as `{ tag, … }`), e.g. "Hidden", "Peril". */
-  keywords?: string[];
 }
 
 const cardCostDecoder = JsonDecoder.oneOf<CardCost>([
@@ -110,6 +110,7 @@ export const cardDefDecoder = JsonDecoder.object<CardDef>(
     doubleSided: withDefault(false, JsonDecoder.boolean()),
     classSymbols: withDefault([], JsonDecoder.array<string>(JsonDecoder.string(), 'string[]')),
     cardTraits: withDefault([], JsonDecoder.array<string>(JsonDecoder.string(), 'string[]')),
+    keywords: withDefault([], JsonDecoder.array<string>(JsonDecoder.object({ tag: JsonDecoder.string() }, 'Keyword').map((k) => k.tag), 'Keyword[]')),
     skills: withDefault([], JsonDecoder.array<SkillIcon>(skillIconDecoder, 'SkillIcon[]')),
     name: nameDecoder,
     cost: withDefault(null, cardCostDecoder),
@@ -120,7 +121,6 @@ export const cardDefDecoder = JsonDecoder.object<CardDef>(
     customizations: withDefault<CustomizationDef[]>([], JsonDecoder.array(JsonDecoder.tuple([JsonDecoder.string(), JsonDecoder.number()], 'CustomizationDef'), 'CustomizationDef[]')),
     options: withDefault<CardOption[]>([], JsonDecoder.array<CardOption>(cardOptionDecoder, 'CardOption[]')),
     tags: withDefault<string[]>([], JsonDecoder.array<string>(JsonDecoder.string(), 'string[]')),
-    keywords: withDefault<string[]>([], JsonDecoder.array<string>(JsonDecoder.object({ tag: JsonDecoder.string() }, 'Keyword').map((k) => k.tag), 'Keyword[]')),
   },
   'CardDef',
 );

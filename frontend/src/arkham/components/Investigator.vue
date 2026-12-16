@@ -889,6 +889,9 @@ i.action {
 .portrait {
   border-radius: 3px;
   width: calc(var(--card-width) * 0.6);
+  /* The printed portrait's own shape: the face crop (components.css) fills it, the mini keeps its size. */
+  aspect-ratio: 77 / 120;
+  object-fit: cover;
 }
 
 /* A portrait-less custom investigator uses its landscape card without

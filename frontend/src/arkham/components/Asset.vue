@@ -1,8 +1,8 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { computed, watch, ref } from 'vue';
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import { Dropdown } from 'floating-vue';
 import useHighlighter from '@/composable/useHighlighter'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight';
@@ -343,7 +343,9 @@ const showAbilities = ref<boolean>(false)
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
 const finePointer = useFinePointer()
 const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: id.value, code: cardCode.value, flipped: Boolean(props.asset.flipped) })
 
 async function clicked() {
   if(cardAction.value !== -1) {
@@ -352,7 +354,7 @@ async function clicked() {
     showAbilities.value = !showAbilities.value
   } else if (!finePointer.value && !(props.asset.flipped && !hasBackArt.value)) {
     // A face-down asset with no back of its own shows nothing to read.
-    sheetOpen.value = true
+    openView()
   }
 }
 
@@ -657,15 +659,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
         />
       </template>
     </div>
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="cardCode"
-      :flipped="asset.flipped"
-      :choices="choicesForEntity(id)"
-      @choose="(idx) => { sheetOpen = false; $emit('choose', idx) }"
-      @close="sheetOpen = false"
-    />
     <DebugAsset v-if="debugging" :game="game" :asset="asset" :playerId="playerId" @close="debugging = false" @choose="$emit('choose', $event)"/>
   </div>
 </template>
