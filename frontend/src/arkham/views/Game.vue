@@ -2212,16 +2212,15 @@ const viewSections = computed(() =>
 /* The card under the cursor as a debug target. `data-id` sits on the card image for
  * assets, enemies and locations, and on the two wrappers an investigator renders as
  * -- the same four kinds `debugCardDrop` can aim at with a drag.
+ * A HUD tile names its card as `data-entity-id` instead (HudCardTile), read the same way.
  *
  * `closest` rather than the element itself, because these keys are pressed while
  * pointing at whatever happens to be on top: a status badge, a token pool, the
  * action pips over a portrait. The nearest ancestor wins, so an asset in a player
  * area still resolves to the asset and not to the investigator behind it. */
 const hoveredCardTarget = (): SealTarget | null => {
-  const id = document
-    .elementFromPoint(mouseX, mouseY)
-    ?.closest('[data-id]')
-    ?.getAttribute('data-id')
+  const el = document.elementFromPoint(mouseX, mouseY)?.closest('[data-id], [data-entity-id]')
+  const id = el?.getAttribute('data-id') ?? el?.getAttribute('data-entity-id')
   const currentGame = game.value
   if (!id || !currentGame) return null
   if (currentGame.assets[id]) return assetTarget(id)
