@@ -5,6 +5,7 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
 import BannerHangers from '@/arkham/components/BannerHangers.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
+import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useCompactLayout, useFinePointer } from '@/arkham/composables/useLayout'
 import { choicesForEntity } from '@/arkham/interpreter/interpretGameChoices'
 import Enemy from '@/arkham/components/Enemy.vue'
@@ -23,7 +24,7 @@ import { localizeEngineText } from '@/arkham/engineText'
 import { imgsrc, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
 import { actIsBack, agendaIsBack, stepLabel, type TriggerKind } from '@/arkham/interpreter'
-import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { choiceRowTitle, formatChoiceDescriptionHtml, lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import {
   agendaThresholdReading,
   presentableModifiers,
@@ -58,6 +59,8 @@ const props = defineProps<{
   referenceAutoOpen?: boolean
   /** Debug drop handlers of the reference card (tokens dropped on the chip land on the reference). */
   referenceDrop?: Record<string, (event: DragEvent) => void>
+  /** The scenario's own abilities (and an Ultimatum's or Boon's): rows of the reference, its card's choices. */
+  referenceAbilityIndexes?: number[]
 }>()
 
 const emit = defineEmits<{
@@ -149,6 +152,12 @@ function tapBanner(id: string, code: string, index: number) {
 
 const { t, te } = useI18n()
 const dbCards = useDbCardStore()
+// The reference card's abilities, as rows: in the card view on a phone, under the card in the panel on PC.
+const referenceChoices = computed(() => actionHub.hub.value.allChoices.filter((c) => props.referenceAbilityIndexes?.includes(c.index)))
+function pickReference(index: number) {
+  referenceOpen.value = false
+  pick(index)
+}
 const cardStore = useCardStore()
 
 const scenarioTitle = computed(() =>
@@ -397,6 +406,16 @@ const actEntries = computed(() =>
       <div ref="referencePanel" v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
         <button type="button" class="stb-reference-panel__close" :aria-label="t('hud.scenarioBar.closeReference')" @click="referenceOpen = false">×</button>
         <div id="scenario-reference-slot" class="stb-reference-slot"></div>
+        <div v-if="referenceChoices.length > 0 && !compact" class="stb-reference-rows">
+          <WideCardTile
+            v-for="c in referenceChoices"
+            :key="c.index"
+            :title="choiceRowTitle(c, game, dbCards, t, te)"
+            :desc-html="formatChoiceDescriptionHtml(c, t, dbCards)"
+            :data-choice-index="c.index"
+            @click="pickReference(c.index)"
+          />
+        </div>
       </div>
 
       <div class="stb-totals">
@@ -663,7 +682,7 @@ const actEntries = computed(() =>
          the scenario's rule reminders. Scenario.vue teleports those blocks in; the bar grows by them.
          (The encounter piles, chaos symbols and victory display are in the hand's deck dock.) -->
     <div id="scenario-offmap-slot" class="stb-right stb-offmap"></div>
-    <CardSheet v-if="phoneReference" :game="game" :code="referenceCode" @close="referenceOpen = false">
+    <CardSheet v-if="phoneReference" :game="game" :code="referenceCode" :choices="referenceChoices" @choose="pickReference" @close="referenceOpen = false">
       <template #art><div ref="referenceSheetArt" class="stb-reference-sheet-art" /></template>
     </CardSheet>
     <CardSheet
@@ -817,6 +836,11 @@ const actEntries = computed(() =>
 }
 
 /* The reference panel drops from the chip over the board's top-left. */
+.stb-reference-rows {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
 .stb-reference-panel {
   --card-width: 110px;
   position: absolute;

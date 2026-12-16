@@ -20,9 +20,11 @@ const innerQuestion = (q) => (q?.tag === 'QuestionLabel' ? innerQuestion(q.quest
 export const FIXTURES = {
   'gathering-3p': { scenarioId: '01104', campaignName: 'e2e gathering-3p' },
   'curtain-call-3p': { scenarioId: '03043', campaignName: 'e2e curtain-call-3p' },
+  // The Gathering with Boon of Athena: an ability of the scenario reference card itself.
+  'gathering-athena-3p': { scenarioId: '01104', campaignName: 'e2e gathering-athena-3p', ultimatumsAndBoons: ['BoonOfAthena'] },
 }
 
-export async function buildFixture(outFile, { scenarioId, campaignName }) {
+export async function buildFixture(outFile, { scenarioId, campaignName, ultimatumsAndBoons = [] }) {
   const token = await loginSeat(SEATS[0].name)
   const deckIds = []
   for (const s of SEATS) {
@@ -38,7 +40,7 @@ export async function buildFixture(outFile, { scenarioId, campaignName }) {
     body: {
       deckIds, playerCount: SEATS.length, campaignId: null, scenarioId, difficulty: 'Easy',
       campaignName, multiplayerVariant: 'Solo', includeTarotReadings: false,
-      options: [], ultimatumsAndBoons: [], achievementsEnabled: false, allowSpectators: false,
+      options: [], ultimatumsAndBoons, achievementsEnabled: false, allowSpectators: false,
     },
   })
   await request('PUT', `arkham/games/${id}`, { token, body: { tag: 'StandaloneSettingsAnswer', contents: [] } })
