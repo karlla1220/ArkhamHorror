@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import { playerBack } from '@/arkham/cardArt'
+// The face each card shows (an unrevealed location, a completed act's resolved side): entityFace's rule.
+import { cardOnFace } from '@/arkham/interpreter/entityFace'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import LineIcon from '@/arkham/components/LineIcon.vue'
@@ -513,13 +515,6 @@ const targetCardId = computed(
 )
 const targetCard = computed(() => (targetCardId.value ? props.game.cards[targetCardId.value] : null))
 
-const cardIsRevealed = (cardId: string | null | undefined) => {
-  if (!cardId) return true
-  const location = Object.values(props.game.locations).find((c) => c.cardId === cardId)
-  return location?.revealed ?? true
-}
-const targetCardRevealed = computed(() => cardIsRevealed(targetCardId.value))
-
 type SwarmEnemy = Omit<Enemy, 'placement'> & {
   placement: { tag: 'AsSwarm'; swarmHost: string; swarmCard: Cards.Card }
 }
@@ -564,7 +559,6 @@ const sourceCard = computed(() => {
   if (targetCard.value === card) return null
   return card
 })
-const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceCard))
 
 /* The target enemy's keywords that answer this test (보복 on a fight, 경계 on an evade), under
  * the cause line so they are read before the tokens. A modifier on the enemy or on the tester
@@ -987,8 +981,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <Card
             v-else-if="targetCard"
             :game="game"
-            :card="targetCard"
-            :revealed="targetCardRevealed"
+            :card="cardOnFace(game, targetCard)"
+            :revealed="true"
             playerId=""
             class="st-target-card"
           />
@@ -999,7 +993,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             class="st-target-card st-target-card--concealed"
           />
           <div v-if="sourceCard" class="st-source-subcard">
-            <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
+            <Card :game="game" :card="cardOnFace(game, sourceCard)" :revealed="true" playerId="" />
           </div>
           <!-- A finger presses it for its card view; the card says so (FocusStage's source card wears the same). -->
           <span v-if="!finePointer && targetCard" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')"><LineIcon name="zoom" /></span>

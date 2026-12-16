@@ -7,6 +7,7 @@ import { QuestionType, type Question } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 import type { Target } from '@/arkham/types/Target'
 import type { EntityKind, EntityRef, QuestionEnvelope } from './types'
+import { entityFace } from './entityFace'
 
 const DEDICATED_SCREEN_TAGS = new Set<QuestionType>([
   QuestionType.CHOOSE_DECK,
@@ -235,6 +236,7 @@ function entityRef(kind: EntityKind, id: string, fields: Partial<EntityRef> = {}
     inPlay: false,
     inHand: false,
     isGhost: false,
+    face: 'front',
     ...fields,
   }
 }
@@ -244,6 +246,16 @@ export function resolveEntityByTagAndId(
   tag: string,
   id: string,
   fallbackCardCode: string | null = null,
+): EntityRef {
+  const ref = resolveEntity(game, tag, id, fallbackCardCode)
+  return { ...ref, face: entityFace(game, ref.kind, ref.id, ref.cardCode) }
+}
+
+function resolveEntity(
+  game: Game,
+  tag: string,
+  id: string,
+  fallbackCardCode: string | null,
 ): EntityRef {
   const normalized = tag.replace(/(Source|Target)$/, '')
 
@@ -343,7 +355,7 @@ export function resolveEntityByTagAndId(
   if (normalized === 'Act') {
     const act = game.acts?.[id]
     return entityRef('act', id, {
-      cardCode: act ? act.id : fallbackCardCode,
+      cardCode: act ? act.id : fallbackCardCode ?? id, // an act's id is its card code, in play or not
       inPlay: Boolean(act),
       isGhost: !act,
     })
@@ -352,7 +364,7 @@ export function resolveEntityByTagAndId(
   if (normalized === 'Agenda') {
     const agenda = game.agendas?.[id]
     return entityRef('agenda', id, {
-      cardCode: agenda ? agenda.id : fallbackCardCode,
+      cardCode: agenda ? agenda.id : fallbackCardCode ?? id, // an agenda's id is its card code, in play or not
       inPlay: Boolean(agenda),
       isGhost: !agenda,
     })

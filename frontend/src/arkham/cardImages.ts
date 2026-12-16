@@ -55,6 +55,9 @@ export function sealArtCrop(type?: string | null): string {
 // printings rather than naming a side, so the generic strip-the-side rule below
 // would resolve them onto a different card's front.
 const RESOLVED_SIDE_OVERRIDES: Record<string, string> = {
+  '03047a': '03047ab',
+  '03047b': '03047bb',
+  '03047c': '03047cb',
   '03276a': '03276ab',
   '03276b': '03276bb',
   '03279a': '03279ab',

@@ -6,6 +6,8 @@ import { cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { imgsrc } from '@/arkham/helpers'
+import { assetWillBeDefeated } from '@/arkham/assetDefeat'
+import WillBeDefeatedStamp from '@/arkham/components/WillBeDefeatedStamp.vue'
 import {
   formatChoiceTitle,
   lookupCardName,
@@ -58,14 +60,65 @@ interface SoakRecipient {
   maxSanity: number | null
   damageChoiceIndex: number | null
   horrorChoiceIndex: number | null
-  horrorAllChoiceIndex: number | null
 }
 
+function investigatorRecipient(id: string): SoakRecipient {
+  const inv = props.game.investigators?.[id]
+  return {
+    key: `inv:${id}`,
+    kind: 'investigator',
+    entityId: id,
+    name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : id,
+    image: inv ? portraitThumb(inv.cardCode, '', 130) : null,
+    overlayId: inv ? cardArt(inv.cardCode) : undefined,
+    damage: inv?.tokens?.Damage ?? 0,
+    assignedDamage: inv?.assignedHealthDamage ?? 0,
+    maxHealth: inv?.health ?? null,
+    horror: inv?.tokens?.Horror ?? 0,
+    assignedHorror: inv?.assignedSanityDamage ?? 0,
+    maxSanity: inv?.sanity ?? null,
+    damageChoiceIndex: null,
+    horrorChoiceIndex: null,
+  }
+}
+
+function assetRecipient(id: string): SoakRecipient {
+  const asset = props.game.assets?.[id]
+  return {
+    key: `asset:${id}`,
+    kind: 'asset',
+    entityId: id,
+    name: asset ? lookupCardName(dbCards, asset.cardCode, asset.cardCode) : id,
+    image: asset ? cardImage(asset.cardCode) : null,
+    overlayId: asset ? cardArt(asset.cardCode) : undefined,
+    damage: asset?.tokens?.Damage ?? 0,
+    assignedDamage: asset?.assignedHealthDamage ?? 0,
+    maxHealth: asset ? (asset.modifiedHealth ?? asset.health) : null,
+    horror: asset?.tokens?.Horror ?? 0,
+    assignedHorror: asset?.assignedSanityDamage ?? 0,
+    maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
+    damageChoiceIndex: null,
+    horrorChoiceIndex: null,
+  }
+}
+
+/* The recipients as the commit grid is drawn (SkillTestFocusModal: every card that is in or can
+ * go in, its button on only while offered): read from state, so a pick never adds or drops a card.
+ * The seat's investigator and every asset it controls that has health or sanity, then any other
+ * card a choice names (another's ally); the choices only switch buttons on. Order is state's own
+ * (the investigator, then assets by name, then id), never which choices are left. */
 const recipients = computed<SoakRecipient[]>(() => {
   const summary = damageSummary.value
   if (!summary) return []
 
   const map = new Map<string, SoakRecipient>()
+  const self = hub.value.investigatorId
+  if (self && props.game.investigators?.[self]) map.set(`inv:${self}`, investigatorRecipient(self))
+  for (const asset of Object.values(props.game.assets ?? {})) {
+    if (self && asset.controller === self && (asset.health !== null || asset.sanity !== null)) {
+      map.set(`asset:${asset.id}`, assetRecipient(asset.id))
+    }
+  }
 
   for (const item of choicesOf(hub.value, 'soak')) {
     // A soak choice names an investigator or an asset and a damage or horror token.
@@ -73,58 +126,22 @@ const recipients = computed<SoakRecipient[]>(() => {
     if (!target) continue
     const key = `${target.kind === 'investigator' ? 'inv' : 'asset'}:${target.id}`
     let rec = map.get(key)
-    if (!rec && target.kind === 'investigator') {
-      const inv = props.game.investigators?.[target.id]
-      rec = {
-        key,
-        kind: 'investigator',
-        entityId: target.id,
-        name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : target.id,
-        image: inv ? portraitThumb(inv.cardCode, '', 130) : null,
-        overlayId: inv ? cardArt(inv.cardCode) : undefined,
-        damage: inv?.tokens?.Damage ?? 0,
-        assignedDamage: inv?.assignedHealthDamage ?? 0,
-        maxHealth: inv?.health ?? null,
-        horror: inv?.tokens?.Horror ?? 0,
-        assignedHorror: inv?.assignedSanityDamage ?? 0,
-        maxSanity: inv?.sanity ?? null,
-        damageChoiceIndex: null,
-        horrorChoiceIndex: null,
-        horrorAllChoiceIndex: null,
-      }
-    } else if (!rec) {
-      const asset = props.game.assets?.[target.id]
-      rec = {
-        key,
-        kind: 'asset',
-        entityId: target.id,
-        name: asset ? lookupCardName(dbCards, asset.cardCode, asset.cardCode) : target.id,
-        image: asset ? cardImage(asset.cardCode) : null,
-        overlayId: asset ? cardArt(asset.cardCode) : undefined,
-        damage: asset?.tokens?.Damage ?? 0,
-        assignedDamage: asset?.assignedHealthDamage ?? 0,
-        maxHealth: asset ? (asset.modifiedHealth ?? asset.health) : null,
-        horror: asset?.tokens?.Horror ?? 0,
-        assignedHorror: asset?.assignedSanityDamage ?? 0,
-        maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
-        damageChoiceIndex: null,
-        horrorChoiceIndex: null,
-        horrorAllChoiceIndex: null,
-      }
+    if (!rec) {
+      rec = target.kind === 'investigator' ? investigatorRecipient(target.id) : assetRecipient(target.id)
+      map.set(key, rec)
     }
-    map.set(key, rec)
-    if (item.auxiliary && rec.kind === 'investigator') {
-      // AuxiliaryHorrorLabel = "assign all remaining horror here"; keep it apart from the +1 choice
-      if (item.tokenType === 'HorrorToken') rec.horrorAllChoiceIndex = item.index
-    } else {
-      if (item.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
-      if (item.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
-    }
+    /* AuxiliaryHorrorLabel ("all the horror left on your investigator") is not drawn: a shortcut
+     * for pressing 공포 that many times, offered only now and then (DamageAny, two horror or more,
+     * more than one target), with no damage twin. Drawn, it lengthened the investigator's card
+     * alone and stood disabled through most attacks (the user's call, 2026-12-17). */
+    if (item.auxiliary) continue
+    if (item.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
+    if (item.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
   }
 
-  // Investigator card first, then soakable assets
-  return Array.from(map.values()).sort((a, b) =>
-    a.kind === b.kind ? 0 : a.kind === 'investigator' ? -1 : 1,
+  const rank = (r: SoakRecipient) => (r.kind === 'investigator' ? (r.entityId === self ? 0 : 1) : 2)
+  return Array.from(map.values()).sort(
+    (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId),
   )
 })
 
@@ -150,8 +167,16 @@ const meters = (rec: SoakRecipient) =>
     meter('health', rec.maxHealth, rec.damage, rec.assignedDamage),
     meter('sanity', rec.maxSanity, rec.horror, rec.assignedHorror),
   ].filter((m): m is Meter => m !== null)
-// Nothing left of one of them once this assignment is placed: the engine defeats it then.
-const willFall = (rec: SoakRecipient) => meters(rec).some((m) => m.left === 0 && m.slots.includes('going'))
+// An asset this assignment already defeats: the HUD's and the board card's one rule (assetWillBeDefeated,
+// which knows CannotBeDefeated and the spirits). An investigator has no such rule shared yet, so it
+// is read off its meters: nothing left of one once this assignment is placed.
+const willFall = (rec: SoakRecipient) => {
+  if (rec.kind === 'asset') {
+    const asset = props.game.assets?.[rec.entityId]
+    return asset ? assetWillBeDefeated(asset) : false
+  }
+  return meters(rec).some((m) => m.left === 0 && m.slots.includes('going'))
+}
 // One point left: the next token takes the last.
 const lastOne = (m: Meter | undefined) => m?.left === 1
 
@@ -163,14 +188,15 @@ const slotArt = {
   '--line-sanity': `url(${imgsrc('icons/horror-icon.png')})`,
 }
 // The tokens still to place, drawn as a stack (at most a few: the number says the rest).
-const STACK_MAX = 5
+const STACK_MAX = 3
 const poolStacks = computed(() => {
   const d = damageSummary.value
   if (!d) return []
+  // Both kinds always, an empty one faded: the head does not move when one runs out.
   return [
     { kind: 'health' as const, count: d.damage },
     { kind: 'sanity' as const, count: d.horror },
-  ].filter((p) => p.count > 0)
+  ]
 })
 
 const effectiveSourceRef = computed(() => hub.value.promptSourceRef)
@@ -239,10 +265,10 @@ function pick(index: number) {
           v-for="p in poolStacks"
           :key="p.kind"
           class="soak-stack"
-          :class="`soak-stack--${p.kind}`"
+          :class="[`soak-stack--${p.kind}`, { 'soak-stack--empty': p.count === 0 }]"
           :aria-label="t(p.kind === 'health' ? 'hud.damage.remainingDamage' : 'hud.damage.remainingHorror', { count: p.count })"
         >
-          <img v-for="i in Math.min(p.count, STACK_MAX)" :key="i" :src="tokenArt[p.kind]" alt="" />
+          <img v-for="i in Math.max(1, Math.min(p.count, STACK_MAX))" :key="i" :src="tokenArt[p.kind]" alt="" />
           <b>{{ p.count }}</b>
         </span>
       </div>
@@ -260,21 +286,24 @@ function pick(index: number) {
         @mouseleave="highlight.clearHover()"
       >
         <div class="recipient-card__top">
-          <img
-            v-if="rec.image"
-            :src="thumbOf(rec.image, 120)"
-            :data-image-id="rec.overlayId"
-            data-card-overlay-above="true"
-            alt=""
-            class="recipient-card__img"
-            draggable="false"
-          />
+          <span class="recipient-card__art">
+            <img
+              v-if="rec.image"
+              :src="thumbOf(rec.image, 120)"
+              :data-image-id="rec.overlayId"
+              data-card-overlay-above="true"
+              alt=""
+              class="recipient-card__img"
+              draggable="false"
+            />
+            <!-- the HUD tile's stamp, across the card as there -->
+            <WillBeDefeatedStamp v-if="willFall(rec)" class="recipient-card__falls" />
+          </span>
           <div class="recipient-card__who">
             <div class="recipient-card__role">
               {{ rec.kind === 'investigator' ? t('hud.damage.kindInvestigator') : t('hud.damage.kindAsset') }}
             </div>
             <div class="recipient-card__name">{{ rec.name }}</div>
-            <div v-if="willFall(rec)" class="recipient-card__falls">{{ t('hud.damage.willFall') }}</div>
           </div>
         </div>
 
@@ -286,31 +315,27 @@ function pick(index: number) {
         </div>
 
         <div class="recipient-card__actions">
+          <!-- Kept in place, disabled, once the engine no longer offers it (nothing left to place, or
+               this one full): the card's layout only changes when the question does. -->
           <button
-            v-if="rec.damageChoiceIndex !== null"
+            v-if="rec.maxHealth !== null || rec.damageChoiceIndex !== null"
             type="button"
             class="assign-btn assign-btn--damage"
-            @click="pick(rec.damageChoiceIndex)"
+            :disabled="rec.damageChoiceIndex === null"
+            @click="rec.damageChoiceIndex !== null && pick(rec.damageChoiceIndex)"
           >
             <img :src="tokenArt.health" alt="" />{{ t('hud.damage.addDamage') }}
             <span v-if="lastOne(meters(rec).find((m) => m.kind === 'health'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
           </button>
           <button
-            v-if="rec.horrorChoiceIndex !== null"
+            v-if="rec.maxSanity !== null || rec.horrorChoiceIndex !== null"
             type="button"
             class="assign-btn assign-btn--horror"
-            @click="pick(rec.horrorChoiceIndex)"
+            :disabled="rec.horrorChoiceIndex === null"
+            @click="rec.horrorChoiceIndex !== null && pick(rec.horrorChoiceIndex)"
           >
             <img :src="tokenArt.sanity" alt="" />{{ t('hud.damage.addHorror') }}
             <span v-if="lastOne(meters(rec).find((m) => m.kind === 'sanity'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
-          </button>
-          <button
-            v-if="rec.horrorAllChoiceIndex !== null"
-            type="button"
-            class="assign-btn assign-btn--horror assign-btn--all"
-            @click="pick(rec.horrorAllChoiceIndex)"
-          >
-            {{ t('resourcesAria.assignAllHorror') }}
           </button>
         </div>
       </div>
@@ -360,25 +385,36 @@ function pick(index: number) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 6px 14px;
   margin-top: 4px;
 }
 .soak-pool__label {
   font-size: 0.8rem;
   color: var(--gothic-brass);
 }
+/* A fixed slot each, the tokens overlapping in it: a stack that shrinks moves nothing beside it. */
 .soak-stack {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  width: 78px;
+}
+.soak-stack--sanity {
+  width: 94px;
 }
 .soak-stack img {
   width: auto;
   height: 26px;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
 }
+.soak-stack img + img {
+  margin-left: -9px;
+}
 .soak-stack--sanity img {
   height: 22px;
+}
+.soak-stack--empty {
+  opacity: 0.3;
+  filter: grayscale(1);
 }
 .soak-stack b {
   margin-left: 6px;
@@ -402,20 +438,20 @@ function pick(index: number) {
   padding: 2px;
 }
 
-/* Candle-lit paper, as every choice row: what is lit on the dark. */
+/* Dark glass with a brass edge, as the reveal's stat line: the scene is dark, and the kind of
+   each meter and button is told by its token, not by a red or blue panel. */
 .recipient-card {
   width: 214px;
   padding: 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(60, 32, 10, 0.6);
+  border-radius: 10px;
+  border: 1px solid var(--gothic-brass-subtle);
   background:
-    var(--paper-candle-light),
-    var(--paper-candle-dark),
-    var(--paper-grain),
-    var(--paper-stains),
-    var(--paper-base);
-  color: var(--paper-ink);
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255, 186, 104, 0.08), transparent 70%),
+    linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+  color: #eadfc6;
   text-shadow: none;
+  position: relative;
+  transition: border-color 0.15s ease;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -437,15 +473,18 @@ function pick(index: number) {
   height: 66px;
   object-fit: cover;
   border-radius: 5px;
-  border: 1px solid rgba(46, 36, 24, 0.45);
+  border: 1px solid var(--gothic-brass-subtle);
 }
 .recipient-card__who {
   min-width: 0;
 }
+.recipient-card:hover {
+  border-color: var(--gothic-brass-strong);
+}
 .recipient-card__role {
   font-size: 0.68rem;
   font-weight: 700;
-  color: #6b5638;
+  color: var(--gothic-brass);
 }
 .recipient-card__name {
   font-size: 0.9rem;
@@ -453,15 +492,18 @@ function pick(index: number) {
   line-height: 1.25;
   word-break: keep-all;
 }
+.recipient-card__art {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+}
+/* Across the card's lower part, as on the HUD tile; out of the flow, so nothing moves. */
 .recipient-card__falls {
-  display: inline-block;
-  margin-top: 3px;
-  padding: 0 7px;
-  border-radius: 99px;
-  background: var(--threat);
-  color: #fff3ec;
-  font-size: 0.7rem;
-  font-weight: 700;
+  position: absolute;
+  top: 68%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 1;
 }
 
 /* A meter: what is left in Arkham, then a slot per point on an obsidian strip. */
@@ -486,8 +528,6 @@ function pick(index: number) {
   font-size: 0.68em;
   opacity: 0.6;
 }
-.meter--health .meter__left { color: #8a1f17; }
-.meter--sanity .meter__left { color: #25307a; }
 .meter__left--zero { color: var(--threat) !important; }
 
 .meter__track {
@@ -497,13 +537,13 @@ function pick(index: number) {
   gap: 2px;
   padding: 4px 8px;
   border-radius: 4px;
+  /* a groove cut into the panel, lit from below as by the candle */
   background:
-    radial-gradient(ellipse at 50% 120%, rgba(255, 170, 80, 0.22), transparent 60%),
-    linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+    radial-gradient(ellipse at 50% 130%, rgba(255, 170, 80, 0.16), transparent 60%),
+    rgba(0, 0, 0, 0.38);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--gothic-brass) 60%, transparent),
-    inset 0 1px 0 rgba(255, 220, 160, 0.15),
-    0 1px 4px rgba(0, 0, 0, 0.6);
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px var(--gothic-brass-subtle);
 }
 .meter__slot {
   width: var(--slot-w);
@@ -545,17 +585,19 @@ function pick(index: number) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px 5px;
-  min-height: 40px;
-  padding: 5px 6px;
+  gap: 5px;
+  position: relative;
+  height: 40px;
+  padding: 0 6px;
+  white-space: nowrap;
   border-radius: 7px;
   font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
-  border: 1px solid transparent;
-  color: #fff7ef;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  border: 1px solid var(--gothic-brass-subtle);
+  background: var(--gothic-btn-bg);
+  color: #eadfc6;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 .assign-btn img {
   width: auto;
@@ -564,27 +606,26 @@ function pick(index: number) {
 .assign-btn--horror img {
   height: 18px;
 }
-.assign-btn:hover {
+.assign-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.assign-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: brightness(1.1);
+  background: var(--gothic-btn-hover);
+  border-color: var(--gothic-brass-strong);
 }
-.assign-btn--damage {
-  background: linear-gradient(180deg, #8d2a22, #5e1813);
-  border-color: #c45a4c;
-}
-.assign-btn--horror {
-  background: linear-gradient(180deg, #2c3f82, #1b2757);
-  border-color: #5a72c4;
-}
-.assign-btn--all {
-  grid-column: 1 / -1;
-  min-height: 34px;
-  font-size: 0.78rem;
-}
+/* A badge on the corner, over the edge: it never changes the button's size. */
 .assign-btn__last {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  line-height: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   padding: 0 6px;
   border-radius: 99px;
-  background: rgba(0, 0, 0, 0.35);
+  background: color-mix(in oklch, var(--threat) 70%, black);
+  color: #fff3ec;
   font-size: 0.7rem;
   font-weight: 600;
 }

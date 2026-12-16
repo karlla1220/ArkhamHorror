@@ -30,3 +30,4 @@ test('forcedParagraphsHtml keeps what follows the forced keyword', async (t) => 
   assert.equal(forcedParagraphsHtml("'원혼의 미련'의 강제 기능을 격발합니다.", words), "'원혼의 미련'의 강제 기능을 격발합니다.")
   assert.equal(forcedParagraphsHtml('<b>출현</b> - 서재.', words), '<b>출현</b> - 서재.')
 })
+

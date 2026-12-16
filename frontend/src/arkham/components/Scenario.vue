@@ -1757,13 +1757,14 @@ watchEffect(() => {
   if (!grid) return
   const z = locationsZoom.value || 1
   grid.style.transform = `scale(${z})`
-  // The stage's room for the music player beside the map (Scenario's CSS); the lines set their own.
-  grid.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-zoom', String(z))
+  // The stage's room for the music player beside the map (--map-room-zoom, not inherited: changed
+  // every zoom frame, an inherited one restyled the whole map under the stage each time).
+  grid.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-room-zoom', String(z))
   if (!zoomBusy()) setMusicZoom()
 }, { flush: 'post' })
 /* The music player's own zoom (MapMusicPlayer): a pinch or an ease leaves it at the zoom it started
  * from and settleZoom catches it up. Scaled every frame, the player and its YouTube frame were
- * rasterised again on each. Its room (--map-zoom) still follows, so the map does not jump at the end. */
+ * rasterised again on each. Its room (--map-room-zoom) still follows, so the map does not jump at the end. */
 function setMusicZoom() {
   mapGrid()?.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-music-zoom', String(locationsZoom.value || 1))
 }
@@ -3657,6 +3658,16 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   </Teleport>
 </template>
 
+<style>
+/* Read by .location-cards-stage alone: not inherited, so setting it each zoom frame restyles the
+   stage and not the map under it. */
+@property --map-room-zoom {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+</style>
+
 <style scoped>
 .card {
   border-radius: 5px;
@@ -4029,8 +4040,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 .location-cards-stage:has(> .map-music--shown) {
   /* Past the grid's whole box, its own side padding included: a phone's grid pads 140px there,
      and a location set off its cell (layoutPadding) can sit inside that padding. */
-  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + var(--map-music-gap)) * var(--map-zoom, 1));
-  min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-zoom, 1) + 2 * var(--modifier-pip-overhang));
+  padding-inline-end: calc(var(--card-width) / 2 + (var(--map-music-width) + var(--map-music-gap)) * var(--map-room-zoom));
+  min-height: calc(var(--map-music-width) * 9 / 16 * var(--map-room-zoom) + 2 * var(--modifier-pip-overhang));
 }
 
 .location-cards {
