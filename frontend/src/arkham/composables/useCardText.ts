@@ -25,12 +25,15 @@ export function useCardText(code: Ref<string>, flipped: Ref<boolean>, fallbackTi
     return dbCard.value?.traits ?? dbCard.value?.real_traits ?? null
   })
   const textHtml = computed<string | null>(() => {
-    const raw = (flipped.value ? dbCard.value?.back_text : undefined) ?? dbCard.value?.text ?? dbCard.value?.real_text ?? null
+    // A two-sided card seen from its back shows its back alone: its front's text is not known yet
+    // (an unrevealed place's forced effect), even where the back prints none.
+    const back = flipped.value && dbCard.value?.double_sided
+    const raw = back ? dbCard.value?.back_text ?? null : (flipped.value ? dbCard.value?.back_text : undefined) ?? dbCard.value?.text ?? dbCard.value?.real_text ?? null
     if (!raw || !raw.trim()) return null
     return replaceArkhamDbText(raw).replace(/\n/g, '<br />')
   })
   const flavor = computed<string | null>(() => {
-    const raw = (flipped.value ? dbCard.value?.back_flavor : undefined) ?? dbCard.value?.flavor ?? null
+    const raw = flipped.value && dbCard.value?.double_sided ? dbCard.value?.back_flavor ?? null : (flipped.value ? dbCard.value?.back_flavor : undefined) ?? dbCard.value?.flavor ?? null
     return raw && raw.trim() ? raw.trim() : null
   })
 
