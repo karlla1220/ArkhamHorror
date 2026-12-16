@@ -444,7 +444,7 @@
   },
   "revealModal": {
     "continue": "계속",
-    "questionWaiting": "지금 고를 것이 있음",
+    "questionWaiting": "내 선택 차례",
     "minimize": "잠시 보드 보기",
     "restore": "카드 다시 보기",
     "shroud": "장막값 {value}",

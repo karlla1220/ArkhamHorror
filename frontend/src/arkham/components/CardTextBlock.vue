@@ -41,7 +41,7 @@ watch(() => [props.code, props.flipped], measure)
       <span v-if="kind" class="ctb__kind">{{ kind }}</span>
       <div ref="body" class="ctb__body" :class="{ 'ctb__body--cut': !open }">
         <div v-if="text.textHtml.value" class="ctb__rules" v-html="text.textHtml.value" />
-        <p v-if="text.flavor.value" class="ctb__flavor">{{ text.flavor.value }}</p>
+        <p v-if="text.flavor.value" class="ctb__flavor" v-html="text.flavor.value" />
       </div>
       <button v-if="long && !open" type="button" class="ctb__more" @click="open = true">{{ t('hud.cardSheet.more') }} ▾</button>
     </div>
