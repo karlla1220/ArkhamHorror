@@ -18,7 +18,7 @@ const grid = (p) => p.evaluate(() => {
   const g = document.querySelector('.location-cards')
   return {
     transform: g.style.transform,
-    stage: getComputedStyle(document.querySelector('.location-cards-stage')).getPropertyValue('--map-zoom').trim(),
+    stage: getComputedStyle(document.querySelector('.location-cards-stage')).getPropertyValue('--map-room-zoom').trim(),
     cells: g.querySelectorAll(':scope > .location-cell').length,
     moving: g.querySelectorAll(':scope > .map-move').length,
   }

@@ -8,7 +8,7 @@ export const setup = pb.setup
 const read = (p, x, y) => p.evaluate(([x, y]) => {
   const s = document.querySelector('.location-cards-scroller')
   const g = document.querySelector('.location-cards')
-  const z = parseFloat(getComputedStyle(s.querySelector('.location-cards-stage')).getPropertyValue('--map-zoom'))
+  const z = parseFloat(getComputedStyle(s.querySelector('.location-cards-stage')).getPropertyValue('--map-room-zoom'))
   const r = g.getBoundingClientRect()
   return { zoom: z, nat: [(x - r.left) / z, (y - r.top) / z], pageScale: visualViewport.scale, panning: s.dataset.panning !== undefined }
 }, [x, y])
