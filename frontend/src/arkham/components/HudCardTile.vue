@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useDebug } from '@/arkham/debug'
 import { computed } from 'vue'
 import { EyeSlashIcon, BellSlashIcon } from '@heroicons/vue/20/solid'
 import { useI18n } from 'vue-i18n'
@@ -95,7 +96,10 @@ const emit = defineEmits<{
   openPile: [pile: HudPile]
   choose: [index: number]
   hide: [tile: HudTile]
+  /** Debug: open this card's debug window (InvestigatorHudDock, EntityDebugWindow). */
+  debug: [tile: HudTile]
 }>()
+const debug = useDebug()
 
 const { t } = useI18n()
 const highlight = useBoardHighlight()
@@ -221,6 +225,9 @@ function activate() {
       >
         <EyeSlashIcon aria-hidden="true" />
       </button>
+      <!-- Debug: the card's window, as a board card's Debug button opens it. Always shown, so a
+           finger reaches it as a mouse does. -->
+      <button v-if="debug.active && tile.id && !compact" type="button" class="hud-slot-cell__debug" @click.stop="emit('debug', tile)">DBG</button>
     </div>
 
     <div v-if="tile.attachments" class="hud-attach-strip">
@@ -438,6 +445,21 @@ function activate() {
   margin-right: 3px;
   vertical-align: -0.1em;
   opacity: 0.85;
+}
+
+/* Bottom left, clear of the slot tag, the hide button and the token pool's right side. */
+.hud-slot-cell__debug {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 6;
+  padding: 2px 6px;
+  font-size: 0.6rem;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(60, 20, 60, 0.85);
+  color: #ffd6ff;
+  cursor: pointer;
 }
 
 /* Top right, opposite the slot tag, over the hover text; only while the pointer is on the tile. */
