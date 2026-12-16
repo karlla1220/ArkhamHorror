@@ -60,6 +60,7 @@ watch(() => JSON.stringify(props.game.question?.[props.playerId] ?? null), () =>
     v-if="view.state.page"
     :game="game"
     :code="view.state.page.code"
+    :entity-id="view.state.page.entityId"
     :flipped="view.state.page.flipped"
     :choices="choices"
     :pos="pages.length > 1 ? `${at + 1} / ${pages.length}` : ''"

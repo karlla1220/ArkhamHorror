@@ -34,6 +34,7 @@ import {
 import { useDbCardStore, ArkhamDBCard } from '@/stores/dbCards'
 import { useCardStore } from '@/stores/cards'
 import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
+import KeywordGuide from '@/arkham/components/KeywordGuide.vue'
 import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
 import type { Customization } from '@/arkham/types/Customization'
 import { translateTrait } from '@/arkham/cardDetails'
@@ -1751,14 +1752,7 @@ watchEffect(() => {
         <div v-if="dbCardFlavor" class="card-flavor">
           <p v-html="dbCardFlavor"></p>
         </div>
-        <div v-if="keywordGuide.length > 0" class="card-keyword-guide">
-          <p v-for="k in keywordGuide" :key="k.keyword" :class="{ 'card-keyword-guide--removed': k.removed }">
-            <b>{{ $t(`hud.keyword.${k.keyword}.name`) }}</b>
-            {{ $t(`hud.keyword.${k.keyword}.rule`) }}
-            <span v-if="k.added" class="card-keyword-guide__tag">{{ $t('hud.keyword.added') }}</span>
-            <span v-if="k.removed" class="card-keyword-guide__tag">{{ $t('hud.keyword.removed') }}</span>
-          </p>
-        </div>
+        <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-keyword-guide" />
       </div>
     </div>
 
@@ -1953,38 +1947,12 @@ watchEffect(() => {
   border-radius: 12px;
 }
 .card-keyword-guide {
-  font-family: sans-serif;
   font-size: 0.9em;
-  line-height: 1.45;
-  word-break: keep-all;
-  white-space: normal;
 }
 .card-data-body > .card-keyword-guide:not(:first-child) {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid rgba(0, 0, 0, 0.25);
-}
-.card-keyword-guide p + p {
-  margin-top: 5px;
-}
-.card-keyword-guide b {
-  color: #7a1c1c;
-  margin-right: 4px;
-}
-.card-keyword-guide__tag {
-  font-size: 0.85em;
-  background: #2b5d8a;
-  color: #fff;
-  border-radius: 3px;
-  padding: 0 4px;
-  margin-left: 4px;
-  white-space: nowrap;
-}
-.card-keyword-guide--removed {
-  opacity: 0.55;
-}
-.card-keyword-guide--removed b {
-  text-decoration: line-through;
 }
 
 .card-data-body :deep(span[class$="-icon"]),

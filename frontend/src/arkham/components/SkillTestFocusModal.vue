@@ -1803,12 +1803,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-keyword--off { opacity: 0.5; border-left-color: #555; }
 .st-keyword--off .st-keyword__name { text-decoration: line-through; color: #bbb; }
 .st-keyword__why { font-size: 0.75rem; color: #c9c9c9; grid-column: 2 / 4; }
-/* Beside the card on a phone the head is ~220px wide: name and when on one line, the text under. */
-@media (max-width: 1100px) {
-  .st-keyword { grid-template-columns: 1fr auto; row-gap: 2px; }
-  .st-keyword__when { grid-row: 1; grid-column: 2; }
-  .st-keyword__text,
-  .st-keyword__why { grid-row: 2; grid-column: 1 / -1; }
+/* One line on every screen: the text is written short, and a phone's ~220px head cuts its end. */
+.st-keyword__text,
+.st-keyword__why {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The magnifier on a small card a finger presses for its card view: a corner badge, not a label,
