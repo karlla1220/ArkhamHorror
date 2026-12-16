@@ -706,9 +706,6 @@ onBeforeUnmount(() => {
   setReelLock(false)
 })
 const skillNamesLabel = computed(() => skills.value.map(skillNameLabel).join(' / '))
-const skillLabel = computed(
-  () => skillNamesLabel.value || (isSupportingOther.value ? t('hud.skillTest.theirSkill') : t('hud.skillTest.yourSkill')),
-)
 
 const revealedFaceSet = computed(() => {
   const tokens =
@@ -1104,14 +1101,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <span v-if="skills.length === 0 && skillTest.baseValue.tag === 'HalfResourcesOf'" class="st-half-resources">
             <img :src="imgsrc('tokens/resource.png')" alt="" />÷ 2
           </span>
-          <span
-            class="st-skill-name"
-            :style="{
-              '--st-skill': skills.length === 1 ? skillColorVar(skills[0]) : undefined,
-              '--st-name-chars': skillLabel.length,
-              '--st-name-icons': skills.length,
-            }"
-          >{{ skillLabel }}</span>
+          <span class="st-skill-name" :style="{ '--st-skill': skills.length === 1 ? skillColorVar(skills[0]) : undefined }">{{
+            skillNamesLabel || (isSupportingOther ? t('hud.skillTest.theirSkill') : t('hud.skillTest.yourSkill'))
+          }}</span>
         </template>
         <template v-if="debug.active" #skill-before>
           <button type="button" class="debug-stepper-button" @click="adjustDebugSkillValue($event, -1)">−</button>
@@ -2077,16 +2069,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex: none;
 }
 
-/* One line in the label's fixed room (the duel's side, a size container): the name alone
-   shrinks, by its length, to fit beside the icons (2.4rem each with the gap), which keep their size. */
 .st-skill-name {
-  min-width: 0;
-  font-size: clamp(0.62rem, (100cqi - var(--st-name-icons, 1) * 2.4rem) / (var(--st-name-chars, 3) * 1.1), 1.15rem);
+  font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .st-diff-name {

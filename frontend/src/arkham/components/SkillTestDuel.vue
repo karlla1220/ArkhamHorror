@@ -639,9 +639,6 @@ onBeforeUnmount(() => {
 .st-duel__side {
   position: relative;
   z-index: 1;
-  /* The label's room: its text sizes to this side's width (cqi), not the screen's. */
-  container-type: inline-size;
-  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -652,9 +649,9 @@ onBeforeUnmount(() => {
    whatever the label holds -- a large skill icon, or plain text. */
 .st-duel__label {
   height: 2.6rem;
-  max-width: 100%;
   display: flex;
-  flex-wrap: nowrap;
+  /* One line: a long name stands out into the room beside the token rather than wrapping. */
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   font-size: 0.85rem;
