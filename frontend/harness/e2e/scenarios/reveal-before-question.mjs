@@ -37,10 +37,11 @@ export const steps = [
       await c.answer('roland', '[data-dock-category="draw"]')
       await c.until('the fast window', async () => !!surface(await c.read('roland'), 'triggers'))
       await answerCard(c, 'roland', (p) => p.locator('img.card--can-interact.in-hand').first())
-      await c.until('the dropdown', async () => (await c.page('roland').locator('select').count()) > 0)
+      // The card to name: the choice window draws the engine's dropdown as rows.
+      const paranoia = (p) => p.locator('.choice-modal-stage .wide-tile', { hasText: 'Paranoia' }).first()
+      await c.until('the card to name', async () => (await paranoia(c.page('roland')).count()) > 0)
       await recordShown(c)
-      await c.page('roland').locator('select').first().selectOption({ label: 'Paranoia' })
-      await c.answer('roland', (p) => p.getByRole('button', { name: '선택' }))
+      await c.answer('roland', paranoia)
     },
   },
   {

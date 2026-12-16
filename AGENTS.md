@@ -33,6 +33,10 @@ From backend state (reproducible):
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
 | 판정 기록 (test feed) | The log rows inside the skill-test screen | `SkillTestFocusModal.vue` |
+| 시나리오 칩 (scenario chip) | The scenario's name at the top bar's left; a press opens its reference | `ScenarioTopBar.vue` `.stb-scenario-chip` |
+| 참조 패널 (reference panel) | On PC, the panel under the chip: the reference card with its counters, keys and sealed tokens, its abilities as 선택지 줄 under it | `.stb-reference-panel` |
+| 참조 카드 보기 (reference card view) | On a phone, the card view the chip opens: the same block in the art, the abilities as its rows | `CardSheet` (`phoneReference`) |
+| 선택지 줄 (choice row) | One text choice as Screen rules' Text choices draw it (`동사 · 대상 (비용)`): the rows of the action list, the card view and every choice screen | `WideCardTile`, `.card-sheet__action` |
 | 전체 선택 화면 / 대상 시트 / 바 | The three sizes of screen (Screen rules below) | `FocusStage.vue` |
 | UI 카탈로그 (UI catalog) | Every screen on every device side by side, grouped by surface: the reference for unifying the theme | `harness/e2e/catalog.mjs` → `out/ui-catalog/index.html` |
 
