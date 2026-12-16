@@ -198,13 +198,15 @@
       },
       "when": {
         "fail": "실패 시",
-        "any": "성패 무관"
+        "any": "성패 무관",
+        "pass": "성공 시"
       },
       "off": {
         "removed": "효과로 제거됨",
         "ignored": "효과로 무시됨",
         "exhausted": "소진 상태"
-      }
+      },
+      "damage": "추가 피해 {n}"
     }
   },
   "investigatorHud": {

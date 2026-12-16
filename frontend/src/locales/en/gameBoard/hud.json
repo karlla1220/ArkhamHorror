@@ -198,13 +198,15 @@
       },
       "when": {
         "fail": "On failure",
-        "any": "Either way"
+        "any": "Either way",
+        "pass": "On success"
       },
       "off": {
         "removed": "Removed by an effect",
         "ignored": "Ignored by an effect",
         "exhausted": "Exhausted"
-      }
+      },
+      "damage": "Extra damage {n}"
     }
   },
   "investigatorHud": {

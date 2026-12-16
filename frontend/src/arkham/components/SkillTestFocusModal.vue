@@ -868,7 +868,24 @@ const modArtStyle = (code: string) => {
 }
 // The rest as chips. One for a skill this test doesn't use (Dr. Milan's +1 intellect in a
 // combat test) stays: it says the modifier is there and doesn't count here.
-const chipModifiers = computed(() => modifiers.value.filter((m) => !skillMods.value.some((s) => s.mod === m)))
+/* A fight's extra damage (DamageDealt) joins the keyword rows: what success does, its source
+ * card as a seal. Only the modifiers the backend applied are here -- one whose condition is not
+ * met (Machete with two enemies engaged) is not sent at all, so it cannot be shown off. */
+const damageRows = computed(() =>
+  props.skillTest.action !== 'Fight'
+    ? []
+    : modifiers.value.flatMap((mod) => {
+        if (mod.type.tag !== 'DamageDealt') return []
+        const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
+        const seal = code
+          ? { code, name: lookupCardName(dbCards, code), image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code) }
+          : null
+        return [{ mod, value: mod.type.contents, seal }]
+      }),
+)
+const chipModifiers = computed(() =>
+  modifiers.value.filter((m) => !skillMods.value.some((s) => s.mod === m) && !damageRows.value.some((d) => d.mod === m)),
+)
 
 /* Where the playback starts the number so each source above can fire its own value into
  * it: the investigator's printed skill, but only when printed + the sources' values is
@@ -1020,7 +1037,24 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
       <!-- The target's keywords that answer this test: first in the body, so they have the
            column's whole width (the head beside a phone's card is ~220px). -->
-      <ul v-if="targetKeywords.length > 0" class="st-keywords">
+      <ul v-if="targetKeywords.length > 0 || damageRows.length > 0" class="st-keywords">
+        <li
+          v-for="(d, i) in damageRows"
+          :key="`damage-${i}`"
+          class="st-keyword st-keyword--pass"
+          :class="{ 'st-keyword--fired': duelVerdict === 'success', 'st-keyword--spared': duelVerdict === 'failure' }"
+        >
+          <button
+            v-if="d.seal"
+            type="button"
+            class="seal-ref st-keyword__name"
+            :data-image-id="d.seal.code"
+            @click="openSheet(d.seal.code, [])"
+          ><span v-if="d.seal.image" class="seal-ref__seal"><img :src="d.seal.image" alt="" class="card-token-art" :style="{ '--art-crop': d.seal.crop, '--art-zoom': '1.9' }" draggable="false" /></span><span class="seal-ref__name">{{ d.seal.name }}</span></button>
+          <span v-else />
+          <span class="st-keyword__text">{{ t('hud.skillTest.keyword.damage', { n: signedValue(d.value) }) }}</span>
+          <span class="st-keyword__when">{{ t('hud.skillTest.keyword.when.pass') }}</span>
+        </li>
         <li
           v-for="k in targetKeywords"
           :key="k.keyword"
@@ -1797,9 +1831,15 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 .st-keyword--fail { border-left-color: var(--threat); }
 .st-keyword--fail .st-keyword__when { background: var(--threat); color: #fff0ec; }
-.st-keyword--fired {
+.st-keyword--fail.st-keyword--fired {
   background: linear-gradient(90deg, color-mix(in oklch, var(--threat) 38%, transparent), rgba(18, 22, 30, 0.86) 70%);
   box-shadow: 0 0 12px color-mix(in oklch, var(--threat) 55%, transparent);
+}
+.st-keyword--pass { border-left-color: var(--usable); }
+.st-keyword--pass .st-keyword__when { background: var(--usable); color: #2a1f0c; }
+.st-keyword--pass.st-keyword--fired {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--usable) 26%, transparent), rgba(18, 22, 30, 0.86) 70%);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--usable) 45%, transparent);
 }
 .st-keyword--spared { opacity: 0.45; }
 .st-keyword--off { opacity: 0.5; border-left-color: #555; }
