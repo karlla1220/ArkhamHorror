@@ -1049,6 +1049,19 @@ function onStageClick(event: MouseEvent) {
 const PINCH_ZOOM_MIN = 0.25
 const PINCH_ZOOM_MAX = 6  // the zoom slider's range
 let pinch: { dist: number, zoom: number, natX: number, natY: number } | null = null
+/* While a pinch is held the grid's bound style keeps the zoom it started at, and each move writes
+ * the scale onto the grid itself (applyPinchZoom). A change to the bound style re-renders the
+ * transition-group, whose move check measures every card with getBoundingClientRect -- scaled, so
+ * every card reads as moved and starts a 0.6s map-move glide -- and clones a card into the map,
+ * which restyles the page through its :has() rules. Released, the bound style catches up to what
+ * is already on screen, so nothing moves. */
+const pinchStyleZoom = ref<number | null>(null)
+function applyPinchZoom(z: number) {
+  const grid = mapGrid()
+  if (!grid) return
+  grid.style.transform = `scale(${z})`
+  grid.style.setProperty('--counter-zoom', String(1 / (z || 1)))
+}
 const mapGrid = () => ((locationMap.value as any)?.$el ?? locationMap.value) as HTMLElement | null
 function touchPair(t: TouchList) {
   const a = t[0]!, b = t[1]!
@@ -1064,6 +1077,7 @@ function onStageTouchStart(event: TouchEvent) {
   const r = grid.getBoundingClientRect()
   const z = locationsZoom.value || 1
   pinch = { dist: m.d, zoom: z, natX: (m.x - r.left) / z, natY: (m.y - r.top) / z }
+  pinchStyleZoom.value ??= z
   scroller.dataset.panning = ''
   setDoubleZoomActive(false)
 }
@@ -1073,6 +1087,7 @@ async function onStageTouchMove(event: TouchEvent) {
   if (event.cancelable) event.preventDefault()
   const m = touchPair(event.touches)
   locationsZoom.value = parseFloat(Math.min(PINCH_ZOOM_MAX, Math.max(PINCH_ZOOM_MIN, p.zoom * m.d / p.dist)).toFixed(3))
+  applyPinchZoom(locationsZoom.value)
   await updateScrollMargins()
   const scroller = scrollerRef.value
   const grid = mapGrid()
@@ -1086,6 +1101,7 @@ function onStageTouchEnd(event: TouchEvent) {
   if (event.touches.length === 2) return onStageTouchStart(event)
   if (!pinch) return
   pinch = null
+  pinchStyleZoom.value = null
   if (scrollerRef.value) delete scrollerRef.value.dataset.panning
   // What the zoom watchers skipped during the pinch.
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
@@ -1651,16 +1667,17 @@ const gridAreas = computed(()=>{
 const locationStyles = computed<Record<string, string | number>>((prev) => sameJson(prev, locationStylesNow()))
 function locationStylesNow(): Record<string, string | number> {
   const pad = layoutPadding.value
+  const zoom = pinchStyleZoom.value ?? locationsZoom.value
   return {
     display: 'grid',
     gap: `${gridGap.value}px`,
     'grid-template-areas': gridAreas.value ?? '',
     gridAutoColumns: 'max-content',
     gridAutoRows: 'max-content',
-    transform: `scale(${locationsZoom.value})`,
+    transform: `scale(${zoom})`,
     transformOrigin: '0 0',
     // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
-    '--counter-zoom': 1 / (locationsZoom.value || 1),
+    '--counter-zoom': 1 / (zoom || 1),
     paddingLeft: `${pad.left}px`,
     paddingRight: `${pad.right}px`,
     paddingTop: `${pad.top}px`,
