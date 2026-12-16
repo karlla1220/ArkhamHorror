@@ -379,8 +379,9 @@ function choose(index: number) {
   .card-sheet--sideways .card-sheet__img {
     width: min(360px, calc(100vw - 44px - 92px));
   }
+  /* Stretched, not start: held to its row, so long text scrolls instead of running under the buttons. */
   .card-sheet__text {
-    align-self: start;
+    align-self: stretch;
   }
 }
 </style>
