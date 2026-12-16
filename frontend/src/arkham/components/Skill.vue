@@ -9,7 +9,7 @@ import Token from '@/arkham/components/Token.vue';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message';
 import { cardImg } from '@/arkham/helpers';
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
+import { useOpenChoices } from '@/arkham/composables/useCardView'
 import * as Arkham from '@/arkham/types/Skill';
 
 export interface Props {
@@ -107,6 +107,11 @@ function startDrag(event: DragEvent) {
 }
 
 const choose = (index: number) => emits('choose', index)
+// Its abilities are rows of its choices (useOpenChoices), not buttons under it.
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
+function press() {
+  if (!openChoices(id.value, cardCode.value, abilities.value.length > 0, cardAction.value)) choose(cardAction.value)
+}
 </script>
 
 <template>
@@ -118,20 +123,12 @@ const choose = (index: number) => emits('choose', index)
       class="card skill"
       :draggable="debug.active"
       @dragstart="startDrag"
-      @click="choose(cardAction)"
+      @click="press"
       :data-customizations="JSON.stringify(skill.customizations)"
     />
     <div v-if="hasPool" class="pool">
       <Token v-for="(sealedToken, index) in skill.sealedChaosTokens" :key="index" :token="sealedToken" :playerId="playerId" :game="game" @choose="choose" />
     </div>
-    <AbilityButton
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="choose(ability.index)"
-      />
     <template v-if="debug.active">
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>

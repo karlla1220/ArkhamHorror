@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { discardOwnsChoices } from '@/arkham/discardChoice'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import MuteSkipButton from '@/arkham/components/MuteSkipButton.vue'
 import { computed, inject, ref, type Ref } from 'vue'
@@ -15,6 +16,7 @@ import {
 import { reactionStackOf, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
+import * as ArkhamGame from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -44,9 +46,13 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 // While the skill test owns the screen it shows the reaction/timing UI itself,
 // so the right-rail duplicate panel stays out (one place for triggers). Forced-only
 // questions are the centre modal's (ForcedTriggerFocusModal).
-const skillTestOwnsReactions = computed(
-  () => !uiLock.value && (hub.value.surface === 'skillTest' || hub.value.surface === 'forcedTriggers'),
-)
+// A discard pile whose cards every choice is about owns them too: its list opens and holds them.
+const skillTestOwnsReactions = computed(() => {
+  if (uiLock.value) return false
+  if (hub.value.surface === 'skillTest' || hub.value.surface === 'forcedTriggers') return true
+  const investigator = hub.value.investigatorId ? props.game.investigators[hub.value.investigatorId] : null
+  return !!investigator && discardOwnsChoices(props.game, investigator, ArkhamGame.choices(props.game, props.playerId))
+})
 
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)

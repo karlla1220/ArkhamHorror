@@ -12,6 +12,9 @@ const GHOST_SOURCES = {
 } as const
 
 /**
+ * A card in a discard pile is on screen too: the pile's list holds its abilities (Moonstone's
+ * reaction), and opens by itself when it owns the question (discardChoice.ts).
+ *
  * A card still in a hand is on screen and already carries the button: `HandCard.vue`
  * matches an `EventSource`/`SkillSource`/`CardIdSource` ability by its source id. Only
  * `gameEntities` reaches the client, never `gameInHandEntities`, so an in-hand event or
@@ -19,13 +22,13 @@ const GHOST_SOURCES = {
  * that left play -- Small Favor's "{reaction} When you play Small Favor" resolves while
  * the card is still in hand, and the ghost modal opened on top of the real card.
  */
-function cardIsInSomeHand(game: Game, id: string): boolean {
+function cardIsInSomeHandOrDiscard(game: Game, id: string): boolean {
   const investigators = [
     ...Object.values(game.investigators),
     ...Object.values(game.otherInvestigators ?? {}),
   ]
   return investigators.some((investigator) =>
-    investigator.hand.some((card) => cardId(card) === id)
+    investigator.hand.some((card) => cardId(card) === id) || investigator.discard.some((card) => card.id === id)
   )
 }
 
@@ -38,7 +41,7 @@ export function abilityNeedsGhostModal(game: Game, choice: Message): boolean {
   if (choice.tag !== MessageType.ABILITY_LABEL) return false
   const source = choice.ability.source
   if (!('contents' in source) || typeof source.contents !== 'string') return false
-  if (cardIsInSomeHand(game, source.contents)) return false
+  if (cardIsInSomeHandOrDiscard(game, source.contents)) return false
   const zone = GHOST_SOURCES[source.tag as keyof typeof GHOST_SOURCES]
   if (!zone) return false
   const entities = game[zone] as Record<string, unknown> | undefined

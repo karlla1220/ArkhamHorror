@@ -1,4 +1,7 @@
 import { reactive } from 'vue'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import type { EntityRef } from '@/arkham/interpreter/types'
 import type { Game } from '@/arkham/types/Game'
 
@@ -38,4 +41,21 @@ export function pageOfRef(game: Game, ref: EntityRef): CardViewPage | null {
     : ref.kind === 'asset' ? Boolean(game.assets?.[ref.id]?.flipped)
     : false
   return { entityId: ref.id, code: ref.cardCode, flipped }
+}
+
+/* A press on a card that has abilities of its own opens its choices (AGENTS.md, Screen rules:
+ * one press): a mouse gets the board's action list beside it, a finger the card view, each
+ * ability a row there (never a button on the card). A question that asks for the card itself
+ * (`asked`, its index) is still answered by the press, except in an action window, where the
+ * card's own list holds that choice too. Returns false when the press is left to the caller. */
+export function useOpenChoices(game: () => Game, playerId: () => string) {
+  const { hub, openEntityPicker } = useActionHub(game, playerId)
+  const view = useCardView()
+  const finePointer = useFinePointer()
+  return (entityId: string, code: string | null, hasAbilities: boolean, asked: number): boolean => {
+    if (!hasAbilities || (asked !== -1 && !isBoardSurface(hub.value.surface))) return false
+    if (finePointer.value || !code) openEntityPicker(entityId)
+    else view.open({ entityId, code })
+    return true
+  }
 }

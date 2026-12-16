@@ -1507,12 +1507,11 @@ function isAbility(v: Message): v is AbilityLabel {
   }
 
   const { source } = v.ability;
-  // Ultimatums/Boons are global pseudo-entities with no board presence; their
-  // ability buttons render on the scenario card like scenario abilities do.
-  // Boon of the Child is the exception: it plays the topmost event of a discard
-  // pile, so Draw.vue anchors its button to the pile it acts on.
+  // Ultimatums/Boons are global pseudo-entities with no board presence: their abilities are
+  // rows of the scenario reference card, as the scenario's own are (Boon of the Child too,
+  // though it plays from a discard pile: the boon is what is used).
   if (source.sourceTag !== 'OtherSource') return false
-  if (source.tag === 'UltimatumOrBoonSource') return source.contents !== 'BoonOfTheChild'
+  if (source.tag === 'UltimatumOrBoonSource') return true
   return source.tag === 'ScenarioSource'
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import { useCardView } from '@/arkham/composables/useCardView'
-import { computed, watch, ref } from 'vue';
+import { useCardView, useOpenChoices } from '@/arkham/composables/useCardView'
+import { computed, ref } from 'vue';
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { Dropdown } from 'floating-vue';
@@ -16,7 +16,6 @@ import { keyToId } from '@/arkham/types/Key'
 import type { Game } from '@/arkham/types/Game';
 import { useGameChoices } from '@/arkham/composables/useGameChoices';
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message';
-import type { AbilityType } from '@/arkham/types/Ability';
 import { MessageType } from '@/arkham/types/Message';
 import ScarletKey from '@/arkham/components/ScarletKey.vue';
 import DebugAsset from '@/arkham/components/debug/Asset.vue';
@@ -27,7 +26,6 @@ import Enemy from '@/arkham/components/Enemy.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
 import TokenPool, { type TokenPoolItem } from '@/arkham/components/TokenPool.vue';
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue';
-import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
 import { assetStatReadings, presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkham/modifierDisplay'
 import CardConfig from '@/arkham/components/CardConfig.vue'
@@ -66,7 +64,6 @@ const { t } = useI18n()
 
 const emits = defineEmits<{
   choose: [value: number]
-  'abilities-hover': [value: boolean]
 }>()
 
 const id = computed(() => props.asset.id)
@@ -317,7 +314,6 @@ const hasPool = computed(() => {
 
 const choose = (idx: number) => emits('choose', idx)
 
-const showAbilities = ref<boolean>(false)
 
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
@@ -327,39 +323,20 @@ const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId
 const cardView = useCardView()
 const openView = () => cardView.open({ entityId: id.value, code: cardCode.value, flipped: Boolean(props.asset.flipped) })
 
+// Its abilities are rows of its choices (useOpenChoices), not a menu over it; a face-down asset
+// with no back of its own has nothing to read, so it gets the action list on any device.
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
 async function clicked() {
+  const readable = !(props.asset.flipped && !hasBackArt.value)
+  if (openChoices(id.value, readable ? cardCode.value : null, abilities.value.length > 0, cardAction.value)) return
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
-  } else if (abilities.value.length > 0) {
-    showAbilities.value = !showAbilities.value
   } else if (!finePointer.value && !(props.asset.flipped && !hasBackArt.value)) {
     // A face-down asset with no back of its own shows nothing to read.
     openView()
   }
 }
 
-async function chooseAbility(ability: number) {
-  showAbilities.value = false
-  emits('choose', ability)
-}
-
-watch(abilities, (abilities) => {
-  // ability is forced we must show
-  let isForced = (type: AbilityType) => {
-    switch (type.tag) {
-      case "ForcedAbility": return true
-      case "DelayedAbility": return isForced(type.abilityType)
-      default: return false
-    }
-  }
-  if (abilities.some(a => "ability" in a.contents && isForced(a.contents.ability.type))) {
-    showAbilities.value = true
-  }
-
-  if (abilities.length === 0) {
-    showAbilities.value = false
-  }
-})
 
 const assetStory = computed(() => {
   const { stories } = props.game
@@ -550,14 +527,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             @choose="choose"
           />
         </div>
-        <AbilitiesMenu
-          v-model="showAbilities"
-          :frame="frame"
-          :abilities="abilities"
-          :game="game"
-          @choose="chooseAbility"
-          @hover="(value) => emits('abilities-hover', value)"
-        />
         <CardConfig :game="game" :playerId="playerId" :cardCode="cardCode" />
       </div>
       <span v-if="pending" class="pending-label">{{ $t('needsSlots') }}</span>
