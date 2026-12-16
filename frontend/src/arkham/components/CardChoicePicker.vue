@@ -6,6 +6,8 @@ import { useCardStore } from '@/stores/cards'
 import { useSettings } from '@/stores/settings'
 import { cardImage, cardArt } from '@/arkham/cardImages'
 import HybridCard from '@/arkham/components/HybridCard.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useCardPages } from '@/arkham/composables/useCardPages'
 import { customCardDef, isCustomCardCode } from '@/arkham/customCards'
 import { cardText } from '@/arkham/customText'
 import {
@@ -111,8 +113,15 @@ const listCards = computed<CardDef[]>(() =>
         }
   }),
 )
+/* A card is pressed twice, as every card to choose (AGENTS.md, Screen rules: one press): its
+ * card view, paged through the cards the filters leave, then its button. */
+const cardPages = useCardPages(() => filtered.value, (c) => c.code)
 function chooseListCard(index: number) {
-  const card = filtered.value[index]
+  cardPages.open(index)
+}
+function chooseFromSheet() {
+  const card = cardPages.current.value
+  cardPages.close()
   if (card) emit('choose', card.index)
 }
 const hasFilters = computed(
@@ -259,15 +268,29 @@ function reset() {
       />
       <template v-else>
         <HybridCard
-          v-for="card in filtered"
+          v-for="(card, i) in filtered"
           :key="card.index"
           :code="card.code"
           :name="card.name"
           :image="cardImage(card.code)"
-          @click="emit('choose', card.index)"
+          @click="cardPages.open(i)"
         />
       </template>
     </div>
+    <CardSheet
+      v-if="cardPages.sheet.value"
+      :code="cardPages.sheet.value.code"
+      :pos="cardPages.sheet.value.pos"
+      :prev-code="cardPages.sheet.value.prevCode"
+      :next-code="cardPages.sheet.value.nextCode"
+      @prev="cardPages.page(-1)"
+      @next="cardPages.page(1)"
+      @close="cardPages.close()"
+    >
+      <template #actions>
+        <button type="button" class="picker-sheet-choose" @click="chooseFromSheet">{{ t('Choose') }}</button>
+      </template>
+    </CardSheet>
     <div v-else class="picker-empty">
       <strong>{{ t('questionFilter.noResults') }}</strong>
       <p>{{ t('questionFilter.tryFilters') }}</p>
@@ -478,5 +501,17 @@ button:focus-visible {
     flex-direction: row;
     gap: 6px;
   }
+}
+
+/* The view's choice, as CardSheet draws its own (.card-sheet__action). */
+.picker-sheet-choose {
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklch, var(--usable) 80%, white);
+  background: linear-gradient(180deg, color-mix(in oklch, var(--usable) 55%, black), color-mix(in oklch, var(--usable) 38%, black));
+  color: #fff;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
 }
 </style>
