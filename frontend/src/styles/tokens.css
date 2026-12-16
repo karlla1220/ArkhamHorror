@@ -21,6 +21,17 @@
   --foot-strip: 34px;
   --foot-row: 58px;
 
+  /* Damage and horror are drawn as their physical tokens (img/arkham/tokens/*-token.png), kept
+     in their own proportions at one shared scale: the taller damage token (185×229) is sized to
+     the slot, and the horror token (236×192) takes the same scale, so it stands lower and wider.
+     Multiply the damage token's height (or width) by these for the horror token's. */
+  --horror-token-height: calc(192 / 229);
+  --horror-token-width: calc(236 / 185);
+  /* A number set on a token sits on a disc of the token's own ink (SceneEnemyDiscs.vue): the mean
+     of each png's saturated pixels. */
+  --damage-token-ink: #e0412d;
+  --horror-token-ink: #33398e;
+
   /* The modifier pip's hit area. It is centred ON a card's corner, so half of
      it hangs outside the card -- any clipping ancestor has to reserve
      --modifier-pip-overhang or the top row of a board loses its pips.

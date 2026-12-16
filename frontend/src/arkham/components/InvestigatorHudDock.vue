@@ -875,7 +875,7 @@ function enemyTile(enemy: Enemy): HudTile {
     meters: health.max !== null ? [{ kind: 'health', value: `${health.left}/${health.max}` }] : [],
     attack:
       (enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0
-        ? `${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`
+        ? { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
         : null,
     attachments: attachmentsOf(
       { treacheries: enemy.treacheries, assets: enemy.assets, scarletKeys: enemy.scarletKeys },
@@ -1291,7 +1291,7 @@ const tileViewChoices = computed(() =>
           :title="`${t('token.Damage')}: ${damageTotal} / ${investigator.health}`"
           @click.stop="damageChoiceIndex !== -1 && emit('choose', damageChoiceIndex)"
         >
-          <img :src="imgsrc('health.png')" alt="" />
+          <img :src="imgsrc('tokens/damage-token.png')" alt="" />
           <b class="hud-num">{{ Math.max(0, investigator.health - damageTotal) }}</b><small>/{{ investigator.health }}</small>
         </button>
         <button
@@ -1302,7 +1302,7 @@ const tileViewChoices = computed(() =>
           :title="`${t('token.Horror')}: ${horrorTotal} / ${investigator.sanity}`"
           @click.stop="horrorChoiceIndex !== -1 && emit('choose', horrorChoiceIndex)"
         >
-          <img :src="imgsrc('horror.png')" alt="" />
+          <img :src="imgsrc('tokens/horror-token.png')" alt="" />
           <b class="hud-num">{{ Math.max(0, investigator.sanity - horrorTotal) }}</b><small>/{{ investigator.sanity }}</small>
         </button>
         <button
@@ -1918,6 +1918,16 @@ const tileViewChoices = computed(() =>
   width: 18px;
 }
 
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.hud-foot__item--health img,
+.hud-foot__item--sanity img {
+  width: auto;
+  height: 22px;
+}
+.hud-foot__item--sanity img {
+  height: calc(22px * var(--horror-token-height));
+}
+
 .hud-foot__item .hud-num {
   font-size: 16px;
   color: #f6e7c1;
@@ -2503,7 +2513,11 @@ const tileViewChoices = computed(() =>
   }
   .hud-foot__item--health img,
   .hud-foot__item--sanity img {
-    width: 18px;
+    width: auto;
+    height: 20px;
+  }
+  .hud-foot__item--sanity img {
+    height: calc(20px * var(--horror-token-height));
   }
   .hud-foot__item .hud-num {
     font-size: 14px;
