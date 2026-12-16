@@ -117,8 +117,7 @@
     "addDamage": "Damage",
     "addHorror": "Horror",
     "pool": "To place",
-    "last": "Last",
-    "willFall": "Will fall"
+    "last": "Last"
   },
   "genericChoice": {
     "peek": "Look at the board",
