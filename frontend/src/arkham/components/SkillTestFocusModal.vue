@@ -20,7 +20,7 @@ import SkillTestDuel from '@/arkham/components/SkillTestDuel.vue'
 import ModifierChip from '@/arkham/components/ModifierChip.vue'
 import Question from '@/arkham/components/Question.vue'
 import Token from '@/arkham/components/Token.vue'
-import { artCrop, cardArt, cardImage, portraitThumb, sealArtCrop, sourceCardCode, thumbOf } from '@/arkham/cardImages'
+import { artCrop, cardArt, cardImage, portraitThumb, resolvedSideArt, sealArtCrop, sourceCardCode, thumbOf } from '@/arkham/cardImages'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -563,6 +563,23 @@ const sourceCard = computed(() => {
 })
 const sourceCardRevealed = computed(() => cardIsRevealed(props.skillTest.sourceCard))
 
+// A completed act or agenda acts from the side it was resolved on (an effect it left behind),
+// so it is drawn on that side: c03047b's back is 03047bb, not its front.
+const resolvedCardIds = computed(() => {
+  const scenario = props.game.scenario
+  if (!scenario) return new Set<string>()
+  return new Set(
+    [...Object.values(scenario.completedActStack), ...Object.values(scenario.completedAgendaStack)]
+      .flat()
+      .map((c) => Cards.toCardContents(c).id),
+  )
+})
+function shownCard(card: Cards.Card): Cards.Card {
+  const contents = Cards.toCardContents(card)
+  if (!resolvedCardIds.value.has(contents.id)) return card
+  return { tag: 'EncounterCard', contents: { ...contents, cardCode: `c${resolvedSideArt(contents.cardCode)}` } }
+}
+
 // Why this test is happening: the header line the intro flies the cause into.
 const introState = useSkillTestIntro()
 const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards))
@@ -952,7 +969,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <Card
             v-else-if="targetCard"
             :game="game"
-            :card="targetCard"
+            :card="shownCard(targetCard)"
             :revealed="targetCardRevealed"
             playerId=""
             class="st-target-card"
@@ -964,7 +981,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             class="st-target-card st-target-card--concealed"
           />
           <div v-if="sourceCard" class="st-source-subcard">
-            <Card :game="game" :card="sourceCard" :revealed="sourceCardRevealed" playerId="" />
+            <Card :game="game" :card="shownCard(sourceCard)" :revealed="sourceCardRevealed" playerId="" />
           </div>
           <!-- A finger presses it for its card view; the card says so (FocusStage's source card wears the same). -->
           <span v-if="!finePointer && targetCard" class="fs-card-zoom st-card-zoom" :aria-label="t('hud.cardSheet.view')"><LineIcon name="zoom" /></span>
