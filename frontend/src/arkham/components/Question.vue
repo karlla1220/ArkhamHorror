@@ -29,6 +29,9 @@ import FormattedEntry from '@/arkham/components/FormattedEntry.vue';
 import QuestionChoices from '@/arkham/components/QuestionChoices.vue';
 import CardImage from '@/arkham/components/CardImage.vue';
 import CardPoolPicker from '@/arkham/components/CardPoolPicker.vue';
+import CardSheet from '@/arkham/components/CardSheet.vue';
+import { useCardPages } from '@/arkham/composables/useCardPages';
+import { useActionHub } from '@/arkham/composables/useActionHub';
 import CardChoicePicker from '@/arkham/components/CardChoicePicker.vue';
 import { cardPoolForLabelKey } from '@/arkham/cardPools';
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
@@ -425,6 +428,29 @@ const focusedCardGroups = computed<SearchedCardGroup[]>(() => {
     cards,
   }))
 })
+
+/* A searched or shown card to choose is pressed twice, as every target (AGENTS.md, Screen
+ * rules: one press): its card view, paged through the other cards this question lets be
+ * chosen, then its button. A card that answers nothing is not paged to. */
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const choosableCards = computed(() =>
+  [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards).flatMap((card) => {
+    const id = toCardContents(card).id
+    const choice = hub.value.allChoices.find((c) => c.targetRef?.cardId === id || c.targetRef?.id === id)
+    return choice ? [{ code: toCardContents(card).cardCode, choice }] : []
+  }),
+)
+const cardPages = useCardPages(() => choosableCards.value, (p) => p.code)
+function pressShownCard(index: number) {
+  if (index === -1) return
+  const at = choosableCards.value.findIndex((p) => p.choice.index === index)
+  if (at === -1) return emit('choose', index)
+  cardPages.open(at)
+}
+function chooseFromSheet(index: number) {
+  cardPages.close()
+  emit('choose', index)
+}
 
 const cardIds = (cards: ArkhamCard[]) => cards.map((card) => toCardContents(card).id)
 
@@ -1087,7 +1113,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                       :game="game"
                       :playerId="playerId"
                       :revealed="isSummitDeckView"
-                      @choose="$emit('choose', $event)"
+                      @choose="pressShownCard($event)"
                     />
                   </div>
                 </div>
@@ -1113,7 +1139,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                       :card="card"
                       :game="game"
                       :playerId="playerId"
-                      @choose="$emit('choose', $event)"
+                      @choose="pressShownCard($event)"
                     />
                   </div>
                 </div>
@@ -1171,7 +1197,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                       :card="card"
                       :game="game"
                       :playerId="playerId"
-                      @choose="$emit('choose', $event)"
+                      @choose="pressShownCard($event)"
                     />
                   </div>
                 </div>
@@ -1245,6 +1271,19 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
         <button class="done" @click="$emit('choose', doneLabel.index)" v-html="label(doneLabel.label)"></button>
       </div>
     </Teleport>
+    <CardSheet
+      v-if="cardPages.sheet.value && cardPages.current.value"
+      :game="game"
+      :code="cardPages.sheet.value.code"
+      :choices="[cardPages.current.value.choice]"
+      :pos="cardPages.sheet.value.pos"
+      :prev-code="cardPages.sheet.value.prevCode"
+      :next-code="cardPages.sheet.value.nextCode"
+      @prev="cardPages.page(-1)"
+      @next="cardPages.page(1)"
+      @choose="chooseFromSheet"
+      @close="cardPages.close()"
+    />
   </div>
 </template>
 
