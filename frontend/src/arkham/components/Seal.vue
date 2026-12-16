@@ -1,14 +1,9 @@
-<script lang="ts" setup>
+<script lang="ts">
+import type { Seal } from '@/arkham/types/Seal'
+import { imgsrc } from '@/arkham/helpers'
 
-import {computed, ref} from 'vue'
-import {imgsrc} from '@/arkham/helpers'
-import { type Seal } from '@/arkham/types/Seal'
-
-const props = defineProps<{
-  seal: Seal
-}>()
-
-const sealToImage = (k: Seal): string => {
+/* A seal's picture, active or dormant. The HUD's status chips use it too. */
+export const sealToImage = (k: Seal): string => {
   const revealed = k.sealActive ? "active" : "dormant"
   switch (k.sealKind) {
     case "SealA": return imgsrc(`extra/edge-of-the-earth/seals/seal-a-${revealed}.png`)
@@ -18,6 +13,16 @@ const sealToImage = (k: Seal): string => {
     case "SealE": return imgsrc(`extra/edge-of-the-earth/seals/seal-e-${revealed}.png`)
   }
 }
+</script>
+
+<script lang="ts" setup>
+
+import {computed, ref} from 'vue'
+
+const props = defineProps<{
+  seal: Seal
+}>()
+
 
 const sealImage = computed<string>(() => sealToImage(props.seal))
 </script>

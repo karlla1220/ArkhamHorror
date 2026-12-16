@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Dropdown } from 'floating-vue'
 import { BugAntIcon } from '@heroicons/vue/20/solid'
@@ -38,7 +39,6 @@ import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useFinePointer } from '@/arkham/composables/useLayout'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import ScarletKey from '@/arkham/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
 import { Source } from '@/arkham/types/Source'
@@ -118,11 +118,13 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const { hub, openEnemyPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const { hub, openEnemyPicker, openEntityPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 // A finger has no hover overlay to read an enemy by: a tap that answers nothing opens its card
 // view, as a place's tap does (Location.vue). An enemy off the map (pursuit) had no other way.
 const finePointer = useFinePointer()
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: props.enemy.id, code: cardArt(artCode.value), flipped: Boolean(props.enemy.flipped) })
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 // A threat row playing back on this enemy wears the threat ring instead of the hovered one.
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
@@ -164,6 +166,8 @@ function isCardAction(c: Message): boolean {
 
 const cardAction = computed(() => choices.value.findIndex(isCardAction))
 const canInteract = computed(() => abilities.value.length > 0 || cardAction.value !== -1)
+// An enemy in an investigator's hand (as Player.vue counts it): pressed and marked as an encounter card in hand (Treachery.vue).
+const inHand = computed(() => props.enemy.placement.tag === 'HiddenInHand' || props.enemy.placement.tag === 'StillInHand')
 
 const inVoid = computed(() => props.enemy.placement.tag === 'OutOfPlay' && props.enemy.placement.contents === 'VoidZone')
 const global = computed(() => props.enemy.placement.tag === 'OtherPlacement' && props.enemy.placement.contents === 'Global')
@@ -423,6 +427,15 @@ async function clicked() {
     openEnemyPicker(props.enemy.id)
     return
   }
+  if (inHand.value) {
+    // As a hand card is pressed (HandCard.vue, Treachery.vue): the card view for a finger, the
+    // action list beside it for a mouse when it has an ability. A question asking for it: one press.
+    const board = isBoardSurface(hub.value.surface)
+    if (!finePointer.value && (board || cardAction.value === -1)) openView()
+    else if (finePointer.value && abilities.value.length > 0 && (board || cardAction.value === -1)) openEntityPicker(props.enemy.id)
+    else if (cardAction.value !== -1) emits('choose', cardAction.value)
+    return
+  }
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
     showAbilities.value = false
@@ -435,7 +448,7 @@ async function clicked() {
     showAbilities.value = !showAbilities.value
   } else {
     showAbilities.value = false
-    if (!finePointer.value) sheetOpen.value = true
+    if (!finePointer.value) openView()
   }
 }
 
@@ -510,7 +523,7 @@ function onDrop(event: DragEvent) {
             <img v-if="isTrueForm" :src="displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ dragging, 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
+              :class="{ dragging, 'enemy--can-interact': canInteract && !hasObjective, 'enemy--in-hand': inHand, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -546,7 +559,7 @@ function onDrop(event: DragEvent) {
               :draggable="debug.active"
               @dragstart="startDrag($event, enemy)"
               class="card enemy card--scene"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId) }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--in-hand': inHand, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId) }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -566,7 +579,7 @@ function onDrop(event: DragEvent) {
               :src="showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--in-hand': inHand, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -755,15 +768,6 @@ function onDrop(event: DragEvent) {
       </Dropdown>
     </div>
     <DebugEnemy v-if="debugging" :game="game" :enemy="enemy" :playerId="playerId" @close="debugging = false" />
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="cardArt(artCode)"
-      :flipped="enemy.flipped"
-      :choices="choicesForEntity(enemy.id)"
-      @choose="(idx) => { sheetOpen = false; choose(idx) }"
-      @close="sheetOpen = false"
-    />
   </div>
 </template>
 
@@ -792,6 +796,12 @@ function onDrop(event: DragEvent) {
 
 .enemy--can-interact-cursor {
   cursor: pointer;
+}
+
+/* In a hand: the scenario's card among the investigator's own, so marked in the threat colour. */
+.enemy--in-hand.enemy--can-interact {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow);
 }
 
 img.card.source-highlight {

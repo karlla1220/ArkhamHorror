@@ -38,6 +38,8 @@ const engagedEnemies = computed<Enemy[]>(() => {
   return Object.values(props.game.enemies ?? {}).filter(
     (enemy) =>
       (enemy.engagedInvestigators ?? []).includes(props.investigatorId) &&
+      // A massive enemy engages everyone at its location but stays there: Location's row draws it, once.
+      enemy.placement.tag !== 'AtLocation' &&
       enemy.asSelfLocation === null &&
       !isCthulhuBoardEnemy(enemy.cardCode),
   )

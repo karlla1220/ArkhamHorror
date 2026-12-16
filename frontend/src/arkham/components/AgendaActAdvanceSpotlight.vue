@@ -249,8 +249,12 @@ function confirmAdvance() {
 
 .aas-card-frame {
   flex: 0 0 auto;
+  /* The frame hugs the card: stretched to a longer text panel beside it, it showed its dark fill under the card. */
+  align-self: flex-start;
   width: min(560px, 82vw);
-  border-radius: 12px;
+  /* Korean scans print white rounded corners about 3.1% of the short side: a 560px act's are
+     12.4px, so the clip inside the 2px border has to be at least 13px. */
+  border-radius: 15px;
   overflow: hidden;
   border: 2px solid var(--gothic-brass-strong);
   background: #12100d;
@@ -357,6 +361,7 @@ function confirmAdvance() {
   .aas-spread--with-text .aas-card-frame,
   .aas-card-frame {
     width: min(520px, 90vw);
+    align-self: center;
   }
   /* Under the card the text takes the column's whole width (a narrow panel wrapped every few
      words on a phone) and scrolls with the card as one page, not in a box of its own. */

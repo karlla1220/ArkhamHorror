@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject } from 'vue'
+import { computed, inject, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Draw from '@/arkham/components/Draw.vue'
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
@@ -69,11 +69,24 @@ const spectralDeck = computed(() => scenario.value?.encounterDecks?.[SPECTRAL_DE
 const debug = useDebug()
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
-/* The victory display opens as a popover of its cards (CardsUnderIndicator): a card a question
- * names is picked there, and in debug each card carries its move menu and can be dragged out. */
+/* The victory display opens as the discards do: a press on its pill opens the pile's card row
+ * (Scenario.vue's scenarioHudActions), where a card a question names is picked, and the pill rings
+ * while one is named. A question that only picks from it opens the row itself. In debug it is a
+ * popover of its cards instead (CardsUnderIndicator), as each carries its move menu there and can
+ * be dragged out. */
 const victoryCards = computed(() => (scenario.value?.victoryDisplay ?? []).map(victoryDisplayCard))
 const victoryCount = computed(() => victoryCards.value.length)
 const victoryHasChoice = computed(() => victoryDisplayHasChoice(victoryCards.value, choices.value))
+
+watch(
+  choices,
+  (now) => {
+    if (debug.active || victoryCount.value === 0) return
+    const asked = now.filter((c) => c.tag !== 'SkipTriggersButton')
+    if (asked.length > 0 && asked.every((c) => victoryDisplayHasChoice(victoryCards.value, [c]))) hudActions?.openVictory()
+  },
+  { immediate: true },
+)
 
 function startVictoryDrag(event: DragEvent, index: number) {
   const card = victoryCards.value[index]
@@ -97,8 +110,17 @@ function onOpenChaosBag() {
   >
     <!-- Top floating utility bar: Victory pill + Symbol Token Quick Reference + Chaos Bag Medallion -->
     <div v-if="scenario" class="bdd-top-bar">
+      <button
+        v-if="victoryCount > 0 && !debug.active"
+        type="button"
+        class="bdd-victory-pill bdd-victory-btn"
+        :class="{ 'bdd-victory-btn--can-interact': victoryHasChoice }"
+        @click="hudActions?.openVictory()"
+      >
+        {{ t('hud.scenarioBar.victory') }} <b>{{ victoryCount }}</b>
+      </button>
       <CardsUnderIndicator
-        v-if="victoryCount > 0"
+        v-else-if="victoryCount > 0"
         class="bdd-victory-pill"
         :cards="victoryCards"
         :label="t('hud.scenarioBar.victory')"
@@ -229,6 +251,7 @@ function onOpenChaosBag() {
   gap: 6px;
 }
 
+.bdd-victory-btn,
 .bdd-victory-pill :deep(.cards-under-indicator) {
   height: 28px;
   padding: 0 8px;
@@ -240,13 +263,27 @@ function onOpenChaosBag() {
   font-weight: 600;
 }
 
+.bdd-victory-btn:hover,
 .bdd-victory-pill :deep(.cards-under-indicator:hover) {
   border-color: color-mix(in oklch, var(--usable) 85%, transparent);
   background: rgba(28, 34, 48, 0.95);
 }
 
+.bdd-victory-btn b,
 .bdd-victory-pill :deep(.cards-under-indicator__count) {
   color: var(--usable);
+}
+
+.bdd-victory-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.bdd-victory-btn--can-interact {
+  border-color: var(--usable);
+  box-shadow: var(--usable-glow);
 }
 
 .bdd-symbol-strip {
@@ -380,8 +417,7 @@ function onOpenChaosBag() {
   order: 2;
 }
 
-.bdd-player-piles :deep(.deck),
-.bdd-player-piles :deep(.discard .card) {
+.bdd-player-piles :deep(.deck) {
   width: 64px;
   max-width: 64px;
   border-radius: 5px;
@@ -391,14 +427,17 @@ function onOpenChaosBag() {
   width: 64px;
 }
 
-.bdd-player-piles :deep(.view-discard-button.cards-under-indicator) {
-  width: 64px;
-  max-width: 64px;
-}
-
 .bdd-player-piles :deep(.discard-empty-frame) {
   width: 64px;
   height: 90px;
+}
+
+/* The top discard is a Card, drawn at --card-width (a phone's sheet sets it to half the deck):
+   the deck's width here, as the empty frame. */
+.bdd-player-piles :deep(.discard-pile .card) {
+  width: 64px;
+  min-width: 64px;
+  margin: 0;
 }
 
 .bdd-player-piles :deep(.deck-size),

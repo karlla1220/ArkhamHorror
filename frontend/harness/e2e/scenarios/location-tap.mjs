@@ -1,25 +1,27 @@
-// A finger on a place on the map: every tap opens its card view (CardSheet), in turn or not,
-// right after the map was dragged, and anywhere on the tile; an unrevealed place shows the
-// face it lies on (its back), never the side it hides. Touch devices only (--device phone).
+// A finger on a place on the map: every tap opens its sheet -- the target sheet (its card as
+// words and its choices as rows) when the seat can do something there, else its card view --
+// in turn or not, right after the map was dragged, and anywhere on the tile; an unrevealed place
+// shows the face it lies on (its back), never the side it hides. Touch devices only (--device phone).
 import { id } from '../steps.mjs'
 export const fixture = 'gathering-3p.json'
 export async function setup() {}
 
 const ATTIC = id(903)
-const sheet = (p) => p.locator('[data-card-sheet]')
+const sheet = (p) => p.locator('[data-card-sheet], .action-picker-backdrop')
+const closeSheet = (p) => p.locator('.card-sheet__close, .action-picker-backdrop .cancel-btn').first()
 const study = (p) => p.locator('.location-cards .card-frame-inner').first()
 
 // Tap `target`, wait for the card view, read it, close it.
 async function sheetOf(c, p, what, target = study(p)) {
   await c.press(target)
   await c.until(`${what}: card view`, async () => ((await sheet(p).count()) ? true : 'no sheet'), 3000)
-  const r = await sheet(p).evaluate((el) => ({
-    img: el.querySelector('.card-sheet__img')?.getAttribute('src'),
-    title: el.querySelector('.card-sheet__title')?.innerText,
-    buttons: [...el.querySelectorAll('.card-sheet__action')].map((b) => b.innerText),
+  const r = await sheet(p).first().evaluate((el) => ({
+    img: el.querySelector('.card-sheet__img, .ctb__thumb img')?.getAttribute('src'),
+    title: el.querySelector('.card-sheet__title, .fs-title')?.innerText,
+    buttons: [...el.querySelectorAll('.card-sheet__action, .wide-tile')].map((b) => b.innerText),
   }))
   await p.screenshot({ path: `${c.outDir}/${what}.png` })
-  await c.press(p.locator('.card-sheet__close'))
+  await c.press(closeSheet(p))
   return r
 }
 
@@ -89,7 +91,7 @@ export const steps = [
           await p.touchscreen.tap(x, y)
           let opened = false
           for (let i = 0; i < 10 && !opened; i++) { await c.sleep(100); opened = (await sheet(p).count()) > 0 }
-          if (opened) await c.press(p.locator('.card-sheet__close'))
+          if (opened) await c.press(closeSheet(p))
           else missed.push(`${fx},${fy} on ${hit}`)
           await c.sleep(350) // past the tap's double-tap window
         }

@@ -1,4 +1,8 @@
 {
+  "amount": {
+    "less": "One less",
+    "more": "One more"
+  },
   "actions": {
     "ariaLabel": "Action Command Dock",
     "header": "Actions",
@@ -18,7 +22,7 @@
     "basicEvade": "Basic Evade",
     "basicEvadeTarget": "Evade · {name}",
     "basicInvestigate": "Basic Investigate",
-    "basicInvestigateTarget": "Investigate · {name}",
+    "basicInvestigateTarget": "Basic Investigate · {name}",
     "moveToTarget": "Move · {name}",
     "engageTarget": "Engage · {name}",
     "engageFromHost": "Engage · {name} (from {host})"
@@ -82,6 +86,7 @@
   "target": {
     "encounterDrawHeader": "Draw an encounter card",
     "encounterDraw": "Draw an encounter card",
+    "encounterDrawHint": "Press the card to draw it",
     "moveHeader": "Choose a destination location",
     "fightHeader": "Choose an enemy to fight",
     "fightHint": "Click a glowing enemy · Esc to cancel",
@@ -94,6 +99,7 @@
     "availableHeader": "Available Choices",
     "mulliganHeader": "Mulligan — Choose cards from your hand to redraw",
     "mulliganSelectedCount": "{count} selected to redraw",
+    "mulliganRedraw": "Redraw",
     "enemyFightStat": "Fight {value}",
     "enemyEvadeStat": "Evade {value}",
     "enemyHpStat": "HP {current}/{max}"
@@ -109,7 +115,9 @@
     "kindInvestigator": "Investigator",
     "kindAsset": "Asset",
     "addDamage": "Damage",
-    "addHorror": "Horror"
+    "addHorror": "Horror",
+    "pool": "To place",
+    "last": "Last"
   },
   "genericChoice": {
     "peek": "Look at the board",
@@ -179,7 +187,29 @@
     "noteFinal": "final",
     "emptyToken": "Chaos token",
     "oddsChip": "Success {percent}%",
-    "tools": "Tools"
+    "tools": "Tools",
+    "keyword": {
+      "Retaliate": {
+        "text": "It attacks you back"
+      },
+      "Elusive": {
+        "text": "It flees after the attack"
+      },
+      "Alert": {
+        "text": "It attacks you"
+      },
+      "when": {
+        "fail": "On failure",
+        "any": "Either way",
+        "pass": "On success"
+      },
+      "off": {
+        "removed": "Removed by an effect",
+        "ignored": "Ignored by an effect",
+        "exhausted": "Exhausted"
+      },
+      "damage": "Extra damage {n}"
+    }
   },
   "investigatorHud": {
     "hideCard": "Hide",
@@ -217,6 +247,12 @@
     "activeThreats": "Threat Area",
     "engagedTag": "Engaged",
     "exhaustedShort": "Exh",
+    "status": "Status",
+    "seal": "Seal {kind}",
+    "injury": "Injury",
+    "noResources": "No resources",
+    "noClues": "Clue ban",
+    "keys": {"Red": "Red", "Blue": "Blue", "Green": "Green", "Yellow": "Yellow", "Purple": "Purple", "Black": "Black", "White": "White", "Unrevealed": "Unrevealed"},
     "attackShort": "Atk",
     "threatTreachery": "Threat Treachery",
     "resolvingTag": "Resolving",
@@ -241,6 +277,7 @@
     "ScenarioDeck": "Scenario Deck"
   },
   "scenarioBar": {
+    "counter": {"CurrentDepth": "Depth", "CiviliansSlain": "Civilians slain", "StrengthOfTheAbyss": "Abyss", "SignOfTheGods": "Signs", "CthulhuRage": "Rage", "Distortion": "Distortion", "Target": "Targets", "Scrap": "Scrap", "Switch": "Switches", "DarknessLevel": "Darkness", "SpiritualDisturbance": "Disturbance"},
     "ariaLabel": "Scenario Status Bar",
     "referenceCard": "Scenario Reference",
     "agendaShort": "Agenda",
@@ -368,7 +405,8 @@
     "chooseEnemy": "Choose an enemy",
     "chooseAsset": "Choose an asset",
     "defaultTarget": "Choose a target",
-    "defaultChoice": "Choose an option"
+    "defaultChoice": "Choose an option",
+    "chooseOne": "Choose one"
   },
   "announce": {
     "verb": {
@@ -422,7 +460,6 @@
   },
   "revealModal": {
     "continue": "Continue",
-    "questionWaiting": "Your choice is waiting",
     "minimize": "Peek Board",
     "restore": "Show Card",
     "shroud": "Shroud {value}",
@@ -447,6 +484,7 @@
   },
   "cardSheet": {
     "view": "View card",
+    "more": "More",
     "play": "Play",
     "close": "Close",
     "prev": "Previous card",
@@ -457,5 +495,45 @@
     "pause": "Pause the music",
     "volume": "Music volume",
     "credit": "Music by {artist} on YouTube"
+  },
+  "keyword": {
+    "Hunter": {
+      "name": "Hunter",
+      "rule": "Moves toward the nearest investigator each enemy phase"
+    },
+    "Patrol": {
+      "name": "Patrol",
+      "rule": "Moves toward its named location each enemy phase"
+    },
+    "Retaliate": {
+      "name": "Retaliate",
+      "rule": "Attacks back when an attack on it fails (if ready)"
+    },
+    "Alert": {
+      "name": "Alert",
+      "rule": "Attacks when an evasion fails, engaged or not"
+    },
+    "Elusive": {
+      "name": "Elusive",
+      "rule": "After an attack, flees to a connecting location and exhausts"
+    },
+    "Aloof": {
+      "name": "Aloof",
+      "rule": "Never engages by itself; cannot be attacked until engaged"
+    },
+    "Massive": {
+      "name": "Massive",
+      "rule": "Engaged with every investigator at its location"
+    },
+    "Swarming": {
+      "name": "Swarming",
+      "rule": "Each swarm card acts as a separate enemy"
+    },
+    "Relentless": {
+      "name": "Relentless",
+      "rule": "Attacks a second time in the enemy phase"
+    },
+    "added": "added",
+    "removed": "removed"
   }
 }

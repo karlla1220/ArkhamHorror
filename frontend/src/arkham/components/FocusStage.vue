@@ -12,7 +12,7 @@
  *    to show the board and brings it back; nothing is answered by it.
  * A minimised stage opens again when `question` changes (the backend question it
  * answers) or when it is hidden, since then its state goes with it. */
-import { computed, ref, watch, type CSSProperties } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
@@ -78,6 +78,34 @@ watch(questionKey, () => {
   cardSheetOpen.value = false
 })
 
+// A long title shrinks to stay on one line (down to 60% of its size), and wraps only past that.
+const titleEl = ref<HTMLElement | null>(null)
+function fitTitle() {
+  const el = titleEl.value
+  if (!el) return
+  el.style.fontSize = ''
+  el.style.whiteSpace = 'nowrap'
+  if (el.scrollWidth <= el.clientWidth) return
+  const full = parseFloat(getComputedStyle(el).fontSize)
+  el.style.fontSize = `${Math.max(full * 0.6, Math.floor((full * el.clientWidth) / el.scrollWidth))}px`
+  if (el.scrollWidth > el.clientWidth) el.style.whiteSpace = ''
+}
+// Made on mount: SSR (the unit tests) has no ResizeObserver or document.
+let titleObserver: ResizeObserver | null = null
+watch(titleEl, (el, old) => {
+  if (old) titleObserver?.unobserve(old)
+  if (el) titleObserver?.observe(el)
+})
+watch(() => props.title, fitTitle, { flush: 'post' })
+onMounted(() => {
+  // In a frame of its own: the fit changes the title's height, which would otherwise re-enter the observer.
+  titleObserver = new ResizeObserver(() => requestAnimationFrame(fitTitle))
+  if (titleEl.value) titleObserver.observe(titleEl.value)
+  // The serif loads late and is wider than its fallback.
+  void document.fonts?.ready.then(fitTitle)
+})
+onBeforeUnmount(() => titleObserver?.disconnect())
+
 // The eye: the board for a look, the choice back on the next press. A new question shows the choice again.
 const peeking = ref(false)
 watch(questionKey, () => {
@@ -124,7 +152,7 @@ watch(questionKey, () => {
             <slot name="lead" />
             <div class="fs-titles">
               <span v-if="eyebrow" class="fs-eyebrow">{{ eyebrow }}</span>
-              <h2 v-if="title" class="fs-title"><slot name="title-icon" />{{ title }}</h2>
+              <h2 v-if="title" ref="titleEl" class="fs-title"><slot name="title-icon" />{{ title }}</h2>
               <slot name="heading" />
             </div>
             <div class="fs-tools">

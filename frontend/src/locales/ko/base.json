@@ -659,7 +659,7 @@
     "willBeDefeated": "쓰러질 예정",
     "darkTraitRemoved": "어둠 특성이 제거됨",
     "cardsInTheAbyss": "심연에 있는 카드 {count}장",
-    "tokensToAssign": "배정할 토큰",
+    "tokensToAssign": "할당할 토큰",
     "use": "사용",
     "enactCard": "{code} 카드 실행",
     "spectralEncounterDeck": "혼령 조우 덱",
@@ -931,7 +931,7 @@
     "tryFilters": "다른 검색어를 입력하거나 필터를 조정하세요."
   },
   "resourcesAria": {
-    "assignAllHorror": "공포 모두 배정"
+    "assignAllHorror": "공포 모두 할당"
   },
   "pickSupplies": {
     "investigatorPortrait": "조사자 초상화"
@@ -2443,11 +2443,11 @@
     "BondedInsteadOfShuffle": "섞는 대신 결속",
     "BountiesOnly": "현상금만",
     "CalculatedDifficulty": "난이도(계산)",
-    "CanAssignDamageToAsset": "자산에 피해 배정 가능",
-    "CanAssignDamageToInvestigator": "조사자에게 피해 배정 가능",
-    "CanAssignHorrorToAsset": "자산에 공포 배정 가능",
-    "CanAssignHorrorToInvestigator": "조사자에게 공포 배정 가능",
-    "CanBeAssignedDirectDamage": "직접 피해를 배정받을 수 있음",
+    "CanAssignDamageToAsset": "자산에 피해 할당 가능",
+    "CanAssignDamageToInvestigator": "조사자에게 피해 할당 가능",
+    "CanAssignHorrorToAsset": "자산에 공포 할당 가능",
+    "CanAssignHorrorToInvestigator": "조사자에게 공포 할당 가능",
+    "CanBeAssignedDirectDamage": "직접 피해를 할당받을 수 있음",
     "CanBeFoughtAsIfAtYourLocation": "당신의 장소에 있는 것처럼 전투 가능",
     "CanBecomeFast": "신속이 될 수 있음",
     "CanCommitToSkillTestPerformedByAnInvestigatorAt": "해당 장소 조사자의 능력 테스트에 소모 가능",
@@ -2481,7 +2481,7 @@
     "CancelEachCommittedCard": "소모한 카드 모두 취소",
     "Cancelled": "취소됨",
     "CannotAffectOtherPlayersWithPlayerEffectsExceptDamage": "피해 외 플레이어 효과로 다른 플레이어에게 영향 불가",
-    "CannotAssignDamage": "피해 배정 불가",
+    "CannotAssignDamage": "피해 할당 불가",
     "CannotAttack": "공격 불가",
     "CannotAttackDuringEnemyPhase": "적 단계에 공격 불가",
     "CannotAttackEnemy": "적 공격 불가",
@@ -2716,9 +2716,9 @@
     "NoMoreThanOneDamageOrHorrorAmongst": "피해나 공포를 1점 넘게 받지 않음",
     "NoStandardDamage": "기본 피해 없음",
     "NoSurge": "급증 없음",
-    "NonDirectDamageMustBeAssignToThisFirst": "직접 피해가 아닌 피해를 먼저 배정해야 함",
-    "NonDirectDamageMustBeAssignToThisN": "직접 피해가 아닌 피해를 N점 배정해야 함",
-    "NonDirectHorrorMustBeAssignToThisFirst": "직접 공포가 아닌 공포를 먼저 배정해야 함",
+    "NonDirectDamageMustBeAssignToThisFirst": "직접 피해가 아닌 피해를 먼저 할당해야 함",
+    "NonDirectDamageMustBeAssignToThisN": "직접 피해가 아닌 피해를 N점 할당해야 함",
+    "NonDirectHorrorMustBeAssignToThisFirst": "직접 공포가 아닌 공포를 먼저 할당해야 함",
     "NonTraitRestrictedModifier": "특성 제한 없는 보정",
     "Omnipotent": "전능",
     "Persist": "지속",

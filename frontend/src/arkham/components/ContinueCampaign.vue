@@ -871,7 +871,8 @@ const setIcon = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 20px;
-  width: 40vw;
+  /* 40% of a wide screen; a narrow one (a phone: 40vw was 156px) gets its width less 16px gutters. */
+  width: min(calc(100% - 32px), max(40vw, 560px));
 }
 
 .investigator {

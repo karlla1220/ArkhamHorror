@@ -111,3 +111,15 @@ export function cardFlightPileStyle(state: CardFlightState, ids: string[]) {
     viewTransitionClass: CARD_FLIGHT_TRANSITION_CLASS,
   }
 }
+
+/* Where the encounter back stood when this seat pressed it to draw (TargetPromptBar), so
+ * the reveal that follows (CardRevealFocusModal) flies its card in from there: one card
+ * drawn and turned, not two screens. Presentation only: the next encounter reveal takes
+ * it once; after a reload there is none and the reveal opens as it always does. */
+let encounterDrawRect: DOMRect | null = null
+export const rememberEncounterDraw = (rect: DOMRect) => { encounterDrawRect = rect }
+export function takeEncounterDraw(): DOMRect | null {
+  const rect = encounterDrawRect
+  encounterDrawRect = null
+  return rect
+}

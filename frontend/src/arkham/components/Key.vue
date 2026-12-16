@@ -1,25 +1,10 @@
-<script lang="ts" setup>
-
-import {computed, ref} from 'vue'
-import {imgsrc} from '@/arkham/helpers'
-import { type ArkhamKey, keysMatch } from '@/arkham/types/Key'
-import type { Message } from '@/arkham/types/Message';
-import { MessageType } from '@/arkham/types/Message';
-import type { Game } from '@/arkham/types/Game';
-import * as ArkhamGame from '@/arkham/types/Game';
+<script lang="ts">
+import { imgsrc } from '@/arkham/helpers'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
+import { type ArkhamKey, keysMatch } from '@/arkham/types/Key'
 
-const props = defineProps<{
-  keyToken: ArkhamKey
-  game?: Game
-  playerId?: string
-}>()
-
-const emit = defineEmits<{
-  choose: [value: number]
-}>()
-
-const keyToImage = (k: ArkhamKey): string => {
+/* A key's picture: its token's face, or the printed key. The HUD's status chips use it too. */
+export const keyToImage = (k: ArkhamKey): string => {
   switch (k.tag) {
     case "TokenKey": return chaosTokenImage(k.contents.face)
     case "BlueKey": return imgsrc("extra/the-innsmouth-conspiracy/keys/blue-key.jpg")
@@ -32,6 +17,26 @@ const keyToImage = (k: ArkhamKey): string => {
     case "UnrevealedKey": return imgsrc("extra/the-innsmouth-conspiracy/keys/key-back.jpg")
   }
 }
+</script>
+
+<script lang="ts" setup>
+
+import {computed, ref} from 'vue'
+import type { Message } from '@/arkham/types/Message';
+import { MessageType } from '@/arkham/types/Message';
+import type { Game } from '@/arkham/types/Game';
+import * as ArkhamGame from '@/arkham/types/Game';
+
+const props = defineProps<{
+  keyToken: ArkhamKey
+  game?: Game
+  playerId?: string
+}>()
+
+const emit = defineEmits<{
+  choose: [value: number]
+}>()
+
 
 const keyImage = computed<string>(() => keyToImage(props.keyToken))
 const dragging = ref(false)

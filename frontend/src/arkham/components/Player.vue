@@ -19,6 +19,7 @@ import Treachery from '@/arkham/components/Treachery.vue';
 import HandCard from '@/arkham/components/HandCard.vue';
 import CardSheet from '@/arkham/components/CardSheet.vue';
 import { useActionHub } from '@/arkham/composables/useActionHub';
+import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useCompactLayout } from '@/arkham/composables/useLayout';
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe';
 import { choicesForEntity } from '@/arkham/interpreter';
@@ -486,30 +487,32 @@ function isHtmlElement(el: Element): el is HTMLElement { return el instanceof HT
 function onBeforeEnter(el: Element) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) return
-  if (el.classList.contains('committed-skills')) return
   const idx = el.dataset.index
   if (!idx || !rectMap.has(idx)) return
   el.style.opacity = '0'
   el.style.width = '0'
 }
 
+/* The card's inline style is Vue's (the fan's --fan-* variables, the flight's
+ * name) and is set again only when the card re-renders: clear just what these
+ * hooks set, never the whole attribute, or a card drawn or searched in last
+ * keeps no fan place until some later update. */
 function onEnter(el: Element, done: () => void) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) { done(); return }
-  if (el.classList.contains('committed-skills')) { el.removeAttribute('style'); done(); return }
 
   const idx = el.dataset.index
   const finalRect = el.getBoundingClientRect()
 
   if (!idx) {
     const width = window.getComputedStyle(el).width
-    gsap.to(el, { opacity: 1, width, onComplete: () => { el.removeAttribute('style'); done() } })
+    gsap.to(el, { opacity: 1, width, clearProps: 'opacity,width', onComplete: done })
     return
   }
 
   const rect = rectMap.get(idx)
   rectMap.delete(idx)
-  if (!rect) { el.removeAttribute('style'); done(); return }
+  if (!rect) { done(); return }
 
   const startX = rect.left - finalRect.left
   const startY = rect.top - finalRect.top
@@ -528,14 +531,13 @@ function onEnter(el: Element, done: () => void) {
     .to(c, {
       startAt: { x: startX, y: startY, opacity: 1 },
       x: finalX, y: 0, duration: 0.3,
-      onComplete: () => { c.remove(); el.style.opacity = '1'; done() }
+      onComplete: () => { c.remove(); el.style.removeProperty('opacity'); done() }
     }, 'start')
 }
 
 function onLeave(el: Element, done: () => void) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) { done(); return }
-  if (el.classList.contains('committed-skills')) { done(); return }
   const idx = el.dataset.index
   if (!idx) { done(); return }
   rectMap.set(idx, el.getBoundingClientRect())
@@ -671,29 +673,34 @@ function handFanCardStyle(index: number): Record<string, string> {
   }
 }
 
-/* The card view of a hand card (a tap on touch): paging walks the hand, and keeps the
- * fan's focus on the card being looked at. */
+/* The card view of a hand card (a tap on touch), paged as every card view (useCardPages):
+ * opened on a card the question lets be chosen, through the hand's other such cards; opened
+ * on one only to read, through the whole hand. It keeps the fan's focus on the card shown. */
 const { hub } = useActionHub(() => props.game, () => props.playerId)
-const handView = ref<number | null>(null)
 // The hand's count folds the hand down to a strip on a phone (screen state; CSS acts on it only there).
 const handCollapsed = ref(false)
-const handViewCard = computed(() => (handView.value === null ? null : playerHand.value[handView.value] ?? null))
+const choosableInHand = (c: CardT.Card) => choicesForEntity(hub.value, toCardContents(c).id).length > 0
+const handPagesChoosable = ref(false)
+const handPageList = computed(() =>
+  playerHand.value.flatMap((card, i) => (!handPagesChoosable.value || choosableInHand(card) ? [{ card, i }] : [])),
+)
+const handPages = useCardPages(() => handPageList.value, (p) => toCardContents(p.card).cardCode)
+const handView = computed(() => handPages.current.value?.i ?? null)
+const handViewCard = computed(() => handPages.current.value?.card ?? null)
 const handViewChoices = computed(() => {
   const c = handViewCard.value
   return c ? choicesForEntity(hub.value, toCardContents(c).id) : []
 })
-const handCode = (i: number) => {
-  const c = playerHand.value[i]
-  return c ? toCardContents(c).cardCode : null
-}
 function openHandView(i: number) {
-  handView.value = i
+  const card = playerHand.value[i]
+  if (!card) return
+  handPagesChoosable.value = choosableInHand(card)
+  handPages.open(Math.max(0, handPageList.value.findIndex((p) => p.i === i)))
   handFocusRaw.value = i
 }
 function pageHand(step: 1 | -1) {
-  const n = playerHand.value.length
-  if (handView.value === null || n === 0) return
-  openHandView((handView.value + step + n) % n)
+  handPages.page(step)
+  if (handView.value !== null) handFocusRaw.value = handView.value
 }
 
 </script>
@@ -856,33 +863,32 @@ function pageHand(step: 1 | -1) {
           />
           </GroupItem>
 
+          <!-- An encounter card in hand stands in a .card-container as a hand card does: the fan's rules position
+               that, and the enter/leave hooks read its data-index (the card's id, as a hand card's). -->
           <GroupItem v-for="(enemyId, eIdx) in inHandEnemyKeys" :key="enemyId">
-            <EnemyView
-              v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-              :enemy="game.enemies[enemyId]"
-              :game="game"
-              :data-index="game.enemies[enemyId].cardId"
-              :playerId="playerId"
-              :style="handFanCardStyle(playerHand.length + eIdx)"
-              @choose="$emit('choose', $event)"
-            />
-            <div class="card-container" :style="handFanCardStyle(playerHand.length + eIdx)" v-else>
-              <img class="card" :src="backForEnemy(game.enemies[enemyId])" />
+            <div class="card-container" :data-index="game.enemies[enemyId].cardId" :style="handFanCardStyle(playerHand.length + eIdx)">
+              <EnemyView
+                v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
+                :enemy="game.enemies[enemyId]"
+                :game="game"
+                :playerId="playerId"
+                @choose="$emit('choose', $event)"
+              />
+              <img v-else class="card" :src="backForEnemy(game.enemies[enemyId])" />
             </div>
           </GroupItem>
 
           <GroupItem v-for="(treacheryId, tIdx) in inHandTreacheryKeys" :key="treacheryId">
-            <Treachery
-              v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-              :treachery="game.treacheries[treacheryId]"
-              :game="game"
-              :data-index="game.treacheries[treacheryId].cardId"
-              :playerId="playerId"
-              :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)"
-              @choose="$emit('choose', $event)"
-            />
-            <div class="card-container" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)" v-else>
-              <img class="card" :src="ENCOUNTER_BACK" />
+            <div class="card-container" :data-index="game.treacheries[treacheryId].cardId" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)">
+              <Treachery
+                v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
+                :treachery="game.treacheries[treacheryId]"
+                :game="game"
+                :playerId="playerId"
+                :isInHand="true"
+                @choose="$emit('choose', $event)"
+              />
+              <img v-else class="card" :src="ENCOUNTER_BACK" />
             </div>
           </GroupItem>
 
@@ -913,13 +919,13 @@ function pageHand(step: 1 | -1) {
       :code="toCardContents(handViewCard).cardCode"
       :eyebrow="localizedInvestigatorName(investigator.name.title)"
       :choices="handViewChoices"
-      :pos="`${(handView ?? 0) + 1} / ${playerHand.length}`"
-      :prevCode="playerHand.length > 1 ? handCode(((handView ?? 0) - 1 + playerHand.length) % playerHand.length) : null"
-      :nextCode="playerHand.length > 1 ? handCode(((handView ?? 0) + 1) % playerHand.length) : null"
+      :pos="handPages.sheet.value?.pos ?? ''"
+      :prevCode="handPages.sheet.value?.prevCode ?? null"
+      :nextCode="handPages.sheet.value?.nextCode ?? null"
       @choose="$emit('choose', $event)"
       @prev="pageHand(-1)"
       @next="pageHand(1)"
-      @close="handView = null"
+      @close="handPages.close()"
     />
     <CardRow
       v-if="showCards.ref.length > 0"
@@ -1339,21 +1345,6 @@ function pageHand(step: 1 | -1) {
   }
 }
 
-.committed-skills {
-  margin-left: auto;
-  display: flex;
-  h2 {
-    text-align: center;
-    text-transform: uppercase;
-    font-size: 1.4vh;
-    margin: 0;
-    margin-top: -10px;
-    margin-bottom: -10px;
-    writing-mode: vertical-rl;
-    orientation: mixed;
-    color: rgba(255, 255, 255, 0.75);
-  }
-}
 
 .slot {
   width: var(--card-width);

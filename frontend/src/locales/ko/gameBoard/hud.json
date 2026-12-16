@@ -1,4 +1,8 @@
 {
+  "amount": {
+    "less": "하나 줄이기",
+    "more": "하나 늘리기"
+  },
   "actions": {
     "ariaLabel": "행동 커맨드 바",
     "header": "행동 커맨드",
@@ -18,7 +22,7 @@
     "basicEvade": "기본 회피",
     "basicEvadeTarget": "회피 · {name}",
     "basicInvestigate": "기본 조사",
-    "basicInvestigateTarget": "조사 · {name}",
+    "basicInvestigateTarget": "기본 조사 · {name}",
     "moveToTarget": "이동 · {name}",
     "engageTarget": "교전 · {name}",
     "engageFromHost": "교전 · {name} ({host}에게서 데려오기)"
@@ -82,6 +86,7 @@
   "target": {
     "encounterDrawHeader": "조우 카드를 뽑으세요",
     "encounterDraw": "조우 카드 뽑기",
+    "encounterDrawHint": "카드를 눌러 뽑으세요",
     "moveHeader": "이동할 장소를 선택하세요",
     "fightHeader": "싸울 적을 고르세요",
     "fightHint": "빛나는 적을 누르세요 · Esc로 취소",
@@ -94,6 +99,7 @@
     "availableHeader": "선택 가능한 항목",
     "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손에서 선택하세요",
     "mulliganSelectedCount": "다시 뽑을 카드 {count}장",
+    "mulliganRedraw": "다시 뽑기",
     "enemyFightStat": "전투 {value}",
     "enemyEvadeStat": "회피 {value}",
     "enemyHpStat": "체력 {current}/{max}"
@@ -109,7 +115,9 @@
     "kindInvestigator": "조사자",
     "kindAsset": "자산",
     "addDamage": "피해",
-    "addHorror": "공포"
+    "addHorror": "공포",
+    "pool": "놓을 토큰",
+    "last": "마지막"
   },
   "genericChoice": {
     "peek": "보드 보기",
@@ -179,7 +187,29 @@
     "noteFinal": "최종",
     "emptyToken": "혼돈 토큰",
     "oddsChip": "성공 확률 {percent}%",
-    "tools": "도구"
+    "tools": "도구",
+    "keyword": {
+      "Retaliate": {
+        "text": "이 적이 반격합니다"
+      },
+      "Elusive": {
+        "text": "공격 후 옆 장소로 도주합니다"
+      },
+      "Alert": {
+        "text": "이 적이 공격합니다"
+      },
+      "when": {
+        "fail": "실패 시",
+        "any": "성패 무관",
+        "pass": "성공 시"
+      },
+      "off": {
+        "removed": "효과로 제거됨",
+        "ignored": "효과로 무시됨",
+        "exhausted": "소진 상태"
+      },
+      "damage": "추가 피해 {n}"
+    }
   },
   "investigatorHud": {
     "hideCard": "숨김 더미로",
@@ -217,6 +247,12 @@
     "activeThreats": "위협 영역",
     "engagedTag": "교전 중",
     "exhaustedShort": "소진",
+    "status": "상태",
+    "seal": "봉인 {kind}",
+    "injury": "부상",
+    "noResources": "자원 획득 불가",
+    "noClues": "단서 제한",
+    "keys": {"Red": "빨강", "Blue": "파랑", "Green": "초록", "Yellow": "노랑", "Purple": "보라", "Black": "검정", "White": "하양", "Unrevealed": "미공개"},
     "attackShort": "공격",
     "threatTreachery": "위협 영역 음모",
     "resolvingTag": "해결 중",
@@ -241,6 +277,7 @@
     "ScenarioDeck": "시나리오 덱"
   },
   "scenarioBar": {
+    "counter": {"CurrentDepth": "깊이", "CiviliansSlain": "희생된 민간인", "StrengthOfTheAbyss": "심연의 힘", "SignOfTheGods": "신들의 표식", "CthulhuRage": "격노", "Distortion": "왜곡", "Target": "표적", "Scrap": "고철", "Switch": "스위치", "DarknessLevel": "어둠", "SpiritualDisturbance": "영적 교란"},
     "ariaLabel": "시나리오 상태 바",
     "referenceCard": "시나리오 참조 카드",
     "agendaShort": "사건",
@@ -368,7 +405,8 @@
     "chooseEnemy": "적을 선택하세요",
     "chooseAsset": "자산을 선택하세요",
     "defaultTarget": "대상을 선택하세요",
-    "defaultChoice": "선택하세요"
+    "defaultChoice": "선택하세요",
+    "chooseOne": "하나를 고르세요"
   },
   "announce": {
     "verb": {
@@ -422,7 +460,6 @@
   },
   "revealModal": {
     "continue": "계속",
-    "questionWaiting": "지금 고를 것이 있음",
     "minimize": "잠시 보드 보기",
     "restore": "카드 다시 보기",
     "shroud": "장막값 {value}",
@@ -447,6 +484,7 @@
   },
   "cardSheet": {
     "view": "카드 보기",
+    "more": "더보기",
     "play": "플레이",
     "close": "닫기",
     "prev": "이전 카드",
@@ -457,5 +495,45 @@
     "pause": "음악 일시정지",
     "volume": "음악 음량",
     "credit": "{artist}의 YouTube 음악"
+  },
+  "keyword": {
+    "Hunter": {
+      "name": "사냥꾼",
+      "rule": "적 단계에 가장 가까운 조사자에게 이동"
+    },
+    "Patrol": {
+      "name": "순찰",
+      "rule": "적 단계에 지정된 장소로 이동"
+    },
+    "Retaliate": {
+      "name": "보복",
+      "rule": "공격이 실패하면 반격 (준비 상태일 때)"
+    },
+    "Alert": {
+      "name": "경계",
+      "rule": "회피가 실패하면 공격 (교전 무관)"
+    },
+    "Elusive": {
+      "name": "도주",
+      "rule": "공격 후 옆 장소로 도주하고 소진"
+    },
+    "Aloof": {
+      "name": "냉담한",
+      "rule": "저절로 교전하지 않음, 교전 전엔 공격 불가"
+    },
+    "Massive": {
+      "name": "거대한",
+      "rule": "같은 장소의 모든 조사자와 교전"
+    },
+    "Swarming": {
+      "name": "무리",
+      "rule": "무리 카드가 각각 별개의 적으로 행동"
+    },
+    "Relentless": {
+      "name": "끈질긴",
+      "rule": "적 단계에 한 번 더 공격"
+    },
+    "added": "추가됨",
+    "removed": "제거됨"
   }
 }
