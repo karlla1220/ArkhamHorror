@@ -82,7 +82,8 @@ export interface HudTile {
   traits?: string | null
   text?: string | null
   meters?: HudMeter[]
-  attack?: string | null
+  /** An enemy's attack: the damage and horror it deals. */
+  attack?: { damage: number; horror: number } | null
   attachments?: HudAttachments
   /** Every modifier on the card and its stats as printed and now, for its ModifierPip. */
   modifierRows?: ModifierRow[]
@@ -115,7 +116,7 @@ const tagTone = computed(() => (props.tile.resolving ? 'resolving' : props.tile.
 const hasTokens = computed(
   () => Object.values(props.tile.tokens ?? {}).some(Boolean) || Object.keys(props.tile.tokenOverrides ?? {}).length > 0,
 )
-const meterIcon = { health: imgsrc('health.png'), sanity: imgsrc('horror.png') }
+const meterIcon = { health: imgsrc('tokens/damage-token.png'), sanity: imgsrc('tokens/horror-token.png') }
 
 // A finger has no hover overlay to read the card by: a tap opens the card view, whose
 // buttons are this card's choices. A mouse answers on click, as before.
@@ -190,7 +191,7 @@ function activate() {
           <span class="hud-slot-cell__subline">
             <span v-if="tile.traits" class="hud-slot-cell__traits">{{ tile.traits }}</span>
             <template v-if="!tile.span2">
-              <span v-for="m in tile.meters" :key="m.kind" class="hud-slot-cell__meter">
+              <span v-for="m in tile.meters" :key="m.kind" class="hud-slot-cell__meter" :class="`hud-slot-cell__meter--${m.kind}`">
                 <img :src="meterIcon[m.kind]" alt="" />{{ m.value }}
               </span>
             </template>
@@ -219,11 +220,15 @@ function activate() {
           <TokenPool :tokens="tile.tokens ?? {}" :overrides="tile.tokenOverrides" :target="tile.tokenTarget" />
         </div>
         <template v-if="tile.span2">
-          <span v-for="m in tile.meters" :key="m.kind" class="hud-slot-cell__meter">
+          <span v-for="m in tile.meters" :key="m.kind" class="hud-slot-cell__meter" :class="`hud-slot-cell__meter--${m.kind}`">
             <img :src="meterIcon[m.kind]" alt="" />{{ m.value }}
           </span>
         </template>
-        <span v-if="tile.attack" class="hud-slot-cell__attack">{{ tile.attack }}</span>
+        <span v-if="tile.attack" class="hud-slot-cell__attack">
+          {{ t('hud.investigatorHud.attackShort') }}
+          <span class="hud-slot-cell__meter hud-slot-cell__meter--health"><img :src="meterIcon.health" alt="" />{{ tile.attack.damage }}</span>
+          <span class="hud-slot-cell__meter hud-slot-cell__meter--sanity"><img :src="meterIcon.sanity" alt="" />{{ tile.attack.horror }}</span>
+        </span>
       </div>
 
       <div v-if="tile.text && !tile.span2" class="hud-slot-cell__hover" aria-hidden="true">
@@ -590,15 +595,20 @@ function activate() {
   border-radius: 3px;
   background: rgba(8, 11, 18, 0.86);
   color: #f5e9d4;
-  font-size: 0.58rem;
-  font-weight: 800;
-  line-height: 1.4;
+  /* damage and horror numbers are set in Arkham, as on the HUD foot */
+  font: 400 0.78rem / 1.3 Arkham, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
 }
 
 .hud-slot-cell__meter img {
-  width: 10px;
-  height: 10px;
+  width: auto;
+  height: var(--meter-token, 12px);
+}
+
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.hud-slot-cell__meter--sanity img {
+  height: calc(var(--meter-token, 12px) * var(--horror-token-height));
 }
 
 /* contain: size keeps the text from growing the row past the art box's height. */
@@ -664,6 +674,10 @@ function activate() {
 }
 
 .hud-slot-cell__attack {
+  --meter-token: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: #ffc2ba;
   font-size: 0.6rem;
   font-weight: 700;

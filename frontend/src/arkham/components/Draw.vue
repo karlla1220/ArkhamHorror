@@ -7,9 +7,10 @@ import * as ArkhamGame from '@/arkham/types/Game';
 import type { Game } from '@/arkham/types/Game'
 import {computed, ref, watch} from 'vue'
 import { imgsrc } from '@/arkham/helpers';
-import { cardArt, cardImage } from '@/arkham/cardImages';
+import { cardImage } from '@/arkham/cardImages';
 import { useI18n } from 'vue-i18n';
 import AbilityButton from '@/arkham/components/AbilityButton.vue';
+import Card from '@/arkham/components/Card.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
 import { useCardStore } from '@/stores/cards';
 import * as DebugMove from '@/arkham/debugCardMove';
@@ -39,6 +40,7 @@ const id = computed(() => props.investigator.id)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const isPlayerWindow = computed(() => ArkhamGame.activeQuestionIsPlayerWindow(props.game, props.playerId))
 
+const topOfDiscard = computed(() => discards.value[0])
 
 const topOfDeckRevealed = computed(() =>
   props.investigator.modifiers?.some((m) => m.type.tag === "OtherModifier" && m.type.contents === "TopCardOfDeckIsRevealed")
@@ -332,18 +334,14 @@ function drawFromList() {
 }
 
 const discards = computed<ArkhamCard.Card[]>(() => props.investigator.discard.map(c => { return { tag: 'PlayerCard', contents: c }}))
-/* The discard works as the encounter discard beside it (DockDiscardSlot): the pile is one press
- * target showing its top card and count, ringed while the question picks a card lying in it, and
- * a press opens the pile's card row. A question that only picks from it opens the row itself. */
+/* A press on the pile opens its list, as the encounter discard's does (DockDiscardSlot): the
+ * pile rings while the question picks a card lying here, and opens by itself when nothing else
+ * is asked. */
 const viewingDiscard = ref(false)
-const discardTopImage = computed(() => {
-  const c = props.investigator.discard[0]
-  return c ? cardImage(c.cardCode, c.mutated ? `_${c.mutated}` : '') : null
-})
-const discardTopArt = computed(() => {
-  const c = props.investigator.discard[0]
-  return c ? cardArt(c.cardCode, c.mutated ? `_${c.mutated}` : '') : undefined
-})
+function chooseFromDiscard(idx: number) {
+  viewingDiscard.value = false
+  emit('choose', idx)
+}
 
 watch(choices, async (newChoices) => {
   const actionableChoices = newChoices.filter(choice => choice.tag !== 'SkipTriggersButton')
@@ -365,28 +363,27 @@ watch(choices, async (newChoices) => {
     @dragenter.prevent
   >
     <button
+      v-if="topOfDiscard"
       type="button"
-      class="discard-slot"
-      :class="{ 'discard-slot--empty': !discardTopImage, 'discard-slot--can-interact': discardCardsAction }"
-      :disabled="discards.length === 0"
+      class="discard-pile"
+      :class="{ 'discard-pile--can-interact': discardCardsAction }"
       :title="`${t('investigator.discards')} (${discards.length})`"
-      :data-image-id="discardTopArt"
       @click="viewingDiscard = true"
     >
-      <template v-if="discardTopImage">
-        <img :src="discardTopImage" :alt="t('investigator.discards')" class="discard-slot__img" draggable="false" />
-        <span class="discard-slot__count">{{ discards.length }}</span>
-      </template>
-      <span v-else class="discard-slot__empty-label">{{ t('hud.bottomDock.discardEmpty') }}</span>
+      <Card :game="game" :card="topOfDiscard" :playerId="playerId" :allowAbilityButtons="false" :allowInteractions="false" />
+      <span class="discard-pile__count">{{ discards.length }}</span>
     </button>
+    <div v-else class="discard-empty-frame" aria-hidden="true">
+      <span>{{ t('hud.bottomDock.discardEmpty') }}</span>
+    </div>
     <CardRow
       v-if="viewingDiscard && discards.length > 0"
       :game="game"
       :cards="discards"
       :playerId="playerId"
-      :isDiscards="true"
       :title="t('investigator.discards')"
-      @choose="emit('choose', $event)"
+      isDiscards
+      @choose="chooseFromDiscard"
       @close="viewingDiscard = false"
     />
     <AbilityButton
@@ -420,7 +417,7 @@ watch(choices, async (newChoices) => {
       />
       <img
         v-else
-        :class="{ 'deck--can-draw': drawCardsAction !== -1, 'card': topOfDeckRevealed }"
+        :class="{ 'card': topOfDeckRevealed }"
         class="deck"
         :src="topOfDeck"
         :data-customizations="topOfDeckCard ? JSON.stringify(topOfDeckCard.customizations) : undefined"
@@ -429,6 +426,15 @@ watch(choices, async (newChoices) => {
         @click="viewingDeck = true"
       />
       <span class="deck-size">{{investigator.deckSize}}</span>
+      <!-- Drawing without opening the list; a phone draws from its row (ActionCommandDock). -->
+      <button
+        v-if="drawCardsAction !== -1"
+        type="button"
+        class="deck-draw-plus"
+        :title="t('hud.investigatorHud.drawFromList')"
+        :aria-label="t('hud.investigatorHud.drawFromList')"
+        @click="emit('choose', drawCardsAction)"
+      />
       <div
         v-if="deckDropIndicator && deckDropPosition"
         class="deck-drop-indicator"
@@ -471,8 +477,8 @@ watch(choices, async (newChoices) => {
 <style scoped>
 
 .discard {
-  /* The slot is sized below; these are for the ability and debug buttons under it. */
-  button:not(.discard-slot) {
+  cursor: pointer;
+  button {
     white-space: nowrap;
     text-wrap: pretty;
   }
@@ -481,14 +487,14 @@ watch(choices, async (newChoices) => {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    button:not(.discard-slot) {
+    button {
       width: fit-content;
     }
   }
 
   @media (min-width: 1101px) {
     width: var(--card-width);
-    :deep(button:not(.discard-slot)) {
+    :deep(button) {
       display: block;
     }
     /* The star-only boon button must not inherit the block stretch the other
@@ -498,64 +504,58 @@ watch(choices, async (newChoices) => {
       width: auto;
     }
   }
+
+  &:deep(.card) {
+    margin: 0;
+    box-shadow: none;
+    filter: grayscale(.85);
+    width: var(--card-width);
+    @media (max-width: 1100px) and (orientation: portrait)  {
+      width: calc(var(--pool-token-width)*1.2);
+    }
+  }
+
+  &:deep(.card-container) {
+    margin: 0;
+    position: relative;
+    display: inline-flex;
+
+  }
 }
 
-.discard-slot {
-  position: relative;
+.discard--can-use{
+  &::before {
+    content: '';
+    position: absolute;
+    border-radius: 6px;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;      
+    z-index: var(--z-index-1);
+    box-shadow: inset 0 0 0 2px var(--select);
+  }
+}
+
+.discard-empty-frame {
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--card-width);
   aspect-ratio: 5 / 7;
-  padding: 0;
   border-radius: 5px;
-  border: 1px solid rgba(196, 169, 118, 0.34);
-  background: rgba(16, 20, 30, 0.85);
-  overflow: hidden;
-  cursor: pointer;
-  @media (max-width: 1100px) and (orientation: portrait) {
-    width: calc(var(--pool-token-width)*1.2);
-  }
-}
-.discard-slot--empty {
-  border-style: dashed;
-  border-color: rgba(196, 169, 118, 0.28);
-  background: rgba(12, 15, 22, 0.75);
-  cursor: default;
-}
-.discard-slot--can-interact {
-  border-color: var(--usable);
-  box-shadow: 0 0 0 var(--ring) var(--usable), var(--usable-glow);
-}
-.discard-slot__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  filter: grayscale(0.85);
-}
-.discard-slot--can-interact .discard-slot__img {
-  filter: none;
-}
-.discard-slot__count {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  border: 1px solid var(--gothic-brass);
-  background: rgba(10, 14, 22, 0.82);
-  color: #f6e7c1;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-.discard-slot__empty-label {
-  padding: 0 4px;
+  border: 1px dashed rgba(196, 169, 118, 0.28);
+  background: rgba(12, 15, 22, 0.72);
   color: rgba(212, 198, 170, 0.55);
   font-size: 0.58rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
   text-align: center;
-  word-break: keep-all;
+  pointer-events: none;
+
+  @media (max-width: 1100px) and (orientation: portrait) {
+    display: none;
+  }
 }
 
 .deck, .card {
@@ -578,17 +578,6 @@ watch(choices, async (newChoices) => {
   }
 }
 
-.view-discard-button.cards-under-indicator {
-  display: flex;
-  width: var(--card-width);
-  max-width: var(--card-width);
-
-  @media (max-width: 1100px) and (orientation: portrait) {
-    width: calc(var(--pool-token-width)*1.2);
-    max-width: calc(var(--pool-token-width)*1.2);
-  }
-}
-
 .deck-container {
   display: flex;
   flex-direction: column;
@@ -597,10 +586,61 @@ watch(choices, async (newChoices) => {
   }
 }
 
-.deck--can-draw {
-  border: 2px solid var(--select);
+.discard-pile {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
+  background: none;
   cursor: pointer;
+}
+
+.discard-pile--can-interact {
+  box-shadow: 0 0 0 2px var(--usable), 0 0 10px var(--usable);
+}
+
+/* As the encounter discard's count (DockDiscardSlot's .bdd-slot__count). */
+.discard-pile__count {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #0b0e15;
+  border: 1px solid rgba(243, 217, 153, 0.7);
+  color: #fff2cc;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* The phone row's draw button's + (ActionCommandDock's .cmd-btn__plus), on the deck's corner. */
+.deck-draw-plus {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* The + is drawn, two bars, so it stands bold and dead centre whatever the font. */
+  background:
+    linear-gradient(#1d1608, #1d1608) center / 10px 3px no-repeat,
+    linear-gradient(#1d1608, #1d1608) center / 3px 10px no-repeat,
+    var(--gothic-gold-bright);
+  font-size: 0;
+  cursor: pointer;
+  z-index: var(--z-index-1);
+
+  @media (max-width: 1100px) {
+    display: none;
+  }
 }
 
 .deck-size {

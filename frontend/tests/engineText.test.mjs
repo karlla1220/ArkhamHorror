@@ -25,4 +25,7 @@ test('pattern captures fall back to the localized card name', async t => {
   assert.equal(localizeEngineText('Damage', 'ko'), '피해')
   assert.equal(localizeEngineText('Give Red key', 'ko'), koTable.exact.Red + ' 열쇠 주기')
   assert.equal(localizeEngineText('Damage Unknown Thing', 'ko'), 'Unknown Thing에게 피해')
+  // A number capture is no card: it stays a number (assignDamageTotalsLabel, seen in real play).
+  assert.equal(localizeEngineText('Assign 2 horror', 'ko'), '공포 2 할당')
+  assert.equal(localizeEngineText('Assign 1 damage and 2 horror', 'ko'), '피해 1, 공포 2 할당')
 })

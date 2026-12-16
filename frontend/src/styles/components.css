@@ -504,6 +504,19 @@ h2.title {
   transform-origin: var(--art-crop, 50% 22%);
 }
 
+/* A portrait drawn small -- a token, a chip, a tab, the HUD's toggle: the web-sized copies
+   (portraitThumb) -- shows the face, not the coat: the crop sits up where portraits put the face,
+   and where the browser can (object-view-box: Chromium) it is cut closer to it, about 1.7x.
+   The printed portraits (portraits/, drawn large) are left whole. */
+img[src*="/web/portraits/"] {
+  object-position: 50% 20%;
+}
+@supports (object-view-box: inset(0)) {
+  img[src*="/web/portraits/"] {
+    object-view-box: inset(6% 20% 40% 20%);
+  }
+}
+
 /* The picture inside a card chip: a card's art as a tiny portrait token, an investigator as a round
    portrait. Sized in em so it follows the text it sits in (log line, announcement, HUD chip). */
 .card-chip-thumb {

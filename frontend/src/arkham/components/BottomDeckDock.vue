@@ -427,7 +427,7 @@ function onOpenChaosBag() {
   width: 64px;
 }
 
-.bdd-player-piles :deep(.discard-slot) {
+.bdd-player-piles :deep(.discard-empty-frame) {
   width: 64px;
   height: 90px;
 }

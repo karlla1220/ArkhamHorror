@@ -271,6 +271,8 @@ function cardImageFor(code: string): string {
 
 const clueIcon = imgsrc('icons/clue-icon.png')
 const healthIcon = imgsrc('icons/health-icon.png')
+// A defeated enemy's health is drawn as the damage token, as every health on the table is.
+const damageToken = imgsrc('tokens/damage-token.png')
 
 type EnemyResolution =
   | { tag: 'live', cardCode: string, name: string }
@@ -493,7 +495,7 @@ function damagedFallbackText(view: DamagedTargetView): string {
                 <img :src="cardImageFor(e.cardCode)" :alt="e.name" :data-image-id="strippedCode(e.cardCode)" class="enemy-img" />
                 <figcaption>
                   <span class="enemy-meta health-meta">
-                    <span class="token-mask token-mask--health" :style="{ maskImage: `url(${healthIcon})`, WebkitMaskImage: `url(${healthIcon})` }"></span>{{ e.health }}
+                    <img class="health-token" :src="damageToken" alt="" />{{ e.health }}
                   </span>
                 </figcaption>
               </figure>
@@ -870,7 +872,13 @@ function damagedFallbackText(view: DamagedTargetView): string {
   align-items: center;
   gap: 3px;
   color: #ff8888;
-  font-weight: 600;
+  font: 400 0.8rem / 1.3 Arkham, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.health-token {
+  width: auto;
+  height: 12px;
 }
 
 .check-name { font-weight: 500; }

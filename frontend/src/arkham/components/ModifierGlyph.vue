@@ -15,26 +15,24 @@ import type { ModifierGlyph } from '@/arkham/modifierDisplay'
 
 const props = defineProps<{ glyph: ModifierGlyph }>()
 
-/* Beware the file names, which are the other way round from what they say:
- * `health.png` is the round damage token and `damage.png` is the heart. The
- * round tokens are what a card means by "deals 1 more damage"... */
+/* The physical tokens are what a card means by "deals 1 more damage"... */
 const TOKEN_ART: Record<string, string> = {
-  damage: 'health.png',
-  horror: 'horror.png',
+  damage: 'tokens/damage-token.png',
+  horror: 'tokens/horror-token.png',
   clue: 'tokens/clue.png',
   doom: 'tokens/doom.png',
   resource: 'tokens/resource.png',
 }
 
-/* ...and the heart and brain are what it means by health and sanity, which is
- * how the printed cards mark those stats. */
+/* ...and health and sanity take the same two tokens, as every damage and horror on the table does;
+ * the row's label tells a stat (체력 +1) from a token it deals (추가 피해 +1). */
 const STAT_ART: Record<string, string> = {
-  health: 'damage.png',
+  health: 'tokens/damage-token.png',
   sanity: 'tokens/horror-token.png',
 }
 
 const tokenSrc = computed(() =>
-  props.glyph.kind === 'token' ? imgsrc(TOKEN_ART[props.glyph.token] ?? 'damage.png') : null,
+  props.glyph.kind === 'token' ? imgsrc(TOKEN_ART[props.glyph.token] ?? 'tokens/damage-token.png') : null,
 )
 
 const statSrc = computed(() =>

@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import { holdRaster } from '@/arkham/holdRaster'
+import CardViewHost from '@/arkham/components/CardViewHost.vue'
+import ZoomSlider from '@/arkham/components/ZoomSlider.vue'
 import UpgradeDeck from '@/arkham/components/UpgradeDeck.vue';
 import { EyeIcon, QuestionMarkCircleIcon, ViewColumnsIcon, ArchiveBoxXMarkIcon, ArrowPathIcon, LockClosedIcon, LockOpenIcon, ArrowUturnLeftIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon } from '@heroicons/vue/20/solid'
 import {
@@ -330,7 +333,17 @@ const enableCosmicEmissaryAnimation = ref(
     ? getGameLocalStorageItem(props.game.id, 'disableCosmicEmissaryAnimation') !== 'true'
     : getGameLocalStorageItem(props.game.id, 'enableCosmicEmissaryAnimation') !== 'false'
 )
-const locationsZoom = ref(parseFloat(getGameLocalStorageItem(props.game.id, 'locationsZoom') ?? '1'))
+// No zoom saved: the map starts as wide as a phone's narrow --card-width would have drawn it, now that
+// its cards keep a wide screen's size (--map-card-width, tokens.css): about 0.5 on a phone, 1 on a PC.
+function defaultMapZoom(): number {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--card-width);height:var(--map-card-width)'
+  document.body.appendChild(probe)
+  const { width, height } = probe.getBoundingClientRect()
+  probe.remove()
+  return height > 0 ? Math.min(1, parseFloat((width / height).toFixed(3))) : 1
+}
+const locationsZoom = ref(parseFloat(getGameLocalStorageItem(props.game.id, 'locationsZoom') ?? String(defaultMapZoom())))
 // Persisted alongside locationsZoom: a remount with the zoom restored but the toggle reset
 // would make the next double-tap zoom "in" again instead of back out.
 const doubleZoomActive = ref(getGameLocalStorageItem(props.game.id, 'doubleZoomActive') === 'true')
@@ -347,6 +360,8 @@ function setDoubleZoomActive(active: boolean) {
   setGameLocalStorageItem(props.game.id, 'doubleZoomActive', String(active))
 }
 watch(locationsZoom, async (value) => {
+  // A pinch or an ease places the map itself on every frame and saves once at its end (settleZoom).
+  if (zoomBusy()) return
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(value))
   await updateScrollMargins()
 })
@@ -362,12 +377,14 @@ function zoomStep(value: number): number {
 // Zooming by hand takes over from the double-tap toggle, whose saved level is now stale.
 function increaseZoom() {
   setDoubleZoomActive(false)
-  locationsZoom.value = parseFloat((locationsZoom.value + zoomStep(locationsZoom.value)).toFixed(3))
+  const z = zoomTarget()
+  easeZoomTo(parseFloat((z + zoomStep(z)).toFixed(3)))
 }
 
 function decreaseZoom() {
   setDoubleZoomActive(false)
-  locationsZoom.value = parseFloat(Math.max(0.01, locationsZoom.value - zoomStep(locationsZoom.value)).toFixed(3))
+  const z = zoomTarget()
+  easeZoomTo(parseFloat(Math.max(0.01, z - zoomStep(z)).toFixed(3)))
 }
 
 const locationsUnlocked = ref(false)
@@ -1058,6 +1075,8 @@ function onStageTouchStart(event: TouchEvent) {
   if (event.touches.length !== 2 || !scroller || !grid) return
   // The first finger's pointerdown started a pan (onStagePointerDown); the pinch moves the map now.
   stagePan = null
+  stopZoomEase()
+  holdZoom()
   const m = touchPair(event.touches)
   const r = grid.getBoundingClientRect()
   const z = locationsZoom.value || 1
@@ -1072,6 +1091,7 @@ async function onStageTouchMove(event: TouchEvent) {
   const m = touchPair(event.touches)
   locationsZoom.value = parseFloat(Math.min(PINCH_ZOOM_MAX, Math.max(PINCH_ZOOM_MIN, p.zoom * m.d / p.dist)).toFixed(3))
   await updateScrollMargins()
+  if (pinch === p) connectionsRef.value?.followZoom(locationsZoom.value)
   const scroller = scrollerRef.value
   const grid = mapGrid()
   if (!scroller || !grid) return
@@ -1085,6 +1105,76 @@ function onStageTouchEnd(event: TouchEvent) {
   if (!pinch) return
   pinch = null
   if (scrollerRef.value) delete scrollerRef.value.dataset.panning
+  settleZoom()
+}
+
+/* A pinch or an ease holds the map for its length. The grid keeps the raster it had: each frame the
+ * compositor scales those pixels instead of the page redrawing every card at the new scale, a little
+ * soft zoomed in until the end redraws it sharp. will-change: transform does not do it (Chrome
+ * re-rasters a will-change layer whose scale script changes); a running compositor animation does,
+ * so the grid runs a still one (holdRaster) on `scale`, apart from the transform the zoom writes.
+ * The lines are not measured either (Connections.vue, holdZoom): the layers they are drawn on scale
+ * with the cards (followZoom, once the frame's zoom margins are set), and are redrawn once at the
+ * end (releaseZoom, in settleZoom). */
+const connectionsRef = ref<{ holdZoom: () => void, followZoom: (z: number) => void, releaseZoom: () => void } | null>(null)
+let gridRasterHold: Animation | null = null
+function holdZoom() {
+  gridRasterHold ??= holdRaster(mapGrid())
+  connectionsRef.value?.holdZoom()
+}
+
+// What the zoom watchers skip while a pinch or an ease runs, done once at its end.
+function settleZoom() {
+  gridRasterHold?.cancel()
+  gridRasterHold = null
+  connectionsRef.value?.releaseZoom()
+  setMusicZoom()
+  setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
+  updateCellDimensions()
+  updateLayoutPadding()
+  nextTick(requestCosmicEmissaryCompact)
+}
+
+/* The buttons, the wheel and a double tap ease the zoom over ZOOM_EASE_MS, one value a frame, down
+ * the same path a pinch takes (the grid's scale, then the lines' redraw in that frame), so the lines
+ * stay on the cards; a CSS transition would run the cards on the compositor and leave the lines
+ * behind. The slider and a pinch follow the hand and set it at once. A press while one eases
+ * retargets it from where it stands; anything else that sets the zoom (the slider, a pinch) stops it.
+ * `place` sets the scroll for each frame's zoom (a double tap's centring). */
+const ZOOM_EASE_MS = 200
+let zoomEase: { to: number, raf: number } | null = null
+const zoomBusy = () => pinch !== null || zoomEase !== null
+const zoomTarget = () => zoomEase?.to ?? locationsZoom.value
+function stopZoomEase() {
+  if (!zoomEase) return
+  cancelAnimationFrame(zoomEase.raf)
+  zoomEase = null
+}
+function easeZoomTo(to: number, place?: (z: number, k: number) => void) {
+  stopZoomEase()
+  holdZoom()
+  const from = locationsZoom.value
+  const ease = { to, raf: 0 }
+  zoomEase = ease
+  let start: number | null = null
+  let set = from
+  const frame = async (now: number) => {
+    if (zoomEase !== ease) return
+    if (locationsZoom.value !== set) return void (zoomEase = null, settleZoom())
+    start ??= now
+    const k = Math.min(1, (now - start) / ZOOM_EASE_MS)
+    set = parseFloat((from + (to - from) * (1 - (1 - k) ** 3)).toFixed(3))
+    locationsZoom.value = set
+    if (k < 1) ease.raf = requestAnimationFrame(frame)
+    await updateScrollMargins()
+    if (zoomEase === ease) connectionsRef.value?.followZoom(set)
+    place?.(set, k)
+    if (k === 1 && zoomEase === ease) {
+      zoomEase = null
+      settleZoom()
+    }
+  }
+  ease.raf = requestAnimationFrame(frame)
 }
 
 function updateHiddenLocationActionEdges() {
@@ -1278,6 +1368,7 @@ onBeforeUnmount(() => {
   hiddenLocationActionRaf = null
   stagePan = null
   pinch = null
+  stopZoomEase()
   suppressNextStageClick = false
   if (cosmicEmissaryCompactRequest !== null) cancelAnimationFrame(cosmicEmissaryCompactRequest)
   cosmicEmissaryCompactRequest = null
@@ -1650,15 +1741,40 @@ function locationStylesNow(): Record<string, string | number> {
     'grid-template-areas': gridAreas.value ?? '',
     gridAutoColumns: 'max-content',
     gridAutoRows: 'max-content',
-    transform: `scale(${locationsZoom.value})`,
     transformOrigin: '0 0',
-    // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
-    '--counter-zoom': 1 / (locationsZoom.value || 1),
     paddingLeft: `${pad.left}px`,
     paddingRight: `${pad.right}px`,
     paddingTop: `${pad.top}px`,
     paddingBottom: `${pad.bottom}px`,
   }
+}
+
+/* The zoom is written onto the grid, not bound through the transition-group's style: a change to
+ * that style re-renders the group, whose move check measures every card with getBoundingClientRect
+ * -- scaled, so every card reads as moved and glides for 0.6s (map-move) -- and clones a card into
+ * the map, which restyles the page through its :has() rules. Post-flush: every zoom path awaits a
+ * tick (updateScrollMargins) before it measures, and a re-created grid gets it too. */
+watchEffect(() => {
+  const grid = mapGrid()
+  if (!grid) return
+  const z = locationsZoom.value || 1
+  grid.style.transform = `scale(${z})`
+  // The stage's room for the music player beside the map (Scenario's CSS); the lines set their own.
+  grid.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-zoom', String(z))
+  if (!zoomBusy()) setMusicZoom()
+}, { flush: 'post' })
+/* The music player's own zoom (MapMusicPlayer): a pinch or an ease leaves it at the zoom it started
+ * from and settleZoom catches it up. Scaled every frame, the player and its YouTube frame were
+ * rasterised again on each. Its room (--map-zoom) still follows, so the map does not jump at the end. */
+function setMusicZoom() {
+  mapGrid()?.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-music-zoom', String(locationsZoom.value || 1))
+}
+/* Nothing in this template reads the zoom (the grid's and the stage's styles are written above):
+ * a read here re-rendered the whole board, and the PlayerTabs slot with its tabs, on every frame of
+ * a pinch or an ease. The slider and the lines read it in their own renders through this. */
+const zoomModel = {
+  get: () => locationsZoom.value,
+  set: (z: number) => { locationsZoom.value = z },
 }
 
 async function updateScrollMargins() {
@@ -1879,7 +1995,8 @@ const locations = computed(() => Object.values(props.game.locations).
   filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos"))
 watch(locations, updateScrollMargins, { flush: 'post' })
 watch(layoutPadding, updateScrollMargins, { flush: 'post' })
-watch([locations, rotationSteps, locationsZoom], updateCellDimensions, { flush: 'post' })
+// Cell size, padding and the emissary's formation are in unzoomed units: a pinch or an ease settles them once, at its end.
+watch([locations, rotationSteps, locationsZoom], () => { if (!zoomBusy()) updateCellDimensions() }, { flush: 'post' })
 const cosmicEmissaryLayoutSignature = computed(() => {
   if (props.scenario.id !== 'c10651') return ''
   return [
@@ -1887,10 +2004,10 @@ const cosmicEmissaryLayoutSignature = computed(() => {
     enemiesAsLocations.value.map((e) => `${e.id}:${e.asSelfLocation}`).join('|'),
   ].join('::')
 })
-watch([cosmicEmissaryLayoutSignature, rotationSteps, locationsZoom], () => nextTick(requestCosmicEmissaryCompact), { flush: 'post' })
+watch([cosmicEmissaryLayoutSignature, rotationSteps, locationsZoom], () => { if (!zoomBusy()) nextTick(requestCosmicEmissaryCompact) }, { flush: 'post' })
 watch(
   [locationOffsets, pendingOffsets, locationGridOffsets, rotationSteps, locationsZoom, locations, cellDimensions],
-  updateLayoutPadding,
+  () => { if (!zoomBusy()) updateLayoutPadding() },
   { flush: 'post', deep: true },
 )
 const usedLabels = computed(() => locations.value.map((l) => l.label))
@@ -2337,25 +2454,27 @@ function beforeLeave(e: Element) {
   el.querySelectorAll<HTMLElement>('[style*=view-transition-name]').forEach((n) => { n.style.viewTransitionName = '' })
 }
 
-async function toggleZoom(e: MouseEvent) {
+function toggleZoom(e: MouseEvent) {
   const scroller = scrollerRef.value
   const gridEl = (locationMap.value as any)?.$el ?? locationMap.value as HTMLElement | null
   if (!scroller || !gridEl) return
 
   if (doubleZoomActive.value) {
     setDoubleZoomActive(false)
-    locationsZoom.value = doubleZoomPrevValue.value
-    await updateScrollMargins()
-    scroller.scrollLeft = doubleZoomPrevScroll.left
-    scroller.scrollTop = doubleZoomPrevScroll.top
+    const from = { left: scroller.scrollLeft, top: scroller.scrollTop }
+    const to = { ...doubleZoomPrevScroll }
+    easeZoomTo(doubleZoomPrevValue.value, (_z, k) => {
+      const e = 1 - (1 - k) ** 3
+      scroller.scrollLeft = from.left + (to.left - from.left) * e
+      scroller.scrollTop = from.top + (to.top - from.top) * e
+    })
     return
   }
 
   // Already at (or past) the double-zoom level with no toggle to undo. Zooming in again would
   // only re-centre the scroller, leaving the map stuck zoomed in, so zoom out instead.
   if (locationsZoom.value >= DOUBLE_ZOOM_LEVEL) {
-    locationsZoom.value = doubleZoomPrevValue.value < DOUBLE_ZOOM_LEVEL ? doubleZoomPrevValue.value : 1
-    await updateScrollMargins()
+    easeZoomTo(doubleZoomPrevValue.value < DOUBLE_ZOOM_LEVEL ? doubleZoomPrevValue.value : 1)
     return
   }
 
@@ -2401,16 +2520,20 @@ async function toggleZoom(e: MouseEvent) {
   setGameLocalStorageItem(props.game.id, 'doubleZoomPrevScrollLeft', String(doubleZoomPrevScroll.left))
   setGameLocalStorageItem(props.game.id, 'doubleZoomPrevScrollTop', String(doubleZoomPrevScroll.top))
 
-  // Apply new zoom and wait for margins to update
   setDoubleZoomActive(true)
-  locationsZoom.value = DOUBLE_ZOOM_LEVEL
-  await updateScrollMargins()
-
-  // At new zoom (origin 0 0), focus sits at gridLayoutLeft + natX * newZ in content space.
-  // gridLayoutLeft is invariant (flex uses natural dimensions), so it's the same before and after.
-  // Use clientWidth/Height (viewport area, excludes scrollbars) for accurate centering.
-  scroller.scrollLeft = gridLayoutLeft + natX * DOUBLE_ZOOM_LEVEL - scroller.clientWidth / 2
-  scroller.scrollTop = gridLayoutTop + natY * DOUBLE_ZOOM_LEVEL - scroller.clientHeight / 2
+  // At zoom z (origin 0 0), focus sits at gridLayoutLeft + natX * z in content space.
+  // gridLayoutLeft is invariant (flex uses natural dimensions), so it holds at every frame's zoom.
+  // The focus eases from where it is on screen to the centre of the viewport (clientWidth/Height,
+  // which exclude scrollbars) while the zoom eases to the double-zoom level.
+  const fromX = focusRect.left + focusRect.width / 2 - scrollerRect.left
+  const fromY = focusRect.top + focusRect.height / 2 - scrollerRect.top
+  easeZoomTo(DOUBLE_ZOOM_LEVEL, (z, k) => {
+    const e = 1 - (1 - k) ** 3
+    const atX = fromX + (scroller.clientWidth / 2 - fromX) * e
+    const atY = fromY + (scroller.clientHeight / 2 - fromY) * e
+    scroller.scrollLeft = gridLayoutLeft + natX * z - atX
+    scroller.scrollTop = gridLayoutTop + natY * z - atY
+  })
 }
 
 async function handleZoomScroll(e: WheelEvent) {
@@ -2586,6 +2709,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     </aside>
     <FocusSurfaceBoundary name="ActionPickerModal" :resetKey="game.scenarioSteps">
       <ActionPickerModal :game="game" :playerId="playerId" @choose="choose" />
+      <CardViewHost :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="DamageSoakModal" :resetKey="game.scenarioSteps">
       <DamageSoakModal :game="game" :playerId="playerId" @choose="choose" />
@@ -3279,7 +3403,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         >
           <DebugTokenPanel v-if="debug.active" :game-id="game.id" />
           <button class="zoom-btn" @pointerdown.stop="startHold(decreaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">−</button>
-          <input v-model.number="locationsZoom" type="range" min="0.25" max="6" step="0.05" class="zoom-slider" />
+          <ZoomSlider :zoom="zoomModel" />
           <button class="zoom-btn" @pointerdown.stop="startHold(increaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">+</button>
           <button
             class="zoom-btn"
@@ -3321,13 +3445,14 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @touchcancel="onStageTouchEnd"
           @click.capture="onStageClick"
         >
-        <div class="location-cards-stage" :style="{ '--map-zoom': locationsZoom }">
+        <div class="location-cards-stage">
         <Connections
+          ref="connectionsRef"
           :game="game"
           :playerId="playerId"
           :allowCurvedPaths="allowCurvedPaths"
           :enableCosmicEmissaryAnimation="enableCosmicEmissaryAnimation"
-          :zoom="locationsZoom"
+          :zoom="zoomModel.get"
           @choose="choose"
         />
         <transition-group name="map" tag="div" ref="locationMap" class="location-cards" :css="props.scenario.id !== 'c10651'" :style="locationStyles" @before-leave="beforeLeave">
@@ -3483,7 +3608,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           <div v-if="!splitView" class="zoom-control">
             <DebugTokenPanel v-if="debug.active" :game-id="game.id" />
             <button class="zoom-btn" @pointerdown.stop="startHold(decreaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">−</button>
-            <input v-model.number="locationsZoom" type="range" min="0.25" max="6" step="0.05" class="zoom-slider" />
+            <ZoomSlider :zoom="zoomModel" />
             <button class="zoom-btn" @pointerdown.stop="startHold(increaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">+</button>
             <button
               class="zoom-btn"
@@ -3668,7 +3793,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     background: none;
     overflow: visible;
   }
-  .left-hud-column__top {
+  /* Over the base rule below (later in the file, so it won: overflow-y auto made the column
+     scroll sideways too, and a modifier pip's overhang shifted the sheet 16px when pressed). */
+  .left-hud-column .left-hud-column__top {
     overflow: visible;
   }
   /* The other seats' portraits in one line at the row's right end (PlayerTabs); the row's
@@ -3869,6 +3996,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 }
 
 .location-cards-stage {
+  /* The map's cards at the board's own width on every screen (--map-card-width): a phone's narrow
+     --card-width would shrink the locations while enemies, portraits and tokens keep their px size.
+     The map zooms to fit instead. */
+  --card-width: var(--map-card-width);
+  --card-height: var(--map-card-height);
   /* Room to drag the map past its edges (keepMapPlace sets it). A margin, not the scroller's
      padding: a box is never narrower than its padding, so room past half the view would grow the
      scroller off the screen; a margin only adds scroll area. */
@@ -3918,7 +4050,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   align-self: center;
   position: relative;
   z-index: var(--z-board-locations);
-  transition: transform 0.2s ease;
+  /* No transition on the zoom: an eased scale runs on the compositor while the connection lines
+     are drawn from the cards' rects on the main thread, so the lines trailed the cards, and a
+     pinch re-centring on a mid-transition rect drifted from the fingers. */
 }
 
 .location-cards-container {
