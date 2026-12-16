@@ -432,6 +432,14 @@ function onOpenChaosBag() {
   height: 90px;
 }
 
+/* The top discard is a Card, drawn at --card-width (a phone's sheet sets it to half the deck):
+   the deck's width here, as the empty frame. */
+.bdd-player-piles :deep(.discard-pile .card) {
+  width: 64px;
+  min-width: 64px;
+  margin: 0;
+}
+
 .bdd-player-piles :deep(.deck-size),
 .bdd-encounter-piles :deep(.deck-size) {
   font-size: 0.78rem;
