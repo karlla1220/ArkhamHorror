@@ -164,6 +164,8 @@ function isCardAction(c: Message): boolean {
 
 const cardAction = computed(() => choices.value.findIndex(isCardAction))
 const canInteract = computed(() => abilities.value.length > 0 || cardAction.value !== -1)
+// An enemy in an investigator's hand (Hidden): pressed and marked as an encounter card in hand (Treachery.vue).
+const inHand = computed(() => props.enemy.placement.tag === 'HiddenInHand')
 
 const inVoid = computed(() => props.enemy.placement.tag === 'OutOfPlay' && props.enemy.placement.contents === 'VoidZone')
 const global = computed(() => props.enemy.placement.tag === 'OtherPlacement' && props.enemy.placement.contents === 'Global')
@@ -423,6 +425,15 @@ async function clicked() {
     openEnemyPicker(props.enemy.id)
     return
   }
+  if (inHand.value) {
+    // As a place is pressed (Location.vue): a finger gets the card view with every choice on
+    // it; a mouse, the board's action list beside the card. A question asking for it: one press.
+    const board = isBoardSurface(hub.value.surface)
+    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    else if (cardAction.value !== -1) emits('choose', cardAction.value)
+    else if (board && choicesForEnemy(props.enemy.id).length > 0) openEnemyPicker(props.enemy.id)
+    return
+  }
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
     showAbilities.value = false
@@ -510,7 +521,7 @@ function onDrop(event: DragEvent) {
             <img v-if="isTrueForm" :src="displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ dragging, 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
+              :class="{ dragging, 'enemy--can-interact': canInteract && !hasObjective, 'enemy--in-hand': inHand, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -546,7 +557,7 @@ function onDrop(event: DragEvent) {
               :draggable="debug.active"
               @dragstart="startDrag($event, enemy)"
               class="card enemy card--scene"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId) }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--in-hand': inHand, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId) }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -566,7 +577,7 @@ function onDrop(event: DragEvent) {
               :src="showsPlayerBack ? imgsrc('backs/back_player.jpg') : displayedImage"
               class="card enemy"
               v-tooltip="sourceTooltip"
-              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
+              :class="{ 'enemy--can-interact': canInteract && !hasObjective, 'enemy--in-hand': inHand, 'enemy--can-interact-cursor': canInteract, attached, 'enemy--highlighted': isHovered, 'source-highlight': isSourceHighlighted, 'enemy--attacking': isAttacking, 'enemy--playing-threat': isPlayingThreat, 'playback-anchor': boardHighlight.isPlayingPrimary(enemy.id, enemy.cardId), 'card--flipping': flipping }"
               :data-id="id"
               :data-card-code="enemy.cardCode"
               :data-game-id="game.id"
@@ -792,6 +803,12 @@ function onDrop(event: DragEvent) {
 
 .enemy--can-interact-cursor {
   cursor: pointer;
+}
+
+/* In a hand: the scenario's card among the investigator's own, so marked in the threat colour. */
+.enemy--in-hand.enemy--can-interact {
+  border-color: var(--threat);
+  box-shadow: var(--threat-glow);
 }
 
 img.card.source-highlight {
