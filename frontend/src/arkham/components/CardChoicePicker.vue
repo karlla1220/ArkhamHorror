@@ -291,7 +291,8 @@ function reset() {
         <button type="button" class="picker-sheet-choose" @click="chooseFromSheet">{{ t('Choose') }}</button>
       </template>
     </CardSheet>
-    <div v-else class="picker-empty">
+    <!-- Its own test: the card view sits between it and the results. -->
+    <div v-if="!filtered.length" class="picker-empty">
       <strong>{{ t('questionFilter.noResults') }}</strong>
       <p>{{ t('questionFilter.tryFilters') }}</p>
       <button type="button" class="text-button" @click="reset">

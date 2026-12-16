@@ -1,4 +1,8 @@
 {
+  "amount": {
+    "less": "One less",
+    "more": "One more"
+  },
   "actions": {
     "ariaLabel": "Action Command Dock",
     "header": "Actions",
@@ -390,7 +394,8 @@
     "chooseEnemy": "Choose an enemy",
     "chooseAsset": "Choose an asset",
     "defaultTarget": "Choose a target",
-    "defaultChoice": "Choose an option"
+    "defaultChoice": "Choose an option",
+    "chooseOne": "Choose one"
   },
   "announce": {
     "verb": {
