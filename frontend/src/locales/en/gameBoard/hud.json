@@ -181,7 +181,30 @@
     "noteFinal": "final",
     "emptyToken": "Chaos token",
     "oddsChip": "Success {percent}%",
-    "tools": "Tools"
+    "tools": "Tools",
+    "keyword": {
+      "Retaliate": {
+        "name": "Retaliate",
+        "text": "This enemy attacks you (it does not exhaust)"
+      },
+      "Elusive": {
+        "name": "Elusive",
+        "text": "After the attack, it disengages, moves to a connecting location and exhausts"
+      },
+      "Alert": {
+        "name": "Alert",
+        "text": "This enemy attacks you, engaged or not (it does not exhaust)"
+      },
+      "when": {
+        "fail": "On failure",
+        "any": "Either way"
+      },
+      "off": {
+        "removed": "Removed by an effect",
+        "ignored": "Ignored by an effect",
+        "exhausted": "Exhausted, so it does not trigger"
+      }
+    }
   },
   "investigatorHud": {
     "hideCard": "Hide",

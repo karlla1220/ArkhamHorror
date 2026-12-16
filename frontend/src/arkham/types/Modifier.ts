@@ -612,7 +612,14 @@ const modifierTypeDecoder = JsonDecoder.oneOf<ModifierType>([
   ),
   ...NAMED_MODIFIER_TAGS.map((tag) =>
     JsonDecoder.object<NamedModifier>(
-      { tag: JsonDecoder.literal(tag), contents: JsonDecoder.string() },
+      {
+        tag: JsonDecoder.literal(tag),
+        // RemoveKeyword carries a Keyword ({tag: 'Retaliate'}), kept as its tag as AddKeyword is
+        contents: JsonDecoder.oneOf<string>([
+          JsonDecoder.string(),
+          JsonDecoder.object({ tag: JsonDecoder.string() }, 'Keyword').map((k) => k.tag),
+        ], 'name'),
+      },
       tag,
     )
   ),
