@@ -1393,30 +1393,6 @@ function chooseFromSheet(index: number) {
   -webkit-appearance: none;
   margin: 0;
 }
-.fs .dropdown :deep(form) {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-}
-.fs .dropdown :deep(select) {
-  flex: 1;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid rgba(233, 199, 123, 0.45);
-  border-radius: 6px;
-  background: #1d212b;
-  color: #eadfc6;
-  font-weight: 700;
-}
-.fs .dropdown :deep(form button) {
-  min-width: 120px;
-  min-height: 44px;
-  border: 1px solid #f7e3b4;
-  border-radius: 8px;
-  background: linear-gradient(180deg, #8a7a52, #5e5236);
-  color: #fff2cc;
-  font-weight: 800;
-}
 .fs .exchange-tokens :deep(section.main) {
   background: transparent;
 }
@@ -1789,41 +1765,6 @@ h2 {
   border-bottom-left-radius: 15px;
   border-bottom-right-radius: 15px;
 
-  & :deep(form button) {
-    background: #4a3d50;
-    display: inline;
-    border: 0;
-    color: white;
-    padding: 0.5em;
-  }
-
-  & :deep(form) {
-    min-width: 30vw;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-
-    select {
-      font-size: 1.2em;
-      padding: 5px;
-    }
-
-    button {
-      text-align: center;
-      font-size: 1.2em;
-      transition: all 0.3s ease-in;
-      border: 0;
-      padding: 10px;
-      background-color: var(--button-2);
-      border-radius: 0.6em;
-      color: #EEE;
-      font: Arial, sans-serif;
-    }
-
-    button:hover {
-      background-color: #311b3e;
-    }
-  }
 }
 
 .cardPiles {
