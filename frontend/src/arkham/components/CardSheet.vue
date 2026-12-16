@@ -92,8 +92,14 @@ const swipe = usePointerSwipe({
   },
 })
 const offset = computed(() => (swipe.dragging.value ? swipe.dx.value : flyX.value))
-const underCode = computed(() => (offset.value > 0 ? props.prevCode : props.nextCode))
-const underImage = computed(() => (underCode.value ? cardImage(underCode.value.replace(/^c/, '')) : null))
+// Both neighbours stay mounted, the unused one transparent: a drag that changes direction
+// shows an image already decoded instead of swapping a src mid-gesture.
+const unders = computed(() =>
+  [
+    { code: props.prevCode, shown: offset.value > 0 },
+    { code: props.nextCode, shown: offset.value <= 0 },
+  ].flatMap((u) => (u.code ? [{ src: cardImage(u.code.replace(/^c/, '')), shown: u.shown }] : [])),
+)
 const reach = computed(() => Math.min(1, Math.abs(offset.value) / 160))
 const topStyle = computed(() => ({
   transform: `translateX(${offset.value}px) rotate(${(offset.value / 14).toFixed(1)}deg)`,
@@ -120,7 +126,9 @@ function choose(index: number) {
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--prev" :aria-label="t('hud.cardSheet.prev')" :disabled="!prevCode" @click="fly(-1)">‹</button>
           <!-- The swipe is the art's, card and margins, not the card's alone: a finger need not hit the card. -->
           <div class="card-sheet__stack">
-            <img v-if="hasNav && underImage" :src="underImage" alt="" class="card-sheet__img card-sheet__img--under" :style="underStyle" draggable="false" />
+            <template v-if="hasNav">
+              <img v-for="u in unders" :key="u.src" :src="u.src" alt="" class="card-sheet__img card-sheet__img--under" :style="u.shown ? underStyle : { opacity: 0 }" draggable="false" />
+            </template>
             <slot name="art"><img :src="image" :alt="text.title.value" class="card-sheet__img card-sheet__img--top" :style="hasNav ? topStyle : undefined" draggable="false" /></slot>
           </div>
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--next" :aria-label="t('hud.cardSheet.next')" :disabled="!nextCode" @click="fly(1)">›</button>
@@ -219,6 +227,11 @@ function choose(index: number) {
 }
 .card-sheet__art--swipe {
   touch-action: none;
+}
+/* Own compositor layers: a drag only moves them, instead of repainting the sheet's
+   shadows, halo and a rotated full-size card on every pointermove. */
+.card-sheet__art--swipe .card-sheet__img {
+  will-change: transform, opacity;
 }
 .card-sheet__img--under {
   position: absolute;
