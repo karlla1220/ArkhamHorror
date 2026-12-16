@@ -553,8 +553,10 @@ watch(choices, async (newChoices) => {
   text-align: center;
   pointer-events: none;
 
+  /* A phone keeps the empty pile's place too, at the card's phone width, as the encounter
+     discard's dashed frame beside it. */
   @media (max-width: 1100px) and (orientation: portrait) {
-    display: none;
+    width: calc(var(--pool-token-width) * 1.2);
   }
 }
 
