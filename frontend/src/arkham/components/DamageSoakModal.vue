@@ -286,20 +286,24 @@ function pick(index: number) {
         </div>
 
         <div class="recipient-card__actions">
+          <!-- Kept in place, disabled, once the engine no longer offers it (nothing left to place, or
+               this one full): the card's layout only changes when the question does. -->
           <button
-            v-if="rec.damageChoiceIndex !== null"
+            v-if="rec.maxHealth !== null || rec.damageChoiceIndex !== null"
             type="button"
             class="assign-btn assign-btn--damage"
-            @click="pick(rec.damageChoiceIndex)"
+            :disabled="rec.damageChoiceIndex === null"
+            @click="rec.damageChoiceIndex !== null && pick(rec.damageChoiceIndex)"
           >
             <img :src="tokenArt.health" alt="" />{{ t('hud.damage.addDamage') }}
             <span v-if="lastOne(meters(rec).find((m) => m.kind === 'health'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
           </button>
           <button
-            v-if="rec.horrorChoiceIndex !== null"
+            v-if="rec.maxSanity !== null || rec.horrorChoiceIndex !== null"
             type="button"
             class="assign-btn assign-btn--horror"
-            @click="pick(rec.horrorChoiceIndex)"
+            :disabled="rec.horrorChoiceIndex === null"
+            @click="rec.horrorChoiceIndex !== null && pick(rec.horrorChoiceIndex)"
           >
             <img :src="tokenArt.sanity" alt="" />{{ t('hud.damage.addHorror') }}
             <span v-if="lastOne(meters(rec).find((m) => m.kind === 'sanity'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
@@ -414,6 +418,7 @@ function pick(index: number) {
     linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
   color: #eadfc6;
   text-shadow: none;
+  position: relative;
   transition: border-color 0.15s ease;
   display: flex;
   flex-direction: column;
@@ -455,9 +460,11 @@ function pick(index: number) {
   line-height: 1.25;
   word-break: keep-all;
 }
+/* On the card's corner, out of the flow: the name and meters stay where they were. */
 .recipient-card__falls {
-  display: inline-block;
-  margin-top: 3px;
+  position: absolute;
+  top: 8px;
+  right: 8px;
   padding: 0 7px;
   border-radius: 99px;
   background: var(--threat);
@@ -545,10 +552,11 @@ function pick(index: number) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px 5px;
-  min-height: 40px;
-  padding: 5px 6px;
+  gap: 5px;
+  position: relative;
+  height: 40px;
+  padding: 0 6px;
+  white-space: nowrap;
   border-radius: 7px;
   font-size: 0.82rem;
   font-weight: 800;
@@ -565,17 +573,27 @@ function pick(index: number) {
 .assign-btn--horror img {
   height: 18px;
 }
-.assign-btn:hover {
+.assign-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.assign-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   background: var(--gothic-btn-hover);
   border-color: var(--gothic-brass-strong);
 }
 .assign-btn--all {
   grid-column: 1 / -1;
-  min-height: 34px;
+  height: 34px;
   font-size: 0.78rem;
 }
+/* A badge on the corner, over the edge: it never changes the button's size. */
 .assign-btn__last {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  line-height: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   padding: 0 6px;
   border-radius: 99px;
   background: color-mix(in oklch, var(--threat) 70%, black);
