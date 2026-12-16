@@ -2399,7 +2399,8 @@ button.hud-act--extra.hud-act--on {
     display: grid;
     /* The heading's card a little wider than the assets' column below: a heading may break the line. */
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 10px;
+    /* The card apart from the information beside it, so the skills read as their own group. */
+    gap: 20px;
     align-items: start;
   }
   .hud-sheet-card__art {
@@ -2436,12 +2437,12 @@ button.hud-act--extra.hud-act--on {
     color: rgba(255, 242, 204, 0.7);
   }
   /* The four skills two by two, read at a glance: each icon beside its number. */
+  /* The four skills close together, one group (the gap between them smaller than around it). */
   .hud-sheet-card__skills {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px 12px;
-    margin: 2px 0;
-    padding: 0 10px;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0 16px;
+    margin: 4px 0;
   }
   .hud-sheet-card__skills .hud-skill {
     display: inline-flex;
