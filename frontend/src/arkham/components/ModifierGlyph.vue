@@ -24,15 +24,15 @@ const TOKEN_ART: Record<string, string> = {
   resource: 'tokens/resource.png',
 }
 
-/* ...and the heart and brain are what it means by health and sanity, which is
- * how the printed cards mark those stats (beware the file name: `damage.png` is the heart). */
+/* ...and health and sanity take the same two tokens, as every damage and horror on the table does;
+ * the row's label tells a stat (체력 +1) from a token it deals (추가 피해 +1). */
 const STAT_ART: Record<string, string> = {
-  health: 'damage.png',
+  health: 'tokens/damage-token.png',
   sanity: 'tokens/horror-token.png',
 }
 
 const tokenSrc = computed(() =>
-  props.glyph.kind === 'token' ? imgsrc(TOKEN_ART[props.glyph.token] ?? 'damage.png') : null,
+  props.glyph.kind === 'token' ? imgsrc(TOKEN_ART[props.glyph.token] ?? 'tokens/damage-token.png') : null,
 )
 
 const statSrc = computed(() =>
