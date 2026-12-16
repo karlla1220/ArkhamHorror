@@ -7,12 +7,10 @@ import * as ArkhamGame from '@/arkham/types/Game';
 import type { Game } from '@/arkham/types/Game'
 import {computed, ref, watch} from 'vue'
 import { imgsrc } from '@/arkham/helpers';
-import { cardImage } from '@/arkham/cardImages';
+import { cardArt, cardImage } from '@/arkham/cardImages';
 import { useI18n } from 'vue-i18n';
 import AbilityButton from '@/arkham/components/AbilityButton.vue';
-import Card from '@/arkham/components/Card.vue';
 import Treachery from '@/arkham/components/Treachery.vue';
-import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue';
 import { useCardStore } from '@/stores/cards';
 import * as DebugMove from '@/arkham/debugCardMove';
 import { cardDropInFlight } from '@/arkham/debugCardDrop';
@@ -41,7 +39,6 @@ const id = computed(() => props.investigator.id)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const isPlayerWindow = computed(() => ArkhamGame.activeQuestionIsPlayerWindow(props.game, props.playerId))
 
-const topOfDiscard = computed(() => discards.value[0])
 
 const topOfDeckRevealed = computed(() =>
   props.investigator.modifiers?.some((m) => m.type.tag === "OtherModifier" && m.type.contents === "TopCardOfDeckIsRevealed")
@@ -335,13 +332,24 @@ function drawFromList() {
 }
 
 const discards = computed<ArkhamCard.Card[]>(() => props.investigator.discard.map(c => { return { tag: 'PlayerCard', contents: c }}))
-const discardPopoverShown = ref(false)
+/* The discard works as the encounter discard beside it (DockDiscardSlot): the pile is one press
+ * target showing its top card and count, ringed while the question picks a card lying in it, and
+ * a press opens the pile's card row. A question that only picks from it opens the row itself. */
+const viewingDiscard = ref(false)
+const discardTopImage = computed(() => {
+  const c = props.investigator.discard[0]
+  return c ? cardImage(c.cardCode, c.mutated ? `_${c.mutated}` : '') : null
+})
+const discardTopArt = computed(() => {
+  const c = props.investigator.discard[0]
+  return c ? cardArt(c.cardCode, c.mutated ? `_${c.mutated}` : '') : undefined
+})
 
 watch(choices, async (newChoices) => {
   const actionableChoices = newChoices.filter(choice => choice.tag !== 'SkipTriggersButton')
 
   if (actionableChoices.length > 0 && actionableChoices.every(isDiscardChoice)) {
-    discardPopoverShown.value = true
+    viewingDiscard.value = true
   }
 }, { immediate: true })
 
@@ -356,22 +364,30 @@ watch(choices, async (newChoices) => {
     @dragend="discardDraggedOver = false"
     @dragenter.prevent
   >
-    <Card v-if="topOfDiscard" :game="game" :card="topOfDiscard" :playerId="playerId" :allowAbilityButtons="false" :allowInteractions="false" />
-    <div v-else class="discard-empty-frame" aria-hidden="true">
-      <span>{{ t('hud.bottomDock.discardEmpty') }}</span>
-    </div>
-    <CardsUnderIndicator
-      v-if="discards.length > 0"
-      class="view-discard-button"
-      :cards="discards"
+    <button
+      type="button"
+      class="discard-slot"
+      :class="{ 'discard-slot--empty': !discardTopImage, 'discard-slot--can-interact': discardCardsAction }"
+      :disabled="discards.length === 0"
+      :title="`${t('investigator.discards')} (${discards.length})`"
+      :data-image-id="discardTopArt"
+      @click="viewingDiscard = true"
+    >
+      <template v-if="discardTopImage">
+        <img :src="discardTopImage" :alt="t('investigator.discards')" class="discard-slot__img" draggable="false" />
+        <span class="discard-slot__count">{{ discards.length }}</span>
+      </template>
+      <span v-else class="discard-slot__empty-label">{{ t('hud.bottomDock.discardEmpty') }}</span>
+    </button>
+    <CardRow
+      v-if="viewingDiscard && discards.length > 0"
       :game="game"
+      :cards="discards"
       :playerId="playerId"
-      v-model:shown="discardPopoverShown"
-      :label="t('investigator.discards')"
       :isDiscards="true"
-      :highlighted="discardCardsAction"
-      :fullWidth="true"
+      :title="t('investigator.discards')"
       @choose="emit('choose', $event)"
+      @close="viewingDiscard = false"
     />
     <AbilityButton
       v-for="ability in discardAbilities"
@@ -455,8 +471,8 @@ watch(choices, async (newChoices) => {
 <style scoped>
 
 .discard {
-  cursor: pointer;
-  button {
+  /* The slot is sized below; these are for the ability and debug buttons under it. */
+  button:not(.discard-slot) {
     white-space: nowrap;
     text-wrap: pretty;
   }
@@ -465,14 +481,14 @@ watch(choices, async (newChoices) => {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    button {
+    button:not(.discard-slot) {
       width: fit-content;
     }
   }
 
   @media (min-width: 1101px) {
     width: var(--card-width);
-    :deep(button) {
+    :deep(button:not(.discard-slot)) {
       display: block;
     }
     /* The star-only boon button must not inherit the block stretch the other
@@ -482,58 +498,64 @@ watch(choices, async (newChoices) => {
       width: auto;
     }
   }
-
-  &:deep(.card) {
-    margin: 0;
-    box-shadow: none;
-    filter: grayscale(.85);
-    width: var(--card-width);
-    @media (max-width: 1100px) and (orientation: portrait)  {
-      width: calc(var(--pool-token-width)*1.2);
-    }
-  }
-
-  &:deep(.card-container) {
-    margin: 0;
-    position: relative;
-    display: inline-flex;
-
-  }
 }
 
-.discard--can-use{
-  &::before {
-    content: '';
-    position: absolute;
-    border-radius: 6px;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;      
-    z-index: var(--z-index-1);
-    box-shadow: inset 0 0 0 2px var(--select);
-  }
-}
-
-.discard-empty-frame {
+.discard-slot {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--card-width);
   aspect-ratio: 5 / 7;
+  padding: 0;
   border-radius: 5px;
-  border: 1px dashed rgba(196, 169, 118, 0.28);
-  background: rgba(12, 15, 22, 0.72);
+  border: 1px solid rgba(196, 169, 118, 0.34);
+  background: rgba(16, 20, 30, 0.85);
+  overflow: hidden;
+  cursor: pointer;
+  @media (max-width: 1100px) and (orientation: portrait) {
+    width: calc(var(--pool-token-width)*1.2);
+  }
+}
+.discard-slot--empty {
+  border-style: dashed;
+  border-color: rgba(196, 169, 118, 0.28);
+  background: rgba(12, 15, 22, 0.75);
+  cursor: default;
+}
+.discard-slot--can-interact {
+  border-color: var(--usable);
+  box-shadow: 0 0 0 var(--ring) var(--usable), var(--usable-glow);
+}
+.discard-slot__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: grayscale(0.85);
+}
+.discard-slot--can-interact .discard-slot__img {
+  filter: none;
+}
+.discard-slot__count {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--gothic-brass);
+  background: rgba(10, 14, 22, 0.82);
+  color: #f6e7c1;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.discard-slot__empty-label {
+  padding: 0 4px;
   color: rgba(212, 198, 170, 0.55);
   font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
   text-align: center;
-  pointer-events: none;
-
-  @media (max-width: 1100px) and (orientation: portrait) {
-    display: none;
-  }
+  word-break: keep-all;
 }
 
 .deck, .card {

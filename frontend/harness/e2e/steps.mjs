@@ -148,14 +148,14 @@ export async function fight(c, seat, enemyId, tile = null) {
 }
 
 // End the seat's turn. A phone shows the button in the row only once draw and resource
-// are no longer offered; before that it is at the foot of the portrait's sheet.
+// are no longer offered; before that it is in the piles row of the portrait's sheet (the HUD's own).
 export async function endTurn(c, seat) {
   const p = c.page(seat)
   const button = p.locator('.cmd-btn--end-turn').first()
   await button.waitFor({ state: 'attached', timeout: 30000 })
   const opened = c.touch && !(await button.isVisible())
   if (opened) await c.press(p.locator('.hud-phone-toggle').first())
-  await c.answer(seat, () => button)
+  await c.answer(seat, () => (opened ? p.locator('.hud-end-turn').first() : button))
   if (opened && (await p.locator('.hud--phone-open').count())) await c.press(p.locator('.hud-phone-toggle').first())
 }
 
