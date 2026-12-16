@@ -376,7 +376,8 @@ export function formatChoiceDescriptionHtml(
   // the granting card in its cardCode: read that card, back included, not the location's own text.
   const own = normalizeCardCode(choice.sourceRef?.cardCode)
   const granter = normalizeCardCode(choice.ability?.cardCode)
-  const granted = granter && own && granter.replace(/[ab]$/, '') !== own.replace(/[ab]$/, '')
+  // Compared whole: a trailing letter is not always a side (03047a/b/c are three versions of 이방인).
+  const granted = granter && own && granter !== own
   const card = dbCards?.getDbCard?.((granted ? granter : own) ?? '')
   const text = granted ? [card?.text, card?.back_text].filter(Boolean).join('\n') : card?.text
   return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
