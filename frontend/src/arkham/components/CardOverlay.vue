@@ -2083,7 +2083,9 @@ watchEffect(() => {
 
 .card-svg {
   filter: drop-shadow(1px 1px 6px rgba(0, 0, 0, 0.75));
-  border-radius: 15px;
+  /* Korean scans print white rounded corners about 3.1% of the short side (--overlay-w, either
+     way up), so the huge size (560px) needs more than 15px or the white shows past the clip. */
+  border-radius: max(15px, calc(var(--overlay-w, 300px) * 0.033));
   width: var(--overlay-w, 300px);
   height: fit-content;
   aspect-ratio: var(--card-aspect);
