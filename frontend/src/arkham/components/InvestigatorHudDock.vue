@@ -25,7 +25,7 @@ import { useDebug } from '@/arkham/debug'
 import { assetTarget, cardDropHandlers, enemyTarget, investigatorTarget, treacheryTarget } from '@/arkham/debugCardDrop'
 import { imgsrc, replaceArkhamDbText } from '@/arkham/helpers'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
-import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { actionCategoryLabel, lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import {
   investigatorSkillReadings,
@@ -73,7 +73,7 @@ const { showBonded } = storeToRefs(settingsStore)
 const { toggleShowBonded } = settingsStore
 const emitter = useEmitter()
 
-const { hub, choicesForEntity, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
+const { hub, choicesForEntity, choicesForCategory, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
@@ -340,6 +340,28 @@ const damageChoiceIndex = computed(() => findComponentChoice('DamageToken'))
 const horrorChoiceIndex = computed(() => findComponentChoice('HorrorToken'))
 const resourceChoiceIndex = computed(() => findComponentChoice('ResourceToken'))
 const clueChoiceIndex = computed(() => findComponentChoice('ClueToken'))
+
+/* What is asked of the investigator card itself: an action or reaction on it, the investigator
+ * as a target. The engine also names them in their tokens, their deck and their turn (take a
+ * resource, draw, a token to pick, end the turn), but those have their own buttons (the foot, the
+ * piles, end turn), so they don't ring the card and a press on it doesn't stand for them. */
+/* Phone sheet only (CSS): the end turn in the piles row, at its right, scrolling with the sheet.
+ * ActionCommandDock draws it everywhere else and hides its own while the sheet is open. */
+const endTurnChoice = computed(() => (isControllingViewed.value ? choicesForCategory('endTurn')[0] ?? null : null))
+function endTurn() {
+  if (!endTurnChoice.value) return
+  highlight.clearHover()
+  emit('choose', endTurnChoice.value.index)
+}
+
+const FOOT_TOKENS = ['DamageToken', 'HorrorToken', 'ResourceToken', 'ClueToken']
+const identityHasChoices = computed(() => {
+  const inv = investigator.value
+  if (!inv) return false
+  return choicesForEntity(inv.id).some(
+    (c) => !(c.tokenType && FOOT_TOKENS.includes(c.tokenType) && !c.auxiliary) && c.actionCategory !== 'draw' && c.actionCategory !== 'endTurn',
+  )
+})
 
 // The interpreter names the effect an EffectActionButton runs as its source.
 function effectActionChoiceIndex(effectId: string): number {
@@ -996,6 +1018,15 @@ function activate(entityId: string) {
   else openEntityPicker(entityId)
 }
 
+/* The investigator card acts when something is asked of it (an action, a reaction, a target);
+ * otherwise a press opens the phone's sheet, as the portrait does (the sheet is a phone layout:
+ * wider, the HUD is always open and the flag changes nothing). */
+function onIdentityPress() {
+  if (!investigator.value) return
+  if (identityHasChoices.value) activate(investigator.value.id)
+  else phoneOpen.value = !phoneOpen.value
+}
+
 function scarletKeyCode(skId: string): string {
   const sk = props.game.scarletKeys?.[skId]
   const card = sk ? props.game.cards?.[sk.cardId] : null
@@ -1214,7 +1245,7 @@ const tileViewChoices = computed(() =>
     <div
       class="hud-identity"
       :class="{
-        'hud-identity--actionable': hasChoices(investigator.id),
+        'hud-identity--actionable': identityHasChoices,
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
         'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !highlight.isPlayingThreat(investigator.id),
         'hud-identity--playing-threat': highlight.isPlayingThreat(investigator.id),
@@ -1225,7 +1256,7 @@ const tileViewChoices = computed(() =>
       :data-modifiers="wireModifiers"
       :data-stats="wireStats"
       v-bind="cardDrop"
-      @click="activate(investigator.id)"
+      @click="onIdentityPress"
     >
       <div class="hud-art">
         <img
@@ -1621,6 +1652,9 @@ const tileViewChoices = computed(() =>
         </template>
       </CardsUnderIndicator>
       <MutedCardsChip v-if="investigator" :game="game" :playerId="playerId" :investigatorId="investigator.id" placement="top" />
+      <button v-if="endTurnChoice" type="button" class="hud-end-turn" @click="endTurn">
+        {{ actionCategoryLabel('endTurn', t) }}
+      </button>
     </div>
 
     <div v-if="!isControllingViewed" class="hud-spectating-banner">
@@ -2322,7 +2356,8 @@ button.hud-act--extra.hud-act--on {
   border-color: var(--usable);
 }
 
-.hud-phone-toggle {
+.hud-phone-toggle,
+.hud-end-turn {
   display: none;
 }
 
@@ -2450,9 +2485,8 @@ button.hud-act--extra.hud-act--on {
     width: 14px;
     height: 14px;
   }
-  /* The deck dock above, the piles last: the end-turn button sits at their right
-     (ActionCommandDock). With the dock here, the discard button repeats the dock's
-     discard (same cards, same choices), so it goes. */
+  /* The deck dock above, the piles last, the end turn at their right. With the dock here, the
+     discard button repeats the dock's discard (same cards, same choices), so it goes. */
   .hud-sheet-decks {
     order: 1;
   }
@@ -2460,7 +2494,22 @@ button.hud-act--extra.hud-act--on {
     order: 2;
     min-height: 40px;
     align-items: center;
-    padding-right: 150px;
+  }
+  .hud-end-turn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    min-width: 136px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid #f7e3b4;
+    background: linear-gradient(180deg, #8a7a52, #5e5236);
+    color: #fff2cc;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 0 16px rgba(243, 217, 153, 0.35);
   }
   .hud-sheet:has(.bottom-deck-dock) .hud-pile-btn--discard {
     display: none;
@@ -2534,6 +2583,11 @@ button.hud-act--extra.hud-act--on {
   }
   .hud-foot__item small {
     display: none;
+  }
+  /* A read-out nothing asks for lets a press through to the row (a disabled button swallows it,
+     and a finger's tap snaps to the nearest button). */
+  .hud-foot__item:disabled {
+    pointer-events: none;
   }
   .hud-foot__item--health {
     grid-column: 1;

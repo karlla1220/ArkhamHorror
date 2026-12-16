@@ -372,6 +372,8 @@ const actEntries = computed(() =>
           <span v-if="campaignName" class="stb-scenario-campaign">{{ campaignName }}</span>
         </span>
       </button>
+      <!-- Phone: the panel is a sheet from the bottom; a press outside it closes it. -->
+      <div v-if="referenceOpen" class="stb-reference-backdrop" aria-hidden="true" @click="referenceOpen = false" />
       <div v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
         <button type="button" class="stb-reference-panel__close" :aria-label="t('hud.scenarioBar.closeReference')" @click="referenceOpen = false">×</button>
         <div id="scenario-reference-slot" class="stb-reference-slot"></div>
@@ -805,6 +807,10 @@ const actEntries = computed(() =>
   border: 1px solid rgba(196, 169, 118, 0.4);
   background: rgba(14, 18, 27, 0.97);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+}
+
+.stb-reference-backdrop {
+  display: none;
 }
 
 .stb-reference-panel__close {
@@ -1298,6 +1304,41 @@ const actEntries = computed(() =>
 /* Phone (--layout-compact-max): the scenario chip and totals on the first row, the off-map
    side beside them; the agenda and act banners share the second row's whole width. */
 @media (max-width: 1100px) {
+  /* The reference as a 대상 시트: from the bottom, the card at a width its text reads. */
+  /* The board's layer (.scenario-body, z-index 1) holds this bar: while the sheet is open it
+     stands over the HUD column and the hand, as a sheet does. */
+  :global(.scenario .scenario-body:has(.stb-scenario-chip--open)) {
+    z-index: calc(var(--z-index-9999) + 3);
+  }
+  .stb-reference-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-index-9999) - 1);
+    background: rgba(4, 6, 10, 0.6);
+  }
+  .stb-reference-panel {
+    --card-width: min(64vw, 280px);
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    max-height: 85dvh;
+    padding: 18px 14px calc(14px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 2px solid var(--gothic-brass-strong);
+    border-radius: 14px 14px 0 0;
+    background: linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.7);
+  }
+  .stb-reference-panel__close {
+    top: 8px;
+    right: 10px;
+    font-size: 1.6rem;
+    padding: 4px 8px;
+  }
   .scenario-top-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     /* Off-map cards (a global enemy, a pursuit pile …) stand right of the act on the banners'
@@ -1336,7 +1377,10 @@ const actEntries = computed(() =>
      banners as low strips. */
   .stb-left {
     min-height: 0;
-    gap: 10px;
+    gap: 7px;
+  }
+  /* Smaller, but not the reference sheet that opens from here: it is read at full size. */
+  .stb-left > :not(.stb-reference-panel, .stb-reference-backdrop) {
     zoom: 0.68;
   }
   .stb-totals {

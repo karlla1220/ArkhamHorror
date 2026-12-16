@@ -744,15 +744,10 @@ function choiceTitle(item: InterpretedChoice): string {
   :global(.left-hud-column:not(:has(.hud--phone-open)):has(.action-command-dock--docked .cmd-btn--end-turn:not(:disabled)):not(:has(.action-command-dock--docked :is([data-dock-category='resource'], [data-dock-category='draw']).cmd-btn--active)) .hud-foot__item--resource) {
     visibility: hidden;
   }
-  /* ...and at the open sheet's foot, beside the piles, whatever else is offered. */
+  /* With the sheet open the end turn stands in its piles row (InvestigatorHudDock), in the
+     sheet's flow: not pinned over it here. */
   .left-hud-column:has(.hud--phone-open) .action-command-dock--docked .cmd-btn--end-turn:not(:disabled) {
-    display: inline-flex;
-    top: auto;
-    bottom: calc(100% + 10px);
-    /* The sheet is at the left and at most --layout-foot-max wide: sit at its right edge. */
-    right: calc(max(0px, 100% - var(--layout-foot-max)) + 12px);
-    width: 136px;
-    height: 40px;
+    display: none;
   }
   .cmd-btn__end-full {
     display: none;
