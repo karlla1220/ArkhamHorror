@@ -84,6 +84,7 @@
 | draw / resource / play / activate | 카드 뽑기 / 자원 / 플레이 / 활성화 행동 |
 | parley / resign | 협상 / 후퇴 |
 | attack of opportunity | 틈새 공격 |
+| assign (damage / horror) | 할당 (배정 아님; 규칙서 "피해/공포 할당하기") |
 
 ## 키워드
 | 영어 | 공식 |
