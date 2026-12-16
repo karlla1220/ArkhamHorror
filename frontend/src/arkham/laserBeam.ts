@@ -68,6 +68,8 @@ export interface LaserBeamInstance {
   setOptions: (options: LaserBeamOptions) => void
   /** Re-read the canvas size. Call after moving or resizing the beam. */
   resize: () => void
+  /** Stops redrawing (the frame stays) until called with false: a zoom in progress holds the map. */
+  setPaused: (paused: boolean) => void
   destroy: () => void
 }
 
@@ -401,10 +403,11 @@ export function createLaserBeam(
   let destroyed = false
   let running = false
   let visible = true
+  let paused = false
 
   function frame(now: number) {
     if (destroyed) return
-    if (!visible) {
+    if (!visible || paused) {
       running = false
       return
     }
@@ -416,7 +419,7 @@ export function createLaserBeam(
   }
 
   function start() {
-    if (destroyed || running || !visible) return
+    if (destroyed || running || !visible || paused) return
     running = true
     lastTime = performance.now()
     raf = requestAnimationFrame(frame)
@@ -437,6 +440,10 @@ export function createLaserBeam(
   intersection.observe(output)
 
   return {
+    setPaused(next) {
+      paused = next
+      if (!paused) start()
+    },
     setOptions(next) {
       Object.assign(config, next)
       syncCanvasSize()
