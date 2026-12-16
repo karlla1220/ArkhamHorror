@@ -1063,6 +1063,7 @@ function onStageTouchStart(event: TouchEvent) {
   // The first finger's pointerdown started a pan (onStagePointerDown); the pinch moves the map now.
   stagePan = null
   stopZoomEase()
+  holdZoom()
   const m = touchPair(event.touches)
   const r = grid.getBoundingClientRect()
   const z = locationsZoom.value || 1
@@ -1077,6 +1078,7 @@ async function onStageTouchMove(event: TouchEvent) {
   const m = touchPair(event.touches)
   locationsZoom.value = parseFloat(Math.min(PINCH_ZOOM_MAX, Math.max(PINCH_ZOOM_MIN, p.zoom * m.d / p.dist)).toFixed(3))
   await updateScrollMargins()
+  if (pinch === p) connectionsRef.value?.followZoom(locationsZoom.value)
   const scroller = scrollerRef.value
   const grid = mapGrid()
   if (!scroller || !grid) return
@@ -1093,8 +1095,23 @@ function onStageTouchEnd(event: TouchEvent) {
   settleZoom()
 }
 
+/* A pinch or an ease holds the map for its length. The grid keeps the raster it had (will-change):
+ * each frame the compositor scales those pixels instead of the page redrawing every card at the new
+ * scale, a little soft zoomed in until the end redraws it sharp. The lines are not measured either
+ * (Connections.vue, holdZoom): the layers they are drawn on scale with the cards (followZoom, once
+ * the frame's zoom margins are set), and are redrawn once at the end (releaseZoom, in settleZoom). */
+const connectionsRef = ref<{ holdZoom: () => void, followZoom: (z: number) => void, releaseZoom: () => void } | null>(null)
+function holdZoom() {
+  const grid = mapGrid()
+  if (grid) grid.style.willChange = 'transform'
+  connectionsRef.value?.holdZoom()
+}
+
 // What the zoom watchers skip while a pinch or an ease runs, done once at its end.
 function settleZoom() {
+  const grid = mapGrid()
+  if (grid) grid.style.willChange = ''
+  connectionsRef.value?.releaseZoom()
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
   updateCellDimensions()
   updateLayoutPadding()
@@ -1118,6 +1135,7 @@ function stopZoomEase() {
 }
 function easeZoomTo(to: number, place?: (z: number, k: number) => void) {
   stopZoomEase()
+  holdZoom()
   const from = locationsZoom.value
   const ease = { to, raf: 0 }
   zoomEase = ease
@@ -1132,6 +1150,7 @@ function easeZoomTo(to: number, place?: (z: number, k: number) => void) {
     locationsZoom.value = set
     if (k < 1) ease.raf = requestAnimationFrame(frame)
     await updateScrollMargins()
+    if (zoomEase === ease) connectionsRef.value?.followZoom(set)
     place?.(set, k)
     if (k === 1 && zoomEase === ease) {
       zoomEase = null
@@ -3443,6 +3462,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         >
         <div class="location-cards-stage" :style="{ '--map-zoom': locationsZoom }">
         <Connections
+          ref="connectionsRef"
           :game="game"
           :playerId="playerId"
           :allowCurvedPaths="allowCurvedPaths"

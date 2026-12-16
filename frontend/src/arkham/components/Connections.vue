@@ -29,7 +29,57 @@ const settings = useSettings()
 // their own; everything sized in px -- stroke, dashes, chevrons, the bow on a
 // curved route -- has to be scaled by hand or the lines stay hairline-thin on a
 // zoomed-in board.
-const mapZoom = computed(() => (props.zoom && props.zoom > 0 ? props.zoom : 1))
+const mapZoom = computed(() => zoomHeldAt.value ?? (props.zoom && props.zoom > 0 ? props.zoom : 1))
+
+/* While the map zooms (a pinch, or the buttons' ease), nothing here is measured or redrawn: the
+ * lines, beams and cards between were drawn at the zoom it started from (zoomHeldAt), every px in
+ * them is scaled by that zoom, and the cards only scale about the grid's origin -- so scaling the
+ * three layers about that origin (followZoom) shows what a redraw would. The grid's origin moves
+ * in the stage as its zoom margins change (it is centred there), so it is read once a frame. Its
+ * end (releaseZoom) redraws once at the zoom it landed on. Scenario.vue drives all three. */
+const zoomHeldAt = ref<number | null>(null)
+let heldOrigin: { x: number, y: number } | null = null
+const betweenRef = ref<HTMLElement | null>(null)
+const zoomLayers = () => [svgEl, laserLayerRef.value, betweenRef.value].filter((el): el is HTMLElement | SVGSVGElement => !!el)
+function gridOrigin(): { x: number, y: number } | null {
+  const grid = document.querySelector('.location-cards')
+  const stage = svgEl?.parentElement
+  if (!grid || !stage) return null
+  const g = grid.getBoundingClientRect()
+  const b = stage.getBoundingClientRect()
+  return { x: g.left - b.left, y: g.top - b.top }
+}
+function holdZoom() {
+  if (zoomHeldAt.value !== null) return
+  heldOrigin = gridOrigin()
+  if (!heldOrigin) return
+  zoomHeldAt.value = mapZoom.value
+  // Scaled by the compositor from the pixels they have: a layer the size of the stage, blur and
+  // masks in it, re-rasterised at every frame's scale costs more than the redraws it replaces.
+  for (const el of zoomLayers()) el.style.willChange = 'transform'
+}
+function followZoom(zoom: number) {
+  const from = zoomHeldAt.value
+  const o0 = heldOrigin
+  const o = gridOrigin()
+  if (from === null || !o0 || !o) return
+  const transform = `translate(${o.x}px, ${o.y}px) scale(${zoom / from}) translate(${-o0.x}px, ${-o0.y}px)`
+  for (const el of zoomLayers()) {
+    el.style.transformOrigin = '0 0'
+    el.style.transform = transform
+  }
+}
+function releaseZoom() {
+  if (zoomHeldAt.value === null) return
+  for (const el of zoomLayers()) {
+    el.style.transform = ''
+    el.style.willChange = ''
+  }
+  zoomHeldAt.value = null
+  heldOrigin = null
+  handleConnections(true)
+}
+defineExpose({ holdZoom, followZoom, releaseZoom })
 const scaled = (px: number) => px * mapZoom.value
 const allLocations = computed(() => Object.values(props.game.locations))
 
@@ -1089,7 +1139,7 @@ function oneWayRoute(srcDiv: HTMLElement, dstDiv: HTMLElement, connection: strin
 let nextMidpoints: Record<string, { x: number; y: number }> = {}
 
 function handleConnections(includeFateOfTheVale = true) {
-  if(!svgEl) return
+  if(!svgEl || zoomHeldAt.value !== null) return
   const live = new Set<string>()
   nextMidpoints = {}
 
@@ -1323,6 +1373,7 @@ function requestTransientConnectionTracking(durationMs = 260) {
 }
 
 function requestConnectionUpdate() {
+  if (zoomHeldAt.value !== null) return
   if (connectionUpdateRequestId.value !== null) return
   connectionUpdateRequestId.value = window.requestAnimationFrame(() => {
     connectionUpdateRequestId.value = null
@@ -1491,7 +1542,7 @@ onBeforeUnmount(()=> {
     <rect ref="groupFrameProtoRef" class="location-group-frame original"/>
   </svg>
   <div ref="laserLayerRef" class="connections-lasers" aria-hidden="true"></div>
-  <div class="connections-between">
+  <div ref="betweenRef" class="connections-between">
     <div
       v-for="{ treachery, connection } in betweenTreacheries"
       :key="treachery.id"
