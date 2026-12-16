@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { holdRaster } from '@/arkham/holdRaster'
 import CardViewHost from '@/arkham/components/CardViewHost.vue'
 import UpgradeDeck from '@/arkham/components/UpgradeDeck.vue';
 import { EyeIcon, QuestionMarkCircleIcon, ViewColumnsIcon, ArchiveBoxXMarkIcon, ArrowPathIcon, LockClosedIcon, LockOpenIcon, ArrowUturnLeftIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon } from '@heroicons/vue/20/solid'
@@ -1095,22 +1096,25 @@ function onStageTouchEnd(event: TouchEvent) {
   settleZoom()
 }
 
-/* A pinch or an ease holds the map for its length. The grid keeps the raster it had (will-change):
- * each frame the compositor scales those pixels instead of the page redrawing every card at the new
- * scale, a little soft zoomed in until the end redraws it sharp. The lines are not measured either
- * (Connections.vue, holdZoom): the layers they are drawn on scale with the cards (followZoom, once
- * the frame's zoom margins are set), and are redrawn once at the end (releaseZoom, in settleZoom). */
+/* A pinch or an ease holds the map for its length. The grid keeps the raster it had: each frame the
+ * compositor scales those pixels instead of the page redrawing every card at the new scale, a little
+ * soft zoomed in until the end redraws it sharp. will-change: transform does not do it (Chrome
+ * re-rasters a will-change layer whose scale script changes); a running compositor animation does,
+ * so the grid runs a still one (holdRaster) on `scale`, apart from the transform the zoom writes.
+ * The lines are not measured either (Connections.vue, holdZoom): the layers they are drawn on scale
+ * with the cards (followZoom, once the frame's zoom margins are set), and are redrawn once at the
+ * end (releaseZoom, in settleZoom). */
 const connectionsRef = ref<{ holdZoom: () => void, followZoom: (z: number) => void, releaseZoom: () => void } | null>(null)
+let gridRasterHold: Animation | null = null
 function holdZoom() {
-  const grid = mapGrid()
-  if (grid) grid.style.willChange = 'transform'
+  gridRasterHold ??= holdRaster(mapGrid())
   connectionsRef.value?.holdZoom()
 }
 
 // What the zoom watchers skip while a pinch or an ease runs, done once at its end.
 function settleZoom() {
-  const grid = mapGrid()
-  if (grid) grid.style.willChange = ''
+  gridRasterHold?.cancel()
+  gridRasterHold = null
   connectionsRef.value?.releaseZoom()
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
   updateCellDimensions()

@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { holdRaster } from '@/arkham/holdRaster'
 import { onMounted, onBeforeUnmount, computed, ref, nextTick, watch, useId } from 'vue'
 import type {Game} from '@/arkham/types/Game'
 import { createLaserBeam, COSMIC_EMISSARY_STOPS, type LaserBeamInstance } from '@/arkham/laserBeam'
@@ -39,6 +40,7 @@ const mapZoom = computed(() => zoomHeldAt.value ?? (props.zoom && props.zoom > 0
  * end (releaseZoom) redraws once at the zoom it landed on. Scenario.vue drives all three. */
 const zoomHeldAt = ref<number | null>(null)
 let heldOrigin: { x: number, y: number } | null = null
+let rasterHolds: (Animation | null)[] = []
 const betweenRef = ref<HTMLElement | null>(null)
 const zoomLayers = () => [svgEl, laserLayerRef.value, betweenRef.value].filter((el): el is HTMLElement | SVGSVGElement => !!el)
 function gridOrigin(): { x: number, y: number } | null {
@@ -54,9 +56,10 @@ function holdZoom() {
   heldOrigin = gridOrigin()
   if (!heldOrigin) return
   zoomHeldAt.value = mapZoom.value
-  // Scaled by the compositor from the pixels they have: a layer the size of the stage, blur and
-  // masks in it, re-rasterised at every frame's scale costs more than the redraws it replaces.
-  for (const el of zoomLayers()) el.style.willChange = 'transform'
+  // Scaled by the compositor from the pixels they have (holdRaster, as the grid): a layer the size
+  // of the stage, blur and masks in it, re-rasterised at every frame's scale costs more than the
+  // redraws it replaces.
+  rasterHolds = zoomLayers().map(holdRaster)
 }
 function followZoom(zoom: number) {
   const from = zoomHeldAt.value
@@ -71,10 +74,9 @@ function followZoom(zoom: number) {
 }
 function releaseZoom() {
   if (zoomHeldAt.value === null) return
-  for (const el of zoomLayers()) {
-    el.style.transform = ''
-    el.style.willChange = ''
-  }
+  for (const el of zoomLayers()) el.style.transform = ''
+  for (const a of rasterHolds) a?.cancel()
+  rasterHolds = []
   zoomHeldAt.value = null
   heldOrigin = null
   handleConnections(true)
