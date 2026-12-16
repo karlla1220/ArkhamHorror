@@ -45,7 +45,7 @@ import useHighlighter from '@/composable/useHighlighter'
 import { useCompactLayout, useFinePointer } from '@/arkham/composables/useLayout'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useDbCardStore } from '@/stores/dbCards'
-import { isMassiveCard, isMassiveClosingIn } from '@/arkham/interpreter/massiveEnemy'
+import { isMassiveCard } from '@/arkham/interpreter/massiveEnemy'
 import { useSettings } from '@/stores/settings'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 
@@ -298,15 +298,15 @@ const enemies = computed(() => {
   )
 })
 
-/* A massive enemy is drawn larger. Ready and engaged, it closes in on the location: it stands over the
- * card's right side (last in the column, which is its top), the location casts a red shadow and the
- * investigators here (all engaged with it) wear a red ring. Exhausted, the engine engages it with no one
- * and it falls back beside the card. */
+/* A massive enemy is drawn larger. Engaged, it closes in on the location: it stands over the card's right
+ * side (last in the column, which is its top), the location casts a red shadow and the investigators here
+ * (all engaged with it) wear a red ring. The engine engages only a ready one (Helpers/Enemy.hs
+ * enemyEngagedInvestigators): exhausted, its list is empty and it falls back beside the card. */
 const massiveIds = computed(() =>
   new Set(enemies.value.filter((e) => isMassiveCard(dbCards.getDbCard(cardArt(props.game.enemies[e].cardCode))))),
 )
 const closingInIds = computed(() =>
-  enemies.value.filter((e) => massiveIds.value.has(e) && isMassiveClosingIn(props.game.enemies[e], dbCards.getDbCard(cardArt(props.game.enemies[e].cardCode)))),
+  enemies.value.filter((e) => massiveIds.value.has(e) && (props.game.enemies[e].engagedInvestigators ?? []).length > 0),
 )
 const columnEnemies = computed(() => [
   ...enemies.value.filter((e) => !closingInIds.value.includes(e)),
@@ -1362,8 +1362,6 @@ img.card.source-highlight {
 
 .location-asset-column {
   grid-area: assetsAndEnemies;
-  position: relative;
-  z-index: 2;
 }
 
 /* A massive enemy is half as large again; its tokens keep their size (--scene-enemy-token is set on :root). */
@@ -1375,6 +1373,10 @@ img.card.source-highlight {
    card's right side by 30% of its width, past the column gap (10px; none on a phone); a second one hangs
    beside it, or it would cover the clue disc. Transforms, so the column keeps its layout. */
 .location-asset-column > .enemy--closing-in {
+  /* above a burning location's card (.card-frame:has(.on-fire), z-index 4), under an expanded
+     sealed-token panel (30000) */
+  position: relative;
+  z-index: var(--z-index-5);
   transform: translateY(calc(var(--scene-enemy-width-massive) * -0.45));
   filter: drop-shadow(-6px 6px 10px rgb(0 0 0 / 0.75));
 }
@@ -1386,7 +1388,7 @@ img.card.source-highlight {
     transform: translate(calc(var(--scene-enemy-width-massive) * -0.3), calc(var(--scene-enemy-width-massive) * -0.45));
   }
 }
-/* The location under it: a red shadow, deepest on the enemy's side. */
+/* The location under it: a red shadow, deepest at the enemy's top right, fading before the clue disc. */
 .card-frame--massive {
   filter: drop-shadow(0 0 10px color-mix(in oklch, var(--threat) 85%, transparent)) drop-shadow(0 0 22px color-mix(in oklch, #7a1016 70%, transparent));
 }
@@ -1395,7 +1397,7 @@ img.card.source-highlight {
   position: absolute;
   inset: 0;
   border-radius: 4px;
-  background: linear-gradient(to left, color-mix(in oklch, var(--threat) 60%, transparent), color-mix(in oklch, #7a1016 30%, transparent) 40%, transparent 75%);
+  background: linear-gradient(to bottom left, color-mix(in oklch, var(--threat) 60%, transparent), color-mix(in oklch, #7a1016 30%, transparent) 40%, transparent 75%);
   pointer-events: none;
   z-index: 1;
 }
