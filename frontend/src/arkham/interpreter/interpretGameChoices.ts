@@ -769,6 +769,36 @@ function classifySingleChoice(
 /** The surfaces that leave the board free (no central modal of a question's own). */
 export const isBoardSurface = (surface: Surface) => surface === 'idle' || surface === 'actions' || surface === 'triggers'
 
+/* Whether the screen that owns a question draws its ability choices (kind 'action' or 'trigger')
+ * itself, so that no card needs a button of its own to offer one: the action dock lists every
+ * action by category and the reaction dock every trigger (actions, triggers), the forced modal its
+ * forced triggers, the skill test screen its reactions and fast plays, and the choice screens every
+ * choice as a row. A surface that answers false here must never be given one (protocolFixtures
+ * test, corpus triage): a card's ability button would be its only way in. */
+export function surfaceDrawsAbilities(surface: Surface, kind: 'action' | 'trigger'): boolean {
+  switch (surface) {
+    case 'actions':
+    case 'triggers':
+    case 'genericChoice':
+    case 'structuredPicker':
+    case 'cardReveal':
+      return true
+    case 'forcedTriggers':
+    case 'skillTest':
+      return kind === 'trigger'
+    case 'idle':
+    case 'damageAssignment':
+    case 'dedicatedScreen':
+    case 'agendaAct':
+    case 'targetPrompt':
+      return false
+    default: {
+      const _exhaustive: never = surface
+      return _exhaustive
+    }
+  }
+}
+
 /** Every choice of these kinds, in backend order. */
 export function choicesOf(hub: { allChoices: InterpretedChoice[] }, ...kinds: ChoiceKind[]): InterpretedChoice[] {
   return hub.allChoices.filter((c) => kinds.includes(c.kind))

@@ -6,8 +6,8 @@
 // Sources: `arkham-replay --dump-dir`, the spec-suite question hook, the
 // random walker. Per seat with a question it builds a signature (question
 // shape + every choice kind and the HUD slot it lands in + window/focus), and
-// reports decode failures, choices the HUD drops, and ability choices that
-// fall back. (The signature reads the hub's `surface` and each choice's `kind`.) With --index, signatures already in that file are "seen"; new
+// reports decode failures, choices the HUD drops, ability choices that
+// fall back, and abilities on a screen that does not draw them (surfaceDrawsAbilities). (The signature reads the hub's `surface` and each choice's `kind`.) With --index, signatures already in that file are "seen"; new
 // ones are added and listed, so only those need a look in the gallery.
 // --view copies one example of each new signature to harness/corpus/view/,
 // which the dev gallery shows at #/games/<any id>?hudCorpus.
@@ -32,6 +32,7 @@ if (typeof globalThis.localStorage === 'undefined') {
 const server = await createServer({ root: resolve(import.meta.dirname, '../..'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
 const { gameDecoder } = await server.ssrLoadModule('/src/arkham/types/Game.ts')
 const { interpretGameChoices } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+const { surfaceDrawsAbilities } = await server.ssrLoadModule('/src/arkham/interpreter/interpretGameChoices.ts')
 // The interpreter reads a store for some questions (an agenda's image: helpers' imgsrc); the page
 // has Pinia installed, this run needs one active, on the copy the stores load (vite externalises it to dist/pinia.js).
 const { createPinia, setActivePinia } = await import(new URL('../../node_modules/pinia/dist/pinia.js', import.meta.url).href)
@@ -87,9 +88,9 @@ for (const dir of args) {
       const abilityFallbacks = hub.allChoices.filter((c) => c.isFallback && c.message.tag === 'AbilityLabel').map(choiceKind)
       if (abilityFallbacks.length) problems.push({ file, playerId, problem: 'abilityFallback', detail: abilityFallbacks })
       // The skill test modal hides the action dock, so a dock choice under it cannot be clicked (step 40 bug, 730744eca1).
-      if (hub.surface === 'skillTest' && hub.allChoices.some((c) => c.kind === 'action')) {
-        problems.push({ file, playerId, problem: 'hiddenUnderSkillTest', detail: hub.allChoices.filter((c) => c.kind === 'action').map(choiceKind) })
-      }
+      // An ability on a screen that does not draw it (an action under the skill test screen, say).
+      const unowned = hub.allChoices.filter((c) => (c.kind === 'action' || c.kind === 'trigger') && !surfaceDrawsAbilities(hub.surface, c.kind))
+      if (unowned.length) problems.push({ file, playerId, problem: 'abilityWithoutScreen', detail: unowned.map(choiceKind) })
       const sig = signature(raw.question[playerId], hub, game)
       const entry = (index[sig] ??= { count: 0, example: { file, playerId } })
       entry.count++
