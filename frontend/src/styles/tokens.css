@@ -27,6 +27,9 @@
      Multiply the damage token's height (or width) by these for the horror token's. */
   --horror-token-height: calc(192 / 229);
   --horror-token-width: calc(236 / 185);
+  /* A number set on a token sits on a soft disc of the token's own ink (SceneEnemyDiscs.vue). */
+  --damage-token-ink: #8f1d14;
+  --horror-token-ink: #262a78;
 
   /* The modifier pip's hit area. It is centred ON a card's corner, so half of
      it hangs outside the card -- any clipping ancestor has to reserve
