@@ -518,16 +518,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 </template>
 
 <style scoped>
-/* The encounter deck's back, large in the middle of the dark: a red glow flickers round it
- * unevenly, as a flame in a draught, and the card dims and flares with it until pressed;
- * pressed, it lifts and the flicker quickens. Sized as the reveal's card, which takes it over. */
+/* The encounter deck's back, large in the middle of the dark: it breathes a red glow until
+ * pressed, then lifts as it is drawn. Sized as the reveal's card, which takes it over.
+ * (A flicker was tried: hard on the eyes on a phone.) */
 /* Nothing here scrolls: the glow and the lift spill past the body's box instead of being cut.
  * :global, as the stage is teleported out of this component's scope. */
 :global(.encounter-draw-stage .fs-body) {
   overflow: visible;
 }
 .encounter-draw-card {
-  --glow: var(--threat);
   align-self: center;
   margin: 12px 0;
   width: 280px;
@@ -537,7 +536,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   background: none;
   cursor: pointer;
   border-radius: 14px;
-  animation: encounter-draw-flicker 3.2s linear infinite;
+  animation: encounter-draw-breathe 2.4s ease-in-out infinite;
   transition: transform 0.25s ease;
 }
 .encounter-draw-card .card {
@@ -546,7 +545,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   height: 100%;
   border-radius: 14px;
   border: 2px solid var(--threat);
-  animation: encounter-draw-dim 3.2s linear infinite;
 }
 .encounter-draw-card:hover,
 .encounter-draw-card:focus-visible {
@@ -554,40 +552,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 }
 .encounter-draw-card--drawing {
   transform: translateY(-14px) scale(1.05);
-}
-.encounter-draw-card--drawing,
-.encounter-draw-card--drawing .card {
-  animation-duration: 0.9s;
+  animation-duration: 0.8s;
 }
 .encounter-draw-hint {
   margin: 0;
   font-size: 0.9rem;
   opacity: 0.8;
 }
-/* Uneven on purpose: long smoulders, sudden flares, a gutter nearly out. */
-@keyframes encounter-draw-flicker {
-  0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 22px 2px color-mix(in oklch, var(--glow) 40%, transparent); }
-  7% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 52px 10px color-mix(in oklch, var(--glow) 85%, transparent); }
-  9% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 14px 0 color-mix(in oklch, var(--glow) 25%, transparent); }
-  13% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 44px 6px color-mix(in oklch, var(--glow) 70%, transparent); }
-  38% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 30px 4px color-mix(in oklch, var(--glow) 50%, transparent); }
-  44% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 70px 16px color-mix(in oklch, var(--glow) 95%, transparent); }
-  46% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 10px 0 color-mix(in oklch, var(--glow) 15%, transparent); }
-  49% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 40px 6px color-mix(in oklch, var(--glow) 65%, transparent); }
-  71% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 26px 3px color-mix(in oklch, var(--glow) 45%, transparent); }
-  73% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 6px 0 color-mix(in oklch, var(--glow) 10%, transparent); }
-  76% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 58px 12px color-mix(in oklch, var(--glow) 90%, transparent); }
-}
-@keyframes encounter-draw-dim {
-  0%, 38%, 49%, 71%, 100% { filter: brightness(0.82) saturate(0.95); }
-  7%, 44%, 76% { filter: brightness(1.08) saturate(1.1); }
-  9%, 46%, 73% { filter: brightness(0.62) saturate(0.8); }
-  13% { filter: brightness(0.95); }
+@keyframes encounter-draw-breathe {
+  0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 18px color-mix(in oklch, var(--threat) 35%, transparent); }
+  50% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), 0 0 46px color-mix(in oklch, var(--threat) 75%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .encounter-draw-card,
-  .encounter-draw-card .card { animation: none; transition: none; }
-  .encounter-draw-card { box-shadow: 0 0 30px 4px color-mix(in oklch, var(--threat) 60%, transparent); }
+  .encounter-draw-card { animation: none; transition: none; box-shadow: 0 0 30px 4px color-mix(in oklch, var(--threat) 60%, transparent); }
 }
 @media (max-width: 1100px) {
   .encounter-draw-card { width: 200px; }
