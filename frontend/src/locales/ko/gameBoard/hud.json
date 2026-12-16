@@ -117,8 +117,7 @@
     "addDamage": "피해",
     "addHorror": "공포",
     "pool": "놓을 토큰",
-    "last": "마지막",
-    "willFall": "쓰러짐 예정"
+    "last": "마지막"
   },
   "genericChoice": {
     "peek": "보드 보기",

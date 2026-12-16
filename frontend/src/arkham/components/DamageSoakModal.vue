@@ -6,6 +6,8 @@ import { cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { imgsrc } from '@/arkham/helpers'
+import { assetWillBeDefeated } from '@/arkham/assetDefeat'
+import WillBeDefeatedStamp from '@/arkham/components/WillBeDefeatedStamp.vue'
 import {
   formatChoiceTitle,
   lookupCardName,
@@ -150,8 +152,16 @@ const meters = (rec: SoakRecipient) =>
     meter('health', rec.maxHealth, rec.damage, rec.assignedDamage),
     meter('sanity', rec.maxSanity, rec.horror, rec.assignedHorror),
   ].filter((m): m is Meter => m !== null)
-// Nothing left of one of them once this assignment is placed: the engine defeats it then.
-const willFall = (rec: SoakRecipient) => meters(rec).some((m) => m.left === 0 && m.slots.includes('going'))
+// An asset this assignment already defeats: the HUD's and the board card's one rule (assetWillBeDefeated,
+// which knows CannotBeDefeated and the spirits). An investigator has no such rule shared yet, so it
+// is read off its meters: nothing left of one once this assignment is placed.
+const willFall = (rec: SoakRecipient) => {
+  if (rec.kind === 'asset') {
+    const asset = props.game.assets?.[rec.entityId]
+    return asset ? assetWillBeDefeated(asset) : false
+  }
+  return meters(rec).some((m) => m.left === 0 && m.slots.includes('going'))
+}
 // One point left: the next token takes the last.
 const lastOne = (m: Meter | undefined) => m?.left === 1
 
@@ -260,21 +270,24 @@ function pick(index: number) {
         @mouseleave="highlight.clearHover()"
       >
         <div class="recipient-card__top">
-          <img
-            v-if="rec.image"
-            :src="thumbOf(rec.image, 120)"
-            :data-image-id="rec.overlayId"
-            data-card-overlay-above="true"
-            alt=""
-            class="recipient-card__img"
-            draggable="false"
-          />
+          <span class="recipient-card__art">
+            <img
+              v-if="rec.image"
+              :src="thumbOf(rec.image, 120)"
+              :data-image-id="rec.overlayId"
+              data-card-overlay-above="true"
+              alt=""
+              class="recipient-card__img"
+              draggable="false"
+            />
+            <!-- the HUD tile's stamp, across the card as there -->
+            <WillBeDefeatedStamp v-if="willFall(rec)" class="recipient-card__falls" />
+          </span>
           <div class="recipient-card__who">
             <div class="recipient-card__role">
               {{ rec.kind === 'investigator' ? t('hud.damage.kindInvestigator') : t('hud.damage.kindAsset') }}
             </div>
             <div class="recipient-card__name">{{ rec.name }}</div>
-            <div v-if="willFall(rec)" class="recipient-card__falls">{{ t('hud.damage.willFall') }}</div>
           </div>
         </div>
 
@@ -460,17 +473,18 @@ function pick(index: number) {
   line-height: 1.25;
   word-break: keep-all;
 }
-/* On the card's corner, out of the flow: the name and meters stay where they were. */
+.recipient-card__art {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+}
+/* Across the card's lower part, as on the HUD tile; out of the flow, so nothing moves. */
 .recipient-card__falls {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 0 7px;
-  border-radius: 99px;
-  background: var(--threat);
-  color: #fff3ec;
-  font-size: 0.7rem;
-  font-weight: 700;
+  top: 68%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 1;
 }
 
 /* A meter: what is left in Arkham, then a slot per point on an obsidian strip. */
