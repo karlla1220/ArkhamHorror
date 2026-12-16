@@ -19,6 +19,8 @@
      Shared by Player.vue, Scenario.vue, InvestigatorHudDock.vue and ActionCommandDock.vue. */
   --foot-hand: 120px;
   --foot-strip: 34px;
+  /* One strip's height: the threat strip, the status strip (InvestigatorHudDock sums them). */
+  --foot-strip-line: 34px;
   --foot-row: 58px;
 
   /* The modifier pip's hit area. It is centred ON a card's corner, so half of

@@ -40,6 +40,7 @@ import * as DebugInPlay from '@/arkham/debugInPlay';
 import * as Arkham from '@/arkham/types/Asset';
 import { useSettings } from '@/stores/settings';
 import { isManifestedSpiritAsset } from '@/arkham/spiritVisuals';
+import { assetWillBeDefeated } from '@/arkham/assetDefeat';
 import { useDbCardStore } from '@/stores/dbCards'
 import { useI18n } from 'vue-i18n'
 import { useCardStore } from '@/stores/cards'
@@ -276,28 +277,7 @@ const assetTokens = computed(() => {
 const damage = computed(() => (props.asset.tokens[TokenType.Damage] || 0) + props.asset.assignedHealthDamage - props.asset.assignedHealthHeal)
 const horror = computed(() => (props.asset.tokens[TokenType.Horror] || 0) + props.asset.assignedSanityDamage - props.asset.assignedSanityHeal)
 
-function modifierTotal(tag: 'HealthModifier' | 'SanityModifier'): number {
-  return (props.asset.modifiers ?? []).reduce((acc, m) => {
-    const t: any = m.type
-    return t?.tag === tag ? acc + t.contents : acc
-  }, 0)
-}
-
-const cannotBeDefeated = computed(() => (props.asset.modifiers ?? []).some((m) => {
-  const t: any = m.type
-  return t?.tag === 'OtherModifier' && t?.contents === 'CannotBeDefeated'
-}))
-
-// Damage and horror are assigned before they are applied, so a card can already
-// be dead while it is still sitting in play waiting for the rest of the
-// assignment. Say so, or the player soaks the remainder onto a corpse.
-const doomed = computed(() => {
-  if (isSpirit.value || cannotBeDefeated.value) return false
-  if (props.asset.assignedHealthDamage <= 0 && props.asset.assignedSanityDamage <= 0) return false
-  const { health, sanity } = props.asset
-  return (health !== null && damage.value >= health + modifierTotal('HealthModifier'))
-    || (sanity !== null && horror.value >= sanity + modifierTotal('SanityModifier'))
-})
+const doomed = computed(() => assetWillBeDefeated(props.asset))
 
 const forcedTokenItems = computed<TokenPoolItem[]>(() => [
   {

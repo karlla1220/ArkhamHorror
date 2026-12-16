@@ -12,6 +12,7 @@ import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
 import EntityDebugWindow from '@/arkham/components/debug/EntityDebugWindow.vue'
 import Modifiers from '@/arkham/components/Modifiers.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
+import HudStatusRow from '@/arkham/components/HudStatusRow.vue'
 import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
@@ -30,6 +31,8 @@ import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/local
 import { actionCategoryLabel, lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import {
+  assetStatReadings,
+  enemyStatReadings,
   investigatorSkillReadings,
   presentableModifiers,
   toWireModifiers,
@@ -55,6 +58,10 @@ import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
+import { assetWillBeDefeated } from '@/arkham/assetDefeat'
+import { isUnvaluedCalculation } from '@/arkham/types/Calculation'
+import type { Modifier } from '@/arkham/types/Modifier'
+import { isResourceProhibited, resourceProhibition } from '@/arkham/resourceProhibitions'
 
 const props = defineProps<{
   game: Game
@@ -319,6 +326,10 @@ const cannotDiscoverClues = computed(
 const cannotSpendClues = computed(
   () => (investigator.value?.cannotSpendClues?.length ?? 0) > 0,
 )
+// Named, with its cause, in the status row (HudStatusRow); the foot only marks the pool.
+const resourcesProhibited = computed(
+  () => Boolean(investigator.value && isResourceProhibited(resourceProhibition(investigator.value))),
+)
 
 const isAttackTarget = computed(() =>
   Boolean(
@@ -558,11 +569,13 @@ function upgradedTextOf(asset: Asset): string | null {
 }
 
 function tile(
-  entity: { id: string; cardId?: string; cardCode: string },
+  entity: { id: string; cardId?: string; cardCode: string; modifiers?: Modifier[] },
   tag: string,
   extra: Partial<HudTile> = {},
 ): HudTile {
   return {
+    // The board card's corner pip (Asset.vue, Enemy.vue, Treachery.vue): every modifier on it.
+    modifierRows: wireModifierRows(toWireModifiers(presentableModifiers(entity.modifiers), props.game)),
     key: entity.id,
     id: entity.id,
     cardId: entity.cardId,
@@ -614,6 +627,8 @@ function assetTile(
   })
   return tile(asset, slot.label, {
     name,
+    modifierStats: assetStatReadings(asset),
+    doomed: assetWillBeDefeated(asset),
     text: upgradedTextOf(asset),
     tagIcon: slot.icon,
     tagIconWide: slot.isDoubleIcon,
@@ -899,8 +914,13 @@ function enemyTile(enemy: Enemy): HudTile {
   const { Damage: _damage, ...tokens } = enemy.tokens ?? {}
   const exhausted = enemy.exhausted ? ` · ${t('hud.investigatorHud.exhaustedShort')}` : ''
   // No cardId: CharacterThreatCluster on the map is this enemy's card-flight target.
-  return tile({ id: enemy.id, cardCode: enemy.cardCode }, `${t('hud.investigatorHud.engagedTag')}${exhausted}`, {
+  return tile({ id: enemy.id, cardCode: enemy.cardCode, modifiers: enemy.modifiers }, `${t('hud.investigatorHud.engagedTag')}${exhausted}`, {
     kind: 'enemy',
+    modifierStats: enemyStatReadings(enemy, {
+      fight: isUnvaluedCalculation(enemy.fight),
+      health: isUnvaluedCalculation(enemy.health),
+      evade: isUnvaluedCalculation(enemy.evade),
+    }),
     exhausted: enemy.exhausted,
     stats: ([['combat-icon', 'Fight', enemy.modifiedFight], ['agility-icon', 'Evade', enemy.modifiedEvade]] as const)
       .flatMap(([icon, key, value]) => (value === null || value === undefined ? [] : [{ icon, label: t(key), value }])),
@@ -1414,6 +1434,7 @@ const tileViewChoices = computed(() =>
         >
           <img :src="imgsrc('tokens/resource.png')" alt="" />
           <b class="hud-num">{{ resourcesCount }}</b>
+          <span v-if="resourcesProhibited" class="hud-clue-ban">⊘</span>
         </button>
         <button
           type="button"
@@ -1465,6 +1486,9 @@ const tileViewChoices = computed(() =>
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-sheet-card__pip" />
       </div>
     </div>
+    <!-- Keys, seals, other tokens, injuries, bans: under the foot wider, under the card in the
+         phone's sheet. -->
+    <HudStatusRow :game="game" :playerId="playerId" :investigator="investigator" @choose="(idx) => emit('choose', idx)" />
     <div v-if="debug.active" class="hud-debug-tokens">
       <!-- The DBG badge on the card art is hidden on a phone: the same window opens from here. -->
       <button type="button" class="hud-debug-btn hud-debug-tokens__dbg hud-debug-tokens__dbg--phone" @click.stop="debugging = true">DBG</button>
@@ -1713,6 +1737,12 @@ const tileViewChoices = computed(() =>
 
     <!-- Active Threats & Resolving Cards (1-Column Full-Bleed Art Cards matching Two-Handed Asset style) -->
     <!-- Always drawn: a phone keeps the strip as a row of the board even when empty. -->
+    <!-- Phone only (CSS): the status row as a strip of its own under the row, as the threat
+         strip is; it goes with no chip in it. -->
+    <div class="hud-status-strip">
+      <span class="hud-status-strip__head">{{ t('hud.investigatorHud.status') }}</span>
+      <HudStatusRow :game="game" :playerId="playerId" :investigator="investigator" @choose="(idx) => emit('choose', idx)" />
+    </div>
     <div class="hud-threats-section" :class="{ 'hud-threats-section--empty': threatTiles.length === 0 }">
       <div class="hud-section-head">
         <span>{{ t('hud.investigatorHud.activeThreats') }}</span>
@@ -2453,6 +2483,11 @@ button.hud-act--extra.hud-act--on {
   display: contents;
 }
 
+/* The phone's status strip; wider, the status row stands in the panel. */
+.hud-status-strip {
+  display: none;
+}
+
 .hud-sheet-card,
 .hud-sheet-decks:empty,
 .hud-row-seats:empty,
@@ -2792,10 +2827,49 @@ button.hud-act--extra.hud-act--on {
     line-height: 1.4;
   }
 
-  /* No threat in play: the strip goes, and the foot with it -- everything placed on the foot
-     reads --foot-strip (the row, the dock, the board's padding, the reaction dock). */
+  /* The strips under the row: the status strip while it has a chip, the threat strip while a
+     threat is in play. Everything placed on the foot reads their sum, --foot-strip (the row,
+     the dock, the board's padding, the reaction dock). */
+  :global(body:has(.left-hud-column)) {
+    --foot-strip: calc(var(--foot-threats, var(--foot-strip-line)) + var(--foot-status, 0px));
+  }
   :global(body:has(.left-hud-column .hud-threats-section--empty)) {
-    --foot-strip: 0px;
+    --foot-threats: 0px;
+  }
+  :global(body:has(.left-hud-column .hud-status-strip .hud-status-chip)) {
+    --foot-status: var(--foot-strip-line);
+  }
+  .hud-status-strip {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--foot-strip-line);
+    box-sizing: border-box;
+    padding: 0 8px;
+    background: rgba(12, 15, 22, 0.97);
+    border-top: 1px solid rgba(196, 169, 118, 0.16);
+  }
+  .hud-status-strip:not(:has(.hud-status-chip)) {
+    display: none;
+  }
+  .hud-status-strip__head {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255, 242, 204, 0.45);
+  }
+  /* One line that scrolls sideways, as the threat strip's list. */
+  .hud-status-strip .hud-status-row {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-status-strip .hud-status-row > * {
+    flex: none;
+    max-width: none;
   }
   .hud-threats-section.hud-threats-section--empty {
     display: none;
@@ -2810,7 +2884,7 @@ button.hud-act--extra.hud-act--on {
     justify-content: flex-start;
     align-items: center;
     gap: 6px;
-    height: var(--foot-strip);
+    height: var(--foot-strip-line);
     box-sizing: border-box;
     padding: 0 8px;
     /* Quiet, so the chips on it are what is seen. */
@@ -2870,7 +2944,7 @@ button.hud-act--extra.hud-act--on {
   .hud-threats-section :deep(.hud-slot-cell__chip) {
     display: inline;
   }
-  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-strip)) {
+  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__pip, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-strip)) {
     display: none;
   }
   .hud-threats-section :deep(.hud-slot-cell__status) {
