@@ -32,9 +32,10 @@ export function useCardText(code: Ref<string>, flipped: Ref<boolean>, fallbackTi
     if (!raw || !raw.trim()) return null
     return replaceArkhamDbText(raw).replace(/\n/g, '<br />')
   })
+  // HTML, as textHtml: flavor carries <i>, <cite> and runes too.
   const flavor = computed<string | null>(() => {
     const raw = flipped.value && dbCard.value?.double_sided ? dbCard.value?.back_flavor ?? null : (flipped.value ? dbCard.value?.back_flavor : undefined) ?? dbCard.value?.flavor ?? null
-    return raw && raw.trim() ? raw.trim() : null
+    return raw && raw.trim() ? replaceArkhamDbText(raw.trim()).replace(/\n/g, '<br />') : null
   })
 
   return { cleanCode, dbCard, title, subname, typeLabel, traits, textHtml, flavor }

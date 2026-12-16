@@ -449,7 +449,6 @@
   },
   "revealModal": {
     "continue": "Continue",
-    "questionWaiting": "Your choice is waiting",
     "minimize": "Peek Board",
     "restore": "Show Card",
     "shroud": "Shroud {value}",
