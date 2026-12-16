@@ -448,6 +448,7 @@
   },
   "cardSheet": {
     "view": "View card",
+    "more": "More",
     "play": "Play",
     "close": "Close",
     "prev": "Previous card",

@@ -123,10 +123,9 @@ export async function investigate(c, seat, tile = null) {
   // No tile: the basic investigation, marked on its row (data-basic) whatever its words.
   const row = (q, sel) => (tile ? q.locator(sel, { hasText: tile }) : q.locator(`${sel}[data-basic]`)).first()
   if (c.touch) {
-    // A phone has no dock buttons for it: tap the location, its card view opens with its
-    // choices as buttons.
+    // A phone has no dock buttons for it: tap the location, its target sheet opens with its
+    // choices as rows (the same sheet a mouse gets).
     await c.press(p.locator('.location-cards-container .card-frame-inner').first())
-    return c.answer(seat, (q) => row(q, '[data-card-sheet] .card-sheet__action'))
   } else {
     await c.press(p.locator('[data-dock-category="investigate"]').first())
     await c.press(p.locator('.card-frame-inner.focus-target').first())
