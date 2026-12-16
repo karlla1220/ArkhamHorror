@@ -2,7 +2,7 @@
 // revelation puts it into his hand. It stands in the hand's fan as a hand card does: the same width,
 // inside the hand area, the fan's --fan-* style on its slot, and no ability button left hanging
 // under it on a phone (its ability goes to the card's own menu). It is Hidden: the other seats
-// never see its face. A reload of Roland's window shows the same.
+// are not shown its reveal and never see its face. A reload of Roland's window shows the same.
 import { id } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
@@ -46,7 +46,7 @@ export const steps = [
     run: (c) => c.decides('roland'),
   },
   {
-    name: 'Roland draws Whispers in Your Head → the engine puts it hidden in his hand',
+    name: 'Roland draws Whispers in Your Head → the engine puts it hidden in his hand; only his window reveals it',
     run: async (c) => {
       await c.engine.raw(debug.drawEncounter('c01001'))
       await c.until('Whispers hidden in Roland\'s hand', async () => {
@@ -55,21 +55,20 @@ export const steps = [
       }, 20000)
       // The drawer's window reveals it and closes the reveal with 계속.
       await c.until("Roland's reveal", async () => (await c.read('roland')).surfaces.some((x) => x.kind === 'cardReveal' && x.label.includes('머릿속의 속삭임')) || JSON.stringify((await c.read('roland')).surfaces), 20000)
-      // Every seat is shown the reveal (Game.vue: every reveal, every seat), Hidden or not: the
-      // engine sends a treachery's revelation as GameCardOnly for the drawer, for every
-      // treachery alike. Noted, not asserted: whether a Hidden card is an exception is open.
-      await c.sleep(1500) // the other windows' reveals come a moment after the drawer's
+      // Hidden: the drawer takes it "without revealing it". The engine sends a treachery's
+      // revelation as GameCardOnly naming the drawer; for a Hidden card only that seat shows it.
+      await c.sleep(1500) // where the other windows would show it, it comes a moment after the drawer's
       const others = []
       for (const n of ['daisy', 'wendy']) {
-        const shown = (await c.read(n)).surfaces.some((x) => x.kind === 'cardReveal')
-        if (shown) others.push(n)
+        if ((await c.read(n)).surfaces.some((x) => x.kind === 'cardReveal')) others.push(n)
       }
+      if (others.length) throw new Error(`the Hidden card's reveal is shown to ${others.join(', ')}`)
       for (const n of c.names) {
         const ok = c.page(n).locator('.crf-backdrop .crf-continue-btn')
         if (await ok.count()) await c.press(ok.first())
       }
       await c.decides('roland')
-      return `the reveal also shown to ${others.join(', ') || 'nobody else'}`
+      return 'the reveal in Roland\'s window only'
     },
   },
   {

@@ -1066,6 +1066,8 @@ addEntry({
 
 // Computed
 const cards = computed(() => store.cards)
+// By the engine's own card def (its keywords), not the card's text.
+const isHiddenCard = (card: Card) => store.cards.find((d) => d.cardCode === asCardCode(card))?.keywords?.includes('Hidden') ?? false
 const choicesByPlayer = computed(() => {
   const currentGame = game.value
   if (!currentGame) return new Map<string, readonly Message.Message[]>()
@@ -2039,10 +2041,13 @@ const handleResult = (result: ServerResult) => {
     }
 
     // Every seat shows every reveal and closes its own with 계속; its question waits
-    // behind it. Who drew it does not matter here (GameCardOnly names a seat).
+    // behind it. Who drew it does not matter here (GameCardOnly names a seat), except
+    // for a Hidden card: its drawer takes it "without revealing it", so only the seat
+    // GameCardOnly names shows it.
     case 'GameCard':
     case 'GameCardOnly':
       if (props.spectate) return
+      if (result.tag === 'GameCardOnly' && !solo.value && result.player !== playerId.value && isHiddenCard(result.card)) return
       // Waits for the rows that drew it, to play after them (lockQueue.ts).
       if (holdForRows(result, [result.card])) return
       if (uiLock.value) {

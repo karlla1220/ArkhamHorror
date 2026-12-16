@@ -179,7 +179,7 @@ before/after view. A run of more than one scenario also writes
 | `muted-in-play` | Roland has muted his own investigator card: his reaction after defeating a Swarm of Rats passes without asking; an undo brings it back and it waits for him | ~25 s |
 | `mute-from-window` | Roland picks Lucky! from 🔕▾ beside the skip of his Lucky! window: Lucky! is muted and the window passes; the skill-test header's 🔕 list then turns it back on | ~10 s |
 | `mute-hand` | a muted Lucky! carries 🔕 in Roland's hand and in the HUD's list; turned back on from that list (the one way back) | ~5 s |
-| `peril-in-hand` | Curtain Call act 1: Roland draws Whispers in Your Head (Peril, Hidden, into his hand): it stands in his hand's fan as a hand card does (same width, no ability button hanging under it on a phone), the other seats see its face nowhere once the reveals are closed, and a reload shows the same | ~13 s |
+| `peril-in-hand` | Curtain Call act 1: Roland draws Whispers in Your Head (Peril, Hidden, into his hand): it stands in his hand's fan as a hand card does (same width, no ability button hanging under it on a phone), only his window reveals it and the other seats see its face nowhere, and a reload shows the same | ~13 s |
 | `mute-turn-fast` | Working a Hunch and Mind over Matter ("play during your turn") muted: the window before the token passes on its own and the test screen says so above its draw; 되돌려서 고르기 brings it back with no token drawn; the window after the token passes too, and the action window still offers both | ~18 s |
 
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped

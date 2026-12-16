@@ -27,7 +27,7 @@ From backend state (reproducible):
 |---|---|---|
 | 서피스 (surface) | The one screen that owns a seat's question | `hub.surface`; table in `frontend/src/arkham/interpreter/README.md` |
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
-| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속 | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
+| 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속; a Hidden card only the seat `GameCardOnly` names | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
 | 선택 창 (choice window) | The fallback for every question no other surface draws (story reads, amounts, searches, focused cards and tokens, a skill test's buttons outside its screen), on the 전체 선택 화면 (it was upstream's draggable window until 2026-12-15) | `ChoiceModal.vue` → `Question.vue` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |

@@ -57,6 +57,8 @@ export type CardDef = {
   options?: CardOption[];
   /* Behavioural markers from the card def's `cdTags`, e.g. "no-gameplay-effect". */
   tags?: string[];
+  /* The card's keywords by name (the engine's `cdKeywords`, each sent as `{ tag, … }`), e.g. "Hidden", "Peril". */
+  keywords?: string[];
 }
 
 const cardCostDecoder = JsonDecoder.oneOf<CardCost>([
@@ -118,6 +120,7 @@ export const cardDefDecoder = JsonDecoder.object<CardDef>(
     customizations: withDefault<CustomizationDef[]>([], JsonDecoder.array(JsonDecoder.tuple([JsonDecoder.string(), JsonDecoder.number()], 'CustomizationDef'), 'CustomizationDef[]')),
     options: withDefault<CardOption[]>([], JsonDecoder.array<CardOption>(cardOptionDecoder, 'CardOption[]')),
     tags: withDefault<string[]>([], JsonDecoder.array<string>(JsonDecoder.string(), 'string[]')),
+    keywords: withDefault<string[]>([], JsonDecoder.array<string>(JsonDecoder.object({ tag: JsonDecoder.string() }, 'Keyword').map((k) => k.tag), 'Keyword[]')),
   },
   'CardDef',
 );
