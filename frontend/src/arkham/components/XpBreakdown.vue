@@ -3,6 +3,7 @@
 import { replaceIcons } from '@/arkham/helpers';
 import { portraitImage } from '@/arkham/cardImages'
 import { handleI18n } from '@/arkham/i18n';
+import { localizeEngineText } from '@/arkham/engineText'
 import { computed, ref } from 'vue'
 import { XpEntry } from '@/arkham/types/Xp'
 import { type Investigator } from '@/arkham/types/Investigator'
@@ -143,7 +144,10 @@ function format(s: string) {
 
 function getCardName(s: string) {
   const language = localStorage.getItem('language') || 'en'
-  return language === 'en' ? s : store.getCardName(s)
+  if (language === 'en') return s
+  const name = store.getCardName(s)
+  // Not a card: an engine literal such as XPModifier "Read Act II".
+  return name === s ? localizeEngineText(s) : name
 }
 
 const toCssName = (s: string): string => s.charAt(0).toLowerCase() + s.substring(1)
