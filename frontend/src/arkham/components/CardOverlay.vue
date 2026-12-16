@@ -394,12 +394,8 @@ const onMouseLeave = () => {
 const onPointerDown = (e: PointerEvent) => {
   currentPointerType = e.pointerType
   dragActive = false
-  if (e.pointerType === 'touch') {
-    const el = targetFromEvent(e)
-    if (!el) return
-    pressTimer = clearTimer(pressTimer)
-    pressTimer = window.setTimeout(() => queueHover(el), 200) // long press
-  }
+  // A finger has no magnifier: a press opens the card's view, which shows it whole, and a long
+  // press does nothing more (AGENTS.md, Screen rules: one press). It used to peek here at 200ms.
 }
 
 const onPointerMove = (e: PointerEvent) => {
@@ -452,10 +448,10 @@ const onDragEnd = () => {
   clearOverlay()
 }
 
-/* A finger's long press is this overlay's peek. The browser's own long press opens its context
- * menu (save the image, select the text) over it, two things on one gesture: on a touch the
- * menu is not offered, except where text is typed (chat, a search field). A mouse's right
- * click keeps it. */
+/* A finger's long press does nothing more than a press (AGENTS.md, Screen rules), and the
+ * browser's own long press would open its context menu (save the image, select the text)
+ * over the game: on a touch the menu is not offered, except where text is typed (chat, a
+ * search field). A mouse's right click keeps it. */
 const onTouchContextMenu = (e: MouseEvent) => {
   if (currentPointerType !== 'touch') return
   const t = e.target as HTMLElement | null
@@ -907,9 +903,9 @@ const spentKeys = computed<ArkhamKey[]>(() => jsonDs<ArkhamKey[]>('spentKeys'))
 const overlay = ds('overlay')
 
 /* Modifiers travel on the hovered card's `data-modifiers` because this overlay
- * is global -- mounted once per view, with no game to read. Hover on a desktop
- * and the existing 200ms long press on a touch screen both land here, so the
- * full list needs no gesture of its own. */
+ * is global -- mounted once per view, with no game to read. Hover with a mouse lands
+ * here, so the full list needs no gesture of its own; a finger reads it from the
+ * card's modifier pip. */
 const modifierRows = computed<ModifierRow[]>(() => wireModifierRows(jsonDs<WireModifier[]>('modifiers')))
 const modifierStats = computed<StatReading[]>(() => jsonDs<StatReading[]>('stats'))
 

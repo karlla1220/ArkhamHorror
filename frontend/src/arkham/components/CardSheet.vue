@@ -102,7 +102,7 @@ function choose(index: number) {
     <div class="card-sheet" :class="{ 'card-sheet--sideways': sideways }" role="dialog" aria-modal="true" :aria-label="text.title.value" data-card-sheet>
       <button type="button" class="card-sheet__backdrop" :aria-label="t('hud.cardSheet.close')" @click="emit('close')" />
       <div class="card-sheet__body">
-        <div class="card-sheet__art">
+        <div class="card-sheet__art" :class="{ 'card-sheet__art--nav': hasNav }">
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--prev" :aria-label="t('hud.cardSheet.prev')" :disabled="!prevCode" @click="fly(-1)">‹</button>
           <div class="card-sheet__stack" :class="{ 'card-sheet__stack--swipe': hasNav }" v-on="swipe.handlers">
             <img v-if="hasNav && underImage" :src="underImage" alt="" class="card-sheet__img card-sheet__img--under" :style="underStyle" draggable="false" />
@@ -187,15 +187,18 @@ function choose(index: number) {
   z-index: -1;
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.78) 45%, transparent 100%);
 }
+/* The card takes the art's whole width; paging arrows stand in a narrow margin either side,
+   not in columns of their own, so they never make the card smaller than it needs to be. */
 .card-sheet__art {
-  display: grid;
-  grid-template-columns: auto auto auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-items: center;
-  gap: 10px;
+  gap: 6px;
+}
+.card-sheet__art--nav {
+  padding: 0 46px;
 }
 .card-sheet__stack {
-  grid-column: 2;
   position: relative;
 }
 .card-sheet__stack--swipe {
@@ -210,7 +213,11 @@ function choose(index: number) {
   position: relative;
 }
 .card-sheet__nav {
-  width: 40px;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 38px;
   height: 64px;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--usable) 45%, transparent);
@@ -224,13 +231,12 @@ function choose(index: number) {
   cursor: default;
 }
 .card-sheet__nav--prev {
-  grid-column: 1;
+  left: 0;
 }
 .card-sheet__nav--next {
-  grid-column: 3;
+  right: 0;
 }
 .card-sheet__pos {
-  grid-column: 1 / -1;
   font-size: 0.72rem;
   opacity: 0.65;
 }
@@ -328,11 +334,16 @@ function choose(index: number) {
   .card-sheet__art {
     justify-self: center;
   }
+  /* As large as the screen lets it: its width less the arrows' margins, and under half the
+     height, the text and buttons below it. */
   .card-sheet__img {
-    width: 196px;
+    width: min(300px, calc(100vw - 44px - 92px), calc(44dvh * 0.705));
+  }
+  .card-sheet__art:not(.card-sheet__art--nav) .card-sheet__img {
+    width: min(300px, calc(100vw - 44px), calc(44dvh * 0.705));
   }
   .card-sheet--sideways .card-sheet__img {
-    width: min(320px, 86vw);
+    width: min(360px, calc(100vw - 44px - 92px));
   }
   .card-sheet__text {
     align-self: start;

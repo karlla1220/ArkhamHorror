@@ -6,6 +6,7 @@ import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useCardPages } from '@/arkham/composables/useCardPages'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -279,19 +280,15 @@ function selectItem(item: InterpretedChoice) {
  * is (AGENTS.md, Screen rules: one press): the press opens its card view, read whole, and
  * the choice is the view's button. A pick here is not undone by pressing again -- the card
  * leaves the hand -- and the game has no clock to hurry it. Paged through the grid's cards. */
-const sheetIndex = ref<number | null>(null)
-const sheetItem = computed(() => (sheetIndex.value === null ? null : displayChoices.value[sheetIndex.value] ?? null))
-const sheetCode = (i: number) => displayChoices.value[i]?.targetRef?.cardCode ?? null
+const cardPages = useCardPages(() => displayChoices.value, (c) => c.targetRef?.cardCode ?? null)
 function openCard(i: number) {
   highlight.clearHover()
-  sheetIndex.value = i
+  cardPages.open(i)
 }
 function chooseFromSheet(index: number) {
-  sheetIndex.value = null
+  cardPages.close()
   emit('choose', index)
 }
-// The question moved on (a pick made, the mulligan over): the view it was opened on goes.
-watch(() => JSON.stringify(props.game.question?.[props.playerId] ?? null), () => { sheetIndex.value = null })
 
 function cancelMoveMode() {
   highlight.clearFocusedTargets()
@@ -379,16 +376,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         @click="openCard(i)"
       />
       <CardSheet
-        v-if="handCardChoices && sheetItem && sheetIndex !== null"
+        v-if="cardPages.sheet.value && cardPages.current.value"
         :game="game"
-        :code="sheetItem.targetRef!.cardCode!"
-        :choices="[sheetItem]"
-        :prev-code="sheetIndex > 0 ? sheetCode(sheetIndex - 1) : null"
-        :next-code="sheetCode(sheetIndex + 1)"
-        @prev="sheetIndex = Math.max(0, sheetIndex - 1)"
-        @next="sheetIndex = Math.min(displayChoices.length - 1, sheetIndex + 1)"
+        :code="cardPages.sheet.value.code"
+        :choices="[cardPages.current.value]"
+        :pos="cardPages.sheet.value.pos"
+        :prev-code="cardPages.sheet.value.prevCode"
+        :next-code="cardPages.sheet.value.nextCode"
+        @prev="cardPages.page(-1)"
+        @next="cardPages.page(1)"
         @choose="chooseFromSheet"
-        @close="sheetIndex = null"
+        @close="cardPages.close()"
       />
     </div>
     <div v-else class="target-prompt-stage__list">
