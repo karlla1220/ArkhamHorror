@@ -108,7 +108,6 @@ const abilities = computed(() => {
     }, []);
 })
 
-const tokenOverrides = { Damage: { type: 'damage' } }
 const cardAction = computed(() => choices.value.findIndex(canInteract))
 const canUseMobileAbilityMenu = computed(() => !finePointer.value && props.isInHand && abilities.value.length > 0)
 // Its own abilities light it too, as an enemy's or an asset's do.
@@ -208,7 +207,6 @@ const wireModifiers = computed(() =>
       <div class="pool">
         <TokenPool
           :tokens="treachery.tokens"
-          :overrides="tokenOverrides"
           :target="{ tag: 'TreacheryTarget', contents: treachery.id }"
         />
         <Token v-for="(sealedToken, index) in treachery.sealedChaosTokens" :key="index" :token="sealedToken" :playerId="playerId" :game="game" @choose="choose" />
