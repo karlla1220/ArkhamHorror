@@ -550,12 +550,12 @@ function activate() {
 
 .hud-slot-cell__meter img {
   width: auto;
-  height: 12px;
+  height: var(--meter-token, 12px);
 }
 
 /* The damage token sets the height; the horror token keeps its scale (tokens.css). */
 .hud-slot-cell__meter--sanity img {
-  height: calc(12px * var(--horror-token-height));
+  height: calc(var(--meter-token, 12px) * var(--horror-token-height));
 }
 
 /* contain: size keeps the text from growing the row past the art box's height. */
@@ -621,6 +621,7 @@ function activate() {
 }
 
 .hud-slot-cell__attack {
+  --meter-token: 9px;
   display: inline-flex;
   align-items: center;
   gap: 3px;

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 /* The damage and horror of an enemy's attack as their two tokens at the bottom corners of its
  * scene card (tokens.css --horror-token-*: the damage token fills the disc's height, the horror
- * token keeps its scale), a white Arkham number with an ink outline on each.
+ * token keeps its scale), a white Arkham number on a soft disc of the token's ink on each.
  * It lays itself over the box it is put in (absolute, inset 0) and ignores the pointer, so the card
  * under it keeps its clicks and its hover overlay. The parent sizes it: --disc (default 14.5% of the
  * card width, the focus card), --disc-inset from the sides (default 3%) and --disc-bottom (default the
@@ -53,44 +53,51 @@ const stamps = {
 }
 
 .scene-discs__disc {
+  --plate: var(--damage-token-ink);
   position: absolute;
   bottom: var(--disc-bottom, var(--disc-inset));
   left: var(--disc-inset);
-  display: grid;
-  place-items: center;
+  isolation: isolate;
   width: var(--disc);
   height: var(--disc);
-  border-radius: 50%;
   background: var(--token-damage) center / auto 100% no-repeat;
   filter: drop-shadow(0 calc(var(--u) * 2.07) calc(var(--u) * 4) rgba(0, 0, 0, 0.6));
 }
 
 .scene-discs__disc--horror {
+  --plate: var(--horror-token-ink);
   left: auto;
   right: var(--disc-inset);
   background-image: var(--token-horror);
   background-size: auto calc(100% * var(--horror-token-height));
 }
 
-/* White with an ink outline (legibility), in Arkham like every damage and horror number. */
+/* White Arkham on a small soft disc of the token's ink, so it reads over the token's pattern. */
 .scene-discs__disc b {
   position: absolute;
   left: 50%;
   top: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--disc) * 0.62);
+  aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  font: 400 calc(var(--disc) * 0.5) / 1 Arkham, Georgia, serif;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--plate) 55%, transparent);
+  font: 400 calc(var(--disc) * 0.46) / 1 Arkham, Georgia, serif;
   color: #fbf3e2;
-  -webkit-text-stroke: calc(var(--u) * 10.3) var(--ink);
+  -webkit-text-stroke: calc(var(--u) * 4) var(--ink);
   paint-order: stroke fill;
 }
 
-/* The app's threat language (tokens.css --threat, the reveal's red-into-black halo): a dark-red
- * ring, a low ember, darkness seeping out, one slow breath. No bounce: ominous, not loud. */
+/* The app's threat language (tokens.css --threat): a dark-red ring that follows the token's own
+ * outline (a copy of the token under it, its drop-shadows the ring), one slow breath. */
 .scene-discs__disc::after {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  z-index: -1;
+  background: inherit;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.6s;
@@ -99,12 +106,10 @@ const stamps = {
 .scene-discs--threat .scene-discs__disc::after {
   opacity: 1;
   animation: scene-discs-breathe 3.6s ease-in-out infinite;
-  box-shadow:
-    inset 0 0 0 calc(var(--u) * 3.1) var(--threat),
-    inset 0 0 calc(var(--u) * 16.6) color-mix(in oklch, var(--threat) 38%, transparent),
-    0 0 0 calc(var(--u) * 3.1) color-mix(in oklch, var(--threat) 55%, black),
-    0 0 calc(var(--u) * 19.7) calc(var(--u) * 5.2) color-mix(in oklch, var(--threat) 60%, transparent),
-    0 0 calc(var(--u) * 52.4) calc(var(--u) * 19.7) rgba(0, 0, 0, 0.52);
+  filter:
+    drop-shadow(0 0 max(1px, calc(var(--u) * 3)) var(--threat))
+    drop-shadow(0 0 max(1px, calc(var(--u) * 3)) var(--threat))
+    drop-shadow(0 0 max(4px, calc(var(--u) * 14)) color-mix(in oklch, var(--threat) 80%, transparent));
 }
 
 @keyframes scene-discs-breathe {
