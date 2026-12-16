@@ -9,7 +9,10 @@ import type { Game } from '@/arkham/types/Game';
 import * as ArkhamGame from '@/arkham/types/Game';
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message';
 import { MessageType } from '@/arkham/types/Message';
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useCardView } from '@/arkham/composables/useCardView'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import TokenPool from '@/arkham/components/TokenPool.vue'
 import { useDebug } from '@/arkham/debug'
 import * as DebugMove from '@/arkham/debugCardMove'
@@ -185,6 +188,22 @@ const abilities = computed<AbilityMessage[]>(() => {
     }, []);
 })
 
+/* A card with an ability is pressed as every card is (AGENTS.md, Screen rules: one press): a
+ * mouse gets the action list beside it, a finger the card view, each ability a row there (it was
+ * a button under the card). A question asking for the card itself is still one press. */
+const { hub, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
+const cardView = useCardView()
+const finePointer = useFinePointer()
+function press() {
+  const asked = cardAction.value !== -1 && !abilities.value.some((a) => a.index === cardAction.value)
+  if (abilities.value.length > 0 && (isBoardSurface(hub.value.surface) || !asked)) {
+    if (finePointer.value) openEntityPicker(id.value)
+    else cardView.open({ entityId: id.value, code: cardContents.value.cardCode })
+    return
+  }
+  emit('choose', cardAction.value)
+}
+
 /*
  * A card carries no tokens of its own -- `CardContents.tokens` decodes as a
  * constant {} -- so this pool only ever had something to show for a card that
@@ -275,7 +294,7 @@ function startDrag(event: DragEvent) {
       :data-pc="modifiedPlayingCard ? modifiedPlayingCard : null"
       :draggable="debug.active"
       @dragstart="startDrag"
-      @click="emit('choose', cardAction)"
+      @click="press"
     />
     <span class="vengeance" v-if="card.tag === 'VengeanceCard'">{{$t('card.vengeance', {value: 1})}}</span>
     <div class="pool" v-if="hasPool">
@@ -288,14 +307,6 @@ function startDrag(event: DragEvent) {
       :title="$t('debugUi.debugCustomize')"
       @click.stop="debugCustomize"
     ><font-awesome-icon icon="bug" /></button>
-    <AbilityButton
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-      />
   </div>
 </template>
 

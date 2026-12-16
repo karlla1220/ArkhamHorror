@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useCardView } from '@/arkham/composables/useCardView'
+import { useCardView, useOpenChoices } from '@/arkham/composables/useCardView'
 import { computed, ref } from 'vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -10,7 +10,6 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Token from '@/arkham/components/Token.vue'
 import { readTokenBag } from '@/arkham/types/TokenBag'
 import * as Arkham from '@/arkham/types/Story'
@@ -44,7 +43,10 @@ const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId
 // The board's one card view (CardViewHost) shows this card when asked.
 const cardView = useCardView()
 const openView = () => cardView.open({ entityId: id.value, code: props.story.flipped ? props.story.flippedArt : props.story.art })
+// Its abilities are rows of its choices (useOpenChoices), not buttons under it.
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
 function onCardClick() {
+  if (openChoices(id.value, props.story.flipped ? props.story.flippedArt : props.story.art, abilities.value.length > 0, cardAction.value)) return
   if (directAction.value !== -1) emit('choose', directAction.value)
   else if (!finePointer.value) openView()
 }
@@ -149,14 +151,6 @@ const sealedChaosTokens = computed(() => props.story.sealedChaosTokens ?? [])
         </div>
         <TokenPool :tokens="{ Civilian: civilians }" :overrides="{ Civilian: { class: 'civilians' } }" />
       </div>
-      <AbilityButton
-        v-for="ability in abilities"
-        :key="ability.index"
-        :ability="ability.contents"
-        :data-image="image"
-        :game="game"
-        @click="$emit('choose', ability.index)"
-        />
     </div>
     <div v-if="setAsideTokens.length > 0" class="infestation-tokens">
       <Token v-for="token in setAsideTokens" :key="token.id" :token="token" :playerId="playerId" :game="game" @choose="choose" />

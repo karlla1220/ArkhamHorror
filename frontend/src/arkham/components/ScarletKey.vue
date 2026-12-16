@@ -4,7 +4,7 @@ import { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 import { cardImage } from '@/arkham/cardImages'
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
+import { useOpenChoices } from '@/arkham/composables/useCardView'
 import * as Arkham from '@/arkham/types/ScarletKey'
 import TokenPool from '@/arkham/components/TokenPool.vue';
 
@@ -64,6 +64,12 @@ function isAbility(v: Message): v is AbilityLabel {
   return false
 }
 
+// Its abilities are rows of its choices (useOpenChoices), not buttons under it.
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
+function press() {
+  if (!openChoices(id.value, id.value, abilities.value.length > 0, cardAction.value)) choose(cardAction.value)
+}
+
 const abilities = computed(() => {
   return choices
     .value
@@ -86,20 +92,12 @@ const abilities = computed(() => {
           :class="{'scarletKey--can-interact': cardAction !== -1 }"
           :data-crossed-off="crossedOff"
           class="card scarletKey"
-          @click="$emit('choose', cardAction)"
+          @click="press"
         />
         <div class="pool">
           <TokenPool :tokens="scarletKey.tokens" :target="{ tag: 'ScarletKeyTarget', contents: scarletKey.id }" />
         </div>
       </div>
-      <AbilityButton
-        v-for="ability in abilities"
-        :key="ability.index"
-        :ability="ability.contents"
-        :data-image="image"
-        :game="game"
-        @click="$emit('choose', ability.index)"
-        />
     </div>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { discardOwnsChoices, isDiscardChoice as isDiscardChoiceOf } from '@/arkham/discardChoice'
 import { useDebug } from '@/arkham/debug'
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message'
 import * as ArkhamCard from '@/arkham/types/Card';
@@ -118,45 +119,9 @@ const drawCardsAction = computed(() => {
     });
 })
 
-function isDiscardChoice(c: Message) {
-  if (c.tag === "TargetLabel") {
-    if (c.target.tag !== "CardIdTarget") return false
-    return props.investigator.discard.some(card => card.id === c.target.contents)
-  }
-  if (c.tag === "AbilityLabel") {
-    const sourceId = c.ability.source.sourceTag === 'OtherSource' ? c.ability.source.contents : undefined
-    if (!sourceId) return false
-    if (props.investigator.discard.some(card => card.id === sourceId)) return true
-    const asset = props.game.assets[sourceId]
-    return !!asset && props.investigator.discard.some(card => asset.cardId == card.id)
-  }
-  return false
-}
+const isDiscardChoice = (c: Message) => isDiscardChoiceOf(props.game, props.investigator, c)
 
 const discardCardsAction = computed(() => choices.value.some(isDiscardChoice))
-
-/* Boon of the Child plays the topmost event of the discard pile, so its button
- * belongs on the pile. Every other boon has no board presence and renders on the
- * scenario guide card; Scenario.vue's isAbility excludes this one so it does not
- * appear twice -- keep the two in step if another discard boon joins it. */
-function isDiscardBoonAbility(v: Message): v is AbilityLabel {
-  if (v.tag !== 'AbilityLabel') return false
-  const { source } = v.ability
-  return source.sourceTag === 'OtherSource'
-    && source.tag === 'UltimatumOrBoonSource'
-    && source.contents === 'BoonOfTheChild'
-}
-
-const discardAbilities = computed<AbilityMessage[]>(() => {
-  if (props.playerId !== props.investigator.playerId) return []
-  return choices.value.reduce<AbilityMessage[]>((acc, v, i) => {
-    if (isDiscardBoonAbility(v)) {
-      return [...acc, { contents: v, displayAsAction: false, index: i }]
-    }
-    return acc
-  }, [])
-})
-
 
 const topOfDeckTreachery = computed(() => {
   const mTreacheryId = Object.values(props.game.treacheries).
@@ -343,13 +308,10 @@ function chooseFromDiscard(idx: number) {
   emit('choose', idx)
 }
 
-watch(choices, async (newChoices) => {
-  const actionableChoices = newChoices.filter(choice => choice.tag !== 'SkipTriggersButton')
-
-  if (actionableChoices.length > 0 && actionableChoices.every(isDiscardChoice)) {
-    viewingDiscard.value = true
-  }
-}, { immediate: true })
+const discardOwns = computed(() => discardOwnsChoices(props.game, props.investigator, choices.value))
+watch(discardOwns, (owns) => { if (owns) viewingDiscard.value = true }, { immediate: true })
+// The window's skip, at the foot of the list that owns the question (the dock steps aside).
+const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex((c) => c.tag === 'SkipTriggersButton') : -1))
 
 </script>
 
@@ -385,15 +347,11 @@ watch(choices, async (newChoices) => {
       isDiscards
       @choose="chooseFromDiscard"
       @close="viewingDiscard = false"
-    />
-    <AbilityButton
-      v-for="ability in discardAbilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :game="game"
-      iconOnly
-      @click="emit('choose', ability.index)"
-    />
+    >
+      <template v-if="discardSkip !== -1" #actions>
+        <button type="button" class="discard-list-skip" @click="chooseFromDiscard(discardSkip)">{{ t('investigator.skipTriggers') }}</button>
+      </template>
+    </CardRow>
     <button v-if="debug.active && discards.length > 0" class="view-discard-button" @click="debug.send(game.id, {tag: 'ShuffleDiscardBackIn', contents: investigatorId})">{{ $t('draw.shuffleBackIn') }}</button>
   </div>
   <div class="deck-container">
@@ -731,7 +689,8 @@ watch(choices, async (newChoices) => {
   white-space: nowrap;
 }
 
-.deck-list-draw {
+.deck-list-draw,
+.discard-list-skip {
   min-width: 140px;
   min-height: 44px;
   padding: 0 18px;

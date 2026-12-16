@@ -16,7 +16,6 @@ import { useGameChoices, useStickyChoicesSource, useGameChoicesTooltip } from '@
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
-import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
@@ -61,7 +60,6 @@ const cardFlightStyle = useCardFlight(() => props.enemy.cardId)
 
 const emits = defineEmits<{
   choose: [value: number]
-  'abilities-hover': [value: boolean]
 }>()
 
 
@@ -418,7 +416,6 @@ const addedKeywords = computed(() => {
 
 const choose = (index: number) => emits('choose', index)
 
-const showAbilities = ref<boolean>(false)
 
 async function clicked() {
   // Fight focus (A): picking the enemy opens its attack list instead of acting at once.
@@ -438,23 +435,16 @@ async function clicked() {
   }
   if(cardAction.value !== -1) {
     emits('choose', cardAction.value)
-    showAbilities.value = false
   } else if (abilities.value.length > 0 && isBoardSurface(hub.value.surface) && choicesForEnemy(props.enemy.id).length > 0) {
     // The board's action list, as for a location and an engaged enemy: each row says
     // what it does, and the enemy's attacks are listed with it.
-    showAbilities.value = false
     openEnemyPicker(props.enemy.id)
   } else if (abilities.value.length > 0) {
-    showAbilities.value = !showAbilities.value
-  } else {
-    showAbilities.value = false
-    if (!finePointer.value) openView()
+    // Off the board's action window: its own choices, as rows of the same list.
+    openEntityPicker(props.enemy.id)
+  } else if (!finePointer.value) {
+    openView()
   }
-}
-
-async function chooseAbility(ability: number) {
-  showAbilities.value = false
-  emits('choose', ability)
 }
 
 function startDrag(event: DragEvent, enemy: Arkham.Enemy) {
@@ -489,7 +479,7 @@ function onDrop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="enemy--outer" :class="{showAbilities, oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id)}" :data-enemy-id="enemy.id" v-bind="cardDrop">
+  <div class="enemy--outer" :class="{oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id)}" :data-enemy-id="enemy.id" v-bind="cardDrop">
     <div class="enemy">
       <Story v-if="enemyStory && !flipping" :story="enemyStory" :game="game" :playerId="playerId" @choose="choose"/>
       <template v-else>
@@ -631,16 +621,6 @@ function onDrop(event: DragEvent) {
             />
           </div>
 
-          <AbilitiesMenu
-            :frame="frame"
-            v-model="showAbilities"
-            :abilities="abilities"
-            :position="atLocation ? 'right' : (inVoid || global) ? 'left' : 'top'"
-            :game="game"
-            :host-has-swarm="swarmEnemies.length > 0"
-            @choose="chooseAbility"
-            @hover="(value) => emits('abilities-hover', value)"
-            />
         </div>
 
       </template>

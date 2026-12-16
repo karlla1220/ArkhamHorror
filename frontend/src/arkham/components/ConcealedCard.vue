@@ -1,13 +1,13 @@
 <script lang="ts" setup>
 
-import { computed, ref, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onBeforeUnmount } from 'vue'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { useDebug } from '@/arkham/debug';
 import { imgsrc } from '@/arkham/helpers';
 import { Game } from '@/arkham/types/Game';
 import { ConcealedCard, concealedCardBackPath, concealedCardImagePath } from '@/arkham/types/ConcealedCard';
 import DebugConcealedCard from '@/arkham/components/debug/ConcealedCard.vue';
-import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
+import { useOpenChoices } from '@/arkham/composables/useCardView'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 
 const props = defineProps<{
@@ -25,14 +25,7 @@ const id = computed(() => props.card.id)
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const choose = (idx: number) => emit('choose', idx)
 
-const showAbilities = ref<boolean>(false)
-
-const abilitiesEl = ref<HTMLElement | null>(null)
-
-async function chooseAbility(ability: number) {
-  abilitiesEl.value?.blur()
-  choose(ability)
-}
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
 
 const faceDown = computed(() => !props.card.flipped && !props.card.known)
 
@@ -112,17 +105,10 @@ async function clicked() {
   clickTimeout = setTimeout(async () => {
     // Ensure this does not conflict with the double-click zoom-in functionality (toggleZoom in Scenario.vue)
     if (clickCount === 1){
-      if(cardAction.value !== -1) {
-        choose(cardAction.value)
-      } else if (abilities.value.length > 0) {
-        showAbilities.value = !showAbilities.value
-        await nextTick()
-        if (showAbilities.value === true) {
-          abilitiesEl.value?.focus()
-        } else {
-          abilitiesEl.value?.blur()
-        }
-      }
+      // Its abilities (a fight) are rows of the action list on any device: a face-down card has
+      // no face to read in a card view (useOpenChoices with no code).
+      if (openChoices(id.value, null, abilities.value.length > 0, cardAction.value)) return
+      if (cardAction.value !== -1) choose(cardAction.value)
     }
 
     // Reset click count and timeout
@@ -150,15 +136,6 @@ async function clicked() {
       :class="{'concealed-card--can-interact': canInteract}"
       class="concealed-card"
       @click="clicked"
-    />
-    <AbilitiesMenu
-      v-model="showAbilities"
-      :abilities="abilities"
-      :frame="frame"
-      :show-move="abilities.length > 1"
-      :game="game"
-      position="left"
-      @choose="chooseAbility"
     />
     <template v-if="debug.active">
       <button class="debug-open" @click="debugging = true">{{ $t('concealedCard.debug') }}</button>

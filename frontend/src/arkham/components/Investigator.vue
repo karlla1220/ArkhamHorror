@@ -21,7 +21,7 @@ import { cardId, toCardContents } from '@/arkham/types/Card'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import { investigatorTarget, cardDropHandlers } from '@/arkham/debugCardDrop';
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
+import { useOpenChoices } from '@/arkham/composables/useCardView'
 import { useMenu } from '@/composable/menu';
 import { useEscape } from '@/composable/escape';
 import { useI18n } from 'vue-i18n';
@@ -81,7 +81,10 @@ function debugLoseActions(event: MouseEvent) {
 const cardDrop = cardDropHandlers(props.game.id, () => investigatorTarget(props.investigator.id))
 const choose = (idx: number) => emit('choose', idx)
 
+// Its abilities are rows of its choices (useOpenChoices), not buttons on the card.
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
 function clicked() {
+  if (openChoices(id.value, props.investigator.cardCode, abilities.value.length > 0, labelAction.value)) return
   emit('choose', investigatorAction.value)
 }
 
@@ -626,13 +629,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 @close="debugging = false"
               />
             </template>
-            <AbilityButton
-              v-for="ability in abilities"
-              :key="ability.index"
-              :ability="ability.contents"
-              :game="game"
-              @click="$emit('choose', ability.index)"
-              />
             <button
               v-if="devoured && devoured.length > 0"
               @click="showDevoured"

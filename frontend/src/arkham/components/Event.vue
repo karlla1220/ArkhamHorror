@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useCardView } from '@/arkham/composables/useCardView'
+import { useCardView, useOpenChoices } from '@/arkham/composables/useCardView'
 import { computed, ComputedRef, ref } from 'vue';
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -13,7 +13,6 @@ import * as ArkhamGame from '@/arkham/types/Game';
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message';
 import { cardImage } from '@/arkham/cardImages';
 import TokenPool from '@/arkham/components/TokenPool.vue';
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Token from '@/arkham/components/Token.vue';
 import * as Arkham from '@/arkham/types/Event';
 
@@ -47,7 +46,10 @@ const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId
 // The board's one card view (CardViewHost) shows this card when asked.
 const cardView = useCardView()
 const openView = () => cardView.open({ entityId: id.value, code: cardCode.value })
+// Its abilities are rows of its choices (useOpenChoices), not buttons under it.
+const openChoices = useOpenChoices(() => props.game, () => props.playerId)
 function onCardClick() {
+  if (openChoices(id.value, cardCode.value, abilities.value.length > 0, cardAction.value)) return
   if (cardAction.value === -1 && !finePointer.value) openView()
   else emits('choose', cardAction.value)
 }
@@ -162,14 +164,6 @@ const choose = (index: number) => emits('choose', index)
         @choose="choose"
       />
     </div>
-    <AbilityButton
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-      />
 
     <button v-if="cardsUnderneath.length > 0" class="view-discard-button" @click="showCardsUnderneath">{{cardsUnderneathLabel}}</button>
     <template v-if="debug.active">

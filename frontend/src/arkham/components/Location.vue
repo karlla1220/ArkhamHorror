@@ -35,7 +35,6 @@ import ScarletKey from '@/arkham/components/ScarletKey.vue'
 import Treachery from '@/arkham/components/Treachery.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import { locationTarget, cardDropHandlers, draggedOff, removeDragAttrs } from '@/arkham/debugCardDrop'
-import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import PoolItem from '@/arkham/components/PoolItem.vue'
 import SceneLocationTile from '@/arkham/components/SceneLocationTile.vue'
 import TokenPool from '@/arkham/components/TokenPool.vue'
@@ -60,8 +59,6 @@ const explosionPNG = `url(${imgsrc('explosion.png')})`
 const frame = ref(null)
 const innerFrame = ref<HTMLElement | null>(null)
 const debugging = ref(false)
-const showAbilities = ref<boolean>(false)
-const abilitiesEl = ref<HTMLElement | null>(null)
 const highlighter = useHighlighter()
 const boardHighlight = useBoardHighlight()
 const compact = useCompactLayout()
@@ -82,7 +79,6 @@ const dragover = (e: DragEvent) => {
 }
 
 const props = defineProps<Props>()
-const abilitiesHovering = ref(false)
 const emits = defineEmits<{
   choose: [value: number]
   show: [cards: ComputedRef<Card[]>, title: string, isDiscards: boolean, revealed?: boolean]
@@ -197,18 +193,10 @@ async function clicked(e: MouseEvent) {
         openView()
       } else if (cardAction.value !== -1) {
         choose(cardAction.value)
-      } else if (abilities.value.length > 0 && isBoardSurface(hub.value.surface) && choicesForEntity(id.value).length > 0) {
+      } else if (abilities.value.length > 0 && choicesForEntity(id.value).length > 0) {
         // The board's action list (as an enemy's): every row says what it does, so a
         // pick there is the action, not a second step after a button menu.
         openEntityPicker(id.value)
-      } else if (abilities.value.length > 0) {
-        showAbilities.value = !showAbilities.value
-        await nextTick()
-        if (showAbilities.value === true) {
-          abilitiesEl.value?.focus()
-        } else {
-          abilitiesEl.value?.blur()
-        }
       }
     }
 
@@ -218,11 +206,6 @@ async function clicked(e: MouseEvent) {
   }, 300)
 }
 
-async function chooseAbility(ability: number) {
-  showAbilities.value = false
-  abilitiesEl.value?.blur()
-  choose(ability)
-}
 
 function isAbility(v: Message): v is AbilityLabel {
   if (v.tag === MessageType.FIGHT_LABEL && v.enemyId === id.value) {
@@ -274,20 +257,6 @@ const hasObjective = computed(() =>
   ),
 )
 
-watch(abilities, (abilities) => {
-  // ability is forced we must show
-  if (
-    abilities.some(
-      (a) => 'ability' in a.contents && a.contents.ability.type.tag === 'ForcedAbility',
-    )
-  ) {
-    showAbilities.value = true
-  }
-
-  if (abilities.length === 0) {
-    showAbilities.value = false
-  }
-})
 
 const enemies = computed(() => {
   const enemyIds = props.location.enemies
@@ -717,7 +686,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
         </div>
       </div>
-      <div v-if="vehicleAssetIds.length > 0" class="location-vehicle-asset-column" :class="{ 'abilities-hovering': abilitiesHovering }">
+      <div v-if="vehicleAssetIds.length > 0" class="location-vehicle-asset-column">
         <Asset
           v-for="assetId in vehicleAssetIds"
           :asset="game.assets[assetId]"
@@ -726,7 +695,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :key="assetId"
           :atLocation="true"
           @choose="choose"
-          @abilities-hover="abilitiesHovering = $event"
         />
       </div>
       <div class="location-column">
@@ -899,15 +867,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           </div>
         </div>
 
-        <AbilitiesMenu
-          v-model="showAbilities"
-          :abilities="abilities"
-          :frame="frame"
-          :show-move="abilities.length > 1"
-          :game="game"
-          :position="compact ? 'top' : 'left'"
-          @choose="chooseAbility"
-        />
 
         <button v-if="canShowCardsUnderneath" @click="showCardsUnderneath">
           {{ $t('location.under', { count: cardsUnderneathToShow.length }) }}
@@ -955,7 +914,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :attached="true"
         />
       </div>
-      <div class="location-asset-column" :class="{ 'abilities-hovering': abilitiesHovering }">
+      <div class="location-asset-column">
         <Asset
           v-for="assetId in nonVehicleAssetIds"
           :asset="game.assets[assetId]"
@@ -964,7 +923,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :key="assetId"
           :atLocation="true"
           @choose="choose"
-          @abilities-hover="abilitiesHovering = $event"
         />
         <Enemy
           v-for="enemyId in columnEnemies"
@@ -976,7 +934,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :playerId="playerId"
           :atLocation="true"
           @choose="choose"
-          @abilities-hover="abilitiesHovering = $event"
         />
         <Story
           v-for="storyId in stories"
@@ -1320,8 +1277,7 @@ img.card.source-highlight {
   &:deep(.enemy--outer .card-frame > .pool .token-pool--clumped) {
     --token-size: var(--scene-enemy-token) !important;
   }
-  &:hover,
-  &.abilities-hovering {
+  &:hover {
     animation-fill-mode: forwards;
     > div:not(:last-child) {
       margin-top: 10px;
@@ -1340,8 +1296,7 @@ img.card.source-highlight {
   /* Enemies do not overlap: each keeps its health bar above it (EnemyHealthBar) and a scene card's
      discs hanging below in view, so the gap is the discs' drop (14% of a scene card) plus the bar. */
   > .enemy--outer:not(:last-child),
-  &:hover > .enemy--outer:not(:last-child),
-  &.abilities-hovering > .enemy--outer:not(:last-child) {
+  &:hover > .enemy--outer:not(:last-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.14 + 14px);
   }
   /* Two scene cards: no bar (the health is on the diamond), and the lower card's diamonds rise
@@ -1349,8 +1304,7 @@ img.card.source-highlight {
      top corners sit 29% in from the sides, so they clear the discs down to 1% above the body's
      bottom edge (measured on the images). */
   > .enemy--outer:has(.card--scene):not(:last-child),
-  &:hover > .enemy--outer:has(.card--scene):not(:last-child),
-  &.abilities-hovering > .enemy--outer:has(.card--scene):not(:last-child) {
+  &:hover > .enemy--outer:has(.card--scene):not(:last-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.2);
   }
 }
