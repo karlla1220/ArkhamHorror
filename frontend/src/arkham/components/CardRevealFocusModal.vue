@@ -184,7 +184,7 @@ const isTreacheryCard = computed(
 
     <div v-if="cardTextHtml" class="crf-rules" v-html="cardTextHtml" />
 
-    <blockquote v-if="cardFlavor" class="crf-flavor">{{ cardFlavor }}</blockquote>
+    <blockquote v-if="cardFlavor" class="crf-flavor" v-html="cardFlavor" />
 
     <template #actions>
       <button

@@ -133,7 +133,7 @@ function choose(index: number) {
           <span v-if="meta" class="card-sheet__meta">{{ meta }}</span>
           <div v-if="text.textHtml.value" class="card-sheet__rules" v-html="text.textHtml.value" />
           <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-sheet__keywords" />
-          <blockquote v-if="text.flavor.value" class="card-sheet__flavor">{{ text.flavor.value }}</blockquote>
+          <blockquote v-if="text.flavor.value" class="card-sheet__flavor" v-html="text.flavor.value" />
         </div>
         <div class="card-sheet__actions">
           <button
