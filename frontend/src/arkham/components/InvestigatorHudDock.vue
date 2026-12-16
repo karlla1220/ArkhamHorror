@@ -739,6 +739,8 @@ const engagedEnemies = computed(() => {
   return Object.values(props.game.enemies ?? {}).filter(
     (e) =>
       (e.engagedInvestigators ?? []).includes(inv.id) &&
+      // A massive enemy is engaged but stays at its location, not in this threat area.
+      e.placement?.tag !== 'AtLocation' &&
       !isCthulhuBoardEnemy(e.cardCode),
   )
 })

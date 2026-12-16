@@ -331,7 +331,17 @@ const enableCosmicEmissaryAnimation = ref(
     ? getGameLocalStorageItem(props.game.id, 'disableCosmicEmissaryAnimation') !== 'true'
     : getGameLocalStorageItem(props.game.id, 'enableCosmicEmissaryAnimation') !== 'false'
 )
-const locationsZoom = ref(parseFloat(getGameLocalStorageItem(props.game.id, 'locationsZoom') ?? '1'))
+// No zoom saved: the map starts as wide as a phone's narrow --card-width would have drawn it, now that
+// its cards keep a wide screen's size (--map-card-width, tokens.css): about 0.5 on a phone, 1 on a PC.
+function defaultMapZoom(): number {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--card-width);height:var(--map-card-width)'
+  document.body.appendChild(probe)
+  const { width, height } = probe.getBoundingClientRect()
+  probe.remove()
+  return height > 0 ? Math.min(1, parseFloat((width / height).toFixed(3))) : 1
+}
+const locationsZoom = ref(parseFloat(getGameLocalStorageItem(props.game.id, 'locationsZoom') ?? String(defaultMapZoom())))
 // Persisted alongside locationsZoom: a remount with the zoom restored but the toggle reset
 // would make the next double-tap zoom "in" again instead of back out.
 const doubleZoomActive = ref(getGameLocalStorageItem(props.game.id, 'doubleZoomActive') === 'true')
@@ -4015,6 +4025,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 }
 
 .location-cards-stage {
+  /* The map's cards at the board's own width on every screen (--map-card-width): a phone's narrow
+     --card-width would shrink the locations while enemies, portraits and tokens keep their px size.
+     The map zooms to fit instead. */
+  --card-width: var(--map-card-width);
+  --card-height: var(--map-card-height);
   /* Room to drag the map past its edges (keepMapPlace sets it). A margin, not the scroller's
      padding: a box is never narrower than its padding, so room past half the view would grow the
      scroller off the screen; a margin only adds scroll area. */
