@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { holdRaster } from '@/arkham/holdRaster'
 import CardViewHost from '@/arkham/components/CardViewHost.vue'
+import ZoomSlider from '@/arkham/components/ZoomSlider.vue'
 import UpgradeDeck from '@/arkham/components/UpgradeDeck.vue';
 import { EyeIcon, QuestionMarkCircleIcon, ViewColumnsIcon, ArchiveBoxXMarkIcon, ArrowPathIcon, LockClosedIcon, LockOpenIcon, ArrowUturnLeftIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon } from '@heroicons/vue/20/solid'
 import {
@@ -1758,7 +1759,16 @@ watchEffect(() => {
   grid.style.transform = `scale(${z})`
   // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
   grid.style.setProperty('--counter-zoom', String(1 / z))
+  // The stage's room for the music player and what sizes with the map (Scenario's CSS, MapMusicPlayer).
+  grid.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-zoom', String(z))
 }, { flush: 'post' })
+/* Nothing in this template reads the zoom (the grid's and the stage's styles are written above):
+ * a read here re-rendered the whole board, and the PlayerTabs slot with its tabs, on every frame of
+ * a pinch or an ease. The slider and the lines read it in their own renders through this. */
+const zoomModel = {
+  get: () => locationsZoom.value,
+  set: (z: number) => { locationsZoom.value = z },
+}
 
 async function updateScrollMargins() {
   await nextTick()
@@ -3432,7 +3442,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         >
           <DebugTokenPanel v-if="debug.active" :game-id="game.id" />
           <button class="zoom-btn" @pointerdown.stop="startHold(decreaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">−</button>
-          <input v-model.number="locationsZoom" type="range" min="0.25" max="6" step="0.05" class="zoom-slider" />
+          <ZoomSlider :zoom="zoomModel" />
           <button class="zoom-btn" @pointerdown.stop="startHold(increaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">+</button>
           <button
             class="zoom-btn"
@@ -3474,14 +3484,14 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           @touchcancel="onStageTouchEnd"
           @click.capture="onStageClick"
         >
-        <div class="location-cards-stage" :style="{ '--map-zoom': locationsZoom }">
+        <div class="location-cards-stage">
         <Connections
           ref="connectionsRef"
           :game="game"
           :playerId="playerId"
           :allowCurvedPaths="allowCurvedPaths"
           :enableCosmicEmissaryAnimation="enableCosmicEmissaryAnimation"
-          :zoom="locationsZoom"
+          :zoom="zoomModel.get"
           @choose="choose"
         />
         <transition-group name="map" tag="div" ref="locationMap" class="location-cards" :css="props.scenario.id !== 'c10651'" :style="locationStyles" @before-leave="beforeLeave">
@@ -3637,7 +3647,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           <div v-if="!splitView" class="zoom-control">
             <DebugTokenPanel v-if="debug.active" :game-id="game.id" />
             <button class="zoom-btn" @pointerdown.stop="startHold(decreaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">−</button>
-            <input v-model.number="locationsZoom" type="range" min="0.25" max="6" step="0.05" class="zoom-slider" />
+            <ZoomSlider :zoom="zoomModel" />
             <button class="zoom-btn" @pointerdown.stop="startHold(increaseZoom)" @pointerup="stopHold" @pointerleave="stopHold">+</button>
             <button
               class="zoom-btn"

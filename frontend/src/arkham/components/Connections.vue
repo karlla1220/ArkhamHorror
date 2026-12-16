@@ -14,7 +14,8 @@ export interface Props {
   playerId: string
   allowCurvedPaths?: boolean
   enableCosmicEmissaryAnimation?: boolean
-  zoom?: number
+  /** The map's zoom, read here and not in the parent's render: it changes every frame of a zoom. */
+  zoom?: () => number
 }
 
 // The laser layer is a sibling of the SVG rather than part of it, so this
@@ -30,7 +31,11 @@ const settings = useSettings()
 // their own; everything sized in px -- stroke, dashes, chevrons, the bow on a
 // curved route -- has to be scaled by hand or the lines stay hairline-thin on a
 // zoomed-in board.
-const mapZoom = computed(() => zoomHeldAt.value ?? (props.zoom && props.zoom > 0 ? props.zoom : 1))
+const mapZoom = computed(() => {
+  if (zoomHeldAt.value !== null) return zoomHeldAt.value
+  const z = props.zoom?.()
+  return z && z > 0 ? z : 1
+})
 
 /* While the map zooms (a pinch, or the buttons' ease), nothing here is measured or redrawn: the
  * lines, beams and cards between were drawn at the zoom it started from (zoomHeldAt), every px in
@@ -56,6 +61,12 @@ function holdZoom() {
   heldOrigin = gridOrigin()
   if (!heldOrigin) return
   zoomHeldAt.value = mapZoom.value
+  // The threads stop swaying, the dust and the beams stop moving, Fate of the Vale's smoke stops
+  // flowing (connections-svg--held): each would repaint the layers, blur and masks in them, every
+  // frame of the zoom. The end's redraw (handleConnections) starts them again.
+  stopStrandLoop()
+  for (const { instance } of lasersByConn.values()) instance.setPaused(true)
+  svgEl?.classList.add('connections-svg--held')
   // Scaled by the compositor from the pixels they have (holdRaster, as the grid): a layer the size
   // of the stage, blur and masks in it, re-rasterised at every frame's scale costs more than the
   // redraws it replaces.
@@ -77,6 +88,8 @@ function releaseZoom() {
   for (const el of zoomLayers()) el.style.transform = ''
   for (const a of rasterHolds) a?.cancel()
   rasterHolds = []
+  for (const { instance } of lasersByConn.values()) instance.setPaused(false)
+  svgEl?.classList.remove('connections-svg--held')
   zoomHeldAt.value = null
   heldOrigin = null
   handleConnections(true)
@@ -1413,7 +1426,7 @@ function startStrandLoop() {
   if (strandLoop !== null) return
   const tick = (now: number) => {
     strandLoop = null
-    if (!strandLayer || strandLayer.size === 0 || reducedMotion?.matches) return
+    if (!strandLayer || strandLayer.size === 0 || reducedMotion?.matches || zoomHeldAt.value !== null) return
     if (now - lastStrandDraw >= STRAND_FRAME_MS) {
       lastStrandDraw = now
       strandLayer.draw(now / 1000, false)
@@ -1423,9 +1436,13 @@ function startStrandLoop() {
   strandLoop = window.requestAnimationFrame(tick)
 }
 
-function stopStrands() {
+function stopStrandLoop() {
   if (strandLoop !== null) cancelAnimationFrame(strandLoop)
   strandLoop = null
+}
+
+function stopStrands() {
+  stopStrandLoop()
   strandLayer?.destroy()
   strandLayer = null
 }
@@ -1726,6 +1743,12 @@ path.line.connection:not(.mine-cart-next-line){
   filter: none;
   stroke: rgba(132 202 199 / 0.7);
   stroke-dasharray: unset;
+}
+
+/* A zoom in progress (holdZoom): the smoke holds still. */
+.connections-svg--held .fate-of-the-vale-enemy-line,
+.connections-svg--held .fate-of-the-vale-enemy-line-glow {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
