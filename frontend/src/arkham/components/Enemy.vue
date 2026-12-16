@@ -164,8 +164,8 @@ function isCardAction(c: Message): boolean {
 
 const cardAction = computed(() => choices.value.findIndex(isCardAction))
 const canInteract = computed(() => abilities.value.length > 0 || cardAction.value !== -1)
-// An enemy in an investigator's hand (Hidden): pressed and marked as an encounter card in hand (Treachery.vue).
-const inHand = computed(() => props.enemy.placement.tag === 'HiddenInHand')
+// An enemy in an investigator's hand (as Player.vue counts it): pressed and marked as an encounter card in hand (Treachery.vue).
+const inHand = computed(() => props.enemy.placement.tag === 'HiddenInHand' || props.enemy.placement.tag === 'StillInHand')
 
 const inVoid = computed(() => props.enemy.placement.tag === 'OutOfPlay' && props.enemy.placement.contents === 'VoidZone')
 const global = computed(() => props.enemy.placement.tag === 'OtherPlacement' && props.enemy.placement.contents === 'Global')
