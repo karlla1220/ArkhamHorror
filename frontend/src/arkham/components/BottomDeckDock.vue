@@ -391,11 +391,6 @@ function onOpenChaosBag() {
   width: 64px;
 }
 
-.bdd-player-piles :deep(.view-discard-button.cards-under-indicator) {
-  width: 64px;
-  max-width: 64px;
-}
-
 .bdd-player-piles :deep(.discard-empty-frame) {
   width: 64px;
   height: 90px;
