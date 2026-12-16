@@ -27,5 +27,8 @@ test('an agenda or act on its back side is the one being resolved', async t => {
   assert.match(stranger('c03047b'), /03047bb\./, 'a versioned act shows its own back, not its front')
   assert.match(stranger('c03047a'), /03047ab\./)
   assert.match(stranger('c03047c'), /03047cb\./)
+  assert.match(stranger('c03321a'), /03321ab\./)
+  assert.match(stranger('c05286a'), /05286b\./, 'an act whose back is another card shows that card')
+  assert.match(stranger('c10607a'), /10607b\./)
   assert.equal(findResolvingAgendaAct({ agendas: { a: agenda('C') }, acts: {} }), null, 'a second chain front is not mid-resolution')
 })

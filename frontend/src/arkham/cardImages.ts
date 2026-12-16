@@ -168,12 +168,16 @@ export function agendaCode(agenda: Pick<Agenda, 'id' | 'flipped' | 'sequence'>, 
   return cardArt(agenda.id.replace(/a$/, ''), 'b')
 }
 
+const ACT_BACK_IS_CARD = ['c05286a', 'c05288a', 'c10607a']
+
 // Art code of an act's current side.
 export function actCode(act: Pick<Act, 'id' | 'sequence'>): string {
   const side = act.sequence.side.toLowerCase().replace('a', '')
-  // An act id's own trailing letter is a version, never a side: c03047b (The Stranger, version b) turns to 03047bb.
+  // No act id's trailing letter names the side it shows: it is the front's `a` (c03321a -> 03321ab)
+  // or a version (c03047b, The Stranger v.b -> 03047bb), so the side is always appended.
   const sidePart = side
-  let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
+  // These acts' backs are other cards, the act's own code with `b` (cdOtherSide): an enemy, Anette Mason 05286b.
+  let newId = side === 'b' && ACT_BACK_IS_CARD.includes(act.id) ? act.id.slice(1, -1) : act.id.replace(/^c/, '')
   if (sidePart === 'd') newId = newId.replace(/c$/, '')
   if (sidePart === 'f') newId = newId.replace(/e$/, '')
   if (sidePart === 'h') newId = newId.replace(/g$/, '')
