@@ -24,6 +24,7 @@ import {
 } from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
 import { localizeEnemyActionLabel } from './enemyActionLabel'
+import { collectMessageTags } from './protocolEnvelope'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -299,6 +300,10 @@ export function choiceVerb(
   if (c.kind === 'commit') return t('hud.skillTest.commit')
   if (c.kind === 'uncommit') return t('hud.skillTest.uncommit')
   if (c.targetRef?.inHand && c.actions.includes('Play')) return t('hud.cardSheet.play')
+  // A hand card the mulligan sets aside: the card view's button says so (the grid shows the card).
+  if (c.message.tag === MessageType.TARGET_LABEL && collectMessageTags(c.message.messages).some((tag) => tag.startsWith('InvestigatorMulligan'))) {
+    return t('hud.target.mulliganRedraw')
+  }
   if (!c.ability || c.isBasic) return null
   if (!c.actionCategory || c.actions.length === 0) return t('Use')
   const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]

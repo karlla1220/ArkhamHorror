@@ -94,6 +94,7 @@
     "availableHeader": "선택 가능한 항목",
     "mulliganHeader": "멀리건 — 다시 뽑을 카드를 손에서 선택하세요",
     "mulliganSelectedCount": "다시 뽑을 카드 {count}장",
+    "mulliganRedraw": "다시 뽑기",
     "enemyFightStat": "전투 {value}",
     "enemyEvadeStat": "회피 {value}",
     "enemyHpStat": "체력 {current}/{max}"
