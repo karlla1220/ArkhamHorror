@@ -2001,7 +2001,7 @@ button.hud-act--extra.hud-act--on {
 .hud-foot__item--clickable {
   cursor: pointer;
   border-color: var(--usable);
-  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 45%, transparent);
+  box-shadow: var(--usable-glow);
 }
 
 .hud-foot__item img {
@@ -2276,7 +2276,7 @@ button.hud-act--extra.hud-act--on {
 .hud-tarot-btn--actionable {
   cursor: pointer;
   border-color: var(--usable);
-  box-shadow: 0 0 8px color-mix(in oklch, var(--usable) 40%, transparent);
+  box-shadow: var(--usable-glow);
 }
 
 .hud-tarot-btn--reversed .hud-tarot-btn__img {
@@ -2481,10 +2481,20 @@ button.hud-act--extra.hud-act--on {
     row-gap: 1px;
     padding: 0 calc(var(--hud-seats-w, 0px) + 168px) 0 58px;
     border: 0;
-    border-top: 2px solid var(--gothic-gold-bright, #f3d999);
+    border-top: 2px solid var(--gothic-brass-strong);
     border-radius: 0;
     box-shadow: none;
     background: linear-gradient(180deg, rgba(16, 20, 30, 0.98), rgba(10, 13, 20, 0.98));
+  }
+  /* The row is a full-width strip: its state rings go inside it, the same colours as a tile's. */
+  .hud-identity--actionable {
+    box-shadow: inset 0 0 0 var(--ring) var(--usable), inset 0 0 12px color-mix(in oklch, var(--usable) 40%, transparent);
+  }
+  .hud-identity--highlighted {
+    box-shadow: inset 0 0 0 var(--ring) var(--hovered), inset 0 0 16px color-mix(in oklch, var(--hovered) 55%, transparent);
+  }
+  .hud-identity--playing-threat {
+    box-shadow: inset 0 0 0 calc(var(--ring) * 2) var(--threat), inset 0 0 18px color-mix(in oklch, var(--threat) 70%, transparent);
   }
   .hud-art {
     display: contents;
@@ -2549,6 +2559,7 @@ button.hud-act--extra.hud-act--on {
     height: 40px;
     padding: 0;
     justify-content: center;
+    border-radius: 50%;
   }
   .hud-foot__item--clue {
     right: calc(var(--hud-seats-w, 0px) + 118px);
@@ -2571,7 +2582,7 @@ button.hud-act--extra.hud-act--on {
     box-sizing: border-box;
     border-radius: 9px;
     background: #0b0e15;
-    border: 1px solid rgba(243, 217, 153, 0.7);
+    border: 1px solid var(--gothic-brass);
     font-size: 12px;
     line-height: 16px;
     text-align: center;
@@ -2597,7 +2608,7 @@ button.hud-act--extra.hud-act--on {
     width: 42px;
     height: 42px;
     padding: 0;
-    border: 1px solid rgba(243, 217, 153, 0.6);
+    border: 1px solid var(--gothic-brass);
     border-radius: 6px;
     overflow: hidden;
     background: #0b0e15;
