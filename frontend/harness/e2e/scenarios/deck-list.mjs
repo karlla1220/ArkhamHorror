@@ -1,6 +1,7 @@
 // A press on the deck opens its list, on a phone and a PC alike, and never draws by itself:
 // drawing is offered at the list's foot (and in the action dock). The HUD has no deck button
-// of its own any more, and a phone with no threat in play has no threat strip.
+// of its own any more, and a phone with no threat in play has no threat strip. The drawn card
+// takes its place in the hand's fan.
 export const fixture = 'gathering-3p.json'
 
 export async function setup() {}
@@ -62,7 +63,16 @@ export const steps = [
       })
       const open = await c.page('roland').locator('.card-row').count()
       if (open) throw new Error('the list is still open')
-      return `hand ${before.hand.length} → ${before.hand.length + 1}`
+      // A card that enters the hand keeps its fan place: the enter animation once wiped the
+      // card's whole style (the --fan-* variables), and nothing set it again until a later update.
+      const had = new Set(before.hand.map((card) => card.contents.id))
+      const drawn = (await roland(c)).hand.map((card) => card.contents.id).find((cid) => !had.has(cid))
+      const card = c.page('roland').locator(`.hand-fan > .card-container[data-index="${drawn}"]`)
+      await c.until('the drawn card in the fan', async () => (await card.count()) === 1 || 'not in the fan')
+      await c.sleep(800)
+      const style = (await card.getAttribute('style')) ?? ''
+      if (!style.includes('--fan-dx')) throw new Error(`drawn card's style: "${style}"`)
+      return `hand ${before.hand.length} → ${before.hand.length + 1}, the drawn card in its fan place`
     },
   },
 ]
