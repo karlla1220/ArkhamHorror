@@ -2398,12 +2398,22 @@ button.hud-act--extra.hud-act--on {
   .hud-sheet-card {
     display: grid;
     /* The heading's card a little wider than the assets' column below: a heading may break the line. */
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    /* The card apart from the information beside it, so the skills read as their own group. */
-    gap: 20px;
+    position: relative;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    /* The card with its actions under it; the name and the skills beside: both columns filled,
+       the card well apart from the information (more than any gap inside the skills' group). */
+    grid-template-areas:
+      'art name'
+      'art sub'
+      'art skills'
+      'acts skills';
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 28px;
+    row-gap: 4px;
     align-items: start;
   }
   .hud-sheet-card__art {
+    grid-area: art;
     width: 100%;
     aspect-ratio: 88 / 63;
     padding: 0;
@@ -2419,20 +2429,19 @@ button.hud-act--extra.hud-act--on {
     object-fit: cover;
   }
   .hud-sheet-card__info {
-    position: relative;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
+    display: contents;
   }
   /* The right column filled by what is read at a glance (the card itself is read in its view). */
   .hud-sheet-card__name {
+    grid-area: name;
+    min-width: 0;
     font-size: 19px;
     font-weight: 900;
     line-height: 1.2;
     padding-right: 26px;
   }
   .hud-sheet-card__info small {
+    grid-area: sub;
     font-size: 13px;
     color: rgba(255, 242, 204, 0.7);
   }
@@ -2440,27 +2449,32 @@ button.hud-act--extra.hud-act--on {
   /* The four skills close together, one group (the gap between them smaller than around it). */
   .hud-sheet-card__skills {
     display: grid;
+    grid-area: skills;
+    align-self: start;
     grid-template-columns: repeat(2, max-content);
     gap: 0 16px;
-    margin: 4px 0;
+    margin: 2px 0 0;
   }
   .hud-sheet-card__skills .hud-skill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
   }
+  /* As large as the column lets the group be: it fills the column's width. */
   .hud-sheet-card__skills .hud-num {
-    font-size: 30px;
+    font-size: 50px;
   }
   .hud-sheet-card__skills .hud-skill__icon {
-    font-size: 24px;
+    font-size: 36px;
   }
   /* The actions' glyphs, as on the desktop's card (.hud-acts), in the column's flow. */
   .hud-sheet .hud-sheet-card__acts {
+    grid-area: acts;
     position: static;
     display: flex;
-    align-self: flex-start;
-    gap: 6px;
+    justify-self: start;
+    align-self: start;
+    gap: 8px;
     padding: 3px 8px;
     font-size: 15px;
     color: rgba(255, 242, 204, 0.8);
@@ -2778,6 +2792,12 @@ button.hud-act--extra.hud-act--on {
     display: flex;
     padding: 0;
     background: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .hud-sheet .hud-sheet-card__acts .hud-act::before {
+    font-size: 26px;
   }
 }
 </style>
