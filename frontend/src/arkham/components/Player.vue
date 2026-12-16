@@ -493,6 +493,10 @@ function onBeforeEnter(el: Element) {
   el.style.width = '0'
 }
 
+/* The card's inline style is Vue's (the fan's --fan-* variables, the flight's
+ * name) and is set again only when the card re-renders: clear just what these
+ * hooks set, never the whole attribute, or a card drawn or searched in last
+ * keeps no fan place until some later update. */
 function onEnter(el: Element, done: () => void) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) { done(); return }
@@ -503,13 +507,13 @@ function onEnter(el: Element, done: () => void) {
 
   if (!idx) {
     const width = window.getComputedStyle(el).width
-    gsap.to(el, { opacity: 1, width, onComplete: () => { el.removeAttribute('style'); done() } })
+    gsap.to(el, { opacity: 1, width, clearProps: 'opacity,width', onComplete: done })
     return
   }
 
   const rect = rectMap.get(idx)
   rectMap.delete(idx)
-  if (!rect) { el.removeAttribute('style'); done(); return }
+  if (!rect) { done(); return }
 
   const startX = rect.left - finalRect.left
   const startY = rect.top - finalRect.top
@@ -528,7 +532,7 @@ function onEnter(el: Element, done: () => void) {
     .to(c, {
       startAt: { x: startX, y: startY, opacity: 1 },
       x: finalX, y: 0, duration: 0.3,
-      onComplete: () => { c.remove(); el.style.opacity = '1'; done() }
+      onComplete: () => { c.remove(); el.style.removeProperty('opacity'); done() }
     }, 'start')
 }
 
