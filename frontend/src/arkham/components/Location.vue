@@ -187,10 +187,12 @@ async function clicked(e: MouseEvent) {
       // Investigate focus: a lit location opens its ways to investigate it (an asset's too).
       if (boardHighlight.activeCategory.value === 'investigate' && boardHighlight.isFocusedTarget(id.value)) {
         openEntityPicker(id.value)
+      } else if (!finePointer.value && isBoardSurface(hub.value.surface) && choicesForEntity(id.value).length > 0) {
+        // A finger in an action window gets the place's target sheet, as a mouse does: its
+        // card as words and every way to use it as a row (move, investigate, its abilities).
+        openEntityPicker(id.value)
       } else if (!finePointer.value && (isBoardSurface(hub.value.surface) || cardAction.value === -1)) {
-        // A finger gets the place's card view, with every choice on it as a button (move,
-        // investigate, its abilities), as a hand card's tap gives; never the mouse's ability
-        // menu. A list that asks for a place (a spawn, a target) still takes it with one tap, below.
+        // Nothing to do here, only to read: the card view.
         openView()
       } else if (cardAction.value !== -1) {
         choose(cardAction.value)
