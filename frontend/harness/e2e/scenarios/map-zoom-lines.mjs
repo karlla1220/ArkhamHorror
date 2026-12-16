@@ -1,8 +1,11 @@
 // The connection lines stay on their cards through a zoom. While a pinch or the buttons' ease runs
 // the lines are not redrawn: their layers scale with the cards (Connections.vue, holdZoom /
 // followZoom), and the end redraws them once. Sampled after each paint, where a line starts on its
-// card does not move, held or redrawn. Needs lines, so the house is opened first (act-advance).
+// card does not move, held or redrawn. And the held map is not redrawn: mid-pinch it shows its old
+// pixels enlarged (holdRaster), soft, until the release redraws it sharp. Needs lines, so the house
+// is opened first (act-advance).
 import * as aa from './act-advance.mjs'
+import sharp from 'sharp'
 export const fixture = aa.fixture
 export const setup = aa.setup
 const watchLine = (p) => p.evaluate(() => {
@@ -30,6 +33,18 @@ const summary = (label, a) => {
   if (Math.max(...xs) - Math.min(...xs) > 0.01 || Math.max(...ys) - Math.min(...ys) > 0.01) throw new Error(`the line left its card: ${line}`)
   return line
 }
+// Mean squared Laplacian of a screenshot: how much fine detail it has.
+async function sharpness(png) {
+  const { data, info } = await sharp(png).greyscale().raw().toBuffer({ resolveWithObject: true })
+  let sum = 0, n = 0
+  for (let y = 1; y < info.height - 1; y++) for (let x = 1; x < info.width - 1; x++) {
+    const i = y * info.width + x
+    const l = 4 * data[i] - data[i - 1] - data[i + 1] - data[i - info.width] - data[i + info.width]
+    sum += l * l; n++
+  }
+  return Math.round(sum / n)
+}
+
 export const steps = [...aa.steps.slice(0, 3), {
   name: 'a pinch and a double tap: the line stays where it leaves its card, held and redrawn',
   run: async (c) => {
@@ -54,5 +69,28 @@ export const steps = [...aa.steps.slice(0, 3), {
     await c.sleep(1200)
     out.push(summary('double tap', await p.evaluate(() => window.__a)))
     return out
+  },
+}, {
+  name: 'mid-pinch the map shows its old pixels enlarged (soft); the release redraws it sharp',
+  run: async (c) => {
+    const p = c.page('roland')
+    await c.sleep(1500)
+    const box = await p.locator('.location-cards-scroller').boundingBox()
+    const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
+    const cdp = await p.context().newCDPSession(p)
+    const pts = (d) => [{ x: x - d / 2, y, id: 0 }, { x: x + d / 2, y, id: 1 }]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(60) })
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(60 + 15 * i) })
+      await new Promise((r) => setTimeout(r, 30))
+    }
+    await c.sleep(600)
+    const clip = { x: x - 120, y: y - 80, width: 240, height: 160 }
+    const held = await sharpness(await p.screenshot({ clip, path: `${c.outDir}/held.png` }))
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await c.sleep(800)
+    const after = await sharpness(await p.screenshot({ clip, path: `${c.outDir}/released.png` }))
+    if (!(held < after / 2)) throw new Error(`the held map was redrawn at its new scale: sharpness held ${held}, released ${after}`)
+    return `sharpness held ${held}, released ${after}`
   },
 }]
