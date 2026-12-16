@@ -247,6 +247,7 @@
     "ScenarioDeck": "시나리오 덱"
   },
   "scenarioBar": {
+    "counter": {"CurrentDepth": "깊이", "CiviliansSlain": "희생된 민간인", "StrengthOfTheAbyss": "심연의 힘", "SignOfTheGods": "신들의 표식", "CthulhuRage": "격노", "Distortion": "왜곡", "Target": "표적", "Scrap": "고철", "Switch": "스위치", "DarknessLevel": "어둠", "SpiritualDisturbance": "영적 교란"},
     "ariaLabel": "시나리오 상태 바",
     "referenceCard": "시나리오 참조 카드",
     "agendaShort": "사건",

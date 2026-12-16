@@ -177,6 +177,31 @@ const referenceImageUrl = computed(() =>
 
 // Chaos bag special token totals (Bless / Curse / Frost / Blood)
 const bagTokens = computed(() => props.scenario.chaosBag?.chaosTokens ?? [])
+/* The scenario's own numbers, which Scenario.vue draws beside the reference card (a player has
+ * to open it to see them): in the totals as well, each under the scenario's set icon -- this
+ * scenario's number -- and a short name, which tells two apart (Written in Rock has scrap and
+ * switches at once). The same conditions as there: strength of the abyss shows at 0, the rest
+ * once they count something; Laid to Rest's horror on the card is its spiritual disturbance. */
+const counters = computed(() => {
+  const { counts, tokens } = props.scenario
+  const rows: [string, number | undefined, boolean][] = [
+    ['CurrentDepth', counts.CurrentDepth, false],
+    ['CiviliansSlain', counts.CiviliansSlain, false],
+    ['StrengthOfTheAbyss', counts.StrengthOfTheAbyss, true],
+    ['SignOfTheGods', counts.SignOfTheGods, false],
+    ['CthulhuRage', counts.CthulhuRage, false],
+    ['Distortion', counts.Distortion, false],
+    ['Target', tokens[TokenType.Target], false],
+    ['Scrap', tokens[TokenType.Scrap], false],
+    ['Switch', tokens[TokenType.Switch], false],
+    ['DarknessLevel', tokens[TokenType.DarknessLevel], false],
+    ['SpiritualDisturbance', props.scenario.id === 'c90054' ? tokens[TokenType.Horror] : undefined, false],
+  ]
+  return rows
+    .filter(([, n, atZero]) => (atZero ? n !== undefined : Boolean(n)))
+    .map(([key, n]) => ({ key, n: n ?? 0, label: t(`hud.scenarioBar.counter.${key}`) }))
+})
+
 const blessCount = computed(
   () => bagTokens.value.filter((tk) => tk.face === 'BlessToken').length,
 )
@@ -422,6 +447,15 @@ const actEntries = computed(() =>
         <span v-if="bloodCount > 0" class="stb-total-pill stb-total-pill--bag">
           <img :src="imgsrc('chaos-tokens/ct-blood.png')" alt="" class="stb-token-icon" />
           {{ bloodCount }}
+        </span>
+        <span v-for="c in counters" :key="c.key" class="stb-total-pill stb-total-pill--counter" :title="c.label">
+          <span
+            v-if="setIconUrl && !setIconMissing"
+            class="stb-counter-icon"
+            :style="{ maskImage: `url(${setIconUrl})`, WebkitMaskImage: `url(${setIconUrl})` }"
+            aria-hidden="true"
+          />
+          <small class="stb-counter-name">{{ c.label }}</small><b class="stb-counter-num">{{ c.n }}</b>
         </span>
       </div>
     </div>
@@ -875,6 +909,29 @@ const actEntries = computed(() =>
   grid-auto-flow: column;
   grid-template-rows: auto auto;
   gap: 2px 12px;
+}
+
+/* A scenario counter: the set icon in gold (as the emblem), its short name, its number. */
+.stb-total-pill.stb-total-pill--counter {
+  gap: 4px;
+  /* The name in the app's body face; the number keeps the totals' (.stb-counter-num). */
+  font-family: inherit;
+}
+.stb-counter-num {
+  font-family: "BonMyeongjo", serif;
+}
+.stb-counter-icon {
+  flex: none;
+  width: 18px;
+  height: 20px;
+  background: linear-gradient(180deg, #f1d79a, #b08a48);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.stb-counter-name {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(246, 234, 208, 0.72);
 }
 
 /* The token's own art and its number, no pill. */
