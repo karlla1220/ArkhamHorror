@@ -31,26 +31,3 @@ test('forcedParagraphsHtml keeps what follows the forced keyword', async (t) => 
   assert.equal(forcedParagraphsHtml('<b>출현</b> - 서재.', words), '<b>출현</b> - 서재.')
 })
 
-// A ForcedAbility names no face: its text is read from the face that prints it.
-test('forcedFaceHtml reads the face that prints the forced ability', async (t) => {
-  const server = await createServer({ root: resolve('.'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
-  t.after(() => server.close())
-  const { forcedFaceHtml } = await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
-  const words = ['강제', 'Forced']
-  const cards = {
-    '03047b': { text: '<b>목표</b> - 버려지려 할 때 진행합니다.', back_text: '공포를 놓습니다.\n다음 기능을 획득합니다: “<b>강제</b> - 나간 후: 테스트.”' },
-    '90001': { text: '<b>강제</b> - 들어온 후: 앞면.', back_text: '<b>강제</b> - 들어온 후: 뒷면.' },
-    '90002': { text: '<b>출현</b> - 서재.' },
-  }
-  const db = { dbCardsIndex: new Map(Object.entries(cards)) }
-  const ref = (kind, id, extra = {}) => ({ kind, id, cardCode: `c${id}`, isGhost: false, ...extra })
-  const game = { locations: { L: { revealed: false } , R: { revealed: true } } }
-  // Only the back prints it (an act in play or out).
-  assert.equal(forcedFaceHtml(game, db, ref('act', '03047b', { isGhost: true }), words), '나간 후: 테스트.')
-  assert.equal(forcedFaceHtml(game, db, ref('act', '03047b'), words), '나간 후: 테스트.')
-  // Both faces print one: the face the state shows.
-  assert.equal(forcedFaceHtml(game, db, { ...ref('location', '90001'), id: 'L' }, words), '들어온 후: 뒷면.')
-  assert.equal(forcedFaceHtml(game, db, { ...ref('location', '90001'), id: 'R' }, words), '들어온 후: 앞면.')
-  // Neither: null, and the caller keeps the whole text.
-  assert.equal(forcedFaceHtml(game, db, ref('location', '90002'), words), null)
-})

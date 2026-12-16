@@ -16,6 +16,7 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import type { EntityRef, InterpretedChoice } from '@/arkham/interpreter'
+import { entityFace } from '@/arkham/interpreter/entityFace'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { isTypingTarget } from '@/arkham/helpers'
 import FocusStage from '@/arkham/components/FocusStage.vue'
@@ -375,6 +376,7 @@ const spotlightRef = computed<EntityRef | null>(() => {
       inPlay: true,
       inHand: false,
       isGhost: false,
+      face: entityFace(props.game, 'enemy', spotlightEnemy.value.id, spotlightEnemy.value.cardCode),
     }
   }
   const active = hoveredOption.value ?? pickerChoices.value[0]

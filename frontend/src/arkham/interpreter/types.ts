@@ -6,6 +6,8 @@ import type { Message, TokenType } from '@/arkham/types/Message'
 import type { Question, QuestionType } from '@/arkham/types/Question'
 import type { Source } from '@/arkham/types/Source'
 
+import type { Face } from './entityFace'
+
 export type EntityKind =
   | 'investigator'
   | 'enemy'
@@ -35,6 +37,8 @@ export interface EntityRef {
   inPlay: boolean
   inHand: boolean
   isGhost: boolean
+  /** The face the state shows (entityFace): its name, text and art follow it. */
+  face: Face
 }
 
 export interface IndexedChoice {
