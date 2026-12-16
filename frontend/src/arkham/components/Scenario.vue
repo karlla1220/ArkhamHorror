@@ -3986,7 +3986,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   align-self: center;
   position: relative;
   z-index: var(--z-board-locations);
-  transition: transform 0.2s ease;
+  /* No transition on the zoom: an eased scale runs on the compositor while the connection lines
+     are drawn from the cards' rects on the main thread, so the lines trailed the cards, and a
+     pinch re-centring on a mid-transition rect drifted from the fingers. */
 }
 
 .location-cards-container {
