@@ -372,8 +372,13 @@ export function formatChoiceDescriptionHtml(
   if (choice.isBasic) return null
   // No engine tooltip: show the source card's translated text instead of nothing, narrowed
   // to the paragraphs of this ability's kind (an attached 영혼의 고문's ➤, not its 폭로).
-  const code = normalizeCardCode(choice.sourceRef?.cardCode)
-  const text = code ? dbCards?.getDbCard?.(code)?.text : null
+  // An ability another card grants (act 2b's “강제 - 이 장소에서 나간 후…” on a location) names
+  // the granting card in its cardCode: read that card, back included, not the location's own text.
+  const own = normalizeCardCode(choice.sourceRef?.cardCode)
+  const granter = normalizeCardCode(choice.ability?.cardCode)
+  const granted = granter && own && granter.replace(/[ab]$/, '') !== own.replace(/[ab]$/, '')
+  const card = dbCards?.getDbCard?.((granted ? granter : own) ?? '')
+  const text = granted ? [card?.text, card?.back_text].filter(Boolean).join('\n') : card?.text
   return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
 }
 
