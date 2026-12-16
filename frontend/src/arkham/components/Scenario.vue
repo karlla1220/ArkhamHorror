@@ -3713,7 +3713,9 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     background: none;
     overflow: visible;
   }
-  .left-hud-column__top {
+  /* Over the base rule below (later in the file, so it won: overflow-y auto made the column
+     scroll sideways too, and a modifier pip's overhang shifted the sheet 16px when pressed). */
+  .left-hud-column .left-hud-column__top {
     overflow: visible;
   }
   /* The other seats' portraits in one line at the row's right end (PlayerTabs); the row's

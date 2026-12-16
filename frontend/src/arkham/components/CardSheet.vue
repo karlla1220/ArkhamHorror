@@ -20,7 +20,8 @@ import { useDbCardStore } from '@/stores/dbCards'
 
 const props = withDefaults(
   defineProps<{
-    game: Game
+    // Only to name the choices' buttons: a card read with no choice (a modifier's source) needs none.
+    game?: Game | null
     code: string
     eyebrow?: string
     choices?: InterpretedChoice[]
@@ -32,7 +33,7 @@ const props = withDefaults(
     prevCode?: string | null
     nextCode?: string | null
   }>(),
-  { eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
+  { game: null, eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
 )
 const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [] }>()
 
@@ -44,7 +45,7 @@ const image = computed(() => cardImage(text.cleanCode.value, props.flipped ? 'b'
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
 // The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
 // and a press on its menu row read alike (AGENTS.md, Screen rules).
-const labelOf = (c: InterpretedChoice) => choiceRowTitle(c, props.game, dbCards, t, te)
+const labelOf = (c: InterpretedChoice) => (props.game ? choiceRowTitle(c, props.game, dbCards, t, te) : '')
 const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c), basic: c.isBasic })))
 
 /* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
