@@ -184,15 +184,12 @@
     "tools": "Tools",
     "keyword": {
       "Retaliate": {
-        "name": "Retaliate",
         "text": "This enemy attacks you (it does not exhaust)"
       },
       "Elusive": {
-        "name": "Elusive",
         "text": "After the attack, it disengages, moves to a connecting location and exhausts"
       },
       "Alert": {
-        "name": "Alert",
         "text": "This enemy attacks you, engaged or not (it does not exhaust)"
       },
       "when": {
@@ -483,5 +480,45 @@
     "pause": "Pause the music",
     "volume": "Music volume",
     "credit": "Music by {artist} on YouTube"
+  },
+  "keyword": {
+    "Hunter": {
+      "name": "Hunter",
+      "rule": "During the enemy phase, if it is ready and unengaged, it moves one connecting location along the shortest path toward the nearest investigator. It does not move if an investigator is already at its location."
+    },
+    "Patrol": {
+      "name": "Patrol",
+      "rule": "During the enemy phase, if it is ready and unengaged, it moves one connecting location along the shortest path toward the location named beside the keyword."
+    },
+    "Retaliate": {
+      "name": "Retaliate",
+      "rule": "Each time an investigator fails a skill test while attacking it while it is ready, it attacks that investigator. It does not exhaust after a retaliate attack."
+    },
+    "Alert": {
+      "name": "Alert",
+      "rule": "Each time an investigator fails a skill test while evading it, it attacks that investigator, whether engaged or not. It does not exhaust after an alert attack."
+    },
+    "Elusive": {
+      "name": "Elusive",
+      "rule": "If it attacks or is attacked while ready, after that attack it disengages from all investigators, moves to a connecting location (one with no investigators if able) and exhausts."
+    },
+    "Aloof": {
+      "name": "Aloof",
+      "rule": "It does not engage investigators by itself: engage it with an engage action. It cannot be attacked while it is not engaged with an investigator."
+    },
+    "Massive": {
+      "name": "Massive",
+      "rule": "While ready, it is engaged with each investigator at its location, and during the enemy phase it attacks each of them in turn."
+    },
+    "Swarming": {
+      "name": "Swarming",
+      "rule": "When it enters play, the top cards of your deck go beneath it as swarm cards. Each swarm card is attacked and attacks separately; the host cannot be defeated while it has swarm cards."
+    },
+    "Relentless": {
+      "name": "Relentless",
+      "rule": "During the enemy phase, after it has attacked, it readies and attacks the investigators engaged with it a second time."
+    },
+    "added": "Added by an effect",
+    "removed": "Removed by an effect"
   }
 }
