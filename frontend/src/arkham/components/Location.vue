@@ -1378,7 +1378,7 @@ img.card.source-highlight {
   position: relative;
   z-index: var(--z-index-5);
   transform: translateY(calc(var(--scene-enemy-width-massive) * -0.45));
-  filter: drop-shadow(-6px 6px 10px rgb(0 0 0 / 0.75));
+  filter: drop-shadow(-8px 8px 12px color-mix(in oklch, #7a1016 80%, transparent));
 }
 .location-asset-column > .enemy--closing-in:last-child {
   transform: translate(calc(var(--scene-enemy-width-massive) * -0.3 - 10px), calc(var(--scene-enemy-width-massive) * -0.45));
@@ -1388,10 +1388,8 @@ img.card.source-highlight {
     transform: translate(calc(var(--scene-enemy-width-massive) * -0.3), calc(var(--scene-enemy-width-massive) * -0.45));
   }
 }
-/* The location under it: a red shadow, deepest at the enemy's top right, fading before the clue disc. */
-.card-frame--massive {
-  filter: drop-shadow(0 0 10px color-mix(in oklch, var(--threat) 85%, transparent)) drop-shadow(0 0 22px color-mix(in oklch, #7a1016 70%, transparent));
-}
+/* The enemy casts a red shadow over the location from its side (top right), fading before the clue disc:
+   on the card only, no glow around it. */
 .card-frame--massive::after {
   content: '';
   position: absolute;
