@@ -1016,6 +1016,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         </template>
         <span class="st-cause-line__verb">{{ causeVerb }}</span>
       </p>
+      </template>
+
+      <!-- The target's keywords that answer this test: first in the body, so they have the
+           column's whole width (the head beside a phone's card is ~220px). -->
       <ul v-if="targetKeywords.length > 0" class="st-keywords">
         <li
           v-for="k in targetKeywords"
@@ -1033,8 +1037,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <span v-if="!k.off" class="st-keyword__when">{{ t(`hud.skillTest.keyword.when.${k.when}`) }}</span>
         </li>
       </ul>
-      </template>
-
       <!-- Optional ST.1~ST.8 bar -->
       <div v-if="showSteps || debug.active" class="st-steps-bar">
         <span :class="{ active: skillTest.step === 'DetermineSkillOfTestStep' }">ST.1</span>
@@ -1758,7 +1760,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
    verdict, so nothing moves. */
 .st-keywords {
   list-style: none;
-  margin: 6px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -1803,7 +1805,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-keyword--off { opacity: 0.5; border-left-color: #555; }
 .st-keyword--off .st-keyword__name { text-decoration: line-through; color: #bbb; }
 .st-keyword__why { font-size: 0.75rem; color: #c9c9c9; grid-column: 2 / 4; }
-/* One line on every screen: the text is written short, and a phone's ~220px head cuts its end. */
+/* One line on every screen: the text is written short, and a narrow screen cuts its end. */
 .st-keyword__text,
 .st-keyword__why {
   min-width: 0;
