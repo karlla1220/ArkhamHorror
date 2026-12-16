@@ -1127,6 +1127,7 @@ function settleZoom() {
   gridRasterHold?.cancel()
   gridRasterHold = null
   connectionsRef.value?.releaseZoom()
+  setMusicZoom()
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
   updateCellDimensions()
   updateLayoutPadding()
@@ -1759,9 +1760,16 @@ watchEffect(() => {
   grid.style.transform = `scale(${z})`
   // tokens.css: rings and glows on the map keep their on-screen weight at any zoom
   grid.style.setProperty('--counter-zoom', String(1 / z))
-  // The stage's room for the music player and what sizes with the map (Scenario's CSS, MapMusicPlayer).
+  // The stage's room for the music player beside the map (Scenario's CSS); the lines set their own.
   grid.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-zoom', String(z))
+  if (!zoomBusy()) setMusicZoom()
 }, { flush: 'post' })
+/* The music player's own zoom (MapMusicPlayer): a pinch or an ease leaves it at the zoom it started
+ * from and settleZoom catches it up. Scaled every frame, the player and its YouTube frame were
+ * rasterised again on each. Its room (--map-zoom) still follows, so the map does not jump at the end. */
+function setMusicZoom() {
+  mapGrid()?.closest<HTMLElement>('.location-cards-stage')?.style.setProperty('--map-music-zoom', String(locationsZoom.value || 1))
+}
 /* Nothing in this template reads the zoom (the grid's and the stage's styles are written above):
  * a read here re-rendered the whole board, and the PlayerTabs slot with its tabs, on every frame of
  * a pinch or an ease. The slider and the lines read it in their own renders through this. */
