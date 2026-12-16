@@ -110,7 +110,8 @@ const abilities = computed(() => {
 const tokenOverrides = { Damage: { type: 'damage' } }
 const cardAction = computed(() => choices.value.findIndex(canInteract))
 const canUseMobileAbilityMenu = computed(() => !finePointer.value && props.isInHand && abilities.value.length > 0)
-const canHighlight = computed(() => cardAction.value !== -1 || canUseMobileAbilityMenu.value)
+// Its own abilities light it too, as an enemy's or an asset's do.
+const canHighlight = computed(() => cardAction.value !== -1 || abilities.value.length > 0)
 
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
@@ -124,12 +125,12 @@ function handleCardClick() {
     showAbilities.value = true
     return
   }
-  if (cardAction.value === -1 && !finePointer.value) {
-    openView()
+  if (cardAction.value !== -1) {
+    emits('choose', cardAction.value)
     return
   }
-
-  emits('choose', cardAction.value)
+  // The card view lists this card's choices; a mouse reads an idle card by hover instead.
+  if (abilities.value.length > 0 || !finePointer.value) openView()
 }
 
 /* A card whose identity has been retargeted is really something else underneath
@@ -265,9 +266,10 @@ const wireModifiers = computed(() =>
   border-radius: 5px;
 }
 
+/* A treachery is the scenario acting on you, so its usable ring is --threat, not --select. */
 .treachery--can-interact {
-  border: var(--ring) solid var(--select);
-  box-shadow: var(--select-glow);
+  border: var(--ring) solid var(--threat);
+  box-shadow: var(--threat-glow);
   cursor:pointer;
 }
 
