@@ -2356,14 +2356,15 @@ button.hud-act--extra.hud-act--on {
   .hud-sheet {
     display: none;
   }
+  /* The investigator on the assets' two columns: the card left, its name and numbers right. */
   .hud-sheet-card {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
   }
   .hud-sheet-card__art {
-    flex: none;
-    width: 150px;
+    width: 100%;
     aspect-ratio: 88 / 63;
     padding: 0;
     border: 1px solid rgba(214, 184, 122, 0.6);
@@ -2378,11 +2379,11 @@ button.hud-act--extra.hud-act--on {
     object-fit: cover;
   }
   .hud-sheet-card__info {
-    flex: 1;
+    position: relative;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
   }
   .hud-sheet-card__name {
     font-size: 15px;
@@ -2392,22 +2393,31 @@ button.hud-act--extra.hud-act--on {
     font-size: 11px;
     color: rgba(255, 242, 204, 0.7);
   }
+  /* The four skills two by two, read at a glance: each icon beside its number. */
   .hud-sheet-card__skills {
-    display: flex;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 4px 18px;
+  }
+  .hud-sheet-card__skills .hud-skill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .hud-sheet-card__skills .hud-num {
-    font-size: 16px;
+    font-size: 22px;
   }
   .hud-sheet-card__skills .hud-skill__icon {
-    font-size: 15px;
+    font-size: 19px;
   }
   .hud-sheet-card__acts {
-    font-size: 12px;
+    font-size: 13px;
     color: rgba(255, 242, 204, 0.8);
   }
   .hud-sheet-card__pip {
-    align-self: flex-start;
+    position: absolute;
+    top: 0;
+    right: 0;
   }
   .hud--phone-open .hud-sheet {
     order: -1;
@@ -2430,9 +2440,22 @@ button.hud-act--extra.hud-act--on {
   .hud--phone-open .hud-sheet > * {
     flex-shrink: 0;
   }
-  /* Assets as low tiles, three or four to a row; a tap opens the card view. */
+  /* Assets as low tiles, two to a row, the investigator's card above on the same columns;
+     a tap opens the card view. */
   .hud-sheet .hud-slots-grid {
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The end turn has a line of its own under the sheet (ActionCommandDock puts the button in
+     it), not over the sheet's last tiles. Only while the button is there. */
+  :global(.left-hud-column:has(.action-command-dock--docked .cmd-btn--end-turn:not(:disabled)) .hud--phone-open::after) {
+    content: '';
+    order: -1;
+    flex: none;
+    align-self: flex-start;
+    width: min(100%, var(--layout-foot-max));
+    height: 60px;
+    background: rgba(12, 15, 22, 0.98);
+    border-top: 1px solid rgba(196, 169, 118, 0.2);
   }
   .hud-sheet :deep(.hud-slot-cell__art) {
     aspect-ratio: auto;
@@ -2450,8 +2473,7 @@ button.hud-act--extra.hud-act--on {
     width: 14px;
     height: 14px;
   }
-  /* The deck dock above, the piles last: the end-turn button sits at their right
-     (ActionCommandDock). With the dock here, the discard button repeats the dock's
+  /* The deck dock above, the piles last (the end-turn button has its own line below). With the dock here, the discard button repeats the dock's
      discard (same cards, same choices), so it goes. */
   .hud-sheet-decks {
     order: 1;
@@ -2460,7 +2482,6 @@ button.hud-act--extra.hud-act--on {
     order: 2;
     min-height: 40px;
     align-items: center;
-    padding-right: 150px;
   }
   .hud-sheet:has(.bottom-deck-dock) .hud-pile-btn--discard {
     display: none;
