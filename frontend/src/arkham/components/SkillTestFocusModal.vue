@@ -166,8 +166,10 @@ const watchingOnly = computed(() => {
 // This seat was asked something that is not the test's (an act's objective, a card's own
 // prompt, a reaction to an enemy defeated): it is answered where it would be outside a
 // test, with the test folded meanwhile.
+// Asked at all, not "has choices": an amount to name (Crystal Pendulum) has none, and the test
+// stayed open over the choice window that asks it.
 const ownElsewhere = computed(
-  () => choices.value.length > 0 && hub.value.surface !== 'skillTest' && !yieldedToNestedAction.value,
+  () => Boolean(props.game.question?.[props.playerId]) && hub.value.surface !== 'skillTest' && !yieldedToNestedAction.value,
 )
 const asPill = computed(() => watchingOnly.value || ownElsewhere.value)
 // Still free to open it and look.
