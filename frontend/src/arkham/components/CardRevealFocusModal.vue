@@ -6,6 +6,7 @@ import FocusStage from '@/arkham/components/FocusStage.vue'
 import { computed, nextTick, ref, watch, type CSSProperties } from 'vue'
 import { takeEncounterDraw } from '@/arkham/cardFlight'
 import { useI18n } from 'vue-i18n'
+import { imgsrc } from '@/arkham/helpers'
 import CardView from '@/arkham/components/Card.vue'
 import SceneEnemyCard from '@/arkham/components/SceneEnemyCard.vue'
 import { useCardText } from '@/arkham/composables/useCardText'
@@ -73,6 +74,14 @@ const isFlipped = computed(() => Boolean(contents.value.isFlipped))
 const { cleanCode, dbCard, title: cardTitle, subname: cardSubname, typeLabel: cardTypeLabel, traits: cardTraits, textHtml: cardTextHtml, flavor: cardFlavor } =
   useCardText(rawCode, isFlipped, computed(() => props.title))
 
+// The revealed enemy's attack, drawn after the stat line as its two tokens (as the threat area does).
+const tokenArt = { damage: imgsrc('tokens/damage-token.png'), horror: imgsrc('tokens/horror-token.png') }
+const liveAttack = computed<{ damage: number; horror: number } | null>(() => {
+  const enemy = Object.values(props.game.enemies ?? {}).find((e) => e.cardId === currentCardId.value)
+  if (!enemy || ((enemy.healthDamage ?? 0) === 0 && (enemy.sanityDamage ?? 0) === 0)) return null
+  return { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
+})
+
 // Live stat line if this card corresponds to an Enemy or Location on the board
 const liveStatsLine = computed<string | null>(() => {
   const cid = currentCardId.value
@@ -89,10 +98,7 @@ const liveStatsLine = computed<string | null>(() => {
     if (enemy.modifiedEvade !== null && enemy.modifiedEvade !== undefined) {
       parts.push(t('hud.picker.enemyEvade', { value: enemy.modifiedEvade }))
     }
-    if ((enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0) {
-      parts.push(`${t('hud.investigatorHud.attackShort')} ♥${enemy.healthDamage ?? 0} 🧠${enemy.sanityDamage ?? 0}`)
-    }
-    return parts.length > 0 ? parts.join(' · ') : null
+    return parts.length > 0 || liveAttack.value ? parts.join(' · ') : null
   }
   const location = Object.values(props.game.locations ?? {}).find((l) => l.cardId === cid)
   if (location && location.revealed) {
@@ -180,7 +186,11 @@ const isTreacheryCard = computed(
       <span v-if="cardTraits" class="crf-meta__traits">{{ cardTraits }}</span>
     </div>
 
-    <div v-if="liveStatsLine" class="crf-stats-pill">{{ liveStatsLine }}</div>
+    <div v-if="liveStatsLine !== null" class="crf-stats-pill">
+      {{ liveStatsLine }}<template v-if="liveAttack"><template v-if="liveStatsLine"> · </template>{{ t('hud.investigatorHud.attackShort') }}
+        <span class="crf-attack"><img :src="tokenArt.damage" alt="" />{{ liveAttack.damage }}</span>
+        <span class="crf-attack crf-attack--horror"><img :src="tokenArt.horror" alt="" />{{ liveAttack.horror }}</span></template>
+    </div>
 
     <div v-if="cardTextHtml" class="crf-rules" v-html="cardTextHtml" />
 
@@ -346,6 +356,25 @@ const isTreacheryCard = computed(
   font-size: 0.82rem;
   font-weight: 800;
   text-shadow: none;
+}
+
+.crf-attack {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 400 0.9rem / 1 Arkham, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  vertical-align: -1px;
+}
+
+/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.crf-attack img {
+  width: auto;
+  height: 14px;
+}
+
+.crf-attack--horror img {
+  height: calc(14px * var(--horror-token-height));
 }
 
 .crf-rules {

@@ -584,7 +584,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           <div class="button-group" :class="{ 'button-group--skip-all-pending': isCurrentPlayersInvestigator && skipAllInProgress }">
             <span class="action-container wide-only">
               <i class="spade" v-if="spadeInjury"></i>
-              <i class="heart" v-if="heartInjury"></i>
+              <i class="heart" v-if="heartInjury" :style="{ '--damage-token': `url(${imgsrc('tokens/damage-token.png')})` }"></i>
               <i class="diamond" v-if="diamondInjury"></i>
               <i class="club" v-if="clubInjury"></i>
               <i class="action" v-for="n in investigator.remainingActions" :key="n" :class="{ 'action--blocked': n <= blockedActions }" :data-image-id="n <= blockedActions ? blockedActionSources[n - 1] : undefined" :title="n <= blockedActions ? $t('gameUi.actionBlocked') : undefined"></i>
@@ -1301,8 +1301,14 @@ i.heart {
   margin-right: 4px;
   filter: drop-shadow(0 0 2px white);
 
+  /* drawn as the damage token, as every heart on the table is */
   &:before {
-    content: "♥️";
+    content: "";
+    display: inline-block;
+    width: calc(1em * 185 / 229);
+    height: 1em;
+    vertical-align: -0.1em;
+    background: var(--damage-token) center / contain no-repeat;
   }
 }
 
