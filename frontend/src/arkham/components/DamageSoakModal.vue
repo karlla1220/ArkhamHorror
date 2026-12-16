@@ -402,20 +402,19 @@ function pick(index: number) {
   padding: 2px;
 }
 
-/* Candle-lit paper, as every choice row: what is lit on the dark. */
+/* Dark glass with a brass edge, as the reveal's stat line: the scene is dark, and the kind of
+   each meter and button is told by its token, not by a red or blue panel. */
 .recipient-card {
   width: 214px;
   padding: 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(60, 32, 10, 0.6);
+  border-radius: 10px;
+  border: 1px solid var(--gothic-brass-subtle);
   background:
-    var(--paper-candle-light),
-    var(--paper-candle-dark),
-    var(--paper-grain),
-    var(--paper-stains),
-    var(--paper-base);
-  color: var(--paper-ink);
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255, 186, 104, 0.08), transparent 70%),
+    linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+  color: #eadfc6;
   text-shadow: none;
+  transition: border-color 0.15s ease;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -437,15 +436,18 @@ function pick(index: number) {
   height: 66px;
   object-fit: cover;
   border-radius: 5px;
-  border: 1px solid rgba(46, 36, 24, 0.45);
+  border: 1px solid var(--gothic-brass-subtle);
 }
 .recipient-card__who {
   min-width: 0;
 }
+.recipient-card:hover {
+  border-color: var(--gothic-brass-strong);
+}
 .recipient-card__role {
   font-size: 0.68rem;
   font-weight: 700;
-  color: #6b5638;
+  color: var(--gothic-brass);
 }
 .recipient-card__name {
   font-size: 0.9rem;
@@ -486,8 +488,6 @@ function pick(index: number) {
   font-size: 0.68em;
   opacity: 0.6;
 }
-.meter--health .meter__left { color: #8a1f17; }
-.meter--sanity .meter__left { color: #25307a; }
 .meter__left--zero { color: var(--threat) !important; }
 
 .meter__track {
@@ -497,13 +497,13 @@ function pick(index: number) {
   gap: 2px;
   padding: 4px 8px;
   border-radius: 4px;
+  /* a groove cut into the panel, lit from below as by the candle */
   background:
-    radial-gradient(ellipse at 50% 120%, rgba(255, 170, 80, 0.22), transparent 60%),
-    linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
+    radial-gradient(ellipse at 50% 130%, rgba(255, 170, 80, 0.16), transparent 60%),
+    rgba(0, 0, 0, 0.38);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--gothic-brass) 60%, transparent),
-    inset 0 1px 0 rgba(255, 220, 160, 0.15),
-    0 1px 4px rgba(0, 0, 0, 0.6);
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px var(--gothic-brass-subtle);
 }
 .meter__slot {
   width: var(--slot-w);
@@ -553,9 +553,10 @@ function pick(index: number) {
   font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
-  border: 1px solid transparent;
-  color: #fff7ef;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  border: 1px solid var(--gothic-brass-subtle);
+  background: var(--gothic-btn-bg);
+  color: #eadfc6;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 .assign-btn img {
   width: auto;
@@ -566,15 +567,8 @@ function pick(index: number) {
 }
 .assign-btn:hover {
   transform: translateY(-1px);
-  filter: brightness(1.1);
-}
-.assign-btn--damage {
-  background: linear-gradient(180deg, #8d2a22, #5e1813);
-  border-color: #c45a4c;
-}
-.assign-btn--horror {
-  background: linear-gradient(180deg, #2c3f82, #1b2757);
-  border-color: #5a72c4;
+  background: var(--gothic-btn-hover);
+  border-color: var(--gothic-brass-strong);
 }
 .assign-btn--all {
   grid-column: 1 / -1;
@@ -584,7 +578,8 @@ function pick(index: number) {
 .assign-btn__last {
   padding: 0 6px;
   border-radius: 99px;
-  background: rgba(0, 0, 0, 0.35);
+  background: color-mix(in oklch, var(--threat) 70%, black);
+  color: #fff3ec;
   font-size: 0.7rem;
   font-weight: 600;
 }
