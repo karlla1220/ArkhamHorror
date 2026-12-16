@@ -486,7 +486,6 @@ function isHtmlElement(el: Element): el is HTMLElement { return el instanceof HT
 function onBeforeEnter(el: Element) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) return
-  if (el.classList.contains('committed-skills')) return
   const idx = el.dataset.index
   if (!idx || !rectMap.has(idx)) return
   el.style.opacity = '0'
@@ -500,7 +499,6 @@ function onBeforeEnter(el: Element) {
 function onEnter(el: Element, done: () => void) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) { done(); return }
-  if (el.classList.contains('committed-skills')) { el.removeAttribute('style'); done(); return }
 
   const idx = el.dataset.index
   const finalRect = el.getBoundingClientRect()
@@ -539,7 +537,6 @@ function onEnter(el: Element, done: () => void) {
 function onLeave(el: Element, done: () => void) {
   if (!isHtmlElement(el)) return
   if (el.hasAttribute('data-card-movement')) { done(); return }
-  if (el.classList.contains('committed-skills')) { done(); return }
   const idx = el.dataset.index
   if (!idx) { done(); return }
   rectMap.set(idx, el.getBoundingClientRect())
@@ -860,14 +857,14 @@ function pageHand(step: 1 | -1) {
           />
           </GroupItem>
 
-          <!-- An encounter card in hand stands in a .card-container as a hand card does: the fan's rules position that. -->
+          <!-- An encounter card in hand stands in a .card-container as a hand card does: the fan's rules position
+               that, and the enter/leave hooks read its data-index (the card's id, as a hand card's). -->
           <GroupItem v-for="(enemyId, eIdx) in inHandEnemyKeys" :key="enemyId">
-            <div class="card-container" :style="handFanCardStyle(playerHand.length + eIdx)">
+            <div class="card-container" :data-index="game.enemies[enemyId].cardId" :style="handFanCardStyle(playerHand.length + eIdx)">
               <EnemyView
                 v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
                 :enemy="game.enemies[enemyId]"
                 :game="game"
-                :data-index="game.enemies[enemyId].cardId"
                 :playerId="playerId"
                 @choose="$emit('choose', $event)"
               />
@@ -876,12 +873,11 @@ function pageHand(step: 1 | -1) {
           </GroupItem>
 
           <GroupItem v-for="(treacheryId, tIdx) in inHandTreacheryKeys" :key="treacheryId">
-            <div class="card-container" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)">
+            <div class="card-container" :data-index="game.treacheries[treacheryId].cardId" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)">
               <Treachery
                 v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
                 :treachery="game.treacheries[treacheryId]"
                 :game="game"
-                :data-index="game.treacheries[treacheryId].cardId"
                 :playerId="playerId"
                 :isInHand="true"
                 @choose="$emit('choose', $event)"
@@ -1343,21 +1339,6 @@ function pageHand(step: 1 | -1) {
   }
 }
 
-.committed-skills {
-  margin-left: auto;
-  display: flex;
-  h2 {
-    text-align: center;
-    text-transform: uppercase;
-    font-size: 1.4vh;
-    margin: 0;
-    margin-top: -10px;
-    margin-bottom: -10px;
-    writing-mode: vertical-rl;
-    orientation: mixed;
-    color: rgba(255, 255, 255, 0.75);
-  }
-}
 
 .slot {
   width: var(--card-width);
