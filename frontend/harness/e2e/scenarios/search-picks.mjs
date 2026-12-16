@@ -1,7 +1,7 @@
 // A search that picks several cards one at a time: Roland plays Backpack and its reaction
 // searches the top 6 of his deck for up to 3 Items / Supplies. The engine asks again after each
 // pick with one fewer, and the choice window says so in its heading, with what is searching:
-// 배낭 — … (최대 3개 남음), then (최대 2개 남음). The picked card leaves the list (it is under
+// 배낭 on its source line above … (최대 3개 남음), then (최대 2개 남음). The picked card leaves the list (it is under
 // Backpack now); the window's way out (완료) stands in its fixed foot.
 import { id, answerCard } from '../steps.mjs'
 
@@ -21,7 +21,7 @@ export async function setup({ engine, debug }) {
   await engine.raw(debug.investigatorTokens('c01001', 'Resource', 5))
 }
 
-const heading = (c) => c.page('roland').evaluate(() => document.querySelector('.choice-modal-stage .fs-title')?.textContent.trim() ?? '')
+const heading = (c) => c.page('roland').evaluate(() => [...document.querySelectorAll('.choice-modal-stage .fs-eyebrow, .choice-modal-stage .fs-title')].map((e) => e.textContent.trim()).join(' · '))
 const picks = (c) => c.page('roland').locator('.choice-modal-stage .searched-card')
 
 export const steps = [
@@ -45,10 +45,12 @@ export const steps = [
     },
   },
   {
-    name: 'Roland picks one → asked again with one fewer (최대 2개 남음); the picked card has left the list',
+    name: 'Roland presses a card (its view opens, paged through the cards to pick) and picks it there → asked again with one fewer (최대 2개 남음); the picked card has left the list',
     run: async (c) => {
       const before = await picks(c).count()
-      await c.answer('roland', (p) => p.locator('.choice-modal-stage .searched-card .card').first())
+      // A press opens the card's view (paged through the cards to pick); its button picks it.
+      await c.press(c.page('roland').locator('.choice-modal-stage .searched-card .card').first())
+      await c.answer('roland', (p) => p.locator('[data-card-sheet] .card-sheet__action').first())
       await c.until('the next pick', async () => {
         const h = await heading(c)
         const n = await picks(c).count()

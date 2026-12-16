@@ -549,6 +549,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         { code: '01006', name: '로랜드의 38구경 특제 권총', text: '[action] 탄약 1개 소비: 전투. 이번 공격에서 [combat] +1, 피해 +1.' },
         { code: '01036', name: '마음보다 물질', text: '빠름.' },
         { code: '01089', name: '배짱', text: '' },
+        { code: '01111', name: '배우 휴게실', text: '관계자용.\n[action] <b>조사.</b> 당신은 이번 조사에서 +3 [intellect]을 얻습니다.' },
         { code: '01105', name: '이게 무슨 일이지?!', text: '' },
         { code: '01108', name: '갇혀버렸다', text: '' },
         {
@@ -1719,6 +1720,20 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/components/ChoiceModal.vue')
       const { html, teleports } = await mountAndRender(game, PLAYER_1, { extra: () => h(ChoiceModal, { game, playerId: PLAYER_1 }) })
       assert.ok((html + Object.values(teleports).join('')).includes('계속 (결과 적용)'), 'The apply-results button is drawn somewhere')
+    })
+
+    await t.test("The card view tells a location's own investigate from the basic one by its text (배우 휴게실)", async () => {
+      const game = makeRichGame({})
+      const { default: CardSheet } = await server.ssrLoadModule('/src/arkham/components/CardSheet.vue')
+      const loc = { kind: 'location', id: 'l1', cardCode: 'c01111' }
+      const base = { message: { tag: 'AbilityLabel' }, kind: 'action', actionCategory: 'investigate', actions: ['Investigate'], triggerKind: null, sourceRef: loc, targetRef: null, isFallback: false, highlightIds: [] }
+      const choices = [
+        { ...base, index: 0, isBasic: true, ability: { tooltip: null, basic: true } },
+        { ...base, index: 1, isBasic: false, ability: { tooltip: null, basic: false } },
+      ]
+      const { teleportHtml } = await mountAndRender(game, PLAYER_1, { extra: () => h(CardSheet, { game, code: '01111', choices }) })
+      const descs = teleportHtml.match(/card-sheet__action-desc/g) ?? []
+      assert.equal(descs.length, 1, 'Only the card’s own ability carries its text; the basic one none')
     })
 
     await t.test('A search asked while a test applies its results (Eureka!) shows its cards in the choice modal', async () => {

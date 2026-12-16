@@ -538,6 +538,8 @@ const names = (choice: InterpretedChoice, part: LogPart | undefined) => {
   return !!ref && [ref.entityId, ref.cardId].some((id) => id !== null && choice.highlightIds.includes(id))
 }
 const own = () => true
+const pressedEncounterDeck = ({ choices }: EchoContext) =>
+  choices.some((c) => c.targetRef?.kind === 'scenario' && c.targetRef.id === 'EncounterDeck')
 export const LOG_ECHOES: Readonly<Record<string, (ctx: EchoContext) => boolean>> = {
   // The investigator's own decision by the rules: forced abilities have a key of their own.
   'log.playsCard': own,
@@ -548,6 +550,10 @@ export const LOG_ECHOES: Readonly<Record<string, (ctx: EchoContext) => boolean>>
   'log.movesTo': ({ vars, choices }) => choices.some((c) => (c.actionCategory === 'move' || c.kind === 'target') && names(c, vars.location)),
   'log.gainsResources': ({ choices }) => choices.some((c) => c.actionCategory === 'resource'),
   'log.engages': ({ vars, choices }) => choices.some((c) => c.actionCategory === 'engage' && names(c, vars.enemy)),
+  // Pressing the encounter deck (TargetPromptBar): its reveal follows at once and says the rest.
+  // Every other seat still plays the row, the only place an enemy's reveal names who drew it.
+  'log.drawsEncounter': pressedEncounterDeck,
+  'log.drawsTreachery': pressedEncounterDeck,
 }
 
 const MOVES_ON = /^log\.(turn|round|phase\.)/

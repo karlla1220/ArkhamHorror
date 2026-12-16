@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Dropdown } from 'floating-vue'
 import { BugAntIcon } from '@heroicons/vue/20/solid'
@@ -38,7 +39,6 @@ import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useFinePointer } from '@/arkham/composables/useLayout'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import ScarletKey from '@/arkham/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
 import { Source } from '@/arkham/types/Source'
@@ -122,7 +122,9 @@ const { hub, openEnemyPicker, openEntityPicker, choicesForEnemy, choicesForEntit
 // A finger has no hover overlay to read an enemy by: a tap that answers nothing opens its card
 // view, as a place's tap does (Location.vue). An enemy off the map (pursuit) had no other way.
 const finePointer = useFinePointer()
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: props.enemy.id, code: cardArt(artCode.value), flipped: Boolean(props.enemy.flipped) })
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 // A threat row playing back on this enemy wears the threat ring instead of the hovered one.
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
@@ -429,7 +431,7 @@ async function clicked() {
     // As a hand card is pressed (HandCard.vue, Treachery.vue): the card view for a finger, the
     // action list beside it for a mouse when it has an ability. A question asking for it: one press.
     const board = isBoardSurface(hub.value.surface)
-    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    if (!finePointer.value && (board || cardAction.value === -1)) openView()
     else if (finePointer.value && abilities.value.length > 0 && (board || cardAction.value === -1)) openEntityPicker(props.enemy.id)
     else if (cardAction.value !== -1) emits('choose', cardAction.value)
     return
@@ -446,7 +448,7 @@ async function clicked() {
     showAbilities.value = !showAbilities.value
   } else {
     showAbilities.value = false
-    if (!finePointer.value) sheetOpen.value = true
+    if (!finePointer.value) openView()
   }
 }
 
@@ -766,15 +768,6 @@ function onDrop(event: DragEvent) {
       </Dropdown>
     </div>
     <DebugEnemy v-if="debugging" :game="game" :enemy="enemy" :playerId="playerId" @close="debugging = false" />
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="cardArt(artCode)"
-      :flipped="enemy.flipped"
-      :choices="choicesForEntity(enemy.id)"
-      @choose="(idx) => { sheetOpen = false; choose(idx) }"
-      @close="sheetOpen = false"
-    />
   </div>
 </template>
 

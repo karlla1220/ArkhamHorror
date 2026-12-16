@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { holdRaster } from '@/arkham/holdRaster'
 import { onMounted, onBeforeUnmount, computed, ref, nextTick, watch, useId } from 'vue'
 import type {Game} from '@/arkham/types/Game'
 import { createLaserBeam, COSMIC_EMISSARY_STOPS, type LaserBeamInstance } from '@/arkham/laserBeam'
@@ -13,7 +14,8 @@ export interface Props {
   playerId: string
   allowCurvedPaths?: boolean
   enableCosmicEmissaryAnimation?: boolean
-  zoom?: number
+  /** The map's zoom, read here and not in the parent's render: it changes every frame of a zoom. */
+  zoom?: () => number
 }
 
 // The laser layer is a sibling of the SVG rather than part of it, so this
@@ -29,7 +31,84 @@ const settings = useSettings()
 // their own; everything sized in px -- stroke, dashes, chevrons, the bow on a
 // curved route -- has to be scaled by hand or the lines stay hairline-thin on a
 // zoomed-in board.
-const mapZoom = computed(() => (props.zoom && props.zoom > 0 ? props.zoom : 1))
+const mapZoom = computed(() => {
+  if (zoomHeldAt.value !== null) return zoomHeldAt.value
+  const z = props.zoom?.()
+  return z && z > 0 ? z : 1
+})
+
+/* While the map zooms (a pinch, or the buttons' ease), nothing here is measured or redrawn: the
+ * lines, beams and cards between were drawn at the zoom it started from (zoomHeldAt), every px in
+ * them is scaled by that zoom, and the cards only scale about the grid's origin -- so scaling the
+ * three layers about that origin (followZoom) shows what a redraw would. The grid's origin moves
+ * in the stage as its zoom margins change (it is centred there), so it is read once a frame. Its
+ * end (releaseZoom) redraws once at the zoom it landed on. Scenario.vue drives all three. */
+const zoomHeldAt = ref<number | null>(null)
+let heldOrigin: { x: number, y: number } | null = null
+let rasterHolds: (Animation | null)[] = []
+const betweenRef = ref<HTMLElement | null>(null)
+// The lines' layer for a zoom is the div around the svg (see holdZoom's sizes).
+const svgHoldRef = ref<HTMLElement | null>(null)
+const zoomLayers = () => [svgHoldRef.value, laserLayerRef.value, betweenRef.value].filter((el): el is HTMLElement => !!el)
+function gridOrigin(): { x: number, y: number } | null {
+  const grid = document.querySelector('.location-cards')
+  const stage = svgHoldRef.value?.parentElement
+  if (!grid || !stage) return null
+  const g = grid.getBoundingClientRect()
+  const b = stage.getBoundingClientRect()
+  return { x: g.left - b.left, y: g.top - b.top }
+}
+function holdZoom() {
+  if (zoomHeldAt.value !== null) return
+  heldOrigin = gridOrigin()
+  if (!heldOrigin) return
+  zoomHeldAt.value = mapZoom.value
+  // The threads stop swaying, the dust and the beams stop moving, Fate of the Vale's smoke stops
+  // flowing (connections-svg--held): each would repaint the layers, blur and masks in them, every
+  // frame of the zoom. The end's redraw (handleConnections) starts them again.
+  stopStrandLoop()
+  for (const { instance } of lasersByConn.values()) instance.setPaused(true)
+  svgEl?.classList.add('connections-svg--held')
+  // Scaled by the compositor from the pixels they have (holdRaster, as the grid): a layer the size
+  // of the stage, blur and masks in it, re-rasterised at every frame's scale costs more than the
+  // redraws it replaces.
+  rasterHolds = zoomLayers().map(holdRaster)
+  // The layers fill the stage, which grows and shrinks with the zoom margins every frame, and a
+  // layer resized is rasterised again whole: they keep the size they had until the end. (On the svg
+  // itself a held size did not stop it; on the div around it, it does.)
+  for (const el of zoomLayers()) {
+    const r = el.getBoundingClientRect()
+    el.style.width = `${r.width}px`
+    el.style.height = `${r.height}px`
+  }
+}
+function followZoom(zoom: number) {
+  const from = zoomHeldAt.value
+  const o0 = heldOrigin
+  const o = gridOrigin()
+  if (from === null || !o0 || !o) return
+  const transform = `translate(${o.x}px, ${o.y}px) scale(${zoom / from}) translate(${-o0.x}px, ${-o0.y}px)`
+  for (const el of zoomLayers()) {
+    el.style.transformOrigin = '0 0'
+    el.style.transform = transform
+  }
+}
+function releaseZoom() {
+  if (zoomHeldAt.value === null) return
+  for (const el of zoomLayers()) {
+    el.style.transform = ''
+    el.style.width = ''
+    el.style.height = ''
+  }
+  for (const a of rasterHolds) a?.cancel()
+  rasterHolds = []
+  for (const { instance } of lasersByConn.values()) instance.setPaused(false)
+  svgEl?.classList.remove('connections-svg--held')
+  zoomHeldAt.value = null
+  heldOrigin = null
+  handleConnections(true)
+}
+defineExpose({ holdZoom, followZoom, releaseZoom })
 const scaled = (px: number) => px * mapZoom.value
 const allLocations = computed(() => Object.values(props.game.locations))
 
@@ -1089,7 +1168,7 @@ function oneWayRoute(srcDiv: HTMLElement, dstDiv: HTMLElement, connection: strin
 let nextMidpoints: Record<string, { x: number; y: number }> = {}
 
 function handleConnections(includeFateOfTheVale = true) {
-  if(!svgEl) return
+  if(!svgEl || zoomHeldAt.value !== null) return
   const live = new Set<string>()
   nextMidpoints = {}
 
@@ -1323,6 +1402,7 @@ function requestTransientConnectionTracking(durationMs = 260) {
 }
 
 function requestConnectionUpdate() {
+  if (zoomHeldAt.value !== null) return
   if (connectionUpdateRequestId.value !== null) return
   connectionUpdateRequestId.value = window.requestAnimationFrame(() => {
     connectionUpdateRequestId.value = null
@@ -1360,7 +1440,7 @@ function startStrandLoop() {
   if (strandLoop !== null) return
   const tick = (now: number) => {
     strandLoop = null
-    if (!strandLayer || strandLayer.size === 0 || reducedMotion?.matches) return
+    if (!strandLayer || strandLayer.size === 0 || reducedMotion?.matches || zoomHeldAt.value !== null) return
     if (now - lastStrandDraw >= STRAND_FRAME_MS) {
       lastStrandDraw = now
       strandLayer.draw(now / 1000, false)
@@ -1370,9 +1450,13 @@ function startStrandLoop() {
   strandLoop = window.requestAnimationFrame(tick)
 }
 
-function stopStrands() {
+function stopStrandLoop() {
   if (strandLoop !== null) cancelAnimationFrame(strandLoop)
   strandLoop = null
+}
+
+function stopStrands() {
+  stopStrandLoop()
   strandLayer?.destroy()
   strandLayer = null
 }
@@ -1475,6 +1559,7 @@ onBeforeUnmount(()=> {
 </script>
 
 <template>
+  <div ref="svgHoldRef" class="connections-svg-hold">
   <svg
     ref="svgRef"
     class="connections-svg"
@@ -1490,8 +1575,9 @@ onBeforeUnmount(()=> {
     <path ref="chevronProtoRef" class="chevrons original"/>
     <rect ref="groupFrameProtoRef" class="location-group-frame original"/>
   </svg>
+  </div>
   <div ref="laserLayerRef" class="connections-lasers" aria-hidden="true"></div>
-  <div class="connections-between">
+  <div ref="betweenRef" class="connections-between">
     <div
       v-for="{ treachery, connection } in betweenTreacheries"
       :key="treachery.id"
@@ -1509,6 +1595,14 @@ onBeforeUnmount(()=> {
 .location-group-frame {
   fill: var(--location-group-fill, rgba(255, 255, 255, 0.04));
   stroke: var(--location-group-border, rgba(255, 255, 255, 0.28));
+}
+
+/* The svg's box and stacking level, for the zoom's hold (svgHoldRef). */
+.connections-svg-hold{
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-board-connections);
 }
 
 .connections-svg{
@@ -1673,6 +1767,12 @@ path.line.connection:not(.mine-cart-next-line){
   filter: none;
   stroke: rgba(132 202 199 / 0.7);
   stroke-dasharray: unset;
+}
+
+/* A zoom in progress (holdZoom): the smoke holds still. */
+.connections-svg--held .fate-of-the-vale-enemy-line,
+.connections-svg--held .fate-of-the-vale-enemy-line-glow {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

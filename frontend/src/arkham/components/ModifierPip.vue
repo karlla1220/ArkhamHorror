@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { Dropdown } from 'floating-vue'
 import { useEscape } from '@/composable/escape'
 import ModifierPanel from '@/arkham/components/ModifierPanel.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useCardPages } from '@/arkham/composables/useCardPages'
 import { dominantPolarity, hasAlteredStat, type ModifierRow, type StatReading } from '@/arkham/modifierDisplay'
 
 /* The whole of a card's modifier list, behind one pip.
@@ -35,6 +37,16 @@ const shown = ref(false)
 /* Escape closes it, the way every other panel in the app behaves.
  * floating-vue's auto-hide covers the outside click but not the key. */
 useEscape(() => { shown.value = false }, shown)
+
+/* A source's card view: here, outside the popover, which closes as it opens (a press on the
+ * view would close it anyway). Paged through the list's sources (useCardPages). */
+const sourceList = ref<string[]>([])
+const sourcePages = useCardPages(() => sourceList.value, (art) => art)
+function openSource(art: string, all: string[]) {
+  sourceList.value = all
+  shown.value = false
+  sourcePages.open(Math.max(0, all.indexOf(art)))
+}
 
 const polarity = computed(() => dominantPolarity(props.rows))
 
@@ -79,10 +91,20 @@ const title = computed(() =>
     >
       <span class="modifier-pip__count">{{ rows.length }}</span>
     </button>
+    <CardSheet
+      v-if="sourcePages.sheet.value"
+      :code="sourcePages.sheet.value.code"
+      :pos="sourcePages.sheet.value.pos"
+      :prev-code="sourcePages.sheet.value.prevCode"
+      :next-code="sourcePages.sheet.value.nextCode"
+      @prev="sourcePages.page(-1)"
+      @next="sourcePages.page(1)"
+      @close="sourcePages.close()"
+    />
 
     <template #popper>
       <div class="modifier-popper">
-        <ModifierPanel :rows="rows" :stats="stats" :magnify-sources="true" />
+        <ModifierPanel :rows="rows" :stats="stats" :magnify-sources="true" @source="openSource" />
       </div>
     </template>
   </Dropdown>

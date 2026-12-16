@@ -13,15 +13,21 @@ import { useI18n } from 'vue-i18n'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardText } from '@/arkham/composables/useCardText'
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
-import { choiceRowTitle } from '@/arkham/interpreter/choiceDisplay'
+import { choiceRowTitle, formatChoiceDescriptionHtml } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice } from '@/arkham/interpreter'
+import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
+import KeywordGuide from '@/arkham/components/KeywordGuide.vue'
+import { useCardStore } from '@/stores/cards'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = withDefaults(
   defineProps<{
-    game: Game
+    // Only to name the choices' buttons: a card read with no choice (a modifier's source) needs none.
+    game?: Game | null
     code: string
+    /** The entity on the board this is the view of, for the modifiers on it (a keyword granted). */
+    entityId?: string | null
     eyebrow?: string
     choices?: InterpretedChoice[]
     flipped?: boolean
@@ -32,7 +38,7 @@ const props = withDefaults(
     prevCode?: string | null
     nextCode?: string | null
   }>(),
-  { eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
+  { game: null, entityId: null, eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
 )
 const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [] }>()
 
@@ -42,10 +48,25 @@ const text = useCardText(toRef(props, 'code'), toRef(props, 'flipped'))
 // The face the table shows: a flipped card (an unrevealed place) never shows the side it hides.
 const image = computed(() => cardImage(text.cleanCode.value, props.flipped ? 'b' : ''))
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
+
+// What each of an enemy's keywords does, as the hover overlay tells a mouse.
+const cardStore = useCardStore()
+const keywordGuide = computed(() => {
+  const printed = cardStore.cards.find((d) => d.cardCode === `c${props.code.replace(/^c/, '')}`)?.keywords ?? []
+  const enemy = props.entityId ? props.game?.enemies?.[props.entityId] : null
+  return guidedKeywords(printed, enemy?.modifiers ?? [])
+})
 // The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
 // and a press on its menu row read alike (AGENTS.md, Screen rules).
-const labelOf = (c: InterpretedChoice) => choiceRowTitle(c, props.game, dbCards, t, te)
-const buttons = computed(() => props.choices.map((c) => ({ index: c.index, label: labelOf(c), basic: c.isBasic })))
+const labelOf = (c: InterpretedChoice) => (props.game ? choiceRowTitle(c, props.game, dbCards, t, te) : '')
+// Under the title, what the ability does (engine tooltip, else its paragraph of the card): a
+// card's own ➤ 조사 and the basic 조사 share their title, so this tells them apart.
+const buttons = computed(() => props.choices.map((c) => ({
+  index: c.index,
+  label: labelOf(c),
+  basic: c.isBasic,
+  desc: formatChoiceDescriptionHtml(c, t, dbCards),
+})))
 
 /* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
  * would bring waits underneath; past 70px it flies off that side and the neighbour takes
@@ -78,8 +99,14 @@ const swipe = usePointerSwipe({
   },
 })
 const offset = computed(() => (swipe.dragging.value ? swipe.dx.value : flyX.value))
-const underCode = computed(() => (offset.value > 0 ? props.prevCode : props.nextCode))
-const underImage = computed(() => (underCode.value ? cardImage(underCode.value.replace(/^c/, '')) : null))
+// Both neighbours stay mounted, the unused one transparent: a drag that changes direction
+// shows an image already decoded instead of swapping a src mid-gesture.
+const unders = computed(() =>
+  [
+    { code: props.prevCode, shown: offset.value > 0 },
+    { code: props.nextCode, shown: offset.value <= 0 },
+  ].flatMap((u) => (u.code ? [{ src: cardImage(u.code.replace(/^c/, '')), shown: u.shown }] : [])),
+)
 const reach = computed(() => Math.min(1, Math.abs(offset.value) / 160))
 const topStyle = computed(() => ({
   transform: `translateX(${offset.value}px) rotate(${(offset.value / 14).toFixed(1)}deg)`,
@@ -102,10 +129,13 @@ function choose(index: number) {
     <div class="card-sheet" :class="{ 'card-sheet--sideways': sideways }" role="dialog" aria-modal="true" :aria-label="text.title.value" data-card-sheet>
       <button type="button" class="card-sheet__backdrop" :aria-label="t('hud.cardSheet.close')" @click="emit('close')" />
       <div class="card-sheet__body">
-        <div class="card-sheet__art">
+        <div class="card-sheet__art" :class="{ 'card-sheet__art--nav': hasNav, 'card-sheet__art--swipe': hasNav }" v-on="hasNav ? swipe.handlers : {}">
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--prev" :aria-label="t('hud.cardSheet.prev')" :disabled="!prevCode" @click="fly(-1)">‹</button>
-          <div class="card-sheet__stack" :class="{ 'card-sheet__stack--swipe': hasNav }" v-on="swipe.handlers">
-            <img v-if="hasNav && underImage" :src="underImage" alt="" class="card-sheet__img card-sheet__img--under" :style="underStyle" draggable="false" />
+          <!-- The swipe is the art's, card and margins, not the card's alone: a finger need not hit the card. -->
+          <div class="card-sheet__stack">
+            <template v-if="hasNav">
+              <img v-for="u in unders" :key="u.src" :src="u.src" alt="" class="card-sheet__img card-sheet__img--under" :style="u.shown ? underStyle : { opacity: 0 }" draggable="false" />
+            </template>
             <slot name="art"><img :src="image" :alt="text.title.value" class="card-sheet__img card-sheet__img--top" :style="hasNav ? topStyle : undefined" draggable="false" /></slot>
           </div>
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--next" :aria-label="t('hud.cardSheet.next')" :disabled="!nextCode" @click="fly(1)">›</button>
@@ -117,7 +147,8 @@ function choose(index: number) {
           <span v-if="text.subname.value" class="card-sheet__subname">{{ text.subname.value }}</span>
           <span v-if="meta" class="card-sheet__meta">{{ meta }}</span>
           <div v-if="text.textHtml.value" class="card-sheet__rules" v-html="text.textHtml.value" />
-          <blockquote v-if="text.flavor.value" class="card-sheet__flavor">{{ text.flavor.value }}</blockquote>
+          <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-sheet__keywords" />
+          <blockquote v-if="text.flavor.value" class="card-sheet__flavor" v-html="text.flavor.value" />
         </div>
         <div class="card-sheet__actions">
           <button
@@ -129,7 +160,8 @@ function choose(index: number) {
             :data-choice-index="b.index"
             @click="choose(b.index)"
           >
-            {{ b.label }}
+            <span class="card-sheet__action-label">{{ b.label }}</span>
+            <span v-if="b.desc" class="card-sheet__action-desc" v-html="b.desc" />
           </button>
           <slot name="actions" />
           <button type="button" class="card-sheet__close" @click="emit('close')">{{ t('hud.cardSheet.close') }}</button>
@@ -187,19 +219,27 @@ function choose(index: number) {
   z-index: -1;
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.78) 45%, transparent 100%);
 }
+/* The card takes the art's whole width; paging arrows stand in a narrow margin either side,
+   not in columns of their own, so they never make the card smaller than it needs to be. */
 .card-sheet__art {
-  display: grid;
-  grid-template-columns: auto auto auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-items: center;
-  gap: 10px;
+  gap: 6px;
+}
+.card-sheet__art--nav {
+  padding: 0 46px;
 }
 .card-sheet__stack {
-  grid-column: 2;
   position: relative;
 }
-.card-sheet__stack--swipe {
+.card-sheet__art--swipe {
   touch-action: none;
+}
+/* Own compositor layers: a drag only moves them, instead of repainting the sheet's
+   shadows, halo and a rotated full-size card on every pointermove. */
+.card-sheet__art--swipe .card-sheet__img {
+  will-change: transform, opacity;
 }
 .card-sheet__img--under {
   position: absolute;
@@ -210,7 +250,11 @@ function choose(index: number) {
   position: relative;
 }
 .card-sheet__nav {
-  width: 40px;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 38px;
   height: 64px;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--usable) 45%, transparent);
@@ -224,13 +268,12 @@ function choose(index: number) {
   cursor: default;
 }
 .card-sheet__nav--prev {
-  grid-column: 1;
+  left: 0;
 }
 .card-sheet__nav--next {
-  grid-column: 3;
+  right: 0;
 }
 .card-sheet__pos {
-  grid-column: 1 / -1;
   font-size: 0.72rem;
   opacity: 0.65;
 }
@@ -277,6 +320,10 @@ function choose(index: number) {
   font-size: 0.85rem;
   line-height: 1.55;
 }
+.card-sheet__keywords {
+  --keyword-guide-name: var(--usable);
+  font-size: 0.8rem;
+}
 .card-sheet__flavor {
   margin: 0;
   font-size: 0.78rem;
@@ -304,6 +351,25 @@ function choose(index: number) {
   background: linear-gradient(180deg, color-mix(in oklch, var(--usable) 55%, black), color-mix(in oklch, var(--usable) 38%, black));
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 25%, transparent), 0 8px 24px rgba(0, 0, 0, 0.55);
 }
+.card-sheet__action {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 16px;
+}
+.card-sheet__action-desc {
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--gothic-gold);
+  text-align: left;
+  word-break: keep-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .card-sheet__close {
   border: 1px solid var(--gothic-brass);
   background: var(--gothic-btn-bg);
@@ -325,17 +391,24 @@ function choose(index: number) {
     padding: 56px 22px 18px;
     box-sizing: border-box;
   }
+  /* The whole width: the swipe reaches across the screen, the card centred in it. */
   .card-sheet__art {
-    justify-self: center;
+    justify-self: stretch;
   }
+  /* As large as the screen lets it: its width less the arrows' margins, and under half the
+     height, the text and buttons below it. */
   .card-sheet__img {
-    width: 196px;
+    width: min(300px, calc(100vw - 44px - 92px), calc(44dvh * 0.705));
+  }
+  .card-sheet__art:not(.card-sheet__art--nav) .card-sheet__img {
+    width: min(300px, calc(100vw - 44px), calc(44dvh * 0.705));
   }
   .card-sheet--sideways .card-sheet__img {
-    width: min(320px, 86vw);
+    width: min(360px, calc(100vw - 44px - 92px));
   }
+  /* Stretched, not start: held to its row, so long text scrolls instead of running under the buttons. */
   .card-sheet__text {
-    align-self: start;
+    align-self: stretch;
   }
 }
 </style>
