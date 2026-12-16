@@ -171,7 +171,8 @@ export function agendaCode(agenda: Pick<Agenda, 'id' | 'flipped' | 'sequence'>, 
 // Art code of an act's current side.
 export function actCode(act: Pick<Act, 'id' | 'sequence'>): string {
   const side = act.sequence.side.toLowerCase().replace('a', '')
-  const sidePart = act.id.endsWith(side) ? '' : side
+  // An act id's own trailing letter is a version, never a side: c03047b (The Stranger, version b) turns to 03047bb.
+  const sidePart = side
   let newId = side === 'b' && act.id === 'c10607a' ? '10607' : act.id.replace(/^c/, '')
   if (sidePart === 'd') newId = newId.replace(/c$/, '')
   if (sidePart === 'f') newId = newId.replace(/e$/, '')
