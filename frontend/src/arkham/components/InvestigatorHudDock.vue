@@ -9,6 +9,8 @@ import { EyeSlashIcon, PaperClipIcon } from '@heroicons/vue/20/solid'
 import CardRow from '@/arkham/components/CardRow.vue'
 import CardsUnderIndicator from '@/arkham/components/CardsUnderIndicator.vue'
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue'
+import EntityDebugWindow from '@/arkham/components/debug/EntityDebugWindow.vue'
+import Modifiers from '@/arkham/components/Modifiers.vue'
 import DreamZone from '@/arkham/components/DreamZone.vue'
 import HudCardTile, { type HudAttachments, type HudMeter, type HudPile, type HudTile } from '@/arkham/components/HudCardTile.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
@@ -1152,6 +1154,9 @@ const doShowBonded = computed(
 
 // Debug window & action adjustments
 const debugging = ref(false)
+// A HUD card's debug window (its DBG button) and the investigator's raw modifier list.
+const debugEntityId = ref<string | null>(null)
+const showingModifiers = ref(false)
 function debugGainActions(event: MouseEvent) {
   if (!investigator.value) return
   debug.send(props.game.id, {
@@ -1462,7 +1467,13 @@ const tileViewChoices = computed(() =>
     </div>
     <div v-if="debug.active" class="hud-debug-tokens">
       <!-- The DBG badge on the card art is hidden on a phone: the same window opens from here. -->
-      <button type="button" class="hud-debug-btn hud-debug-tokens__dbg" @click.stop="debugging = true">DBG</button>
+      <button type="button" class="hud-debug-btn hud-debug-tokens__dbg hud-debug-tokens__dbg--phone" @click.stop="debugging = true">DBG</button>
+      <button
+        v-if="(investigator.modifiers ?? []).length > 0"
+        type="button"
+        class="hud-debug-btn hud-debug-tokens__dbg"
+        @click.stop="showingModifiers = true"
+      >{{ t('investigatorRow.showModifiers') }}</button>
       <span v-for="row in debugTokenRows" :key="row.key" class="hud-debug-tokens__row">
         <span>{{ t(`token.${row.key}`) }}</span>
         <button type="button" @click.stop="debug.send(game.id, row.lose)">−</button>
@@ -1538,6 +1549,7 @@ const tileViewChoices = computed(() =>
             @view="(tile) => (tileView = tile)"
             :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
             @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
+            @debug="(tile) => (debugEntityId = tile.id ?? null)"
             @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
             @choose="(idx) => emit('choose', idx)"
           />
@@ -1590,6 +1602,7 @@ const tileViewChoices = computed(() =>
           @view="(tile) => (tileView = tile)"
           :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
           @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
+          @debug="(tile) => (debugEntityId = tile.id ?? null)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1716,6 +1729,7 @@ const tileViewChoices = computed(() =>
           @view="(tile) => (tileView = tile)"
           :hideLabel="tuckableTile(tile) ? t('hud.investigatorHud.hideCard') : undefined"
           @hide="(tile) => setTucked(tuckableTile(tile)!, true)"
+          @debug="(tile) => (debugEntityId = tile.id ?? null)"
           @open-pile="(pile) => openCustomCardPile(pile.cards, pile.title)"
           @choose="(idx) => emit('choose', idx)"
         />
@@ -1744,6 +1758,19 @@ const tileViewChoices = computed(() =>
       @close="toggleShowBonded"
     />
 
+    <EntityDebugWindow
+      v-if="debug.active && debugEntityId"
+      :game="game"
+      :playerId="playerId"
+      :id="debugEntityId"
+      @close="debugEntityId = null"
+    />
+    <Modifiers
+      v-if="debug.active && showingModifiers"
+      :game="game"
+      :modifiers="investigator.modifiers ?? []"
+      @close="showingModifiers = false"
+    />
     <CardDebugWindow
       v-if="debug.active && debugging"
       :game="game"
@@ -2417,7 +2444,8 @@ button.hud-act--extra.hud-act--on {
 }
 
 .hud-phone-toggle,
-.hud-end-turn {
+.hud-end-turn,
+.hud-debug-tokens__dbg--phone {
   display: none;
 }
 
@@ -2566,6 +2594,9 @@ button.hud-act--extra.hud-act--on {
     order: 2;
     min-height: 40px;
     align-items: center;
+  }
+  .hud-debug-tokens__dbg--phone {
+    display: inline-block;
   }
   .hud-end-turn {
     display: inline-flex;
