@@ -269,6 +269,21 @@ export function formatChoiceTitle(
     return targetName || (choice.labelHint ?? message.tag)
   }
 
+  // A skill to test with: its word, not the engine's SkillCombat (the mirror read it raw).
+  if (message.tag === MessageType.SKILL_LABEL) {
+    const skill = message.skillType.replace(/^Skill/, '').toLowerCase()
+    return `${tryT(t, 'gameUi.use', 'Use')} · ${tryT(t, `log.icon.${skill}`, skill)}`
+  }
+
+  // A chaos bag pick: what the picked tokens will be (cancelled, ignored, resolved). A step
+  // that does not say (ChooseMatchChoice) reads only 선택: never guess the strategy.
+  if (message.tag === MessageType.TOKEN_GROUP_CHOICE) {
+    if (!('tokenStrategy' in message.step)) return tryT(t, 'gameUi.choose', 'Choose')
+    const strategy = message.step.tokenStrategy
+    const verb = strategy === 'CancelChoice' ? 'Cancel' : strategy === 'IgnoreChoice' ? 'Ignore' : 'Resolve'
+    return tryT(t, `gameUi.chooseTokensTo${verb}`, `Choose tokens to ${verb.toLowerCase()}`, { count: 1 })
+  }
+
   if (message.tag === MessageType.SKIP_TRIGGERS_BUTTON) {
     return tryT(t, 'investigator.skipTriggers', 'Skip Triggers')
   }
@@ -352,10 +367,29 @@ export function formatChoiceDescriptionHtml(
   }
   // An investigator's own buttons (end turn, skip triggers...) are not their card's ability.
   if (choice.sourceRef?.kind === 'investigator' && !choice.ability) return null
-  // No engine tooltip: show the source card's translated text instead of nothing.
+  // A basic action (investigate, move) is every location's, not its card's: the card's text
+  // would read as the card's own ability beside it (배우 휴게실's ➤ 조사).
+  if (choice.isBasic) return null
+  // No engine tooltip: show the source card's translated text instead of nothing, narrowed
+  // to the paragraphs of this ability's kind (an attached 영혼의 고문's ➤, not its 폭로).
   const code = normalizeCardCode(choice.sourceRef?.cardCode)
   const text = code ? dbCards?.getDbCard?.(code)?.text : null
-  return text ? replaceArkhamDbText(text.replace(/\n+/g, ' · ')) : null
+  return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
+}
+
+/** The paragraphs of a card's text (ArkhamDB markup) that open with this ability's mark,
+ *  or all of them when none does or the kind has no mark.
+ *  shortcut: a card with two abilities of one kind shows both; pick by ability.index if that misleads. */
+function abilityParagraphs(text: string, choice: InterpretedChoice): string[] {
+  const paragraphs = text.split(/\n+/)
+  const lead =
+    choice.kind === 'action' ? /^\[action\]/
+    : choice.triggerKind === 'fast' ? /^\[free\]/
+    : choice.triggerKind === 'reaction' ? /^\[reaction\]/
+    : choice.triggerKind === 'forced' ? /^(?:\([^)]*\)\s*)?<b>\s*(?:강제|Forced)\s*<\/b>/
+    : null
+  const own = lead ? paragraphs.filter((p) => lead.test(p.trim())) : []
+  return own.length > 0 ? own : paragraphs
 }
 
 /** A card's forced ability out of its whole text (paragraphs joined by ' · ', as

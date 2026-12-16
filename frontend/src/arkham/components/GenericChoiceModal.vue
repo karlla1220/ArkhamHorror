@@ -229,7 +229,7 @@ function rowOf(item: ShownChoice): Row {
     case 'invalid':
       return { ...base, title: item.message.label, titleHtml: formatRichLabel(item.message.label), dashed: true, disabled: true }
     case 'skill':
-      return { ...base, title: item.message.skillType, titleHtml: `<i class="icon${item.message.skillType}"></i> ${t('gameUi.use')} ${t(`log.icon.${item.message.skillType.replace(/^Skill/, '').toLowerCase()}`)}` }
+      return { ...base, title: item.message.skillType, titleHtml: `<i class="icon${item.message.skillType}"></i> ${formatChoiceTitle(item, props.game, dbCards, t)}` }
     case 'skillWithLabel':
       return { ...base, title: item.message.label, titleHtml: `<i class="icon${item.message.skillType}"></i> ${formatRichLabel(item.message.label)}` }
     default:
