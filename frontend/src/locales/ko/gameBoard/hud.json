@@ -18,7 +18,7 @@
     "basicEvade": "기본 회피",
     "basicEvadeTarget": "회피 · {name}",
     "basicInvestigate": "기본 조사",
-    "basicInvestigateTarget": "조사 · {name}",
+    "basicInvestigateTarget": "기본 조사 · {name}",
     "moveToTarget": "이동 · {name}",
     "engageTarget": "교전 · {name}",
     "engageFromHost": "교전 · {name} ({host}에게서 데려오기)"
