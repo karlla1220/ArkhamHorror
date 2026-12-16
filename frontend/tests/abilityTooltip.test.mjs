@@ -50,6 +50,16 @@ test("an ability without a tooltip reads its own paragraph; a basic action reads
   assert.match(forced, /공포를 1/)
   assert.doesNotMatch(forced, /폭로|단서/)
 
+  // 매표소's forced ability granted by act 2b read 매표소's own ➤ (자원 5개): it reads the act's back.
+  const act = { text: '<b>목표</b> - 진행합니다.', back_text: '공포를 놓습니다. 다음 기능을 획득합니다: “<b>강제</b> - 이 장소에서 나간 후: 테스트.”' }
+  const lookup = { getDbCard: (code) => (code === '03047b' ? act : code === '03054' ? { text: '[action]: 자원을 5개 획득합니다.' } : null) }
+  const grantedForced = formatChoiceDescriptionHtml(
+    { ...base, kind: 'trigger', triggerKind: 'forced', ability: { tooltip: null, cardCode: 'c03047b' }, sourceRef: { kind: 'location', id: 'l1', cardCode: 'c03054' } },
+    tr, lookup,
+  )
+  assert.match(grantedForced, /나간 후/)
+  assert.doesNotMatch(grantedForced, /자원/)
+
   // A basic investigate is the location's, not its card's ability.
   assert.equal(formatChoiceDescriptionHtml({ ...base, kind: 'action', isBasic: true }, tr, dbCards), null)
 })
