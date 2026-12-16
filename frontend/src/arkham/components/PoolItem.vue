@@ -1,16 +1,5 @@
-<script lang="ts" setup>
-import { computed } from 'vue'
+<script lang="ts">
 import { imgsrc } from '@/arkham/helpers'
-
-export interface Props {
-  type: string
-  amount?: number
-  tooltip?: string
-  image?: string
-}
-const props = defineProps<Props>()
-
-const emit = defineEmits<{ choose: [] }>()
 
 const tokenImages: Record<string, string> = {
   clue: 'tokens/clue.png',
@@ -22,9 +11,27 @@ const tokenImages: Record<string, string> = {
   artifact_card: 'backs/back_artifact.jpg',
 }
 
-const image = computed(() => {
-  return props.image ?? imgsrc(tokenImages[props.type] ?? `${props.type}.png`)
-})
+/* A pool item's art by its type (TokenPool's tokenConfig names the type). */
+export function poolItemImage(type: string): string {
+  return imgsrc(tokenImages[type] ?? `${type}.png`)
+}
+</script>
+
+<script lang="ts" setup>
+import { computed } from 'vue'
+
+export interface Props {
+  type: string
+  amount?: number
+  tooltip?: string
+  image?: string
+}
+const props = defineProps<Props>()
+
+const emit = defineEmits<{ choose: [] }>()
+
+
+const image = computed(() => props.image ?? poolItemImage(props.type))
 </script>
 
 <template>

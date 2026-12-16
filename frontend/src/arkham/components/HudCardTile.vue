@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
 import { artCrop, thumbOf } from '@/arkham/cardImages'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
+import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import type { ModifierRow, StatReading } from '@/arkham/modifierDisplay'
 import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -82,6 +84,11 @@ export interface HudTile {
   meters?: HudMeter[]
   attack?: string | null
   attachments?: HudAttachments
+  /** Every modifier on the card and its stats as printed and now, for its ModifierPip. */
+  modifierRows?: ModifierRow[]
+  modifierStats?: StatReading[]
+  /** Damage or horror assigned is already enough to defeat it (assetWillBeDefeated). */
+  doomed?: boolean
 }
 
 // compact: a low strip of the same tile, for somewhere it only names the card.
@@ -175,6 +182,7 @@ function activate() {
           <span>{{ tile.tag }}</span>
         </span>
         <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
+        <span v-if="tile.doomed" class="hud-slot-cell__stamp hud-slot-cell__stamp--doomed">{{ t('gameUi.willBeDefeated') }}</span>
         <div v-if="tile.name" class="hud-slot-cell__ribbon">
           <span class="hud-slot-cell__name"
             ><BellSlashIcon v-if="tile.muted" class="hud-slot-cell__muted" :aria-label="t('hud.mute.badge')" />{{ tile.name }}</span
@@ -196,6 +204,14 @@ function activate() {
       </div>
 
       <div class="hud-slot-cell__status">
+        <!-- First in the corner's row, beside the tokens: a board card's pip sits on its corner,
+             which a tile clips. -->
+        <ModifierPip
+          v-if="tile.modifierRows?.length && !compact"
+          :rows="tile.modifierRows"
+          :stats="tile.modifierStats"
+          class="hud-slot-cell__pip"
+        />
         <span v-for="stat in tile.stats" :key="stat.icon" class="hud-slot-cell__skill" :title="stat.label">
           <i :class="stat.icon" role="img" :aria-label="stat.label" />{{ stat.value }}
         </span>
@@ -494,6 +510,13 @@ function activate() {
   color: #fff;
 }
 
+.hud-slot-cell .hud-slot-cell__pip {
+  position: relative;
+  transform: none;
+  top: auto;
+  right: auto;
+}
+
 .hud-slot-cell__stamp {
   position: absolute;
   top: 46%;
@@ -509,6 +532,14 @@ function activate() {
   font-weight: 800;
   letter-spacing: 0.2em;
   pointer-events: none;
+}
+
+.hud-slot-cell__stamp--doomed {
+  top: 68%;
+  border-color: color-mix(in oklch, var(--threat) 80%, transparent);
+  color: #f3b8b0;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .hud-slot-cell__ribbon {
