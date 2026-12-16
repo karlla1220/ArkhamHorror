@@ -347,6 +347,8 @@ function setDoubleZoomActive(active: boolean) {
   setGameLocalStorageItem(props.game.id, 'doubleZoomActive', String(active))
 }
 watch(locationsZoom, async (value) => {
+  // A pinch places the map itself on every move and saves once on release (onStageTouchEnd).
+  if (pinch) return
   setGameLocalStorageItem(props.game.id, 'locationsZoom', String(value))
   await updateScrollMargins()
 })
@@ -1085,6 +1087,11 @@ function onStageTouchEnd(event: TouchEvent) {
   if (!pinch) return
   pinch = null
   if (scrollerRef.value) delete scrollerRef.value.dataset.panning
+  // What the zoom watchers skipped during the pinch.
+  setGameLocalStorageItem(props.game.id, 'locationsZoom', String(locationsZoom.value))
+  updateCellDimensions()
+  updateLayoutPadding()
+  nextTick(requestCosmicEmissaryCompact)
 }
 
 function updateHiddenLocationActionEdges() {
@@ -1879,7 +1886,8 @@ const locations = computed(() => Object.values(props.game.locations).
   filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos"))
 watch(locations, updateScrollMargins, { flush: 'post' })
 watch(layoutPadding, updateScrollMargins, { flush: 'post' })
-watch([locations, rotationSteps, locationsZoom], updateCellDimensions, { flush: 'post' })
+// Cell size, padding and the emissary's formation are in unzoomed units: a pinch settles them once, on release.
+watch([locations, rotationSteps, locationsZoom], () => { if (!pinch) updateCellDimensions() }, { flush: 'post' })
 const cosmicEmissaryLayoutSignature = computed(() => {
   if (props.scenario.id !== 'c10651') return ''
   return [
@@ -1887,10 +1895,10 @@ const cosmicEmissaryLayoutSignature = computed(() => {
     enemiesAsLocations.value.map((e) => `${e.id}:${e.asSelfLocation}`).join('|'),
   ].join('::')
 })
-watch([cosmicEmissaryLayoutSignature, rotationSteps, locationsZoom], () => nextTick(requestCosmicEmissaryCompact), { flush: 'post' })
+watch([cosmicEmissaryLayoutSignature, rotationSteps, locationsZoom], () => { if (!pinch) nextTick(requestCosmicEmissaryCompact) }, { flush: 'post' })
 watch(
   [locationOffsets, pendingOffsets, locationGridOffsets, rotationSteps, locationsZoom, locations, cellDimensions],
-  updateLayoutPadding,
+  () => { if (!pinch) updateLayoutPadding() },
   { flush: 'post', deep: true },
 )
 const usedLabels = computed(() => locations.value.map((l) => l.label))
