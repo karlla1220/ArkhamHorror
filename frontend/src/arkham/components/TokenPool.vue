@@ -1,42 +1,6 @@
-<script lang="ts" setup>
-import { computed, ref, nextTick, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-import PoolItem from '@/arkham/components/PoolItem.vue'
-import { customTokenSlug, type Token, type Tokens } from '@/arkham/types/Token'
+<script lang="ts">
+import { customTokenSlug, type Token } from '@/arkham/types/Token'
 import { customSetToken } from '@/arkham/customCards'
-import { useDebug } from '@/arkham/debug'
-import { draggedOff, removeDragAttrs, type RemoveTarget } from '@/arkham/debugCardDrop'
-
-// Unique per TokenPool instance, so view-transition-names never collide between
-// different cards' pools.
-let tokenPoolUidCounter = 0
-const uid = tokenPoolUidCounter++
-const vtName = (key: string | number) =>
-  `tp-${uid}-${String(key).replace(/[^a-zA-Z0-9_-]/g, '-')}`
-
-export type TokenPoolItem = {
-  key: string
-  type: string
-  amount?: number
-  tooltip?: string
-  /* An image to draw instead of the one `type` names. Only a custom card set's
-   * own token has one: the engine knows it by a slug and the art came with the
-   * set, so there is no `type` to resolve it from. */
-  image?: string
-  class?: unknown
-  force?: boolean
-  /* The backend `Token` tag to remove when this item is dragged to the debug trash.
-   * Only needed for `extraItems`, whose keys are display names; a token's own key
-   * already is its tag. */
-  removeToken?: string
-}
-
-export type TokenPoolOverride = {
-  type?: string
-  tooltip?: string
-  class?: unknown
-  force?: boolean
-}
 
 const TOKEN_CONFIG: Partial<Record<Token, { type: string; tooltip?: string }>> = {
   AlarmLevel: { type: 'doom', tooltip: 'Alarm Level' },
@@ -85,6 +49,70 @@ const TOKEN_CONFIG: Partial<Record<Token, { type: string; tooltip?: string }>> =
   Snare: { type: 'resource', tooltip: 'Snare' },
 }
 
+/* A token a custom card set brought with it. The engine only knows its slug, so
+ * its name and its art are read back off the set, which stamped both onto every
+ * card in it. A token whose set is not registered still counts -- it is drawn as
+ * a plain marker labelled with its slug rather than disappearing. */
+type ResolvedTokenConfig = { type: string; tooltip?: string; image?: string }
+
+function customConfig(token: Token): ResolvedTokenConfig | null {
+  const slug = customTokenSlug(token)
+  if (!slug) return null
+  const declared = customSetToken(slug)
+  return {
+    type: 'resource',
+    tooltip: declared?.name || slug,
+    image: declared?.image ?? undefined,
+  }
+}
+
+/* How a token is drawn: the art type PoolItem resolves, its English name, its own art if a set
+ * brought one. The HUD's status chips draw a token the same way. */
+export function tokenConfig(token: Token): ResolvedTokenConfig {
+  return TOKEN_CONFIG[token] ?? customConfig(token) ?? { type: 'resource', tooltip: token }
+}
+export type TokenPoolItem = {
+  key: string
+  type: string
+  amount?: number
+  tooltip?: string
+  /* An image to draw instead of the one `type` names. Only a custom card set's
+   * own token has one: the engine knows it by a slug and the art came with the
+   * set, so there is no `type` to resolve it from. */
+  image?: string
+  class?: unknown
+  force?: boolean
+  /* The backend `Token` tag to remove when this item is dragged to the debug trash.
+   * Only needed for `extraItems`, whose keys are display names; a token's own key
+   * already is its tag. */
+  removeToken?: string
+}
+
+export type TokenPoolOverride = {
+  type?: string
+  tooltip?: string
+  class?: unknown
+  force?: boolean
+}
+</script>
+
+<script lang="ts" setup>
+import { computed, ref, nextTick, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import PoolItem from '@/arkham/components/PoolItem.vue'
+import type { Tokens } from '@/arkham/types/Token'
+import { useDebug } from '@/arkham/debug'
+import { draggedOff, removeDragAttrs, type RemoveTarget } from '@/arkham/debugCardDrop'
+
+// Unique per TokenPool instance, so view-transition-names never collide between
+// different cards' pools.
+let tokenPoolUidCounter = 0
+const uid = tokenPoolUidCounter++
+const vtName = (key: string | number) =>
+  `tp-${uid}-${String(key).replace(/[^a-zA-Z0-9_-]/g, '-')}`
+
+
+
 const props = withDefaults(defineProps<{
   tokens?: Tokens
   order?: readonly Token[]
@@ -127,27 +155,9 @@ const tokenKeys = computed<Token[]>(() => {
   return keys
 })
 
-/* A token a custom card set brought with it. The engine only knows its slug, so
- * its name and its art are read back off the set, which stamped both onto every
- * card in it. A token whose set is not registered still counts -- it is drawn as
- * a plain marker labelled with its slug rather than disappearing. */
-type ResolvedTokenConfig = { type: string; tooltip?: string; image?: string }
-
-function customConfig(token: Token): ResolvedTokenConfig | null {
-  const slug = customTokenSlug(token)
-  if (!slug) return null
-  const declared = customSetToken(slug)
-  return {
-    type: 'resource',
-    tooltip: declared?.name || slug,
-    image: declared?.image ?? undefined,
-  }
-}
-
 const tokenItems = computed<TokenPoolItem[]>(() => tokenKeys.value.flatMap((token) => {
   const amount = props.tokens[token] ?? 0
-  const config: ResolvedTokenConfig =
-    TOKEN_CONFIG[token] ?? customConfig(token) ?? { type: 'resource', tooltip: token }
+  const config = tokenConfig(token)
   const override = props.overrides[token] ?? {}
   const force = override.force ?? false
   if (!force && amount <= 0) return []

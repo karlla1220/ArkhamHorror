@@ -1,10 +1,13 @@
 <script lang="ts" setup>
+import { useDebug } from '@/arkham/debug'
 import { computed } from 'vue'
 import { EyeSlashIcon, BellSlashIcon } from '@heroicons/vue/20/solid'
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
 import { artCrop, thumbOf } from '@/arkham/cardImages'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
+import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import type { ModifierRow, StatReading } from '@/arkham/modifierDisplay'
 import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -82,6 +85,11 @@ export interface HudTile {
   /** An enemy's attack: the damage and horror it deals. */
   attack?: { damage: number; horror: number } | null
   attachments?: HudAttachments
+  /** Every modifier on the card and its stats as printed and now, for its ModifierPip. */
+  modifierRows?: ModifierRow[]
+  modifierStats?: StatReading[]
+  /** Damage or horror assigned is already enough to defeat it (assetWillBeDefeated). */
+  doomed?: boolean
 }
 
 // compact: a low strip of the same tile, for somewhere it only names the card.
@@ -96,7 +104,10 @@ const emit = defineEmits<{
   openPile: [pile: HudPile]
   choose: [index: number]
   hide: [tile: HudTile]
+  /** Debug: open this card's debug window (InvestigatorHudDock, EntityDebugWindow). */
+  debug: [tile: HudTile]
 }>()
+const debug = useDebug()
 
 const { t } = useI18n()
 const highlight = useBoardHighlight()
@@ -172,6 +183,7 @@ function activate() {
           <span>{{ tile.tag }}</span>
         </span>
         <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
+        <span v-if="tile.doomed" class="hud-slot-cell__stamp hud-slot-cell__stamp--doomed">{{ t('gameUi.willBeDefeated') }}</span>
         <div v-if="tile.name" class="hud-slot-cell__ribbon">
           <span class="hud-slot-cell__name"
             ><BellSlashIcon v-if="tile.muted" class="hud-slot-cell__muted" :aria-label="t('hud.mute.badge')" />{{ tile.name }}</span
@@ -193,6 +205,14 @@ function activate() {
       </div>
 
       <div class="hud-slot-cell__status">
+        <!-- First in the corner's row, beside the tokens: a board card's pip sits on its corner,
+             which a tile clips. -->
+        <ModifierPip
+          v-if="tile.modifierRows?.length && !compact"
+          :rows="tile.modifierRows"
+          :stats="tile.modifierStats"
+          class="hud-slot-cell__pip"
+        />
         <span v-for="stat in tile.stats" :key="stat.icon" class="hud-slot-cell__skill" :title="stat.label">
           <i :class="stat.icon" role="img" :aria-label="stat.label" />{{ stat.value }}
         </span>
@@ -226,6 +246,9 @@ function activate() {
       >
         <EyeSlashIcon aria-hidden="true" />
       </button>
+      <!-- Debug: the card's window, as a board card's Debug button opens it. Always shown, so a
+           finger reaches it as a mouse does. -->
+      <button v-if="debug.active && tile.id && !compact" type="button" class="hud-slot-cell__debug" @click.stop="emit('debug', tile)">DBG</button>
     </div>
 
     <div v-if="tile.attachments" class="hud-attach-strip">
@@ -445,6 +468,21 @@ function activate() {
   opacity: 0.85;
 }
 
+/* Bottom left, clear of the slot tag, the hide button and the token pool's right side. */
+.hud-slot-cell__debug {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 6;
+  padding: 2px 6px;
+  font-size: 0.6rem;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(60, 20, 60, 0.85);
+  color: #ffd6ff;
+  cursor: pointer;
+}
+
 /* Top right, opposite the slot tag, over the hover text; only while the pointer is on the tile. */
 .hud-slot-cell__hide {
   position: absolute;
@@ -477,6 +515,13 @@ function activate() {
   color: #fff;
 }
 
+.hud-slot-cell .hud-slot-cell__pip {
+  position: relative;
+  transform: none;
+  top: auto;
+  right: auto;
+}
+
 .hud-slot-cell__stamp {
   position: absolute;
   top: 46%;
@@ -492,6 +537,14 @@ function activate() {
   font-weight: 800;
   letter-spacing: 0.2em;
   pointer-events: none;
+}
+
+.hud-slot-cell__stamp--doomed {
+  top: 68%;
+  border-color: color-mix(in oklch, var(--threat) 80%, transparent);
+  color: #f3b8b0;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .hud-slot-cell__ribbon {
