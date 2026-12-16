@@ -2385,19 +2385,23 @@ button.hud-act--extra.hud-act--on {
     flex-direction: column;
     gap: 5px;
   }
+  /* The right column filled by what is read at a glance (the card itself is read in its view). */
   .hud-sheet-card__name {
-    font-size: 15px;
+    font-size: 19px;
     font-weight: 900;
+    line-height: 1.2;
+    padding-right: 26px;
   }
   .hud-sheet-card__info small {
-    font-size: 11px;
+    font-size: 13px;
     color: rgba(255, 242, 204, 0.7);
   }
   /* The four skills two by two, read at a glance: each icon beside its number. */
   .hud-sheet-card__skills {
     display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 4px 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+    margin: 2px 0;
   }
   .hud-sheet-card__skills .hud-skill {
     display: inline-flex;
@@ -2405,13 +2409,13 @@ button.hud-act--extra.hud-act--on {
     gap: 6px;
   }
   .hud-sheet-card__skills .hud-num {
-    font-size: 22px;
+    font-size: 30px;
   }
   .hud-sheet-card__skills .hud-skill__icon {
-    font-size: 19px;
+    font-size: 24px;
   }
   .hud-sheet-card__acts {
-    font-size: 13px;
+    font-size: 15px;
     color: rgba(255, 242, 204, 0.8);
   }
   .hud-sheet-card__pip {
