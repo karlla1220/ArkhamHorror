@@ -63,11 +63,65 @@ interface SoakRecipient {
   horrorAllChoiceIndex: number | null
 }
 
+function investigatorRecipient(id: string): SoakRecipient {
+  const inv = props.game.investigators?.[id]
+  return {
+    key: `inv:${id}`,
+    kind: 'investigator',
+    entityId: id,
+    name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : id,
+    image: inv ? portraitThumb(inv.cardCode, '', 130) : null,
+    overlayId: inv ? cardArt(inv.cardCode) : undefined,
+    damage: inv?.tokens?.Damage ?? 0,
+    assignedDamage: inv?.assignedHealthDamage ?? 0,
+    maxHealth: inv?.health ?? null,
+    horror: inv?.tokens?.Horror ?? 0,
+    assignedHorror: inv?.assignedSanityDamage ?? 0,
+    maxSanity: inv?.sanity ?? null,
+    damageChoiceIndex: null,
+    horrorChoiceIndex: null,
+    horrorAllChoiceIndex: null,
+  }
+}
+
+function assetRecipient(id: string): SoakRecipient {
+  const asset = props.game.assets?.[id]
+  return {
+    key: `asset:${id}`,
+    kind: 'asset',
+    entityId: id,
+    name: asset ? lookupCardName(dbCards, asset.cardCode, asset.cardCode) : id,
+    image: asset ? cardImage(asset.cardCode) : null,
+    overlayId: asset ? cardArt(asset.cardCode) : undefined,
+    damage: asset?.tokens?.Damage ?? 0,
+    assignedDamage: asset?.assignedHealthDamage ?? 0,
+    maxHealth: asset ? (asset.modifiedHealth ?? asset.health) : null,
+    horror: asset?.tokens?.Horror ?? 0,
+    assignedHorror: asset?.assignedSanityDamage ?? 0,
+    maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
+    damageChoiceIndex: null,
+    horrorChoiceIndex: null,
+    horrorAllChoiceIndex: null,
+  }
+}
+
+/* The recipients as the commit grid is drawn (SkillTestFocusModal: every card that is in or can
+ * go in, its button on only while offered): read from state, so a pick never adds or drops a card.
+ * The seat's investigator and every asset it controls that has health or sanity, then any other
+ * card a choice names (another's ally); the choices only switch buttons on. Order is state's own
+ * (the investigator, then assets by name, then id), never which choices are left. */
 const recipients = computed<SoakRecipient[]>(() => {
   const summary = damageSummary.value
   if (!summary) return []
 
   const map = new Map<string, SoakRecipient>()
+  const self = hub.value.investigatorId
+  if (self && props.game.investigators?.[self]) map.set(`inv:${self}`, investigatorRecipient(self))
+  for (const asset of Object.values(props.game.assets ?? {})) {
+    if (self && asset.controller === self && (asset.health !== null || asset.sanity !== null)) {
+      map.set(`asset:${asset.id}`, assetRecipient(asset.id))
+    }
+  }
 
   for (const item of choicesOf(hub.value, 'soak')) {
     // A soak choice names an investigator or an asset and a damage or horror token.
@@ -75,46 +129,10 @@ const recipients = computed<SoakRecipient[]>(() => {
     if (!target) continue
     const key = `${target.kind === 'investigator' ? 'inv' : 'asset'}:${target.id}`
     let rec = map.get(key)
-    if (!rec && target.kind === 'investigator') {
-      const inv = props.game.investigators?.[target.id]
-      rec = {
-        key,
-        kind: 'investigator',
-        entityId: target.id,
-        name: inv?.name?.title ? localizedInvestigatorName(inv.name.title) : target.id,
-        image: inv ? portraitThumb(inv.cardCode, '', 130) : null,
-        overlayId: inv ? cardArt(inv.cardCode) : undefined,
-        damage: inv?.tokens?.Damage ?? 0,
-        assignedDamage: inv?.assignedHealthDamage ?? 0,
-        maxHealth: inv?.health ?? null,
-        horror: inv?.tokens?.Horror ?? 0,
-        assignedHorror: inv?.assignedSanityDamage ?? 0,
-        maxSanity: inv?.sanity ?? null,
-        damageChoiceIndex: null,
-        horrorChoiceIndex: null,
-        horrorAllChoiceIndex: null,
-      }
-    } else if (!rec) {
-      const asset = props.game.assets?.[target.id]
-      rec = {
-        key,
-        kind: 'asset',
-        entityId: target.id,
-        name: asset ? lookupCardName(dbCards, asset.cardCode, asset.cardCode) : target.id,
-        image: asset ? cardImage(asset.cardCode) : null,
-        overlayId: asset ? cardArt(asset.cardCode) : undefined,
-        damage: asset?.tokens?.Damage ?? 0,
-        assignedDamage: asset?.assignedHealthDamage ?? 0,
-        maxHealth: asset ? (asset.modifiedHealth ?? asset.health) : null,
-        horror: asset?.tokens?.Horror ?? 0,
-        assignedHorror: asset?.assignedSanityDamage ?? 0,
-        maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
-        damageChoiceIndex: null,
-        horrorChoiceIndex: null,
-        horrorAllChoiceIndex: null,
-      }
+    if (!rec) {
+      rec = target.kind === 'investigator' ? investigatorRecipient(target.id) : assetRecipient(target.id)
+      map.set(key, rec)
     }
-    map.set(key, rec)
     if (item.auxiliary && rec.kind === 'investigator') {
       // AuxiliaryHorrorLabel = "assign all remaining horror here"; keep it apart from the +1 choice
       if (item.tokenType === 'HorrorToken') rec.horrorAllChoiceIndex = item.index
@@ -124,9 +142,9 @@ const recipients = computed<SoakRecipient[]>(() => {
     }
   }
 
-  // Investigator card first, then soakable assets
-  return Array.from(map.values()).sort((a, b) =>
-    a.kind === b.kind ? 0 : a.kind === 'investigator' ? -1 : 1,
+  const rank = (r: SoakRecipient) => (r.kind === 'investigator' ? (r.entityId === self ? 0 : 1) : 2)
+  return Array.from(map.values()).sort(
+    (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId),
   )
 })
 
@@ -177,10 +195,11 @@ const STACK_MAX = 5
 const poolStacks = computed(() => {
   const d = damageSummary.value
   if (!d) return []
+  // Both kinds always, an empty one faded: the head does not move when one runs out.
   return [
     { kind: 'health' as const, count: d.damage },
     { kind: 'sanity' as const, count: d.horror },
-  ].filter((p) => p.count > 0)
+  ]
 })
 
 const effectiveSourceRef = computed(() => hub.value.promptSourceRef)
@@ -249,10 +268,10 @@ function pick(index: number) {
           v-for="p in poolStacks"
           :key="p.kind"
           class="soak-stack"
-          :class="`soak-stack--${p.kind}`"
+          :class="[`soak-stack--${p.kind}`, { 'soak-stack--empty': p.count === 0 }]"
           :aria-label="t(p.kind === 'health' ? 'hud.damage.remainingDamage' : 'hud.damage.remainingHorror', { count: p.count })"
         >
-          <img v-for="i in Math.min(p.count, STACK_MAX)" :key="i" :src="tokenArt[p.kind]" alt="" />
+          <img v-for="i in Math.max(1, Math.min(p.count, STACK_MAX))" :key="i" :src="tokenArt[p.kind]" alt="" />
           <b>{{ p.count }}</b>
         </span>
       </div>
@@ -321,11 +340,13 @@ function pick(index: number) {
             <img :src="tokenArt.sanity" alt="" />{{ t('hud.damage.addHorror') }}
             <span v-if="lastOne(meters(rec).find((m) => m.kind === 'sanity'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
           </button>
+          <!-- The investigator's own: there while it can take horror, off once none is left. -->
           <button
-            v-if="rec.horrorAllChoiceIndex !== null"
+            v-if="rec.kind === 'investigator' && rec.entityId === hub.investigatorId && (rec.maxSanity !== null || rec.horrorAllChoiceIndex !== null)"
             type="button"
             class="assign-btn assign-btn--horror assign-btn--all"
-            @click="pick(rec.horrorAllChoiceIndex)"
+            :disabled="rec.horrorAllChoiceIndex === null"
+            @click="rec.horrorAllChoiceIndex !== null && pick(rec.horrorAllChoiceIndex)"
           >
             {{ t('resourcesAria.assignAllHorror') }}
           </button>
@@ -377,25 +398,36 @@ function pick(index: number) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 6px 14px;
   margin-top: 4px;
 }
 .soak-pool__label {
   font-size: 0.8rem;
   color: var(--gothic-brass);
 }
+/* A fixed slot each, the tokens overlapping in it: a stack that shrinks moves nothing beside it. */
 .soak-stack {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  width: 118px;
+}
+.soak-stack--sanity {
+  width: 140px;
 }
 .soak-stack img {
   width: auto;
   height: 26px;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
 }
+.soak-stack img + img {
+  margin-left: -9px;
+}
 .soak-stack--sanity img {
   height: 22px;
+}
+.soak-stack--empty {
+  opacity: 0.3;
+  filter: grayscale(1);
 }
 .soak-stack b {
   margin-left: 6px;
