@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rebuilds a fixture from scratch when a backend change stops it importing:
-//   node harness/e2e/build-fixture.mjs [gathering-3p|curtain-call-3p]   (default gathering-3p)
+//   node harness/e2e/build-fixture.mjs [gathering-3p|curtain-call-3p|gathering-athena-3p]   (default gathering-3p)
 import { fileURLToPath } from 'node:url'
 import { buildFixture, FIXTURES } from './fixture.mjs'
 

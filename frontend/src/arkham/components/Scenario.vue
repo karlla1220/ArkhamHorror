@@ -41,7 +41,6 @@ import { fullName } from '@/arkham/types/Name';
 import { useMenu } from '@/composable/menu';
 import { useSettings } from '@/stores/settings';
 import { keyToId } from '@/arkham/types/Key'
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import Act from '@/arkham/components/Act.vue';
 import CardView from '@/arkham/components/Card.vue';
 import Draggable from '@/components/Draggable.vue';
@@ -2900,6 +2899,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             :referenceHasChoice="referenceHasChoice"
             :referenceAutoOpen="referenceAutoOpen"
             :referenceDrop="scenarioCardDrop"
+            :referenceAbilityIndexes="abilities.map((a) => a.index)"
             @choose="choose"
             @slotsReady="onBarSlotsReady"
             @slotsGone="onBarSlotsGone"
@@ -3143,13 +3143,6 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
                   v-for="reference in additionalReferences"
                   class="card"
                   :src="reference"
-                />
-                <AbilityButton
-                  v-for="ability in abilities"
-                  :key="ability.index"
-                  :ability="ability.contents"
-                  :game="game"
-                  @click="choose(ability.index)"
                 />
               </div>
               <!-- The scenario's numbers, named (ScenarioCounters, also in the top bar's totals). -->
