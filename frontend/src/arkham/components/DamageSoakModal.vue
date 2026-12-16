@@ -60,7 +60,6 @@ interface SoakRecipient {
   maxSanity: number | null
   damageChoiceIndex: number | null
   horrorChoiceIndex: number | null
-  horrorAllChoiceIndex: number | null
 }
 
 function investigatorRecipient(id: string): SoakRecipient {
@@ -80,7 +79,6 @@ function investigatorRecipient(id: string): SoakRecipient {
     maxSanity: inv?.sanity ?? null,
     damageChoiceIndex: null,
     horrorChoiceIndex: null,
-    horrorAllChoiceIndex: null,
   }
 }
 
@@ -101,7 +99,6 @@ function assetRecipient(id: string): SoakRecipient {
     maxSanity: asset ? (asset.modifiedSanity ?? asset.sanity) : null,
     damageChoiceIndex: null,
     horrorChoiceIndex: null,
-    horrorAllChoiceIndex: null,
   }
 }
 
@@ -133,13 +130,13 @@ const recipients = computed<SoakRecipient[]>(() => {
       rec = target.kind === 'investigator' ? investigatorRecipient(target.id) : assetRecipient(target.id)
       map.set(key, rec)
     }
-    if (item.auxiliary && rec.kind === 'investigator') {
-      // AuxiliaryHorrorLabel = "assign all remaining horror here"; keep it apart from the +1 choice
-      if (item.tokenType === 'HorrorToken') rec.horrorAllChoiceIndex = item.index
-    } else {
-      if (item.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
-      if (item.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
-    }
+    /* AuxiliaryHorrorLabel ("all the horror left on your investigator") is not drawn: a shortcut
+     * for pressing 공포 that many times, offered only now and then (DamageAny, two horror or more,
+     * more than one target), with no damage twin. Drawn, it lengthened the investigator's card
+     * alone and stood disabled through most attacks (the user's call, 2026-12-17). */
+    if (item.auxiliary) continue
+    if (item.tokenType === 'DamageToken') rec.damageChoiceIndex = item.index
+    if (item.tokenType === 'HorrorToken') rec.horrorChoiceIndex = item.index
   }
 
   const rank = (r: SoakRecipient) => (r.kind === 'investigator' ? (r.entityId === self ? 0 : 1) : 2)
@@ -191,7 +188,7 @@ const slotArt = {
   '--line-sanity': `url(${imgsrc('icons/horror-icon.png')})`,
 }
 // The tokens still to place, drawn as a stack (at most a few: the number says the rest).
-const STACK_MAX = 5
+const STACK_MAX = 3
 const poolStacks = computed(() => {
   const d = damageSummary.value
   if (!d) return []
@@ -340,16 +337,6 @@ function pick(index: number) {
             <img :src="tokenArt.sanity" alt="" />{{ t('hud.damage.addHorror') }}
             <span v-if="lastOne(meters(rec).find((m) => m.kind === 'sanity'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
           </button>
-          <!-- The investigator's own: there while it can take horror, off once none is left. -->
-          <button
-            v-if="rec.kind === 'investigator' && rec.entityId === hub.investigatorId && (rec.maxSanity !== null || rec.horrorAllChoiceIndex !== null)"
-            type="button"
-            class="assign-btn assign-btn--horror assign-btn--all"
-            :disabled="rec.horrorAllChoiceIndex === null"
-            @click="rec.horrorAllChoiceIndex !== null && pick(rec.horrorAllChoiceIndex)"
-          >
-            {{ t('resourcesAria.assignAllHorror') }}
-          </button>
         </div>
       </div>
     </div>
@@ -409,10 +396,10 @@ function pick(index: number) {
 .soak-stack {
   display: inline-flex;
   align-items: center;
-  width: 118px;
+  width: 78px;
 }
 .soak-stack--sanity {
-  width: 140px;
+  width: 94px;
 }
 .soak-stack img {
   width: auto;
@@ -627,11 +614,6 @@ function pick(index: number) {
   transform: translateY(-1px);
   background: var(--gothic-btn-hover);
   border-color: var(--gothic-brass-strong);
-}
-.assign-btn--all {
-  grid-column: 1 / -1;
-  height: 34px;
-  font-size: 0.78rem;
 }
 /* A badge on the corner, over the edge: it never changes the button's size. */
 .assign-btn__last {
