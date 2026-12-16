@@ -72,8 +72,9 @@ const link = computed(() => (nowPlaying.cue ? `https://www.youtube.com/watch?v=$
   right: calc(var(--card-width) / 2);
   top: 50%;
   translate: 0 -50%;
-  /* At the map's zoom, like the cards beside it (Scenario.vue sets --map-zoom on the stage). */
-  scale: var(--map-zoom, 1);
+  /* At the map's zoom, like the cards beside it (Scenario.vue sets it on the stage; during a pinch or an
+     ease it holds the zoom the gesture started from, setMusicZoom). */
+  scale: var(--map-music-zoom, var(--map-zoom, 1));
   transform-origin: right center;
   width: var(--map-music-width);
   height: calc(var(--map-music-width) * 9 / 16);
