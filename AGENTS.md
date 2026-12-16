@@ -51,7 +51,7 @@ Reserved: 공지 (announcement) is the admin-written notice (`AnnouncementCard.v
 ## Screen rules
 One set of rules for every screen, phone and PC alike (decided 2026-12-15). The UI catalog shows where a screen breaks them.
 
-- **One press.** Pressing a target opens its 대상 시트; pressing a choice in it acts. A mark that can be undone (a mulligan pick, a commit) toggles on the target itself. A long press does nothing more than a press; a hover only previews. Nothing relies on the browser's back: every sheet and screen closes with its own 닫기 and a press outside.
+- **One press.** Pressing a target opens its 대상 시트; pressing a choice in it acts. A mark that can be undone (a commit) toggles on the target itself; a pick that cannot (a mulligan's card, which leaves the hand) is a choice like any other: its card view, then its button. A long press does nothing more than a press; a hover only previews. Nothing relies on the browser's back: every sheet and screen closes with its own 닫기 and a press outside.
 - **Three sizes of screen, no others.**
   - 전체 선택 화면: the choices are the point (mulligan, commit, search, story, amounts, deck choice, the generic choice screen). Full screen on a phone, a large centred panel on PC; same content and order. An eye toggle (a line icon, as every tool glyph: no emoji) steps it aside to show the board.
   - 대상 시트: the few things one target offers. It is the action menu: the same component, beside the target on PC, from the bottom on a phone.

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/components/MinimizedPill.vue'
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -274,6 +275,24 @@ function selectItem(item: InterpretedChoice) {
   emit('choose', item.index)
 }
 
+/* A hand card asked for (the mulligan, a card to discard) is pressed twice, as every target
+ * is (AGENTS.md, Screen rules: one press): the press opens its card view, read whole, and
+ * the choice is the view's button. A pick here is not undone by pressing again -- the card
+ * leaves the hand -- and the game has no clock to hurry it. Paged through the grid's cards. */
+const sheetIndex = ref<number | null>(null)
+const sheetItem = computed(() => (sheetIndex.value === null ? null : displayChoices.value[sheetIndex.value] ?? null))
+const sheetCode = (i: number) => displayChoices.value[i]?.targetRef?.cardCode ?? null
+function openCard(i: number) {
+  highlight.clearHover()
+  sheetIndex.value = i
+}
+function chooseFromSheet(index: number) {
+  sheetIndex.value = null
+  emit('choose', index)
+}
+// The question moved on (a pick made, the mulligan over): the view it was opened on goes.
+watch(() => JSON.stringify(props.game.question?.[props.playerId] ?? null), () => { sheetIndex.value = null })
+
 function cancelMoveMode() {
   highlight.clearFocusedTargets()
 }
@@ -351,13 +370,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   >
     <div v-if="handCardChoices" class="target-card-grid">
       <HybridCard
-        v-for="item in displayChoices"
+        v-for="(item, i) in displayChoices"
         :key="item.targetRef!.cardId ?? item.targetRef!.id"
         :code="item.targetRef!.cardCode!"
         :name="chipTitle(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
-        @click="selectItem(item)"
+        @click="openCard(i)"
+      />
+      <CardSheet
+        v-if="handCardChoices && sheetItem && sheetIndex !== null"
+        :game="game"
+        :code="sheetItem.targetRef!.cardCode!"
+        :choices="[sheetItem]"
+        :prev-code="sheetIndex > 0 ? sheetCode(sheetIndex - 1) : null"
+        :next-code="sheetCode(sheetIndex + 1)"
+        @prev="sheetIndex = Math.max(0, sheetIndex - 1)"
+        @next="sheetIndex = Math.min(displayChoices.length - 1, sheetIndex + 1)"
+        @choose="chooseFromSheet"
+        @close="sheetIndex = null"
       />
     </div>
     <div v-else class="target-prompt-stage__list">
