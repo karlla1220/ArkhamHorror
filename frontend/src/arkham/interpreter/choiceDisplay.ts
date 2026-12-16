@@ -24,6 +24,7 @@ import {
 } from '@/arkham/types/Message'
 import type { ArkhamDBCard } from '@/stores/dbCards'
 import { localizeEnemyActionLabel } from './enemyActionLabel'
+import { backArt } from './entityFace'
 import { collectMessageTags } from './protocolEnvelope'
 import type { ActionCategory, EntityRef, InterpretedChoice } from './types'
 
@@ -92,10 +93,10 @@ export function resolveEntityDisplayName(
       return tryT(t, key, ref.id)
     }
   }
-  // An unrevealed place is named as its back names it: its front (name, text) is not known yet.
-  if (ref.kind === 'location' && game.locations?.[ref.id]?.revealed === false) {
-    const norm = normalizeCardCode(ref.cardCode)
-    const back = norm ? dbCards?.getDbCard?.(norm)?.back_name : null
+  // The face the state shows names it (entityFace): an unrevealed place by its back, its front
+  // not known yet; an act out of play by the side it was resolved on.
+  if (ref.face === 'back') {
+    const back = faceCard(dbCards, ref)?.back_name
     if (back) return back
   }
   const byCode = lookupCardName(dbCards, ref.cardCode)
@@ -108,41 +109,26 @@ export function resolveEntityArtId(
   ref: EntityRef | null | undefined,
 ): string | null {
   if (!ref?.cardCode) return null
-  if (ref.kind === 'location') {
-    const loc = game.locations?.[ref.id]
-    return cardArt(ref.cardCode, loc?.revealed === false ? 'b' : '')
-  }
-  if (ref.kind === 'agenda') {
-    const agenda = game.agendas?.[ref.id]
-    if (agenda) return agendaCode(agenda)
-    return cardArt(ref.cardCode)
-  }
-  if (ref.kind === 'act') {
-    const act = game.acts?.[ref.id]
-    return act ? actCode(act) : cardArt(ref.cardCode)
-  }
-  if (ref.kind === 'story') {
-    const story = game.stories?.[ref.id]
-    if (story?.flipped) {
-      return story.flippedArt ? cardArt(story.flippedArt) : cardArt(ref.cardCode.replace(/a$/, ''), 'b')
+  // An act or agenda in play draws its exact side (four-sided acts, side d reusing b's art).
+  const act = ref.kind === 'act' ? game.acts?.[ref.id] : undefined
+  if (act) return actCode(act)
+  const agenda = ref.kind === 'agenda' ? game.agendas?.[ref.id] : undefined
+  if (agenda) return agendaCode(agenda)
+  if (ref.face === 'front') return cardArt(ref.cardCode)
+  switch (ref.kind) {
+    case 'story': {
+      const story = game.stories?.[ref.id]
+      return story?.flippedArt ? cardArt(story.flippedArt) : backArt('enemy', ref.cardCode)
     }
-    return cardArt(ref.cardCode)
+    case 'location':
+    case 'enemy':
+    case 'asset':
+    case 'act':
+    case 'agenda':
+      return backArt(ref.kind, ref.cardCode)
+    default:
+      return cardArt(ref.cardCode)
   }
-  if (ref.kind === 'enemy') {
-    const enemy = game.enemies?.[ref.id]
-    if (enemy?.flipped) {
-      return cardArt(ref.cardCode.replace(/a$/, ''), 'b')
-    }
-    return cardArt(ref.cardCode)
-  }
-  if (ref.kind === 'asset') {
-    const asset = game.assets?.[ref.id]
-    if (asset?.flipped) {
-      return cardArt(ref.cardCode.replace(/a$/, ''), 'b')
-    }
-    return cardArt(ref.cardCode)
-  }
-  return cardArt(ref.cardCode)
 }
 
 export function resolveEntityThumbnailUrl(
@@ -378,8 +364,13 @@ export function formatChoiceDescriptionHtml(
   const granter = normalizeCardCode(choice.ability?.cardCode)
   // Compared whole: a trailing letter is not always a side (03047a/b/c are three versions of 이방인).
   const granted = granter && own && granter !== own
-  const card = dbCards?.getDbCard?.((granted ? granter : own) ?? '')
-  const text = granted ? [card?.text, card?.back_text].filter(Boolean).join('\n') : card?.text
+  // The source's own text is on the face the state shows (entityFace); a granting card is not
+  // an entity here, so both its faces are read.
+  const card = granted ? dbCards?.getDbCard?.(granter) : faceCard(dbCards, choice.sourceRef)
+  const text = granted ? [card?.text, card?.back_text].filter(Boolean).join('\n')
+    // A two-sided card seen from its back reads its back alone, as the card view does (useCardText).
+    : choice.sourceRef?.face === 'back' ? (card?.double_sided ? card.back_text : card?.back_text ?? card?.text)
+    : card?.text
   return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
 }
 
@@ -396,6 +387,11 @@ function abilityParagraphs(text: string, choice: InterpretedChoice): string[] {
     : null
   const own = lead ? paragraphs.filter((p) => lead.test(p.trim())) : []
   return own.length > 0 ? own : paragraphs
+}
+
+function faceCard(dbCards: CardLookup | null | undefined, ref: EntityRef | null | undefined): ArkhamDBCard | null {
+  const code = normalizeCardCode(ref?.cardCode)
+  return (code ? dbCards?.getDbCard?.(code) ?? dbCards?.dbCardsIndex?.get(code) : null) ?? null
 }
 
 /** A card's forced ability out of its whole text (paragraphs joined by ' · ', as

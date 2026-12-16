@@ -7,6 +7,7 @@ import { imgsrc } from '@/arkham/helpers'
 import { artCrop, thumbOf } from '@/arkham/cardImages'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import WillBeDefeatedStamp from '@/arkham/components/WillBeDefeatedStamp.vue'
 import type { ModifierRow, StatReading } from '@/arkham/modifierDisplay'
 import TokenPool, { type TokenPoolOverride } from '@/arkham/components/TokenPool.vue'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
@@ -183,7 +184,7 @@ function activate() {
           <span>{{ tile.tag }}</span>
         </span>
         <span v-if="tile.exhausted" class="hud-slot-cell__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
-        <span v-if="tile.doomed" class="hud-slot-cell__stamp hud-slot-cell__stamp--doomed">{{ t('gameUi.willBeDefeated') }}</span>
+        <WillBeDefeatedStamp v-if="tile.doomed" class="hud-slot-cell__stamp--doomed" />
         <div v-if="tile.name" class="hud-slot-cell__ribbon">
           <span class="hud-slot-cell__name"
             ><BellSlashIcon v-if="tile.muted" class="hud-slot-cell__muted" :aria-label="t('hud.mute.badge')" />{{ tile.name }}</span
@@ -539,12 +540,14 @@ function activate() {
   pointer-events: none;
 }
 
+/* Where the stamp sits; its look and tilt are WillBeDefeatedStamp's own (shared with the
+   assignment screen), so this is not a .hud-slot-cell__stamp, whose look would override it. */
 .hud-slot-cell__stamp--doomed {
-  top: 68%;
-  border-color: color-mix(in oklch, var(--threat) 80%, transparent);
-  color: #f3b8b0;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  z-index: 3;
+  translate: -50% -50%;
 }
 
 .hud-slot-cell__ribbon {
