@@ -82,6 +82,7 @@
   "target": {
     "encounterDrawHeader": "Draw an encounter card",
     "encounterDraw": "Draw an encounter card",
+    "encounterDrawHint": "Press the card to draw it",
     "moveHeader": "Choose a destination location",
     "fightHeader": "Choose an enemy to fight",
     "fightHint": "Click a glowing enemy · Esc to cancel",
