@@ -432,8 +432,9 @@ watch(choices, async (newChoices) => {
         type="button"
         class="deck-draw-plus"
         :title="t('hud.investigatorHud.drawFromList')"
+        :aria-label="t('hud.investigatorHud.drawFromList')"
         @click="emit('choose', drawCardsAction)"
-      >+</button>
+      />
       <div
         v-if="deckDropIndicator && deckDropPosition"
         class="deck-drop-indicator"
@@ -628,13 +629,12 @@ watch(choices, async (newChoices) => {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--gothic-gold-bright);
-  color: #1d1608;
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
-  text-align: center;
-  box-shadow: 0 0 0 2px #10141e;
+  /* The + is drawn, two bars, so it stands bold and dead centre whatever the font. */
+  background:
+    linear-gradient(#1d1608, #1d1608) center / 10px 3px no-repeat,
+    linear-gradient(#1d1608, #1d1608) center / 3px 10px no-repeat,
+    var(--gothic-gold-bright);
+  font-size: 0;
   cursor: pointer;
   z-index: var(--z-index-1);
 
