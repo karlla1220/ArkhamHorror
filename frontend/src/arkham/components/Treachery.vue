@@ -17,6 +17,7 @@ import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkha
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import * as Arkham from '@/arkham/types/Treachery';
@@ -115,7 +116,7 @@ const canHighlight = computed(() => cardAction.value !== -1 || abilities.value.l
 
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
-const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
+const { hub, choicesForEntity, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
 // The board's one card view (CardViewHost) shows this card when asked.
 const cardView = useCardView()
 const openView = () => cardView.open({ entityId: id.value, code: props.treachery.cardCode })
@@ -129,8 +130,10 @@ function handleCardClick() {
     emits('choose', cardAction.value)
     return
   }
-  // The card view lists this card's choices; a mouse reads an idle card by hover instead.
-  if (abilities.value.length > 0 || !finePointer.value) openView()
+  /* Its abilities are rows of the board's action list beside it on a mouse, as a place's or
+   * an enemy's are; a finger gets its card view, which lists them too. */
+  if (abilities.value.length > 0 && finePointer.value && isBoardSurface(hub.value.surface)) openEntityPicker(id.value)
+  else if (abilities.value.length > 0 || !finePointer.value) openView()
 }
 
 /* A card whose identity has been retargeted is really something else underneath
@@ -211,15 +214,6 @@ const wireModifiers = computed(() =>
         <Token v-for="(sealedToken, index) in treachery.sealedChaosTokens" :key="index" :token="sealedToken" :playerId="playerId" :game="game" @choose="choose" />
       </div>
     </div>
-    <AbilityButton
-      v-if="!isInHand"
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-    />
     <AbilitiesMenu
       v-if="canUseMobileAbilityMenu"
       v-model="showAbilities"
