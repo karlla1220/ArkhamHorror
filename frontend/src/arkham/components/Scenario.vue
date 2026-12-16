@@ -66,6 +66,7 @@ import { supportsHtmlInCanvas } from '@/arkham/droplets';
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio';
 import MapMusicPlayer from '@/arkham/components/MapMusicPlayer.vue';
 import { useSoundsDisabled } from '@/composable/useSoundsDisabled';
+import ScenarioCounters from '@/arkham/components/ScenarioCounters.vue'
 import PoolItem from '@/arkham/components/PoolItem.vue';
 import { chaosTokenImage } from '@/arkham/types/ChaosToken';
 import { homebrewNamespaceOf, homebrewTotalsTokens } from '@/arkham/homebrewData';
@@ -2043,18 +2044,9 @@ const isEncounterDiscardChoice = (c: Message) => isDiscardChoice(props.game, pro
 
 const resources = computed(() => props.scenario.tokens[TokenType.Resource])
 const damage = computed(() => props.scenario.tokens[TokenType.Damage])
-const targets = computed(() => props.scenario.tokens[TokenType.Target])
 const hasPool = computed(() => resources.value && resources.value > 0 || damage.value && damage.value > 0)
 const tarotCards = computed(() => props.scenario.tarotCards.filter((c) => c.scope.tag === 'GlobalTarot'))
 const currentDepth = computed(() => props.scenario.counts["CurrentDepth"])
-const civiliansSlain = computed(() => props.scenario.counts["CiviliansSlain"])
-const scraps = computed(() => props.scenario.tokens[TokenType.Scrap])
-const switches = computed(() => props.scenario.tokens[TokenType.Switch])
-const darknessLevel = computed(() => props.scenario.tokens[TokenType.DarknessLevel])
-const signOfTheGods = computed(() => props.scenario.counts["SignOfTheGods"])
-const strengthOfTheAbyss = computed(() => props.scenario.counts["StrengthOfTheAbyss"])
-const distortion = computed(() => props.scenario.counts["Distortion"])
-const cthulhuRage = computed(() => props.scenario.counts["CthulhuRage"])
 
 const cthulhuDeckStoryCodes = new Set([
   '11705', '11706', '11707', '11708', '11709', '11710',
@@ -2082,10 +2074,6 @@ const cthulhuBoardEnemies = computed(() =>
  * on the table for the whole scenario. Slots empty out as facets are banished to the
  * victory display and fill again when an act returns them. */
 const showCthulhuBoard = computed(() => props.scenario.id === 'c11688a')
-// Laid to Rest: horror placed on the scenario reference card represents
-// Spiritual Disturbance (defeats everyone at 4). Render it on the scenario card.
-const spiritualDisturbance = computed(() =>
-  props.scenario.id === 'c90054' ? props.scenario.tokens[TokenType.Horror] : undefined)
 const gameOver = computed(() => props.game.gameState.tag === "IsOver")
 // Debug: a token from the debug token panel is placed on the scenario reference card
 // (Piper's skull counts resources on it). It has no sealed pool, so it refuses seals.
@@ -3164,44 +3152,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
                   @click="choose(ability.index)"
                 />
               </div>
-              <PoolItem class="depth" v-if="currentDepth" type="resource" :amount="currentDepth" />
-              <PoolItem class="civilians-slain" v-if="civiliansSlain" type="resource" :amount="civiliansSlain" />
-              <PoolItem class="strength-of-the-abyss" v-if="strengthOfTheAbyss !== undefined" type="resource" :amount="strengthOfTheAbyss" />
-              <PoolItem class="targets" v-if="targets" type="resource" :amount="targets" />
-              <PoolItem class="scraps" v-if="scraps" type="resource" :amount="scraps" />
-              <PoolItem class="switches" v-if="switches" type="resource" :amount="switches" />
-              <PoolItem class="darkness-level" v-if="darknessLevel" type="resource" :amount="darknessLevel" />
+              <!-- The scenario's numbers, named (ScenarioCounters, also in the top bar's totals). -->
+              <div class="scenario-guide-counters"><ScenarioCounters :scenario="scenario" /></div>
               <div class="spent-keys" v-if="spentKeys.length > 0">
                 <KeyToken v-for="k in spentKeys" :key="keyToId(k)" :keyToken="k" :game="game" :playerId="playerId" @choose="choose" />
               </div>
-              <PoolItem
-                v-if="signOfTheGods"
-                class="signOfTheGods"
-                type="resource"
-                :tooltip="$t('gameUi.signOfTheGods')"
-                :amount="signOfTheGods"
-              />
-              <PoolItem
-                v-if="cthulhuRage"
-                class="cthulhuRage"
-                type="resource"
-                :tooltip="$t('gameUi.cthulhuRage')"
-                :amount="cthulhuRage"
-              />
-              <PoolItem
-                v-if="distortion"
-                class="distortion"
-                type="damage"
-                :tooltip="$t('gameUi.distortion')"
-                :amount="distortion"
-              />
-              <PoolItem
-                v-if="spiritualDisturbance"
-                class="spiritualDisturbance"
-                type="horror"
-                :tooltip="$t('gameUi.spiritualDisturbance')"
-                :amount="spiritualDisturbance"
-              />
               <div class="pool" v-if="hasPool">
                 <PoolItem v-if="resources && resources > 0" type="resource" :amount="resources" />
                 <PoolItem v-if="damage && damage > 0" type="damage" :amount="damage" />
@@ -4623,32 +4578,23 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     grid-area: 1 / 1;
   }
 
-  .depth, .civilians-slain, .targets, .scraps, .switches, .darkness-level, .strength-of-the-abyss, .cthulhuRage {
+  /* One cell at the card's foot, the counters stacked on a dark plate (they shared the cell
+     unnamed and drew over each other). */
+  .scenario-guide-counters {
     align-self: end;
     justify-self: end;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(12, 15, 22, 0.86);
     pointer-events: none;
     z-index: var(--z-index-10);
   }
-
-  .signOfTheGods {
-    align-self: end;
-    justify-self: end;
-    pointer-events: none;
-    z-index: var(--z-index-10);
-  }
-
-  .distortion {
-    align-self: end;
-    justify-self: end;
-    pointer-events: none;
-    z-index: var(--z-index-10);
-  }
-
-  .spiritualDisturbance {
-    align-self: end;
-    justify-self: end;
-    pointer-events: none;
-    z-index: var(--z-index-10);
+  .scenario-guide-counters:not(:has(.scenario-counter)) {
+    display: none;
   }
 
   .pool {

@@ -30,7 +30,13 @@ export const steps = [
       if (!c.touch) return 'no deck button'
       const strip = await p.evaluate(() => {
         const s = document.querySelector('.left-hud-column .hud-threats-section')
-        return { shown: s ? getComputedStyle(s).display !== 'none' : false, foot: getComputedStyle(document.body).getPropertyValue('--foot-strip').trim() }
+        // --foot-strip is a sum of the strips (a calc), so it is read as the length it resolves to.
+        const probe = document.createElement('div')
+        probe.style.height = 'var(--foot-strip)'
+        document.body.append(probe)
+        const foot = getComputedStyle(probe).height
+        probe.remove()
+        return { shown: s ? getComputedStyle(s).display !== 'none' : false, foot }
       })
       if (strip.shown || strip.foot !== '0px') throw new Error(`threat strip ${JSON.stringify(strip)}`)
       return 'no deck button, no threat strip (--foot-strip 0px)'
