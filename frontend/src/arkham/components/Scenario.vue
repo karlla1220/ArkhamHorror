@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import CardViewHost from '@/arkham/components/CardViewHost.vue'
 import UpgradeDeck from '@/arkham/components/UpgradeDeck.vue';
 import { EyeIcon, QuestionMarkCircleIcon, ViewColumnsIcon, ArchiveBoxXMarkIcon, ArrowPathIcon, LockClosedIcon, LockOpenIcon, ArrowUturnLeftIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon } from '@heroicons/vue/20/solid'
 import {
@@ -2598,6 +2599,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     </aside>
     <FocusSurfaceBoundary name="ActionPickerModal" :resetKey="game.scenarioSteps">
       <ActionPickerModal :game="game" :playerId="playerId" @choose="choose" />
+      <CardViewHost :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="DamageSoakModal" :resetKey="game.scenarioSteps">
       <DamageSoakModal :game="game" :playerId="playerId" @choose="choose" />

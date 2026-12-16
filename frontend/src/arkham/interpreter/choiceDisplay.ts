@@ -292,6 +292,8 @@ export function formatChoiceTitle(
  * Screen rules): a commit or a take-back, a hand card's play, an ability's action, 사용 for
  * an ability that is no action. Null for a basic action, whose title already starts with its
  * verb (hud.actions.*Target), and for a choice that does nothing of its own (a target pick). */
+const ENEMY_BASIC: ReadonlySet<ActionCategory> = new Set(['fight', 'evade', 'engage', 'parley'])
+
 export function choiceVerb(
   c: InterpretedChoice,
   t: TranslateFn,
@@ -304,7 +306,10 @@ export function choiceVerb(
   if (c.message.tag === MessageType.TARGET_LABEL && collectMessageTags(c.message.messages).some((tag) => tag.startsWith('InvestigatorMulligan'))) {
     return t('hud.target.mulliganRedraw')
   }
-  if (!c.ability || c.isBasic) return null
+  if (!c.ability) return null
+  // A basic action on an enemy reads as its action (전투 · 구울 사제): its title is the enemy alone,
+  // so its two buttons (fight, evade) read the same without it.
+  if (c.isBasic) return c.actionCategory && ENEMY_BASIC.has(c.actionCategory) ? actionCategoryLabel(c.actionCategory, t) : null
   if (!c.actionCategory || c.actions.length === 0) return t('Use')
   const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
   return te(primary) ? t(primary) : null
