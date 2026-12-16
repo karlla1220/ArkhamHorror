@@ -1,4 +1,4 @@
-import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { actCode, agendaCode, cardArt, resolvedSideArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { localizeEngineText } from '@/arkham/engineText'
 import { formatContent, replaceArkhamDbText, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
@@ -91,6 +91,12 @@ export function resolveEntityDisplayName(
       return tryT(t, key, ref.id)
     }
   }
+  // An act or agenda out of play speaks from the side it was resolved on (its back).
+  if ((ref.kind === 'act' || ref.kind === 'agenda') && ref.isGhost) {
+    const code = normalizeCardCode(ref.cardCode)
+    const back = code ? dbCards?.getDbCard?.(code) ?? dbCards?.dbCardsIndex?.get(code) : null
+    if (back?.back_name) return back.back_name
+  }
   const byCode = lookupCardName(dbCards, ref.cardCode)
   if (byCode) return byCode
   return ref.id
@@ -108,11 +114,11 @@ export function resolveEntityArtId(
   if (ref.kind === 'agenda') {
     const agenda = game.agendas?.[ref.id]
     if (agenda) return agendaCode(agenda)
-    return cardArt(ref.cardCode)
+    return resolvedSideArt(ref.cardCode)
   }
   if (ref.kind === 'act') {
     const act = game.acts?.[ref.id]
-    return act ? actCode(act) : cardArt(ref.cardCode)
+    return act ? actCode(act) : resolvedSideArt(ref.cardCode)
   }
   if (ref.kind === 'story') {
     const story = game.stories?.[ref.id]

@@ -343,7 +343,7 @@ export function resolveEntityByTagAndId(
   if (normalized === 'Act') {
     const act = game.acts?.[id]
     return entityRef('act', id, {
-      cardCode: act ? act.id : fallbackCardCode,
+      cardCode: act ? act.id : fallbackCardCode ?? id, // an act's id is its card code, in play or not
       inPlay: Boolean(act),
       isGhost: !act,
     })
@@ -352,7 +352,7 @@ export function resolveEntityByTagAndId(
   if (normalized === 'Agenda') {
     const agenda = game.agendas?.[id]
     return entityRef('agenda', id, {
-      cardCode: agenda ? agenda.id : fallbackCardCode,
+      cardCode: agenda ? agenda.id : fallbackCardCode ?? id, // an agenda's id is its card code, in play or not
       inPlay: Boolean(agenda),
       isGhost: !agenda,
     })
