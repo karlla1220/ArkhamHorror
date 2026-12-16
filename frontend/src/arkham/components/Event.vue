@@ -1,8 +1,8 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { computed, ComputedRef, ref } from 'vue';
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useDebug } from '@/arkham/debug';
 import * as DebugInPlay from '@/arkham/debugInPlay';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
@@ -44,9 +44,11 @@ const cardCode = computed(() => props.event.cardCode)
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
 const finePointer = useFinePointer()
 const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: id.value, code: cardCode.value })
 function onCardClick() {
-  if (cardAction.value === -1 && !finePointer.value) sheetOpen.value = true
+  if (cardAction.value === -1 && !finePointer.value) openView()
   else emits('choose', cardAction.value)
 }
 const image = computed(() => {
@@ -173,14 +175,6 @@ const choose = (index: number) => emits('choose', index)
     <template v-if="debug.active">
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="cardCode"
-      :choices="choicesForEntity(id)"
-      @choose="(idx) => { sheetOpen = false; $emit('choose', idx) }"
-      @close="sheetOpen = false"
-    />
     <CardDebugWindow
       v-if="debugging"
       :game="game"

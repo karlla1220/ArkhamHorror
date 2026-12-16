@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useCardView } from '@/arkham/composables/useCardView'
 import { computed, ref, watch } from 'vue';
 import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
@@ -16,7 +17,6 @@ import { presentableModifiers, toWireModifiers, wireModifierRows } from '@/arkha
 import AbilitiesMenu from '@/arkham/components/AbilitiesMenu.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import CardSheet from '@/arkham/components/CardSheet.vue'
 import Token from '@/arkham/components/Token.vue';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import * as Arkham from '@/arkham/types/Treachery';
@@ -115,7 +115,9 @@ const canHighlight = computed(() => cardAction.value !== -1 || canUseMobileAbili
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
 const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
-const sheetOpen = ref(false)
+// The board's one card view (CardViewHost) shows this card when asked.
+const cardView = useCardView()
+const openView = () => cardView.open({ entityId: id.value, code: props.treachery.cardCode })
 
 function handleCardClick() {
   if (canUseMobileAbilityMenu.value) {
@@ -123,7 +125,7 @@ function handleCardClick() {
     return
   }
   if (cardAction.value === -1 && !finePointer.value) {
-    sheetOpen.value = true
+    openView()
     return
   }
 
@@ -243,14 +245,6 @@ const wireModifiers = computed(() =>
       <button @click="debug.send(game.id, {tag: 'Discard', contents: [null, { tag: 'GameSource' }, { tag: 'TreacheryTarget', contents: id}]})">{{ $t('treachery.discard') }}</button>
       <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
     </template>
-    <CardSheet
-      v-if="sheetOpen"
-      :game="game"
-      :code="treachery.cardCode"
-      :choices="choicesForEntity(id)"
-      @choose="(idx) => { sheetOpen = false; choose(idx) }"
-      @close="sheetOpen = false"
-    />
     <CardDebugWindow
       v-if="debugging"
       :game="game"

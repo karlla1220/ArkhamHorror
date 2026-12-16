@@ -23,7 +23,7 @@ import {
   isTargetPromptHandledByHud,
 } from '@/arkham/interpreter';
 import { useActionHub } from '@/arkham/composables/useActionHub';
-import { resolvePromptHeader } from '@/arkham/interpreter/promptHeader';
+import { promptSourceName, resolvePromptHeader } from '@/arkham/interpreter/promptHeader';
 import { useDbCardStore } from '@/stores/dbCards';
 
 export interface Props {
@@ -340,7 +340,7 @@ const title = computed(() => {
   }
 
   if (question.value && question.value.tag === QuestionType.DROP_DOWN) {
-    return t("Choose one")
+    return t("hud.prompts.chooseOne")
   }
 
 
@@ -371,7 +371,15 @@ const title = computed(() => {
   // Otherwise the heading every choice screen reads (resolvePromptHeader): the source, what
   // is chosen, and for a ChooseN / ChooseUpToN how many are left -- the engine asks again with
   // the count down by one after each pick, so the number is always what is left to pick.
-  return resolvePromptHeader(hub.value, props.game, dbCards, t, { defaultStyle: 'choice' })
+  // The source stands on its own line above (headingSource): one source line, then the title.
+  return resolvePromptHeader(hub.value, props.game, dbCards, t, { defaultStyle: 'choice', sourceApart: true })
+})
+// Shown only beside the heading resolvePromptHeader makes: the titles above it stand whole.
+const headingSource = computed(() => {
+  if (!question.value) return undefined
+  const prompt = resolvePromptHeader(hub.value, props.game, dbCards, t, { defaultStyle: 'choice', sourceApart: true })
+  const source = promptSourceName(hub.value, props.game, dbCards, t)
+  return source && title.value === prompt && !prompt.includes(source) ? source : undefined
 })
 </script>
 
@@ -460,6 +468,8 @@ const title = computed(() => {
     variant="full"
     :style="{ '--fs-full-width': collectionSearch ? '1100px' : '980px' }"
     :label="headingText"
+    :eyebrow="headingSource"
+    pill-badge=""
     :title="headingText"
     :question="question"
   >

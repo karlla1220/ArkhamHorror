@@ -33,6 +33,8 @@ import {
 } from '@/arkham/modifierDisplay'
 import { useDbCardStore, ArkhamDBCard } from '@/stores/dbCards'
 import { useCardStore } from '@/stores/cards'
+import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
+import KeywordGuide from '@/arkham/components/KeywordGuide.vue'
 import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
 import type { Customization } from '@/arkham/types/Customization'
 import { translateTrait } from '@/arkham/cardDetails'
@@ -394,12 +396,8 @@ const onMouseLeave = () => {
 const onPointerDown = (e: PointerEvent) => {
   currentPointerType = e.pointerType
   dragActive = false
-  if (e.pointerType === 'touch') {
-    const el = targetFromEvent(e)
-    if (!el) return
-    pressTimer = clearTimer(pressTimer)
-    pressTimer = window.setTimeout(() => queueHover(el), 200) // long press
-  }
+  // A finger has no magnifier: a press opens the card's view, which shows it whole, and a long
+  // press does nothing more (AGENTS.md, Screen rules: one press). It used to peek here at 200ms.
 }
 
 const onPointerMove = (e: PointerEvent) => {
@@ -452,6 +450,17 @@ const onDragEnd = () => {
   clearOverlay()
 }
 
+/* A finger's long press does nothing more than a press (AGENTS.md, Screen rules), and the
+ * browser's own long press would open its context menu (save the image, select the text)
+ * over the game: on a touch the menu is not offered, except where text is typed (chat, a
+ * search field). A mouse's right click keeps it. */
+const onTouchContextMenu = (e: MouseEvent) => {
+  if (currentPointerType !== 'touch') return
+  const t = e.target as HTMLElement | null
+  if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+  e.preventDefault()
+}
+
 const onOverlayContextMenu = (e: MouseEvent) => {
   const t = e.target as HTMLElement
   if (t?.tagName.toLowerCase() !== 'input') e.preventDefault()
@@ -472,6 +481,7 @@ onMounted(() => {
   document.addEventListener('dragend', onDragEnd)
   document.addEventListener('drop', onDragEnd)
   document.addEventListener('arkham:clear-card-overlay', clearAndHold)
+  document.addEventListener('contextmenu', onTouchContextMenu)
   // only block context menu inside the overlay, not globally
   cardOverlay.value?.addEventListener('contextmenu', onOverlayContextMenu)
 })
@@ -485,6 +495,7 @@ onUnmounted(() => {
   document.removeEventListener('dragend', onDragEnd)
   document.removeEventListener('drop', onDragEnd)
   document.removeEventListener('arkham:clear-card-overlay', clearAndHold)
+  document.removeEventListener('contextmenu', onTouchContextMenu)
   cardOverlay.value?.removeEventListener('contextmenu', onOverlayContextMenu)
   clearOverlay()
 })
@@ -894,9 +905,9 @@ const spentKeys = computed<ArkhamKey[]>(() => jsonDs<ArkhamKey[]>('spentKeys'))
 const overlay = ds('overlay')
 
 /* Modifiers travel on the hovered card's `data-modifiers` because this overlay
- * is global -- mounted once per view, with no game to read. Hover on a desktop
- * and the existing 200ms long press on a touch screen both land here, so the
- * full list needs no gesture of its own. */
+ * is global -- mounted once per view, with no game to read. Hover with a mouse lands
+ * here, so the full list needs no gesture of its own; a finger reads it from the
+ * card's modifier pip. */
 const modifierRows = computed<ModifierRow[]>(() => wireModifierRows(jsonDs<WireModifier[]>('modifiers')))
 const modifierStats = computed<StatReading[]>(() => jsonDs<StatReading[]>('stats'))
 
@@ -1047,6 +1058,15 @@ const upgradeLines = computed<string[] | null>(() => {
   return lines?.map((l) => replaceArkhamDbText(l)) ?? null
 })
 const showSheet = computed(() => !!customizationsCard.value && upgradeLines.value === null)
+
+/* What each of an enemy's keywords does, printed or granted by an effect (read off the
+ * card's `data-modifiers`). A translated image already carries the card's own text, so
+ * then the panel holds this guide alone. */
+const keywordGuide = computed(() => {
+  if (!cardCode.value) return []
+  const printed = cardDefs.cards.find((d) => d.cardCode === `c${cardCode.value}`)?.keywords ?? []
+  return guidedKeywords(printed, jsonDs<WireModifier[]>('modifiers'))
+})
 const hasUpgradePanel = computed(() => !!upgradeLines.value?.length)
 
 /* =============================================================================
@@ -1710,14 +1730,14 @@ watchEffect(() => {
 
     <div
       class="card-data"
-      v-if="dbCardData"
-      :class="{ reversed, Reversed: upsideDown, [`faction-${dbCardFactionCode || 'neutral'}`]: true }"
+      v-if="dbCardData || keywordGuide.length > 0"
+      :class="{ reversed, Reversed: upsideDown, [`faction-${dbCardFactionCode || 'neutral'}`]: true, 'card-data--guide-only': !dbCardData }"
     >
-      <div class="card-data-header">
+      <div v-if="dbCardData" class="card-data-header">
         <p v-if="dbCardName"><b v-html="dbCardNameHtml"></b></p>
       </div>
       <div class="card-data-body">
-        <div class="card-info">
+        <div v-if="dbCardData" class="card-info">
           <div>
             <p v-if="dbCardTypeName">{{ dbCardTypeName }}</p>
             <p v-if="dbCardTraits"><span style="font-style: italic;">{{ dbCardTraits }}</span></p>
@@ -1732,6 +1752,7 @@ watchEffect(() => {
         <div v-if="dbCardFlavor" class="card-flavor">
           <p v-html="dbCardFlavor"></p>
         </div>
+        <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-keyword-guide" />
       </div>
     </div>
 
@@ -1915,6 +1936,23 @@ watchEffect(() => {
 
 .card-data-body > *:not(:first-child) {
   margin-top: 8px;
+}
+
+/* The keyword guide: under the card's text, or alone when the image is already translated. */
+.card-data--guide-only {
+  aspect-ratio: auto;
+  align-self: flex-start;
+}
+.card-data--guide-only .card-data-body {
+  border-radius: 12px;
+}
+.card-keyword-guide {
+  font-size: 0.9em;
+}
+.card-data-body > .card-keyword-guide:not(:first-child) {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.25);
 }
 
 .card-data-body :deep(span[class$="-icon"]),
