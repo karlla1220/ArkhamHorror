@@ -16,9 +16,10 @@ import MutedCardsChip from '@/arkham/components/MutedCardsChip.vue'
 import { isMuted } from '@/arkham/muteCard'
 import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpretGameChoices'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
+import HudActionPips from '@/arkham/components/HudActionPips.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
 import SealedChaosTokens from '@/arkham/components/SealedChaosTokens.vue'
-import { cardArt, cardImage, investigatorPortrait, sourceCardCode } from '@/arkham/cardImages'
+import { cardArt, cardImage, investigatorPortrait } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useDebug } from '@/arkham/debug'
@@ -42,7 +43,7 @@ import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import type { Enemy } from '@/arkham/types/Enemy'
 import * as ArkhamGame from '@/arkham/types/Game'
 import type { Game } from '@/arkham/types/Game'
-import { emptySlots, type AdditionalActionInfo, type Investigator, type Slot } from '@/arkham/types/Investigator'
+import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investigator'
 import type { ArkhamKey } from '@/arkham/types/Key'
 import type { Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
@@ -153,17 +154,8 @@ const investigatorSubline = computed(() => {
   return [rec?.subname, rec?.faction_name].filter(Boolean).join(' · ')
 })
 
-const actionSlots = computed(() => Math.max(3, investigator.value?.remainingActions ?? 0))
 
-// Who granted an extra action and whether it is limited (Daisy Walker: Tome abilities only).
-function extraActionTitle(action: AdditionalActionInfo): string {
-  const key = action.tag === 'AnyAdditionalAction' ? 'extraAction' : 'restrictedExtraAction'
-  return t(`hud.investigatorHud.${key}`, { source: action.label })
-}
 
-function extraActionArt(action: AdditionalActionInfo): string | undefined {
-  return action.source ? (sourceCardCode(action.source, props.game) ?? undefined) : undefined
-}
 
 const fullCardImageUrl = computed(() => {
   const inv = investigator.value
@@ -341,10 +333,6 @@ const horrorChoiceIndex = computed(() => findComponentChoice('HorrorToken'))
 const resourceChoiceIndex = computed(() => findComponentChoice('ResourceToken'))
 const clueChoiceIndex = computed(() => findComponentChoice('ClueToken'))
 
-// The interpreter names the effect an EffectActionButton runs as its source.
-function effectActionChoiceIndex(effectId: string): number {
-  return choicesForEntity(effectId)[0]?.index ?? -1
-}
 
 // Equipment & Asset unified 2-column grid + compact empty slot chips
 const SLOT_META: Record<string, { key: string; icon: string }> = {
@@ -1170,12 +1158,6 @@ const identityTile = computed<HudTile | null>(() => {
   const inv = investigator.value
   return inv ? { key: 'identity', id: inv.id, cardCode: inv.cardCode, artId: cardArt(inv.art || inv.cardCode), image: fullCardImageUrl.value, tag: '' } : null
 })
-const actionsLeftText = computed(() => {
-  const inv = investigator.value
-  if (!inv) return ''
-  const extra = inv.additionalActions?.length ?? 0
-  return t('hud.investigatorHud.actionsLeft', { n: inv.remainingActions + extra, max: actionSlots.value + extra + (inv.usedAdditionalActions?.length ?? 0) })
-})
 const tileViewChoices = computed(() =>
   tileView.value ? choicesOnCard(hub.value, tileView.value.id, tileView.value.cardId) : [],
 )
@@ -1264,48 +1246,18 @@ const tileViewChoices = computed(() =>
         </div>
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-modifier-pip" />
         <!-- Actions sit top-right; more than four shrink so five or six still fit. -->
-        <div :class="['hud-acts', { 'hud-acts--many': actionSlots + (investigator.additionalActions?.length ?? 0) + (investigator.usedAdditionalActions?.length ?? 0) > 4 }]" :title="t('hud.investigatorHud.actionsLeft', { n: investigator.remainingActions + (investigator.additionalActions?.length ?? 0), max: actionSlots + (investigator.additionalActions?.length ?? 0) + (investigator.usedAdditionalActions?.length ?? 0) })">
-          <i
-            v-for="n in actionSlots"
-            :key="n"
-            class="hud-act"
-            :class="{ 'hud-act--on': n <= investigator.remainingActions, 'hud-act--blocked': n <= blockedActions }"
-            :title="n <= blockedActions ? t('gameUi.actionBlocked') : undefined"
-          />
-          <template v-for="(action, idx) in investigator.additionalActions ?? []" :key="`add-${idx}`">
-            <button
-              v-if="action.tag === 'EffectAction'"
-              type="button"
-              class="hud-act hud-act--extra"
-              :class="{ 'hud-act--on': effectActionChoiceIndex(action.contents[1]) !== -1 }"
-              v-tooltip="action.contents[0]"
-              @click.stop="
-                effectActionChoiceIndex(action.contents[1]) !== -1 &&
-                emit('choose', effectActionChoiceIndex(action.contents[1]))
-              "
-            />
-            <i
-              v-else
-              class="hud-act hud-act--extra hud-act--on"
-              :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-              :title="extraActionTitle(action)"
-              :data-image-id="extraActionArt(action)"
-              :data-card-overlay-above="extraActionArt(action) ? 'true' : undefined"
-            />
-          </template>
-          <!-- Spent additional actions stay as empty slots, so Leo De Luca reads as four. -->
-          <i
-            v-for="(action, idx) in investigator.usedAdditionalActions ?? []"
-            :key="`used-${idx}`"
-            class="hud-act hud-act--extra"
-            :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-            :title="extraActionTitle(action)"
-          />
+        <HudActionPips
+          :game="game"
+          :playerId="playerId"
+          :investigator="investigator"
+          :blocked="blockedActions"
+          @choose="(idx) => emit('choose', idx)"
+        >
           <span v-if="debug.active" class="hud-debug-actions">
             <button type="button" @click.stop="debugLoseActions">−</button>
             <button type="button" @click.stop="debugGainActions">+</button>
           </span>
-        </div>
+        </HudActionPips>
 
         <div class="hud-ribbon">
           <div class="hud-ribbon__name">
@@ -1402,44 +1354,14 @@ const tileViewChoices = computed(() =>
           </span>
         </div>
         <!-- The actions as the desktop's row draws them (the same glyphs, extra and spent ones too). -->
-        <div class="hud-acts hud-sheet-card__acts" :title="actionsLeftText">
-          <i
-            v-for="n in actionSlots"
-            :key="n"
-            class="hud-act"
-            :class="{ 'hud-act--on': n <= investigator.remainingActions, 'hud-act--blocked': n <= blockedActions }"
-            :title="n <= blockedActions ? t('gameUi.actionBlocked') : undefined"
-          />
-          <template v-for="(action, idx) in investigator.additionalActions ?? []" :key="`add-${idx}`">
-            <button
-              v-if="action.tag === 'EffectAction'"
-              type="button"
-              class="hud-act hud-act--extra"
-              :class="{ 'hud-act--on': effectActionChoiceIndex(action.contents[1]) !== -1 }"
-              v-tooltip="action.contents[0]"
-              @click.stop="
-                effectActionChoiceIndex(action.contents[1]) !== -1 &&
-                emit('choose', effectActionChoiceIndex(action.contents[1]))
-              "
-            />
-            <i
-              v-else
-              class="hud-act hud-act--extra hud-act--on"
-              :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-              :title="extraActionTitle(action)"
-              :data-image-id="extraActionArt(action)"
-              :data-card-overlay-above="extraActionArt(action) ? 'true' : undefined"
-            />
-          </template>
-          <!-- Spent additional actions stay as empty slots, so Leo De Luca reads as four. -->
-          <i
-            v-for="(action, idx) in investigator.usedAdditionalActions ?? []"
-            :key="`used-${idx}`"
-            class="hud-act hud-act--extra"
-            :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-            :title="extraActionTitle(action)"
-          />
-        </div>
+        <HudActionPips
+          class="hud-sheet-card__acts"
+          :game="game"
+          :playerId="playerId"
+          :investigator="investigator"
+          :blocked="blockedActions"
+          @choose="(idx) => emit('choose', idx)"
+        />
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-sheet-card__pip" />
       </div>
     </div>
@@ -1915,58 +1837,6 @@ const tileViewChoices = computed(() =>
   background: rgba(8, 10, 12, 0.55);
 }
 
-.hud-acts--many .hud-act::before {
-  font-size: 15px;
-}
-
-/* Official action glyph from the Arkham icon font. */
-.hud-act {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: rgba(255, 255, 255, 0.22);
-  font-style: normal;
-  line-height: 1;
-}
-
-.hud-act::before {
-  font-family: 'Arkham';
-  content: '\0049';
-  font-size: 21px;
-}
-
-.hud-act--on {
-  color: var(--usable);
-  text-shadow: 0 0 8px color-mix(in oklch, var(--usable) 55%, transparent);
-}
-
-.hud-act--blocked {
-  color: rgba(214, 90, 80, 0.75);
-  text-shadow: none;
-}
-
-.hud-act--extra {
-  position: relative;
-}
-
-.hud-act--extra::after {
-  content: '+';
-  position: absolute;
-  top: -5px;
-  right: -4px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-/* Limited extra action (spend only on certain abilities / cards): violet, not gold. */
-.hud-act--restricted.hud-act--on {
-  color: #c9a4ff;
-  text-shadow: 0 0 8px rgba(201, 164, 255, 0.55);
-}
-
-button.hud-act--extra.hud-act--on {
-  cursor: pointer;
-}
 
 .hud-skills {
   flex-shrink: 0;
@@ -2806,7 +2676,7 @@ button.hud-act--extra.hud-act--on {
 }
 
 @media (max-width: 1100px) {
-  .hud-sheet .hud-sheet-card__acts .hud-act::before {
+  .hud-sheet .hud-sheet-card__acts :deep(.hud-act::before) {
     font-size: 26px;
   }
 }
