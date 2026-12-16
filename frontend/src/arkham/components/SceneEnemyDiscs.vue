@@ -72,18 +72,28 @@ const stamps = {
   background-size: auto calc(100% * var(--horror-token-height));
 }
 
-/* White Arkham on a small soft disc of the token's ink, so it reads over the token's pattern. */
+/* A soft disc of the token's ink under the number, on the disc's centre point like the number. */
+.scene-discs__disc::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--disc) * 0.74);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--plate) 62%, transparent);
+}
+
+/* White Arkham with an ink outline, centred on the disc's centre point as the parchment discs were
+ * (SceneEnemyStats.vue): line-height 1 puts Arkham's figures high in their box. hhea 750/-250 sets
+ * the baseline 0.75em down and every figure's ink runs -76..626 (measured in Chromium, all ten
+ * alike), so its middle sits 0.025em above the box middle: 0.025em down centres it. */
 .scene-discs__disc b {
   position: absolute;
   left: 50%;
   top: 50%;
-  display: grid;
-  place-items: center;
-  width: calc(var(--disc) * 0.62);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--plate) 55%, transparent);
+  transform: translate(-50%, calc(-50% + 0.025em));
   font: 400 calc(var(--disc) * 0.46) / 1 Arkham, Georgia, serif;
   color: #fbf3e2;
   -webkit-text-stroke: calc(var(--u) * 4) var(--ink);
