@@ -179,6 +179,7 @@ before/after view. A run of more than one scenario also writes
 | `muted-in-play` | Roland has muted his own investigator card: his reaction after defeating a Swarm of Rats passes without asking; an undo brings it back and it waits for him | ~25 s |
 | `mute-from-window` | Roland picks Lucky! from 🔕▾ beside the skip of his Lucky! window: Lucky! is muted and the window passes; the skill-test header's 🔕 list then turns it back on | ~10 s |
 | `mute-hand` | a muted Lucky! carries 🔕 in Roland's hand and in the HUD's list; turned back on from that list (the one way back) | ~5 s |
+| `peril-in-hand` | Curtain Call act 1: Roland draws Whispers in Your Head (Peril, Hidden, into his hand): it stands in his hand's fan as a hand card does (same width, no ability button hanging under it on a phone), the other seats see its face nowhere once the reveals are closed, and a reload shows the same | ~13 s |
 | `mute-turn-fast` | Working a Hunch and Mind over Matter ("play during your turn") muted: the window before the token passes on its own and the test screen says so above its draw; 되돌려서 고르기 brings it back with no token drawn; the window after the token passes too, and the action window still offers both | ~18 s |
 
 Times are on a loaded machine; a scenario whose name starts with `_` is skipped
@@ -224,9 +225,11 @@ already there) and open `out/ui-catalog/index.html`.
 - `CPU_THROTTLE=8 node harness/e2e/run.mjs …` slows each window's main thread
   8x (Chrome's CPU throttling), as on a busy machine: timing flakes that only
   show under load reproduce this way.
-- `node harness/e2e/build-fixture.mjs` rebuilds the fixture from scratch (fixed
-  decks from `fixtures/decks`, first choice everywhere) when a backend change
-  stops the old export importing.
+- `node harness/e2e/build-fixture.mjs [gathering-3p|curtain-call-3p]` rebuilds a
+  fixture from scratch (fixed decks from `fixtures/decks`, first choice
+  everywhere) when a backend change stops the old export importing.
+  `curtain-call-3p` is The Path to Carcosa's first scenario, Curtain Call, at
+  Roland's first turn.
 
 - `VUE_PERF=1 node harness/e2e/run.mjs …` turns on `src/devRenderProfile.ts` in
   every window (dev server only): each step writes `perf-<n>.json` with every
@@ -285,7 +288,7 @@ harness/e2e/
 ├── scenarios/            # one file per flow: fixture, setup(), steps[]
 ├── steps.mjs             # what scenarios share: screen checks, damage, reveals, commits
 ├── fixture.mjs           # build a fixture / import one into three seats
-├── build-fixture.mjs     # rebuild fixtures/gathering-3p.json
+├── build-fixture.mjs     # rebuild a fixture (gathering-3p, curtain-call-3p)
 ├── engine.mjs            # API reads and the debug messages
 ├── table.mjs             # Playwright: three contexts, screen reader, recorder
 ├── recorder.mjs          # the "went back to an older state" check

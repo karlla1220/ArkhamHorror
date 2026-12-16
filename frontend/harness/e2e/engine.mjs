@@ -36,6 +36,15 @@ export const debug = {
     tag: 'TokenMessage',
     contents: { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, { tag: 'InvestigatorTarget', contents: investigatorId }, token, n] },
   }),
+  // The investigator draws the encounter deck's top card, as the encounter deck's debug draw does.
+  drawEncounter: (investigatorId) => ({
+    tag: 'DrawCards',
+    contents: [investigatorId, {
+      cardDrawSource: { tag: 'GameSource' }, cardDrawDeck: { tag: 'EncounterDeckByKey', contents: 'RegularEncounterDeck' },
+      cardDrawAmount: 1, cardDrawState: { tag: 'UnresolvedCardDraw' }, cardDrawTarget: null, cardDrawAction: false,
+      cardDrawKind: 'StandardCardDraw', cardDrawRules: [], cardDrawAndThen: null, cardDrawAlreadyDrawn: [], cardDrawDiscard: null,
+    }],
+  }),
   // A queue: each chaos bag draw takes the next face.
   forceTokens: (faces) => ({ tag: 'ChaosBagMessage', contents: { tag: 'DebugSetForcedChaosTokenDraws_', contents: faces } }),
 }
