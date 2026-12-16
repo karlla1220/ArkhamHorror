@@ -3914,6 +3914,11 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
 }
 
 .location-cards-stage {
+  /* The map's cards at the board's own width on every screen (--map-card-width): a phone's narrow
+     --card-width would shrink the locations while enemies, portraits and tokens keep their px size.
+     The map zooms to fit instead. */
+  --card-width: var(--map-card-width);
+  --card-height: var(--map-card-height);
   /* Room to drag the map past its edges (keepMapPlace sets it). A margin, not the scroller's
      padding: a box is never narrower than its padding, so room past half the view would grow the
      scroller off the screen; a margin only adds scroll area. */
