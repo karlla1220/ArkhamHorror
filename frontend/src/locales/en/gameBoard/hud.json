@@ -247,6 +247,7 @@
     "ScenarioDeck": "Scenario Deck"
   },
   "scenarioBar": {
+    "counter": {"CurrentDepth": "Depth", "CiviliansSlain": "Civilians slain", "StrengthOfTheAbyss": "Abyss", "SignOfTheGods": "Signs", "CthulhuRage": "Rage", "Distortion": "Distortion", "Target": "Targets", "Scrap": "Scrap", "Switch": "Switches", "DarknessLevel": "Darkness", "SpiritualDisturbance": "Disturbance"},
     "ariaLabel": "Scenario Status Bar",
     "referenceCard": "Scenario Reference",
     "agendaShort": "Agenda",
