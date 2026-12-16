@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { deckTopOwnsChoices, discardOwnsChoices, isDeckTopChoice, isDiscardChoice as isDiscardChoiceOf } from '@/arkham/pileChoice'
+import { deckTopOwnsChoices, deckTopRevealed, discardOwnsChoices, isDeckTopChoice, isDiscardChoice as isDiscardChoiceOf } from '@/arkham/pileChoice'
 import { useDebug } from '@/arkham/debug'
 import type { Message } from '@/arkham/types/Message'
 import * as ArkhamCard from '@/arkham/types/Card';
@@ -41,9 +41,7 @@ const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
 const topOfDiscard = computed(() => discards.value[0])
 
-const topOfDeckRevealed = computed(() =>
-  props.investigator.modifiers?.some((m) => m.type.tag === "OtherModifier" && m.type.contents === "TopCardOfDeckIsRevealed")
-)
+const topOfDeckRevealed = computed(() => deckTopRevealed(props.investigator))
 
 // Only expose the top card once it is revealed -- a facedown deck must not leak
 // its customizations into the DOM for the hover overlay to read.
@@ -56,9 +54,6 @@ const topOfDeck = computed(() => {
   if (!topCard) return imgsrc("web/backs/back_player.jpg") // a deck stack: drawn small
   return cardImage(topCard.cardCode, topCard.mutated ? `_${topCard.mutated}` : '')
 })
-
-
-
 
 const drawCardsAction = computed(() => {
   if(props.playerId !== props.investigator.playerId) {
@@ -244,8 +239,11 @@ function onDragLeaveDeck(event: DragEvent) {
  * in the action dock. A press meant to look never spends an action. */
 const dbCards = useDbCardStore()
 const viewingDeck = ref(false)
+// The top card pinned at the list's head (a card on top of the deck as a treachery pins nothing).
+const pinnedTop = computed(() => (topOfDeckTreachery.value ? null : topOfDeckCard.value))
+// The rest, sorted: the pinned card is not listed twice.
 const sortedDeck = computed(() =>
-  [...(props.investigator.deck ?? [])].sort((a, b) =>
+  (props.investigator.deck ?? []).filter((c) => c.id !== pinnedTop.value?.id).sort((a, b) =>
     lookupCardName(dbCards, a.cardCode, a.cardCode).localeCompare(lookupCardName(dbCards, b.cardCode, b.cardCode)) || a.cardCode.localeCompare(b.cardCode)),
 )
 /* The revealed top card is a card of the deck's list, pinned at its head (the sorted list would
@@ -379,7 +377,7 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
       :title="t('hud.investigatorHud.deckTitle')"
       revealed
       readOnly
-      :pinned="topOfDeckTreachery ? null : topOfDeckCard"
+      :pinned="pinnedTop"
       :pinnedLabel="t('hud.investigatorHud.deckTop')"
       @choose="chooseFromDeck"
       @close="viewingDeck = false"
