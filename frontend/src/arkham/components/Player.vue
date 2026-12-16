@@ -856,33 +856,33 @@ function pageHand(step: 1 | -1) {
           />
           </GroupItem>
 
+          <!-- An encounter card in hand stands in a .card-container as a hand card does: the fan's rules position that. -->
           <GroupItem v-for="(enemyId, eIdx) in inHandEnemyKeys" :key="enemyId">
-            <EnemyView
-              v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-              :enemy="game.enemies[enemyId]"
-              :game="game"
-              :data-index="game.enemies[enemyId].cardId"
-              :playerId="playerId"
-              :style="handFanCardStyle(playerHand.length + eIdx)"
-              @choose="$emit('choose', $event)"
-            />
-            <div class="card-container" :style="handFanCardStyle(playerHand.length + eIdx)" v-else>
-              <img class="card" :src="backForEnemy(game.enemies[enemyId])" />
+            <div class="card-container" :style="handFanCardStyle(playerHand.length + eIdx)">
+              <EnemyView
+                v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
+                :enemy="game.enemies[enemyId]"
+                :game="game"
+                :data-index="game.enemies[enemyId].cardId"
+                :playerId="playerId"
+                @choose="$emit('choose', $event)"
+              />
+              <img v-else class="card" :src="backForEnemy(game.enemies[enemyId])" />
             </div>
           </GroupItem>
 
           <GroupItem v-for="(treacheryId, tIdx) in inHandTreacheryKeys" :key="treacheryId">
-            <Treachery
-              v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
-              :treachery="game.treacheries[treacheryId]"
-              :game="game"
-              :data-index="game.treacheries[treacheryId].cardId"
-              :playerId="playerId"
-              :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)"
-              @choose="$emit('choose', $event)"
-            />
-            <div class="card-container" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)" v-else>
-              <img class="card" :src="ENCOUNTER_BACK" />
+            <div class="card-container" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)">
+              <Treachery
+                v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
+                :treachery="game.treacheries[treacheryId]"
+                :game="game"
+                :data-index="game.treacheries[treacheryId].cardId"
+                :playerId="playerId"
+                :isInHand="true"
+                @choose="$emit('choose', $event)"
+              />
+              <img v-else class="card" :src="ENCOUNTER_BACK" />
             </div>
           </GroupItem>
 
