@@ -5,7 +5,7 @@ import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useI18n } from 'vue-i18n'
 import BannerHangers from '@/arkham/components/BannerHangers.vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
-import { useFinePointer } from '@/arkham/composables/useLayout'
+import { useCompactLayout, useFinePointer } from '@/arkham/composables/useLayout'
 import { choicesForEntity } from '@/arkham/interpreter/interpretGameChoices'
 import Enemy from '@/arkham/components/Enemy.vue'
 import ModifierPip from '@/arkham/components/ModifierPip.vue'
@@ -98,9 +98,30 @@ onMounted(() => {
   emit('slotsReady')
 })
 onBeforeUnmount(() => {
+  restoreReferenceSlot()
   window.removeEventListener('keydown', onKeydown)
   emit('slotsGone')
 })
+
+/* On a phone the reference opens as the card view (CardSheet, full screen), not the panel. The
+ * block Scenario.vue teleports into #scenario-reference-slot (the card with its counters,
+ * abilities, keys, sealed tokens, debug) moves into the view's art while it is open and back into
+ * the panel before it closes: the teleport's target stays the same element, so the block keeps its
+ * state and the teleport never re-targets (see Scenario.vue on switching teleports in place). */
+const compact = useCompactLayout()
+const phoneReference = computed(() => referenceOpen.value && compact.value)
+const referencePanel = ref<HTMLElement | null>(null)
+const referenceSheetArt = ref<HTMLElement | null>(null)
+function restoreReferenceSlot() {
+  const slot = document.getElementById('scenario-reference-slot')
+  if (slot && referencePanel.value && slot.parentElement !== referencePanel.value) referencePanel.value.appendChild(slot)
+}
+watch(referenceSheetArt, (art) => {
+  const slot = document.getElementById('scenario-reference-slot')
+  if (art && slot) art.appendChild(slot)
+})
+// 'pre': back in the panel before the view's DOM is taken down with the block inside it.
+watch(phoneReference, (open) => { if (!open) restoreReferenceSlot() }, { flush: 'pre' })
 
 // An agenda's or act's action (a resign, say) opens its list first; see confirmAction.
 const actionHub = useActionHub(() => props.game, () => props.playerId)
@@ -372,9 +393,7 @@ const actEntries = computed(() =>
           <span v-if="campaignName" class="stb-scenario-campaign">{{ campaignName }}</span>
         </span>
       </button>
-      <!-- Phone: the panel is a sheet from the bottom; a press outside it closes it. -->
-      <div v-if="referenceOpen" class="stb-reference-backdrop" aria-hidden="true" @click="referenceOpen = false" />
-      <div v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
+      <div ref="referencePanel" v-show="referenceOpen" class="stb-reference-panel" role="dialog" :aria-label="t('hud.scenarioBar.referenceCard')">
         <button type="button" class="stb-reference-panel__close" :aria-label="t('hud.scenarioBar.closeReference')" @click="referenceOpen = false">×</button>
         <div id="scenario-reference-slot" class="stb-reference-slot"></div>
       </div>
@@ -642,6 +661,9 @@ const actEntries = computed(() =>
          the scenario's rule reminders. Scenario.vue teleports those blocks in; the bar grows by them.
          (The encounter piles, chaos symbols and victory display are in the hand's deck dock.) -->
     <div id="scenario-offmap-slot" class="stb-right stb-offmap"></div>
+    <CardSheet v-if="phoneReference" :game="game" :code="referenceCode" @close="referenceOpen = false">
+      <template #art><div ref="referenceSheetArt" class="stb-reference-sheet-art" /></template>
+    </CardSheet>
     <CardSheet
       v-if="sheet"
       :game="game"
@@ -809,10 +831,6 @@ const actEntries = computed(() =>
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
 }
 
-.stb-reference-backdrop {
-  display: none;
-}
-
 .stb-reference-panel__close {
   position: absolute;
   top: 4px;
@@ -823,6 +841,10 @@ const actEntries = computed(() =>
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
+}
+
+.stb-reference-sheet-art {
+  --card-width: min(72vw, 320px);
 }
 
 .stb-ref-thumb {
@@ -1304,40 +1326,9 @@ const actEntries = computed(() =>
 /* Phone (--layout-compact-max): the scenario chip and totals on the first row, the off-map
    side beside them; the agenda and act banners share the second row's whole width. */
 @media (max-width: 1100px) {
-  /* The reference as a 대상 시트: from the bottom, the card at a width its text reads. */
-  /* The board's layer (.scenario-body, z-index 1) holds this bar: while the sheet is open it
-     stands over the HUD column and the hand, as a sheet does. */
-  :global(.scenario .scenario-body:has(.stb-scenario-chip--open)) {
-    z-index: calc(var(--z-index-9999) + 3);
-  }
-  .stb-reference-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: calc(var(--z-index-9999) - 1);
-    background: rgba(4, 6, 10, 0.6);
-  }
+  /* The reference opens as the card view instead (phoneReference). */
   .stb-reference-panel {
-    --card-width: min(64vw, 280px);
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    max-width: none;
-    max-height: 85dvh;
-    padding: 18px 14px calc(14px + env(safe-area-inset-bottom));
-    border: 0;
-    border-top: 2px solid var(--gothic-brass-strong);
-    border-radius: 14px 14px 0 0;
-    background: linear-gradient(180deg, var(--gothic-obsidian-top), var(--gothic-obsidian-bottom));
-    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.7);
-  }
-  .stb-reference-panel__close {
-    top: 8px;
-    right: 10px;
-    font-size: 1.6rem;
-    padding: 4px 8px;
+    display: none !important;
   }
   .scenario-top-bar {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1377,10 +1368,7 @@ const actEntries = computed(() =>
      banners as low strips. */
   .stb-left {
     min-height: 0;
-    gap: 7px;
-  }
-  /* Smaller, but not the reference sheet that opens from here: it is read at full size. */
-  .stb-left > :not(.stb-reference-panel, .stb-reference-backdrop) {
+    gap: 10px;
     zoom: 0.68;
   }
   .stb-totals {

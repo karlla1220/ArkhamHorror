@@ -1169,6 +1169,23 @@ function debugLoseActions(event: MouseEvent) {
   })
 }
 
+/* Debug: the investigator's tokens by press, as the full investigator card's ± (Resources.vue)
+ * send them. The HUD had none (only keyboard shortcuts over the card and the drag-only token
+ * panel, neither of which a phone has), so they stand in the sheet on every layout. */
+const debugTokenRows = computed(() => {
+  const inv = investigator.value
+  if (!inv) return []
+  const iid = inv.id
+  const test = { tag: 'TestSource', contents: [] }
+  const you = { tag: 'InvestigatorTarget', contents: iid }
+  return [
+    { key: 'Resource', lose: { tag: 'LoseResources', contents: [iid, { tag: 'GameSource' }, 1] }, gain: { tag: 'TakeResources', contents: [iid, 1, { tag: 'GameSource' }, false] } },
+    { key: 'Clue', lose: { tag: 'GainClues', contents: [iid, { tag: 'GameSource' }, -1] }, gain: { tag: 'GainClues', contents: [iid, { tag: 'GameSource' }, 1] } },
+    { key: 'Damage', lose: { tag: 'HealDamage', contents: [you, test, 1] }, gain: { tag: 'InvestigatorMessage', contents: { tag: 'InvestigatorDirectDamage_', contents: [iid, test, 1, 0] } } },
+    { key: 'Horror', lose: { tag: 'HorrorMessage', contents: { tag: 'HealHorror_', contents: [you, test, 1] } }, gain: { tag: 'InvestigatorMessage', contents: { tag: 'InvestigatorDirectDamage_', contents: [iid, test, 0, 1] } } },
+  ]
+})
+
 function onShowUnderEvent(targetId: string) {
   if (investigator.value && targetId === investigator.value.id) {
     viewingKind.value = 'under'
@@ -1432,9 +1449,25 @@ const tileViewChoices = computed(() =>
             <b class="hud-num">{{ st.value }}</b>
           </span>
         </div>
-        <span class="hud-sheet-card__acts">{{ actionsLeftText }}</span>
+        <span class="hud-sheet-card__acts">
+          {{ actionsLeftText }}
+          <!-- The card's own ± (.hud-acts) is hidden on a phone: the sheet carries them. -->
+          <span v-if="debug.active" class="hud-debug-actions">
+            <button type="button" @click.stop="debugLoseActions">−</button>
+            <button type="button" @click.stop="debugGainActions">+</button>
+          </span>
+        </span>
         <ModifierPip v-if="modifierDisplayRows.length > 0" :rows="modifierDisplayRows" class="hud-sheet-card__pip" />
       </div>
+    </div>
+    <div v-if="debug.active" class="hud-debug-tokens">
+      <!-- The DBG badge on the card art is hidden on a phone: the same window opens from here. -->
+      <button type="button" class="hud-debug-btn hud-debug-tokens__dbg" @click.stop="debugging = true">DBG</button>
+      <span v-for="row in debugTokenRows" :key="row.key" class="hud-debug-tokens__row">
+        <span>{{ t(`token.${row.key}`) }}</span>
+        <button type="button" @click.stop="debug.send(game.id, row.lose)">−</button>
+        <button type="button" @click.stop="debug.send(game.id, row.gain)">+</button>
+      </span>
     </div>
     <!-- Pending damage/sealed chaos tokens -->
     <div
@@ -2125,6 +2158,33 @@ button.hud-act--extra.hud-act--on {
   font-size: 0.68rem;
   cursor: pointer;
 }
+.hud-debug-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.72rem;
+  color: #e4dac4;
+}
+.hud-debug-tokens__dbg {
+  margin-left: 0;
+  height: 26px;
+  padding: 0 8px;
+}
+.hud-debug-tokens__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hud-debug-tokens__row button {
+  min-width: 28px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(30, 36, 48, 0.9);
+  color: #fff;
+  cursor: pointer;
+}
 .hud-special-tokens {
   display: flex;
   align-items: center;
@@ -2438,8 +2498,20 @@ button.hud-act--extra.hud-act--on {
     font-size: 15px;
   }
   .hud-sheet-card__acts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 12px;
     color: rgba(255, 242, 204, 0.8);
+  }
+  .hud-sheet-card__acts .hud-debug-actions {
+    gap: 6px;
+    margin-left: 0;
+  }
+  .hud-sheet-card__acts .hud-debug-actions button {
+    min-width: 32px;
+    height: 28px;
+    font-size: 0.9rem;
   }
   .hud-sheet-card__pip {
     align-self: flex-start;
