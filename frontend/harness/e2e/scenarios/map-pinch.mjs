@@ -38,7 +38,16 @@ export const steps = [
       const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
       await p.screenshot({ path: `${c.outDir}/before.png` })
       const before = await read(p, x, y)
+      // A held pinch leaves the map's transition-group alone (Scenario.vue, pinchStyleZoom): its move
+      // check would clone a card into the map on every step. Only the release may run it, once.
+      await p.evaluate(() => {
+        window.__mapMutations = 0
+        new MutationObserver((ms) => { window.__mapMutations += ms.length })
+          .observe(document.querySelector('.location-cards'), { childList: true })
+      })
       await pinch(p, x, y, 80, 200)
+      const mapMutations = await p.evaluate(() => window.__mapMutations)
+      if (mapMutations > 2) throw new Error(`the map's transition-group ran on every pinch step: ${mapMutations} child mutations`)
       await c.sleep(300)
       const grown = await read(p, x, y)
       await p.screenshot({ path: `${c.outDir}/spread.png` })
