@@ -429,29 +429,6 @@ const focusedCardGroups = computed<SearchedCardGroup[]>(() => {
   }))
 })
 
-/* A searched or shown card to choose is pressed twice, as every target (AGENTS.md, Screen
- * rules: one press): its card view, paged through the other cards this question lets be
- * chosen, then its button. A card that answers nothing is not paged to. */
-const { hub } = useActionHub(() => props.game, () => props.playerId)
-const choosableCards = computed(() =>
-  [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards).flatMap((card) => {
-    const id = toCardContents(card).id
-    const choice = hub.value.allChoices.find((c) => c.targetRef?.cardId === id || c.targetRef?.id === id)
-    return choice ? [{ code: toCardContents(card).cardCode, choice }] : []
-  }),
-)
-const cardPages = useCardPages(() => choosableCards.value, (p) => p.code)
-function pressShownCard(index: number) {
-  if (index === -1) return
-  const at = choosableCards.value.findIndex((p) => p.choice.index === index)
-  if (at === -1) return emit('choose', index)
-  cardPages.open(at)
-}
-function chooseFromSheet(index: number) {
-  cardPages.close()
-  emit('choose', index)
-}
-
 const cardIds = (cards: ArkhamCard[]) => cards.map((card) => toCardContents(card).id)
 
 /* The dream zones, every seat's: `DreamZone.vue` renders each one inside its
@@ -715,6 +692,11 @@ const chooseAmountsChoices = computed<AmountChoice[]>(() => {
 })
 
 const amountSelections = ref<Record<string, number>>({})
+// − and + beside a number: a finger steps it without the keyboard; typing still works.
+function stepAmount(id: string, delta: number, min: number, max: number) {
+  const now = Number(amountSelections.value[id] ?? 0)
+  amountSelections.value[id] = Math.min(max, Math.max(min, now + delta))
+}
 
 const setInitialAmounts = () => {
   const amountChoices = chooseAmountsChoices.value.length > 0
@@ -950,6 +932,36 @@ const isCollectionQuestion = computed(() => {
 })
 const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !choice.flippable) && (cardLabels.value.length > 10 || isCollectionQuestion.value))
 
+/* A searched or shown card to choose is pressed twice, as every target (AGENTS.md, Screen
+ * rules: one press): its card view, paged through the other cards this question lets be
+ * chosen, then its button. A card that answers nothing is not paged to. */
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const choosableCards = computed(() =>
+  [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards).flatMap((card) => {
+    const id = toCardContents(card).id
+    const choice = hub.value.allChoices.find((c) => c.targetRef?.cardId === id || c.targetRef?.id === id)
+    return choice ? [{ code: toCardContents(card).cardCode, choice }] : []
+  }).concat(
+    // The cards the question names as its choices (CardLabel), when drawn as faces here.
+    useCardPicker.value ? [] : cardLabels.value.flatMap(({ choice, index }) => {
+      const c = choice.flippable ? undefined : hub.value.allChoices.find((x) => x.index === index)
+      return c ? [{ code: choice.cardCode, choice: c }] : []
+    }),
+  ),
+)
+const cardPages = useCardPages(() => choosableCards.value, (p) => p.code)
+function pressShownCard(index: number) {
+  if (index === -1) return
+  const at = choosableCards.value.findIndex((p) => p.choice.index === index)
+  if (at === -1) return emit('choose', index)
+  cardPages.open(at)
+}
+function chooseFromSheet(index: number) {
+  cardPages.close()
+  emit('choose', index)
+}
+
+
 </script>
 
 <template>
@@ -985,7 +997,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
     <div v-else-if="cardLabels.length > 0" class="cardLabels">
       <template v-for="{choice, index} in cardLabels" :key="index">
         <CardImage v-if="choice.flippable" :card="flippableCard(choice.cardCode)" />
-        <img v-else class="card" :src="cardLabelImage(choice.cardCode)" @click="choose(index)" />
+        <img v-else class="card" :src="cardLabelImage(choice.cardCode)" @click="pressShownCard(index)" />
       </template>
     </div>
 
@@ -1101,7 +1113,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
           <div v-else-if="focusedCardGroups.length > 0 && choices.length > 0" class="modal">
             <div class="modal-contents searched-cards focused-cards">
               <div v-for="group in focusedCardGroups" :key="group.key" class="group">
-                <h2>{{ group.label }}</h2>
+                <h2 class="group-chip">{{ group.label }}<span v-if="group.cards?.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
                 <div class="group-cards">
                   <div
                     v-for="card in group.cards"
@@ -1123,7 +1135,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
           <div v-if="searchedCards.length > 0 && choices.length > 0 && !cardPoolActive && !putBackActive" class="modal">
             <div class="modal-contents searched-cards">
               <div v-for="group in searchedCards" :key="group.key" class="group">
-                <h2>{{ group.label }}</h2>
+                <h2 class="group-chip">{{ group.label }}<span v-if="group.cards?.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
                 <div v-if="group.extendIndex !== undefined" class="group-cards">
                   <button class="extend-search" @click="choose(group.extendIndex)">
                     {{ t('searchThisDeck') }}
@@ -1165,15 +1177,19 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                         ></span>
                         <span>{{ localizeAmountTitle(amountChoice.title) }}</span>
                       </label>
-                      <input
-                        :id="`payment-choice-${amountChoice.choiceId}`"
-                        class="amount-input"
-                        type="number"
-                        :min="amountChoice.minBound"
-                        :max="amountChoice.maxBound"
-                        v-model.number="amountSelections[amountChoice.choiceId]"
-                        onclick="this.select()"
-                      />
+                      <span class="amount-stepper">
+                        <button type="button" class="amount-step" :aria-label="t('hud.amount.less')" :disabled="(amountSelections[amountChoice.choiceId] ?? 0) <= amountChoice.minBound" @click="stepAmount(amountChoice.choiceId, -1, amountChoice.minBound, amountChoice.maxBound)">−</button>
+                        <input
+                          :id="`payment-choice-${amountChoice.choiceId}`"
+                          class="amount-input"
+                          type="number"
+                          :min="amountChoice.minBound"
+                          :max="amountChoice.maxBound"
+                          v-model.number="amountSelections[amountChoice.choiceId]"
+                          onclick="this.select()"
+                        />
+                        <button type="button" class="amount-step" :aria-label="t('hud.amount.more')" :disabled="(amountSelections[amountChoice.choiceId] ?? 0) >= amountChoice.maxBound" @click="stepAmount(amountChoice.choiceId, 1, amountChoice.minBound, amountChoice.maxBound)">+</button>
+                      </span>
                     </div>
                   </template>
                 </div>
@@ -1186,7 +1202,7 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
           <div v-if="amountsLabel" class="modal amount-modal">
             <div v-if="searchedCards.length > 0" class="modal-contents searched-cards">
               <div v-for="group in searchedCards" :key="group.key" class="group">
-                <h2>{{ group.label }}</h2>
+                <h2 class="group-chip">{{ group.label }}<span v-if="group.cards?.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
                 <div class="group-cards">
                   <div
                     v-for="card in group.cards"
@@ -1221,16 +1237,20 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
                         ></span>
                         <span v-html="paymentChoiceLabel(paymentChoice.label)"></span>
                       </label>
-                      <input
-                        :id="`choice-${paymentChoice.choiceId}`"
-                        class="amount-input"
-                        type="number"
-                        :min="paymentChoice.minBound"
-                        :max="paymentChoice.maxBound"
-                        v-model.number="amountSelections[paymentChoice.choiceId]"
-                        :name="`choice-${paymentChoice.choiceId}`"
-                        onclick="this.select()"
-                      />
+                      <span class="amount-stepper">
+                        <button type="button" class="amount-step" :aria-label="t('hud.amount.less')" :disabled="(amountSelections[paymentChoice.choiceId] ?? 0) <= paymentChoice.minBound" @click="stepAmount(paymentChoice.choiceId, -1, paymentChoice.minBound, paymentChoice.maxBound)">−</button>
+                        <input
+                          :id="`choice-${paymentChoice.choiceId}`"
+                          class="amount-input"
+                          type="number"
+                          :min="paymentChoice.minBound"
+                          :max="paymentChoice.maxBound"
+                          v-model.number="amountSelections[paymentChoice.choiceId]"
+                          :name="`choice-${paymentChoice.choiceId}`"
+                          onclick="this.select()"
+                        />
+                        <button type="button" class="amount-step" :aria-label="t('hud.amount.more')" :disabled="(amountSelections[paymentChoice.choiceId] ?? 0) >= paymentChoice.maxBound" @click="stepAmount(paymentChoice.choiceId, 1, paymentChoice.minBound, paymentChoice.maxBound)">+</button>
+                      </span>
                     </div>
                   </template>
                 </div>
@@ -1318,6 +1338,54 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
 .fs .amount-choice label {
   color: var(--paper-ink);
 }
+/* No white field on the dark screen: the number in ink on the parchment, − and + beside it. */
+.amount-step {
+  display: none;
+}
+.fs .amount-choice {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.fs .amount-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid rgba(60, 32, 10, 0.6);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.fs .amount-step {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #2b2418;
+  color: var(--gothic-gold-bright);
+  font-size: 1.2em;
+  text-transform: none;
+}
+.fs .amount-step:disabled {
+  opacity: 0.35;
+}
+.fs .amount-stepper .amount-input {
+  width: 3.2em;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(255, 245, 220, 0.35);
+  color: var(--paper-ink);
+  font-family: Arkham, Georgia, serif;
+  font-size: 1.35em;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+  -moz-appearance: textfield;
+}
+.fs .amount-stepper .amount-input::-webkit-inner-spin-button,
+.fs .amount-stepper .amount-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 .fs .dropdown :deep(form) {
   display: flex;
   gap: 10px;
@@ -1327,13 +1395,13 @@ const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !cho
   flex: 1;
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid rgba(60, 32, 10, 0.6);
-  border-radius: 5px;
-  background: var(--paper-base);
-  color: var(--paper-ink);
+  border: 1px solid rgba(233, 199, 123, 0.45);
+  border-radius: 6px;
+  background: #1d212b;
+  color: #eadfc6;
   font-weight: 700;
 }
-.fs .dropdown :deep(button) {
+.fs .dropdown :deep(form button) {
   min-width: 120px;
   min-height: 44px;
   border: 1px solid #f7e3b4;
@@ -1660,14 +1728,14 @@ button:hover {
   gap: 0;
 }
 
-.choices button:not(.amount-submit) {
+.choices button:not(.amount-submit):not(.amount-step) {
   font-size: 1.2em;
   width: 100%;
   white-space: nowrap;
   text-wrap: pretty;
 }
 
-.choices button:not(.amount-submit):before {
+.choices button:not(.amount-submit):not(.amount-step):before {
   font-family: "ArkhamIcons";
   content: "\E91A";
   margin-right: 10px;
@@ -1714,7 +1782,7 @@ h2 {
   border-bottom-left-radius: 15px;
   border-bottom-right-radius: 15px;
 
-  & :deep(button) {
+  & :deep(form button) {
     background: #4a3d50;
     display: inline;
     border: 0;
@@ -1788,10 +1856,10 @@ h2 {
   padding: 10px;
 }
 
+/* Shown cards read as the searched ones do: their groups one under another, each a grid. */
 .focused-cards {
-  flex-direction: row;
-  overflow-x: auto;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 
@@ -1981,7 +2049,7 @@ h2 {
   text-align: center;
 }
 
-.choices button:not(.amount-submit) {
+.choices button:not(.amount-submit):not(.amount-step) {
   transition: all 0.3s ease-in;
   border: 0;
   padding: 10px;
@@ -1993,7 +2061,7 @@ h2 {
   font: Arial, sans-serif;
 }
 
-.choices button:not(.amount-submit):hover {
+.choices button:not(.amount-submit):not(.amount-step):hover {
   background-color: #311b3e;
 }
 
@@ -2009,30 +2077,35 @@ h2 {
   display: flex;
   align-items: stretch;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid rgba(214, 205, 174, 0.18);
-  border-radius: 10px;
-  background: rgba(20, 16, 24, 0.74);
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
-    0 6px 18px rgba(0, 0, 0, 0.24);
 }
 
-.group h2 {
-  margin: -2px -2px 2px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(214, 205, 174, 0.16);
+/* A group's name as a small chip with its count, left above its cards: no box of its own,
+   the cards stand on the screen as every card choice does (AGENTS.md, Screen rules). */
+.group h2.group-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid rgba(233, 199, 123, 0.35);
+  border-radius: 999px;
+  background: rgba(233, 199, 123, 0.1);
   color: var(--title);
-  font-family: "Teutonic", serif;
-  font-size: 1.05rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-transform: uppercase;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+.group-chip__count {
+  font-variant-numeric: tabular-nums;
+  color: rgba(234, 223, 198, 0.65);
+  font-weight: 500;
 }
 
 .group .group-cards {
@@ -2117,7 +2190,11 @@ h2 {
   gap: 10px;
 }
 
+/* The cards a question names as its choices, as faces in the same grid as searched cards. */
 .cardLabels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
   margin: 10px;
   img {
     border: 1px solid var(--select);
@@ -2126,22 +2203,48 @@ h2 {
   }
 
   .card {
-    max-width: 200px;
+    width: 100%;
+    max-width: none;
+    cursor: pointer;
+  }
+}
+@media (max-width: 1100px) {
+  .cardLabels {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+}
+/* A phone: three cards a row, whatever the cards' own minimum, so a search shows more at once. */
+@media (max-width: 600px) {
+  .cardLabels,
+  .tarotLabels,
+  .group .group-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 
 .chaosTokenLabels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 10px;
   img {
-    width: 10vw;
-    max-width: 150px;
+    width: 56px;
+    max-width: none;
     border: 1px solid var(--select);
     border-radius: 100vw;
   }
 }
 
+/* Tarot cards in the same grid size as the other cards: a whole card at a phone's width was a screen. */
 .tarotLabels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
   margin: 10px;
+  img {
+    width: 100%;
+  }
   img {
     border-radius: 5px;
     height: auto;

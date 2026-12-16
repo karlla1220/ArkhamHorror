@@ -1,4 +1,8 @@
 {
+  "amount": {
+    "less": "하나 줄이기",
+    "more": "하나 늘리기"
+  },
   "actions": {
     "ariaLabel": "행동 커맨드 바",
     "header": "행동 커맨드",
@@ -390,7 +394,8 @@
     "chooseEnemy": "적을 선택하세요",
     "chooseAsset": "자산을 선택하세요",
     "defaultTarget": "대상을 선택하세요",
-    "defaultChoice": "선택하세요"
+    "defaultChoice": "선택하세요",
+    "chooseOne": "하나를 고르세요"
   },
   "announce": {
     "verb": {

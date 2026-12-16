@@ -139,7 +139,9 @@ export async function investigate(c, seat, tile = null) {
   const row = (q, sel) => (tile ? q.locator(sel, { hasText: tile }) : q.locator(`${sel}[data-basic]`)).first()
   if (c.touch) {
     // A phone has no dock buttons for it: tap the location, its target sheet opens with its
-    // choices as rows (the same sheet a mouse gets).
+    // choices as rows (the same sheet a mouse gets). It waits for the place to offer something,
+    // as the dock button does by being disabled: a tap before the action window only reads it.
+    await p.locator('.location-cards-container .location--can-interact-cursor').first().waitFor({ timeout: 30000 })
     await c.press(p.locator('.location-cards-container .card-frame-inner').first())
   } else {
     await c.press(p.locator('[data-dock-category="investigate"]').first())
