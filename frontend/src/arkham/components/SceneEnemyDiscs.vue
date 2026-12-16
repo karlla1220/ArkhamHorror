@@ -1,13 +1,13 @@
 <script lang="ts" setup>
-/* The damage and horror of an enemy's attack as two parchment discs at the bottom corners of its
- * scene card (values from the tuning bench: disc, ink stamp, white number with an ink outline).
+/* The damage and horror of an enemy's attack as their two tokens at the bottom corners of its
+ * scene card (tokens.css --horror-token-*: the damage token fills the disc's height, the horror
+ * token keeps its scale), a white Arkham number on a soft disc of the token's ink on each.
  * It lays itself over the box it is put in (absolute, inset 0) and ignores the pointer, so the card
  * under it keeps its clicks and its hover overlay. The parent sizes it: --disc (default 14.5% of the
  * card width, the focus card), --disc-inset from the sides (default 3%) and --disc-bottom (default the
  * same); negative values hang the discs off the corners, as the location tile's do. */
 import { useI18n } from 'vue-i18n'
 import { imgsrc } from '@/arkham/helpers'
-import { figureInk } from '@/arkham/teutonicFigures'
 
 defineProps<{
   /** The in-play enemy's healthDamage / sanityDamage from the game state; 0 or absent draws no disc. */
@@ -19,8 +19,8 @@ defineProps<{
 
 const { t } = useI18n()
 const stamps = {
-  '--stamp-damage': `url(${imgsrc('web/icons/health-icon.webp')})`,
-  '--stamp-horror': `url(${imgsrc('web/icons/horror-icon.webp')})`,
+  '--token-damage': `url(${imgsrc('tokens/damage-token.png')})`,
+  '--token-horror': `url(${imgsrc('tokens/horror-token.png')})`,
 }
 </script>
 
@@ -30,12 +30,12 @@ const stamps = {
       v-if="(damage ?? 0) > 0"
       class="scene-discs__disc scene-discs__disc--damage"
       :aria-label="`${t('hud.damage.addDamage')} ${damage}`"
-    ><span class="scene-discs__stamp" aria-hidden="true" /><b :style="figureInk(damage)">{{ damage }}</b></span>
+    ><b>{{ damage }}</b></span>
     <span
       v-if="(horror ?? 0) > 0"
       class="scene-discs__disc scene-discs__disc--horror"
       :aria-label="`${t('hud.damage.addHorror')} ${horror}`"
-    ><span class="scene-discs__stamp" aria-hidden="true" /><b :style="figureInk(horror)">{{ horror }}</b></span>
+    ><b>{{ horror }}</b></span>
   </span>
 </template>
 
@@ -45,11 +45,6 @@ const stamps = {
   --disc: 14.5cqw;
   --disc-inset: 3cqw;
   --u: calc(var(--disc) / 100);
-  --paper:
-    radial-gradient(circle at 32% 26%, rgba(255, 236, 190, 0.35) 0%, rgba(255, 226, 170, 0) 60%),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' seed='14' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.6 -0.24'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.03' numOctaves='4' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.25  0 0 0 0 0.08  0 0 0 1 -0.6'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),
-    radial-gradient(circle at 40% 35%, #d8b987 0%, #bc9861 100%);
   --ink: var(--gothic-parchment-ink);
   position: absolute;
   inset: 0;
@@ -58,68 +53,61 @@ const stamps = {
 }
 
 .scene-discs__disc {
-  --kind: color-mix(in oklch, var(--health) 72%, var(--ink));
+  --plate: var(--damage-token-ink);
   position: absolute;
   bottom: var(--disc-bottom, var(--disc-inset));
   left: var(--disc-inset);
-  display: grid;
-  place-items: center;
+  isolation: isolate;
   width: var(--disc);
   height: var(--disc);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow:
-    inset 0 0 0 calc(var(--u) * 2.76) color-mix(in srgb, var(--kind) 45%, var(--ink)),
-    inset 0 0 0 calc(var(--u) * 5.17) rgba(255, 240, 210, 0.21),
-    inset calc(var(--u) * 1.24) calc(var(--u) * 1.66) calc(var(--u) * 2.9) rgba(255, 246, 222, 0.17),
-    inset calc(var(--u) * -1.66) calc(var(--u) * -2.07) calc(var(--u) * 3.72) rgba(70, 36, 8, 0.17),
-    0 calc(var(--u) * 2.07) calc(var(--u) * 5.52) rgba(0, 0, 0, 0.53);
+  background: var(--token-damage) center / auto 100% no-repeat;
+  filter: drop-shadow(0 calc(var(--u) * 2.07) calc(var(--u) * 4) rgba(0, 0, 0, 0.6));
 }
 
 .scene-discs__disc--horror {
-  --kind: color-mix(in oklch, var(--sanity) 62%, var(--ink));
+  --plate: var(--horror-token-ink);
   left: auto;
   right: var(--disc-inset);
+  background-image: var(--token-horror);
+  background-size: auto calc(100% * var(--horror-token-height));
 }
 
-/* The kind's icon as an ink stamp under the number. A span, not an <i>: base.css turns every <i> in a
-   <button> (the engaged token is one) into display: contents, which drew no stamp. */
-.scene-discs__stamp {
-  grid-area: 1 / 1;
-  width: 78%;
-  height: 78%;
-  background: var(--kind);
-  opacity: 0.82;
-  mask: var(--stamp-damage) center / contain no-repeat;
-}
-
-.scene-discs__disc--horror .scene-discs__stamp {
-  mask-image: var(--stamp-horror);
-}
-
-/* White with an ink outline, in Teutonic like the location discs (the user's pick, for legibility). */
-.scene-discs__disc b {
-  /* centred on the disc's centre point, like the fight/health/evade numbers (SceneEnemyStats.vue);
-     positioned, so it paints over the stamp (a stacking context from its opacity and mask) */
+/* A soft disc of the token's ink under the number, on the disc's centre point like the number. */
+.scene-discs__disc::before {
+  content: '';
   position: absolute;
   left: 50%;
   top: 50%;
-  /* line-height 1 puts Teutonic's figures high in their box: 0.063em down (hhea 750/-250, and measured)
-     centres the full-height ones; --ink-mid (teutonicFigures.ts) moves each number onto its own ink */
-  transform: translate(-50%, calc(-50% + 0.063em + (var(--ink-mid, 313) - 313) * 0.001em));
-  font: 400 calc(var(--disc) * 0.53) / 1 Teutonic, 'Times New Roman', serif;
+  width: calc(var(--disc) * 0.54);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--plate) 70%, transparent);
+}
+
+/* White Arkham with an ink outline, centred on the disc's centre point as the parchment discs were
+ * (SceneEnemyStats.vue): line-height 1 puts Arkham's figures high in their box. hhea 750/-250 sets
+ * the baseline 0.75em down and every figure's ink runs -76..626 (measured in Chromium, all ten
+ * alike), so its middle sits 0.025em above the box middle: 0.025em down centres it. */
+.scene-discs__disc b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, calc(-50% + 0.025em));
+  font: 400 calc(var(--disc) * 0.46) / 1 Arkham, Georgia, serif;
   color: #fbf3e2;
-  -webkit-text-stroke: calc(var(--u) * 10.3) var(--ink);
+  -webkit-text-stroke: calc(var(--u) * 6) var(--ink);
   paint-order: stroke fill;
 }
 
-/* The app's threat language (tokens.css --threat, the reveal's red-into-black halo): a dark-red
- * ring, a low ember, darkness seeping out, one slow breath. No bounce: ominous, not loud. */
+/* The app's threat language (tokens.css --threat): a dark-red ring that follows the token's own
+ * outline (a copy of the token under it, its drop-shadows the ring), one slow breath. */
 .scene-discs__disc::after {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  z-index: -1;
+  background: inherit;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.6s;
@@ -128,12 +116,10 @@ const stamps = {
 .scene-discs--threat .scene-discs__disc::after {
   opacity: 1;
   animation: scene-discs-breathe 3.6s ease-in-out infinite;
-  box-shadow:
-    inset 0 0 0 calc(var(--u) * 3.1) var(--threat),
-    inset 0 0 calc(var(--u) * 16.6) color-mix(in oklch, var(--threat) 38%, transparent),
-    0 0 0 calc(var(--u) * 3.1) color-mix(in oklch, var(--threat) 55%, black),
-    0 0 calc(var(--u) * 19.7) calc(var(--u) * 5.2) color-mix(in oklch, var(--threat) 60%, transparent),
-    0 0 calc(var(--u) * 52.4) calc(var(--u) * 19.7) rgba(0, 0, 0, 0.52);
+  filter:
+    drop-shadow(0 0 max(1px, calc(var(--u) * 3)) var(--threat))
+    drop-shadow(0 0 max(1px, calc(var(--u) * 3)) var(--threat))
+    drop-shadow(0 0 max(4px, calc(var(--u) * 14)) color-mix(in oklch, var(--threat) 80%, transparent));
 }
 
 @keyframes scene-discs-breathe {

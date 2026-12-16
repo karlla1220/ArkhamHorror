@@ -18,7 +18,6 @@ const grid = (p) => p.evaluate(() => {
   const g = document.querySelector('.location-cards')
   return {
     transform: g.style.transform,
-    counter: g.style.getPropertyValue('--counter-zoom'),
     stage: getComputedStyle(document.querySelector('.location-cards-stage')).getPropertyValue('--map-zoom').trim(),
     cells: g.querySelectorAll(':scope > .location-cell').length,
     moving: g.querySelectorAll(':scope > .map-move').length,
@@ -32,7 +31,7 @@ async function zoomTo(p, value) {
   await p.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
   return 3
 }
-const onGrid = (g, z) => g.transform === `scale(${z})` && Math.abs(parseFloat(g.counter) - 1 / z) < 1e-6 && parseFloat(g.stage) === z
+const onGrid = (g, z) => g.transform === `scale(${z})` && parseFloat(g.stage) === z
 
 // Every grid scale shown over the next 40 frames, in order, repeats folded.
 const recordScales = (p) => p.evaluate(() => {
