@@ -7,6 +7,7 @@
  * shows the card. Shared by every list of choices. */
 import { computed } from 'vue'
 import { artCrop } from '@/arkham/cardImages'
+import LineIcon from '@/arkham/components/LineIcon.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -26,6 +27,8 @@ const props = withDefaults(
     tone?: string | null
     note?: string | null
     descHtml?: string | null
+    /** The art wears a magnifier, and a press on it opens the card view (emit 'zoom'), not the row. */
+    zoom?: boolean
   }>(),
   {
     titleHtml: null,
@@ -40,8 +43,15 @@ const props = withDefaults(
     tone: null,
     note: null,
     descHtml: null,
+    zoom: false,
   },
 )
+const emit = defineEmits<{ zoom: [] }>()
+function onArt(e: MouseEvent) {
+  if (!props.zoom) return
+  e.stopPropagation()
+  emit('zoom')
+}
 
 // Every tile shares one stain texture; shifting it by the title keeps neighbours from showing the same blots.
 const paperStyle = computed(() => {
@@ -66,8 +76,9 @@ const paperStyle = computed(() => {
     data-delay="600"
     :style="paperStyle"
   >
-    <span class="wide-tile__art">
+    <span class="wide-tile__art" :class="{ 'wide-tile__art--zoom': zoom && image }" @click="onArt">
       <img v-if="image" :src="image" alt="" draggable="false" :style="{ objectPosition: artCrop(kind) }" />
+      <span v-if="zoom && image" class="wide-tile__zoom" aria-hidden="true"><LineIcon name="zoom" /></span>
       <span v-else class="wide-tile__icon" aria-hidden="true">{{ icon ?? '◆' }}</span>
     </span>
     <span class="wide-tile__body">
@@ -165,6 +176,26 @@ const paperStyle = computed(() => {
   max-width: none;
   height: 100%;
   object-fit: cover;
+}
+
+/* A press on the art reads the card (CardViewHost) instead of choosing it; the magnifier sits
+   at the art's left, where the fade into the paper has not begun. */
+.wide-tile__art--zoom {
+  cursor: zoom-in;
+}
+.wide-tile__zoom {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #0b0e15;
+  border: 1px solid rgba(243, 217, 153, 0.6);
+  color: var(--gothic-gold-bright);
+  font-size: 12px;
 }
 
 /* No card: a narrow slot for the icon, not the art's width left empty, so the words start

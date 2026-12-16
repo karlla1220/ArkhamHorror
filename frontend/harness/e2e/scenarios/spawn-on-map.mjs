@@ -102,6 +102,22 @@ export const steps = [
     },
   },
   {
+    name: "A row's art wears a magnifier: pressing it opens the place's card view (2 / 3, its pick a button) and picks nothing; 닫기 leaves the list",
+    run: async (c) => {
+      const p = c.page('roland')
+      await p.locator(`${stacked} .wide-tile__zoom`).nth(1).click()
+      const sheet = p.locator('[data-card-sheet]')
+      await sheet.waitFor({ timeout: 10000 })
+      const v = await sheet.evaluate((el) => ({ pos: el.textContent.match(/\d+ \/ \d+/)?.[0], acts: el.querySelectorAll('.card-sheet__action').length }))
+      if (v.pos !== '2 / 3' || v.acts !== 1) throw new Error(`the card view shows ${JSON.stringify(v)}, not 2 / 3 with one pick`)
+      await p.locator('.card-sheet__close').first().click()
+      await c.until('the list back, nothing picked', async () => {
+        const o = await view(c, 'roland')
+        return (o.stacked && o.rows.length === 3 && !(await p.locator('[data-card-sheet]').count())) || JSON.stringify(o)
+      })
+    },
+  },
+  {
     name: 'Roland clicks the Parlor on the map → the Acolyte spawns there; the dim and the list are gone',
     shot: 'spawned',
     run: async (c) => {

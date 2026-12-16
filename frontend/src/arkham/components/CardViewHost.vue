@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 import CardSheet from '@/arkham/components/CardSheet.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import { useCardView, type CardViewPage } from '@/arkham/composables/useCardView'
+import { pageOfRef, useCardView, type CardViewPage } from '@/arkham/composables/useCardView'
 import type { EntityRef } from '@/arkham/interpreter/types'
 import type { Game } from '@/arkham/types/Game'
 
@@ -15,15 +15,7 @@ const { hub, choicesForEntity } = useActionHub(() => props.game, () => props.pla
 const view = useCardView()
 
 const BOARD_KINDS = new Set(['enemy', 'location', 'asset', 'event', 'treachery', 'story'])
-function pageOf(ref: EntityRef): CardViewPage | null {
-  if (!ref.cardCode) return null
-  const flipped =
-    ref.kind === 'enemy' ? Boolean(props.game.enemies?.[ref.id]?.flipped)
-    : ref.kind === 'location' ? props.game.locations?.[ref.id] ? !props.game.locations[ref.id].revealed : false
-    : ref.kind === 'asset' ? Boolean(props.game.assets?.[ref.id]?.flipped)
-    : false
-  return { entityId: ref.id, code: ref.cardCode, flipped }
-}
+const pageOf = (ref: EntityRef) => pageOfRef(props.game, ref)
 // The board's cards this question lets be chosen, once each, in the question's order -- only
 // when the question is a pick among them (a target to choose: targetPrompt). In an action
 // window or a reaction window nearly every card can be chosen and each view already lists its
