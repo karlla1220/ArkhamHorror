@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import FocusStage from '@/arkham/components/FocusStage.vue'
 import HybridCard from '@/arkham/components/HybridCard.vue'
+import CardSheet from '@/arkham/components/CardSheet.vue'
+import { useCardPages } from '@/arkham/composables/useCardPages'
 import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WideCardTile from '@/arkham/components/WideCardTile.vue'
@@ -251,6 +253,14 @@ function selectIndex(index: number) {
   emit('choose', index)
 }
 
+/* A card to choose is pressed twice, as every target (AGENTS.md, Screen rules: one press):
+ * its card view, read whole and paged through the other cards to choose, then its button. */
+const cardPages = useCardPages(() => cardChoices.value, (c) => c.message.cardCode)
+function chooseFromSheet(index: number) {
+  cardPages.close()
+  selectIndex(index)
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (isTypingTarget(e.target)) return
   if (!visible.value || minimized.value) return
@@ -311,11 +321,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     <!-- Compact CardLabel grid (<= 10 non-flippable cards) -->
     <div v-if="cardChoices.length > 0" class="gc-card-grid">
       <HybridCard
-        v-for="item in cardChoices"
+        v-for="(item, i) in cardChoices"
         :key="item.index"
         :code="item.message.cardCode"
         :name="cardChoiceName(item.message.cardCode)"
-        @click="selectIndex(item.index)"
+        @click="cardPages.open(i)"
+      />
+      <CardSheet
+        v-if="cardPages.sheet.value && cardPages.current.value"
+        :game="game"
+        :code="cardPages.sheet.value.code"
+        :choices="readOnly ? [] : [cardPages.current.value]"
+        :pos="cardPages.sheet.value.pos"
+        :prev-code="cardPages.sheet.value.prevCode"
+        :next-code="cardPages.sheet.value.nextCode"
+        @prev="cardPages.page(-1)"
+        @next="cardPages.page(1)"
+        @choose="chooseFromSheet"
+        @close="cardPages.close()"
       />
     </div>
 

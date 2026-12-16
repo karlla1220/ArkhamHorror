@@ -157,6 +157,10 @@ export default defineConfig({
   },
   server: {
     port: 8080,
+    // The e2e runs' output (screenshots, traces, reports: thousands of files, gigabytes) and the e2e
+    // server's own dep cache: watched, each run reloaded the open pages and grew the server until it
+    // ran out of heap.
+    watch: { ignored: ['**/harness/e2e/out/**', '**/.vite-e2e/**'] },
     proxy: {
       "^/api": {
         target: "http://127.0.0.1:3002",

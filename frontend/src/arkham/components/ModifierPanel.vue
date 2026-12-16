@@ -26,7 +26,7 @@ const props = withDefaults(
     /* The card's printed stats and what they have become. Drawn above the
      * list, because "1 -> 3" is the answer and the rows below are the why. */
     stats?: StatReading[]
-    /* Let a thumbnail be hovered/long-pressed to magnify the source card. */
+    /* Let a thumbnail be hovered to magnify the source card, and pressed for its card view. */
     magnifySources?: boolean
     /* Cut the list off after this many rows and say how many were dropped.
      * For a copy of the panel that cannot be scrolled -- see
@@ -39,6 +39,9 @@ const props = withDefaults(
 const { t } = useI18n()
 
 const grouped = computed(() => limitModifierSections(groupModifierRows(props.rows), props.maxRows))
+// The source cards in the order the list shows them, once each: a source's card view pages through them.
+const sources = computed(() => [...new Set(grouped.value.sections.flatMap((s) => s.rows.flatMap((r) => (r.art ? [r.art] : []))))])
+const emit = defineEmits<{ source: [art: string, all: string[]] }>()
 
 /* Each reading names the glossary entry for the modifier that changes it, so
  * the accessible label is translated without a second table. */
@@ -82,11 +85,20 @@ const statLabel = (r: StatReading) =>
         <h4 class="modifier-panel__group">{{ t(`modifierGroup.${section.group}`) }}</h4>
         <ul class="modifier-panel__rows">
           <li v-for="(row, idx) in section.rows" :key="`${row.display.tag}-${idx}`" class="modifier-panel__row">
+            <!-- A press opens the source card's view (a mouse also reads it on hover). -->
+            <button
+              v-if="row.art && magnifySources"
+              type="button"
+              class="modifier-panel__source modifier-panel__source--button"
+              :aria-label="t('modifierPanel.source')"
+              @click.stop="emit('source', row.art, sources)"
+            >
+              <img :src="cardImg(row.art)" :data-image-id="row.art" alt="" />
+            </button>
             <img
-              v-if="row.art"
+              v-else-if="row.art"
               class="modifier-panel__source"
               :src="cardImg(row.art)"
-              :data-image-id="magnifySources ? row.art : undefined"
               :alt="t('modifierPanel.source')"
             />
             <span v-else class="modifier-panel__source modifier-panel__source--none" aria-hidden="true"></span>
@@ -265,5 +277,18 @@ const statLabel = (r: StatReading) =>
     padding: 5px 4px;
     font-size: 0.92rem;
   }
+}
+.modifier-panel__source--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.modifier-panel__source--button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 </style>
