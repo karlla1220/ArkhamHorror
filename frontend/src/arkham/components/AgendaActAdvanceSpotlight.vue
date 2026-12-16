@@ -249,6 +249,8 @@ function confirmAdvance() {
 
 .aas-card-frame {
   flex: 0 0 auto;
+  /* The frame hugs the card: stretched to a longer text panel beside it, it showed its dark fill under the card. */
+  align-self: flex-start;
   width: min(560px, 82vw);
   border-radius: 12px;
   overflow: hidden;
@@ -357,6 +359,7 @@ function confirmAdvance() {
   .aas-spread--with-text .aas-card-frame,
   .aas-card-frame {
     width: min(520px, 90vw);
+    align-self: center;
   }
   /* Under the card the text takes the column's whole width (a narrow panel wrapped every few
      words on a phone) and scrolls with the card as one page, not in a box of its own. */
