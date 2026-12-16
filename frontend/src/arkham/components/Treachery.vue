@@ -111,18 +111,17 @@ const canHighlight = computed(() => cardAction.value !== -1 || (!!props.isInHand
 
 // A finger has no hover overlay to read a card by: a tap that answers nothing opens its card
 // view (its text and this seat's choices on it), as a place's tap does (Location.vue).
-const { hub, choicesForEntity, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
+const { hub, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 const sheetOpen = ref(false)
 
 function handleCardClick() {
-  /* In hand, as a place is pressed (Location.vue): a finger gets the card view with every
-   * choice on it; a mouse, the board's action list beside the card. A question that asks
-   * for this card is still answered with one press. */
+  /* In hand, as a hand card is pressed (HandCard.vue): its card view, with every choice on
+   * it, for a finger always and for a mouse when it has an ability. A question that asks for
+   * this card itself is answered with one press. */
   if (props.isInHand) {
-    const board = isBoardSurface(hub.value.surface)
-    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    const view = finePointer.value ? abilities.value.length > 0 : isBoardSurface(hub.value.surface) || cardAction.value === -1
+    if (view) sheetOpen.value = true
     else if (cardAction.value !== -1) emits('choose', cardAction.value)
-    else if (board && choicesForEntity(id.value).length > 0) openEntityPicker(id.value)
     return
   }
   if (cardAction.value === -1 && !finePointer.value) {

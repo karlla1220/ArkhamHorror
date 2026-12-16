@@ -4,8 +4,8 @@
 // under it on a phone (its ability goes to the card's own menu). It is Hidden: the other seats
 // are not shown its reveal and never see its face. A reload of Roland's window shows the same.
 // Its →→ (discard it) is lit in the threat colour, not the gold of his own cards, and a press
-// on it is a press on a place: a finger gets the card view, a mouse the action list beside it,
-// each with the discard as a row (no ability button on or under the card).
+// on it opens its card view, as a hand card with an ability does, the discard a row in it (no
+// ability button on or under the card).
 import { id, answerCard } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
@@ -110,7 +110,7 @@ export const steps = [
     },
   },
   {
-    name: 'Its →→ is lit in the threat colour; a press opens its choices (a finger: the card view; a mouse: the action list), and the discard row spends 2 actions',
+    name: 'Its →→ is lit in the threat colour; a press opens its card view (a finger and a mouse alike), and the discard row spends 2 actions',
     shot: 'choices',
     run: async (c) => {
       const p = c.page('roland')
@@ -130,8 +130,8 @@ export const steps = [
         await answerCard(c, 'roland', card)
       } else {
         await c.press(card(p))
-        const row = p.locator('.action-picker-backdrop .wide-tile')
-        await c.until('the action list beside it', async () => (await row.count()) === 1 || `${await row.count()} rows`)
+        const row = p.locator('[data-card-sheet] .card-sheet__action')
+        await c.until('its card view', async () => (await row.count()) === 1 || `${await row.count()} rows`)
         await c.answer('roland', () => row.first())
       }
       await c.until('Whispers discarded', async () => {

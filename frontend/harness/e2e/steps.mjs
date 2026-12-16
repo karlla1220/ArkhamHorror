@@ -170,7 +170,7 @@ export async function answerCard(c, seat, card) {
 
 // A hand card on a phone sits in the fan, mostly under its neighbours until it is in the
 // middle: drag the fan sideways (as a finger would) until it is. Nothing for other cards.
-async function bringToFanFocus(page, card) {
+export async function bringToFanFocus(page, card) {
   for (let i = 0; i < 12; i++) {
     const at = await card.evaluate((el) => {
       const fan = el.closest('.hand-fan')

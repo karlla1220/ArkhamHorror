@@ -10,7 +10,6 @@ import { cardProhibition, isProhibited } from '@/arkham/cardProhibitions'
 import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { isMuted } from '@/arkham/muteCard'
-import AbilityButton from '@/arkham/components/AbilityButton.vue'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useDebug } from '@/arkham/debug'
@@ -138,15 +137,19 @@ const hubHighlighted = computed(() => highlight.isHighlighted(id.value))
 
 const classObject = computed(() => {
   return {
-    'card--can-interact': cardAction.value !== -1 || (!finePointer.value && abilities.value.length > 0),
+    'card--can-interact': cardAction.value !== -1 || abilities.value.length > 0,
     'card--prohibited': prohibited.value,
     'card--hub-highlighted': hubHighlighted.value,
     'playback-anchor': highlight.isPlayingPrimary(id.value),
   }
 })
 
+/* A finger always opens the card view (a finger has no hover to read the card by). A mouse
+ * plays a card at once, unless the card offers something besides being played (an ability
+ * from the hand: Hand Hook's fight, a Tarot's reaction): then the card view, where playing
+ * and each ability are rows of their own. */
 function handleCardClick() {
-  if (!finePointer.value) {
+  if (!finePointer.value || abilities.value.length > 0) {
     emit('view')
     return
   }
@@ -331,15 +334,6 @@ function oilPaintEffect(canvas, radius, intensity) {
       <font-awesome-icon icon="bug" />
     </button>
 
-    <AbilityButton
-      v-if="finePointer"
-      v-for="ability in abilities"
-      :key="ability.index"
-      :ability="ability.contents"
-      :data-image="image"
-      :game="game"
-      @click="$emit('choose', ability.index)"
-    />
 
   </div>
   <div class="card-container" v-else>

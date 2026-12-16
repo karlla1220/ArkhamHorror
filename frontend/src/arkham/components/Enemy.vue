@@ -426,12 +426,11 @@ async function clicked() {
     return
   }
   if (inHand.value) {
-    // As a place is pressed (Location.vue): a finger gets the card view with every choice on
-    // it; a mouse, the board's action list beside the card. A question asking for it: one press.
-    const board = isBoardSurface(hub.value.surface)
-    if (!finePointer.value && (board || cardAction.value === -1)) sheetOpen.value = true
+    // As a hand card is pressed (HandCard.vue, Treachery.vue): the card view for a finger,
+    // and for a mouse when it has an ability. A question asking for it: one press.
+    const view = finePointer.value ? abilities.value.length > 0 : isBoardSurface(hub.value.surface) || cardAction.value === -1
+    if (view) sheetOpen.value = true
     else if (cardAction.value !== -1) emits('choose', cardAction.value)
-    else if (board && choicesForEnemy(props.enemy.id).length > 0) openEnemyPicker(props.enemy.id)
     return
   }
   if(cardAction.value !== -1) {
