@@ -34,7 +34,50 @@ async function zoomTo(p, value) {
 }
 const onGrid = (g, z) => g.transform === `scale(${z})` && Math.abs(parseFloat(g.counter) - 1 / z) < 1e-6 && parseFloat(g.stage) === z
 
+// Every grid scale shown over the next 40 frames, in order, repeats folded.
+const recordScales = (p) => p.evaluate(() => {
+  window.__scales = []
+  const g = document.querySelector('.location-cards')
+  const tick = () => { if (window.__scales.at(-1) !== g.style.transform) window.__scales.push(g.style.transform); if (window.__scales.length < 40) requestAnimationFrame(tick) }
+  requestAnimationFrame(tick)
+})
+const scroll = (p) => p.evaluate(() => { const s = document.querySelector('.location-cards-scroller'); return [Math.round(s.scrollLeft), Math.round(s.scrollTop)] })
+
 export const steps = [
+  {
+    name: 'a double tap and the + button ease the zoom over several frames; a second double tap goes back to the same zoom and place',
+    run: async (c) => {
+      const p = c.page('roland')
+      await c.sleep(1500)
+      const out = []
+      const box = await p.locator('.location-cards-scroller').boundingBox()
+      const before = { scale: (await grid(p)).transform, scroll: await scroll(p) }
+      await recordScales(p)
+      await p.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+      await c.sleep(700)
+      const zoomIn = await p.evaluate(() => window.__scales)
+      if (zoomIn.length < 4 || zoomIn.at(-1) !== 'scale(3)') throw new Error(`a double tap did not ease to 3: ${zoomIn.join(' ')}`)
+      out.push(`double tap: ${zoomIn.join(' ')}`)
+      await recordScales(p)
+      await p.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+      await c.sleep(700)
+      const back = { scale: (await grid(p)).transform, scroll: await scroll(p) }
+      const zoomOut = await p.evaluate(() => window.__scales)
+      if (zoomOut.length < 4) throw new Error(`the second double tap did not ease: ${zoomOut.join(' ')}`)
+      if (back.scale !== before.scale || back.scroll.some((v, i) => Math.abs(v - before.scroll[i]) > 2)) throw new Error(`the second double tap did not go back: ${JSON.stringify({ before, back })}`)
+      out.push(`back: ${zoomOut.join(' ')}`)
+      const plus = p.locator('.zoom-btn:visible', { hasText: '+' }).first()
+      if (await plus.count()) {
+        await recordScales(p)
+        await plus.click()
+        await c.sleep(700)
+        const step = await p.evaluate(() => window.__scales)
+        if (step.length < 4) throw new Error(`the + button did not ease: ${step.join(' ')}`)
+        out.push(`+: ${step.join(' ')}`)
+      }
+      return out
+    },
+  },
   {
     name: 'zooming scales the cards where they stand: no glide, no card cloned into the map',
     run: async (c) => {
