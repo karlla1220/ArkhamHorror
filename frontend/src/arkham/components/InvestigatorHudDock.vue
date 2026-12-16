@@ -2941,6 +2941,14 @@ button.hud-act--extra.hud-act--on {
     white-space: nowrap;
     overflow: visible;
   }
+  /* Usable inside the chip, as the status strip's (HudStatusRow): the strip scrolls, and a
+     ring or glow outside the chip is clipped. */
+  .hud-threats-section :deep(.hud-slot-cell--usable) {
+    border-color: transparent;
+    color: var(--usable);
+    background: color-mix(in oklch, var(--usable) 22%, transparent);
+    box-shadow: inset 0 0 0 1px var(--usable);
+  }
   .hud-threats-section :deep(.hud-slot-cell__chip) {
     display: inline;
   }

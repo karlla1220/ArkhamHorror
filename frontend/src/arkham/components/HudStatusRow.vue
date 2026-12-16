@@ -194,10 +194,13 @@ button.hud-status-chip:disabled {
   opacity: 1;
   cursor: default;
 }
+/* Usable is drawn inside the chip (an inset ring on a gold wash): the strip scrolls sideways,
+   which clips anything painted outside a chip. */
 .hud-status-chip--can-interact {
   cursor: pointer;
   color: var(--usable);
-  box-shadow: 0 0 0 1px var(--usable), var(--usable-glow);
+  background: color-mix(in oklch, var(--usable) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--usable);
 }
 
 /* The card chip's picture (.card-chip-thumb): a key is a small upright plate, a seal or a
