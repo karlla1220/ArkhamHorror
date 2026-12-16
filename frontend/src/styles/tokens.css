@@ -215,6 +215,12 @@
   /* An enemy's small scene card on the board and in an engagement: wide (the baked card is 800x656),
      at the width its attack numbers still read. */
   --scene-enemy-width: 64px;
+  /* A massive enemy (Massive keyword): half as large again. */
+  --scene-enemy-width-massive: 96px;
+  /* a phone's locations are as wide as an enemy: a massive one closing in would tower over the next */
+  @media (max-width: 1100px) {
+    --scene-enemy-width-massive: 80px;
+  }
   /* A token (doom, clue…) on an enemy's scene card: near its attack discs' size (30% of the card). */
   --scene-enemy-token: calc(var(--scene-enemy-width) * 0.26);
 
