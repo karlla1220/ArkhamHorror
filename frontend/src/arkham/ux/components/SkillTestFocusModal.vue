@@ -1523,7 +1523,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   </template>
 </template>
 
-<style scoped src="./debug/stepper.css"></style>
+<style scoped src="@/arkham/components/debug/stepper.css"></style>
 <style scoped>
 .st-pumps {
   flex-basis: 100%;
