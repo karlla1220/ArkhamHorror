@@ -454,6 +454,7 @@
     "unpayable": "Unpayable",
     "upTo": "Up to {inner}",
     "use": "Spend {count} {useType}",
+    "useIconCount": "{count} spent",
     "useAll": "Spend all {useType}",
     "useUpTo": "Spend {min}-{max} {useType}",
     "x": "X {inner}"
