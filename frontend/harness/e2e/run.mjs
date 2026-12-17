@@ -276,7 +276,8 @@ async function runScenario(name, device) {
     const r = { n: i + 1, name: step.name, ok: true, ms: 0, notes: [], shots: [] }
     try {
       const note = await step.run(ctx)
-      if (note) r.notes.push(note)
+      // a step may end on a helper's return value (c.decides gives every window's view): only text is a note
+      for (const n of [note].flat()) if (typeof n === 'string' && n) r.notes.push(n)
       const problems = await invariants(i + 1)
       if (problems.length) throw new Error(problems.join('\n'))
       if (step.shot) r.shots = await ctx.shot(step.shot)

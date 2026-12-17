@@ -2,7 +2,7 @@
 // skill-test screen's list, where the hand is out of sight. Roland holds Lucky! (not muted);
 // his Grasping Hands test fails by 2, so the engine offers Lucky! in its "would fail" window.
 // He checks Lucky! in 🔕▾: Lucky! is muted, and this window stays (from the next one on) until his own skip.
-// The header's 🔕 list then names Lucky!, and its bell there turns it back on; the list's first row,
+// The 🔕 chip in the test screen's foot then lists Lucky!, and its bell there turns it back on; the list's first row,
 // the engine's "skip unrelated triggers", turns on the same way.
 import { id, surface, everyWindow } from '../steps.mjs'
 
@@ -53,16 +53,11 @@ export const steps = [
     },
   },
   {
-    name: "the skill-test header's 🔕 list names Lucky!; 다시 묻기 turns it back on",
+    name: "the skill-test foot's 🔕 list names Lucky!; 다시 묻기 turns it back on",
     run: async (c) => {
       const p = c.page('roland')
       const chip = p.locator('.skill-test-focus-wrapper .muted-chip').first()
-      // The header's tools may sit behind its ··· toggle.
-      await c.until('the 🔕 chip', async () => {
-        if (await chip.isVisible()) return true
-        await p.locator('.skill-test-focus-wrapper .st-tools__toggle').first().click({ timeout: 300 }).catch(() => {})
-        return 'no chip'
-      }, 10000)
+      await c.until('the 🔕 chip', async () => ((await chip.isVisible()) ? true : 'no chip'), 10000)
       await c.press(chip)
       const row = p.locator('.mute-list .mute-row', { hasText: '요행' })
       await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
