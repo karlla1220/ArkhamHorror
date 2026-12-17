@@ -322,6 +322,8 @@ function makeRichGame(overrides = {}) {
     question: {},
     scenario: {
       id: 'c01104',
+      counts: {},
+      tokens: {},
       reference: 'c01104',
       difficulty: 'Standard',
       name: { title: 'The Gathering', subtitle: null },
@@ -1696,6 +1698,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         exhausted: false,
         tokens: {},
         engagedInvestigators: ['inv-1'],
+        fight: { tag: 'Fixed', contents: 3 },
+        health: { tag: 'Fixed', contents: 3 },
+        evade: { tag: 'Fixed', contents: 3 },
         modifiedFight: 3,
         modifiedHealth: 3,
         modifiedEvade: 3,
@@ -1737,8 +1742,10 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         { ...base, index: 1, isBasic: false, ability: { tooltip: null, basic: false } },
       ]
       const { teleportHtml } = await mountAndRender(game, PLAYER_1, { extra: () => h(CardSheet, { game, code: '01111', choices }) })
-      const descs = teleportHtml.match(/card-sheet__action-desc/g) ?? []
-      assert.equal(descs.length, 1, 'Only the card’s own ability carries its text; the basic one none')
+      // The basic row may carry its test hint (지능 vs 은신), never the card's own ability text.
+      const desc = (i) => teleportHtml.match(new RegExp(`data-choice-index="${i}"[\\s\\S]*?card-sheet__action-desc"[^>]*>([\\s\\S]*?)</span>`))?.[1] ?? ''
+      assert.ok(desc(1), 'The card’s own ability carries its text')
+      assert.notEqual(desc(0), desc(1), 'The basic investigate never reads as the card’s own ability')
     })
 
     await t.test('A search asked while a test applies its results (Eureka!) shows its cards in the choice modal', async () => {
