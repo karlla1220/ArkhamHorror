@@ -367,11 +367,3 @@ api.metrics.frontend:
 	stack build -j1 --force-dirty --no-run-tests arkham-api \
 		--ghc-options "-O0 -Rghc-timing -ddump-timings -ddump-to-file +RTS -M128G -s -RTS" && \
 	sh scripts/timings.sh
-
-## Regenerate the frontend's backend-protocol fixtures: one real Aeson sample per
-## Question/UI/AbilityType/Target constructor, read by
-## frontend/tests/protocolFixtures.test.mjs and the dev HUD gallery (?hudFixture).
-.PHONY: ui-fixtures
-ui-fixtures:
-	stack build --fast --test --no-run-tests arkham-api:exe:arkham-ui-fixtures $(EXTRA_STACK_FLAGS)
-	stack exec $(EXTRA_STACK_FLAGS) -- arkham-ui-fixtures ../frontend/tests/fixtures/protocol/samples.json

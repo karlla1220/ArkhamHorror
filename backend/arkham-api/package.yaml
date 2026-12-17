@@ -167,23 +167,8 @@ executables:
       - aeson
       - arkham-api
       - bytestring
-      - containers
       - MonadRandom
       - text
-    when:
-      - condition: flag(library-only)
-        buildable: false
-
-  arkham-ui-fixtures:
-    main: Main.hs
-    source-dirs: app-ui-fixtures
-    dependencies:
-      - aeson
-      - arkham-api
-      - bytestring
-      - mtl
-      - text
-      - uuid
     when:
       - condition: flag(library-only)
         buildable: false
@@ -209,7 +194,6 @@ tests:
       - aeson-diff
       - exceptions
       - hspec
-      - hspec-core
       - hspec-expectations-lifted
       - lens
       - uuid

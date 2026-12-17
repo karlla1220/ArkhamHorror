@@ -322,25 +322,22 @@ gameStreamAs role gameId pongVar = catchingConnectionException $ withKeepAlive d
       (runConduit $ sourceWS .| mapM_C (inbound mUserId room broadcast))
  where
   inbound Nothing _ _ = \(_ :: ByteString) -> pure ()
-  inbound (Just userId) room broadcast = handleData userId room broadcast
+  inbound (Just userId) room broadcast = \p -> case eitherDecodeStrict p of
+    Right (v :: Aeson.Value) | parse (Aeson.withObject "Focus" (Aeson..: "tag")) v == Aeson.Success ("Focus" :: Text) -> lift $ publishToRoom gameId v
+    _ -> handleData userId room broadcast p
 
   handleData userId room broadcast dataPacket = lift do
     case eitherDecodeStrict dataPacket of
-      -- What a seat is looking at, passed on to the room as it came: not a move,
-      -- nothing is stored.
-      Right (focus :: Aeson.Value) | isFocus focus -> publishToRoom gameId focus
-      _ -> case eitherDecodeStrict dataPacket of
-        Left err -> $(logWarn) $ tshow err
-        Right answer -> do
-          {- Read per answer, not once per connection. 'registerCustomCards' is
-          left-biased, so a snapshot taken when the socket opened puts itself back
-          over the live library on every action -- a card-builder save was invisible
-          in an open tab until it reconnected, which is the opposite of what the
-          overlay in 'updateGame' is for. -}
-          customCards <- readLibraryTimed userId
-          updateGame customCards answer gameId (Just room) `catch` \(e :: SomeException) -> do
-            liftIO $ broadcast $ encode $ GameError $ tshow e
-  isFocus = (== Aeson.Success ("Focus" :: Text)) . parse (Aeson.withObject "Focus" (Aeson..: "tag"))
+      Left err -> $(logWarn) $ tshow err
+      Right answer -> do
+        {- Read per answer, not once per connection. 'registerCustomCards' is
+        left-biased, so a snapshot taken when the socket opened puts itself back
+        over the live library on every action -- a card-builder save was invisible
+        in an open tab until it reconnected, which is the opposite of what the
+        overlay in 'updateGame' is for. -}
+        customCards <- readLibraryTimed userId
+        updateGame customCards answer gameId (Just room) `catch` \(e :: SomeException) -> do
+          liftIO $ broadcast $ encode $ GameError $ tshow e
 
 {- | 'userCustomCards', saying so when it was slow.
 
