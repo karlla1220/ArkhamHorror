@@ -310,7 +310,7 @@ under the skill test modal are reported (exit 1 on any problem).
 
 ```bash
 # states a player actually saw, rebuilt from a game export's undo patches
-(cd ../backend && stack exec -- arkham-replay export.json --dump-dir /tmp/corpus/bug-123)
+(cd ../backend && stack exec -- arkham-api --ux-tool dump-dir export.json /tmp/corpus/bug-123)
 node harness/corpus/triage.mjs /tmp/corpus/bug-123 --index /tmp/corpus/index.json
 ```
 
@@ -320,7 +320,7 @@ dev HUD gallery.
 Two more sources feed the same triage:
 
 ```bash
-# every question shape the spec suite reaches, named after the spec (file-line)
+# every question shape the spec suite reaches
 (cd ../backend/arkham-api && ARKHAM_QUESTION_DUMP=/tmp/corpus/specs stack test --fast)
 
 # random play: seed games over HTTP (decks need the database), then walk headlessly

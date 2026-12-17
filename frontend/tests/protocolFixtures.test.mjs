@@ -1,5 +1,5 @@
 // Backend protocol coverage, from samples the backend's real Aeson encoders
-// wrote (backend: `make ui-fixtures` -> tests/fixtures/protocol/samples.json).
+// wrote (`make ui-fixtures` -> tests/fixtures/protocol/samples.json).
 // A constructor added on the backend lands here as a sample, and fails these
 // tests until the frontend decodes and routes it.
 import assert from 'node:assert/strict'

@@ -11,7 +11,7 @@ module TestImport (
 
 import Arkham.Prelude as X hiding (assert, async)
 
-import QuestionDump (dumpQuestion)
+import FrontendUx (dumpQuestion)
 
 import Arkham.Agenda as X
 import Arkham.Asset as X (createAsset, lookupAsset)
