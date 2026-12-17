@@ -362,13 +362,16 @@ function choose(index: number) {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  /* Both lines from the left, as the action list's rows (AGENTS.md, Screen rules: Type). */
+  align-items: stretch;
+  text-align: left;
   gap: 2px;
   padding: 6px 16px;
 }
 .card-sheet__action-head {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   min-width: 0;
   overflow: hidden;
