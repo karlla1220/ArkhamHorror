@@ -99,11 +99,11 @@ async function captureFixtures(base, device, mode = 'protocol') {
     let inst = document.querySelector('.portrait-container')?.__vueParentComponent
     while (inst && inst.type.__name !== 'Investigator') inst = inst.parent
     if (!inst) return 'no Investigator portrait on the board'
-    const src = await (await fetch('/src/arkham/components/Investigator.vue')).text()
+    const src = await (await fetch('/src/arkham/ux/components/Investigator.vue')).text()
     const vueUrl = src.match(/from "([^"]*\/deps\/vue\.js\?v=[^"]+)"/)?.[1]
     if (!vueUrl) return 'no vue import in the served component'
     const { h, render } = await import(vueUrl)
-    const { default: Investigator } = await import('/src/arkham/components/Investigator.vue')
+    const { default: Investigator } = await import('/src/arkham/ux/components/Investigator.vue')
     const box = document.createElement('div')
     box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;overflow:auto;padding:16px;background:#1c1c22'
     document.body.append(box)

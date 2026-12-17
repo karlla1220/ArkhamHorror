@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { handleEmbeddedI18n } from '@/arkham/i18n';
 import { useI18n } from 'vue-i18n';
-import WideCardTile from '@/arkham/components/WideCardTile.vue';
+import WideCardTile from '@/arkham/ux/components/WideCardTile.vue';
 
 const { t, te } = useI18n()
 

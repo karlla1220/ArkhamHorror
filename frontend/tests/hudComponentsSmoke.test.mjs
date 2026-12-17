@@ -413,20 +413,20 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/stores/dbCards.ts'),
       server.ssrLoadModule('/src/locales/messages.ts'),
       server.ssrLoadModule('/src/arkham/icons.ts'),
-      server.ssrLoadModule('/src/arkham/components/SkillTestFocusModal.vue'),
-      server.ssrLoadModule('/src/arkham/components/DamageSoakModal.vue'),
-      server.ssrLoadModule('/src/arkham/components/GenericChoiceModal.vue'),
-      server.ssrLoadModule('/src/arkham/components/AgendaActAdvanceSpotlight.vue'),
-      server.ssrLoadModule('/src/arkham/components/ActionCommandDock.vue'),
-      server.ssrLoadModule('/src/arkham/components/ActionPickerModal.vue'),
-      server.ssrLoadModule('/src/arkham/components/PhaseAndReactionDock.vue'),
-      server.ssrLoadModule('/src/arkham/components/TargetPromptBar.vue'),
-      server.ssrLoadModule('/src/arkham/components/CharacterThreatCluster.vue'),
-      server.ssrLoadModule('/src/arkham/components/InvestigatorHudDock.vue'),
-      server.ssrLoadModule('/src/arkham/components/ScenarioTopBar.vue'),
-      server.ssrLoadModule('/src/arkham/components/BottomDeckDock.vue'),
-      server.ssrLoadModule('/src/arkham/components/CardRevealFocusModal.vue'),
-      server.ssrLoadModule('/src/arkham/components/FocusSurfaceBoundary.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/SkillTestFocusModal.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/DamageSoakModal.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/GenericChoiceModal.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/AgendaActAdvanceSpotlight.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/ActionCommandDock.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/ActionPickerModal.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/PhaseAndReactionDock.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/TargetPromptBar.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/CharacterThreatCluster.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/InvestigatorHudDock.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/ScenarioTopBar.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/BottomDeckDock.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/CardRevealFocusModal.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/FocusSurfaceBoundary.vue'),
     ])
 
     function escapeTree(val) {
@@ -1722,14 +1722,14 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         for (const e of Object.values(group ?? {})) e.cardsUnderneath ??= []
       }
       for (const k of ['discard', 'victoryDisplay', 'setAsideCards', 'cardsUnderScenarioReference', 'cardsUnderAgendaDeck', 'cardsUnderActDeck', 'cardsNextToAgendaDeck', 'cardsNextToActDeck', 'deckDiscards']) game.scenario[k] ??= []
-      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/components/ChoiceModal.vue')
+      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/ux/components/ChoiceModal.vue')
       const { html, teleports } = await mountAndRender(game, PLAYER_1, { extra: () => h(ChoiceModal, { game, playerId: PLAYER_1 }) })
       assert.ok((html + Object.values(teleports).join('')).includes('계속 (결과 적용)'), 'The apply-results button is drawn somewhere')
     })
 
     await t.test("The card view tells a location's own investigate from the basic one by its text (배우 휴게실)", async () => {
       const game = makeRichGame({})
-      const { default: CardSheet } = await server.ssrLoadModule('/src/arkham/components/CardSheet.vue')
+      const { default: CardSheet } = await server.ssrLoadModule('/src/arkham/ux/components/CardSheet.vue')
       const loc = { kind: 'location', id: 'l1', cardCode: 'c01111' }
       const base = { message: { tag: 'AbilityLabel' }, kind: 'action', actionCategory: 'investigate', actions: ['Investigate'], triggerKind: null, sourceRef: loc, targetRef: null, isFallback: false, highlightIds: [] }
       const choices = [
@@ -1770,7 +1770,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       }
 
       // ChoiceModal is mounted by Player.vue, which this host leaves out.
-      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/components/ChoiceModal.vue')
+      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/ux/components/ChoiceModal.vue')
       const { html, teleports } = await mountAndRender(eurekaGame, PLAYER_1, {
         extra: () => h(ChoiceModal, { game: eurekaGame, playerId: PLAYER_1 }),
       })
@@ -2074,7 +2074,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.equal(html.includes('hud-seat-pill'), false, 'InvestigatorHudDock must not render hud-seat-pill')
       assert.ok(html.includes('다른 조사자 상태 보는 중'), 'InvestigatorHudDock must keep viewingTeammate banner when viewing another seat')
 
-      const { default: PlayerTabs } = await server.ssrLoadModule('/src/arkham/components/PlayerTabs.vue')
+      const { default: PlayerTabs } = await server.ssrLoadModule('/src/arkham/ux/components/PlayerTabs.vue')
       const tabsGame = {
         ...multiGame,
         leadInvestigatorId: 'inv-1',
@@ -2103,7 +2103,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     await t.test('Every backend protocol fixture renders through the HUD without errors', async () => {
       const samples = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/protocol/samples.json'), 'utf8'))
       const { questionDecoder } = await server.ssrLoadModule('/src/arkham/types/Question.ts')
-      const { fixtureEntries, rebindFixture } = await server.ssrLoadModule('/src/arkham/components/debug/hudFixtures.ts')
+      const { fixtureEntries, rebindFixture } = await server.ssrLoadModule('/src/arkham/ux/components/debug/hudFixtures.ts')
       const failures = []
       for (const entry of fixtureEntries(samples)) {
         try {
