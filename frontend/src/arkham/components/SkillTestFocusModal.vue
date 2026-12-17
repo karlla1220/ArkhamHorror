@@ -393,11 +393,6 @@ const midTestReactions = computed<InterpretedChoice[]>(() => [
   ...stack.value.other,
 ])
 const midTestSkipChoice = computed(() => stack.value.skipChoice)
-// After a boost the window offers only "another boost or skip": the skip then
-// belongs at the end of the boost row, not alone in an empty trigger box.
-const skipInPumpRow = computed(
-  () => pumps.value.length > 0 && midTestReactions.value.length === 0 && midTestSkipChoice.value !== null,
-)
 // The skip moves the test on, as drawing the token does: it lives in the pinned footer.
 const hasMidTestReactionPanel = computed(() => midTestReactions.value.length > 0)
 
@@ -1483,24 +1478,19 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
               </span>
               <span v-if="p.limit !== null" class="st-pump__count">{{ p.used }}/{{ p.limit }}</span>
             </button>
+          </div>
+          <!-- The skip moves the test on as the draw does: always here, at the draw's size, its
+               mute beside it on the same line (after a boost it was a small link in the boost row). -->
+          <div v-if="midTestSkipChoice" class="st-footer__answer">
             <button
-              v-if="skipInPumpRow && midTestSkipChoice"
               type="button"
-              class="st-skip-btn st-pumps__skip"
+              class="st-skip-btn st-footer__skip"
               @click="choose(midTestSkipChoice.index)"
             >
               {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
             </button>
+            <MuteSkipButton class="st-footer__mute" :game="game" :playerId="playerId" />
           </div>
-          <button
-            v-if="midTestSkipChoice && !skipInPumpRow"
-            type="button"
-            class="st-skip-btn st-footer__skip"
-            @click="choose(midTestSkipChoice.index)"
-          >
-            {{ formatChoiceTitle(midTestSkipChoice, game, dbCards, t) }}
-          </button>
-          <MuteSkipButton v-if="midTestSkipChoice" class="st-footer__mute" :game="game" :playerId="playerId" />
           <button
             v-if="startSkillTestAction !== -1"
             type="button"
@@ -1539,6 +1529,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 6px 8px;
 }
@@ -1662,12 +1653,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   min-width: 52px;
   border-radius: 8px;
 }
-.st-pumps__skip {
-  margin-left: auto;
-  align-self: center;
+.st-footer__answer {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
 }
 .st-pumps__title {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   font-weight: 800;
   opacity: 0.75;
 }
@@ -1675,8 +1667,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-pump {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 3px 10px 3px 3px;
+  gap: 10px;
+  /* As tall as the skip and the draw: a boost is pressed as often as they are. */
+  min-height: 46px;
+  padding: 3px 14px 3px 3px;
   border-radius: 8px;
   border: 1.5px solid #b89a5c;
   background: linear-gradient(180deg, #2a3446, #1b222e);
@@ -1690,8 +1684,8 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-pump__img {
-  width: 30px;
-  height: 42px;
+  width: 32px;
+  height: 44px;
   object-fit: cover;
   border-radius: 4px;
 }
@@ -1704,12 +1698,12 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 .st-pump__name {
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 700;
 }
 
 .st-pump__cost {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: #e9c27a;
 }
 
@@ -1745,7 +1739,13 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
    box, the commit row, nothing); a long body scrolls between them. */
 :global(.skill-test-focus-wrapper .fs-column) {
   width: var(--fs-column-max);
-  height: min(calc(100vh - 102px), 760px);
+  height: min(calc(100vh - 132px), 760px);
+}
+
+/* Pinned to the top, it stood 8px under the game bar: a breath of room above it, as a
+   centred scene has. The phone's own padding (below) outranks this by order. */
+:global(.fs.skill-test-focus-wrapper.fs--scene) {
+  padding-top: 104px;
 }
 
 /* Drawn up under the numbers: the duel keeps room below them for its rings and sparks. */
@@ -2065,6 +2065,10 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   font-size: 1.9rem;
 }
 
+.st-skill-glyph {
+  flex: none;
+}
+
 .st-skill-name {
   font-size: 1.15rem;
   font-weight: 700;
@@ -2257,7 +2261,14 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   align-items: end;
   gap: 18px 8px;
+}
+/* Room above a card for its committer's portrait: only when there are cards. Modifiers alone
+   sit on the box's middle, with room under them for their value. */
+.st-commit-hand-list:has(.st-commit-slot) {
   padding-top: 18px;
+}
+.st-commit-hand-list:not(:has(.st-commit-slot)) {
+  padding-bottom: 6px;
 }
 
 /* Committed: lit and checked, in its place. Nothing moves or grows when a card goes in or
@@ -2287,21 +2298,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 }
 
 
-/* The modifiers: round chips of their cards' art, in their own group before the cards,
+/* The modifiers: round chips of their cards' art, a centred row of their own above the cards,
    parted from them by a solid rule. */
 .st-source-mods {
   grid-column: 1 / -1;
-  justify-self: center;
-  flex: none;
-  align-self: center;
   display: flex;
+  justify-content: center;
   gap: 8px;
-  padding: 0 14px 0 2px;
-  margin-right: 6px;
 }
-
 .st-source-mods:not(:last-child) {
-  border-right: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 30%, transparent);
+  padding-bottom: 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--gothic-gold-bright) 30%, transparent);
 }
 
 .st-source-mod {

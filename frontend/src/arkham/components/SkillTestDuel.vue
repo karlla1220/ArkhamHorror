@@ -650,6 +650,8 @@ onBeforeUnmount(() => {
 .st-duel__label {
   height: 2.6rem;
   display: flex;
+  /* One line: a long name stands out into the room beside the token rather than wrapping. */
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   font-size: 0.85rem;
