@@ -1,4 +1,4 @@
-# Project instructions (frontend-ux-redesign)
+# Project instructions
 
 Shared by every agent (Claude Code reads it through `CLAUDE.md`).
 
