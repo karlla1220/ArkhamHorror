@@ -42,6 +42,15 @@
     "enemyFight": "Fight {value}",
     "enemyEvade": "Evade {value}",
     "tokenCount": "{label} {count}",
+    "grantedBy": "Granted by {name}",
+    "limitPer": {
+      "PerGame": "{count} per game",
+      "PerPhase": "{count} per phase",
+      "PerRound": "{count} per round",
+      "PerTurn": "{count} per turn",
+      "PerTest": "{count} per test",
+      "PerCampaign": "{count} per campaign"
+    },
     "baseCombatBonusVsRange": "Base Combat {skillValue} (+card bonus) vs Target Fight {range}",
     "baseCombatBonus": "Base Combat {skillValue} (+card bonus)",
     "baseCombatBonusVsEnemy": "Base Combat {skillValue} (+card bonus) vs Fight {fight}",

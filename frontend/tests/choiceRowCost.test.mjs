@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+test('a choice row reads its cost, limit and granting card from the backend', async t => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { choiceCostHtml, choiceLimitText, choiceGrantedBy } = await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
+  const words = { 'label.cost.separator': ', ', 'hud.picker.limitPer.PerTurn': 'per turn {count}' }
+  const tr = (key, params) => (words[key] ?? key).replace('{count}', String(params?.count ?? ''))
+  const te = (key) => key in words
+
+  // Actions as icons, one per action; the rest in words.
+  const two = choiceCostHtml({ tag: 'Costs', contents: [{ tag: 'ActionCost', contents: 2 }, { tag: 'ExhaustCost', contents: null }] }, tr)
+  assert.equal((two.match(/<span/g) ?? []).length, 2)
+  assert.match(two, /label\.cost\.exhaust/)
+  assert.equal(choiceCostHtml({ tag: 'ActionCost', contents: 0 }, tr), null)
+  assert.equal(choiceCostHtml(null, tr), null)
+
+  // A limit is said only for the periods this locale names.
+  assert.equal(choiceLimitText({ scope: 'PlayerLimit', per: 'PerTurn', count: 1 }, tr, te), 'per turn 1')
+  assert.equal(choiceLimitText({ scope: 'PlayerLimit', per: 'PerWindow', count: 1 }, tr, te), null)
+
+  // An act's ability on a location names the act; a card's own ability names nothing.
+  const dbCards = { dbCardsIndex: new Map([['03048', { name: '커튼콜' }]]) }
+  const lobby = { kind: 'location', id: 'l1', cardCode: 'c03049' }
+  assert.equal(choiceGrantedBy({ ability: { cardCode: '03048' }, sourceRef: lobby, isBasic: false }, dbCards), '커튼콜')
+  assert.equal(choiceGrantedBy({ ability: { cardCode: '03049' }, sourceRef: lobby, isBasic: false }, dbCards), null)
+})

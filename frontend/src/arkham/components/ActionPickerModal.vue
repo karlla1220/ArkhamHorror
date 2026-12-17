@@ -9,6 +9,9 @@ import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { formatCost } from '@/arkham/cost'
 import {
   actionCategoryLabel,
+  choiceCostHtml,
+  choiceGrantedBy,
+  choiceLimitText,
   formatChoiceDescriptionHtml,
   choiceRowTitle,
   resolveEntityDisplayName,
@@ -153,7 +156,7 @@ watch(pickerLocationId, (locationId) => {
 function investigateNote(row: InvestigateRow): string | null {
   if (row.state === 'checking') return t('hud.picker.investigateChecking')
   if (row.state === 'unknown') return t('hud.picker.investigateUnknown')
-  return attackCost({ key: '', choice: row.choice, mode: null, state: 'ok' })
+  return rowNotes(row.choice, assetTokenHints(row.choice))
 }
 
 function selectInvestigate(row: InvestigateRow) {
@@ -209,13 +212,26 @@ function attackTitle(row: AttackRow): string {
   return label ? `${base} · ${withSkillNames(label.startsWith('$') ? handleEmbeddedI18n(label, t) : label)}` : base
 }
 
-// What the attack costs (one action / one ammo / discard this...): what tells a
-// weapon's two attacks apart, e.g. Knife's plain stab and its discard-for-+2.
-function attackCost(row: AttackRow): string | null {
-  const message = row.choice.message as { ability?: { type?: { cost?: Parameters<typeof formatCost>[0] } } }
-  const cost = message.ability?.type?.cost
-  const sourceId = row.choice.sourceRef?.id
-  return cost ? formatCost(discardingSelf(cost, sourceId), t) || null : null
+// What the ability costs (actions as icons / one ammo / discard this...), the title's
+// `(비용)`: what tells a weapon's two attacks apart, e.g. Knife's plain stab and its discard-for-+2.
+function costHtml(choice: InterpretedChoice): string | null {
+  const cost = (choice.ability?.type as { cost?: Parameters<typeof formatCost>[0] } | undefined)?.cost
+  return cost ? choiceCostHtml(discardingSelf(cost, choice.sourceRef?.id), t) : null
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// `동사 · 대상 (비용)` (AGENTS.md, Screen rules: Text choices).
+function rowTitleHtml(title: string, choice: InterpretedChoice): string {
+  const cost = costHtml(choice)
+  return cost ? `${escapeHtml(title)} <span class="row-cost">(${cost})</span>` : escapeHtml(title)
+}
+
+// The row's line from backend state: who gave the ability, how often it may be used, then the rest.
+function rowNotes(choice: InterpretedChoice, rest: string[]): string | null {
+  const granted = choiceGrantedBy(choice, dbCards)
+  const parts = [granted && t('hud.picker.grantedBy', { name: granted }), choiceLimitText(choice.ability?.limit, t, te), ...rest]
+  return parts.filter(Boolean).join(' · ') || null
 }
 
 // Discarding the weapon itself (Knife's second attack) reads "discard this card",
@@ -235,7 +251,7 @@ function attackNote(row: AttackRow): string | null {
   if (row.state === 'checking') return t('hud.picker.attackChecking')
   if (row.state === 'unknown') return t('hud.picker.attackUnknown')
   if (row.state === 'blocked') return t('hud.picker.attackBlocked')
-  return [attackCost(row), ...itemStatHints(row.choice)].filter(Boolean).join(' · ') || null
+  return rowNotes(row.choice, itemStatHints(row.choice))
 }
 
 function selectAttack(row: AttackRow) {
@@ -445,7 +461,19 @@ function viewTarget() {
 // The instruction stays in the open panel of a list; a target's sheet has its card instead.
 const modalSubtitle = computed(() => (targetHead.value ? undefined : t('hud.picker.subtitle')))
 
+// A basic action on the sheet's own target: that card is the head already, so the row
+// shows the action's word in the icon slot instead of the same art again.
+function onHead(item: InterpretedChoice): boolean {
+  const head = targetHead.value?.entityId
+  return Boolean(head && item.isBasic && (item.sourceRef?.id === head || item.targetRef?.id === head))
+}
+
+function itemIcon(item: InterpretedChoice): string | null {
+  return onHead(item) && item.actionCategory ? actionCategoryLabel(item.actionCategory, t) : null
+}
+
 function itemThumb(item: InterpretedChoice): string | null {
+  if (onHead(item)) return null
   return (
     resolveEntityThumbnailUrl(props.game, item.sourceRef, 130) ??
     resolveEntityThumbnailUrl(props.game, item.targetRef, 130)
@@ -473,6 +501,17 @@ function itemDescHtml(item: InterpretedChoice): string | null {
   return formatChoiceDescriptionHtml(item, t, dbCards)
 }
 
+// Asset weapon / tool uses (Ammo, Charge, Secret, Supply): what tells two copies of a card apart.
+function assetTokenHints(item: InterpretedChoice): string[] {
+  if (item.sourceRef?.kind !== 'asset') return []
+  const tokens = props.game.assets?.[item.sourceRef.id]?.tokens
+  if (!tokens) return []
+  return (['Ammo', 'Charge', 'Secret', 'Supply'] as const).flatMap((key) => {
+    const count = tokens[key]
+    return typeof count === 'number' && count > 0 ? [t('hud.picker.tokenCount', { label: t(`token.${key}`), count })] : []
+  })
+}
+
 function itemStatHints(item: InterpretedChoice): string[] {
   const hints: string[] = []
   const inv = activeInvestigator.value
@@ -488,24 +527,7 @@ function itemStatHints(item: InterpretedChoice): string[] {
     item.sourceRef?.kind === 'asset' && !item.isBasic && explicitEnemyId === null
   const enemy = explicitEnemyId ? props.game.enemies?.[explicitEnemyId] ?? null : null
 
-  // Asset weapon / tool uses (Ammo, Charge, Secret, Supply)
-  if (item.sourceRef?.kind === 'asset') {
-    const asset = props.game.assets?.[item.sourceRef.id]
-    if (asset?.tokens) {
-      const tokenKeys: Array<keyof typeof asset.tokens> = [
-        'Ammo',
-        'Charge',
-        'Secret',
-        'Supply',
-      ]
-      for (const key of tokenKeys) {
-        const count = asset.tokens[key]
-        if (typeof count === 'number' && count > 0) {
-          hints.push(t('hud.picker.tokenCount', { label: t(`token.${key}`), count }))
-        }
-      }
-    }
-  }
+  hints.push(...assetTokenHints(item))
 
   if (isUntargetedWeaponAbility && inv && (item.actionCategory === 'fight' || item.actionCategory === 'evade')) {
     const candidateEnemies = pickerChoices.value
@@ -673,10 +695,12 @@ onBeforeUnmount(() => {
         v-for="item in pickerChoices"
         :key="item.index"
         :title="itemTitle(item)"
+        :title-html="rowTitleHtml(itemTitle(item), item)"
         :data-basic="item.isBasic || undefined"
         :image="itemThumb(item)"
+        :icon="itemIcon(item)"
         :overlay-id="itemOverlayId(item)"
-        :meta="itemStatHints(item).join(' · ') || null"
+        :meta="rowNotes(item, itemStatHints(item))"
         :desc-html="itemDescHtml(item)"
         @mouseenter="hoveredOption = item; highlight.setHoverIds(item.highlightIds)"
         @mouseleave="hoveredOption = null; highlight.clearHover()"
@@ -686,6 +710,7 @@ onBeforeUnmount(() => {
         v-for="row in attackRows"
         :key="`attack-${row.key}`"
         :title="attackTitle(row)"
+        :title-html="rowTitleHtml(attackTitle(row), row.choice)"
         :data-basic="row.choice.isBasic || undefined"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
@@ -700,6 +725,7 @@ onBeforeUnmount(() => {
         v-for="row in investigateRows"
         :key="`investigate-${row.choice.index}`"
         :title="attackTitle({ key: '', choice: row.choice, mode: row.mode, state: 'ok' })"
+        :title-html="rowTitleHtml(attackTitle({ key: '', choice: row.choice, mode: row.mode, state: 'ok' }), row.choice)"
         :data-basic="row.choice.isBasic || undefined"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
@@ -723,6 +749,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The title's `(비용)`: lighter than the words before it. */
+.option-list :deep(.row-cost) {
+  font-weight: 400;
+  font-size: 0.88em;
+  white-space: nowrap;
+}
+
 /* Rows keep their own height (cost and stats line included); the list scrolls. */
 .option-list > * {
   flex-shrink: 0;

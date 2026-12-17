@@ -6,7 +6,6 @@ import { enemyOfChoice, useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import {
   actionCategoryLabel,
-  formatChoiceTitle,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import { choicesOf, type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
@@ -15,7 +14,6 @@ import { imgsrc } from '@/arkham/helpers'
 import { TokenType } from '@/arkham/types/Token'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
-import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
   game: Game
@@ -28,7 +26,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const dbCards = useDbCardStore()
 const {
   hub,
   openCategoryPicker,
@@ -180,10 +177,6 @@ function choiceThumb(item: InterpretedChoice): string | null {
     resolveEntityThumbnailUrl(props.game, item.targetRef, 40)
   )
 }
-
-function choiceTitle(item: InterpretedChoice): string {
-  return formatChoiceTitle(item, props.game, dbCards, t)
-}
 </script>
 
 <template>
@@ -297,13 +290,8 @@ function choiceTitle(item: InterpretedChoice): string {
             class="cmd-btn__thumb"
             draggable="false"
           />
-          <span class="cmd-btn__label">
-            {{
-              cardAbilities.length === 1
-                ? choiceTitle(cardAbilities[0])
-                : actionCategoryLabel('cardAbility', t)
-            }}
-          </span>
+          <!-- Always the group's name: one ability's title read as a place's button ("당신의 집") and hid that 조사 lives elsewhere. -->
+          <span class="cmd-btn__label">{{ actionCategoryLabel('cardAbility', t) }}</span>
           <span class="cmd-btn__count">{{ cardAbilities.length }}</span>
         </button>
       </div>
