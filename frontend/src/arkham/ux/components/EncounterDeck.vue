@@ -563,4 +563,4 @@ async function debugAddCardToDeck(card: CardDef) {
 }
 </style>
 
-<style scoped src="./debug/deck-debug.css"></style>
+<style scoped src="@/arkham/components/debug/deck-debug.css"></style>

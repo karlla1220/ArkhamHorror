@@ -183,7 +183,7 @@ const applyRevealRule = () => {
   </Dropdown>
 </template>
 
-<style scoped src="./stepper.css"></style>
+<style scoped src="@/arkham/components/debug/stepper.css"></style>
 
 <style scoped>
 .draw-debug {
