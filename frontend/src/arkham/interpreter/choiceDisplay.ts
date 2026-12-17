@@ -369,6 +369,57 @@ export function choiceGrantedBy(c: InterpretedChoice, dbCards: CardLookup | null
   return lookupCardName(dbCards, granter) || null
 }
 
+/** A choice row's `(비용)` from its ability, HTML: discarding the card itself (Knife's second
+ * attack) reads "이 카드 버리기", not the generic "discard a target". Null for no cost. */
+export function choiceRowCostHtml(c: InterpretedChoice, t: TranslateFn): string | null {
+  const cost = (c.ability?.type as { cost?: Cost } | undefined)?.cost
+  return cost ? choiceCostHtml(discardingSelf(cost, c.sourceRef?.id), t) : null
+}
+
+function discardingSelf(cost: Cost, sourceId: string | undefined): Cost {
+  const node = cost as { tag?: string; contents?: unknown }
+  if (node.tag === 'Costs' && Array.isArray(node.contents)) {
+    return { ...node, contents: node.contents.map((c) => discardingSelf(c as Cost, sourceId)) } as Cost
+  }
+  if (node.tag === 'DiscardCost' && sourceId && JSON.stringify(node.contents ?? null).includes(`"${sourceId}"`)) {
+    return { tag: 'LabeledCost', contents: ['$hud.picker.discardThis', node] } as unknown as Cost
+  }
+  return cost
+}
+
+/** The tags beside a row's title, HTML: how often the ability may be used, then the uses left on
+ * its card (Ammo, Charge, Secret, Supply), which tell two copies of a card apart. */
+export function choiceRowTagsHtml(c: InterpretedChoice, game: Game, t: TranslateFn, te: (key: string) => boolean): string[] {
+  const limit = choiceLimitText(c.ability?.limit, t, te)
+  const tokens = c.sourceRef?.kind === 'asset' ? game.assets?.[c.sourceRef.id]?.tokens : null
+  const uses = (['Ammo', 'Charge', 'Secret', 'Supply'] as const).flatMap((key) => {
+    const count = tokens?.[key]
+    return typeof count === 'number' && count > 0 ? [useTokenTagHtml(key, count, t)] : []
+  })
+  return [...(limit ? [limit] : []), ...uses]
+}
+
+/** A basic test's numbers from state, for its row and its card-view button: 힘 4 vs 전투 2 · 기본 피해 1,
+ * 민첩 2 vs 회피 2, 지식 3 vs 장막값 2 · 단서 1. Null for any other choice or a value the state lacks. */
+export function basicTestHint(c: InterpretedChoice, game: Game, investigatorId: string | null | undefined, t: TranslateFn): string | null {
+  const inv = investigatorId ? game.investigators?.[investigatorId] : null
+  if (!c.isBasic || !inv) return null
+  const enemyId = c.targetRef?.kind === 'enemy' ? c.targetRef.id : c.sourceRef?.kind === 'enemy' ? c.sourceRef.id : null
+  const enemy = enemyId ? game.enemies?.[enemyId] : null
+  if (c.actionCategory === 'fight' && enemy && enemy.modifiedFight !== null) {
+    return `${t('hud.picker.combatVsEnemy', { skillValue: inv.modifiedCombat ?? inv.combat, fight: enemy.modifiedFight })} · ${t('hud.picker.basicDeal1')}`
+  }
+  if (c.actionCategory === 'evade' && enemy && enemy.modifiedEvade !== null) {
+    return t('hud.picker.agilityVsEnemy', { skillValue: inv.modifiedAgility ?? inv.agility, evade: enemy.modifiedEvade })
+  }
+  const loc = c.actionCategory === 'investigate' ? game.locations?.[inv.location] : null
+  const shroud = loc ? (loc.modifiedShroud ?? loc.shroud) : null
+  if (loc && shroud !== null && shroud !== undefined) {
+    return t('hud.picker.investigateHint', { skillValue: inv.modifiedIntellect ?? inv.intellect, shroud, clues: loc.tokens?.Clue ?? 0 })
+  }
+  return null
+}
+
 /** A choice row's title, `동사 · 대상`: the same words on the action menu, the card sheet,
  * the generic choice screen and the trigger lists. */
 export function choiceRowTitle(

@@ -9,10 +9,10 @@ import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { formatCost } from '@/arkham/cost'
 import {
   actionCategoryLabel,
-  choiceCostHtml,
+  choiceRowCostHtml,
+  choiceRowTagsHtml,
+  basicTestHint,
   choiceGrantedBy,
-  choiceLimitText,
-  useTokenTagHtml,
   formatChoiceDescriptionHtml,
   choiceRowTitle,
   resolveEntityDisplayName,
@@ -213,19 +213,11 @@ function attackTitle(row: AttackRow): string {
   return label ? `${base} · ${withSkillNames(label.startsWith('$') ? handleEmbeddedI18n(label, t) : label)}` : base
 }
 
-// What the ability costs (actions as icons / one ammo / discard this...), the title's
-// `(비용)`: what tells a weapon's two attacks apart, e.g. Knife's plain stab and its discard-for-+2.
-function costHtml(choice: InterpretedChoice): string | null {
-  const cost = (choice.ability?.type as { cost?: Parameters<typeof formatCost>[0] } | undefined)?.cost
-  return cost ? choiceCostHtml(discardingSelf(cost, choice.sourceRef?.id), t) : null
-}
+// The title's `(비용)` and the tags beside it: the same words as the card view (choiceDisplay).
+const costHtml = (choice: InterpretedChoice) => choiceRowCostHtml(choice, t)
 
 
-// Beside the title: how often the ability may be used and the uses left on its card (HTML: use icons).
-function rowTags(choice: InterpretedChoice): string[] {
-  const limit = choiceLimitText(choice.ability?.limit, t, te)
-  return [...(limit ? [limit] : []), ...assetTokenTags(choice)]
-}
+const rowTags = (choice: InterpretedChoice) => choiceRowTagsHtml(choice, props.game, t, te)
 
 // The row's line from backend state: who gave the ability, then the rest.
 function rowNotes(choice: InterpretedChoice, rest: string[]): string | null {
@@ -233,18 +225,6 @@ function rowNotes(choice: InterpretedChoice, rest: string[]): string | null {
   return [granted && t('hud.picker.grantedBy', { name: granted }), ...rest].filter(Boolean).join(' · ') || null
 }
 
-// Discarding the weapon itself (Knife's second attack) reads "discard this card",
-// not the generic "discard a target".
-function discardingSelf(cost: Parameters<typeof formatCost>[0], sourceId: string | undefined): Parameters<typeof formatCost>[0] {
-  const node = cost as { tag?: string; contents?: unknown }
-  if (node.tag === 'Costs' && Array.isArray(node.contents)) {
-    return { ...node, contents: node.contents.map((c) => discardingSelf(c as typeof cost, sourceId)) } as typeof cost
-  }
-  if (node.tag === 'DiscardCost' && sourceId && JSON.stringify(node.contents ?? null).includes(`"${sourceId}"`)) {
-    return { tag: 'LabeledCost', contents: ['$hud.picker.discardThis', node] } as unknown as typeof cost
-  }
-  return cost
-}
 
 function attackNote(row: AttackRow): string | null {
   if (row.state === 'checking') return t('hud.picker.attackChecking')
@@ -503,18 +483,13 @@ function itemDescHtml(item: InterpretedChoice): string | null {
   return formatChoiceDescriptionHtml(item, t, dbCards)
 }
 
-// Asset weapon / tool uses (Ammo, Charge, Secret, Supply): what tells two copies of a card apart.
-function assetTokenTags(item: InterpretedChoice): string[] {
-  if (item.sourceRef?.kind !== 'asset') return []
-  const tokens = props.game.assets?.[item.sourceRef.id]?.tokens
-  if (!tokens) return []
-  return (['Ammo', 'Charge', 'Secret', 'Supply'] as const).flatMap((key) => {
-    const count = tokens[key]
-    return typeof count === 'number' && count > 0 ? [useTokenTagHtml(key, count, t)] : []
-  })
-}
 
 function itemStatHints(item: InterpretedChoice): string[] {
+  // A basic test's numbers, the same words as the card view's button.
+  if (item.isBasic && (item.actionCategory === 'fight' || item.actionCategory === 'evade' || item.actionCategory === 'investigate')) {
+    const hint = basicTestHint(item, props.game, hub.value.investigatorId, t)
+    return hint ? [hint] : []
+  }
   const hints: string[] = []
   const inv = activeInvestigator.value
 

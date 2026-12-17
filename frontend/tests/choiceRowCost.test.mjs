@@ -35,3 +35,26 @@ test('a choice row reads its cost, limit and granting card from the backend', as
   assert.equal(choiceGrantedBy({ ability: { cardCode: '03048' }, sourceRef: lobby, isBasic: false }, dbCards), '커튼콜')
   assert.equal(choiceGrantedBy({ ability: { cardCode: '03049' }, sourceRef: lobby, isBasic: false }, dbCards), null)
 })
+
+test('a basic test row reads its numbers from state; an asset row its limit and uses', async t => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { basicTestHint, choiceRowTagsHtml } = await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
+  const tr = (key, p) => `${key}${p ? JSON.stringify(p) : ''}`
+  const game = {
+    investigators: { i1: { location: 'l1', combat: 4, intellect: 3, agility: 2 } },
+    locations: { l1: { shroud: 2, tokens: { Clue: 1 } } },
+    enemies: { e1: { modifiedFight: 2, modifiedEvade: 2 } },
+    assets: { a1: { tokens: { Ammo: 4 } } },
+  }
+  const inv = { isBasic: true, actionCategory: 'investigate', sourceRef: { kind: 'location', id: 'l1' } }
+  assert.match(basicTestHint(inv, game, 'i1', tr), /investigateHint.*"skillValue":3.*"shroud":2.*"clues":1/)
+  const fight = { isBasic: true, actionCategory: 'fight', sourceRef: { kind: 'enemy', id: 'e1' } }
+  assert.match(basicTestHint(fight, game, 'i1', tr), /combatVsEnemy.*"skillValue":4.*"fight":2/)
+  assert.equal(basicTestHint({ ...fight, isBasic: false }, game, 'i1', tr), null)
+
+  const gun = { ability: { limit: null }, sourceRef: { kind: 'asset', id: 'a1' } }
+  const tags = choiceRowTagsHtml(gun, game, tr, () => false)
+  assert.equal(tags.length, 1)
+  assert.match(tags[0], /<svg class="use-icon".*<\/svg>4$/)
+})
