@@ -23,7 +23,7 @@ import Api.Handler.Arkham.CustomCards (registerUserCustomCards)
 import Api.Handler.Arkham.Games.Shared (publishToRoom)
 import Arkham.Card.CardCode
 import Arkham.Card.CustomCard (arkhamBuildCustomCardCode, isArkhamBuildCardId, lookupCustomCardDef)
-import Arkham.Classes.Entity (attr, overAttrs)
+import Arkham.Classes.Entity (attr)
 import Arkham.Classes.HasQueue
 import Arkham.Custom.Overlay (
   DeckOverlay (..),
@@ -40,13 +40,12 @@ import Arkham.Game.Utils (gameInvestigators)
 import Arkham.Id
 import Arkham.Investigator (decklistInvestigatorError, isKnownInvestigator)
 import Arkham.Investigator.Cards (allInvestigatorCards)
-import Arkham.Entities (investigatorsL)
-import Arkham.Investigator.Types (investigatorDeckUrl, investigatorPlayerId, investigatorSpentXp, investigatorXp, spentXpL)
+import Arkham.Investigator.Types (investigatorDeckUrl, investigatorPlayerId)
 import Arkham.Message
 import Arkham.PlayerCard
 import Arkham.Queue
 import Control.Exception (evaluate)
-import Control.Lens (view, (%~), (.~))
+import Control.Lens (view)
 import Control.Monad.Random (mkStdGen)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -58,6 +57,7 @@ import Data.Time.Clock
 import Data.Traversable (for)
 import Database.Esqueleto.Experimental hiding (isNothing, (<&>))
 import Entity.Arkham.Step
+import FrontendUx (applyUpgradeXp, validateUpgradeXp)
 import Json hiding (Success)
 import Network.HTTP.Conduit (
   httpLbs,
@@ -120,9 +120,6 @@ data UpgradeDeckPost = UpgradeDeckPost
   , udpDeckUrl :: Maybe Text
   , udpDeckList :: Maybe ArkhamDBDecklist
   , udpXpSpent :: Maybe Int
-  -- ^ XP the upgrade cost, sent only by the in-app upgrade, which works it out itself.
-  -- Without it the upgrade spends all the investigator's XP, as ArkhamDB and
-  -- arkham.build keep the unspent rest on their own deck.
   }
   deriving stock (Show, Generic)
 
@@ -267,9 +264,8 @@ putApiV1ArkhamGameDecksR gameId = do
           -- Nothing is written yet, so saying no here leaves the upgrade to be retried.
           -- Without it the engine builds the stand-in for a def it does not have and the
           -- first read of it is a 500 with a call stack in it (#5891).
-          | Just n <- udpXpSpent postData
-          , n < 0 || n > attr investigatorXp investigatorEntity - attr investigatorSpentXp investigatorEntity ->
-              pure $ Left (Status.status400, "The upgrade costs more XP than the investigator has")
+          | Just message <- validateUpgradeXp (udpXpSpent postData) investigatorEntity ->
+              pure $ Left (Status.status400, message)
           | Just message <- mPlayList >>= decklistInvestigatorError ->
               pure $ Left (Status.status400, message)
           | otherwise -> do
@@ -298,16 +294,7 @@ putApiV1ArkhamGameDecksR gameId = do
                              else ReplaceInvestigator investigatorId decklist
                          ]
                   runMessages (gameIdToText gameId) noRunObservers
-                -- The engine marks all XP spent on an upgrade; an in-app upgrade says what it cost.
-                let keepUnspent = case udpXpSpent postData of
-                      Just n
-                        | maybe False (sameInvestigator investigatorId) mPlayList ->
-                            entitiesL . investigatorsL
-                              %~ Map.adjust
-                                (overAttrs (spentXpL .~ attr investigatorSpentXp investigatorEntity + n))
-                                investigatorId
-                      _ -> id
-                ge <- keepUnspent <$> readIORef gameRef
+                ge <- applyUpgradeXp (udpXpSpent postData) investigatorId investigatorEntity (maybe False (sameInvestigator investigatorId) mPlayList) <$> readIORef gameRef
                 updatedQueue <- readIORef (queueToRef queueRef)
                 diffDown <- evaluate $ diff ge arkhamGameCurrentData
                 pure (ge, updatedQueue, diffDown)

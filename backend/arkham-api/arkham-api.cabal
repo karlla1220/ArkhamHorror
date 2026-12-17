@@ -9562,6 +9562,7 @@ library
       Entity.Report
       Entity.User
       Foundation
+      FrontendUx
       GHCI
       Handler.Health
       Import
@@ -9782,53 +9783,7 @@ executable arkham-replay
     , arkham-api
     , base
     , bytestring
-    , containers
     , text
-  default-language: GHC2021
-  if flag(library-only)
-    buildable: False
-
-executable arkham-ui-fixtures
-  main-is: Main.hs
-  other-modules:
-      Paths_arkham_api
-  hs-source-dirs:
-      app-ui-fixtures
-  default-extensions:
-      AllowAmbiguousTypes
-      BlockArguments
-      DataKinds
-      DeriveAnyClass
-      DerivingStrategies
-      DerivingVia
-      ExtendedDefaultRules
-      FunctionalDependencies
-      GADTs
-      LambdaCase
-      MultiWayIf
-      NoImplicitPrelude
-      NoMonomorphismRestriction
-      OverloadedLabels
-      OverloadedRecordDot
-      OverloadedStrings
-      PatternSynonyms
-      RecordWildCards
-      StrictData
-      TypeFamilies
-      TypeFamilyDependencies
-      TypeOperators
-      UndecidableInstances
-      ViewPatterns
-  build-tool-depends:
-      cards-discover:cards-discover
-  build-depends:
-      aeson
-    , arkham-api
-    , base
-    , bytestring
-    , mtl
-    , text
-    , uuid
   default-language: GHC2021
   if flag(library-only)
     buildable: False
@@ -10277,10 +10232,10 @@ test-suite spec
       Arkham.UltimatumsAndBoons.UltimatumOfTheSpiralSpec
       Arkham.UltimatumsAndBoons.UltimatumOfUltimatumsSpec
       Entity.AnswerSpec
+      FrontendUxSpec
       Helpers.Achievements
       Helpers.Message
       Helpers.UltimatumsAndBoons
-      QuestionDump
       SpecHook
       TestImport
       TestImport.Lifted
@@ -10324,7 +10279,6 @@ test-suite spec
     , containers
     , exceptions
     , hspec
-    , hspec-core
     , hspec-expectations-lifted
     , lens
     , mtl

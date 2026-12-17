@@ -1,6 +1,6 @@
 /* Protocol fixtures for the dev HUD gallery (Game.vue `?hudFixture`) and
  * tests/protocolFixtures.test.mjs. `samples.json` is written by the backend's
- * `arkham-ui-fixtures` (make ui-fixtures): one real Aeson-encoded sample per
+ * `arkham-api --ux-tool ui-fixtures` (`make ui-fixtures`): one real Aeson-encoded sample per
  * constructor of Question, UI, AbilityType and Target, with marker ids that
  * `rebindFixture` swaps for entities on the board being drawn. */
 import type { Game } from '@/arkham/types/Game'

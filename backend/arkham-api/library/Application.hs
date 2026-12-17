@@ -140,6 +140,7 @@ import Base.Api.Handler.Registration
 import Base.Api.Handler.Reports
 import Base.Api.Handler.Settings
 import Control.Concurrent (forkIO)
+import FrontendUx
 import Handler.Health
 import ThirdEdition.Store qualified as ThirdEdition
 
