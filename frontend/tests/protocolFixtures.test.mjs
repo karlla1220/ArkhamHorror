@@ -11,47 +11,17 @@ import { createServer } from 'vite'
 const samples = JSON.parse(readFileSync(resolve('tests/fixtures/protocol/samples.json'), 'utf8'))
 const PLAYER = 'player-1'
 
-const baseGame = (question) => ({
-  id: 'game-1',
-  name: 'Fixture Game',
-  phase: 'InvestigationPhase',
-  phaseStep: { tag: 'InvestigationPhaseStep', contents: 'InvestigatorTakesActionStep' },
-  scenarioSteps: 1,
-  activeInvestigatorId: 'inv-1',
-  activePlayerId: PLAYER,
-  leadInvestigatorId: 'inv-1',
-  playerOrder: ['inv-1'],
-  playerCount: 1,
-  investigators: {
-    'inv-1': {
-      id: 'inv-1', playerId: PLAYER, cardId: 'card-inv-1', cardCode: 'c01001', location: 'loc-1',
-      hand: [{ tag: 'PlayerCard', contents: { id: 'hand-card-1', cardCode: 'c01020' } }],
-    },
-  },
-  otherInvestigators: {},
-  locations: { 'loc-1': { id: 'loc-1', cardId: 'card-loc-1', cardCode: 'c01111', enemies: ['enemy-1'] } },
-  enemies: {
-    'enemy-1': {
-      id: 'enemy-1', cardId: 'card-enemy-1', cardCode: 'c01159',
-      placement: { tag: 'InThreatArea', contents: 'inv-1' }, engagedInvestigators: ['inv-1'],
-    },
-  },
-  assets: {
-    'asset-1': { id: 'asset-1', cardId: 'card-asset-1', cardCode: 'c01006', controller: 'inv-1', owner: 'inv-1', placement: { tag: 'InPlayArea', contents: 'inv-1' } },
-  },
-  events: {}, skills: {}, treacheries: {},
-  acts: { 'act-1': { id: 'act-1', cardId: 'card-act-1', cardCode: 'c01108', sequence: { number: 1, side: 'A' } } },
-  agendas: {}, stories: {}, scarletKeys: {}, concealed: {}, cards: {},
-  focusedCards: [], foundCards: {}, focusedChaosTokens: [],
-  skillTest: null, skillTestResults: null, activeCard: null,
-  scenario: { id: 'c01104', counts: {}, tokens: {} },
-  question: question ? { [PLAYER]: question } : {},
-})
+// The real game the HUD smoke test also starts from (see harness/scripts/capture-smoke-game.mjs
+// and the fixture's `source`), decoded with the app's gameDecoder before the tests run.
+const SMOKE_GAME = JSON.parse(readFileSync(resolve('tests/fixtures/game/the-gathering-2p.json'), 'utf8'))
+let realGame = null
+const baseGame = (question) => ({ ...structuredClone(realGame), question: question ? { [PLAYER]: question } : {} })
 
 test('backend protocol fixtures', async (t) => {
   const server = await createServer({ root: resolve('.'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
   t.after(() => server.close())
   const load = (p) => server.ssrLoadModule(p)
+  realGame = await (await load('/src/arkham/types/Game.ts')).gameDecoder.decodePromise(SMOKE_GAME.game)
   const { QuestionType, questionDecoder } = await load('/src/arkham/types/Question.ts')
   const { MessageType, messageDecoder } = await load('/src/arkham/types/Message.ts')
   const { abilityTypeDecoder } = await load('/src/arkham/types/Ability.ts')
