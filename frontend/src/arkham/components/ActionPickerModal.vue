@@ -156,7 +156,7 @@ watch(pickerLocationId, (locationId) => {
 function investigateNote(row: InvestigateRow): string | null {
   if (row.state === 'checking') return t('hud.picker.investigateChecking')
   if (row.state === 'unknown') return t('hud.picker.investigateUnknown')
-  return rowNotes(row.choice, assetTokenHints(row.choice))
+  return rowNotes(row.choice, [])
 }
 
 function selectInvestigate(row: InvestigateRow) {
@@ -219,19 +219,16 @@ function costHtml(choice: InterpretedChoice): string | null {
   return cost ? choiceCostHtml(discardingSelf(cost, choice.sourceRef?.id), t) : null
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-// `동사 · 대상 (비용)` (AGENTS.md, Screen rules: Text choices).
-function rowTitleHtml(title: string, choice: InterpretedChoice): string {
-  const cost = costHtml(choice)
-  return cost ? `${escapeHtml(title)} <span class="row-cost">(${cost})</span>` : escapeHtml(title)
+// Beside the title, never cut: how often the ability may be used and the uses left on its card.
+function rowTags(choice: InterpretedChoice): string[] {
+  return [choiceLimitText(choice.ability?.limit, t, te), ...assetTokenHints(choice)].filter((s): s is string => Boolean(s))
 }
 
-// The row's line from backend state: who gave the ability, how often it may be used, then the rest.
+// The row's line from backend state: who gave the ability, then the rest.
 function rowNotes(choice: InterpretedChoice, rest: string[]): string | null {
   const granted = choiceGrantedBy(choice, dbCards)
-  const parts = [granted && t('hud.picker.grantedBy', { name: granted }), choiceLimitText(choice.ability?.limit, t, te), ...rest]
-  return parts.filter(Boolean).join(' · ') || null
+  return [granted && t('hud.picker.grantedBy', { name: granted }), ...rest].filter(Boolean).join(' · ') || null
 }
 
 // Discarding the weapon itself (Knife's second attack) reads "discard this card",
@@ -529,7 +526,6 @@ function itemStatHints(item: InterpretedChoice): string[] {
     item.sourceRef?.kind === 'asset' && !item.isBasic && explicitEnemyId === null
   const enemy = explicitEnemyId ? props.game.enemies?.[explicitEnemyId] ?? null : null
 
-  hints.push(...assetTokenHints(item))
 
   if (isUntargetedWeaponAbility && inv && (item.actionCategory === 'fight' || item.actionCategory === 'evade')) {
     const candidateEnemies = pickerChoices.value
@@ -697,7 +693,8 @@ onBeforeUnmount(() => {
         v-for="item in pickerChoices"
         :key="item.index"
         :title="itemTitle(item)"
-        :title-html="rowTitleHtml(itemTitle(item), item)"
+        :cost-html="costHtml(item)"
+        :tags="rowTags(item)"
         :data-basic="item.isBasic || undefined"
         :image="itemThumb(item)"
         :icon="itemIcon(item)"
@@ -712,7 +709,8 @@ onBeforeUnmount(() => {
         v-for="row in attackRows"
         :key="`attack-${row.key}`"
         :title="attackTitle(row)"
-        :title-html="rowTitleHtml(attackTitle(row), row.choice)"
+        :cost-html="costHtml(row.choice)"
+        :tags="rowTags(row.choice)"
         :data-basic="row.choice.isBasic || undefined"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
@@ -727,7 +725,8 @@ onBeforeUnmount(() => {
         v-for="row in investigateRows"
         :key="`investigate-${row.choice.index}`"
         :title="attackTitle({ key: '', choice: row.choice, mode: row.mode, state: 'ok' })"
-        :title-html="rowTitleHtml(attackTitle({ key: '', choice: row.choice, mode: row.mode, state: 'ok' }), row.choice)"
+        :cost-html="costHtml(row.choice)"
+        :tags="rowTags(row.choice)"
         :data-basic="row.choice.isBasic || undefined"
         :image="itemThumb(row.choice)"
         :overlay-id="itemOverlayId(row.choice)"
@@ -751,17 +750,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* The title's `(비용)`: lighter than the words before it. */
-.option-list :deep(.row-cost) {
-  font-weight: 400;
-  font-size: 0.88em;
-  white-space: nowrap;
-}
-/* Icons side by side as the card prints them (➤➤), no gap before the closing bracket. */
-.option-list :deep(.row-cost .action-icon::before) {
-  margin-right: 0;
-}
-
 /* Rows keep their own height (cost and stats line included); the list scrolls. */
 .option-list > * {
   flex-shrink: 0;
