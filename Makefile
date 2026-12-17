@@ -385,3 +385,9 @@ offline-build:
 	  git tag "$$TAG"; \
 	  git push origin "$$TAG"
 .PHONY: offline-build
+
+## Regenerate the frontend's backend-protocol fixtures (FrontendUx --ux-tool ui-fixtures)
+ui-fixtures:
+	cd backend && stack build --fast --test --no-run-tests arkham-api:exe:arkham-api $(EXTRA_STACK_FLAGS)
+	cd backend && stack exec $(EXTRA_STACK_FLAGS) -- arkham-api --ux-tool ui-fixtures ../frontend/tests/fixtures/protocol/samples.json
+.PHONY: ui-fixtures

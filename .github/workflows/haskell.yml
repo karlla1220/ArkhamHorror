@@ -55,5 +55,5 @@ jobs:
       run: stack test --system-ghc
     - name: Frontend protocol fixtures are current
       run: |
-        stack exec --system-ghc -- arkham-ui-fixtures ../frontend/tests/fixtures/protocol/samples.json
-        git diff --exit-code -- ../frontend/tests/fixtures/protocol || { echo "Run 'make ui-fixtures' in backend/ and commit the result."; exit 1; }
+        stack exec --system-ghc -- arkham-api --ux-tool ui-fixtures ../frontend/tests/fixtures/protocol/samples.json
+        git diff --exit-code -- ../frontend/tests/fixtures/protocol || { echo "Run 'make ui-fixtures' and commit the result."; exit 1; }

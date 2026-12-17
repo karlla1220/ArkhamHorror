@@ -3,7 +3,7 @@
 //
 //   node harness/corpus/triage.mjs <dir>... [--index <index.json>] [--view]
 //
-// Sources: `arkham-replay --dump-dir`, the spec-suite question hook, the
+// Sources: `arkham-api --ux-tool dump-dir`, the spec-suite question hook, the
 // random walker. Per seat with a question it builds a signature (question
 // shape + every choice kind and the HUD slot it lands in + window/focus), and
 // reports decode failures, choices the HUD drops, ability choices that
