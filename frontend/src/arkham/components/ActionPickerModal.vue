@@ -303,7 +303,8 @@ const anchor = computed<Anchor | null>(() => {
 })
 const anchored = computed(() => anchor.value !== null)
 const anchorStyle = ref<Record<string, string>>({})
-const PANEL_WIDTH = 380
+// Wider than the shared anchored stage (380px): a row's name, cost and tags share one line.
+const PANEL_WIDTH = 440
 const GAP = 14
 
 function anchorElement(a: Anchor): Element | null {
@@ -333,7 +334,7 @@ function placeAnchoredPanel() {
   if (a.kind === 'dock') {
     // Grows upward from just above the button.
     const left = Math.min(Math.max(GAP, r.left), window.innerWidth - GAP - PANEL_WIDTH)
-    anchorStyle.value = { left: `${left}px`, bottom: `${window.innerHeight - r.top + GAP}px` }
+    anchorStyle.value = { left: `${left}px`, bottom: `${window.innerHeight - r.top + GAP}px`, width: `${PANEL_WIDTH}px` }
     return
   }
   const left = r.right + GAP + PANEL_WIDTH <= window.innerWidth ? r.right + GAP : Math.max(GAP, r.left - GAP - PANEL_WIDTH)
@@ -341,7 +342,7 @@ function placeAnchoredPanel() {
   // Keep clear of the board focus tab, which says what is being picked.
   const tab = document.querySelector('.target-focus-tab')?.getBoundingClientRect()
   if (tab && left < tab.right && left + PANEL_WIDTH > tab.left && top < tab.bottom + GAP) top = tab.bottom + GAP
-  anchorStyle.value = { left: `${left}px`, top: `${top}px` }
+  anchorStyle.value = { left: `${left}px`, top: `${top}px`, width: `${PANEL_WIDTH}px` }
 }
 
 watch(anchor, async (on, before) => {

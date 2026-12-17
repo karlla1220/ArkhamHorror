@@ -27,9 +27,9 @@ const props = withDefaults(
     tone?: string | null
     note?: string | null
     descHtml?: string | null
-    /** The title's `(비용)`, HTML (action icons). Beside the title, never cut: the title gives way. */
+    /** The title's `(비용)`, HTML (action icons). Beside the title, which gives way to it. */
     costHtml?: string | null
-    /** Short facts beside the title that must not be cut (차례당 1회, 소모품 3): the title gives way. */
+    /** Short facts beside the title (차례당 1회, 소모품 3); on a narrow row the last are cut. */
     tags?: string[] | null
     /** The art wears a magnifier, and a press on it opens the card view (emit 'zoom'), not the row. */
     zoom?: boolean
@@ -246,15 +246,15 @@ const paperStyle = computed(() => {
 
 .wide-tile__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 6px;
+  gap: 6px;
   min-width: 0;
+  overflow: hidden;
 }
-/* Cost and tags never cut: when they do not fit beside the name they go under it, still above the line below. */
+/* One line: the name gives way first; what still does not fit is cut at the row's edge. */
 .wide-tile__head .wide-tile__title {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 3em;
 }
 
 /* Two lines when nothing is under it, one when something is. */
