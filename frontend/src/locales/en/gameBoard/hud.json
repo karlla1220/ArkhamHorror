@@ -41,7 +41,6 @@
     "enemyHealth": "Health {current}/{max}",
     "enemyFight": "Fight {value}",
     "enemyEvade": "Evade {value}",
-    "tokenCount": "{label} {count}",
     "grantedBy": "Granted by {name}",
     "limitPer": {
       "PerGame": "{count} per game",

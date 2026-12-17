@@ -27,9 +27,9 @@ const props = withDefaults(
     tone?: string | null
     note?: string | null
     descHtml?: string | null
-    /** The title's `(비용)`, HTML (action icons). Beside the title, which gives way to it. */
+    /** The title's `(비용)`, HTML (action and use icons). After the title; cut first when the line is full. */
     costHtml?: string | null
-    /** Short facts beside the title (차례당 1회, 소모품 3); on a narrow row the last are cut. */
+    /** Short facts beside the title (차례당 1회, a use's icon and count), HTML; on a narrow row they are cut. */
     tags?: string[] | null
     /** The art wears a magnifier, and a press on it opens the card view (emit 'zoom'), not the row. */
     zoom?: boolean
@@ -93,7 +93,7 @@ const paperStyle = computed(() => {
         <span v-if="titleHtml" class="wide-tile__title" v-html="titleHtml" />
         <span v-else class="wide-tile__title">{{ title }}</span>
         <span v-if="costHtml" class="wide-tile__cost">(<span v-html="costHtml" />)</span>
-        <span v-for="tag in tags ?? []" :key="tag" class="wide-tile__tag">{{ tag }}</span>
+        <span v-for="tag in tags ?? []" :key="tag" class="wide-tile__tag" v-html="tag" />
       </span>
       <span v-if="meta || descHtml || note" class="wide-tile__sub">
         <span v-if="note" class="wide-tile__note">{{ note }}</span>
@@ -251,10 +251,14 @@ const paperStyle = computed(() => {
   min-width: 0;
   overflow: hidden;
 }
-/* One line: the name gives way first; what still does not fit is cut at the row's edge. */
+/* One line: the name stays whole; the cost and tags after it are pushed out and cut at the row's edge. */
 .wide-tile__head .wide-tile__title {
-  flex: 0 1 auto;
-  min-width: 3em;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.wide-tile__head :deep(.use-icon) {
+  vertical-align: -0.2em;
+  margin-right: 1px;
 }
 
 /* Two lines when nothing is under it, one when something is. */

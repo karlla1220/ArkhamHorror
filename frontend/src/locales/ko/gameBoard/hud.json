@@ -41,7 +41,6 @@
     "enemyHealth": "체력 {current}/{max}",
     "enemyFight": "전투 {value}",
     "enemyEvade": "회피 {value}",
-    "tokenCount": "{label} {count}",
     "grantedBy": "{name}에서 받은 능력",
     "limitPer": {
       "PerGame": "게임당 {count}회",
