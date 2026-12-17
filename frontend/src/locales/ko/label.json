@@ -449,6 +449,7 @@
     "unpayable": "지불 불가",
     "upTo": "최대 {inner}",
     "use": "{useType} {count}개 소비",
+    "useIconCount": "{count} 소비",
     "useAll": "{useType} 모두 소비",
     "useUpTo": "{useType} {min}-{max}개 소비",
     "dream": "꿈 {count}개",

@@ -343,7 +343,7 @@ function useCostHtml(c: Cost, t: TranslateFn): string | null {
   if (c.tag !== 'UseCost' && c.tag !== 'EventUseCost') return null
   const [, token, count] = (c as unknown as { contents: [unknown, string, number] }).contents
   const icon = useIconSvg(token, t(`token.${token}`))
-  return icon ? `${icon}${Number(count) || 0}` : null
+  return icon ? `${icon}${t('label.cost.useIconCount', { count: Number(count) || 0 })}` : null
 }
 
 /** A use token's tag beside a row's title (탄약 4): its icon and count, or its word and count. HTML. */
