@@ -491,6 +491,8 @@ function itemTitle(item: InterpretedChoice): string {
   // From the fight focus, the enemy is already the header: name the attack, not the enemy again.
   if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'fight') return t('hud.picker.basicFight')
   if (activePickerEnemyId.value && item.isBasic && item.actionCategory === 'evade') return t('hud.picker.basicEvade')
+  // The same for a place's sheet: the place is the head, the row names only the action.
+  if (onHead(item) && item.actionCategory === 'investigate') return t('hud.actions.basicInvestigate')
   return choiceRowTitle(item, props.game, dbCards, t, te)
 }
 
@@ -754,6 +756,10 @@ onBeforeUnmount(() => {
   font-weight: 400;
   font-size: 0.88em;
   white-space: nowrap;
+}
+/* Icons side by side as the card prints them (➤➤), no gap before the closing bracket. */
+.option-list :deep(.row-cost .action-icon::before) {
+  margin-right: 0;
 }
 
 /* Rows keep their own height (cost and stats line included); the list scrolls. */
