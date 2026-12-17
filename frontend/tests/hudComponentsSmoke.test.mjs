@@ -43,322 +43,24 @@ if (typeof globalThis.window === 'undefined') {
 const PLAYER_1 = 'player-1'
 const PLAYER_2 = 'player-2'
 
+// The game every test starts from is a real one: The Gathering, two seats (Roland, Daisy), round 2
+// at Roland's action window with a Ghoul Minion engaged, his .38 in play and Obscuring Fog on the
+// Study. Captured from the backend by harness/scripts/capture-smoke-game.mjs; the fixture's
+// `source` says when, from which backend commit, and which ids were renamed (player-1, loc-study,
+// enemy-ghoul, ...). It is decoded with the app's own gameDecoder, so every field the backend
+// sends is there. Recapture it (rather than editing it) when the protocol changes.
+const SMOKE_GAME = JSON.parse(readFileSync(resolve('tests/fixtures/game/the-gathering-2p.json'), 'utf8'))
+let realGame = null
+
 function makeRichGame(overrides = {}) {
-  const base = {
-    id: 'game-smoke-1',
-    name: 'Smoke Test Game',
-    phase: 'InvestigationPhase',
-    phaseStep: { tag: 'InvestigationPhaseStep', contents: 'InvestigatorTakesActionStep' },
-    scenarioSteps: 12,
-    activeInvestigatorId: 'inv-1',
-    activePlayerId: PLAYER_1,
-    leadInvestigatorId: 'inv-1',
-    playerOrder: ['inv-1', 'inv-2'],
-    playerCount: 2,
-    inSetup: false,
-    inAction: false,
-    totalDoom: 1,
-    totalClues: 2,
-    focusedCards: [],
-    focusedTarotCards: [],
-    focusedChaosTokens: [],
-    skillTestChaosTokens: [],
-    highlightedCards: [],
-    foundCards: {},
-    modifiers: [],
-    cards: {
-      'card-ghoul': {
-        tag: 'EncounterCard',
-        contents: {
-          id: 'card-ghoul',
-          cardCode: 'c01159',
-          title: 'Ghoul Minion',
-          encounterSet: 'TheGathering',
-        },
-      },
-      'card-mind-over-matter': {
-        tag: 'PlayerCard',
-        contents: {
-          id: 'card-mind-over-matter',
-          cardCode: 'c01036',
-          title: 'Mind over Matter',
-        },
-      },
-      'card-guts': {
-        tag: 'PlayerCard',
-        contents: {
-          id: 'card-guts',
-          cardCode: 'c01089',
-          title: 'Guts',
-        },
-      },
-      'card-pistol': {
-        tag: 'PlayerCard',
-        contents: {
-          id: 'card-pistol',
-          cardCode: 'c01006',
-          title: "Roland's .38 Special",
-        },
-      },
-    },
-    investigators: {
-      'inv-1': {
-        id: 'inv-1',
-        playerId: PLAYER_1,
-        cardId: 'card-inv-1',
-        cardCode: 'c01001',
-        art: 'c01001',
-        class: 'Guardian',
-        form: { tag: 'RegularForm' },
-        name: { title: 'Roland Banks', subtitle: 'The Fed' },
-        location: 'loc-1',
-        remainingActions: 3,
-        actionsTaken: [],
-        resources: 4,
-        clues: 1,
-        damage: 1,
-        horror: 0,
-        assignedHealthDamage: 0,
-        assignedSanityDamage: 0,
-        health: 9,
-        sanity: 5,
-        willpower: 3,
-        intellect: 3,
-        combat: 4,
-        agility: 2,
-        modifiedWillpower: 3,
-        modifiedIntellect: 3,
-        modifiedCombat: 4,
-        modifiedAgility: 2,
-        endedTurn: false,
-        additionalActions: [],
-        cardsUnderneath: [],
-        bondedCards: [],
-        sealedChaosTokens: [],
-        tokens: { Resource: 4, Clue: 1, Damage: 1 },
-        modifiers: [],
-        eliminated: false,
-        defeated: false,
-        resigned: false,
-        hand: [
-          {
-            tag: 'PlayerCard',
-            contents: { id: 'card-guts', cardCode: 'c01089' },
-          },
-          {
-            tag: 'PlayerCard',
-            contents: { id: 'card-mind-over-matter', cardCode: 'c01036' },
-          },
-        ],
-        discard: [],
-        deck: [],
-        assets: ['asset-pistol'],
-        events: [],
-        skills: [],
-        treacheries: [],
-        engagedEnemies: ['enemy-ghoul'],
-        slots: [
-          { tag: 'HandSlot', empty: false, assets: ['asset-pistol'] },
-          { tag: 'HandSlot', empty: true, assets: [] },
-          { tag: 'BodySlot', empty: true, assets: [] },
-        ],
-      },
-      'inv-2': {
-        id: 'inv-2',
-        playerId: PLAYER_2,
-        cardId: 'card-inv-2',
-        cardCode: 'c01002',
-        art: 'c01002',
-        class: 'Seeker',
-        form: { tag: 'RegularForm' },
-        name: { title: 'Daisy Walker', subtitle: 'The Librarian' },
-        location: 'loc-1',
-        remainingActions: 3,
-        actionsTaken: [],
-        resources: 5,
-        clues: 2,
-        damage: 0,
-        horror: 1,
-        assignedHealthDamage: 0,
-        assignedSanityDamage: 0,
-        health: 5,
-        sanity: 9,
-        willpower: 3,
-        intellect: 5,
-        combat: 2,
-        agility: 2,
-        modifiedWillpower: 3,
-        modifiedIntellect: 5,
-        modifiedCombat: 2,
-        modifiedAgility: 2,
-        endedTurn: false,
-        additionalActions: [],
-        cardsUnderneath: [],
-        bondedCards: [],
-        sealedChaosTokens: [],
-        tokens: { Resource: 5, Clue: 2, Horror: 1 },
-        modifiers: [],
-        eliminated: false,
-        defeated: false,
-        resigned: false,
-        hand: [
-          {
-            tag: 'PlayerCard',
-            contents: { id: 'card-mind-over-matter', cardCode: 'c01036' },
-          },
-        ],
-        discard: [],
-        deck: [],
-        assets: [],
-        events: [],
-        skills: [],
-        treacheries: [],
-        engagedEnemies: ['enemy-ghoul'],
-        slots: [
-          { tag: 'HandSlot', empty: true, assets: [] },
-          { tag: 'HandSlot', empty: true, assets: [] },
-        ],
-      },
-    },
-    locations: {
-      'loc-1': {
-        id: 'loc-1',
-        cardId: 'card-loc-1',
-        cardCode: 'c01111',
-        revealed: true,
-        shroud: 2,
-        tokens: { Clue: 2 },
-        modifiers: [],
-      },
-      'loc-2': {
-        id: 'loc-2',
-        cardId: 'card-loc-2',
-        cardCode: 'c01112',
-        revealed: false,
-        shroud: 3,
-        tokens: {},
-        modifiers: [],
-      },
-    },
-    enemies: {
-      'enemy-ghoul': {
-        id: 'enemy-ghoul',
-        cardId: 'card-ghoul',
-        cardCode: 'c01159',
-        placement: { tag: 'InThreatArea', contents: 'inv-1' },
-        engagedInvestigators: ['inv-1'],
-        exhausted: false,
-        damage: 0,
-        assignedDamage: 0,
-        modifiedHealth: 2,
-        modifiedFight: 2,
-        modifiedEvade: 2,
-        health: { tag: 'Static', contents: 2 },
-        fight: { tag: 'Static', contents: 2 },
-        evade: { tag: 'Static', contents: 2 },
-        healthDamage: 1,
-        sanityDamage: 1,
-        tokens: {},
-        modifiers: [],
-        treacheries: [],
-        assets: [],
-        events: [],
-        skills: [],
-        keys: [],
-        sealedChaosTokens: [],
-        asSelfLocation: null,
-      },
-    },
-    assets: {
-      'asset-pistol': {
-        id: 'asset-pistol',
-        cardId: 'card-pistol',
-        cardCode: 'c01006',
-        owner: 'inv-1',
-        controller: 'inv-1',
-        placement: { tag: 'InPlayArea', contents: 'inv-1' },
-        exhausted: false,
-        tokens: { Ammo: 4 },
-        health: null,
-        sanity: null,
-        modifiers: [],
-      },
-    },
-    events: {},
-    skills: {},
-    treacheries: {},
-    acts: {
-      'c01108': {
-        id: 'c01108',
-        deckId: 1,
-        sequence: { number: 1, side: 'A' },
-        tokens: { Clue: 2 },
-        treacheries: [],
-        cardsUnderneath: [],
-        breaches: null,
-        keys: [],
-        modifiers: [],
-      },
-    },
-    agendas: {
-      'c01105': {
-        id: 'c01105',
-        deckId: 1,
-        doom: 1,
-        sequence: { step: 1, side: 'A' },
-        flipped: false,
-        tokens: { Doom: 1 },
-        treacheries: [],
-        modifiers: [],
-        printedDoomThreshold: 3,
-        modifiedDoomThreshold: 3,
-      },
-    },
-    stories: {},
-    keys: {},
-    concealed: {},
-    skillTest: null,
-    skillTestResults: null,
-    question: {},
-    scenario: {
-      id: 'c01104',
-      counts: {},
-      tokens: {},
-      reference: 'c01104',
-      difficulty: 'Standard',
-      name: { title: 'The Gathering', subtitle: null },
-      hasEncounterDeck: true,
-      encounterDeck: [
-        { id: 'enc-1', cardCode: 'c01159', title: 'Ghoul Minion' },
-        { id: 'enc-2', cardCode: 'c01160', title: 'Rotting Remains' },
-      ],
-      discard: [{ id: 'enc-3', cardCode: 'c01161', title: 'Ancient Evils' }],
-      victoryDisplay: [],
-      agendaStack: { 1: [{ tag: 'EncounterCard', contents: { id: 'ag-2', cardCode: 'c01106' } }] },
-      completedAgendaStack: { 1: [] },
-      actStack: { 1: [{ tag: 'EncounterCard', contents: { id: 'ac-2', cardCode: 'c01109' } }] },
-      completedActStack: { 1: [] },
-      cardsUnderAgendaDeck: [],
-      cardsNextToAgendaDeck: [],
-      cardsUnderActDeck: [],
-      cardsNextToActDeck: [],
-      chaosBag: {
-        chaosTokens: [
-          { id: 'tok-1', face: 'Zero', cancelled: false, ignored: false },
-          { id: 'tok-2', face: 'Skull', cancelled: false, ignored: false },
-          { id: 'tok-3', face: 'Skull', cancelled: false, ignored: false },
-          { id: 'tok-4', face: 'Cultist', cancelled: false, ignored: false },
-        ],
-      },
-    },
-  }
-  return { ...base, ...overrides }
+  if (!realGame) throw new Error('makeRichGame before the fixture was decoded')
+  return { ...structuredClone(realGame), ...overrides }
 }
 
 function makeSkillTest(overrides = {}) {
   return {
     id: 'st-smoke-1',
-    investigator: 'inv-2',
+    investigator: 'c01002',
     action: 'Fight',
     source: { sourceTag: 'OtherSource', tag: 'EnemySource', contents: 'enemy-ghoul' },
     sourceCard: 'card-ghoul',
@@ -389,6 +91,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
   })
 
   try {
+    const { gameDecoder } = await server.ssrLoadModule('/src/arkham/types/Game.ts')
+    realGame = await gameDecoder.decodePromise(SMOKE_GAME.game)
+
       const [
       { provideActionHub },
       { provideBoardHighlight },
@@ -535,7 +240,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 : null,
               h(CharacterThreatCluster, {
                 game,
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 playerId,
               }),
             ])
@@ -671,7 +376,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: [
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: {
@@ -691,7 +396,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               },
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: {
@@ -709,7 +414,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                   basic: false,
                 },
               },
-              { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+              { tag: 'EndTurnButton', investigatorId: 'c01001' },
             ],
           },
         },
@@ -743,7 +448,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     await t.test('Fight focus: the enemy picker replaces the "choose an enemy" tab', async () => {
       const basicFight = {
         tag: 'AbilityLabel',
-        investigatorId: 'inv-1',
+        investigatorId: 'c01001',
         windows: [],
         ability: {
           type: { tag: 'ActionAbility', actions: { tag: 'SingleAction', contents: 'Fight' }, skillTypes: null, cost: { tag: 'ActionCost', contents: 1 } },
@@ -751,7 +456,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           cardCode: 'c01159', tooltip: null, displayAs: null, index: 100, target: null, basic: true,
         },
       }
-      const game = makeRichGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [basicFight, { tag: 'EndTurnButton', investigatorId: 'inv-1' }] } } })
+      const game = makeRichGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [basicFight, { tag: 'EndTurnButton', investigatorId: 'c01001' }] } } })
       const boardFocus = { category: 'fight', ids: ['enemy-ghoul'] }
       // Round 41: the dock's Fight lights the enemies and shows the tab...
       const focusOnly = await mountAndRender(game, PLAYER_1, { boardFocus })
@@ -764,7 +469,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
     await t.test('SkillTestFastWindow1 (exact P0 TDZ regression test: Fast play + SkipTriggers)', async () => {
       const game = makeRichGame({
-        activeInvestigatorId: 'inv-2',
+        activeInvestigatorId: 'c01002',
         activePlayerId: PLAYER_2,
         skillTest: makeSkillTest({ step: 'SkillTestFastWindow1' }),
         question: {
@@ -777,7 +482,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 target: { tag: 'CardIdTarget', contents: 'card-mind-over-matter' },
                 messages: [{ tag: 'InitiatePlayCardWithWindows' }],
               },
-              { tag: 'SkipTriggersButton', investigatorId: 'inv-2' },
+              { tag: 'SkipTriggersButton', investigatorId: 'c01002' },
             ],
           },
         },
@@ -802,12 +507,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
     await t.test('SkillTest CommitCardsFromHandToSkillTestStep + StartSkillTestButton', async () => {
       const game = makeRichGame({
-        skillTest: makeSkillTest({ investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' }),
+        skillTest: makeSkillTest({ investigator: 'c01001', step: 'CommitCardsFromHandToSkillTestStep' }),
         question: {
           [PLAYER_1]: {
             tag: 'ChooseOne',
             choices: [
-              { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+              { tag: 'StartSkillTestButton', investigatorId: 'c01001' },
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
@@ -831,12 +536,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
     await t.test('An unresolved target inside a skill test is shown by the test alone, not also by TargetPromptBar', async () => {
       const game = makeRichGame({
-        skillTest: makeSkillTest({ investigator: 'inv-1', step: 'CommitCardsFromHandToSkillTestStep' }),
+        skillTest: makeSkillTest({ investigator: 'c01001', step: 'CommitCardsFromHandToSkillTestStep' }),
         question: {
           [PLAYER_1]: {
             tag: 'ChooseOne',
             choices: [
-              { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+              { tag: 'StartSkillTestButton', investigatorId: 'c01001' },
               { tag: 'TargetLabel', target: { tag: 'SomeFutureTarget', contents: 'x' }, messages: [] },
             ],
           },
@@ -850,7 +555,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     await t.test('P2-2: Committed and hand cards share one commit grid; a committed card is its own uncommit, never duplicated', async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
-          investigator: 'inv-1',
+          investigator: 'c01001',
           step: 'CommitCardsFromHandToSkillTestStep',
           committedCards: [
             { tag: 'PlayerCard', contents: { tag: 'CardContents', id: 'card-guts', cardCode: 'c01089' } },
@@ -860,7 +565,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           [PLAYER_1]: {
             tag: 'ChooseOne',
             choices: [
-              { tag: 'StartSkillTestButton', investigatorId: 'inv-1' },
+              { tag: 'StartSkillTestButton', investigatorId: 'c01001' },
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
@@ -894,7 +599,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     await t.test('SkillTest apply-results button (asked while the result is decided, ST.6)', async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
-          investigator: 'inv-1',
+          investigator: 'c01001',
           step: 'DetermineSuccessOrFailureOfSkillTestStep',
           revealedChaosTokens: [{ id: 'tok-1', face: 'Zero', cancelled: false, ignored: false }],
           result: { tag: 'SucceededBy', contents: [0, 2] },
@@ -913,7 +618,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
 
     await t.test('DamageSoakModal with EnemyAttackSource hides SkillTestFocusModal and renders clean title', async () => {
       const game = makeRichGame({
-        skillTest: makeSkillTest({ investigator: 'inv-1', step: 'ApplySkillTestResultsStep' }),
+        skillTest: makeSkillTest({ investigator: 'c01001', step: 'ApplySkillTestResultsStep' }),
         question: {
           [PLAYER_1]: {
             tag: 'QuestionWithSource',
@@ -926,8 +631,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               question: {
                 tag: 'ChooseOne',
                 choices: [
-                  { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'DamageToken' } },
-                  { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'inv-1', tokenType: 'HorrorToken' } },
+                  { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'c01001', tokenType: 'DamageToken' } },
+                  { tag: 'ComponentLabel', component: { tag: 'InvestigatorComponent', investigatorId: 'c01001', tokenType: 'HorrorToken' } },
                   { tag: 'Done', label: 'Done' },
                 ],
               },
@@ -993,8 +698,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           },
         },
       })
-      game.investigators['inv-2'].defeated = true
-      game.investigators['inv-2'].eliminated = true
+      game.investigators['c01002'].defeated = true
+      game.investigators['c01002'].eliminated = true
 
       const { combined: html } = await mountAndRender(game, PLAYER_1)
       assert.ok(/target-prompt-(bar|stage)/.test(html), 'TargetPromptBar should render for FightLabel target selection')
@@ -1023,7 +728,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: [
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: { tag: 'ForcedAbility', window: null },
@@ -1094,7 +799,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               { tag: 'TargetLabel', target: { tag: 'ActTarget', contents: 'c01108' }, messages: [] },
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: {
@@ -1161,7 +866,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               { tag: 'FightLabel', enemyId: 'enemy-ghoul' },
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: {
@@ -1179,7 +884,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                   basic: false,
                 },
               },
-              { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+              { tag: 'EndTurnButton', investigatorId: 'c01001' },
             ],
           },
         },
@@ -1258,7 +963,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     await t.test("The chaos symbol reference stays in the hand's deck dock; SkillTestFocusModal shows only drawn faces, so none before the draw", async () => {
       const game = makeRichGame({
         skillTest: makeSkillTest({
-          investigator: 'inv-1',
+          investigator: 'c01001',
           step: 'CommitCardsFromHandToSkillTestStep',
           revealedChaosTokens: [],
           resolvedChaosTokens: [],
@@ -1266,7 +971,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         question: {
           [PLAYER_1]: {
             tag: 'ChooseOne',
-            choices: [{ tag: 'StartSkillTestButton', investigatorId: 'inv-1' }],
+            choices: [{ tag: 'StartSkillTestButton', investigatorId: 'c01001' }],
           },
         },
       })
@@ -1288,13 +993,13 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           [PLAYER_1]: {
             tag: 'ChooseOne',
             choices: [
-              { tag: 'Label', label: 'doneWithMulligan', messages: [{ tag: 'FinishedWithMulligan', contents: 'inv-1' }] },
+              { tag: 'Label', label: 'doneWithMulligan', messages: [{ tag: 'FinishedWithMulligan', contents: 'c01001' }] },
               { tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: 'card-guts' }, messages: [{ tag: 'DiscardCard' }] },
             ],
           },
         },
       })
-      mulliganGame.investigators['inv-1'].discard = [{ id: 'disc-1', cardCode: 'c01036' }]
+      mulliganGame.investigators['c01001'].discard = [{ id: 'disc-1', cardCode: 'c01036' }]
 
       const { combined: html, teleportHtml } = await mountAndRender(mulliganGame, PLAYER_1)
       assert.ok(/target-prompt-(bar|stage)/.test(html), 'Mulligan should render non-blocking TargetPromptBar')
@@ -1315,8 +1020,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             question: {
               tag: 'ChooseOne',
               choices: [
-                { tag: 'PortraitLabel', investigatorId: 'inv-1' },
-                { tag: 'PortraitLabel', investigatorId: 'inv-2' },
+                { tag: 'PortraitLabel', investigatorId: 'c01001' },
+                { tag: 'PortraitLabel', investigatorId: 'c01002' },
               ],
             },
           },
@@ -1344,7 +1049,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           },
         },
       })
-      game.investigators['inv-1'].slots = [
+      game.investigators['c01001'].slots = [
         { tag: 'HandSlot', empty: false, assets: ['asset-bat'] },
         { tag: 'HandSlot', empty: false, assets: ['asset-bat'] },
         { tag: 'ArcaneSlot', empty: true, assets: [] },
@@ -1352,13 +1057,13 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         { tag: 'AllySlot', empty: false, assets: ['asset-ally'] },
         { tag: 'HeadSlot', empty: true, assets: [] },
       ]
-      game.investigators['inv-1'].assets = ['asset-bat', 'asset-ally', 'asset-slotless']
+      game.investigators['c01001'].assets = ['asset-bat', 'asset-ally', 'asset-slotless']
       game.assets['asset-bat'] = {
         id: 'asset-bat',
         cardCode: 'c01074',
         cardId: 'card-bat',
-        owner: 'inv-1',
-        controller: 'inv-1',
+        owner: 'c01001',
+        controller: 'c01001',
         slots: ['HandSlot', 'HandSlot'],
         exhausted: false,
         tokens: {},
@@ -1373,8 +1078,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         id: 'asset-ally',
         cardCode: 'c01048',
         cardId: 'card-ally',
-        owner: 'inv-1',
-        controller: 'inv-1',
+        owner: 'c01001',
+        controller: 'c01001',
         slots: ['AllySlot'],
         exhausted: false,
         tokens: {},
@@ -1389,8 +1094,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         id: 'asset-slotless',
         cardCode: 'c01025',
         cardId: 'card-slotless',
-        owner: 'inv-1',
-        controller: 'inv-1',
+        owner: 'c01001',
+        controller: 'c01001',
         slots: [],
         exhausted: false,
         tokens: { Resource: 2 },
@@ -1401,27 +1106,27 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         assignedHealthDamage: 0,
         assignedSanityDamage: 0,
       }
-      game.investigators['inv-1'].treacheries = ['tr-1']
+      game.investigators['c01001'].treacheries = ['tr-1']
       game.treacheries = {
         'tr-1': {
           id: 'tr-1',
           cardId: 'card-tr-1',
           cardCode: 'c01015',
           tokens: {},
-          drawnBy: 'inv-1',
+          drawnBy: 'c01001',
           peril: false,
-          placement: { tag: 'InThreatArea', contents: 'inv-1' },
+          placement: { tag: 'InThreatArea', contents: 'c01001' },
           sealedChaosTokens: [],
           exhausted: false,
           treacheries: [],
           modifiers: [],
         },
       }
-      game.investigators['inv-1'].deck = [
+      game.investigators['c01001'].deck = [
         { tag: 'CardContents', id: 'deck-c1', cardCode: 'c01025', facedown: true },
         { tag: 'CardContents', id: 'deck-c2', cardCode: 'c01006', facedown: true },
       ]
-      game.investigators['inv-1'].deckSize = 2
+      game.investigators['c01001'].deckSize = 2
 
       const { html } = await mountAndRender(game, PLAYER_1)
       // Two-handed asset must be deduplicated into a single span-2 card with double-hand icon
@@ -1472,13 +1177,13 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const revelationTestGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-rev',
-          investigator: 'inv-1',
+          investigator: 'c01001',
           skills: ['SkillWillpower'],
           step: 'DetermineSkillOfTestStep',
           modifiedSkillValue: 3,
           modifiedDifficulty: 4,
           source: { sourceTag: 'OtherSource', tag: 'TreacherySource', contents: 'tr-1' },
-          target: { tag: 'InvestigatorTarget', contents: 'inv-1' },
+          target: { tag: 'InvestigatorTarget', contents: 'c01001' },
         }),
         question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [] } },
       })
@@ -1493,12 +1198,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const wendyReactionGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-wendy',
-          investigator: 'inv-1',
+          investigator: 'c01001',
           skills: ['SkillAgility'],
           step: 'RevealChaosTokenStep',
           modifiedSkillValue: 4,
           modifiedDifficulty: 1,
-          source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+          source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'c01001' },
           target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
         }),
         // The drawn token is only focused while its reveal window is open.
@@ -1509,18 +1214,18 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: [
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [{ tag: 'RevealChaosToken' }],
                 ability: {
                   type: { tag: 'ReactionAbility', cost: { tag: 'HandDiscardCost', contents: 1 } },
-                  source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+                  source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'c01001' },
                   cardCode: 'c01005',
                   tooltip: null,
                   displayAs: null,
                   index: 1,
                 },
               },
-              { tag: 'SkipTriggersButton', investigatorId: 'inv-1' },
+              { tag: 'SkipTriggersButton', investigatorId: 'c01001' },
             ],
           },
         },
@@ -1547,12 +1252,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const wendyDiscardGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-wendy',
-          investigator: 'inv-1',
+          investigator: 'c01001',
           skills: ['SkillAgility'],
           step: 'RevealChaosTokenStep',
           modifiedSkillValue: 4,
           modifiedDifficulty: 1,
-          source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+          source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'c01001' },
           target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' },
         }),
         question: {
@@ -1563,7 +1268,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
               {
                 tag: 'TargetLabel',
                 target: { tag: 'CardIdTarget', contents: 'card-guts' },
-                messages: [{ tag: 'PayCost', contents: ['inv-1', 'card-guts'] }],
+                messages: [{ tag: 'PayCost', contents: ['c01001', 'card-guts'] }],
               },
             ],
           },
@@ -1651,7 +1356,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const orderGame = makeRichGame({
         skillTest: makeSkillTest({
           id: 'st-order-ui',
-          investigator: 'inv-1',
+          investigator: 'c01001',
           skills: ['SkillCombat'],
           step: 'ApplySkillTestResultsStep',
           modifiedSkillValue: 6,
@@ -1682,7 +1387,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 tag: 'Label',
                 label: '$name __name=s:"01091" name=s:"Overpower"',
                 messages: [
-                  { tag: 'DrawCards', contents: ['inv-1', { cardDrawAmount: 1 }] },
+                  { tag: 'DrawCards', contents: ['c01001', { cardDrawAmount: 1 }] },
                   { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
                 ],
               },
@@ -1690,24 +1395,6 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           },
         },
       })
-      orderGame.enemies['enemy-ghoul'] = {
-        id: 'enemy-ghoul',
-        cardCode: 'c01161',
-        cardId: 'card-ghoul',
-        placement: { tag: 'InThreatArea', contents: 'inv-1' },
-        exhausted: false,
-        tokens: {},
-        engagedInvestigators: ['inv-1'],
-        fight: { tag: 'Fixed', contents: 3 },
-        health: { tag: 'Fixed', contents: 3 },
-        evade: { tag: 'Fixed', contents: 3 },
-        modifiedFight: 3,
-        modifiedHealth: 3,
-        modifiedEvade: 3,
-        healthDamage: 1,
-        sanityDamage: 1,
-        assignedDamage: 0,
-      }
 
       const { teleportHtml } = await mountAndRender(orderGame, PLAYER_1)
       assert.equal(
@@ -1751,7 +1438,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     await t.test('A search asked while a test applies its results (Eureka!) shows its cards in the choice modal', async () => {
       const found = ['card-a', 'card-b', 'card-c']
       const eurekaGame = makeRichGame({
-        skillTest: makeSkillTest({ id: 'st-eureka', investigator: 'inv-1', step: 'ApplySkillTestResultsStep' }),
+        skillTest: makeSkillTest({ id: 'st-eureka', investigator: 'c01001', step: 'ApplySkillTestResultsStep' }),
         question: {
           [PLAYER_1]: {
             tag: 'ChooseN',
@@ -1759,7 +1446,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: found.map((id) => ({
               tag: 'TargetLabel',
               target: { tag: 'CardIdTarget', contents: id },
-              messages: [{ tag: 'DrawFocusedToHand', contents: ['inv-1', { tag: 'InvestigatorTarget', contents: 'inv-1' }, { tag: 'FromDeck' }, id] }],
+              messages: [{ tag: 'DrawFocusedToHand', contents: ['c01001', { tag: 'InvestigatorTarget', contents: 'c01001' }, { tag: 'FromDeck' }, id] }],
             })),
           },
         },
@@ -1772,7 +1459,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       }
       const s = eurekaGame.scenario
       for (const k of ['discard', 'victoryDisplay', 'setAsideCards', 'cardsUnderScenarioReference', 'cardsUnderAgendaDeck', 'cardsUnderActDeck', 'cardsNextToAgendaDeck', 'cardsNextToActDeck', 'deckDiscards']) s[k] ??= []
-      eurekaGame.investigators['inv-1'].foundCards = {
+      eurekaGame.investigators['c01001'].foundCards = {
         FromDeck: found.map((id) => ({ tag: 'PlayerCard', contents: { id, cardCode: 'c01088' } })),
       }
 
@@ -1809,8 +1496,8 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       dockGame.scenario.victoryDisplay = [
         { tag: 'EncounterCard', contents: { id: 'vic-1', cardCode: 'c01116', owner: null, mutated: null } },
       ]
-      dockGame.investigators['inv-1'].discard = []
-      dockGame.investigators['inv-1'].deckSize = 18
+      dockGame.investigators['c01001'].discard = []
+      dockGame.investigators['c01001'].deckSize = 18
 
       const { html } = await mountAndRender(dockGame, PLAYER_1)
       assert.ok(html.includes('bottom-deck-dock'), 'BottomDeckDock should render')
@@ -1835,14 +1522,14 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: [
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: { tag: 'FastAbility', cost: { tag: 'Free' } },
                   source: {
                     sourceTag: 'ProxySource',
                     tag: 'ProxySource',
-                    source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'inv-1' },
+                    source: { sourceTag: 'OtherSource', tag: 'InvestigatorSource', contents: 'c01001' },
                     originalSource: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-pistol' },
                   },
                   cardCode: 'c01001',
@@ -1853,7 +1540,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                   basic: false,
                 },
               },
-              { tag: 'EndTurnButton', investigatorId: 'inv-1' },
+              { tag: 'EndTurnButton', investigatorId: 'c01001' },
             ],
           },
         },
@@ -1871,17 +1558,17 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           },
         },
       })
-      specialGame.investigators['inv-1'].slots = [
+      specialGame.investigators['c01001'].slots = [
         { tag: 'HandSlot', empty: false, assets: ['asset-host'] },
       ]
-      specialGame.investigators['inv-1'].assets = ['asset-host']
-      specialGame.investigators['inv-1'].events = ['ev-1']
+      specialGame.investigators['c01001'].assets = ['asset-host']
+      specialGame.investigators['c01001'].events = ['ev-1']
       specialGame.assets['asset-host'] = {
         id: 'asset-host',
         cardCode: 'c01074',
         cardId: 'card-host',
-        owner: 'inv-1',
-        controller: 'inv-1',
+        owner: 'c01001',
+        controller: 'c01001',
         slots: ['HandSlot'],
         exhausted: false,
         tokens: {},
@@ -1899,7 +1586,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         keys: [],
         sealedChaosTokens: [],
         cardsUnderneath: [
-          { tag: 'PlayerCard', contents: { id: 'under-1', cardCode: 'c01006', owner: 'inv-1', mutated: null } },
+          { tag: 'PlayerCard', contents: { id: 'under-1', cardCode: 'c01006', owner: 'c01001', mutated: null } },
         ],
       }
       specialGame.treacheries = {
@@ -1908,7 +1595,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           cardId: 'card-tr-att',
           cardCode: 'c01015',
           tokens: {},
-          drawnBy: 'inv-1',
+          drawnBy: 'c01001',
           peril: false,
           placement: { tag: 'AttachedToAsset', contents: ['asset-host', null] },
           sealedChaosTokens: [],
@@ -1921,7 +1608,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           cardId: 'card-tr-limbo',
           cardCode: 'c01164',
           tokens: {},
-          drawnBy: 'inv-1',
+          drawnBy: 'c01001',
           peril: false,
           placement: { tag: 'Limbo' },
           sealedChaosTokens: [],
@@ -1935,11 +1622,11 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           id: 'ev-1',
           cardId: 'card-ev-1',
           cardCode: 'c01025',
-          owner: 'inv-1',
-          controller: 'inv-1',
+          owner: 'c01001',
+          controller: 'c01001',
           tokens: {},
           exhausted: false,
-          placement: { tag: 'InPlayArea', contents: 'inv-1' },
+          placement: { tag: 'InPlayArea', contents: 'c01001' },
         },
       }
 
@@ -1977,12 +1664,12 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
     })
 
     await t.test("CardRevealFocusModal shows another seat's revelation (GameCardOnly) with 계속 too", async () => {
-      // Grasping Hands drawn by inv-2 (player-2), seen from player-1's seat.
+      // Grasping Hands drawn by Daisy (player-2), seen from player-1's seat.
       const revGame = makeRichGame()
       revGame.treacheries = {
         'tr-other': {
-          id: 'tr-other', cardId: 'card-tr-other', cardCode: 'c01162', tokens: {}, drawnBy: 'inv-2', peril: false,
-          placement: { tag: 'InThreatArea', contents: 'inv-2' }, sealedChaosTokens: [], exhausted: false, treacheries: [], modifiers: [],
+          id: 'tr-other', cardId: 'card-tr-other', cardCode: 'c01162', tokens: {}, drawnBy: 'c01002', peril: false,
+          placement: { tag: 'InThreatArea', contents: 'c01002' }, sealedChaosTokens: [], exhausted: false, treacheries: [], modifiers: [],
         },
       }
       const card = { tag: 'EncounterCard', contents: { id: 'card-tr-other', cardCode: 'c01162', owner: null, mutated: null, flipped: false } }
@@ -2007,7 +1694,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             choices: [
               {
                 tag: 'AbilityLabel',
-                investigatorId: 'inv-1',
+                investigatorId: 'c01001',
                 windows: [],
                 ability: {
                   type: {
@@ -2016,7 +1703,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                     skillTypes: { tag: 'AbilitySkill', contents: 'SkillIntellect' },
                     cost: { tag: 'ActionCost', contents: 0 },
                   },
-                  source: { sourceTag: 'OtherSource', tag: 'LocationSource', contents: 'loc-1' },
+                  source: { sourceTag: 'OtherSource', tag: 'LocationSource', contents: 'loc-study' },
                   cardCode: 'c01111',
                   tooltip: null,
                   displayAs: null,
@@ -2061,7 +1748,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         'TargetPromptBar should render direct 1-click Investigate chip for the location (동사 · 대상)',
       )
       assert.ok(
-        html.includes('장막값 2 · 단서 2'),
+        html.includes('장막값 4 · 단서 4'), // the Study: shroud 2 + Obscuring Fog's 2, two clues per investigator
         'TargetPromptBar Investigate chip should show location shroud and clues metadata',
       )
     })
@@ -2072,7 +1759,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
           [PLAYER_1]: {
             tag: 'ChooseOne',
             isPlayerWindow: true,
-            choices: [{ tag: 'EndTurnButton', investigatorId: 'inv-1' }],
+            choices: [{ tag: 'EndTurnButton', investigatorId: 'c01001' }],
           },
         },
       })
@@ -2084,7 +1771,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const { default: PlayerTabs } = await server.ssrLoadModule('/src/arkham/ux/components/PlayerTabs.vue')
       const tabsGame = {
         ...multiGame,
-        leadInvestigatorId: 'inv-1',
+        leadInvestigatorId: 'c01001',
         investigators: Object.fromEntries(
           Object.entries(multiGame.investigators).map(([id, inv]) => [
             id,
@@ -2099,7 +1786,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
             playerId: PLAYER_1,
             players: tabsGame.investigators,
             playerOrder: Object.keys(tabsGame.investigators),
-            activePlayerId: 'inv-1',
+            activePlayerId: 'c01001',
             tarotCards: [],
           }),
       })
