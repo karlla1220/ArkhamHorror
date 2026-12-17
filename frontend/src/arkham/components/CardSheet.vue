@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardText } from '@/arkham/composables/useCardText'
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
-import { choiceRowTitle, formatChoiceDescriptionHtml } from '@/arkham/interpreter/choiceDisplay'
+import { basicTestHint, choiceRowCostHtml, choiceRowTagsHtml, choiceRowTitle, formatChoiceDescriptionHtml } from '@/arkham/interpreter/choiceDisplay'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
 import KeywordGuide from '@/arkham/components/KeywordGuide.vue'
@@ -59,13 +59,16 @@ const keywordGuide = computed(() => {
 // The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
 // and a press on its menu row read alike (AGENTS.md, Screen rules).
 const labelOf = (c: InterpretedChoice) => (props.game ? choiceRowTitle(c, props.game, dbCards, t, te) : '')
-// Under the title, what the ability does (engine tooltip, else its paragraph of the card): a
-// card's own ➤ 조사 and the basic 조사 share their title, so this tells them apart.
+// Beside the title, as the action list's row: its cost and tags (limit, uses left).
+// Under it, a basic test's numbers, else what the ability does (engine tooltip, else its line
+// of the card text above): the line shows which line of the card this button is.
 const buttons = computed(() => props.choices.map((c) => ({
   index: c.index,
   label: labelOf(c),
   basic: c.isBasic,
-  desc: formatChoiceDescriptionHtml(c, t, dbCards),
+  cost: choiceRowCostHtml(c, t),
+  tags: props.game ? choiceRowTagsHtml(c, props.game, t, te) : [],
+  desc: (props.game && basicTestHint(c, props.game, props.game.activeInvestigatorId, t)) || formatChoiceDescriptionHtml(c, t, dbCards),
 })))
 
 /* Paging, like a swiped photo: the card follows the finger and tilts, the neighbour it
@@ -160,7 +163,11 @@ function choose(index: number) {
             :data-choice-index="b.index"
             @click="choose(b.index)"
           >
-            <span class="card-sheet__action-label">{{ b.label }}</span>
+            <span class="card-sheet__action-head">
+              <span class="card-sheet__action-label">{{ b.label }}</span>
+              <span v-if="b.cost" class="card-sheet__action-cost">(<span v-html="b.cost" />)</span>
+              <span v-for="tag in b.tags" :key="tag" class="card-sheet__action-tag" v-html="tag" />
+            </span>
             <span v-if="b.desc" class="card-sheet__action-desc" v-html="b.desc" />
           </button>
           <slot name="actions" />
@@ -357,6 +364,42 @@ function choose(index: number) {
   justify-content: center;
   gap: 2px;
   padding: 6px 16px;
+}
+.card-sheet__action-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+/* The name stays whole; the cost and tags after it give way at the button's edge. */
+.card-sheet__action-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.card-sheet__action-cost {
+  flex: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.card-sheet__action-cost :deep(.action-icon::before) {
+  margin-right: 0;
+}
+.card-sheet__action-tag {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--gothic-gold);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.card-sheet__action-head :deep(.use-icon) {
+  vertical-align: -0.2em;
+  margin-right: 1px;
 }
 .card-sheet__action-desc {
   font-size: 0.8rem;
