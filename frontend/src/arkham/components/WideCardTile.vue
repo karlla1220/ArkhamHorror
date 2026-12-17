@@ -27,6 +27,10 @@ const props = withDefaults(
     tone?: string | null
     note?: string | null
     descHtml?: string | null
+    /** The title's `(비용)`, HTML (action icons). Beside the title, never cut: the title gives way. */
+    costHtml?: string | null
+    /** Short facts beside the title that must not be cut (차례당 1회, 소모품 3): the title gives way. */
+    tags?: string[] | null
     /** The art wears a magnifier, and a press on it opens the card view (emit 'zoom'), not the row. */
     zoom?: boolean
   }>(),
@@ -43,6 +47,8 @@ const props = withDefaults(
     tone: null,
     note: null,
     descHtml: null,
+    costHtml: null,
+    tags: null,
     zoom: false,
   },
 )
@@ -86,6 +92,8 @@ const paperStyle = computed(() => {
         <span v-if="badge" class="wide-tile__badge">{{ badge }}</span>
         <span v-if="titleHtml" class="wide-tile__title" v-html="titleHtml" />
         <span v-else class="wide-tile__title">{{ title }}</span>
+        <span v-if="costHtml" class="wide-tile__cost">(<span v-html="costHtml" />)</span>
+        <span v-for="tag in tags ?? []" :key="tag" class="wide-tile__tag">{{ tag }}</span>
       </span>
       <span v-if="meta || descHtml || note" class="wide-tile__sub">
         <span v-if="note" class="wide-tile__note">{{ note }}</span>
@@ -238,8 +246,14 @@ const paperStyle = computed(() => {
 
 .wide-tile__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
+  min-width: 0;
+}
+/* Cost and tags never cut: when they do not fit beside the name they go under it, still above the line below. */
+.wide-tile__head .wide-tile__title {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -259,6 +273,29 @@ const paperStyle = computed(() => {
 }
 .wide-tile--sub .wide-tile__title {
   -webkit-line-clamp: 1;
+}
+
+.wide-tile__cost {
+  flex: none;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--paper-ink);
+  white-space: nowrap;
+}
+.wide-tile__cost :deep(.action-icon::before) {
+  margin-right: 0;
+}
+
+.wide-tile__tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(60, 32, 10, 0.45);
+  color: var(--paper-ink);
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .wide-tile__badge {
