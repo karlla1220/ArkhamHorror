@@ -42,6 +42,15 @@
     "enemyFight": "전투 {value}",
     "enemyEvade": "회피 {value}",
     "tokenCount": "{label} {count}",
+    "grantedBy": "{name}에서 받은 능력",
+    "limitPer": {
+      "PerGame": "게임당 {count}회",
+      "PerPhase": "단계당 {count}회",
+      "PerRound": "라운드당 {count}회",
+      "PerTurn": "차례당 {count}회",
+      "PerTest": "판정당 {count}회",
+      "PerCampaign": "캠페인당 {count}회"
+    },
     "baseCombatBonusVsRange": "기본 힘 {skillValue} (+카드 효과) vs 대상 전투 {range}",
     "baseCombatBonus": "기본 힘 {skillValue} (+카드 효과)",
     "baseCombatBonusVsEnemy": "기본 힘 {skillValue} (+카드 효과) vs 전투 {fight}",

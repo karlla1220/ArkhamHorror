@@ -1,5 +1,8 @@
 import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { formatCost } from '@/arkham/cost'
 import { localizeEngineText } from '@/arkham/engineText'
+import type { AbilityLimit } from '@/arkham/types/Ability'
+import type { Cost } from '@/arkham/types/Cost'
 import { formatContent, replaceArkhamDbText, replaceIcons } from '@/arkham/helpers'
 import { handleI18n } from '@/arkham/i18n'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -320,6 +323,35 @@ export function choiceVerb(
   if (!c.actionCategory || c.actions.length === 0) return t('Use')
   const primary = c.actions.find((a) => a !== 'Activate') ?? c.actions[0]
   return te(primary) ? t(primary) : null
+}
+
+/** A choice row's `(비용)` (AGENTS.md, Screen rules: Text choices), from the ability's own
+ * structured Cost: each action as an action icon, as the card prints it, the rest in words.
+ * HTML (icons). Null when there is nothing to pay. */
+export function choiceCostHtml(cost: Cost | null | undefined, t: TranslateFn): string | null {
+  if (!cost) return null
+  const parts = cost.tag === 'Costs' ? (cost as { contents: Cost[] }).contents : [cost]
+  const actions = parts.reduce((n, c) => n + (c.tag === 'ActionCost' ? Number((c as { contents: number }).contents) || 0 : 0), 0)
+  const rest = parts.filter((c) => c.tag !== 'ActionCost').map((c) => formatCost(c, t)).filter(Boolean)
+  const html = [replaceIcons('{action}'.repeat(actions)), ...rest.map(replaceIcons)].filter(Boolean)
+  return html.length > 0 ? html.join(t('label.cost.separator')) : null
+}
+
+/** How often an ability may be used, from the backend's AbilityLimit (`차례당 1회`). Null for a
+ * limit kind this locale has no words for: never guess the period. */
+export function choiceLimitText(limit: AbilityLimit | null | undefined, t: TranslateFn, te: (key: string) => boolean): string | null {
+  if (!limit) return null
+  const key = `hud.picker.limitPer.${limit.per}`
+  return te(key) ? t(key, { count: limit.count }) : null
+}
+
+/** The card that gave this ability, when it is not the card the ability sits on (an act's
+ * “➤: 후퇴.” on a location): the backend names the granting card in `ability.cardCode`. */
+export function choiceGrantedBy(c: InterpretedChoice, dbCards: CardLookup | null | undefined): string | null {
+  const granter = normalizeCardCode(c.ability?.cardCode)
+  const own = normalizeCardCode(c.sourceRef?.cardCode)
+  if (!granter || !own || granter === own || c.isBasic) return null
+  return lookupCardName(dbCards, granter) || null
 }
 
 /** A choice row's title, `동사 · 대상`: the same words on the action menu, the card sheet,
