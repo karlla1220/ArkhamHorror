@@ -58,7 +58,7 @@ test('backend protocol fixtures', async (t) => {
   const { targetDecoder } = await load('/src/arkham/types/Target.ts')
   const { interpretGameChoices } = await load('/src/arkham/interpreter/index.ts')
   const { surfaceDrawsAbilities } = await load('/src/arkham/interpreter/interpretGameChoices.ts')
-  const { fixtureEntries, rebindFixture } = await load('/src/arkham/components/debug/hudFixtures.ts')
+  const { fixtureEntries, rebindFixture } = await load('/src/arkham/ux/components/debug/hudFixtures.ts')
 
   await t.test('frontend enums list exactly the backend wire tags', () => {
     assert.deepEqual(new Set(Object.values(QuestionType)), new Set(samples.question.tags), 'QuestionType vs Haskell Question')

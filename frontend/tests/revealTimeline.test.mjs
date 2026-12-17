@@ -39,7 +39,7 @@ test('an update that went back to an earlier step of the scenario is an undo', a
 
 test('behind a reveal or an answer in flight the table-status hub still has this seat choosing', async t => {
   const server = await viteServer(t)
-  const { default: TurnIndicator } = await server.ssrLoadModule('/src/arkham/components/TurnIndicator.vue')
+  const { default: TurnIndicator } = await server.ssrLoadModule('/src/arkham/ux/components/TurnIndicator.vue')
   const { useDbCardStore } = await server.ssrLoadModule('/src/stores/dbCards.ts')
   const { provideActionHub, provideTableStatus } = await server.ssrLoadModule('/src/arkham/composables/useActionHub.ts')
 

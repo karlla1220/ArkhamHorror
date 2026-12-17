@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/arkham/components/Connections.vue', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/arkham/ux/components/Connections.vue', import.meta.url), 'utf8')
 const routing = source.slice(source.indexOf('const previousCurveOffsets'), source.indexOf('function obstructedChevronCurve'))
 function router() {
   const zoom = { value: 1 }

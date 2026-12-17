@@ -1,0 +1,206 @@
+<script lang="ts" setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
+import TokenPool from '@/arkham/ux/components/TokenPool.vue'
+import SceneEnemyFace from '@/arkham/ux/components/SceneEnemyFace.vue'
+import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
+import { cardArt, cardImage } from '@/arkham/cardImages'
+import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { enemyTarget } from '@/arkham/debugCardDrop'
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
+import type { Enemy } from '@/arkham/types/Enemy'
+import type { Game } from '@/arkham/types/Game'
+import { useDbCardStore } from '@/stores/dbCards'
+
+const props = defineProps<{
+  game: Game
+  investigatorId: string
+  playerId: string
+}>()
+
+const { t } = useI18n()
+const dbCards = useDbCardStore()
+const { hub, choicesForEnemy, openEnemyPicker, activePickerCategory, activePickerEnemyId } = useActionHub(
+  () => props.game,
+  () => props.playerId,
+)
+const highlight = useBoardHighlight()
+// Engaged enemies are drawn only here (not in Location's enemy row), so this is where a revealed one flies to.
+const flightState = useCardFlightState()
+const pickerOpen = computed(
+  () => activePickerCategory.value !== null || activePickerEnemyId.value !== null,
+)
+
+const engagedEnemies = computed<Enemy[]>(() => {
+  return Object.values(props.game.enemies ?? {}).filter(
+    (enemy) =>
+      (enemy.engagedInvestigators ?? []).includes(props.investigatorId) &&
+      // A massive enemy engages everyone at its location but stays there: Location's row draws it, once.
+      enemy.placement.tag !== 'AtLocation' &&
+      enemy.asSelfLocation === null &&
+      !isCthulhuBoardEnemy(enemy.cardCode),
+  )
+})
+
+function enemyActions(enemy: Enemy) {
+  return choicesForEnemy(enemy.id)
+}
+
+function canEngage(enemy: Enemy): boolean {
+  return enemyActions(enemy).some((c) => c.actionCategory === 'engage')
+}
+
+// Damage is the health ring, as on the map; the other tokens ride the left edge.
+function enemyTokens(enemy: Enemy) {
+  const { Damage: _damage, ...rest } = enemy.tokens ?? {}
+  return rest
+}
+
+function enemyTooltip(enemy: Enemy): string {
+  const name = lookupCardName(dbCards, enemy.cardCode, enemy.cardCode)
+  const actions = enemyActions(enemy)
+  if (actions.length === 0) return name
+  const labels = Array.from(
+    new Set(
+      actions.map((a) => {
+        if (a.actionCategory === 'engage') return t('Engage')
+        if (a.actionCategory === 'fight') return t('Fight')
+        if (a.actionCategory === 'evade') return t('Evade')
+        if (a.actionCategory === 'parley') return t('Parley')
+        return t('hud.dock.seatAction')
+      }),
+    ),
+  )
+  return `${name} (${labels.join(' / ')})`
+}
+
+function onClickEnemy(enemy: Enemy, event: MouseEvent) {
+  const actions = enemyActions(enemy)
+  if (actions.length === 0) return
+  highlight.clearHover()
+  // Dismiss CardOverlay immediately so it never covers ActionPickerModal.
+  ;(event.currentTarget as HTMLElement | null)?.blur()
+  window.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+  // A finger has no mouseout: clear the overlay outright (CardOverlay), on every input.
+  document.dispatchEvent(new Event('arkham:clear-card-overlay'))
+  openEnemyPicker(enemy.id)
+}
+</script>
+
+<template>
+  <div v-if="engagedEnemies.length > 0" class="character-threat-cluster">
+    <button
+      v-for="enemy in engagedEnemies"
+      :key="enemy.id"
+      type="button"
+      class="engaged-enemy-thumb"
+      :class="{
+        'engaged-enemy-thumb--exhausted': enemy.exhausted,
+        'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
+        'engaged-enemy-thumb--engageable': canEngage(enemy),
+        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId),
+        'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
+        'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
+        'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
+        'focus-target': highlight.isFocusedTarget(enemy.id),
+      }"
+      :data-engaged-enemy-id="enemy.id"
+      :data-image-id="pickerOpen ? undefined : cardArt(enemy.cardCode)"
+      :data-card-code="pickerOpen ? undefined : enemy.cardCode"
+      :data-game-id="game.id"
+      :data-player-id="playerId"
+      :[CARD_FLIGHT_ATTR]="enemy.cardId"
+      :style="cardFlightStyle(flightState, enemy.cardId)"
+      :data-game-actionable="enemyActions(enemy).length > 0 ? 'true' : undefined"
+      :title="enemyTooltip(enemy)"
+      @mouseenter="highlight.setHoverIds([enemy.id, enemy.cardId])"
+      @mouseleave="highlight.clearHover()"
+      @click.stop="onClickEnemy(enemy, $event)"
+    >
+      <!-- the same face as on the map (SceneEnemyFace); the button keeps the click and the classes -->
+      <SceneEnemyFace
+        :image="cardImage(enemy.cardCode)"
+        :enemy="enemy"
+        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
+        :exhausted="enemy.exhausted"
+        :playingThreat="highlight.isPlayingThreat(enemy.id, enemy.cardId)"
+        :hovered="highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId)"
+        :attacking="hub.attackingEnemyIds.includes(enemy.id)"
+        :usable="enemyActions(enemy).length > 0"
+        draggable="false"
+      >
+        <template #tokens><TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" /></template>
+      </SceneEnemyFace>
+      <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+/* One red plate holds the engagement; each enemy in it is its scene card (SceneEnemyFace), which
+ * draws its own state rings and exhaustion, as on the map. Enemies stack downward, so the location's
+ * investigator column grows by one token's width, not by one per enemy (Location.vue sizes that
+ * column to this). They overlap to save room (the user's call): each later card covers the lower part
+ * of the one before and leaves its diamonds with the health showing; hovering one brings it to the
+ * top whole. */
+.character-threat-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-left: 2px;
+  /* below the last card for the discs hanging off it (46% of a 30%-wide disc), beside them for the
+     discs (9%) and the token rail */
+  padding: 2px calc(var(--scene-enemy-width) * 0.16) calc(var(--scene-enemy-width) * 0.14);
+  border-radius: 8px;
+  /* fades in from the open side toward the portrait it tucks behind */
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--threat) 18%, transparent),
+    color-mix(in oklch, var(--threat) 52%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--threat) 55%, transparent),
+    inset 0 0 14px color-mix(in oklch, var(--threat) 35%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* The button is only the face's box: the face sizes and rings itself. Its diamonds rise 166/765 of
+   its width past its top: room for them above. */
+.engaged-enemy-thumb {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  margin-top: calc(var(--scene-enemy-width) * 0.217);
+  /* its own stack, so its tokens and discs stay with it under the next card; under the portrait it
+     tucks behind (Location.vue, z-index 3) until hovered */
+  z-index: 2;
+  transition: transform 0.14s ease;
+}
+
+/* The next card rides up over the one before (body 655/765 of its width high, diamonds rising
+   166/765 past its top): its diamonds over the lower 45% of the body above. */
+.engaged-enemy-thumb + .engaged-enemy-thumb {
+  margin-top: calc(var(--scene-enemy-width) * -0.168);
+}
+
+/* Hovered (here or anywhere that hovers this enemy): on top of its neighbours, whole. */
+.engaged-enemy-thumb:hover,
+.engaged-enemy-thumb:focus-visible {
+  z-index: 10;
+}
+
+/* Hovered on the board, or a threat row playing back on it (재생): above its neighbours. */
+.engaged-enemy-thumb--highlighted,
+.engaged-enemy-thumb--playing-threat {
+  z-index: 6;
+}
+
+.engaged-enemy-thumb--actionable {
+  cursor: pointer;
+}
+</style>
