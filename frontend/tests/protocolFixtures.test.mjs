@@ -44,7 +44,7 @@ const baseGame = (question) => ({
   agendas: {}, stories: {}, scarletKeys: {}, concealed: {}, cards: {},
   focusedCards: [], foundCards: {}, focusedChaosTokens: [],
   skillTest: null, skillTestResults: null, activeCard: null,
-  scenario: { id: 'c01104' },
+  scenario: { id: 'c01104', counts: {}, tokens: {} },
   question: question ? { [PLAYER]: question } : {},
 })
 
