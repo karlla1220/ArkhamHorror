@@ -1,5 +1,6 @@
 import { actCode, agendaCode, cardArt, cardImage, investigatorPortrait, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { formatCost } from '@/arkham/cost'
+import { useIconSvg } from '@/arkham/useIcons'
 import { localizeEngineText } from '@/arkham/engineText'
 import type { AbilityLimit } from '@/arkham/types/Ability'
 import type { Cost } from '@/arkham/types/Cost'
@@ -332,9 +333,23 @@ export function choiceCostHtml(cost: Cost | null | undefined, t: TranslateFn): s
   if (!cost) return null
   const parts = cost.tag === 'Costs' ? (cost as { contents: Cost[] }).contents : [cost]
   const actions = parts.reduce((n, c) => n + (c.tag === 'ActionCost' ? Number((c as { contents: number }).contents) || 0 : 0), 0)
-  const rest = parts.filter((c) => c.tag !== 'ActionCost').map((c) => formatCost(c, t)).filter(Boolean)
-  const html = [replaceIcons('{action}'.repeat(actions)), ...rest.map(replaceIcons)].filter(Boolean)
+  const rest = parts.filter((c) => c.tag !== 'ActionCost').map((c) => useCostHtml(c, t) ?? replaceIcons(formatCost(c, t))).filter(Boolean)
+  const html = [replaceIcons('{action}'.repeat(actions)), ...rest].filter(Boolean)
   return html.length > 0 ? html.join(t('label.cost.separator')) : null
+}
+
+// A use spent (탄약 1) as its icon and count, for the kinds that have an icon; else null (words).
+function useCostHtml(c: Cost, t: TranslateFn): string | null {
+  if (c.tag !== 'UseCost' && c.tag !== 'EventUseCost') return null
+  const [, token, count] = (c as unknown as { contents: [unknown, string, number] }).contents
+  const icon = useIconSvg(token, t(`token.${token}`))
+  return icon ? `${icon}${Number(count) || 0}` : null
+}
+
+/** A use token's tag beside a row's title (탄약 4): its icon and count, or its word and count. HTML. */
+export function useTokenTagHtml(token: string, count: number, t: TranslateFn): string {
+  const label = t(`token.${token}`)
+  return useIconSvg(token, label) ? `${useIconSvg(token, label)}${count}` : `${label.replace(/&/g, '&amp;').replace(/</g, '&lt;')} ${count}`
 }
 
 /** How often an ability may be used, from the backend's AbilityLimit (`차례당 1회`). Null for a

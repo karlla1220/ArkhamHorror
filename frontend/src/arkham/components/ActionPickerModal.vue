@@ -12,6 +12,7 @@ import {
   choiceCostHtml,
   choiceGrantedBy,
   choiceLimitText,
+  useTokenTagHtml,
   formatChoiceDescriptionHtml,
   choiceRowTitle,
   resolveEntityDisplayName,
@@ -220,9 +221,10 @@ function costHtml(choice: InterpretedChoice): string | null {
 }
 
 
-// Beside the title, never cut: how often the ability may be used and the uses left on its card.
+// Beside the title: how often the ability may be used and the uses left on its card (HTML: use icons).
 function rowTags(choice: InterpretedChoice): string[] {
-  return [choiceLimitText(choice.ability?.limit, t, te), ...assetTokenHints(choice)].filter((s): s is string => Boolean(s))
+  const limit = choiceLimitText(choice.ability?.limit, t, te)
+  return [...(limit ? [limit] : []), ...assetTokenTags(choice)]
 }
 
 // The row's line from backend state: who gave the ability, then the rest.
@@ -502,13 +504,13 @@ function itemDescHtml(item: InterpretedChoice): string | null {
 }
 
 // Asset weapon / tool uses (Ammo, Charge, Secret, Supply): what tells two copies of a card apart.
-function assetTokenHints(item: InterpretedChoice): string[] {
+function assetTokenTags(item: InterpretedChoice): string[] {
   if (item.sourceRef?.kind !== 'asset') return []
   const tokens = props.game.assets?.[item.sourceRef.id]?.tokens
   if (!tokens) return []
   return (['Ammo', 'Charge', 'Secret', 'Supply'] as const).flatMap((key) => {
     const count = tokens[key]
-    return typeof count === 'number' && count > 0 ? [t('hud.picker.tokenCount', { label: t(`token.${key}`), count })] : []
+    return typeof count === 'number' && count > 0 ? [useTokenTagHtml(key, count, t)] : []
   })
 }
 

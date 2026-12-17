@@ -27,6 +27,8 @@ const isSupportPage = computed(() => route.query.support !== undefined);
           <p v-html="t('about.copyrightBody')"></p>
 
           <p>{{ t('about.copyrightArtwork') }}</p>
+
+          <p v-html="t('about.iconCredits')"></p>
         </div>
       </section>
       <section class="column">
