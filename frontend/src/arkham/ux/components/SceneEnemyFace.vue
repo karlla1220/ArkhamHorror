@@ -10,12 +10,15 @@
  *
  * Sized in its own width (cqw): --scene-face-width, the map's --scene-enemy-width unless the caller
  * sets it. `focus` is the large card of the focus stage, whose discs take a smaller share. */
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import EnemyHealthBar from '@/arkham/ux/components/EnemyHealthBar.vue'
 import SceneEnemyArt from '@/arkham/ux/components/SceneEnemyArt.vue'
 import SceneEnemyDiscs from '@/arkham/ux/components/SceneEnemyDiscs.vue'
 import SceneEnemyStats from '@/arkham/ux/components/SceneEnemyStats.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
+import type { BoardAttack } from '@/arkham/composables/useBoardHighlight'
+import { strikeGapMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { bladeCut, cutHalf, cutShift, cutSide } from '@/arkham/ux/components/fx/bladeCuts'
 import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import type { Enemy } from '@/arkham/types/Enemy'
 
@@ -28,6 +31,8 @@ const props = defineProps<{
   enemy?: Enemy | null
   /** The damage of a row being played back on this enemy (useBoardHighlight().shotOf), else 0. */
   shot?: number
+  /** The attack being played back on this enemy (useBoardHighlight().attackOf), if any. */
+  attack?: BoardAttack | null
   /** It cannot be damaged right now: the health ring greys. */
   locked?: boolean
   exhausted?: boolean
@@ -51,10 +56,62 @@ const ring = computed(() =>
   : props.usable ? 'usable'
   : null,
 )
+
+/* A blade's hit cleaves the card itself, once a strike, along that strike's cut (bladeCuts, the
+ * line the blade FX's arc runs): the card and a copy of it each keep one side and part, sliding
+ * well past the card's edge, then close. The plates on it -- each diamond with its number, each
+ * disc, the token rail -- are not cut: each rides the side its centre sits on, so a cut down
+ * the middle parts the diamonds and one across carries them together. The diamonds are where
+ * the health is seen to drop. Played on the elements (Web Animations): each strike has its own
+ * cut, and every plate its own side. */
+const SPLIT_MS = 560
+const SLIDE = 0.14
+const APART = 0.05
+const face = ref<HTMLElement | null>(null)
+const cleaving = computed(() => (props.attack?.fx === 'blade' ? strikesFor('blade', props.attack.amount) : 0))
+let running: Animation[] = []
+
+function playCleave(strikes: number) {
+  const root = face.value
+  if (!root || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const box = root.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0) return
+  const gap = strikeGapMs('blade', strikes)
+  const card = (b: boolean) => [...root.children].filter((el) => el.matches('.scene-face__art, .scene-face__frame') && el.matches('.scene-face__half-b') === b)
+  const plates = new Map<string, Element[]>()
+  for (const el of root.querySelectorAll('[data-plate]')) plates.set(el.getAttribute('data-plate')!, [...(plates.get(el.getAttribute('data-plate')!) ?? []), el])
+  const rail = root.querySelector(':scope > .scene-face__tokens')
+  if (rail) plates.set('tokens', [rail])
+  const easing = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
+  const moves = ([x, y]: [number, number]) =>
+    [0, 1, 0.6, 0, 0].map((k, i) => ({ offset: [0, 0.16, 0.55, 0.88, 1][i], translate: `${x * k}px ${y * k}px` }))
+  running.forEach((a) => a.cancel())
+  running = []
+  for (let i = 0; i < strikes; i++) {
+    const cut = bladeCut(i)
+    const shift = cutShift(cut, box.width, box.height, box.width * SLIDE, box.width * APART)
+    const back: [number, number] = [-shift[0], -shift[1]]
+    const timing: KeyframeAnimationOptions = { duration: SPLIT_MS, delay: 45 + i * gap, easing }
+    for (const el of card(false))
+      running.push(el.animate(moves(shift).map((k) => ({ ...k, clipPath: cutHalf(cut, 1) })), timing))
+    for (const el of card(true))
+      running.push(el.animate(moves(back).map((k) => ({ ...k, clipPath: cutHalf(cut, -1), opacity: 1 })), timing))
+    for (const els of plates.values()) {
+      const r = els[0].getBoundingClientRect()
+      const at: [number, number] = [((r.left + r.width / 2 - box.left) / box.width) * 100, ((r.top + r.height / 2 - box.top) / box.height) * 100]
+      const side = cutSide(cut, at) === 1 ? shift : back
+      for (const el of els) running.push(el.animate(moves(side), timing))
+    }
+  }
+}
+watch(cleaving, (n) => {
+  if (n > 0) void nextTick(() => playCleave(n))
+})
+onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 </script>
 
 <template>
-  <span class="scene-face" :class="{ 'scene-face--exhausted': exhausted, 'scene-face--focus': focus }">
+  <span ref="face" class="scene-face" :class="{ 'scene-face--exhausted': exhausted, 'scene-face--focus': focus }">
     <SceneEnemyArt class="scene-face__art" :image="image" />
     <img
       v-bind="$attrs"
@@ -63,6 +120,11 @@ const ring = computed(() =>
       :src="sceneEnemyFrame"
       alt=""
     />
+    <!-- the cleave's other half: the same art and frame, under the other side of the cut -->
+    <template v-if="cleaving">
+      <SceneEnemyArt class="scene-face__art scene-face__half-b" :image="image" aria-hidden="true" />
+      <img class="scene-face__frame scene-face__half-b" :src="sceneEnemyFrame" alt="" aria-hidden="true" />
+    </template>
     <SceneEnemyStats
       class="scene-face__stats"
       :fight="enemy?.modifiedFight"
@@ -138,6 +200,18 @@ const ring = computed(() =>
 .scene-face__stats,
 .scene-face__discs {
   z-index: 2;
+}
+
+/* The cleave's other half (playCleave): shown only while a strike moves it. */
+.scene-face__half-b {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scene-face__frame.scene-face__half-b {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 /* The map and the engaged token: discs hanging half off the bottom corners and a little past the

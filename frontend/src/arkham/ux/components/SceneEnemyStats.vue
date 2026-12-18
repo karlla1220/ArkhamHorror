@@ -44,13 +44,21 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
 
 <template>
   <span class="scene-stats">
-    <span class="scene-stats__gems">
+    <!-- One piece of the diamonds image a diamond, each clipped to its own: a blade's cleave moves
+         each with the side of the card it sits on (SceneEnemyFace), its number with it. -->
+    <span class="scene-stats__gems scene-stats__gem scene-stats__gem--fight" data-plate="fight">
+      <img :src="sceneEnemyGems" alt="" draggable="false" />
+    </span>
+    <span class="scene-stats__gems scene-stats__gem scene-stats__gem--health" data-plate="health">
       <img :src="sceneEnemyGems" alt="" draggable="false" />
       <SceneEnemyHealthRing v-if="reading" :reading="reading" :shot="shot" :locked="locked" />
     </span>
-    <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" :class="fightDrift && `scene-stats__n--${fightDrift}`" :style="figureInk(show(fight))">{{ show(fight) }}</span>
-    <span v-if="health !== undefined" class="scene-stats__n scene-stats__n--health" :class="{ 'scene-stats__n--hurt': hurt, 'scene-stats__n--hit': !!shot }" :style="figureInk(healthShown)">{{ healthShown }}</span>
-    <span v-if="evade !== undefined" class="scene-stats__n scene-stats__n--evade" :class="evadeDrift && `scene-stats__n--${evadeDrift}`" :style="figureInk(show(evade))">{{ show(evade) }}</span>
+    <span class="scene-stats__gems scene-stats__gem scene-stats__gem--evade" data-plate="evade">
+      <img :src="sceneEnemyGems" alt="" draggable="false" />
+    </span>
+    <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" data-plate="fight" :class="fightDrift && `scene-stats__n--${fightDrift}`" :style="figureInk(show(fight))">{{ show(fight) }}</span>
+    <span v-if="health !== undefined" class="scene-stats__n scene-stats__n--health" data-plate="health" :class="{ 'scene-stats__n--hurt': hurt, 'scene-stats__n--hit': !!shot }" :style="figureInk(healthShown)">{{ healthShown }}</span>
+    <span v-if="evade !== undefined" class="scene-stats__n scene-stats__n--evade" data-plate="evade" :class="evadeDrift && `scene-stats__n--${evadeDrift}`" :style="figureInk(show(evade))">{{ show(evade) }}</span>
   </span>
 </template>
 
@@ -81,6 +89,12 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
   width: 100%;
   max-width: none;
 }
+
+/* Each piece keeps its own diamond: the image split halfway between the diamonds' centres
+   (x 126, 348, 570 of its 690), so together they draw it whole. */
+.scene-stats__gem--fight > img { clip-path: inset(0 65.7% 0 0); }
+.scene-stats__gem--health > img { clip-path: inset(0 33.5% 0 34.3%); }
+.scene-stats__gem--evade > img { clip-path: inset(0 0 0 66.5%); }
 
 /* white with an ink outline in Teutonic, like the attack discs (the user's pick, for legibility) */
 .scene-stats__n {

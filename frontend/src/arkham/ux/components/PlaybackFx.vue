@@ -21,7 +21,7 @@ import { strikesFor } from '@/arkham/ux/components/fx/fxTiming'
  * - amount: total damage an attack deals (its strikes and its number / tokens).
  * - shots: the strikes to play instead (a defeat scene's N-1 before its finisher).
  * - showTokens: hide damage/horror tokens when the scene omits them.
- * - damage / horror / ghostImage: the hit FX's inputs. */
+ * - damage / horror / ghostImage: the hit FX's inputs; ghostImage also the blade's shear. */
 const props = withDefaults(
   defineProps<{
     kind: AttackFx | HitKind
@@ -56,6 +56,7 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
         'playback-fx--hit-damage': hitDamage > 0,
         'playback-fx--hit-horror': hitHorror > 0,
         'playback-fx--hit-both': hitDamage > 0 && hitHorror > 0,
+        'playback-fx--has-shear': kind === 'blade' && !!ghostImage && strikes > 0,
       },
     ]"
     :style="{ '--shots': Math.max(1, strikes) }"
@@ -63,7 +64,13 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
   >
     <AttackFirearmFx v-if="kind === 'firearm'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
     <AttackSpellFx v-else-if="kind === 'spell'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
-    <AttackBladeFx v-else-if="kind === 'blade'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
+    <AttackBladeFx
+      v-else-if="kind === 'blade'"
+      :strikes="strikes"
+      :amount="amount"
+      :show-tokens="showTokens"
+      :ghost-image="ghostImage"
+    />
     <AttackBluntFx v-else-if="kind === 'blunt'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
     <HitFx v-else :damage="hitDamage" :horror="hitHorror" :ghost-image="ghostImage" :show-tokens="showTokens" />
   </div>

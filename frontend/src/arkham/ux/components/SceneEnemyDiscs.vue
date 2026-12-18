@@ -28,12 +28,12 @@ const stamps = {
   <span class="scene-discs" :class="{ 'scene-discs--threat': threat }" :style="stamps">
     <span
       v-if="(damage ?? 0) > 0"
-      class="scene-discs__disc scene-discs__disc--damage"
+      class="scene-discs__disc scene-discs__disc--damage" data-plate="damage"
       :aria-label="`${t('hud.damage.addDamage')} ${damage}`"
     ><b>{{ damage }}</b></span>
     <span
       v-if="(horror ?? 0) > 0"
-      class="scene-discs__disc scene-discs__disc--horror"
+      class="scene-discs__disc scene-discs__disc--horror" data-plate="horror"
       :aria-label="`${t('hud.damage.addHorror')} ${horror}`"
     ><b>{{ horror }}</b></span>
   </span>
