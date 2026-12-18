@@ -999,6 +999,7 @@ onBeforeUnmount(() => {
           <PlaybackFx
             v-if="enemyDefeat.preShots > 0"
             :kind="enemyDefeat.cause"
+            :seed="current.seq"
             :amount="enemyDefeat.damage"
             :shots="enemyDefeat.preShots"
             :show-tokens="false"

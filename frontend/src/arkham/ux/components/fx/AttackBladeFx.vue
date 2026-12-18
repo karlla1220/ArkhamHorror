@@ -10,21 +10,23 @@ import { bladeCut, cutHalf, cutShift, cutStroke } from '@/arkham/ux/components/f
  * cut line. A scene card cleaves itself (SceneEnemyFace); a printed card (no scene face) is cut
  * here from copies of its own image (`ghostImage`): the two sides part along the cut and close
  * (560 ms). After the last strike the damage tokens split near the centre. */
-const props = defineProps<{ strikes: number; amount: number; showTokens: boolean; ghostImage: string | null }>()
+const props = defineProps<{ strikes: number; amount: number; showTokens: boolean; ghostImage: string | null; seed: number }>()
 
 const gradId = `fx-blade-grad-${useId()}`
 const gap = computed(() => strikeGapMs('blade', props.strikes))
 const ghostStyle = computed(() => (props.ghostImage ? { backgroundImage: `url(${JSON.stringify(props.ghostImage)})` } : undefined))
+// A strike's cut line lasts until the one after next starts: one earlier cut stays at most.
+const cutMs = computed(() => (props.strikes > 1 ? Math.min(620, 2 * gap.value) : 620))
 // A printed card is about 1.4 times as tall as wide; its copies part in its own width (cqw).
 const swings = computed(() =>
   Array.from({ length: props.strikes }, (_, i) => {
-    const cut = bladeCut(i)
-    const [sx, sy] = cutShift(cut, 100, 140, 9, 3)
+    const cut = bladeCut(props.seed, i)
+    const [sx, sy] = cutShift(cut, 100, 140, 5, 2)
     return {
       stroke: cutStroke(cut),
       a: cutHalf(cut, 1),
       b: cutHalf(cut, -1),
-      style: { '--d': `${i * gap.value}ms`, '--from-x': `${cut.from[0]}%`, '--from-y': `${cut.from[1]}%`, '--sx': `${sx}cqw`, '--sy': `${sy}cqw` },
+      style: { '--d': `${i * gap.value}ms`, '--cut-ms': `${cutMs.value}ms`, '--from-x': `${cut.from[0]}%`, '--from-y': `${cut.from[1]}%`, '--sx': `${sx}cqw`, '--sy': `${sy}cqw` },
     }
   }),
 )
@@ -91,7 +93,7 @@ const tokens = computed(() =>
 
 .playback-fx__cut {
   opacity: 0;
-  animation: fx-cutline 620ms calc(40ms + var(--d, 0ms)) ease-out both;
+  animation: fx-cutline var(--cut-ms, 620ms) calc(40ms + var(--d, 0ms)) ease-out both;
 }
 
 .playback-fx__cut line {

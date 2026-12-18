@@ -65,13 +65,13 @@ const ring = computed(() =>
  * drop. Played on the elements (Web Animations): each strike has its own cut, and every plate
  * its own side. */
 const SPLIT_MS = 560
-const SLIDE = 0.14
-const APART = 0.05
+const SLIDE = 0.08
+const APART = 0.03
 const face = ref<HTMLElement | null>(null)
 const cleaving = computed(() => (props.attack?.fx === 'blade' ? strikesFor('blade', props.attack.amount) : 0))
 let running: Animation[] = []
 
-function playCleave(strikes: number) {
+function playCleave(strikes: number, seed: number) {
   const root = face.value
   if (!root || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   const box = root.getBoundingClientRect()
@@ -88,7 +88,7 @@ function playCleave(strikes: number) {
   running.forEach((a) => a.cancel())
   running = []
   for (let i = 0; i < strikes; i++) {
-    const cut = bladeCut(i)
+    const cut = bladeCut(seed, i)
     const shift = cutShift(cut, box.width, box.height, box.width * SLIDE, box.width * APART)
     const back: [number, number] = [-shift[0], -shift[1]]
     const timing: KeyframeAnimationOptions = { duration: SPLIT_MS, delay: 45 + i * gap, easing }
@@ -105,7 +105,7 @@ function playCleave(strikes: number) {
   }
 }
 watch(cleaving, (n) => {
-  if (n > 0) void nextTick(() => playCleave(n))
+  if (n > 0) void nextTick(() => playCleave(n, props.attack?.seq ?? 0))
 })
 onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 </script>

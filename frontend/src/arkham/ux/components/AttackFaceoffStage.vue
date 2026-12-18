@@ -106,6 +106,7 @@ onBeforeUnmount(() => {
             v-if="preShotsReady && defeat.preShots > 0"
             :key="`${cutin.seq}-pre`"
             :kind="defeat.cause"
+            :seed="cutin.seq"
             :amount="cutin.damage"
             :shots="defeat.preShots"
             :show-tokens="false"

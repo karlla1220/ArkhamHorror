@@ -139,6 +139,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
         v-if="highlight.attackOf(enemy.id, enemy.cardId)"
         :kind="highlight.attackOf(enemy.id, enemy.cardId)!.fx"
         :amount="highlight.attackOf(enemy.id, enemy.cardId)!.amount"
+        :seed="highlight.attackOf(enemy.id, enemy.cardId)!.seq"
       />
     </button>
   </div>

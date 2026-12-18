@@ -3,10 +3,11 @@
  * and the scene card's own halves and plates (SceneEnemyFace), so the swing, the split and what
  * rides on each side agree.
  *
- * A cut runs through the card's box, from one edge point to another, in % of the box. The
- * first strike's is the harmony mockup's (top-right to bottom-left); the next ones go across,
- * along the other diagonal and down, so a strike train reads as separate swings, and whether
- * two plates part the same way or opposite ways follows from the cut, not from the plate. */
+ * A cut runs through the card's box, from one edge point to another, in % of the box. Each
+ * strike's goes a random way through the card's middle, seeded by the attack's log row: every
+ * seat draws the same swings for the same attack (playback is the same on every seat), and the
+ * next attack swings differently. Whether two plates part the same way or opposite ways follows
+ * from the cut, not from the plate. */
 export type Pt = readonly [number, number]
 
 export interface BladeCut {
@@ -14,15 +15,45 @@ export interface BladeCut {
   to: Pt
 }
 
-const CUTS: readonly BladeCut[] = [
-  { from: [100, 0], to: [0, 100] },
-  { from: [0, 46], to: [100, 54] },
-  { from: [0, 0], to: [100, 100] },
-  { from: [54, 0], to: [46, 100] },
-  { from: [100, 28], to: [0, 72] },
-]
+// mulberry32: a small seeded generator, the same numbers everywhere for the same seed.
+function seeded(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 
-export const bladeCut = (strike: number): BladeCut => CUTS[strike % CUTS.length]
+const round = (v: number) => Math.round(v * 100) / 100
+
+/** The cut through `p` (% of the box) at `angle` (radians), edge to edge. */
+export function cutThrough(p: Pt, angle: number): BladeCut {
+  const d: Pt = [Math.cos(angle), Math.sin(angle)]
+  // How far from p, going `sign` along d, before the line leaves the box.
+  const reach = (sign: 1 | -1) =>
+    Math.min(
+      ...[0, 1].flatMap((k) => {
+        const v = d[k] * sign
+        return v > 1e-9 ? [(100 - p[k]) / v] : v < -1e-9 ? [-p[k] / v] : []
+      }),
+    )
+  const ahead = reach(1)
+  const behind = reach(-1)
+  return {
+    from: [round(p[0] - d[0] * behind), round(p[1] - d[1] * behind)],
+    to: [round(p[0] + d[0] * ahead), round(p[1] + d[1] * ahead)],
+  }
+}
+
+/** Strike `strike`'s cut of the attack seeded `seed`: a random way through the card's middle. */
+export function bladeCut(seed: number, strike: number): BladeCut {
+  const next = seeded(Math.imul(seed + 1, 2654435761) + strike * 40503)
+  const angle = next() * Math.PI
+  return cutThrough([42 + next() * 16, 42 + next() * 16], angle)
+}
 
 const CORNERS: readonly Pt[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
 
