@@ -1240,7 +1240,9 @@ watch(realityAcidLightMetaActive, () => {
   realityAcidLightOverride.value = null
 })
 
-watch(question, async () => {
+// On every update, not just a new question: an update can move the highlighted card
+// (the hand, the map) while its question and its classes stay the same.
+watch(game, async () => {
   await nextTick()
   updateFocusLight()
 })
