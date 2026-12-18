@@ -13,7 +13,7 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import { reactionStackOf, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { mutedCardCodes, reactionStackOf, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -59,7 +59,7 @@ const skillTestOwnsReactions = computed(() => {
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
 
-const stack = computed(() => reactionStackOf(hub.value))
+const stack = computed(() => reactionStackOf(hub.value, mutedCardCodes(props.game, props.playerId)))
 
 const triggerGroups = computed(() => {
   const groups: Array<{
@@ -219,8 +219,10 @@ function triggerChoice(index: number) {
         />
       </div>
 
-      <div v-if="stack.skipChoice" class="skip-trigger-row">
+      <!-- With no skip (an action window) the row keeps only 🔕▾, the one way to mute a card. -->
+      <div v-if="hasTriggers" class="skip-trigger-row" :class="{ 'skip-trigger-row--mute-only': !stack.skipChoice }">
         <button
+          v-if="stack.skipChoice"
           type="button"
           class="skip-trigger-btn"
           :disabled="Boolean(skipAllInProgress)"
@@ -532,6 +534,9 @@ function triggerChoice(index: number) {
   align-items: stretch;
   gap: 4px;
   margin-top: 2px;
+}
+.skip-trigger-row--mute-only {
+  justify-content: flex-end;
 }
 
 .skip-all-btn {

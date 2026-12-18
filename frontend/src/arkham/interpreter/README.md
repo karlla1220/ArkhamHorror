@@ -114,7 +114,7 @@ off a message tag) are what tells them apart. No row counts choices except row 1
 | `windowKind`, `focusMode`, `activeFocusSurface` | `surface` |
 | `primarySlot`, `secondarySlots` | `kind` |
 | `actionDock` (13 buckets) | `kind === 'action'`, grouped by `actionCategory` (`choicesForCategory`) |
-| `reactionStack` (5 buckets + skip + windowTags) | `reactionStackOf(hub)`: `kind === 'trigger'` by `triggerKind`, `kind === 'skip'` (shared by the reaction dock and the skill test screen) |
+| `reactionStack` (5 buckets + skip + windowTags) | `reactionStackOf(hub, muted)` (a muted card leaves a window with no skip): `kind === 'trigger'` by `triggerKind`, `kind === 'skip'` (shared by the reaction dock and the skill test screen) |
 | `handChoices` | removed (no reader) |
 | `skillTestCommitChoices`, `skillTestUncommitChoices` | `kind === 'commit'`, `'uncommit'` |
 | `skillTestControls` | `kind === 'startTest'`, `'applyResults'` |

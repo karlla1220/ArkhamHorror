@@ -311,6 +311,21 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(at([play, skip], []), null, 'nothing muted')
     assert.equal(at([forced, skip], ['c01021']), null, 'a forced ability is never muted')
     assert.equal(at([play], ['c01088']), null, 'no skip to send')
+
+    // The dock's list: muted cards leave an action window's list (no skip); a skip window keeps them.
+    const stackAt = (choices, codes) => {
+      const base = makeBaseGame()
+      const game = makeBaseGame({
+        investigators: { ...base.investigators, ...muted(codes) },
+        assets: { 'asset-dog': { id: 'asset-dog', cardId: 'card-dog', cardCode: 'c01021', controller: 'inv-1', placement: { tag: 'InPlayArea', contents: 'inv-1' } } },
+        question: { [PLAYER_1]: { tag: 'ChooseOne', isWindow: true, choices } },
+      })
+      const s = reactionStackOf(interpretGameChoices(game, PLAYER_1), mutedCardCodes(game, PLAYER_1))
+      return s.reactions.length + s.fasts.length
+    }
+    assert.equal(stackAt([play, reaction], ['c01021']), 1, 'action window: the muted card is left out')
+    assert.equal(stackAt([play, reaction], []), 2, 'action window, nothing muted')
+    assert.equal(stackAt([play, reaction, skip], ['c01021']), 2, 'skip window: listed (passing is mutedSkip\'s)')
   })
 
   await t.test('a question of only forced abilities is the centre modal, one or several', () => {
