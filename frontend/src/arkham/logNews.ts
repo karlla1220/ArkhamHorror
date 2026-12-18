@@ -44,6 +44,7 @@ export function logOwner(game: Game, ref: LogRef | null): string | null {
   if (!ref?.entityId) return null
   if (ref.kind === 'RefInvestigator') return ref.entityId
   if (ref.kind === 'RefAsset') return game.assets?.[ref.entityId]?.controller ?? null
+  if (ref.kind === 'RefEvent') return game.events?.[ref.entityId]?.controller ?? null
   return null
 }
 

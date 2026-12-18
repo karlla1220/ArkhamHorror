@@ -73,6 +73,8 @@ const enemyArtPosition = artCrop('enemy')
 // enemy is already there, large.
 const subtitle = computed(() => {
   const tgt = target.value?.name
+  // A source card in the investigator's place already names the attack.
+  if (props.cutin.attackerArtPosition) return ''
   if (!props.cutin.weaponName) return t('hud.skillTest.actionName.Fight')
   return tgt ? `→ ${tgt} · ${props.cutin.weaponName}` : props.cutin.weaponName
 })
@@ -125,6 +127,8 @@ onBeforeUnmount(() => {
             :src="cutin.attackerFaceoffImage || cutin.attackerImage || ''"
             alt=""
             class="attack-faceoff__attacker-art"
+            :class="{ 'attack-faceoff__attacker-art--card': cutin.attackerArtPosition }"
+            :style="cutin.attackerArtPosition ? { '--attacker-art': cutin.attackerArtPosition } : undefined"
             draggable="false"
           />
         </div>
@@ -268,6 +272,14 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: cover;
   object-position: 40% 25%;
+}
+
+/* A source card in the investigator's place (no investigator behind the damage): its art, the
+   card zoomed in around it. */
+.attack-faceoff__attacker-art--card {
+  object-position: var(--attacker-art);
+  transform-origin: var(--attacker-art);
+  scale: 2;
 }
 
 .attack-faceoff__enemy {
