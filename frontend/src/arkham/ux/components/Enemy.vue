@@ -37,7 +37,6 @@ import SceneEnemyStats from '@/arkham/ux/components/SceneEnemyStats.vue'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/ux/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
-import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import ScarletKey from '@/arkham/ux/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
@@ -117,7 +116,6 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
-const attackCutin = useAttackCutin()
 const { hub, openEnemyPicker, openEntityPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 // A finger has no hover overlay to read an enemy by: a tap that answers nothing opens its card
 // view, as a place's tap does (Location.vue). An enemy off the map (pursuit) had no other way.
@@ -482,7 +480,7 @@ function onDrop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="enemy--outer" :class="[{ oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id) }, attackCutin.cardClassesOf(enemy.id, enemy.cardId)]" :data-enemy-id="enemy.id" v-bind="cardDrop">
+  <div class="enemy--outer" :class="{oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id)}" :data-enemy-id="enemy.id" v-bind="cardDrop">
     <div class="enemy">
       <Story v-if="enemyStory && !flipping" :story="enemyStory" :game="game" :playerId="playerId" @choose="choose"/>
       <template v-else>
