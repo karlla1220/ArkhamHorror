@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { BugAntIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
@@ -10,11 +10,14 @@ import { Game } from '@/arkham/types/Game'
 /* A swarm host's swarm cards, the same way at a location (Enemy.vue) and engaged beside a portrait
  * (CharacterThreatCluster): folded into one pill under the host -- a card on the table is one
  * enemy, the pill its swarm -- with the count only. They come out only when it matters:
- * - picked: when a question offers one of them as a target, or the pill is pressed, they fan out
- *   under it as scene cards (each with its own diamonds) to be chosen, pushing what lies below
- *   down rather than covering it; a new question folds them again;
+ * - picked: when a question offers one of them as a target, or the pill is pressed, they come out
+ *   as smaller scene cards (each with its own diamonds) in one column beside the host, away from
+ *   the location, and one dark region takes in the host and that column: smaller is the swarm,
+ *   the larger the enemy it belongs to, and the region where the swarm ends (gestalt: size and a
+ *   common region). What lies below moves down by as much as the column outgrows the host; a new
+ *   question folds them again;
  * - struck: the pill shakes a little (where it comes from), then the swarm card a played row
- *   hits comes out of it beside it and takes its weapon's FX as a scene card (Enemy.vue,
+ *   hits comes out of it beside it, at the column's size, and takes its weapon's FX as a scene card (Enemy.vue,
  *   PlaybackFx), all its strikes on the one card out, then goes back in; one defeated while out
  *   vanishes where it is instead, the pill's count dropping.
  * Enemy.vue draws each one (atLocation: a scene card), so its rings, choices and FX come with it. */
@@ -50,10 +53,37 @@ const struck = computed(
 const lastOut = ref<string | null>(null)
 watch(struck, (e) => { if (e) lastOut.value = e.id })
 const outGone = computed(() => lastOut.value !== null && !props.game.enemies[lastOut.value])
+
+// The fan stands beside the host (the element before this pile, in Enemy.vue and the cluster
+// alike), from the host's top: measured in layout px (offsets, unaffected by the map's zoom).
+const pileEl = ref<HTMLElement | null>(null)
+const fanEl = ref<HTMLElement | null>(null)
+const hostTop = ref(0)
+// The region lies just under the host, in the host's own stack (an engaged card has one, z-index 2,
+// over its cluster's tint; a location's enemy none).
+const regionZ = ref(-1)
+const extra = ref(0)
+function measure() {
+  const pile = pileEl.value
+  const host = pile?.previousElementSibling as HTMLElement | null
+  if (!pile || !host) return
+  hostTop.value = host.offsetTop - pile.offsetTop
+  regionZ.value = (Number.parseInt(getComputedStyle(host).zIndex, 10) || 0) - 1
+  const fan = fanEl.value
+  const below = pile.offsetHeight - extra.value
+  extra.value = fan ? Math.max(0, fan.offsetTop + fan.offsetHeight - below) : 0
+}
+const resize = new ResizeObserver(() => measure())
+watch(fanEl, (el, old) => {
+  if (old) resize.unobserve(old)
+  if (el) resize.observe(el)
+  void nextTick(measure)
+})
+onBeforeUnmount(() => resize.disconnect())
 </script>
 
 <template>
-  <div v-if="swarm.length > 0" class="swarm-pile">
+  <div v-if="swarm.length > 0" ref="pileEl" class="swarm-pile" :class="{ 'swarm-pile--fanned': fanned }">
     <button
       type="button"
       class="swarm-indicator"
@@ -68,19 +98,22 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
       </Transition>
     </button>
 
-    <div v-if="fanned" class="swarm-pile__fan">
+    <template v-if="fanned">
+    <div class="swarm-pile__region" :class="`swarm-pile__region--${side}`" :style="{ top: `${hostTop}px`, zIndex: regionZ }" aria-hidden="true" />
+    <div ref="fanEl" class="swarm-pile__fan" :class="`swarm-pile__fan--${side}`" :style="{ top: `${hostTop}px` }">
       <Enemy
-        v-for="(enemy, i) in swarm"
+        v-for="enemy in swarm"
         :key="enemy.id"
         :enemy="enemy"
         :game="game"
         :playerId="playerId"
         :atLocation="true"
         class="swarm-pile__card"
-        :style="{ '--i': i - (swarm.length - 1) / 2 }"
         @choose="emit('choose', $event)"
       />
     </div>
+    <div class="swarm-pile__spacer" :style="{ height: `${extra}px` }" />
+    </template>
 
     <Transition :name="outGone ? 'swarm-vanish' : 'swarm-pop'">
       <div v-if="struck && !fanned" :key="struck.id" class="swarm-pile__popped" :class="`swarm-pile__popped--${side}`">
@@ -92,9 +125,26 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
 
 <style scoped>
 .swarm-pile {
+  /* a swarm card out of the pill: smaller than its host, the enemy it belongs to */
+  --swarm-card-width: calc(var(--scene-enemy-width) * 0.7);
   position: relative;
   margin-top: 3px;
   z-index: var(--z-index-20);
+}
+
+/* Fanned: no stack of its own, so the region can lie just under the host (regionZ);
+   the pill and the column keep the pile's height over the cards around them. */
+.swarm-pile--fanned {
+  z-index: auto;
+}
+
+.swarm-pile--fanned .swarm-indicator,
+.swarm-pile--fanned .swarm-pile__fan {
+  z-index: var(--z-index-20);
+}
+
+.swarm-pile--fanned .swarm-indicator {
+  position: relative;
 }
 
 .swarm-indicator {
@@ -148,29 +198,50 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
   font-variant-numeric: tabular-nums;
 }
 
-/* Fanned out under the pill, in the column's own flow: a short cascade, each tilted a little from
-   the middle, stacked as the engagement cluster stacks its cards (its diamonds over the lower part
-   of the card above). In the flow, so the enemies below move down rather than being covered, and
-   it stays in the column's width. */
+/* Fanned: one column of the smaller cards beside the host, its diamonds level with the host's
+   (both rise 166/765 of their width past the card's top), away from the location. */
 .swarm-pile__fan {
+  --scene-enemy-width: var(--swarm-card-width);
+  position: absolute;
+  left: calc(100% + 8px);
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin-top: calc(var(--swarm-card-width) * -0.217);
   animation: swarm-fan-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.swarm-pile__fan--left {
+  left: auto;
+  right: calc(100% + 8px);
 }
 
 .swarm-pile__card {
   flex: none;
-  margin-top: calc(var(--scene-enemy-width) * 0.217);
-  rotate: calc(var(--i) * 4deg);
+  margin-top: calc(var(--scene-enemy-width) * 0.217 + 2px);
 }
 
-.swarm-pile__card + .swarm-pile__card {
-  margin-top: calc(var(--scene-enemy-width) * -0.168);
+/* The host and its column in one region: dark, a candle's edge. Under both (regionZ). */
+.swarm-pile__region {
+  position: absolute;
+  left: -5px;
+  right: calc(-1 * (var(--swarm-card-width) + 13px));
+  bottom: -4px;
+  margin-top: calc(var(--scene-enemy-width) * -0.217 - 5px);
+  border-radius: 8px;
+  background: rgba(10, 8, 6, 0.55);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--usable) 50%, transparent);
+  pointer-events: none;
+  animation: swarm-fan-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.swarm-pile__region--left {
+  left: calc(-1 * (var(--swarm-card-width) + 13px));
+  right: -5px;
 }
 
 @keyframes swarm-fan-in {
-  from { opacity: 0; translate: 0 -12px; }
+  from { opacity: 0; }
 }
 
 /* The cue before a card comes out: the pill shakes, once. */
@@ -206,6 +277,7 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
 /* The struck one, out of the pill beside it for its hit (after the cue), then back in. */
 .swarm-pile__popped {
   --from: -0.9;
+  --scene-enemy-width: var(--swarm-card-width);
   position: absolute;
   left: calc(100% + 8px);
   bottom: 0;
@@ -246,7 +318,8 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .swarm-pile__fan { animation: none; }
+  .swarm-pile__fan,
+  .swarm-pile__region { animation: none; }
   .swarm-pop-enter-active,
   .swarm-pop-leave-active,
   .swarm-vanish-leave-active,
