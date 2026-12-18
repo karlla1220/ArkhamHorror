@@ -1995,11 +1995,8 @@ const spentKeys = computed(() => props.scenario.keys)
 // (InPlayArea) are filtered out here.
 // The same array while no location changed (each keeps its object, shareUnchanged): the
 // watches on it (cell sizes, lines, offsets) then run only when a location does.
-const locations = computed((prev?: Game['locations'][string][]) => {
-  const next = Object.values(props.game.locations).
-    filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos")
-  return prev && prev.length === next.length && prev.every((l, i) => l === next[i]) ? prev : next
-})
+const locations = computed<Game['locations'][string][]>((prev) => sameKeys(prev, Object.values(props.game.locations).
+  filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos")))
 // The zoom margins follow the grid's size alone (gridSizeObserver) and the zoom paths; a
 // location coming or going resizes the grid, so no watch on locations here.
 watch(layoutPadding, updateScrollMargins, { flush: 'post' })
