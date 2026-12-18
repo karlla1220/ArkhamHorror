@@ -1047,11 +1047,14 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
 }
 
 /* The reaction dock's groups, shared by the dock and the skill test screen. Only one skip
- * button: a second skip (Done beside Skip Triggers) is still a choice, listed with the rest. */
-export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }): ReactionStackBuckets {
-  const triggers = choicesOf(hub, 'trigger')
-  const byTrigger = (kind: TriggerKind) => triggers.filter((c) => c.triggerKind === kind)
+ * button: a second skip (Done beside Skip Triggers) is still a choice, listed with the rest.
+ * A window with no skip is an action window (your turn, End Turn beside it): there a muted card
+ * (🔕) is left out of the list, still offered on its own card; a window with a skip is passed
+ * for it instead (mutedSkip). */
+export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }, muted: Set<string> = new Set()): ReactionStackBuckets {
   const [skipChoice = null, ...otherSkips] = choicesOf(hub, 'skip')
+  const triggers = choicesOf(hub, 'trigger').filter((c) => skipChoice || !muted.has(muteCardCode(c) ?? ''))
+  const byTrigger = (kind: TriggerKind) => triggers.filter((c) => c.triggerKind === kind)
   return {
     forced: byTrigger('forced'),
     reactions: byTrigger('reaction'),
