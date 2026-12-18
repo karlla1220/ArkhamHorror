@@ -8,6 +8,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import { useSettings } from '@/stores/settings'
 import Treachery from '@/arkham/ux/components/Treachery.vue'
+import { sameKeys } from '@/arkham/ux/components/groupKeys'
 
 export interface Props {
   game: Game
@@ -112,13 +113,15 @@ defineExpose({ holdZoom, followZoom, releaseZoom })
 const scaled = (px: number) => px * mapZoom.value
 const allLocations = computed(() => Object.values(props.game.locations))
 
-const locations = computed(() =>
-  allLocations.value.filter(a => a.placement === null && a.label !== 'cosmos')
+// sameKeys: the lists the redraw watches read keep their array while their members keep
+// their objects (shareUnchanged), so an update that moves no line measures none.
+const locations = computed<Game['locations'][string][]>((prev) =>
+  sameKeys(prev, allLocations.value.filter(a => a.placement === null && a.label !== 'cosmos'))
 )
 
 
-const enemies = computed(() =>
-  Object.values(props.game.enemies).filter(a => a.asSelfLocation && a.placement.tag === "AtLocation")
+const enemies = computed<Game['enemies'][string][]>((prev) =>
+  sameKeys(prev, Object.values(props.game.enemies).filter(a => a.asSelfLocation && a.placement.tag === "AtLocation"))
 )
 
 const fateOfTheValeEnemyLocations: Record<string, string> = {
@@ -187,10 +190,10 @@ const withGroups = (ids: Iterable<string>): Set<string> => {
   }
   return out
 }
-const seatLocationEnds = computed(() => {
-  const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
-  return withGroups(investigator?.location ? [investigator.location] : [])
-})
+const seatInvestigator = computed(() => Object.values(props.game.investigators).find(i => i.playerId === props.playerId))
+const seatLocationEnds = computed(() =>
+  withGroups(seatInvestigator.value?.location ? [seatInvestigator.value.location] : []),
+)
 // A move names its destination one of two ways: as the target of a location choice,
 // or -- the basic move in a player window -- as the source of the destination's own
 // Move ability (AbilityLabel from LocationSource). Either way it is a location ref.
@@ -339,7 +342,8 @@ const betweenTreacheries = computed(() =>
     })
 )
 
-const trackedConnections = computed(() => new Set(betweenTreacheries.value.map(t => t.connection)))
+const trackedConnectionKeys = computed<string[]>((prev) => sameKeys(prev, betweenTreacheries.value.map(t => t.connection)))
+const trackedConnections = computed(() => new Set(trackedConnectionKeys.value))
 
 function midpointStyle(connection: string) {
   const point = midpoints.value[connection]
@@ -801,7 +805,7 @@ function makeOrUpdateConnectionPath(candidate: ConnectionCandidate, curveOffset 
   if (connection === mineCartNextConnection()) path.classList.add('mine-cart-next-line')
   else path.classList.remove('mine-cart-next-line')
 
-  const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
+  const investigator = seatInvestigator.value
   const fromLeft = !!investigator && leftDivId === investigator.location && investigator.connectedLocations.includes(rightDivId)
   const fromRight = !!investigator && rightDivId === investigator.location && investigator.connectedLocations.includes(leftDivId)
   const activeLine = fromLeft || fromRight
@@ -840,7 +844,7 @@ function makeOrUpdateLine(div1: HTMLElement, div2: HTMLElement, className?: stri
   const x2 = offsetTrackLine && vertical ? (rRect.left - svgRect.left) + (rRect.width * 0.78) : rCenterX
   const y2 = offsetTrackLine && !vertical ? (rRect.top - svgRect.top) + (rRect.height * 0.8) : rCenterY
 
-  const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
+  const investigator = seatInvestigator.value
   const activeLine =
     !!investigator &&
     (
@@ -1150,7 +1154,7 @@ function oneWayRoute(srcDiv: HTMLElement, dstDiv: HTMLElement, connection: strin
 
   const srcId = srcDiv.dataset.id
   const dstId = dstDiv.dataset.id
-  const investigator = Object.values(props.game.investigators).find(i => i.playerId === props.playerId)
+  const investigator = seatInvestigator.value
   const activeLine =
     !!investigator &&
     srcId === investigator.location &&
@@ -1373,10 +1377,11 @@ function locationGeometrySignature(): string {
 }
 
 // The svg sits in the map stage with every card it joins, so a scroll of the map (or any
-// ancestor) moves lines and cards together: nothing to redraw. Only scrolls inside need it.
+// ancestor) moves lines and cards together: nothing to redraw. Only scrolls inside the stage
+// need it -- not the log's, which scrolls to its new row on every update.
 function onScroll(e: Event) {
   const target = e.target
-  if (svgEl && target instanceof Node && target.contains(svgEl)) return
+  if (!(target instanceof Node) || target.contains(svgEl) || !svgEl?.parentElement?.contains(target)) return
   requestConnectionUpdate()
 }
 
@@ -1509,9 +1514,10 @@ watch(() => props.enableCosmicEmissaryAnimation, () => { requestConnectionUpdate
 watch(() => props.allowCurvedPaths, () => { requestConnectionUpdate() }, { flush: 'post' })
 watch(mapZoom, () => { requestConnectionUpdate() }, { flush: 'post' })
 watch(trackedConnections, () => { requestConnectionUpdate() }, { flush: 'post' })
-// A new question can open or close lines without anything on the board moving.
+// A new question, or what the seat's investigator is connected to, can open or close lines
+// without anything on the board moving.
 watch(
-  () => [...seatLocationEnds.value, '|', ...moveDestinationEnds.value].join(','),
+  () => [...seatLocationEnds.value, '|', ...moveDestinationEnds.value, '|', ...(seatInvestigator.value?.connectedLocations ?? [])].join(','),
   () => { requestConnectionUpdate() },
   { flush: 'post' },
 )
