@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { cardImage, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { renderLogPart } from '@/arkham/logTranscript'
@@ -48,7 +48,7 @@ import {
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
-import { enemyDefeatTiming, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { enemyDefeatTiming, shotTimesMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -378,7 +378,8 @@ function buildAttackCutin(
       : null
   const attackerName = localizedInvestigatorName(inv.name.title)
   const attackerPortrait = portraitThumb(inv.cardCode, '', 130)
-  const attackerCardArt = thumbOf(cardImage(inv.cardCode), 360)
+  // The face-off sets the two illustrations full-bleed against each other: the printed portrait.
+  const attackerCardArt = portraitImage(inv.cardCode)
 
   if (pairedDefeat) {
     const cause = enemyDefeatCause(pairedDefeat, fresh, lookupTraits)
@@ -397,7 +398,8 @@ function buildAttackCutin(
         attackerFaceoffImage: attackerCardArt,
         weaponName,
         verb: t('hud.announce.verb.enemyDefeated'),
-        targets: [targetChip],
+        // Its illustration full-bleed, cropped from the printed card (a thumbnail would blur).
+        targets: [{ ...targetChip, image: targetRef.cardCode ? cardImage(targetRef.cardCode) : targetChip.image }],
         damage,
         horror: 0,
         defeat: { cause, preShots, strikeAtMs, finisherAtMs, sceneMs, sentence },
@@ -712,6 +714,19 @@ async function playEdCutin(
     } else {
       playSfx(next.sound)
       highlight.setPlaying(next)
+      // An investigator's gun: the tracer from the shooter's card to the one shot, at each shot.
+      const shooter = attackerEl?.getBoundingClientRect()
+      const shotAt = targetEls[0]?.getBoundingClientRect()
+      const box = container?.getBoundingClientRect()
+      const cur = attackCutin.active.value
+      if (!reduced && ed.direction === 'investigator' && ed.fx === 'firearm' && shooter && shotAt && box && cur) {
+        const x = shooter.left + shooter.width / 2 - box.left
+        const y = shooter.top + shooter.height / 2 - box.top
+        const dx = shotAt.left + shotAt.width / 2 - box.left - x
+        const dy = shotAt.top + shotAt.height / 2 - box.top - y
+        const shot = { x, y, length: Math.hypot(dx, dy), angle: Math.atan2(dy, dx), at: shotTimesMs(strikesFor('firearm', ed.damage)) }
+        attackCutin.setActive({ ...cur, shot })
+      }
     }
 
     // An investigator's attack plays a strike per point of damage (fxTiming): the strikes past

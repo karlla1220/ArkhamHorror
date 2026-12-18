@@ -2,14 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
+import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
+import { GUN_AIM_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 import type { AttackCutinState } from '@/arkham/composables/useAttackCutin'
+import { artCrop } from '@/arkham/cardImages'
 
 /* A · 정면 대치 (Head-to-Head Face-Off) — played exclusively when an investigator's attack
  * defeats an enemy (paired via log order `defeatedByDamage`), replacing a separate defeat
- * scene so the lethal strike and 4-way restrained defeat play as one unified moment:
- * - PC: investigator art on the left lunges right (or kicks back on firearm) against the
- *   enemy's reusable `EnemyDefeatArt` on the right.
- * - Mobile (≤ 1100px): enemy `EnemyDefeatArt` on top, investigator art on bottom lunging up.
+ * scene so the lethal strike and 4-way restrained defeat play as one unified moment. Laid out
+ * as the harmony mockup's A: the two illustrations full-bleed, facing each other, their far
+ * edges fading into the dark.
+ * - PC: the investigator's portrait on the left lunges right (or kicks back on firearm)
+ *   against the enemy's illustration (its card cropped to the art, in EnemyDefeatArt) right.
+ * - Mobile (≤ 1100px): the enemy on top, the investigator below lunging up.
  * - Pre-shots (`N - 1`, tokens off) play in `EnemyDefeatArt`'s slot right as the attacker
  *   strikes, followed by the finalized 4-way defeat finisher (no stamp on the card). */
 const props = defineProps<{
@@ -19,6 +24,15 @@ const props = defineProps<{
 const defeat = computed(() => props.cutin.defeat!)
 const target = computed(() => props.cutin.targets[0] ?? null)
 const isFirearm = computed(() => defeat.value.cause === 'firearm')
+// A gun's shots, a tracer each: the N-1 before the finisher as their holes land, then the last as
+// the finisher fires (FinisherFirearmFx's flash at --defeat-at).
+const shotTimes = computed(() => {
+  const { preShots, strikeAtMs, finisherAtMs } = defeat.value
+  const gap = strikeGapMs('firearm', preShots)
+  return [...Array.from({ length: preShots }, (_, i) => strikeAtMs + GUN_AIM_MS + i * gap), finisherAtMs]
+})
+// The enemy's card shows its illustration alone, where an enemy's art sits on the card.
+const enemyArtPosition = artCrop('enemy')
 
 const subtitle = computed(() => {
   const tgt = target.value?.name
@@ -100,6 +114,15 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <AttackShotFx
+      v-if="isFirearm"
+      x="var(--shot-x)"
+      y="var(--shot-y)"
+      length="var(--shot-length)"
+      angle="var(--shot-angle)"
+      :at="shotTimes"
+    />
+
     <!-- Bottom title: legible at a glance without a panel header -->
     <div class="attack-faceoff__title">
       <span class="attack-faceoff__kicker">{{ cutin.verb }}</span>
@@ -115,14 +138,14 @@ onBeforeUnmount(() => {
   --faceoff-accent: var(--usable);
   --dx: 1;
   --dy: 0;
+  /* The gun's line: from the investigator's side across to the enemy's (the mockup's .shot). */
+  --shot-x: 36%;
+  --shot-y: 46%;
+  --shot-length: 34vw;
+  --shot-angle: -6deg;
   position: fixed;
   inset: 0;
   z-index: 1100;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px 24px 28px;
   pointer-events: none;
   word-break: keep-all;
 }
@@ -157,25 +180,24 @@ onBeforeUnmount(() => {
   animation: faceoff-flash 360ms ease-out var(--faceoff-finisher, 560ms) forwards;
 }
 
+/* The harmony mockup's A: the two illustrations full-bleed, facing each other, their far
+   edges fading into the dark (PC: the investigator left, the enemy right). */
 .attack-faceoff__duel {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 2;
-  width: min(920px, 94vw);
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(20px, 5vw, 72px);
 }
 
 .attack-faceoff__attacker {
-  position: relative;
-  width: clamp(220px, 34vw, 380px);
-  aspect-ratio: 1.28;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: absolute;
+  left: 4%;
+  top: 6%;
+  width: 44%;
+  height: 84%;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 14%, #000 70%, transparent),
+    linear-gradient(transparent, #000 10%, #000 80%, transparent);
+  mask-composite: intersect;
   animation: faceoff-atk-lunge var(--faceoff-lunge, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -184,17 +206,8 @@ onBeforeUnmount(() => {
 }
 
 .attack-faceoff__attacker-frame {
-  position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1.5px solid color-mix(in srgb, var(--faceoff-accent) 58%, transparent);
-  box-shadow:
-    0 22px 48px rgba(0, 0, 0, 0.85),
-    0 0 28px color-mix(in srgb, var(--faceoff-accent) 22%, transparent);
-  background: var(--gothic-obsidian-bottom);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 84%, transparent 100%);
 }
 
 .attack-faceoff__attacker-art {
@@ -202,30 +215,56 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 38% 24%;
+  object-position: 40% 25%;
 }
 
 .attack-faceoff__enemy {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: absolute;
+  right: 2%;
+  top: 2%;
+  width: 52%;
+  height: 88%;
+  mask-image:
+    linear-gradient(270deg, transparent, #000 12%, #000 72%, transparent),
+    linear-gradient(transparent, #000 10%, #000 80%, transparent);
+  mask-composite: intersect;
   animation: faceoff-enemy-enter var(--faceoff-lunge, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .attack-faceoff__enemy-art {
-  --defeat-art-width: clamp(190px, 23vw, 275px);
-  --defeat-art-max-height: min(56vh, 390px);
+  --defeat-art-width: 100%;
+  --defeat-art-height: 100%;
+  --defeat-art-max-width: none;
+  --defeat-art-max-height: none;
+  --defeat-art-fit: cover;
+  --defeat-art-position: v-bind(enemyArtPosition);
+  /* An enemy's art fills the foot of its card, about half its height: past the text box. */
+  --defeat-art-zoom: 2.1;
+  width: 100%;
+  height: 100%;
+}
+
+/* Where the browser can (object-view-box: Chromium) the card is cut to its art window itself,
+   so the art covers the side whatever its shape (a phone's wide band, a fold's near square). */
+@supports (object-view-box: inset(0)) {
+  .attack-faceoff__enemy-art {
+    --defeat-art-zoom: 1;
+    --defeat-art-view-box: inset(64% 3% 3% 3%);
+    --defeat-art-position: 50% 35%;
+  }
 }
 
 .attack-faceoff__title {
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7%;
   z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-top: 8px;
+  margin: 0 auto;
   max-width: min(640px, 92vw);
   animation: faceoff-title-in 360ms 120ms ease-out both;
 }
@@ -352,22 +391,25 @@ onBeforeUnmount(() => {
   .attack-faceoff {
     --dx: 0;
     --dy: -1;
-    padding: 16px 14px 24px;
+    --shot-x: 50%;
+    --shot-y: 68%;
+    --shot-length: 38vh;
+    --shot-angle: -90deg;
   }
-  .attack-faceoff__duel {
-    flex-direction: column-reverse;
-    gap: 16px;
-  }
-  .attack-faceoff__enemy-art {
-    --defeat-art-width: min(46vw, 210px);
-    --defeat-art-max-height: min(38vh, 290px);
+  .attack-faceoff__enemy {
+    left: 0;
+    right: auto;
+    top: 2%;
+    width: 100%;
+    height: 50%;
+    mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
   }
   .attack-faceoff__attacker {
-    width: min(82vw, 310px);
-    aspect-ratio: 1.55;
-  }
-  .attack-faceoff__attacker-frame {
-    mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 88%, transparent 100%);
+    left: 0;
+    top: 42%;
+    width: 100%;
+    height: 46%;
+    mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
   }
   .attack-faceoff__flash {
     background: radial-gradient(

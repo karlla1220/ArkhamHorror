@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { mapEntityElement } from '@/arkham/boardAnchor'
 import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
+import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
 
 /* E + D-1 overlay mounted directly inside `.location-cards-container` (outside
  * `.location-cards-scroller`, so it never scales while the board camera zooms):
@@ -82,6 +83,16 @@ const subtitle = computed(() => {
       aria-hidden="true"
     />
   </transition>
+
+  <AttackShotFx
+    v-if="activeEd?.shot"
+    :key="`shot-${activeEd.seq}`"
+    :x="`${activeEd.shot.x}px`"
+    :y="`${activeEd.shot.y}px`"
+    :length="`${activeEd.shot.length}px`"
+    :angle="`${activeEd.shot.angle}rad`"
+    :at="activeEd.shot.at"
+  />
 
   <transition name="cutin-ribbon" mode="out-in">
     <div
