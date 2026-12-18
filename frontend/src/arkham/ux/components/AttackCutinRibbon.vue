@@ -264,6 +264,7 @@ const subtitle = computed(() => {
   );
 }
 
+/* Both rules run behind the pictures (attacker, target chips): ::after alone would paint over them. */
 .attack-cutin-ribbon__band::before {
   top: 0;
 }
@@ -274,6 +275,7 @@ const subtitle = computed(() => {
 
 .attack-cutin-ribbon__attacker {
   position: relative;
+  z-index: 1;
   width: 74px;
   height: 74px;
   margin: -10px 0;
@@ -330,6 +332,7 @@ const subtitle = computed(() => {
 
 .attack-cutin-ribbon__chip {
   position: relative;
+  z-index: 1;
   width: 36px;
   height: 44px;
   border-radius: 5px;
