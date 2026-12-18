@@ -6,6 +6,7 @@ import FinisherBluntFx from '@/arkham/ux/components/fx/FinisherBluntFx.vue'
 import FinisherFirearmFx from '@/arkham/ux/components/fx/FinisherFirearmFx.vue'
 import FinisherSpellFx from '@/arkham/ux/components/fx/FinisherSpellFx.vue'
 import { playCleaves } from '@/arkham/ux/components/fx/cleave'
+import { playPunches } from '@/arkham/ux/components/fx/punch'
 import { strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 
 /* Reusable defeated-enemy card art with a cause-specific restrained defeat finisher (no
@@ -52,10 +53,16 @@ let cleaveTimer: ReturnType<typeof setTimeout> | null = null
 // A blade's strikes before the finisher cleave the finisher's own two halves and close, as the
 // map's card does (fx/cleave), their arcs drawn by the PlaybackFx in the slot. Started at the
 // first strike, when the art has its size.
+// A blow's strikes (fx/punch) squash and knock the art itself the same way, its rings drawn by
+// the PlaybackFx in the slot.
 onMounted(() => {
-  if (props.cause !== 'blade' || props.preShots <= 0) return
+  if ((props.cause !== 'blade' && props.cause !== 'blunt') || props.preShots <= 0) return
   cleaveTimer = setTimeout(() => {
     const root = body.value
+    if (root && props.cause === 'blunt') {
+      cleaves = playPunches({ box: root, body: [root] }, props.seed, props.preShots, 0, strikeGapMs('blunt', props.preShots))
+      return
+    }
     const a = root?.querySelector('.enemy-defeat-art__half--top')
     const b = root?.querySelector('.enemy-defeat-art__half--bot')
     if (root && a && b) cleaves = playCleaves({ box: root, sideA: [a], sideB: [b] }, props.seed, props.preShots, 45, strikeGapMs('blade', props.preShots))
@@ -86,7 +93,7 @@ const rootStyle = computed(() => ({
         :is="FINISHERS[cause] ?? FinisherBluntFx"
         :src="src"
         :alt="alt"
-        v-bind="cause === 'blade' ? { seed, strike: preShots } : {}"
+        v-bind="cause === 'blade' || cause === 'blunt' ? { seed, strike: preShots } : {}"
       >
         <template v-if="$slots.default" #default><slot /></template>
       </component>

@@ -19,6 +19,7 @@ import { enemyHealthReading } from '@/arkham/enemyHealth'
 import type { BoardAttack } from '@/arkham/composables/useBoardHighlight'
 import { strikeGapMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { playCleaves } from '@/arkham/ux/components/fx/cleave'
+import { playPunches } from '@/arkham/ux/components/fx/punch'
 import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import type { Enemy } from '@/arkham/types/Enemy'
 
@@ -68,20 +69,40 @@ const face = ref<HTMLElement | null>(null)
 const cleaving = computed(() => (props.attack?.fx === 'blade' ? strikesFor('blade', props.attack.amount) : 0))
 let running: Animation[] = []
 
-function playCleave(strikes: number, seed: number) {
-  const root = face.value
-  if (!root) return
-  const card = (b: boolean) => [...root.children].filter((el) => el.matches('.scene-face__art, .scene-face__frame') && el.matches('.scene-face__half-b') === b)
+// The card's plates, each the elements that move as one: a disc's parts, the token rail.
+function platesOf(root: HTMLElement): Element[][] {
   const plates = new Map<string, Element[]>()
   for (const el of root.querySelectorAll('[data-plate]')) plates.set(el.getAttribute('data-plate')!, [...(plates.get(el.getAttribute('data-plate')!) ?? []), el])
   const rail = root.querySelector(':scope > .scene-face__tokens')
   if (rail) plates.set('tokens', [rail])
+  return [...plates.values()]
+}
+
+function playCleave(strikes: number, seed: number) {
+  const root = face.value
+  if (!root) return
+  const card = (b: boolean) => [...root.children].filter((el) => el.matches('.scene-face__art, .scene-face__frame') && el.matches('.scene-face__half-b') === b)
+  const plates = platesOf(root)
   running.forEach((a) => a.cancel())
   // 45 ms: the blade's arc has swept in (AttackBladeFx).
-  running = playCleaves({ box: root, sideA: card(false), sideB: card(true), plates: [...plates.values()], revealB: true }, seed, strikes, 45, strikeGapMs('blade', strikes))
+  running = playCleaves({ box: root, sideA: card(false), sideB: card(true), plates, revealB: true }, seed, strikes, 45, strikeGapMs('blade', strikes))
 }
 watch(cleaving, (n) => {
   if (n > 0) void nextTick(() => playCleave(n, props.attack?.seq ?? 0))
+})
+/* A blow (fx/punch) moves the card itself the same way: its art and frame squash where it lands
+ * and are knocked along it, its plates follow a beat behind, its diamonds stay put. */
+const punching = computed(() => (props.attack?.fx === 'blunt' ? strikesFor('blunt', props.attack.amount) : 0))
+// Keyed on the row too: two blows of the same damage in a row each play.
+watch([punching, () => props.attack?.seq], ([n]) => {
+  if (n <= 0) return
+  void nextTick(() => {
+    const root = face.value
+    if (!root) return
+    running.forEach((a) => a.cancel())
+    const body = [...root.querySelectorAll(':scope > .scene-face__art, :scope > .scene-face__frame')]
+    running = playPunches({ box: root, body, plates: platesOf(root).flat() }, props.attack?.seq ?? 0, n, 0, strikeGapMs('blunt', n))
+  })
 })
 onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 </script>
