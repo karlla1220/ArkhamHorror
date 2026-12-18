@@ -290,13 +290,25 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* A volley's kills share the enemy's side: a grid of --pack-cols, three as a triangle. */
+/* A volley's kills share the enemy's side: a grid of --pack-cols, three as a triangle. The side
+   reaches further in and every art melts into the dark at its edges, as the one enemy's does: no
+   card's border shows, the arts only meet. */
 .attack-faceoff__enemy--pack {
   display: grid;
   grid-template-columns: repeat(var(--pack-cols), minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: 3%;
-  padding: 3% 6%;
+  right: 0;
+  top: 0;
+  width: 62%;
+  height: 94%;
+}
+
+.attack-faceoff__enemy--pack .attack-faceoff__cell {
+  scale: 1.14;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent),
+    linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-composite: intersect;
 }
 
 .attack-faceoff__enemy--triangle {
