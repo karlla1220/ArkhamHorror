@@ -25,6 +25,18 @@ export function enemyHealthReading(enemy: {
   return { max, dealt, pending, left: max === null ? null : Math.max(0, max - dealt) }
 }
 
+/* The health the map shows while damage rows on the enemy wait to be played (재생): the `held`
+ * damage they deal is taken back off, so it drops as their blows land (useBoardHighlight's heldOf).
+ * Off the tokens, not the health left: an enemy that is not defeated can hold more damage than its
+ * health, and the rows' damage added to a health left of 0 would show it with more than it had.
+ * Pending damage (dealt, not placed) goes back first: a delayed hit's row tells it. */
+export function withHeld(r: EnemyHealthReading, held: number): EnemyHealthReading {
+  if (held <= 0) return r
+  const pending = Math.max(0, r.pending - held)
+  const dealt = Math.max(0, r.dealt - Math.max(0, held - r.pending))
+  return { max: r.max, dealt, pending, left: r.max === null ? null : Math.max(0, r.max - dealt) }
+}
+
 /* The bar's length is shared by all enemies: a full card width is REFERENCE_HEALTH, so 1, 2 and 3
  * health read as a quarter, a half and three quarters of it (the user's pick: low health must tell
  * apart at a glance). From REFERENCE_HEALTH up it fills the width and its cells get thinner, and past

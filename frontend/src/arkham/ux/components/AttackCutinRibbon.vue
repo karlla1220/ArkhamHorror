@@ -1,0 +1,595 @@
+<script lang="ts" setup>
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { mapEntityElement } from '@/arkham/boardAnchor'
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
+import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
+
+/* E + D-1 overlay mounted directly inside `.location-cards-container` (outside
+ * `.location-cards-scroller`, so it never scales while the board camera zooms):
+ * - Spotlight vignette dims the rest of the board around the zoomed attacker+target box.
+ * - D-1 ink ribbon sits at whichever edge (`top` | `bottom`) leaves the attacker and target
+ *   cards least occluded, tinted crimson for enemy attacks and gold for investigator attacks. */
+const cutin = useAttackCutin()
+
+const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.active.value : null))
+const camera = computed(() => cutin.camera.value)
+
+/* The spotlight: one soft pool of light on the attacker and one on each target, where they
+ * stand once the camera has settled, the rest of the board in the dark. A pool's middle is clear
+ * over its whole card (a hit's FX, the horror's blue above all, must not be dimmed or tinted), its
+ * edge fades. A target may come out after the cut-in starts (a swarm card out of its pill,
+ * SwarmPile), so they are measured again after that. Before the first measure, the camera's one
+ * ellipse over the pair. The spotlight is outside the camera's layer, so no z-index could lift a
+ * card over it. */
+const vignette = ref<HTMLElement | null>(null)
+const spots = ref<{ x: number; y: number; rx: number; ry: number }[]>([])
+let spotTimers: ReturnType<typeof setTimeout>[] = []
+function measureSpots() {
+  const a = activeEd.value
+  const box = vignette.value?.getBoundingClientRect()
+  if (!a || !box) return void (spots.value = [])
+  const els = [cardOf(a.attackerId, a.attackerCardId), ...a.targets.map((t) => cardOf(t.id, t.cardId))]
+  spots.value = els.flatMap((el) => {
+    const r = el?.getBoundingClientRect()
+    // An ellipse round the card's box (half-sides x 1.42), clear to 70% of its size and fading out.
+    return r ? [{ x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, rx: (r.width / 2) * 1.42 / 0.7, ry: (r.height / 2) * 1.42 / 0.7 }] : []
+  })
+}
+const vignetteStyle = computed(() => {
+  const cam = camera.value
+  if (!cam) return undefined
+  // The dark everywhere, a pool cut out of it at each spot: kept where every layer is opaque.
+  const pools = spots.value.length
+    ? {
+        background: 'rgba(4, 6, 11, 0.78)',
+        maskImage: spots.value.map((p) => `radial-gradient(${p.rx}px ${p.ry}px at ${p.x}px ${p.y}px, transparent 70%, #000 100%)`).join(', '),
+        maskRepeat: 'no-repeat',
+        maskComposite: 'intersect',
+      }
+    : {}
+  return {
+    ...pools,
+    '--spot-x': `${cam.spotX}px`,
+    '--spot-y': `${cam.spotY}px`,
+    '--spot-rx': `${cam.spotRx}px`,
+    '--spot-ry': `${cam.spotRy}px`,
+    '--cam-ms': `${cam.transitionMs}ms`,
+  }
+})
+
+/* The board's cards in the cut-in wear data-attack-cutin: attacker / target, and in the strike
+ * lunge or recoil, or brace for a target the attack doesn't hit itself. Set here on the card the
+ * camera frames rather than bound in every card component; Vue leaves an attribute it doesn't
+ * bind alone. */
+const CARD_ATTR = 'data-attack-cutin'
+let marked: Element[] = []
+const cardOf = (...ids: (string | null)[]): Element | null => {
+  for (const id of ids) {
+    const el = mapEntityElement(id)
+    // The portrait's own box (beside the action pips), an asset's card wrapper, else the match.
+    if (el) return el.querySelector('.portrait-hit-box') ?? el.closest('.card-wrapper') ?? el
+  }
+  return null
+}
+function unmark() {
+  for (const el of marked) el.removeAttribute(CARD_ATTR)
+  marked = []
+}
+watch(
+  activeEd,
+  (a) => {
+    unmark()
+    if (!a) return
+    const strike = a.phase === 'strike'
+    const motion = a.phase === 'ready' ? 'ready' : !strike ? null : a.fromReady ? 'strike' : a.fx === 'firearm' ? 'recoil' : 'lunge'
+    const put = (el: Element | null, value: string) => {
+      if (!el) return
+      el.setAttribute(CARD_ATTR, value)
+      marked.push(el)
+    }
+    put(cardOf(a.attackerId, a.attackerCardId), motion ? `attacker ${motion}` : 'attacker')
+    // Where they are now, again once the camera's move has ended, and once a target that comes out
+    // (a swarm card) has.
+    spotTimers.forEach(clearTimeout)
+    measureSpots()
+    const settled = (camera.value?.transitionMs ?? 0) + 30
+    spotTimers = [setTimeout(measureSpots, settled), setTimeout(measureSpots, Math.max(settled, 520))]
+    const brace = strike && a.damage === 0 && a.horror === 0
+    for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => {
+  unmark()
+  spotTimers.forEach(clearTimeout)
+})
+
+const subtitle = computed(() => {
+  const a = activeEd.value
+  if (!a) return ''
+  const targetNames = a.targets.map((t) => t.name).filter(Boolean).join(' · ')
+  const head = targetNames ? `${a.attackerName} → ${targetNames}` : a.attackerName
+  return a.weaponName ? `${head} · ${a.weaponName}` : head
+})
+</script>
+
+<template>
+  <transition name="cutin-vig">
+    <div
+      v-if="activeEd && camera"
+      ref="vignette"
+      class="attack-cutin-vignette"
+      :class="`attack-cutin-vignette--${activeEd.direction}`"
+      :style="vignetteStyle"
+      aria-hidden="true"
+    />
+  </transition>
+
+  <AttackShotFx
+    v-if="activeEd?.shot"
+    :key="`shot-${activeEd.seq}`"
+    :x="activeEd.shot.x"
+    :y="activeEd.shot.y"
+    :seed="activeEd.shot.seed"
+    :shots="activeEd.shot.shots"
+  />
+
+  <transition name="cutin-ribbon" mode="out-in">
+    <div
+      v-if="activeEd"
+      :key="activeEd.seq"
+      class="attack-cutin-ribbon"
+      :class="[
+        `attack-cutin-ribbon--${activeEd.direction}`,
+        `attack-cutin-ribbon--${activeEd.ribbonPlacement}`,
+        { 'attack-cutin-ribbon--chained': activeEd.chained },
+      ]"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="attack-cutin-ribbon__band">
+        <div v-if="activeEd.attackerImage" class="attack-cutin-ribbon__attacker">
+          <img
+            :src="activeEd.attackerImage"
+            alt=""
+            class="attack-cutin-ribbon__attacker-img"
+            :style="activeEd.attackerArtPosition ? { objectPosition: activeEd.attackerArtPosition } : undefined"
+            draggable="false"
+          />
+        </div>
+
+        <div class="attack-cutin-ribbon__copy">
+          <div class="attack-cutin-ribbon__verb">{{ activeEd.verb }}</div>
+          <div class="attack-cutin-ribbon__sub">{{ subtitle }}</div>
+        </div>
+
+        <div v-if="activeEd.targets.length > 0" class="attack-cutin-ribbon__targets">
+          <div
+            v-for="target in activeEd.targets.slice(0, 4)"
+            :key="target.id"
+            class="attack-cutin-ribbon__chip"
+          >
+            <img
+              v-if="target.image"
+              :src="target.image"
+              alt=""
+              class="attack-cutin-ribbon__chip-img"
+              draggable="false"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+</template>
+
+<style scoped>
+.attack-cutin-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse var(--spot-rx, 160px) var(--spot-ry, 140px) at var(--spot-x, 50%) var(--spot-y, 48%),
+    transparent 45%,
+    rgba(6, 8, 14, 0.56) 78%,
+    rgba(4, 6, 11, 0.82) 100%
+  );
+  transition: opacity 280ms ease;
+}
+
+.attack-cutin-ribbon {
+  --ribbon-accent: var(--threat);
+  --ribbon-accent-soft: #ff9a8e;
+  --ribbon-band-mid: rgba(26, 11, 13, 0.96);
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+  word-break: keep-all;
+}
+
+.attack-cutin-ribbon--bottom {
+  bottom: 14px;
+}
+
+.attack-cutin-ribbon--top {
+  top: 14px;
+}
+
+.attack-cutin-ribbon--investigator {
+  --ribbon-accent: var(--usable);
+  --ribbon-accent-soft: #ffe7b8;
+  --ribbon-band-mid: rgba(20, 18, 14, 0.96);
+}
+
+.attack-cutin-ribbon__band {
+  position: relative;
+  width: min(560px, 96%);
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 26px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(12, 8, 10, 0.92) 12%,
+    var(--ribbon-band-mid) 50%,
+    rgba(12, 8, 10, 0.92) 88%,
+    transparent 100%
+  );
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.88));
+}
+
+.attack-cutin-ribbon__band::before,
+.attack-cutin-ribbon__band::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ribbon-accent) 90%, transparent) 28%,
+    color-mix(in srgb, var(--usable) 78%, white) 50%,
+    color-mix(in srgb, var(--ribbon-accent) 90%, transparent) 72%,
+    transparent
+  );
+}
+
+/* Both rules run behind the pictures (attacker, target chips): ::after alone would paint over them. */
+.attack-cutin-ribbon__band::before {
+  top: 0;
+}
+
+.attack-cutin-ribbon__band::after {
+  bottom: 0;
+}
+
+.attack-cutin-ribbon__attacker {
+  position: relative;
+  z-index: 1;
+  width: 74px;
+  height: 74px;
+  margin: -10px 0;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: none;
+  border: 1.5px solid color-mix(in srgb, var(--ribbon-accent) 88%, transparent);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.85),
+    0 0 14px color-mix(in srgb, var(--ribbon-accent) 46%, transparent);
+  background: var(--gothic-obsidian-bottom);
+}
+
+.attack-cutin-ribbon__attacker-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  animation: ribbon-art-drift 1900ms ease-out forwards;
+}
+
+.attack-cutin-ribbon__copy {
+  min-width: 0;
+  text-align: left;
+}
+
+.attack-cutin-ribbon__verb {
+  font-family: var(--gothic-serif);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ribbon-accent-soft);
+  line-height: 1.15;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+.attack-cutin-ribbon__sub {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: #e8dcc4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(320px, 52vw);
+}
+
+.attack-cutin-ribbon__targets {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+
+.attack-cutin-ribbon__chip {
+  position: relative;
+  z-index: 1;
+  width: 36px;
+  height: 44px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1.5px solid var(--gothic-brass);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+  background: var(--gothic-obsidian-top);
+}
+
+.attack-cutin-ribbon__chip-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+
+@keyframes ribbon-art-drift {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: translateX(4px) scale(1.1);
+  }
+}
+
+.cutin-vig-enter-active,
+.cutin-vig-leave-active {
+  transition: opacity 280ms ease;
+}
+.cutin-vig-enter-from,
+.cutin-vig-leave-to {
+  opacity: 0;
+}
+
+.cutin-ribbon-enter-active {
+  transition: opacity 260ms cubic-bezier(0.18, 0.9, 0.25, 1), translate 260ms cubic-bezier(0.18, 0.9, 0.25, 1);
+}
+.cutin-ribbon-leave-active {
+  transition: opacity 220ms ease-in, translate 220ms ease-in;
+}
+.cutin-ribbon-enter-from {
+  opacity: 0;
+  translate: -32px 0;
+}
+.cutin-ribbon-leave-to {
+  opacity: 0;
+  translate: 24px 0;
+}
+
+@media (max-width: 1100px) {
+  .attack-cutin-ribbon--bottom {
+    bottom: 10px;
+  }
+  .attack-cutin-ribbon--top {
+    top: 10px;
+  }
+  .attack-cutin-ribbon__band {
+    min-height: 52px;
+    gap: 9px;
+    padding: 5px 14px;
+  }
+  .attack-cutin-ribbon__attacker {
+    width: 58px;
+    height: 60px;
+    margin: -8px 0;
+  }
+  .attack-cutin-ribbon__verb {
+    font-size: 0.92rem;
+  }
+  .attack-cutin-ribbon__sub {
+    font-size: 0.72rem;
+    max-width: min(210px, 46vw);
+  }
+  .attack-cutin-ribbon__chip {
+    width: 28px;
+    height: 35px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attack-cutin-ribbon__attacker-img {
+    animation: none;
+  }
+  .cutin-ribbon-enter-active,
+  .cutin-ribbon-leave-active,
+  .cutin-vig-enter-active,
+  .cutin-vig-leave-active {
+    transition: opacity 120ms ease;
+  }
+  .cutin-ribbon-enter-from,
+  .cutin-ribbon-leave-to {
+    translate: 0 0;
+  }
+}
+</style>
+
+<style>
+/* Not scoped: the board's cards wear data-attack-cutin (set above). They lunge or recoil along
+ * (--attack-lx, --attack-ly) with individual `translate` / `scale` so exhausted cards keep their rotation. */
+[data-attack-cutin~="attacker"] {
+  position: relative;
+  z-index: 22;
+}
+
+/* As the mockup's E draft: a wind-up (the attack readying: pulled back, swelling, its glow
+ * rising), then the lunge that lands at ATTACK_CONTACT_MS (ActionAnnouncer.vue plays the hit
+ * then), then it settles back. A gun aims and kicks instead; a target not hit braces at contact. */
+[data-attack-cutin~="lunge"] {
+  animation: attack-cutin-lunge 1260ms linear forwards;
+}
+
+/* An attack's row: the wind-up, held. Its assignment's strike goes on from it. */
+[data-attack-cutin~="ready"] {
+  animation: attack-cutin-ready 420ms cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+
+[data-attack-cutin~="strike"] {
+  animation: attack-cutin-strike 1100ms linear forwards;
+}
+
+[data-attack-cutin~="recoil"] {
+  animation: attack-cutin-recoil 1000ms linear forwards;
+}
+
+[data-attack-cutin~="target"] {
+  position: relative;
+  z-index: 20;
+}
+
+[data-attack-cutin~="brace"] {
+  animation: attack-cutin-brace 460ms ease-out 330ms forwards;
+}
+
+/* 330 ms (26%) is the contact. */
+@keyframes attack-cutin-lunge {
+  0% {
+    translate: 0 0;
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  14% {
+    translate: calc(var(--attack-lx, 1) * -18%) calc(var(--attack-ly, 0) * -18%);
+    scale: 1.06;
+    filter: drop-shadow(0 0 6px var(--attack-col, var(--usable)));
+  }
+  20% {
+    translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  26% {
+    translate: calc(var(--attack-lx, 1) * 46%) calc(var(--attack-ly, 0) * 46%);
+    scale: 1.18;
+    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  36%,
+  70% {
+    translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
+    scale: 1.05;
+    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+@keyframes attack-cutin-ready {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  70%,
+  100% {
+    translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
+  }
+}
+
+/* From the held wind-up; 90 ms (8%) is the contact. */
+@keyframes attack-cutin-strike {
+  0% {
+    translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  8% {
+    translate: calc(var(--attack-lx, 1) * 46%) calc(var(--attack-ly, 0) * 46%);
+    scale: 1.18;
+    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  20%,
+  60% {
+    translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
+    scale: 1.05;
+    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+/* 330 ms (33%) is the shot. */
+@keyframes attack-cutin-recoil {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  20%,
+  30% {
+    translate: 0 0;
+    scale: 1.04;
+    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
+  }
+  33% {
+    translate: calc(var(--attack-lx, 1) * -10%) calc(var(--attack-ly, 0) * -10%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
+  }
+  50%,
+  75% {
+    translate: 0 0;
+    scale: 1.04;
+    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+@keyframes attack-cutin-brace {
+  0%, 100% { translate: 0 0; }
+  20% { translate: calc(var(--attack-lx, 1) * 5px) calc(var(--attack-ly, 0) * 5px); }
+  45% { translate: calc(var(--attack-lx, 1) * -3px) calc(var(--attack-ly, 0) * -3px); }
+  70% { translate: calc(var(--attack-lx, 1) * 2px) calc(var(--attack-ly, 0) * 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-attack-cutin~="lunge"],
+  [data-attack-cutin~="ready"],
+  [data-attack-cutin~="strike"],
+  [data-attack-cutin~="recoil"],
+  [data-attack-cutin~="brace"] {
+    animation: none;
+  }
+}
+</style>

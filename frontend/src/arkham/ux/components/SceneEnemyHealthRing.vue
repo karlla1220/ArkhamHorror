@@ -6,17 +6,18 @@
  * MAX_CELLS it is one line with a tick every TICK_EVERY. The ring grows from the top corner both ways
  * and damage empties it from its right-hand end, as the bar empties from the right.
  *
- * Pending damage (dealt, not placed yet) blinks; a played damage row (재생: `shot`) shows the cells it
- * took pale and drains them toward what is left. That drain is playback only: a reload shows the same
- * ring without it. Coordinates are the diamonds image's pixels (690x348); this lays itself over that
+ * Pending damage (dealt, not placed yet) blinks; a blow of a played damage row landing (재생: `held`
+ * drops, healthLanding.ts) shows the cells it took pale and drains them toward what is left. That
+ * drain is playback only: a reload shows the same ring without it. Coordinates are the diamonds image's pixels (690x348); this lays itself over that
  * image exactly, so put it where the image is. */
 import { computed } from 'vue'
+import { useHealthLanding } from '@/arkham/ux/components/fx/healthLanding'
 import { type EnemyHealthReading, healthBarLayout, TICK_EVERY } from '@/arkham/enemyHealth'
 
 const props = defineProps<{
   reading: EnemyHealthReading
-  /** The damage of a row being played back on this enemy (useBoardHighlight().shotOf), else 0. */
-  shot?: number
+  /** The damage on this enemy still to land (useBoardHighlight().heldOf): each point landing drains its cell. */
+  held?: number
   /** It cannot be damaged right now: the ring greys. */
   locked?: boolean
 }>()
@@ -51,6 +52,7 @@ function stretch(d0: number, d1: number): string {
 }
 
 const layout = computed(() => healthBarLayout(props.reading))
+const { drain, drained } = useHealthLanding(() => props.held ?? 0, () => props.reading.left)
 
 const ring = computed(() => {
   const l = layout.value
@@ -80,10 +82,9 @@ const ring = computed(() => {
     for (let k = TICK_EVERY; k < max; k += TICK_EVERY) parts.push({ d: stretch(at(k) - 2, at(k) + 2), kind: 'tick' })
   }
 
-  // The stretch the played row took: right after what is left, as much as it dealt.
-  const took = props.shot ? Math.min(props.shot, max - l.label) : 0
-  const drain = took > 0 ? stretch(at(l.label), at(l.label + took)) : null
-  return { trough, parts, drain }
+  // The stretch the landing blows took: right after what is left.
+  const took = drain.value ? stretch(at(drain.value.from), at(Math.min(max, drain.value.to))) : null
+  return { trough, parts, drain: took }
 })
 </script>
 
@@ -91,7 +92,7 @@ const ring = computed(() => {
   <svg v-if="ring" class="scene-hp-ring" :class="{ 'scene-hp-ring--locked': locked }" viewBox="0 0 690 348" aria-hidden="true">
     <path class="scene-hp-ring__trough" :d="ring.trough" :stroke-width="STROKE + 8" />
     <path v-for="(p, i) in ring.parts" :key="i" :class="`scene-hp-ring__${p.kind}`" :d="p.d" :stroke-width="p.kind === 'tick' ? STROKE + 4 : STROKE" />
-    <path v-if="ring.drain" :key="`${shot}:${layout?.label}`" class="scene-hp-ring__drain" :d="ring.drain" pathLength="1" :stroke-width="STROKE" />
+    <path v-if="ring.drain" :key="drain?.key" class="scene-hp-ring__drain" :d="ring.drain" pathLength="1" :stroke-width="STROKE" @animationend="drained" />
   </svg>
 </template>
 
@@ -134,11 +135,11 @@ const ring = computed(() => {
   50% { stroke: var(--health-cell-empty); }
 }
 
-/* A played damage row: the cells it took, pale, draining back toward what is left. */
+/* A blow landing: the cells it took, pale, draining back toward what is left. */
 .scene-hp-ring__drain {
   stroke: var(--health-drain);
   stroke-dasharray: 1 1;
-  animation: scene-hp-ring-drain 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.3s both;
+  animation: scene-hp-ring-drain 0.5s cubic-bezier(0.5, 0, 0.3, 1) 0.1s both;
 }
 
 @keyframes scene-hp-ring-drain {
