@@ -54,7 +54,7 @@ export function cutShift(c: BladeCut, w: number, h: number, slide: number, apart
 }
 
 /** The blade's arc along a cut in a 100 x 100 box (its outer crescent and its white core), and
- * the line it leaves, both a little past the edges. */
+ * the line it leaves: the swing runs well past the card's edges, as a sword's would. */
 export function cutStroke(c: BladeCut) {
   let dx = c.to[0] - c.from[0]
   let dy = c.to[1] - c.from[1]
@@ -66,12 +66,13 @@ export function cutStroke(c: BladeCut) {
   const at = (p: Pt, along: number, off = 0): string =>
     `${(p[0] + dx * along + nx * off).toFixed(1)},${(p[1] + dy * along + ny * off).toFixed(1)}`
   const mid: Pt = [(c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2]
-  const a = at(c.from, -6)
-  const b = at(c.to, 6)
+  const PAST = 32
+  const a = at(c.from, -PAST)
+  const b = at(c.to, PAST)
   return {
-    line: { x1: c.from[0] - dx * 4, y1: c.from[1] - dy * 4, x2: c.to[0] + dx * 4, y2: c.to[1] + dy * 4 },
-    outer: `M${a} Q${at(mid, -8, 15)} ${b} Q${at(mid, -4, 6)} ${a} Z`,
-    core: `M${at(c.from, -5)} Q${at(mid, -6, 11)} ${at(c.to, 4)} Q${at(mid, -3, 8)} ${at(c.from, -5)} Z`,
+    line: { x1: c.from[0] - dx * PAST, y1: c.from[1] - dy * PAST, x2: c.to[0] + dx * PAST, y2: c.to[1] + dy * PAST },
+    outer: `M${a} Q${at(mid, -8, 18)} ${b} Q${at(mid, -4, 7)} ${a} Z`,
+    core: `M${at(c.from, -PAST + 3)} Q${at(mid, -6, 13)} ${at(c.to, PAST - 4)} Q${at(mid, -3, 9)} ${at(c.from, -PAST + 3)} Z`,
     gradient: { x1: c.from[0] / 100, y1: c.from[1] / 100, x2: c.to[0] / 100, y2: c.to[1] / 100 },
   }
 }
