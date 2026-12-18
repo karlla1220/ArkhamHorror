@@ -1,148 +1,119 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
-import PoolItem from '@/arkham/ux/components/PoolItem.vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
+import { type GunPicture, gunHole, gunImpactsMs, HOLE_RADIUS, maskFor, RIM_PER_RADIUS } from '@/arkham/ux/components/fx/gunShots'
 
-/* 공격 FX · 총기 (gunshot), on the enemy card it hits: the reticle settles (0.25 s), each
- * strike is a shot -- a hole and a flash, a beat apart -- the card jolts, then the damage
- * number lands (0.7 s). The gap between shots is PlaybackFx's --gap (fxTiming). */
-const props = defineProps<{ strikes: number; amount: number; showTokens: boolean }>()
+/* 공격 FX · 총기 (the chosen A, 관통), on the picture it hits: each shot goes through it. The
+ * picture itself gets a hole (its mask: the board shows through) with a scorched, torn rim, flares
+ * for a beat (hit-stop) and is pushed back along the shot and settles. The tracer, the spark and
+ * the scraps out the back are the shot's line (AttackShotFx), drawn by the host that knows the
+ * shooter. Holes and timing: gunShots.
+ *
+ * What is the picture: a scene card's art and frame (SceneEnemyFace; its discs and token rail ride
+ * along, its diamonds stay put: the health is read there), a printed card or a panel's image (the
+ * host's own <img>), or a defeat's art (EnemyDefeatArt, whose finisher makes the last hole). The
+ * holes stay while the row plays and close with it (the animations are cancelled on unmount). */
+const props = defineProps<{ strikes: number; seed: number }>()
 
-// Where the holes land, in % of the card: around the reticle, the first one on it. Above
-// the number, which sits low so a card's own tokens (the map's damage pool) don't cover it.
-const HOLE_AT = [[50, 52], [61, 62], [39, 60], [59, 42], [42, 44]]
-const holes = computed(() => HOLE_AT.slice(0, props.strikes))
+const layer = ref<HTMLElement | null>(null)
+const rims = ref<{ left: string; top: string; width: string; animationDelay: string }[]>([])
+let running: Animation[] = []
+
+const PICTURES = ':scope > img, :scope img.enemy-defeat-art__img, :scope > .scene-face > .scene-face__art, :scope > .scene-face > .scene-face__frame:not(.scene-face__half-b)'
+const PLATES = ':scope > .scene-face [data-plate], :scope > .scene-face > .scene-face__tokens'
+
+onMounted(() => {
+  const own = layer.value
+  if (!own || props.strikes <= 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const fx = own.parentElement!
+  const host = fx.closest('.enemy-defeat-art__body') ?? fx.parentElement
+  if (!host) return
+  const pictures = [...host.querySelectorAll<HTMLElement>(PICTURES)]
+  // The holes are placed in the picture's box: the scene card's frame (the art sits under it).
+  const refEl = host.querySelector(':scope > .scene-face > .scene-face__frame') ?? pictures[0]
+  if (!refEl) return
+  const ref = refEl.getBoundingClientRect()
+  if (ref.width === 0) return
+  const picture: GunPicture = host.matches('.enemy-defeat-art__body') ? 'art' : 'card'
+  const radius = HOLE_RADIUS[picture]
+  const movers = [...pictures, ...host.querySelectorAll<HTMLElement>(PLATES), own]
+  // Pushed along the shot: the cut-in's line from the shooter (a face-off's runs left to right).
+  const cut = useAttackCutin().active.value
+  const len = Math.hypot(cut?.lungeX ?? 1, cut?.lungeY ?? 0) || 1
+  const dir = [(cut?.lungeX ?? 1) / len, (cut?.lungeY ?? 0) / len]
+  const kick = Math.min(10, Math.max(4, ref.width * 0.04))
+
+  const layerBox = own.getBoundingClientRect()
+  const scale = layerBox.width / (own.offsetWidth || layerBox.width || 1)
+  const holes = gunImpactsMs(props.strikes).map((ms, i) => ({ ms, at: gunHole(props.seed, i, picture) }))
+  rims.value = holes.map(({ ms, at }) => ({
+    left: `${(ref.left + (ref.width * at[0]) / 100 - layerBox.left) / scale}px`,
+    top: `${(ref.top + (ref.height * at[1]) / 100 - layerBox.top) / scale}px`,
+    width: `${(ref.width * radius * 2 * RIM_PER_RADIUS) / scale}px`,
+    animationDelay: `${ms}ms`,
+  }))
+
+  holes.forEach(({ ms }, i) => {
+    const through = holes.slice(0, i + 1).map((h) => ({ at: h.at, radius }))
+    for (const el of pictures) {
+      const mask = maskFor(el, ref, through)
+      // Held from this shot on (a later shot's mask, made later, wins); nothing before it.
+      running.push(el.animate([mask, mask], { duration: 1, delay: ms, fill: 'forwards' }))
+      running.push(el.animate([{ filter: 'brightness(1.5) contrast(1.15)' }, { filter: 'brightness(1.5) contrast(1.15)', offset: 0.6 }, { filter: 'none' }], { duration: 140, delay: ms }))
+    }
+    for (const el of movers)
+      running.push(el.animate([{ translate: '0 0' }, { translate: `${dir[0] * kick}px ${dir[1] * kick}px`, offset: 0.25 }, { translate: '0 0' }], { duration: 200, delay: ms + 40, easing: 'ease-out', composite: 'add' }))
+  })
+})
+
+onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 </script>
 
 <template>
-  <span v-if="strikes > 0" class="playback-fx__reticle" />
-  <template v-for="([x, y], i) in holes" :key="i">
-    <span class="playback-fx__flash" :style="{ '--i': i }" />
-    <span class="playback-fx__hole" :style="{ '--i': i, left: `${x}%`, top: `${y}%` }" />
-  </template>
-  <PoolItem v-if="showTokens && amount > 0" class="playback-fx__number" type="health" :amount="amount" />
+  <span ref="layer" class="playback-fx__gun">
+    <span v-for="(r, i) in rims" :key="i" class="playback-fx__rim" :style="r">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <path d="M0 -22 L4 -44 M16 -14 L38 -30 M22 6 L46 14 M8 20 L14 44 M-14 18 L-34 36 M-22 -4 L-46 -10 M-12 -18 L-26 -40" />
+      </svg>
+    </span>
+  </span>
 </template>
 
 <style scoped>
-.playback-fx__reticle {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 46%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border: 2px solid var(--threat);
-  border-radius: 50%;
-  opacity: 0;
-  animation: fx-aim var(--aim) ease-out forwards, fx-fade 200ms var(--number-at) forwards;
-}
-
-.playback-fx__reticle::before,
-.playback-fx__reticle::after {
-  content: '';
-  position: absolute;
-  background: var(--threat);
-}
-
-.playback-fx__reticle::before { left: 50%; top: -18%; bottom: -18%; width: 2px; margin-left: -1px; }
-
-.playback-fx__reticle::after { top: 50%; left: -18%; right: -18%; height: 2px; margin-top: -1px; }
-
-.playback-fx__flash {
+.playback-fx__gun {
   position: absolute;
   inset: 0;
-  background: #fff7d6;
-  opacity: 0;
-  animation: fx-flash var(--flash) calc(var(--aim) + var(--i) * var(--gap)) ease-out;
 }
 
-.playback-fx__hole {
+/* The scorch round a hole and the tears out of it; the hole itself is the picture's mask. Hidden
+   until its shot (forwards, not both: nothing waits on the picture). */
+.playback-fx__rim {
   position: absolute;
-  width: 15%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(circle, #050505 0 35%, #2a1a10 45%, transparent 70%);
   opacity: 0;
-  animation: fx-show 1ms calc(var(--aim) + var(--i) * var(--gap)) forwards;
+  background: radial-gradient(circle, transparent 0 24%, rgba(10, 5, 2, 0.95) 27%, rgba(70, 35, 12, 0.75) 36%, rgba(40, 20, 8, 0.35) 46%, transparent 58%);
+  animation: fx-rim 90ms ease-out forwards;
 }
 
-.playback-fx__hole::before,
-.playback-fx__hole::after {
-  content: '';
+.playback-fx__rim svg {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 175%;
-  height: 1px;
-  translate: -50% 0;
-  background: rgba(20, 10, 5, 0.7);
-  rotate: 35deg;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.playback-fx__hole::after { width: 140%; rotate: -55deg; }
-
-.playback-fx__number {
-  --pool-token-width: 46%;
-  position: absolute;
-  left: 50%;
-  top: 80%;
-  translate: -50% -50%;
-  opacity: 0;
-  animation: fx-pop 250ms var(--number-at) ease-out forwards;
+.playback-fx__rim path {
+  fill: none;
+  stroke: rgba(12, 6, 3, 0.85);
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 
-@keyframes fx-aim {
-  from { opacity: 0; scale: 1.8; }
+@keyframes fx-rim {
+  from { opacity: 0; scale: 1.4; }
   to { opacity: 1; scale: 1; }
-}
-
-@keyframes fx-flash {
-  0% { opacity: 0.85; }
-  100% { opacity: 0; }
-}
-
-@keyframes fx-show {
-  to { opacity: 1; }
-}
-
-@keyframes fx-fade {
-  to { opacity: 0; }
-}
-
-@keyframes fx-pop {
-  from { opacity: 0; scale: 1.6; }
-  to { opacity: 1; scale: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .playback-fx__reticle,
-  .playback-fx__flash,
-  .playback-fx__hole { display: none; }
-  .playback-fx__number { animation: none; opacity: 1; }
-}
-</style>
-
-
-<style>
-/* The card being struck moves with it: the box holding the FX layer, whichever component
- * draws it. `translate` and `scale`, not `transform`, so an exhausted card keeps its rotation.
- * The hosts named, not a bare `:has()`: a subject-less :has makes every element a :has subject,
- * so any DOM change anywhere re-checks it up to <html> (seen as style recalcs in a trace). */
-:is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--gunshot) {
-  animation: playback-fx-jolt 450ms 250ms linear;
-}
-
-@keyframes playback-fx-jolt {
-  0%, 100% { translate: 0 0; }
-  20% { translate: -3px 1px; }
-  40% { translate: 3px -1px; }
-  60% { translate: -2px 1px; }
-  80% { translate: 2px 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--gunshot) {
-    animation: none;
-  }
 }
 </style>

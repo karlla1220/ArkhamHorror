@@ -31,7 +31,7 @@ const props = withDefaults(
     damage?: number
     horror?: number
     ghostImage?: string | null
-    /** What seeds a blade's cuts (bladeCuts) or a blow's spots (punch): the played row's seq, the same on every seat. */
+    /** What seeds a blade's cuts (bladeCuts), a blow's spots (punch) and a gun's holes (gunShots): the played row's seq, the same on every seat. */
     seed?: number
   }>(),
   {
@@ -55,17 +55,15 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
     :class="[
       `playback-fx--${kind}`,
       {
-        'playback-fx--gunshot': kind === 'firearm',
         'playback-fx--hit-damage': hitDamage > 0,
         'playback-fx--hit-horror': hitHorror > 0,
         'playback-fx--hit-both': hitDamage > 0 && hitHorror > 0,
         'playback-fx--has-shear': kind === 'blade' && !!ghostImage && strikes > 0,
       },
     ]"
-    :style="{ '--shots': Math.max(1, strikes) }"
     aria-hidden="true"
   >
-    <AttackFirearmFx v-if="kind === 'firearm'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
+    <AttackFirearmFx v-if="kind === 'firearm'" :strikes="strikes" :seed="seed" />
     <AttackSpellFx v-else-if="kind === 'spell'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
     <AttackBladeFx
       v-else-if="kind === 'blade'"
@@ -82,11 +80,6 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
 
 <style scoped>
 .playback-fx {
-  --aim: 250ms;
-  /* The shots share ~400 ms whatever their number (180 ms apart at most), so the length
-     stays the same; each flash is shorter than the gap, so there is a beat between. */
-  --gap: min(180ms, calc(400ms / var(--shots)));
-  --flash: 70ms;
   --number-at: 700ms;
   /* Horror waits 300 ms behind damage when both land on the same hit. */
   --horror-delay: 0ms;

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type { AttackFx } from '@/arkham/interpreter/logPlayback'
+import type { GunShot } from '@/arkham/ux/components/fx/gunShots'
 
 export type AttackCutinDirection = 'enemy' | 'investigator'
 export type AttackCutinMode = 'ed' | 'faceoff'
@@ -61,9 +62,9 @@ export interface AttackCutinState {
   lungeX: number
   lungeY: number
   ribbonPlacement: RibbonPlacement
-  /** An investigator's gun on the board: the line from the shooter to the one shot, in px from
-   * `.location-cards-container`, and when each shot fires (AttackShotFx). */
-  shot?: { x: number; y: number; length: number; angle: number; at: number[] }
+  /** An investigator's gun on the board: from the shooter, in px of `.location-cards-container`,
+   * a line to each shot's hole and when it fires (AttackShotFx); seeded by the row (gunShots). */
+  shot?: { x: number; y: number; seed: number; shots: GunShot[] }
 }
 
 export interface AttackCameraTransform {

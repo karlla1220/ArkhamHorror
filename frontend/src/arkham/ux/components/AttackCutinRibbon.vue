@@ -122,11 +122,10 @@ const subtitle = computed(() => {
   <AttackShotFx
     v-if="activeEd?.shot"
     :key="`shot-${activeEd.seq}`"
-    :x="`${activeEd.shot.x}px`"
-    :y="`${activeEd.shot.y}px`"
-    :length="`${activeEd.shot.length}px`"
-    :angle="`${activeEd.shot.angle}rad`"
-    :at="activeEd.shot.at"
+    :x="activeEd.shot.x"
+    :y="activeEd.shot.y"
+    :seed="activeEd.shot.seed"
+    :shots="activeEd.shot.shots"
   />
 
   <transition name="cutin-ribbon" mode="out-in">

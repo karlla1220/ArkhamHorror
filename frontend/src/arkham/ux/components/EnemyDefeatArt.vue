@@ -93,7 +93,7 @@ const rootStyle = computed(() => ({
         :is="FINISHERS[cause] ?? FinisherBluntFx"
         :src="src"
         :alt="alt"
-        v-bind="cause === 'blade' || cause === 'blunt' ? { seed, strike: preShots } : {}"
+        v-bind="cause === 'blade' || cause === 'blunt' || cause === 'firearm' ? { seed, strike: preShots } : {}"
       >
         <template v-if="$slots.default" #default><slot /></template>
       </component>

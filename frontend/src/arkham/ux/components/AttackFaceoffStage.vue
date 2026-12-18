@@ -5,6 +5,7 @@ import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
 import { GUN_AIM_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
+import { type GunShot, exitSpray, gunHole, GUN_TRAVEL_MS, shotLine } from '@/arkham/ux/components/fx/gunShots'
 import type { AttackCutinState } from '@/arkham/composables/useAttackCutin'
 import { artCrop } from '@/arkham/cardImages'
 import { withParticle } from '@/arkham/particle'
@@ -27,13 +28,34 @@ const { t } = useI18n()
 const defeat = computed(() => props.cutin.defeat!)
 const target = computed(() => props.cutin.targets[0] ?? null)
 const isFirearm = computed(() => defeat.value.cause === 'firearm')
-// A gun's shots, a tracer each: the N-1 before the finisher as their holes land, then the last as
-// the finisher fires (FinisherFirearmFx's flash at --defeat-at).
-const shotTimes = computed(() => {
+// A gun's shots, a tracer each from the investigator's side to its hole in the enemy's art
+// (gunShots): the N-1 as their holes open (AttackFirearmFx), the last into the finisher's
+// (FinisherFirearmFx, at --defeat-at), with what flies out the back. Measured once the enemy has
+// come in (at the strikes' start), in px of the duel; `at` from then.
+const duel = ref<HTMLElement | null>(null)
+const gun = ref<{ x: number; y: number; shots: GunShot[] } | null>(null)
+// The killing shot's line: the finisher throws the art back along it (FinisherFirearmFx).
+const gunDir = ref<[number, number]>([1, 0])
+
+function aimGun() {
+  const box = duel.value?.getBoundingClientRect()
+  const art = duel.value?.querySelector('.enemy-defeat-art__img')?.getBoundingClientRect()
+  if (!box || !art || art.width === 0) return
   const { preShots, strikeAtMs, finisherAtMs } = defeat.value
+  const x = box.width * 0.36
+  const y = box.height * 0.46
   const gap = strikeGapMs('firearm', preShots)
-  return [...Array.from({ length: preShots }, (_, i) => strikeAtMs + GUN_AIM_MS + i * gap), finisherAtMs]
-})
+  const shots = Array.from({ length: preShots + 1 }, (_, i) => {
+    const [hx, hy] = gunHole(props.cutin.seq, i, 'art')
+    const to = [art.left - box.left + (art.width * hx) / 100, art.top - box.top + (art.height * hy) / 100] as const
+    const last = i === preShots
+    const at = last ? finisherAtMs - strikeAtMs - GUN_TRAVEL_MS : GUN_AIM_MS + i * gap
+    return { at, ...shotLine([x, y], to), ...exitSpray(art.width, last ? 'final' : 'art') }
+  })
+  const fin = shots[preShots]
+  gunDir.value = [Math.cos(fin.angle), Math.sin(fin.angle)]
+  gun.value = { x, y, shots }
+}
 // The enemy's card shows its illustration alone, where an enemy's art sits on the card.
 const enemyArtPosition = artCrop('enemy')
 
@@ -52,10 +74,11 @@ const preShotsReady = ref(false)
 let preShotTimer: ReturnType<typeof setTimeout> | null = null
 
 onMounted(() => {
-  if (defeat.value.preShots <= 0) return
+  if (defeat.value.preShots <= 0 && !isFirearm.value) return
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (reduced) return
   preShotTimer = setTimeout(() => {
+    if (isFirearm.value) aimGun()
     preShotsReady.value = true
   }, defeat.value.strikeAtMs)
 })
@@ -76,6 +99,8 @@ onBeforeUnmount(() => {
       '--faceoff-enter': `${FACEOFF_ENTER_MS}ms`,
       '--faceoff-total': `${defeat.sceneMs}ms`,
       '--faceoff-finisher': `${defeat.finisherAtMs}ms`,
+      '--gun-dx': gunDir[0],
+      '--gun-dy': gunDir[1],
     }"
     role="status"
     aria-live="polite"
@@ -83,7 +108,7 @@ onBeforeUnmount(() => {
     <div class="attack-faceoff__dim" aria-hidden="true" />
     <div class="attack-faceoff__flash" aria-hidden="true" />
 
-    <div class="attack-faceoff__duel">
+    <div ref="duel" class="attack-faceoff__duel">
       <!-- Investigator side (PC left, mobile bottom) -->
       <div class="attack-faceoff__attacker">
         <div class="attack-faceoff__attacker-frame">
@@ -123,14 +148,7 @@ onBeforeUnmount(() => {
         </EnemyDefeatArt>
       </div>
 
-      <AttackShotFx
-        v-if="isFirearm"
-        x="var(--shot-x)"
-        y="var(--shot-y)"
-        length="var(--shot-length)"
-        angle="var(--shot-angle)"
-        :at="shotTimes"
-      />
+      <AttackShotFx v-if="gun" :x="gun.x" :y="gun.y" :seed="cutin.seq" :shots="gun.shots" />
 
       <!-- Bottom title: legible at a glance without a panel header -->
       <div class="attack-faceoff__title">
@@ -162,11 +180,6 @@ onBeforeUnmount(() => {
   --faceoff-accent: var(--usable);
   --dx: 1;
   --dy: 0;
-  /* The gun's line: from the investigator's side across to the enemy's (the mockup's .shot). */
-  --shot-x: 36%;
-  --shot-y: 46%;
-  --shot-length: 34%;
-  --shot-angle: -6deg;
   position: fixed;
   inset: 0;
   z-index: 1100;
@@ -202,6 +215,11 @@ onBeforeUnmount(() => {
   mix-blend-mode: screen;
   opacity: 0;
   animation: faceoff-flash 360ms ease-out var(--faceoff-finisher, 560ms) forwards;
+}
+
+/* A gun's kill is lit on the art itself (FinisherFirearmFx), not across the screen. */
+.attack-faceoff--firearm .attack-faceoff__flash {
+  display: none;
 }
 
 /* The harmony mockup's A: the two illustrations full-bleed, facing each other, their far
