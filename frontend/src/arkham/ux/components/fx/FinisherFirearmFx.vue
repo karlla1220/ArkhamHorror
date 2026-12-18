@@ -2,10 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { gunHole, HOLE_RADIUS, maskFor, RIM_PER_RADIUS } from '@/arkham/ux/components/fx/gunShots'
 
-/* 피니셔 · 총기 (the chosen A, 관통), inside EnemyDefeatArt's body: the killing shot goes through
- * the art, a hole larger than the shots before it (theirs stay, AttackFirearmFx's, in the slot);
- * the art holds lit for a beat, then is thrown back along the shot (--gun-dx/--gun-dy, the
- * face-off's line; right without one) into the dark, its holes with it, never back. The tracer,
+/* 피니셔 · 총기 (the chosen A, 관통, its death as B's), inside EnemyDefeatArt's body: the killing
+ * shot goes through the art, a hole larger than the shots before it (theirs stay, AttackFirearmFx's,
+ * in the slot); the art flares, loses its colour, holds a beat, then gives way: it sinks straight
+ * down, folding a little forward, and is gone, its holes with it. (Thrown back is the blunt's.) The tracer,
  * spark and scraps are the face-off's AttackShotFx. Starts at EnemyDefeatArt's --defeat-at. Its
  * style is unscoped (every name is enemy-defeat-art__* / ed-*) because it also moves
  * EnemyDefeatArt's body and image. */
@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{ src: string; alt: string; seed?: number
 
 const img = ref<HTMLImageElement | null>(null)
 const at = computed(() => gunHole(props.seed, props.strike, 'art'))
-const rimStyle = computed(() => ({ left: `${at.value[0]}%`, top: `${at.value[1]}%`, width: `${HOLE_RADIUS.final * 2 * RIM_PER_RADIUS * 100}%` }))
+const rimStyle = computed(() => ({ left: `${at.value[0]}%`, top: `${at.value[1]}%`, width: `${HOLE_RADIUS.final * RIM_PER_RADIUS * 100}%` }))
 
 let timer: ReturnType<typeof setTimeout> | null = null
 let hole: Animation | null = null
@@ -53,14 +53,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-/* The body is what is thrown: the art, the earlier holes' rims in the slot and this one's.
-   `forwards`, not `both`: before the shot nothing is lit or moved. */
+/* The body is what falls: the art, the earlier holes' rims in the slot and this one's, from its
+   foot. `forwards`, not `both`: before the shot nothing is lit or moved. */
 .enemy-defeat-art--firearm .enemy-defeat-art__body {
-  animation: ed-gun-throw 1500ms var(--defeat-at) linear forwards;
+  transform-origin: 50% 100%;
+  animation: ed-gun-collapse 1400ms calc(var(--defeat-at) + 120ms) linear forwards;
 }
 
 .enemy-defeat-art--firearm .enemy-defeat-art__img {
-  animation: ed-gun-tone 1500ms var(--defeat-at) linear forwards;
+  animation: ed-gun-tone 620ms var(--defeat-at) linear forwards;
 }
 
 /* The shots before are the gun's own push (AttackFirearmFx), not the shared pre-shot jolt. */
@@ -95,28 +96,23 @@ onBeforeUnmount(() => {
   stroke-linecap: round;
 }
 
-/* Held a beat where it was hit, then gone back along the shot: slow at first, falling away. */
-@keyframes ed-gun-throw {
-  0%, 8% { translate: 0 0; scale: 1; rotate: 0deg; opacity: 1; }
-  20% {
-    translate: calc(var(--gun-dx, 1) * 4%) calc(var(--gun-dy, 0) * 4%);
-    scale: 0.97;
-    rotate: 0deg;
+/* A beat still, a first give, then down out of its place, slow at first. */
+@keyframes ed-gun-collapse {
+  0%, 22% { translate: 0 0; rotate: 0deg; scale: 1; opacity: 1; }
+  40% {
+    translate: 0 3%;
+    rotate: -2deg;
+    scale: 1 0.97;
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.5);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
   }
-  100% {
-    translate: calc(var(--gun-dx, 1) * 30%) calc(var(--gun-dy, 0) * 30% + 6%);
-    scale: 0.62;
-    rotate: calc(var(--gun-dx, 1) * 8deg);
-    opacity: 0;
-  }
+  100% { translate: 0 55%; rotate: -5deg; scale: 1 0.9; opacity: 0; }
 }
 
+/* The hit's flare, then its colour goes. */
 @keyframes ed-gun-tone {
-  0%, 8% { filter: brightness(1.6) contrast(1.2); }
-  20% { filter: grayscale(0.5) brightness(0.85); }
-  100% { filter: grayscale(1) brightness(0.35); }
+  0%, 20% { filter: brightness(1.5) contrast(1.15); }
+  100% { filter: grayscale(0.9) brightness(0.55); }
 }
 
 @keyframes ed-gun-rim {

@@ -49,7 +49,7 @@ onMounted(() => {
   rims.value = holes.map(({ ms, at }) => ({
     left: `${(ref.left + (ref.width * at[0]) / 100 - layerBox.left) / scale}px`,
     top: `${(ref.top + (ref.height * at[1]) / 100 - layerBox.top) / scale}px`,
-    width: `${(ref.width * radius * 2 * RIM_PER_RADIUS) / scale}px`,
+    width: `${(ref.width * radius * RIM_PER_RADIUS) / scale}px`,
     animationDelay: `${ms}ms`,
   }))
 

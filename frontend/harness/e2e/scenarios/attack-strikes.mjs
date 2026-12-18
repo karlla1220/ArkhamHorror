@@ -134,7 +134,7 @@ export const steps = [
     },
   },
   {
-    name: 'A: a .45 Automatic kills the third Ghoul Minion: one shot, then the killing hole, nothing before',
+    name: 'A: a .45 Automatic kills the third Ghoul Minion: one shot, then the killing hole, nothing before; it sinks down',
     run: async (c) => {
       const page = c.page('roland')
       await c.sleep(3000)
@@ -145,9 +145,15 @@ export const steps = [
       await page.waitForSelector('.attack-faceoff--firearm', { timeout: 30000 })
       await page.waitForTimeout(2000)
       const seen = await page.evaluate(() => window.__gun)
+      // the art gives way: down out of its place, not thrown aside (that is the blunt's)
+      const [x = 0, y = 0] = await page.evaluate(() => {
+        const t = getComputedStyle(document.querySelector('.attack-faceoff .enemy-defeat-art__body')).translate
+        return t === 'none' ? [] : t.split(' ').map(parseFloat)
+      })
       // the one shot before the finisher, then the finisher's mask with both holes
       if (seen.early !== 0 || seen.holes !== 2 || seen.rims !== 2) throw new Error(`gun A ${JSON.stringify(seen)}`)
-      return JSON.stringify(seen)
+      if (!(y > 4) || Math.abs(x) > 1) throw new Error(`gun A falls ${JSON.stringify({ x, y })}`)
+      return JSON.stringify({ ...seen, fall: [x, y] })
     },
   },
 ]
