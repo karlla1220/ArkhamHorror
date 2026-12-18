@@ -526,25 +526,6 @@ export function enemyDefeatCause(
   return vars ? attackFx(vars, lookupTraits) : 'blunt'
 }
 
-export interface EnemyDefeatTiming {
-  /** Pre-finisher strikes played via PlaybackFx (`max(0, damage - 1)`). */
-  preShots: number
-  /** When the lethal finisher starts on EnemyDefeatArt (ms from scene start). */
-  finisherAtMs: number
-  /** Total hold duration of the enemy defeat scene before fade-out (ms). */
-  sceneMs: number
-}
-
-/** Dynamic timing for an enemy defeat scene from its killing damage amount (0 for effect
- * defeats): N <= 1 plays only the finisher (1.6 s); N = 2 plays 1 pre-shot then finisher
- * (2.0 s); N >= 3 plays N-1 pre-shots then finisher (2.2 s). */
-export function enemyDefeatTiming(damage: number): EnemyDefeatTiming {
-  const n = Math.max(0, Math.floor(damage))
-  if (n <= 1) return { preShots: 0, finisherAtMs: 160, sceneMs: 1600 }
-  if (n === 2) return { preShots: 1, finisherAtMs: 560, sceneMs: 2000 }
-  return { preShots: n - 1, finisherAtMs: 720, sceneMs: 2200 }
-}
-
 const DEFEAT_ROW_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
 
 /* Whether a damage row against an enemy is immediately followed (within the same arriving

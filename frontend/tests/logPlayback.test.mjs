@@ -188,8 +188,8 @@ test("log playback: an enemy's defeat pairs with the killing hit in the same bat
   assert.equal(killingShot(row(9, 'log.defeated', { target: ref('RefInvestigator', 'i1') }), [shot(8, ref('RefInvestigator', 'i1'), 2)], traits), null)
 })
 
-test('log playback: enemyDefeatCause and enemyDefeatTiming drive the 4-way N-1 defeat flow', async (t) => {
-  const { enemyDefeatCause, enemyDefeatTiming } = await load(t)
+test('log playback: enemyDefeatCause classifies the 4-way defeat', async (t) => {
+  const { enemyDefeatCause } = await load(t)
   const ref = (kind, entityId, cardCode = null) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode, cardId: null, faceDown: false } })
   const num = (n) => ({ tag: 'LogNumber', contents: n })
   const row = (seq, key, vars = {}) => ({ seq, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
@@ -210,12 +210,32 @@ test('log playback: enemyDefeatCause and enemyDefeatTiming drive the 4-way N-1 d
   assert.equal(enemyDefeatCause(defeatBySpell, [defeatBySpell], traits), 'spell')
   assert.equal(enemyDefeatCause(defeatPlain, [defeatPlain], traits), 'blunt')
 
-  // Dynamic damage-based timing: N<=1 -> 1.6s finisher only; N=2 -> 1 pre-shot + 2.0s; N>=3 -> N-1 pre-shots + 2.2s.
-  assert.deepEqual(enemyDefeatTiming(0), { preShots: 0, finisherAtMs: 160, sceneMs: 1600 })
-  assert.deepEqual(enemyDefeatTiming(1), { preShots: 0, finisherAtMs: 160, sceneMs: 1600 })
-  assert.deepEqual(enemyDefeatTiming(2), { preShots: 1, finisherAtMs: 560, sceneMs: 2000 })
-  assert.deepEqual(enemyDefeatTiming(3), { preShots: 2, finisherAtMs: 720, sceneMs: 2200 })
-  assert.deepEqual(enemyDefeatTiming(5), { preShots: 4, finisherAtMs: 720, sceneMs: 2200 })
+})
+
+test('fx timing: a strike per point of damage, a spell one big one, the defeat its last', async (t) => {
+  const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { strikesFor, strikeSpanMs, enemyDefeatTiming } = await server.ssrLoadModule('/src/arkham/ux/components/fx/fxTiming.ts')
+
+  assert.deepEqual([0, 1, 3, 9].map((n) => strikesFor('blade', n)), [0, 1, 3, 5])
+  assert.deepEqual([0, 1, 4].map((n) => strikesFor('spell', n)), [0, 1, 1])
+  assert.equal(strikeSpanMs('blunt', 0), 0)
+  assert.ok(strikeSpanMs('blade', 3) > strikeSpanMs('blade', 1))
+
+  // N <= 1: the finisher alone; N >= 2: N-1 strikes, then the finisher once they settle.
+  const one = enemyDefeatTiming(1, 'blade', 'scene')
+  assert.equal(one.preShots, 0)
+  assert.equal(one.finisherAtMs, one.strikeAtMs)
+  const three = enemyDefeatTiming(3, 'blade', 'scene')
+  assert.equal(three.preShots, 2)
+  assert.equal(three.finisherAtMs, three.strikeAtMs + strikeSpanMs('blade', 2))
+  assert.ok(three.sceneMs > one.sceneMs)
+  assert.equal(enemyDefeatTiming(9, 'firearm', 'scene').preShots, 4)
+  // A spell's defeat always casts its big spell first, even from one point or none.
+  assert.equal(enemyDefeatTiming(1, 'spell', 'scene').preShots, 1)
+  assert.equal(enemyDefeatTiming(0, 'spell', 'scene').preShots, 1)
+  // The head-to-head strikes once the attacker's lunge lands, later than the scene's.
+  assert.ok(enemyDefeatTiming(2, 'blunt', 'faceoff').strikeAtMs > enemyDefeatTiming(2, 'blunt', 'scene').strikeAtMs)
 })
 
 test('log playback: defeatSubject and investigatorDefeatCause classify from state and trauma logs', async (t) => {

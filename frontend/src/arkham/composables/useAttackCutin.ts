@@ -25,6 +25,7 @@ export interface AttackCutinTarget {
 export interface AttackCutinDefeat {
   cause: AttackFx
   preShots: number
+  strikeAtMs: number
   finisherAtMs: number
   sceneMs: number
   sentence: string
