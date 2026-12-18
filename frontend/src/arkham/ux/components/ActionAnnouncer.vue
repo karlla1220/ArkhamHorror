@@ -49,6 +49,7 @@ import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
 import { enemyDefeatTiming, shotTimesMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { exitSpray, gunHole, shotLine } from '@/arkham/ux/components/fx/gunShots'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -718,7 +719,8 @@ async function playEdCutin(
     } else {
       playSfx(next.sound)
       highlight.setPlaying(next)
-      // An investigator's gun: the tracer from the shooter's card to the one shot, at each shot.
+      // An investigator's gun: a tracer from the shooter's card to each shot's hole in the one shot
+      // (gunShots: the same holes its PlaybackFx opens), and what flies out the back.
       const shooter = attackerEl?.getBoundingClientRect()
       const shotAt = targetEls[0]?.getBoundingClientRect()
       const box = container?.getBoundingClientRect()
@@ -726,10 +728,13 @@ async function playEdCutin(
       if (!reduced && ed.direction === 'investigator' && ed.fx === 'firearm' && shooter && shotAt && box && cur) {
         const x = shooter.left + shooter.width / 2 - box.left
         const y = shooter.top + shooter.height / 2 - box.top
-        const dx = shotAt.left + shotAt.width / 2 - box.left - x
-        const dy = shotAt.top + shotAt.height / 2 - box.top - y
-        const shot = { x, y, length: Math.hypot(dx, dy), angle: Math.atan2(dy, dx), at: shotTimesMs(strikesFor('firearm', ed.damage)) }
-        attackCutin.setActive({ ...cur, shot })
+        const spray = exitSpray(shotAt.width, 'card')
+        const shots = shotTimesMs(strikesFor('firearm', ed.damage)).map((at, i) => {
+          const [hx, hy] = gunHole(next.seq, i, 'card')
+          const to = [shotAt.left + (shotAt.width * hx) / 100 - box.left, shotAt.top + (shotAt.height * hy) / 100 - box.top] as const
+          return { at, ...shotLine([x, y], to), ...spray }
+        })
+        attackCutin.setActive({ ...cur, shot: { x, y, seed: next.seq, shots } })
       }
     }
 
