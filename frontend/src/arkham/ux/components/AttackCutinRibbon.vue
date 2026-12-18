@@ -192,15 +192,6 @@ const subtitle = computed(() => {
   transition: opacity 280ms ease;
 }
 
-.attack-cutin-vignette--enemy {
-  background: radial-gradient(
-    ellipse var(--spot-rx, 160px) var(--spot-ry, 140px) at var(--spot-x, 50%) var(--spot-y, 48%),
-    transparent 45%,
-    color-mix(in srgb, var(--threat) 16%, rgba(8, 5, 8, 0.6)) 78%,
-    rgba(5, 4, 9, 0.84) 100%
-  );
-}
-
 .attack-cutin-ribbon {
   --ribbon-accent: var(--threat);
   --ribbon-accent-soft: #ff9a8e;
