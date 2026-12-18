@@ -443,6 +443,7 @@
       "enemyAttacks": "공격",
       "massiveAttack": "대규모 공격",
       "investigatorAttacks": "공격",
+      "attackWith": "{weapon}{particle} 공격",
       "retaliate": "반격",
       "phase": "단계"
     },

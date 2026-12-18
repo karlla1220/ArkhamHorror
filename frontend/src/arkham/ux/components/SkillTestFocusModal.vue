@@ -23,6 +23,7 @@ import ModifierChip from '@/arkham/ux/components/ModifierChip.vue'
 import Question from '@/arkham/ux/components/Question.vue'
 import Token from '@/arkham/ux/components/Token.vue'
 import { artCrop, cardArt, cardImage, portraitThumb, sealArtCrop, sourceCardCode, thumbOf } from '@/arkham/cardImages'
+import { withParticle } from '@/arkham/particle'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -591,14 +592,6 @@ const causeSeal = computed(() =>
     ? { code: cause.value.art, name: cause.value.name, image: cause.value.image ? thumbOf(cause.value.image, 150) : null, crop: sealArtCrop(dbCards.getDbCard(cause.value.art.replace(/^c/, ''))?.type_code) }
     : null,
 )
-// 으로 after a final consonant but ㄹ, else 로 (Korean); an English "with" reads around it in the en string.
-function withParticle(name: string): string {
-  const last = name.trim().at(-1) ?? ''
-  const code = last.charCodeAt(0) - 0xac00
-  if (code < 0 || code > 11171) return '(으)로'
-  const jong = code % 28
-  return jong === 0 || jong === 8 ? '로' : '으로'
-}
 const causeVerb = computed(() =>
   cause.value.kind === 'action' && props.skillTest.action
     ? t(`hud.skillTest.actionName.${props.skillTest.action}`, props.skillTest.action)
