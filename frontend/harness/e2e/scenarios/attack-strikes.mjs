@@ -1,21 +1,24 @@
 // An investigator's attack plays a strike per point of damage (fxTiming): on the board (E) a
 // survivor takes one per point; a kill (A, the face-off) plays N-1 of them, then the finisher.
+// A Machete's kill cleaves the card: its halves part without turning, so nothing reads twice.
 import { id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 const PRIEST = id(41)
 const MINION = id(42)
+const MACHETE = id(43)
+const MINION_2 = id(44)
 
 export async function setup({ engine, debug }) {
-  for (const m of [debug.createCard(PRIEST, '01116'), debug.placeCard('c01001', PRIEST), debug.createCard(MINION, '01160'), debug.placeCard('c01001', MINION)]) await engine.raw(m)
+  for (const m of [debug.createCard(PRIEST, '01116'), debug.placeCard('c01001', PRIEST), debug.createCard(MINION, '01160'), debug.placeCard('c01001', MINION), debug.createCard(MACHETE, '01020'), debug.placeCard('c01001', MACHETE), debug.createCard(MINION_2, '01160'), debug.placeCard('c01001', MINION_2)]) await engine.raw(m)
 }
 
-const dealDamage = (enemyId, n) => ({
+const dealDamage = (enemyId, n, source = { tag: 'InvestigatorSource', contents: 'c01001' }) => ({
   tag: 'DamageMessage',
   contents: {
     tag: 'DealDamage_',
     contents: [{ tag: 'EnemyTarget', contents: enemyId }, {
-      damageAssignmentSource: { tag: 'InvestigatorSource', contents: 'c01001' }, damageAssignmentAmount: n,
+      damageAssignmentSource: source, damageAssignmentAmount: n,
       damageAssignmentDamageEffect: 'AttackDamageEffect', damageAssignmentDirect: false, damageAssignmentDelayed: false,
     }],
   },
@@ -66,6 +69,25 @@ export const steps = [
       await film.stop('attack-strikes-a')
       if (!seen.faceoff || seen.maxStrikes !== 1 || !seen.finisher) throw new Error(`faceoff ${JSON.stringify(seen)}`)
       return JSON.stringify(seen)
+    },
+  },  {
+    name: 'A: a Machete kills the second Ghoul Minion: the blade finisher parts the halves, opaque and unturned',
+    run: async (c) => {
+      const g = await c.engine.get()
+      const machete = Object.values(g.assets).find((a) => a.cardId === MACHETE)
+      const minion = Object.values(g.enemies).find((e) => e.cardId === MINION_2)
+      const p = c.page('roland')
+      const parted = p.waitForSelector('.attack-faceoff .enemy-defeat-art--blade', { timeout: 30000 }).then(async () => {
+        await p.waitForTimeout(1800) // the finisher settled (face-off: one strike, then the cleave)
+        return p.evaluate(() => [...document.querySelectorAll('.attack-faceoff .enemy-defeat-art__half')].map((h) => {
+          const m = new DOMMatrix(getComputedStyle(h).transform)
+          return { turned: Math.abs(m.b) > 1e-3 || Math.abs(m.a - 1) > 1e-3, moved: Math.hypot(m.e, m.f), opacity: Number(getComputedStyle(h.querySelector('img')).opacity) }
+        }))
+      })
+      await c.engine.raw(dealDamage(minion.id, 2, { tag: 'AssetSource', contents: machete.id }))
+      const halves = await parted
+      if (halves.length !== 2 || halves.some((h) => h.turned || h.moved < 4 || h.opacity < 1)) throw new Error(`halves ${JSON.stringify(halves)}`)
+      return JSON.stringify(halves)
     },
   },
 ]
