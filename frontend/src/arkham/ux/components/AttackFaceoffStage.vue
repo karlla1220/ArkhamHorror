@@ -73,6 +73,8 @@ const enemyArtPosition = artCrop('enemy')
 // enemy is already there, large.
 const subtitle = computed(() => {
   const tgt = target.value?.name
+  // A source card in the investigator's place already names the attack.
+  if (props.cutin.attackerArtPosition) return ''
   if (!props.cutin.weaponName) return t('hud.skillTest.actionName.Fight')
   return tgt ? `→ ${tgt} · ${props.cutin.weaponName}` : props.cutin.weaponName
 })
@@ -125,6 +127,8 @@ onBeforeUnmount(() => {
             :src="cutin.attackerFaceoffImage || cutin.attackerImage || ''"
             alt=""
             class="attack-faceoff__attacker-art"
+            :class="{ 'attack-faceoff__attacker-art--card': cutin.attackerArtPosition }"
+            :style="cutin.attackerArtPosition ? { '--attacker-art': cutin.attackerArtPosition } : undefined"
             draggable="false"
           />
         </div>
@@ -270,6 +274,14 @@ onBeforeUnmount(() => {
   object-position: 40% 25%;
 }
 
+/* A source card in the investigator's place (no investigator behind the damage): its art, the
+   card zoomed in around it. */
+.attack-faceoff__attacker-art--card {
+  object-position: var(--attacker-art);
+  transform-origin: var(--attacker-art);
+  scale: 2;
+}
+
 .attack-faceoff__enemy {
   position: absolute;
   right: 2%;
@@ -290,13 +302,25 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* A volley's kills share the enemy's side: a grid of --pack-cols, three as a triangle. */
+/* A volley's kills share the enemy's side: a grid of --pack-cols, three as a triangle. The side
+   reaches further in and every art melts into the dark at its edges, as the one enemy's does: no
+   card's border shows, the arts only meet. */
 .attack-faceoff__enemy--pack {
   display: grid;
   grid-template-columns: repeat(var(--pack-cols), minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: 3%;
-  padding: 3% 6%;
+  right: 0;
+  top: 0;
+  width: 62%;
+  height: 94%;
+}
+
+.attack-faceoff__enemy--pack .attack-faceoff__cell {
+  scale: 1.14;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent),
+    linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-composite: intersect;
 }
 
 .attack-faceoff__enemy--triangle {

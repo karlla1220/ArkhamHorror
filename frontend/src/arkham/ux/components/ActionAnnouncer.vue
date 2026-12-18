@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
+import { artCrop, cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { renderLogPart } from '@/arkham/logTranscript'
@@ -370,18 +370,19 @@ function buildAttackCutin(
     invId = logRef(testVars?.investigator)?.entityId ?? null
   }
   const inv = invId ? props.game.investigators[invId] : undefined
-  // Non-investigator effect damage (e.g. scenario hazard): leave on normal ActionAnnouncer / EnemyDefeatArt.
-  if (!inv) return null
+  /* No investigator behind it (an effect, an enemy's or a location's damage): the source card the
+   * row names stands where the investigator would, cropped to its art. Nothing named: no cut-in. */
+  const sourceCode = sourceRef && sourceRef.kind !== 'RefInvestigator' ? sourceRef.cardCode : null
+  if (!inv && !sourceCode) return null
 
   const targetChip = buildTargetChip(targetRef)
-  const weaponName =
-    sourceRef && sourceRef.kind !== 'RefInvestigator' && sourceRef.cardCode
-      ? lookupCardName(dbCards, sourceRef.cardCode, '') || null
-      : null
-  const attackerName = localizedInvestigatorName(inv.name.title)
-  const attackerPortrait = portraitThumb(inv.cardCode, '', 130)
+  const weaponName = inv && sourceCode ? lookupCardName(dbCards, sourceCode, '') || null : null
+  const attackerName = inv ? localizedInvestigatorName(inv.name.title) : lookupCardName(dbCards, sourceCode!, sourceCode!)
+  const attackerPortrait = inv ? portraitThumb(inv.cardCode, '', 130) : thumbOf(cardImage(sourceCode!), 240)
   // The face-off sets the two illustrations full-bleed against each other: the printed portrait.
-  const attackerCardArt = portraitImage(inv.cardCode)
+  const attackerCardArt = inv ? portraitImage(inv.cardCode) : cardImage(sourceCode!)
+  const attackerArtPosition = inv ? undefined : artCrop(dbCards.getDbCard(sourceCode!.replace(/^c/, ''))?.type_code)
+  const attackerId = inv?.id ?? sourceRef?.entityId ?? null
 
   if (pairedDefeat) {
     const cause = enemyDefeatCause(pairedDefeat, fresh, lookupTraits)
@@ -393,11 +394,12 @@ function buildAttackCutin(
         mode: 'faceoff',
         direction: 'investigator',
         fx: cause,
-        attackerId: inv.id,
+        attackerId,
         attackerCardId: null,
         attackerName,
         attackerImage: attackerPortrait,
         attackerFaceoffImage: attackerCardArt,
+        attackerArtPosition,
         weaponName,
         weaponSeal:
           weaponName && sourceRef?.cardCode
@@ -426,11 +428,12 @@ function buildAttackCutin(
       mode: 'ed',
       direction: 'investigator',
       fx: effect,
-      attackerId: inv.id,
+      attackerId,
       attackerCardId: null,
       attackerName,
       attackerImage: attackerPortrait,
       attackerFaceoffImage: attackerCardArt,
+      attackerArtPosition,
       weaponName,
       verb: t('hud.announce.verb.investigatorAttacks'),
       targets: [targetChip],
