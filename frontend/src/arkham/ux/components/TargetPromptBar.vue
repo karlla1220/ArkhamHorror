@@ -576,6 +576,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   animation-duration: 0.8s;
 }
 .encounter-draw-hint {
+  /* One line under the card, centred with it (the stage's body is a column). */
+  align-self: center;
+  text-align: center;
   margin: 0;
   font-size: 0.9rem;
   opacity: 0.8;
