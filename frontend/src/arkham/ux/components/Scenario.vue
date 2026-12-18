@@ -4023,6 +4023,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
      card's corner and so hangs half outside it. Without this the stage's
      `overflow: hidden` slices the pips off the first and last rows. */
   padding-block: var(--modifier-pip-overhang);
+  /* ...and at the top for a massive enemy closing in on a first-row location: raised 45% of its
+     width (Location.vue), its diamonds rising 166/765 of its width past that (SceneEnemyStats).
+     Always, so the map doesn't move when one engages. */
+  padding-block-start: max(var(--modifier-pip-overhang), calc(var(--scene-enemy-width-massive) * (0.45 + 166 / 765) + 4px));
   position: relative;
   display: grid;
   row-gap: 16px;
