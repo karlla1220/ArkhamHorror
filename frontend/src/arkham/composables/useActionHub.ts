@@ -18,6 +18,7 @@ import {
 } from '@/arkham/interpreter'
 import { useBoardHighlight, type BoardHighlightStore } from '@/arkham/composables/useBoardHighlight'
 import type { Game } from '@/arkham/types/Game'
+import { shareUnchanged } from '@/arkham/shareUnchanged'
 import type { Question } from '@/arkham/types/Question'
 import { actionsToList } from '@/arkham/types/Action'
 import { type ArkhamKey, keysMatch } from '@/arkham/types/Key'
@@ -82,7 +83,9 @@ export function createActionHub(
   highlightStore?: BoardHighlightStore,
 ): ActionHubContext {
   const solo = inject<Ref<boolean>>('solo', ref(false))
-  const hub = computed<ActionHubViewModel>(() => interpretGameChoices(game(), playerId(), { solo: solo.value }))
+  // Rebuilt for every new game; what reads as before keeps its objects, so consumers stop there.
+  const hub = computed<ActionHubViewModel>((prev) =>
+    shareUnchanged(prev, interpretGameChoices(game(), playerId(), { solo: solo.value })))
   const activePickerCategory = ref<ActionCategory | null>(null)
   const activePickerEnemyId = ref<string | null>(null)
   const activePickerEntityId = ref<string | null>(null)
@@ -216,12 +219,12 @@ export function provideTableStatus(
   board: ComputedRef<ActionHubViewModel>,
 ): ComputedRef<ActionHubViewModel> {
   const solo = inject<Ref<boolean>>('solo', ref(false))
-  const status = computed(() => {
+  const status = computed<ActionHubViewModel>((prev) => {
     const question = backendQuestion()
     const g = game()
     return !question || question === g.question
       ? board.value
-      : interpretGameChoices({ ...g, question }, playerId(), { solo: solo.value })
+      : shareUnchanged(prev, interpretGameChoices({ ...g, question }, playerId(), { solo: solo.value }))
   })
   provide(tableStatusKey, status)
   return status
