@@ -59,6 +59,9 @@ export interface AttackCutinState {
   lungeX: number
   lungeY: number
   ribbonPlacement: RibbonPlacement
+  /** An investigator's gun on the board: the line from the shooter to the one shot, in px from
+   * `.location-cards-container`, and when each shot fires (AttackShotFx). */
+  shot?: { x: number; y: number; length: number; angle: number; at: number[] }
 }
 
 export interface AttackCameraTransform {

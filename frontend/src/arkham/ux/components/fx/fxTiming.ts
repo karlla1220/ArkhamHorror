@@ -7,6 +7,16 @@ import type { AttackFx } from '@/arkham/interpreter/logPlayback'
  * how far apart. */
 export const MAX_STRIKES = 5
 
+/** A gun first aims (its reticle settles): its shots fire this long after its FX mounts
+ * (PlaybackFx's --aim). */
+export const GUN_AIM_MS = 250
+
+/** When each of a gun's `strikes` shots fires, in ms after its FX mounts. */
+export function shotTimesMs(strikes: number): number[] {
+  const gap = strikeGapMs('firearm', strikes)
+  return Array.from({ length: strikes }, (_, i) => GUN_AIM_MS + i * gap)
+}
+
 /** The strikes an attack of `damage` plays: one per point (capped), a spell one big one. */
 export function strikesFor(fx: AttackFx, damage: number): number {
   const n = Math.max(0, Math.floor(damage))

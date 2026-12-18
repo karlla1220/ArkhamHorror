@@ -89,7 +89,13 @@ const rootStyle = computed(() => ({
   height: var(--defeat-art-height, auto);
   max-width: var(--defeat-art-max-width, 380px);
   max-height: var(--defeat-art-max-height, 260px);
-  object-fit: contain;
+  /* A host may show the illustration alone, full-bleed (the face-off): cover, zoomed toward
+     where the printed card draws its art (as .card-token-art does); the host clips. */
+  object-fit: var(--defeat-art-fit, contain);
+  object-position: var(--defeat-art-position, 50% 50%);
+  scale: var(--defeat-art-zoom, 1);
+  object-view-box: var(--defeat-art-view-box, none);
+  transform-origin: var(--defeat-art-position, 50% 50%);
   border-radius: inherit;
 }
 

@@ -148,6 +148,7 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
   max-width: none;
   max-height: none;
   object-fit: cover;
+  object-position: var(--defeat-art-position, 50% 50%);
 }
 
 .enemy-defeat-art__half--top .enemy-defeat-art__img {
