@@ -44,6 +44,8 @@ export interface AttackCutinState {
   attackerFaceoffImage: string | null
   /** Weapon / card source name, only when the backend log names a card. */
   weaponName: string | null
+  /** Its card, drawn as the seal chip (.seal-ref) the skill test names its cause with. */
+  weaponSeal?: { code: string; image: string; crop: string } | null
   /** Short verb shown in the D-1 ink ribbon or A face-off kicker. */
   verb: string
   targets: AttackCutinTarget[]

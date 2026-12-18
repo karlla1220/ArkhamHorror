@@ -6,6 +6,7 @@ import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
 import { GUN_AIM_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 import type { AttackCutinState } from '@/arkham/composables/useAttackCutin'
 import { artCrop } from '@/arkham/cardImages'
+import { withParticle } from '@/arkham/particle'
 
 /* A · 정면 대치 (Head-to-Head Face-Off) — played exclusively when an investigator's attack
  * defeats an enemy (paired via log order `defeatedByDamage`), replacing a separate defeat
@@ -131,7 +132,21 @@ onBeforeUnmount(() => {
       <div class="attack-faceoff__title">
         <span class="attack-faceoff__kicker">{{ cutin.verb }}</span>
         <span class="attack-faceoff__name">{{ cutin.attackerName }}</span>
-        <span v-if="subtitle" class="attack-faceoff__sub">{{ subtitle }}</span>
+        <!-- With a weapon: "[seal] 로 공격", its card as the seal chip the skill test names its
+             cause with (the enemy is already there, large); else whom it was. -->
+        <i18n-t
+          v-if="cutin.weaponSeal && cutin.weaponName"
+          keypath="hud.announce.verb.attackWith"
+          tag="span"
+          scope="global"
+          class="attack-faceoff__sub"
+        >
+          <template #weapon>
+            <span class="seal-ref"><span class="seal-ref__seal"><img :src="cutin.weaponSeal.image" alt="" class="card-token-art" :style="{ '--art-crop': cutin.weaponSeal.crop, '--art-zoom': '1.9' }" draggable="false" /></span><span class="seal-ref__name">{{ cutin.weaponName }}</span></span>
+          </template>
+          <template #particle>{{ withParticle(cutin.weaponName) }}</template>
+        </i18n-t>
+        <span v-else-if="subtitle" class="attack-faceoff__sub">{{ subtitle }}</span>
         <span class="attack-faceoff__rule" aria-hidden="true" />
       </div>
     </div>

@@ -443,6 +443,7 @@
       "enemyAttacks": "Attack",
       "massiveAttack": "Massive attack",
       "investigatorAttacks": "Attack",
+      "attackWith": "Attack with {weapon}",
       "retaliate": "Retaliate",
       "phase": "Phase"
     },

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardImage, portraitImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { renderLogPart } from '@/arkham/logTranscript'
@@ -397,6 +397,10 @@ function buildAttackCutin(
         attackerImage: attackerPortrait,
         attackerFaceoffImage: attackerCardArt,
         weaponName,
+        weaponSeal:
+          weaponName && sourceRef?.cardCode
+            ? { code: sourceRef.cardCode, image: thumbOf(cardImage(sourceRef.cardCode), 150), crop: sealArtCrop(dbCards.getDbCard(sourceRef.cardCode.replace(/^c/, ''))?.type_code) }
+            : null,
         verb: t('hud.announce.verb.enemyDefeated'),
         // Its illustration full-bleed, cropped from the printed card (a thumbnail would blur).
         targets: [{ ...targetChip, image: targetRef.cardCode ? cardImage(targetRef.cardCode) : targetChip.image }],
