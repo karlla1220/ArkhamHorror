@@ -85,6 +85,8 @@ const emitter = useEmitter()
 
 const { hub, choicesForEntity, choicesForCategory, openEnemyPicker, openEntityPicker, confirmAction } = useActionHub(() => props.game, () => props.playerId)
 const highlight = useBoardHighlight()
+// A hit (damage/horror) plays its FX on the map card; the portrait still shows the threat ring.
+const portraitThreat = (id: string) => highlight.isPlayingThreat(id) || highlight.hitOf(id) !== null
 
 const solo = inject<Ref<boolean>>('solo', ref(false))
 const showOtherPlayersHands = inject<Ref<boolean>>('showOtherPlayersHands', ref(false))
@@ -1272,8 +1274,8 @@ const tileViewChoices = computed(() =>
       :class="{
         'hud-identity--actionable': identityHasChoices,
         'hud-identity--eliminated': Boolean(eliminationLabel(investigator)),
-        'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !highlight.isPlayingThreat(investigator.id),
-        'hud-identity--playing-threat': highlight.isPlayingThreat(investigator.id),
+        'hud-identity--highlighted': highlight.isHighlighted(investigator.id) && !portraitThreat(investigator.id),
+        'hud-identity--playing-threat': portraitThreat(investigator.id),
         'playback-anchor': highlight.isPlayingPrimary(investigator.id),
       }"
       :data-id="investigator.id"
