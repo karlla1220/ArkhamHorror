@@ -31,6 +31,8 @@ const props = withDefaults(
     damage?: number
     horror?: number
     ghostImage?: string | null
+    /** What seeds a blade's cuts (bladeCuts): the played row's seq, the same on every seat. */
+    seed?: number
   }>(),
   {
     amount: 0,
@@ -38,6 +40,7 @@ const props = withDefaults(
     damage: 0,
     horror: 0,
     ghostImage: null,
+    seed: 0,
   },
 )
 
@@ -70,6 +73,7 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
       :amount="amount"
       :show-tokens="showTokens"
       :ghost-image="ghostImage"
+      :seed="seed"
     />
     <AttackBluntFx v-else-if="kind === 'blunt'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
     <HitFx v-else :damage="hitDamage" :horror="hitHorror" :ghost-image="ghostImage" :show-tokens="showTokens" />

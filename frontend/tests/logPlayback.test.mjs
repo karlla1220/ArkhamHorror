@@ -307,10 +307,10 @@ test('board highlight: enemy attack and ally hit rows expose attackOf, shotOf, h
   t.after(() => server.close())
   const { createBoardHighlightStore } = await server.ssrLoadModule('/src/arkham/composables/useBoardHighlight.ts')
   const s = createBoardHighlightStore()
-  s.setPlaying({ ids: ['enemy-1', 'roland'], effect: 'firearm', primary: 'enemy-1', amount: 2 })
-  // An enemy is known by its entity id or its card id.
+  s.setPlaying({ ids: ['enemy-1', 'roland'], effect: 'firearm', primary: 'enemy-1', amount: 2, seq: 17 })
+  // An enemy is known by its entity id or its card id; the row's seq seeds a blade's cuts.
   assert.equal(s.shotOf('enemy-1', 'card-1'), 2)
-  assert.deepEqual(s.attackOf('enemy-1', 'card-1'), { fx: 'firearm', amount: 2 })
+  assert.deepEqual(s.attackOf('enemy-1', 'card-1'), { fx: 'firearm', amount: 2, seq: 17 })
   assert.equal(s.shotOf(null, 'enemy-1'), 2)
   // Only the one hit gets the attack FX; the attacker rings.
   assert.equal(s.shotOf('roland'), 0)

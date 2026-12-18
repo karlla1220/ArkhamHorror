@@ -5,6 +5,8 @@ import type { AttackFx, LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 export interface BoardAttack {
   fx: AttackFx
   amount: number
+  /** The played row's seq: what seeds a blade's cuts (bladeCuts), the same on every seat. */
+  seq: number
 }
 
 export interface BoardHit {
@@ -46,6 +48,8 @@ export interface BoardPlay {
   amount?: number
   horror?: number
   tokens?: boolean
+  /** The played row's seq. */
+  seq?: number
 }
 
 export const boardHighlightKey: InjectionKey<BoardHighlightStore> = Symbol('boardHighlight')
@@ -63,7 +67,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
    * `playback-anchor`, and components.css gives one copy of it the CSS anchor name. */
   const playingPrimary = ref<string | null>(null)
   // An enemy attack row's target, FX kind, and damage dealt, drawn by the enemy card (PlaybackFx).
-  const playingAttack = ref<{ id: string; fx: AttackFx; amount: number } | null>(null)
+  const playingAttack = ref<{ id: string; fx: AttackFx; amount: number; seq: number } | null>(null)
   // An ally/investigator hit row's target and its damage/horror, drawn on its card (PlaybackFx).
   const playingHit = ref<({ id: string } & BoardHit) | null>(null)
 
@@ -93,7 +97,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
 
   /* The one place a played row's board effect (LOG_BOARD_EFFECTS) is applied: a new
    * effect is a case here, and the places it lights read it from this store. */
-  const setPlaying = ({ ids, effect, primary = null, amount = 0, horror = 0, tokens = true }: BoardPlay) => {
+  const setPlaying = ({ ids, effect, primary = null, amount = 0, horror = 0, tokens = true, seq = 0 }: BoardPlay) => {
     clearPlaying()
     playingPrimary.value = primary
     switch (effect) {
@@ -109,7 +113,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
       case 'blunt':
         // The one hit takes the attack FX; the rest of the row (the attacker) rings.
         playingIds.value = new Set(ids)
-        if (primary && amount > 0) playingAttack.value = { id: primary, fx: effect, amount }
+        if (primary && amount > 0) playingAttack.value = { id: primary, fx: effect, amount, seq }
         return
       case 'hit':
         // The one hit plays its card FX (damage slash / horror ghost); the source still rings.
@@ -150,7 +154,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   /** The enemy attack FX and damage on the place known by any of these ids; null if none. */
   const attackOf = (...ids: (string | null | undefined)[]): BoardAttack | null =>
     playingAttack.value && ids.includes(playingAttack.value.id)
-      ? { fx: playingAttack.value.fx, amount: playingAttack.value.amount }
+      ? { fx: playingAttack.value.fx, amount: playingAttack.value.amount, seq: playingAttack.value.seq }
       : null
 
   /** The damage/horror a hit row deals to the place known by any of these ids; null if none. */
