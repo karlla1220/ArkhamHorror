@@ -95,15 +95,17 @@ let firstAsks: FirstAssignment[] = []
 let arriving: Game | null = null
 function onArrive(next: Game) {
   arriving = next
-  firstAsks = firstAssignments(next, lastQuestions)
+  const asks = firstAssignments(next, lastQuestions)
+  const rows = bringsRows(next)
+  // Behind another screen's lock (a reveal) with no rows of its own: Game.vue queues this
+  // update and replays it once the lock frees, so its asks are left to that replay.
+  if (asks.length > 0 && !rows && uiLock.value && !holding) return
+  firstAsks = asks
   lastQuestions = next.question
-  if (firstAsks.length === 0 || bringsRows(next)) return
+  if (firstAsks.length === 0 || rows) return
   // No new rows, so the log watch won't run: play them here, taking the lock now so the
   // question waits for them (Game.vue reads uiLock right after the log).
-  const asks = firstAsks
   firstAsks = []
-  // shortcut: behind another screen's lock (a reveal) with no rows of its own, the hit is not played; give it a lockQueue turn if that is ever seen.
-  if (uiLock.value && !holding) return
   play(asks.map((ask) => askRow(ask, lastSeq() + 0.5)))
 }
 beforeApply.add(onArrive)
