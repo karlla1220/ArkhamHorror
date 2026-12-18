@@ -59,11 +59,11 @@ const ring = computed(() =>
 
 /* A blade's hit cleaves the card itself, once a strike, along that strike's cut (bladeCuts, the
  * line the blade FX's arc runs): the card and a copy of it each keep one side and part, sliding
- * well past the card's edge, then close. The plates on it -- each diamond with its number, each
- * disc, the token rail -- are not cut: each rides the side its centre sits on, so a cut down
- * the middle parts the diamonds and one across carries them together. The diamonds are where
- * the health is seen to drop. Played on the elements (Web Animations): each strike has its own
- * cut, and every plate its own side. */
+ * well past the card's edge, then close. The plates on it -- each disc, the token rail -- are not
+ * cut: each rides the side its centre sits on, so a cut down the middle parts the discs and one
+ * across carries them together. The diamonds stay put: they are where the health is seen to
+ * drop. Played on the elements (Web Animations): each strike has its own cut, and every plate
+ * its own side. */
 const SPLIT_MS = 560
 const SLIDE = 0.14
 const APART = 0.05

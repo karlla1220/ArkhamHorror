@@ -94,6 +94,11 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
   overflow: hidden;
 }
 
+/* A blade's swing runs past the card it cuts (bladeCuts' cutStroke). */
+.playback-fx--blade {
+  overflow: visible;
+}
+
 .playback-fx--hit,
 .playback-fx--blade,
 .playback-fx--blunt {
