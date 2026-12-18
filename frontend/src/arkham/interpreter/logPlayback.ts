@@ -548,6 +548,30 @@ export function defeatedByDamage(damageRow: LogEntry, rows: readonly LogEntry[])
   return null
 }
 
+/* One effect's damage on several enemies (Dynamite, Storm of Spirits): the engine writes a damage
+ * row per enemy, each followed by the defeat (and discard) it caused. A volley is the run of such
+ * rows that arrived together (`rows`, one batch) from the damage row `first`: damage rows on
+ * enemies from the same source in the same block, with nothing between them but defeats and
+ * discards. A question between two hits (a reaction to a defeat) ends the batch, so those hits are
+ * not one volley. Purely log-ordered. A single row when nothing follows it. */
+const VOLLEY_GAP_KEYS = new Set([...DEFEAT_ROW_KEYS, 'log.discarded'])
+export function damageVolley(first: LogEntry, rows: readonly LogEntry[]): LogEntry[] {
+  const head = headVars(first)
+  if (head?.target?.tag !== 'LogRefPart' || head.target.contents.kind !== 'RefEnemy' || logDamageAmount(first) <= 0) return [first]
+  const volley = [first]
+  for (const e of [...rows].filter((r) => r.seq > first.seq).sort((a, b) => a.seq - b.seq)) {
+    const key = headKey(e)
+    const vars = headVars(e)
+    if (!key || !vars) break
+    if (VOLLEY_GAP_KEYS.has(key)) continue
+    const onEnemy = vars.target?.tag === 'LogRefPart' && vars.target.contents.kind === 'RefEnemy'
+    const sameCause = sameRef(head.source, vars.source) && e.group?.id === first.group?.id
+    if (!onEnemy || !sameCause || logDamageAmount(e) <= 0 || volley.some((v) => sameRef(headVars(v)?.target, vars.target))) break
+    volley.push(e)
+  }
+  return volley
+}
+
 /** Who went down in a defeat/elimination scene: enemy, asset (ally/item), or investigator. */
 export type DefeatSubject = 'enemy' | 'asset' | 'investigator'
 
