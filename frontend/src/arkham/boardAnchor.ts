@@ -41,6 +41,81 @@ function drawnRect(e: Element): DOMRect {
 
 export const entityRects = (entityId: string | null | undefined): DOMRect[] => entityElements(entityId).map(drawnRect)
 
+/* Find an entity's drawn box inside the map container (.location-cards-container), even if it
+ * is currently scrolled outside the visible viewport so the attack camera can scroll to it first. */
+export function mapEntityElement(entityId: string | null | undefined): HTMLElement | null {
+  if (!entityId) return null
+  const container = document.querySelector<HTMLElement>('.location-cards-container')
+  if (!container) return null
+  const id = CSS.escape(entityId)
+  const selectors = [
+    `[data-enemy-id="${id}"]`,
+    `[data-engaged-enemy-id="${id}"]`,
+    `.portrait-container[data-id="${id}"]`,
+    `.card-wrapper[data-id="${id}"]`,
+    `[data-entity-id="${id}"]`,
+    `[data-id="${id}"]`,
+  ]
+  for (const sel of selectors) {
+    const el = container.querySelector<HTMLElement>(sel)
+    if (!el) continue
+    const r = el.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0) return el
+  }
+  return null
+}
+
+/* Scroll .location-cards-scroller so the union of `els` lies comfortably inside the visible
+ * map viewport before applying the attack camera zoom. Leaves panning maps alone; capped. */
+export function revealMapElements(els: readonly Element[]): Promise<void> {
+  if (els.length === 0) return Promise.resolve()
+  const scroller = els[0].closest<HTMLElement>('.location-cards-scroller')
+  if (!scroller || scroller.dataset.panning !== undefined) return Promise.resolve()
+  const s = scroller.getBoundingClientRect()
+  const viewLeft = s.left + scroller.clientLeft
+  const viewTop = s.top + scroller.clientTop
+  const viewW = scroller.clientWidth
+  const viewH = scroller.clientHeight
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const el of els) {
+    const r = el.getBoundingClientRect()
+    if (r.width <= 0 || r.height <= 0) continue
+    left = Math.min(left, r.left)
+    top = Math.min(top, r.top)
+    right = Math.max(right, r.right)
+    bottom = Math.max(bottom, r.bottom)
+  }
+  if (!Number.isFinite(left)) return Promise.resolve()
+  const pad = 24
+  if (
+    left >= viewLeft + pad &&
+    right <= viewLeft + viewW - pad &&
+    top >= viewTop + pad &&
+    bottom <= viewTop + viewH - pad
+  ) {
+    return Promise.resolve()
+  }
+  const midX = (left + right) / 2
+  const midY = (top + bottom) / 2
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(cap)
+      scroller.removeEventListener('scrollend', done)
+      resolve()
+    }
+    const cap = setTimeout(done, 520)
+    scroller.addEventListener('scrollend', done)
+    scroller.scrollBy({
+      left: midX - (viewLeft + viewW / 2),
+      top: midY - (viewTop + viewH / 2),
+      behavior: 'smooth',
+    })
+  })
+}
+
 /* The map before the HUD: the map is the same on every seat, the HUD shows only the
  * seat being viewed (another investigator's engaged enemy is on the map alone). */
 export function mapFirst<T extends Element>(els: T[]): T[] {

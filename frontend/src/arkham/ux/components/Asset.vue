@@ -6,6 +6,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { Dropdown } from 'floating-vue';
 import useHighlighter from '@/composable/useHighlighter'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight';
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin';
 import { useDebug } from '@/arkham/debug';
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { TokenType } from '@/arkham/types/Token';
@@ -33,6 +34,7 @@ import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import Story from '@/arkham/ux/components/Story.vue';
 import { useCardFlip } from '@/arkham/composables/useCardFlip';
 import SealedChaosTokens from '@/arkham/ux/components/SealedChaosTokens.vue';
+import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue';
 import { assetTarget, cardDropHandlers } from '@/arkham/debugCardDrop';
 import * as DebugInPlay from '@/arkham/debugInPlay';
 import * as Arkham from '@/arkham/types/Asset';
@@ -71,11 +73,14 @@ const exhausted = computed(() => props.asset.exhausted)
 const jammed = computed(() => props.asset.rifleStatus === 'Jammed')
 const highlighter = useHighlighter()
 const boardHighlight = useBoardHighlight()
+const attackCutin = useAttackCutin()
+const assetHit = computed(() => boardHighlight.hitOf(props.asset.id, props.asset.cardId))
 const isHighlighted = computed(
   () =>
-    highlighter.highlighted.value === props.asset.id ||
-    boardHighlight.isHighlighted(props.asset.id) ||
-    boardHighlight.isHighlighted(props.asset.cardId),
+    !assetHit.value &&
+    (highlighter.highlighted.value === props.asset.id ||
+      boardHighlight.isHighlighted(props.asset.id) ||
+      boardHighlight.isHighlighted(props.asset.cardId)),
 )
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.asset.id))
 
@@ -456,7 +461,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
           <span class="deck-size">{{asset.spiritDeck.length}}</span>
         </div>
-        <div class="card-wrapper" :class="{ 'asset--can-interact': canInteract, 'asset--pending': pending, 'asset--doomed': doomed }">
+        <div class="card-wrapper" :class="[{ 'asset--can-interact': canInteract, 'asset--pending': pending, 'asset--doomed': doomed }, attackCutin.cardClassesOf(asset.id, asset.cardId)]">
           <MissingCardBadge :card-code="cardCode" />
           <span v-if="doomed && !showDiscardMark" class="doomed-mark" v-tooltip="$t('gameUi.willBeDefeated')">
             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -489,6 +494,13 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             @click="clicked"
             :data-customizations="JSON.stringify(asset.customizations)"
             :data-chained="asset.chained || undefined"
+          />
+          <PlaybackFx
+            v-if="assetHit"
+            kind="hit"
+            :damage="assetHit.damage"
+            :horror="assetHit.horror"
+            :ghost-image="displayedImage"
           />
           <span v-if="showDiscardMark" class="discard-mark" aria-hidden="true" @click="clicked">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -945,6 +957,7 @@ img.card.source-highlight {
 
 .card-wrapper {
   position: relative;
+  border-radius: 5px;
 }
 
 .asset-cards-under {

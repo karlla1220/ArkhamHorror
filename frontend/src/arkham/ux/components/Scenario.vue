@@ -72,6 +72,8 @@ import { homebrewNamespaceOf, homebrewTotalsTokens } from '@/arkham/homebrewData
 import scenarioMetadata from '@/arkham/data/scenarios';
 import SkillTestFocusModal from '@/arkham/ux/components/SkillTestFocusModal.vue';
 import DamageSoakModal from '@/arkham/ux/components/DamageSoakModal.vue';
+import AttackCutinRibbon from '@/arkham/ux/components/AttackCutinRibbon.vue';
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin';
 import ScenarioDeck from '@/arkham/ux/components/ScenarioDeck.vue';
 import CthulhuBoard from '@/arkham/ux/components/TheDrownedCity/CthulhuBoard.vue';
 import LocationCell from '@/arkham/ux/components/LocationCell.vue';
@@ -267,6 +269,26 @@ const realityAcidLightRect = reactive({ left: 0, top: 0, width: 0, height: 0 })
 const locationMap = ref<Element | null>(null)
 const locationCardsContainer = ref<HTMLElement | null>(null)
 const scrollerRef = ref<HTMLElement | null>(null)
+const attackCutin = useAttackCutin()
+const attackContainerStyle = computed(() => {
+  const cur = attackCutin.active.value
+  if (!cur || cur.mode !== 'ed') return undefined
+  return {
+    '--attack-lx': String(cur.lungeX),
+    '--attack-ly': String(cur.lungeY),
+    '--attack-col': cur.direction === 'enemy' ? 'var(--threat)' : 'var(--usable)',
+  }
+})
+const attackCameraStyle = computed(() => {
+  const cam = attackCutin.camera.value
+  if (!cam) return undefined
+  return {
+    transformOrigin: '0 0',
+    transform: `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.zoom})`,
+    transition: cam.transitionMs > 0 ? `transform ${cam.transitionMs}ms cubic-bezier(0.3, 0, 0.2, 1)` : 'none',
+    willChange: 'transform',
+  }
+})
 const hiddenLocationActionEdges = ref({ top: false, right: false, bottom: false, left: false })
 const hasHiddenLocationActionEdge = computed(() => Object.values(hiddenLocationActionEdges.value).some(Boolean))
 const viewingDiscard = ref(false)
@@ -3346,11 +3368,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           'location-cards-container--unlocked': locationsUnlocked,
           'location-cards-container--fullscreen': locationsFullscreen,
         }"
+        :style="attackContainerStyle"
         @dragover="onDragOverLocations"
         @drop="onDropLocation"
         @dblclick.passive="toggleZoom"
         @wheel.alt="handleZoomScroll"
       >
+        <AttackCutinRibbon />
         <FocusSurfaceBoundary name="TargetPromptBar" :resetKey="game.scenarioSteps">
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
@@ -3428,6 +3452,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         <div
           class="location-cards-scroller"
           ref="scrollerRef"
+          :style="attackCameraStyle"
           @pointerdown="onStagePointerDown"
           @pointermove="onStagePointerMove"
           @pointerup="onStagePointerUp"

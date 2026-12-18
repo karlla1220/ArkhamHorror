@@ -1,6 +1,18 @@
 import { inject, provide, readonly, ref, type InjectionKey, type Ref } from 'vue'
 import type { ActionCategory } from '@/arkham/interpreter'
-import type { LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import type { AttackFx, LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+
+export interface BoardAttack {
+  fx: AttackFx
+  amount: number
+}
+
+export interface BoardHit {
+  damage: number
+  horror: number
+  // false: the kinds only (an attack before its assignment); the tokens come with the assignment.
+  tokens: boolean
+}
 
 export interface BoardHighlightStore {
   hoveredIds: Readonly<Ref<ReadonlySet<string>>>
@@ -17,16 +29,23 @@ export interface BoardHighlightStore {
   clearPlaying: () => void
   isPlayingThreat: (...ids: (string | null | undefined)[]) => boolean
   isPlayingPrimary: (...ids: (string | null | undefined)[]) => boolean
+  /** The damage of an enemy attack row on this place (0 if none): used by health bars/rings. */
   shotOf: (...ids: (string | null | undefined)[]) => number
+  /** The enemy attack FX and damage on this place (null if none): used by PlaybackFx. */
+  attackOf: (...ids: (string | null | undefined)[]) => BoardAttack | null
+  /** The ally/investigator hit FX (damage/horror) on this place (null if none). */
+  hitOf: (...ids: (string | null | undefined)[]) => BoardHit | null
 }
 
 /** What a played row does on the board: its places, its effect, the place it is about
- * (logPrimaryId) and, for damage, how much (logDamageAmount). */
+ * (logPrimaryId) and, for damage/horror, how much (logDamageAmount, logHorrorAmount). */
 export interface BoardPlay {
   ids: Iterable<string>
   effect: LogBoardEffect
   primary?: string | null
   amount?: number
+  horror?: number
+  tokens?: boolean
 }
 
 export const boardHighlightKey: InjectionKey<BoardHighlightStore> = Symbol('boardHighlight')
@@ -43,8 +62,10 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   /* The row's one place the 재생 모달 sits beside (logPrimaryId): the places drawing it add
    * `playback-anchor`, and components.css gives one copy of it the CSS anchor name. */
   const playingPrimary = ref<string | null>(null)
-  // A gunshot row's target and the damage it deals, drawn by the enemy card (PlaybackFx).
-  const playingShot = ref<{ id: string; amount: number } | null>(null)
+  // An enemy attack row's target, FX kind, and damage dealt, drawn by the enemy card (PlaybackFx).
+  const playingAttack = ref<{ id: string; fx: AttackFx; amount: number } | null>(null)
+  // An ally/investigator hit row's target and its damage/horror, drawn on its card (PlaybackFx).
+  const playingHit = ref<({ id: string } & BoardHit) | null>(null)
 
   const setHoverIds = (ids: Iterable<string>) => {
     hoveredIds.value = new Set(ids)
@@ -72,7 +93,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
 
   /* The one place a played row's board effect (LOG_BOARD_EFFECTS) is applied: a new
    * effect is a case here, and the places it lights read it from this store. */
-  const setPlaying = ({ ids, effect, primary = null, amount = 0 }: BoardPlay) => {
+  const setPlaying = ({ ids, effect, primary = null, amount = 0, horror = 0, tokens = true }: BoardPlay) => {
     clearPlaying()
     playingPrimary.value = primary
     switch (effect) {
@@ -82,10 +103,22 @@ export function createBoardHighlightStore(): BoardHighlightStore {
       case 'threat':
         playingThreatIds.value = new Set(ids)
         return
-      case 'gunshot':
-        // The one hit is shot; the rest of the row (the attacker) rings.
+      case 'firearm':
+      case 'blade':
+      case 'spell':
+      case 'blunt':
+        // The one hit takes the attack FX; the rest of the row (the attacker) rings.
         playingIds.value = new Set(ids)
-        if (primary) playingShot.value = { id: primary, amount }
+        if (primary && amount > 0) playingAttack.value = { id: primary, fx: effect, amount }
+        return
+      case 'hit':
+        // The one hit plays its card FX (damage slash / horror ghost); the source still rings.
+        if (primary && (amount > 0 || horror > 0)) {
+          playingIds.value = new Set(ids)
+          playingHit.value = { id: primary, damage: amount, horror, tokens }
+        } else {
+          playingThreatIds.value = new Set(ids)
+        }
         return
       default: {
         const unhandled: never = effect
@@ -98,7 +131,8 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     if (playingIds.value.size > 0) playingIds.value = new Set()
     if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
     playingPrimary.value = null
-    playingShot.value = null
+    playingAttack.value = null
+    playingHit.value = null
   }
 
   /* Any of the ids a place is known by: a card ref in a log row names a card by its
@@ -109,15 +143,27 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const isPlayingPrimary = (...ids: (string | null | undefined)[]) =>
     playingPrimary.value !== null && ids.includes(playingPrimary.value)
 
-  /** The damage a gunshot row deals to the place known by any of these ids; 0 if none. */
+  /** The damage an enemy attack row deals to the place known by any of these ids; 0 if none. */
   const shotOf = (...ids: (string | null | undefined)[]) =>
-    playingShot.value && ids.includes(playingShot.value.id) ? playingShot.value.amount : 0
+    playingAttack.value && ids.includes(playingAttack.value.id) ? playingAttack.value.amount : 0
+
+  /** The enemy attack FX and damage on the place known by any of these ids; null if none. */
+  const attackOf = (...ids: (string | null | undefined)[]): BoardAttack | null =>
+    playingAttack.value && ids.includes(playingAttack.value.id)
+      ? { fx: playingAttack.value.fx, amount: playingAttack.value.amount }
+      : null
+
+  /** The damage/horror a hit row deals to the place known by any of these ids; null if none. */
+  const hitOf = (...ids: (string | null | undefined)[]): BoardHit | null =>
+    playingHit.value && ids.includes(playingHit.value.id)
+      ? { damage: playingHit.value.damage, horror: playingHit.value.horror, tokens: playingHit.value.tokens }
+      : null
 
   // Hover (and playback): an action's targets keep the usable look and only the one
   // pointed at is hub-highlighted. What stays lit under the dim asks isFocusedTarget.
   // A threat row's place with no threat ring of its own (the investigator hit) gets the
   // hovered ring too; the places with one show it instead (they check isPlayingThreat).
-  // The enemy shot likewise shows its FX instead (it checks shotOf).
+  // The enemy hit likewise shows its FX instead (it checks shotOf / attackOf).
   const isHighlighted = (...ids: (string | null | undefined)[]) =>
     ids.some((id) => isHovered(id) || Boolean(id && (playingIds.value.has(id) || playingThreatIds.value.has(id))))
 
@@ -137,6 +183,8 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     isPlayingThreat,
     isPlayingPrimary,
     shotOf,
+    attackOf,
+    hitOf,
   }
 }
 
