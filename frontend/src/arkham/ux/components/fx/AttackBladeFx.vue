@@ -5,13 +5,14 @@ import { makeSplits } from '@/arkham/ux/components/fx/splitTokens'
 import { strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 
 /* 공격 FX · 검 (slash), on the enemy card it hits, once per strike: a gold-white blade arc
- * wipes in (100 ms), leaves a cut line, shears the art along the cut and rejoins (560 ms).
- * After the last strike the damage tokens split near the centre. */
-const props = defineProps<{ strikes: number; amount: number; showTokens: boolean; ghostImage: string | null }>()
+ * wipes in (100 ms) and leaves a cut line; the card itself opens along the cut and closes
+ * again (560 ms). After the last strike the damage tokens split near the centre.
+ * The card is cut, not a copy of it: the board draws an enemy its own way (the scene card's
+ * crop and diamonds), and a printed image laid over it split as a different picture. */
+const props = defineProps<{ strikes: number; amount: number; showTokens: boolean }>()
 
 const gradId = `fx-blade-grad-${useId()}`
 const gap = computed(() => strikeGapMs('blade', props.strikes))
-const ghostStyle = computed(() => (props.ghostImage ? { backgroundImage: `url(${JSON.stringify(props.ghostImage)})` } : undefined))
 const tokens = computed(() =>
   props.showTokens ? makeSplits('damage', props.amount, false, 40 + (props.strikes - 1) * gap.value) : [],
 )
@@ -19,8 +20,6 @@ const tokens = computed(() =>
 
 <template>
   <div v-for="i in strikes" :key="i" class="playback-fx__strike" :style="{ '--d': `${(i - 1) * gap}ms` }">
-    <div v-if="ghostStyle" class="playback-fx__shear playback-fx__shear--a" :style="ghostStyle" />
-    <div v-if="ghostStyle" class="playback-fx__shear playback-fx__shear--b" :style="ghostStyle" />
     <svg class="playback-fx__svg playback-fx__cut" viewBox="0 0 100 100" preserveAspectRatio="none">
       <line x1="104" y1="-4" x2="-4" y2="104" />
     </svg>
@@ -45,24 +44,6 @@ const tokens = computed(() =>
 .playback-fx__strike {
   position: absolute;
   inset: 0;
-}
-
-.playback-fx__shear {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  opacity: 0;
-}
-
-.playback-fx__shear--a {
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-  animation: fx-shear-a 560ms calc(45ms + var(--d, 0ms)) cubic-bezier(0.2, 0.9, 0.3, 1) both;
-}
-
-.playback-fx__shear--b {
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
-  animation: fx-shear-b 560ms calc(45ms + var(--d, 0ms)) cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 .playback-fx__blade-arc {
@@ -99,22 +80,6 @@ const tokens = computed(() =>
   to { opacity: 0; }
 }
 
-@keyframes fx-shear-a {
-  0% { opacity: 1; translate: 0 0; }
-  16% { translate: -3.2cqw 3.2cqw; }
-  55% { translate: -2cqw 2cqw; }
-  88% { opacity: 1; translate: 0 0; }
-  100% { opacity: 0; translate: 0 0; }
-}
-
-@keyframes fx-shear-b {
-  0% { opacity: 1; translate: 0 0; }
-  16% { translate: 3.2cqw -3.2cqw; }
-  55% { translate: 2cqw -2cqw; }
-  88% { opacity: 1; translate: 0 0; }
-  100% { opacity: 0; translate: 0 0; }
-}
-
 @keyframes fx-cutline {
   0% { opacity: 0; }
   5% { opacity: 1; }
@@ -128,7 +93,6 @@ const tokens = computed(() =>
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .playback-fx__shear,
   .playback-fx__blade-arc,
   .playback-fx__cut { display: none; }
 }
@@ -136,23 +100,41 @@ const tokens = computed(() =>
 
 
 <style>
-/* The card being struck moves with it: the box holding the FX layer, whichever component
- * draws it. `translate` and `scale`, not `transform`, so an exhausted card keeps its rotation.
+/* The card it hits opens along the cut and closes: the box holding the FX layer, whichever
+ * component draws it, masks its own content (not the FX layer) with a slit on the cut's line.
+ * "to bottom right" puts the gradient's middle through the top-right and bottom-left corners
+ * at any card shape, where the cut line runs. The slit's width is a registered property so it
+ * animates.
  * The hosts named, not a bare `:has()`: a subject-less :has makes every element a :has subject,
  * so any DOM change anywhere re-checks it up to <html> (seen as style recalcs in a trace). */
-:is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--has-shear) > img {
-  animation: playback-fx-cut-dim 600ms 0ms linear;
+@property --playback-fx-slit {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
 }
 
-@keyframes playback-fx-cut-dim {
-  0% { filter: none; }
-  6%, 80% { filter: brightness(0.14); }
-  92%, 100% { filter: none; }
+:is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--blade) > :not(.playback-fx) {
+  mask-image: linear-gradient(
+    to bottom right,
+    #000 calc(50% - var(--playback-fx-slit)),
+    transparent calc(50% - var(--playback-fx-slit)),
+    transparent calc(50% + var(--playback-fx-slit)),
+    #000 calc(50% + var(--playback-fx-slit))
+  );
+  animation: playback-fx-slit 560ms 45ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes playback-fx-slit {
+  0% { --playback-fx-slit: 0%; }
+  16% { --playback-fx-slit: 2.4%; }
+  55% { --playback-fx-slit: 1.4%; }
+  88%, 100% { --playback-fx-slit: 0%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--has-shear) > img {
+  :is(.card-wrapper, .engaged-enemy-thumb, .action-announcer__art-wrap):has(> .playback-fx--blade) > :not(.playback-fx) {
     animation: none;
+    mask-image: none;
   }
 }
 </style>
