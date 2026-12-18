@@ -761,6 +761,8 @@ export interface FirstAssignment {
   investigatorId: string
   damage: number
   horror: number
+  // The enemy whose attack it resolves (its EnemyAttackSource); null for other damage.
+  attackerId: string | null
 }
 
 /* The damage assignments this update asks for the first time. The engine counts each pick on
@@ -781,6 +783,6 @@ export function firstAssignments(
     const asked = interpretSeatOf(game, pid).damageAssignment
     const investigator = Object.values(game.investigators ?? {}).find((i) => i.playerId === pid)
     if (!asked || !investigator || asked.damage + asked.horror === 0) return []
-    return [{ investigatorId: investigator.id, damage: asked.damage, horror: asked.horror }]
+    return [{ investigatorId: investigator.id, damage: asked.damage, horror: asked.horror, attackerId: asked.attackerId }]
   })
 }

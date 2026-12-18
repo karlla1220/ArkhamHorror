@@ -83,8 +83,11 @@ const attackCutin = useAttackCutin()
 const lockQueue = useLockQueue()
 /* 할당 전 재생: a damage assignment asked for the first time plays its hit (kinds only, no
  * tokens) on the asked investigator before its question shows, on every seat -- each seat holds
- * every seat's question. Read off the arriving update (the own seat's question is hidden from
- * props.game while playback holds it); the log watch plays them after the update's rows. */
+ * every seat's question. An enemy's attack plays it as the cut-in (the lunge, then the hit); the
+ * attack's row does when they arrive together (takeAsk), else it plays here, after the window
+ * that came between. Other damage is the hit alone. Read off the arriving update (the own seat's
+ * question is hidden from props.game while playback holds it); the log watch plays them after
+ * the update's rows. */
 const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
 let lastQuestions: Readonly<Record<string, unknown>> | null = props.game.question
 let firstAsks: FirstAssignment[] = []
@@ -98,7 +101,7 @@ function onArrive(next: Game) {
   firstAsks = []
   // shortcut: behind another screen's lock (a reveal) with no rows of its own, the hit is not played; give it a lockQueue turn if that is ever seen.
   if (uiLock.value && !holding) return
-  play(asks.map((ask) => ({ a: assignAnnouncement(ask, lastSeq() + 0.5), header: false, seq: lastSeq() + 0.5 })))
+  play(asks.map((ask) => askRow(ask, lastSeq() + 0.5)))
 }
 beforeApply.add(onArrive)
 const lastSeq = () => gameLog.value[gameLog.value.length - 1]?.seq ?? 0
@@ -120,6 +123,18 @@ function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
     defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
     cutin: null, cutinDefeatSound: null, consumedDefeatSeq: null,
   }
+}
+function askRow(ask: FirstAssignment, seq: number): Row {
+  const a = assignAnnouncement(ask, seq)
+  const inv = props.game.investigators[ask.investigatorId]
+  const target = buildTargetChip({ kind: 'RefInvestigator', name: '', cardCode: inv?.cardCode ?? null, cardId: null, entityId: ask.investigatorId, faceDown: false })
+  const cutin = ask.attackerId ? enemyAttackCutin(seq, ask.attackerId, null, [target], ask) : null
+  return { a: { ...a, cutin }, header: false, seq }
+}
+// The first assignment of this enemy's attack on one of these targets, taken so it plays once.
+function takeAsk(enemyId: string | null, targetIds: readonly string[]): FirstAssignment | null {
+  const at = firstAsks.findIndex((ask) => ask.attackerId === enemyId && targetIds.includes(ask.investigatorId))
+  return at < 0 ? null : firstAsks.splice(at, 1)[0]
 }
 
 const NORMAL_MS = 1300
@@ -274,6 +289,39 @@ function buildTargetChip(ref: LogRef): AttackCutinTarget {
   }
 }
 
+function enemyAttackCutin(
+  seq: number,
+  enemyId: string,
+  enemyRef: LogRef | null,
+  targets: AttackCutinTarget[],
+  ask: FirstAssignment,
+): AttackCutinState {
+  const enemy = props.game.enemies[enemyId]
+  const enemyCode = enemy?.cardCode ?? enemyRef?.cardCode ?? null
+  return {
+    seq,
+    mode: 'ed',
+    direction: 'enemy',
+    fx: 'claw',
+    attackerId: enemyId,
+    attackerCardId: enemy?.cardId ?? enemyRef?.cardId ?? null,
+    attackerName: enemyCode ? lookupCardName(dbCards, enemyCode, enemyCode) : '',
+    attackerImage: enemyCode ? thumbOf(cardImage(enemyCode), 240) : null,
+    attackerFaceoffImage: enemyCode ? cardImage(enemyCode) : null,
+    weaponName: null,
+    verb: targets.length > 1 ? t('hud.announce.verb.massiveAttack') : t('hud.announce.verb.enemyAttacks'),
+    targets,
+    // What the assignment asks: the kinds the hit draws (its tokens come as it resolves).
+    damage: ask.damage,
+    horror: ask.horror,
+    chained: false,
+    phase: 'enter',
+    lungeX: -1,
+    lungeY: 0,
+    ribbonPlacement: 'bottom',
+  }
+}
+
 function buildAttackCutin(
   entry: LogEntry,
   key: string,
@@ -287,42 +335,13 @@ function buildAttackCutin(
   if (key === 'log.enemyAttacks') {
     const enemyRef = logRef(vars.enemy)
     const enemyId = enemyRef?.entityId ?? null
-    const enemy = enemyId ? props.game.enemies[enemyId] : undefined
-    const enemyCode = enemy?.cardCode ?? enemyRef?.cardCode ?? null
     const targets = unpackLogRefs(vars.target).map(buildTargetChip).filter((tgt) => tgt.id)
-    if (!enemyId && targets.length === 0) return null
-    const attackerName = enemyCode
-      ? lookupCardName(dbCards, enemyCode, enemyCode)
-      : vars.enemy
-        ? renderLogPart(vars.enemy, { t, dbCards, playerId: props.playerId })
-        : ''
-    const attackerImage = enemyCode ? thumbOf(cardImage(enemyCode), 240) : null
-    return {
-      cutin: {
-        seq: entry.seq,
-        mode: 'ed',
-        direction: 'enemy',
-        fx: 'claw',
-        attackerId: enemyId,
-        attackerCardId: enemy?.cardId ?? enemyRef?.cardId ?? null,
-        attackerName,
-        attackerImage,
-        attackerFaceoffImage: enemyCode ? cardImage(enemyCode) : null,
-        weaponName: null,
-        verb: targets.length > 1 ? t('hud.announce.verb.massiveAttack') : t('hud.announce.verb.enemyAttacks'),
-        targets,
-        // The attack is the lunge alone: its hit is the assignment's (할당 전 재생, firstAssignments).
-        damage: 0,
-        horror: 0,
-        chained: false,
-        phase: 'enter',
-        lungeX: -1,
-        lungeY: 0,
-        ribbonPlacement: 'bottom',
-      },
-      defeatSound: null,
-      consumedDefeatSeq: null,
-    }
+    // The cut-in is the lunge and the hit together: only where the hit is asked (see onArrive).
+    const ask = takeAsk(enemyId, targets.map((tgt) => tgt.id))
+    if (!enemyId || !ask) return null
+    // The one hit first: the strike lands on targets[0].
+    const ordered = [...targets.filter((tgt) => tgt.id === ask.investigatorId), ...targets.filter((tgt) => tgt.id !== ask.investigatorId)]
+    return { cutin: enemyAttackCutin(entry.seq, enemyId, enemyRef, ordered, ask), defeatSound: null, consumedDefeatSeq: null }
   }
 
   // Investigator -> Enemy damage: E + D-1 normally, or A head-to-head face-off when lethal.
@@ -653,11 +672,19 @@ async function playEdCutin(
   await wait(reduced ? 100 : chained ? 300 : 420)
   if (!alive) return false
 
-  // Strike beat: the attacker lunges/recoils; an investigator's hit fires on the enemy's card,
-  // an enemy's target braces (its hit is the assignment's 할당 전 재생).
+  // Strike beat: the attacker lunges/recoils and the hit lands with it: an investigator's on the
+  // enemy's card, an enemy's on the asked investigator (kinds only; the tokens come as the
+  // assignment resolves).
   attackCutin.setPhase('strike')
-  playSfx(next.sound)
-  highlight.setPlaying(next)
+  const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
+  if (hit && (ed.damage > 0 || ed.horror > 0)) {
+    playSfx(ed.damage > 0 ? 'hit' : 'horror')
+    if (ed.damage > 0 && ed.horror > 0) playSfx('horror', { delay: 0.3 })
+    highlight.setPlaying({ ids: [hit.id], primary: hit.id, effect: 'hit', amount: ed.damage, horror: ed.horror, tokens: false })
+  } else {
+    playSfx(next.sound)
+    highlight.setPlaying(next)
+  }
 
   await wait(reduced ? 650 : chained ? 940 : 1260)
   highlight.clearPlaying()
@@ -831,7 +858,7 @@ watch(
     }
     // 할당 전 재생: after the rows, in front of the question that asks it.
     const after = (fresh[fresh.length - 1]?.seq ?? kept) + 0.5
-    for (const ask of firstAsks) rows.push({ a: assignAnnouncement(ask, after), header: false, seq: after })
+    for (const ask of firstAsks) rows.push(askRow(ask, after))
     firstAsks = []
     if (rows.length === 0 && queue.length === 0 && !pumping) release()
     // Behind a reveal (or anything else queued first), these rows wait their turn.
