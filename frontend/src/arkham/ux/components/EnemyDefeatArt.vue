@@ -101,10 +101,10 @@ const rootStyle = computed(() => ({
   pointer-events: none;
 }
 
-/* Blade/spell/blunt clear pre-shot overlays at the finisher instant so the cleave gap
-   or impact fracture stays crisp. */
+/* Blade/spell/blunt clear pre-shot overlays as the finisher comes, gone by its first frame,
+   so its slash or fracture is the only one on the card. */
 .enemy-defeat-art__slot--clear {
-  animation: ed-fade-out 140ms var(--defeat-at) ease-out forwards;
+  animation: ed-fade-out 140ms max(0ms, calc(var(--defeat-at) - 140ms)) ease-out forwards;
 }
 
 @keyframes ed-pre-jolt {

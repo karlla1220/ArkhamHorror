@@ -54,6 +54,10 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
 }
 
 .enemy-defeat-art__half {
+  /* Across the cut (it falls right to left, a slope of about 0.7 on a card): apart along its
+     normal, and along it the top half up-right, the bottom one down-left. */
+  --blade-top-to: translate(5px, -10px);
+  --blade-bot-to: translate(-6px, 12px);
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -63,13 +67,11 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
 
 .enemy-defeat-art__half--top {
   clip-path: polygon(0 0, 100% 0, 100% 24.5%, 0 74.5%);
-  transform-origin: 42% 38%;
   animation: ed-blade-top 480ms calc(var(--defeat-at) + 140ms) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .enemy-defeat-art__half--bot {
   clip-path: polygon(100% 24%, 100% 100%, 0 100%, 0 74%);
-  transform-origin: 58% 66%;
   animation: ed-blade-bot 520ms calc(var(--defeat-at) + 140ms) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -122,18 +124,20 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
   animation: ed-seam-hold 290ms calc(var(--defeat-at) + 55ms) ease-out both;
 }
 
+/* The halves part across the cut and slide along it, never turning: a turn swings one half's
+   edge over the other's, and the card's text then reads twice along the cut. */
 @keyframes ed-blade-top {
-  0% { transform: translate(0, 0) rotate(0deg); }
+  0% { transform: translate(0, 0); }
   100% {
-    transform: translate(-5px, -3px) rotate(-1.7deg) scale(0.975);
+    transform: var(--blade-top-to);
     filter: drop-shadow(-2px 5px 10px rgba(0, 0, 0, 0.82));
   }
 }
 
 @keyframes ed-blade-bot {
-  0% { transform: translate(0, 0) rotate(0deg); }
+  0% { transform: translate(0, 0); }
   100% {
-    transform: translate(8px, 11px) rotate(3.6deg) scale(0.955);
+    transform: var(--blade-bot-to);
     filter: drop-shadow(4px 9px 14px rgba(0, 0, 0, 0.92));
   }
 }
@@ -166,8 +170,8 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
 }
 
 @keyframes ed-tone-sepia-bot {
-  0% { filter: none; opacity: 1; }
-  100% { filter: grayscale(0.92) sepia(0.16) brightness(0.54) contrast(1.1); opacity: 0.86; }
+  0% { filter: none; }
+  100% { filter: grayscale(0.92) sepia(0.16) brightness(0.54) contrast(1.1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -177,7 +181,6 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
 
   .enemy-defeat-art__half--bot .enemy-defeat-art__img {
     filter: grayscale(0.92) sepia(0.16) brightness(0.54) contrast(1.1);
-    opacity: 0.86;
   }
 
   .enemy-defeat-art__half,
@@ -195,11 +198,11 @@ const bladeGradId = `enemy-defeat-blade-${useId()}`
   }
 
   .enemy-defeat-art__half--top {
-    transform: translate(-5px, -3px) rotate(-1.7deg) scale(0.975);
+    transform: var(--blade-top-to);
   }
 
   .enemy-defeat-art__half--bot {
-    transform: translate(8px, 11px) rotate(3.6deg) scale(0.955);
+    transform: var(--blade-bot-to);
   }
 }
 </style>
