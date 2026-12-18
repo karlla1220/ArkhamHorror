@@ -3,6 +3,8 @@
 // A Machete's kill cleaves the card: its halves part along the cut without turning, so nothing
 // reads twice, then fall. A .45 Automatic's shots go through (gunShots): nothing shows before a
 // shot, each opens a hole in the picture's mask, the kill's last one too.
+// A spell (Shrivelling) raises tentacles inside the scene card; its kill is the tentacles' grip
+// on the face-off's picture.
 import { id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -12,9 +14,11 @@ const MACHETE = id(43)
 const MINION_2 = id(44)
 const GUN = id(45)
 const MINION_3 = id(46)
+const SHRIVELLING = id(47)
+const MINION_4 = id(48)
 
 export async function setup({ engine, debug }) {
-  for (const m of [debug.createCard(PRIEST, '01116'), debug.placeCard('c01001', PRIEST), debug.createCard(MINION, '01160'), debug.placeCard('c01001', MINION), debug.createCard(MACHETE, '01020'), debug.placeCard('c01001', MACHETE), debug.createCard(MINION_2, '01160'), debug.placeCard('c01001', MINION_2), debug.createCard(GUN, '01016'), debug.placeCard('c01001', GUN), debug.createCard(MINION_3, '01160'), debug.placeCard('c01001', MINION_3)]) await engine.raw(m)
+  for (const m of [debug.createCard(PRIEST, '01116'), debug.placeCard('c01001', PRIEST), debug.createCard(MINION, '01160'), debug.placeCard('c01001', MINION), debug.createCard(MACHETE, '01020'), debug.placeCard('c01001', MACHETE), debug.createCard(MINION_2, '01160'), debug.placeCard('c01001', MINION_2), debug.createCard(GUN, '01016'), debug.placeCard('c01001', GUN), debug.createCard(MINION_3, '01160'), debug.placeCard('c01001', MINION_3), debug.createCard(SHRIVELLING, '01060'), debug.placeCard('c01001', SHRIVELLING), debug.createCard(MINION_4, '01160'), debug.placeCard('c01001', MINION_4)]) await engine.raw(m)
 }
 
 const dealDamage = (enemyId, n, source = { tag: 'InvestigatorSource', contents: 'c01001' }) => ({
@@ -156,6 +160,46 @@ export const steps = [
       // the one shot before the finisher, then the finisher's mask with both holes
       if (seen.early !== 0 || seen.holes !== 2 || seen.rims !== 2) throw new Error(`gun A ${JSON.stringify(seen)}`)
       return JSON.stringify(seen)
+    },
+  },
+  {
+    name: 'E: a spell on the Ghoul Priest raises tentacles inside its scene card',
+    run: async (c) => {
+      const g = await c.engine.get()
+      const spell = Object.values(g.assets).find((a) => a.cardId === SHRIVELLING)
+      const priest = Object.values(g.enemies).find((e) => e.cardId === PRIEST)
+      // every seat plays it (playback is the same on every seat)
+      const drawn = Promise.all(['roland', 'daisy'].map((seat) => c.page(seat)).map((p) => p.waitForSelector('.scene-face__spell-canvas', { timeout: 30000 }).then(() => p.waitForTimeout(900)).then(() =>
+        // the canvas has the card's size and something drawn on it
+        p.evaluate(() => {
+          const cv = document.querySelector('.scene-face__spell-canvas')
+          const ctx = cv.getContext('2d')
+          const { data } = ctx.getImageData(0, 0, cv.width, cv.height)
+          let inked = 0
+          for (let i = 3; i < data.length; i += 4) if (data[i] > 0) inked++
+          return { w: cv.offsetWidth, h: cv.offsetHeight, inked }
+        }),
+      )))
+      await c.engine.raw(dealDamage(priest.id, 1, { tag: 'AssetSource', contents: spell.id }))
+      const seen = await drawn
+      if (seen.some((v) => v.w < 20 || v.inked < 50)) throw new Error(`tentacles ${JSON.stringify(seen)}`)
+      return JSON.stringify(seen)
+    },
+  },
+  {
+    name: 'A: a spell kills the third Ghoul Minion: the face-off ends in the tentacles\' grip',
+    run: async (c) => {
+      const g = await c.engine.get()
+      const spell = Object.values(g.assets).find((a) => a.cardId === SHRIVELLING)
+      const minion = Object.values(g.enemies).find((e) => e.cardId === MINION_4)
+      const p = c.page('roland')
+      const gripped = p.waitForSelector('.attack-faceoff .enemy-defeat-art--spell .enemy-defeat-art__spell-canvas', { timeout: 30000 })
+      await c.engine.raw(dealDamage(minion.id, 2, { tag: 'AssetSource', contents: spell.id }))
+      await gripped
+      // no strike before the grip: the spell's finisher is its whole kill
+      const strikes = await p.evaluate(() => document.querySelectorAll('.attack-faceoff .playback-fx__strike').length)
+      if (strikes) throw new Error(`strikes before the grip: ${strikes}`)
+      return 'gripped'
     },
   },
 ]

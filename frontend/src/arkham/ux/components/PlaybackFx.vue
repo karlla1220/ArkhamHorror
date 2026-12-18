@@ -21,7 +21,8 @@ import { strikesFor } from '@/arkham/ux/components/fx/fxTiming'
  * - amount: total damage an attack deals (its strikes and its number / tokens).
  * - shots: the strikes to play instead (a defeat scene's N-1 before its finisher).
  * - showTokens: hide damage/horror tokens when the scene omits them.
- * - damage / horror / ghostImage: the hit FX's inputs; ghostImage also the blade's shear. */
+ * - damage / horror / ghostImage: the hit FX's inputs; ghostImage also the blade's shear and the
+ *   spell's ghosts on a printed card (a scene card draws its own). */
 const props = withDefaults(
   defineProps<{
     kind: AttackFx | HitKind
@@ -31,7 +32,7 @@ const props = withDefaults(
     damage?: number
     horror?: number
     ghostImage?: string | null
-    /** What seeds a blade's cuts (bladeCuts), a blow's spots (punch) and a gun's holes (gunShots): the played row's seq, the same on every seat. */
+    /** What seeds a blade's cuts (bladeCuts), a blow's spots (punch), a gun's holes (gunShots) and a spell's tentacles: the played row's seq, the same on every seat. */
     seed?: number
   }>(),
   {
@@ -64,7 +65,14 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
     aria-hidden="true"
   >
     <AttackFirearmFx v-if="kind === 'firearm'" :strikes="strikes" :seed="seed" />
-    <AttackSpellFx v-else-if="kind === 'spell'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
+    <AttackSpellFx
+      v-else-if="kind === 'spell'"
+      :strikes="strikes"
+      :amount="amount"
+      :show-tokens="showTokens"
+      :ghost-image="ghostImage"
+      :seed="seed"
+    />
     <AttackBladeFx
       v-else-if="kind === 'blade'"
       :strikes="strikes"
@@ -100,7 +108,8 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
 
 .playback-fx--hit,
 .playback-fx--blade,
-.playback-fx--blunt {
+.playback-fx--blunt,
+.playback-fx--spell {
   container-type: inline-size;
 }
 

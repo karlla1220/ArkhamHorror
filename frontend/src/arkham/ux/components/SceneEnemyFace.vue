@@ -20,6 +20,8 @@ import type { BoardAttack } from '@/arkham/composables/useBoardHighlight'
 import { strikeGapMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { playCleaves } from '@/arkham/ux/components/fx/cleave'
 import { playPunches } from '@/arkham/ux/components/fx/punch'
+import { TENTACLE_END_MS, TENTACLE_HIT_MS, playTentacles, spellHitMotion } from '@/arkham/ux/components/fx/tentacles'
+import { playMindHit, playSqueeze } from '@/arkham/ux/components/fx/mindHit'
 import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import type { Enemy } from '@/arkham/types/Enemy'
 
@@ -105,6 +107,33 @@ watch([punching, () => props.attack?.seq], ([n]) => {
   })
 })
 onBeforeUnmount(() => running.forEach((a) => a.cancel()))
+/* A spell's hit (AttackSpellFx's, for a scene card): its tentacles rise inside the card, over its
+ * art and frame and under its diamonds, cut by the card's box; the card takes the mind hit (its
+ * art as two ghosts, the art and frame shuddering) and, at 2+ damage, the grip's squeeze. The
+ * diamonds stay put. */
+const spellCanvas = ref<HTMLCanvasElement | null>(null)
+const spelling = computed(() => (props.attack?.fx === 'spell' && props.attack.amount > 0 ? props.attack : null))
+let stopTentacles = () => {}
+function playSpell(amount: number, seed: number) {
+  const root = face.value
+  const art = root?.querySelector(':scope > .scene-face__art')
+  const frame = root?.querySelector(':scope > .scene-face__frame')
+  const layer = root?.querySelector(':scope > .scene-face__spell')
+  if (!root || !art || !frame || !layer || !spellCanvas.value) return
+  const motion = spellHitMotion(amount)
+  stopTentacles()
+  running.forEach((a) => a.cancel())
+  stopTentacles = playTentacles(spellCanvas.value, motion, seed)
+  const moving = [art, frame, layer]
+  running = [...playMindHit(art, moving, TENTACLE_HIT_MS[motion]), ...(motion === 'grip' ? playSqueeze(moving, TENTACLE_HIT_MS[motion]) : [])]
+}
+watch(spelling, (a) => {
+  if (a) void nextTick(() => playSpell(a.amount, a.seq))
+}, { immediate: true })
+onBeforeUnmount(() => {
+  stopTentacles()
+  running.forEach((a) => a.cancel())
+})
 </script>
 
 <template>
@@ -122,6 +151,10 @@ onBeforeUnmount(() => running.forEach((a) => a.cancel()))
       <SceneEnemyArt class="scene-face__art scene-face__half-b" :image="image" aria-hidden="true" />
       <img class="scene-face__frame scene-face__half-b" :src="sceneEnemyFrame" alt="" aria-hidden="true" />
     </template>
+    <span v-if="spelling" class="scene-face__spell" :style="{ '--spell-ms': `${TENTACLE_END_MS[spellHitMotion(spelling.amount)]}ms` }" aria-hidden="true">
+      <span class="scene-face__spell-veil" />
+      <canvas ref="spellCanvas" class="scene-face__spell-canvas" />
+    </span>
     <SceneEnemyStats
       class="scene-face__stats"
       :fight="enemy?.modifiedFight"
@@ -209,6 +242,41 @@ onBeforeUnmount(() => running.forEach((a) => a.cancel()))
   position: absolute;
   top: 0;
   left: 0;
+}
+
+/* A spell's tentacles (playSpell): over the art and frame, under the diamonds, cut by the card. */
+.scene-face__spell {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.scene-face__spell-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 8, 22, 1);
+  opacity: 0;
+  animation: scene-face-spell-veil var(--spell-ms) ease-out both;
+}
+
+.scene-face__spell-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes scene-face-spell-veil {
+  0% { opacity: 0; }
+  20%, 80% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-face__spell { display: none; }
 }
 
 /* The map and the engaged token: discs hanging half off the bottom corners and a little past the
