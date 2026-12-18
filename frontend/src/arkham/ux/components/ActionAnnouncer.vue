@@ -671,6 +671,18 @@ function play(rows: Row[]) {
   void pump()
 }
 
+// A target's card on the map. A swarm card folded in its host's pill (SwarmPile) is not drawn until
+// the cut-in brings it out, so the camera frames that pill, where it comes out.
+function targetElement(tgt: { id: string; cardId: string | null }): HTMLElement | null {
+  const el = mapEntityElement(tgt.id) ?? mapEntityElement(tgt.cardId)
+  if (el) return el
+  const placement = props.game.enemies[tgt.id]?.placement
+  if (placement?.tag !== 'AsSwarm') return null
+  const host = mapEntityElement(placement.swarmHost)
+  const pile = host?.closest('.enemy--outer')?.querySelector<HTMLElement>(':scope > .swarm-pile') ?? host?.nextElementSibling
+  return pile instanceof HTMLElement && pile.classList.contains('swarm-pile') ? pile : host
+}
+
 async function playEdCutin(
   next: Announcement,
   cameraEngaged: boolean,
@@ -683,7 +695,7 @@ async function playEdCutin(
   let chained = cameraEngaged
   let attackerEl = mapEntityElement(ed.attackerId) ?? mapEntityElement(ed.attackerCardId)
   let targetEls = ed.targets
-    .map((tgt) => mapEntityElement(tgt.id) ?? mapEntityElement(tgt.cardId))
+    .map(targetElement)
     .filter((el): el is HTMLElement => el !== null)
 
   // If already zoomed from a previous consecutive attack, check whether the next pair's
@@ -711,7 +723,7 @@ async function playEdCutin(
     if (!alive) return false
     attackerEl = mapEntityElement(ed.attackerId) ?? mapEntityElement(ed.attackerCardId)
     targetEls = ed.targets
-      .map((tgt) => mapEntityElement(tgt.id) ?? mapEntityElement(tgt.cardId))
+      .map(targetElement)
       .filter((el): el is HTMLElement => el !== null)
   }
 
