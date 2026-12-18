@@ -187,10 +187,12 @@ const hideCards = () => {
   viewingDiscard.value = false
 }
 
-const committedIdSet = computed(() => new Set((props.game.skillTest?.committedCards ?? []).map(c => toCardContents(c).id)))
+const committedIds = computed<string[]>((prev) => sameKeys(prev, (props.game.skillTest?.committedCards ?? []).map(c => toCardContents(c).id)))
+const committedIdSet = computed(() => new Set(committedIds.value))
 
-const playerHand = computed(() =>
-  props.investigator.hand.filter(card => !committedIdSet.value.has(toCardContents(card).id))
+// The same array while it holds the same cards, so a hand card's GroupItem re-renders only when the hand changes.
+const playerHand = computed<CardT.Card[]>((prev) =>
+  sameKeys(prev, props.investigator.hand.filter(card => !committedIdSet.value.has(toCardContents(card).id)))
 )
 const handCardIdSet = computed(() => new Set(playerHand.value.map(card => toCardContents(card).id)))
 // What the hand's TransitionGroup reads: keys that keep their array while unchanged (GroupItem.vue).
@@ -764,7 +766,6 @@ function pageHand(step: 1 | -1) {
           <HandCard
             v-if="topOfHunchDeck && topOfHunchDeckRevealed"
             :card="topOfHunchDeck"
-            :game="game"
             :ownerId="investigator.id"
             :playerId="playerId"
             @choose="$emit('choose', $event)"
@@ -852,9 +853,8 @@ function pageHand(step: 1 | -1) {
           <GroupItem v-for="(cardId, idx) in handKeys" :key="cardId">
           <HandCard
             :card="handById.get(cardId)!"
-            :game="game"
             :playerId="playerId"
-            :ownerId="investigator.id"
+            :ownerId="id"
             :style="handFanCardStyle(idx)"
             @choose="$emit('choose', $event)"
             @view="openHandView(idx)"
