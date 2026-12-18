@@ -49,12 +49,13 @@ watch(
     unmark()
     if (!a) return
     const strike = a.phase === 'strike'
+    const motion = a.phase === 'ready' ? 'ready' : !strike ? null : a.fromReady ? 'strike' : a.fx === 'firearm' ? 'recoil' : 'lunge'
     const put = (el: Element | null, value: string) => {
       if (!el) return
       el.setAttribute(CARD_ATTR, value)
       marked.push(el)
     }
-    put(cardOf(a.attackerId, a.attackerCardId), strike ? `attacker ${a.fx === 'firearm' ? 'recoil' : 'lunge'}` : 'attacker')
+    put(cardOf(a.attackerId, a.attackerCardId), motion ? `attacker ${motion}` : 'attacker')
     const brace = strike && a.damage === 0 && a.horror === 0
     for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
   },
@@ -398,6 +399,15 @@ const subtitle = computed(() => {
   animation: attack-cutin-lunge 1260ms linear forwards;
 }
 
+/* An attack's row: the wind-up, held. Its assignment's strike goes on from it. */
+[data-attack-cutin~="ready"] {
+  animation: attack-cutin-ready 420ms cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+
+[data-attack-cutin~="strike"] {
+  animation: attack-cutin-strike 1100ms linear forwards;
+}
+
 [data-attack-cutin~="recoil"] {
   animation: attack-cutin-recoil 1000ms linear forwards;
 }
@@ -449,6 +459,47 @@ const subtitle = computed(() => {
   }
 }
 
+@keyframes attack-cutin-ready {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  70%,
+  100% {
+    translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
+  }
+}
+
+/* From the held wind-up; 90 ms (8%) is the contact. */
+@keyframes attack-cutin-strike {
+  0% {
+    translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  8% {
+    translate: calc(var(--attack-lx, 1) * 46%) calc(var(--attack-ly, 0) * 46%);
+    scale: 1.18;
+    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  20%,
+  60% {
+    translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
+    scale: 1.05;
+    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
 /* 330 ms (33%) is the shot. */
 @keyframes attack-cutin-recoil {
   0% {
@@ -487,104 +538,9 @@ const subtitle = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .attack-cutin-ribbon__attacker-img {
-    animation: none;
-  }
-  .cutin-ribbon-enter-active,
-  .cutin-ribbon-leave-active,
-  .cutin-vig-enter-active,
-  .cutin-vig-leave-active {
-    transition: opacity 120ms ease;
-  }
-  .cutin-ribbon-enter-from,
-  .cutin-ribbon-leave-to {
-    translate: 0 0;
-  }
-}
-</style>
-
-<style>
-/* Not scoped: the board's cards wear data-attack-cutin (set above). They lunge or recoil along
- * (--attack-lx, --attack-ly) with individual `translate` / `scale` so exhausted cards keep their rotation. */
-[data-attack-cutin~="attacker"] {
-  position: relative;
-  z-index: 22;
-}
-
-[data-attack-cutin~="lunge"] {
-  animation: attack-cutin-lunge 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-[data-attack-cutin~="recoil"] {
-  animation: attack-cutin-recoil 640ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
-}
-
-[data-attack-cutin~="target"] {
-  position: relative;
-  z-index: 20;
-}
-
-[data-attack-cutin~="brace"] {
-  animation: attack-cutin-brace 460ms ease-out forwards;
-}
-
-@keyframes attack-cutin-lunge {
-  0% {
-    translate: 0 0;
-    scale: 1;
-  }
-  18% {
-    translate: calc(var(--attack-lx, 1) * -14%) calc(var(--attack-ly, 0) * -14%);
-    scale: 1.04;
-  }
-  40% {
-    translate: calc(var(--attack-lx, 1) * 34%) calc(var(--attack-ly, 0) * 34%);
-    scale: 1.15;
-    filter: drop-shadow(0 0 14px var(--attack-col, var(--usable)));
-  }
-  68% {
-    translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
-    scale: 1.05;
-    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
-  }
-  100% {
-    translate: 0 0;
-    scale: 1;
-    filter: none;
-  }
-}
-
-@keyframes attack-cutin-recoil {
-  0% {
-    translate: 0 0;
-    scale: 1;
-  }
-  20% {
-    translate: calc(var(--attack-lx, 1) * -10%) calc(var(--attack-ly, 0) * -10%);
-    scale: 1.06;
-    filter: drop-shadow(0 0 14px var(--attack-col, var(--usable)));
-  }
-  58% {
-    translate: 0 0;
-    scale: 1.03;
-    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
-  }
-  100% {
-    translate: 0 0;
-    scale: 1;
-    filter: none;
-  }
-}
-
-@keyframes attack-cutin-brace {
-  0%, 100% { translate: 0 0; }
-  20% { translate: calc(var(--attack-lx, 1) * 5px) calc(var(--attack-ly, 0) * 5px); }
-  45% { translate: calc(var(--attack-lx, 1) * -3px) calc(var(--attack-ly, 0) * -3px); }
-  70% { translate: calc(var(--attack-lx, 1) * 2px) calc(var(--attack-ly, 0) * 2px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
   [data-attack-cutin~="lunge"],
+  [data-attack-cutin~="ready"],
+  [data-attack-cutin~="strike"],
   [data-attack-cutin~="recoil"],
   [data-attack-cutin~="brace"] {
     animation: none;

@@ -51,7 +51,10 @@ export interface AttackCutinState {
   defeat?: AttackCutinDefeat
   /** True when panning directly from a prior E+D-1 cut-in without zooming out. */
   chained: boolean
-  phase: 'enter' | 'strike' | 'exit'
+  // ready: an enemy attack's row, its wind-up alone; its lunge and hit wait for the assignment.
+  phase: 'enter' | 'ready' | 'strike' | 'exit'
+  // The strike goes on from the wind-up the attack's row left held (no wind-up of its own).
+  fromReady?: boolean
   lungeX: number
   lungeY: number
   ribbonPlacement: RibbonPlacement
