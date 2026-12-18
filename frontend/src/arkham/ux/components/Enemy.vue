@@ -37,6 +37,7 @@ import SceneEnemyStats from '@/arkham/ux/components/SceneEnemyStats.vue'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
 import Story from '@/arkham/ux/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import ScarletKey from '@/arkham/ux/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
@@ -116,6 +117,7 @@ const { displayedImage, flipping } = useCardFlip(faceImage)
 const id = computed(() => props.enemy.id)
 
 const boardHighlight = useBoardHighlight()
+const attackCutin = useAttackCutin()
 const { hub, openEnemyPicker, openEntityPicker, choicesForEnemy, choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 // A finger has no hover overlay to read an enemy by: a tap that answers nothing opens its card
 // view, as a place's tap does (Location.vue). An enemy off the map (pursuit) had no other way.
@@ -126,8 +128,9 @@ const openView = () => cardView.open({ entityId: props.enemy.id, code: cardArt(a
 const choicesSource = useStickyChoicesSource(() => props.game, () => props.playerId)
 // A threat row playing back on this enemy wears the threat ring instead of the hovered one.
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(props.enemy.id) || boardHighlight.isPlayingThreat(props.enemy.cardId))
-// A gunshot row playing back on this enemy: the damage it deals, drawn as PlaybackFx.
-const shot = computed(() => boardHighlight.shotOf(props.enemy.id, props.enemy.cardId))
+// An enemy hit row playing back on this enemy: its FX kind and damage, drawn as PlaybackFx.
+const attackFx = computed(() => boardHighlight.attackOf(props.enemy.id, props.enemy.cardId))
+const shot = computed(() => attackFx.value?.amount ?? 0)
 const isHovered = computed(() => !isPlayingThreat.value && !shot.value && (boardHighlight.isHighlighted(props.enemy.id) || boardHighlight.isHighlighted(props.enemy.cardId)))
 // The source of the pending question; a hovered choice wears the hub look instead.
 const isSourceHighlighted = computed(() => {
@@ -479,7 +482,7 @@ function onDrop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="enemy--outer" :class="{oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id)}" :data-enemy-id="enemy.id" v-bind="cardDrop">
+  <div class="enemy--outer" :class="[{ oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id) }, attackCutin.cardClassesOf(enemy.id, enemy.cardId)]" :data-enemy-id="enemy.id" v-bind="cardDrop">
     <div class="enemy">
       <Story v-if="enemyStory && !flipping" :story="enemyStory" :game="game" :playerId="playerId" @choose="choose"/>
       <template v-else>
@@ -581,7 +584,7 @@ function onDrop(event: DragEvent) {
               :data-stats="wireStats"
               @click="clicked"
             />
-            <PlaybackFx v-if="shot" kind="gunshot" :amount="shot" />
+            <PlaybackFx v-if="attackFx" :kind="attackFx.fx" :amount="attackFx.amount" :ghost-image="image" />
             <!-- A card that is not a scene card (True Form, a swarm card's back, off the map…) wears the
                  scene card's diamonds over its printed fight/health/evade, health ring and all, so every
                  enemy shows its health the same way. Only an enemy with no health value keeps the bar's

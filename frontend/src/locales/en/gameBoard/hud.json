@@ -440,7 +440,15 @@
       "agendaAdvances": "Agenda advances",
       "enemyDefeated": "Enemy defeated",
       "investigatorDefeated": "Investigator defeated",
+      "enemyAttacks": "Attack",
+      "massiveAttack": "Massive attack",
+      "investigatorAttacks": "Attack",
+      "retaliate": "Retaliate",
       "phase": "Phase"
+    },
+    "defeatCause": {
+      "physical": "Physical defeat",
+      "mental": "Mental defeat"
     },
     "cause": {
       "actionPassed": "{verb}: passed",

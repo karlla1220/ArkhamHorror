@@ -1,0 +1,346 @@
+<script lang="ts" setup>
+import { computed } from 'vue'
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
+
+/* E + D-1 overlay mounted directly inside `.location-cards-container` (outside
+ * `.location-cards-scroller`, so it never scales while the board camera zooms):
+ * - Spotlight vignette dims the rest of the board around the zoomed attacker+target box.
+ * - D-1 ink ribbon sits at whichever edge (`top` | `bottom`) leaves the attacker and target
+ *   cards least occluded, tinted crimson for enemy attacks and gold for investigator attacks. */
+const cutin = useAttackCutin()
+
+const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.active.value : null))
+const camera = computed(() => cutin.camera.value)
+
+const vignetteStyle = computed(() => {
+  const cam = camera.value
+  if (!cam) return undefined
+  return {
+    '--spot-x': `${cam.spotX}px`,
+    '--spot-y': `${cam.spotY}px`,
+    '--spot-rx': `${cam.spotRx}px`,
+    '--spot-ry': `${cam.spotRy}px`,
+    '--cam-ms': `${cam.transitionMs}ms`,
+  }
+})
+
+const subtitle = computed(() => {
+  const a = activeEd.value
+  if (!a) return ''
+  const targetNames = a.targets.map((t) => t.name).filter(Boolean).join(' · ')
+  const head = targetNames ? `${a.attackerName} → ${targetNames}` : a.attackerName
+  return a.weaponName ? `${head} · ${a.weaponName}` : head
+})
+</script>
+
+<template>
+  <transition name="cutin-vig">
+    <div
+      v-if="activeEd && camera"
+      class="attack-cutin-vignette"
+      :class="`attack-cutin-vignette--${activeEd.direction}`"
+      :style="vignetteStyle"
+      aria-hidden="true"
+    />
+  </transition>
+
+  <transition name="cutin-ribbon" mode="out-in">
+    <div
+      v-if="activeEd"
+      :key="activeEd.seq"
+      class="attack-cutin-ribbon"
+      :class="[
+        `attack-cutin-ribbon--${activeEd.direction}`,
+        `attack-cutin-ribbon--${activeEd.ribbonPlacement}`,
+        { 'attack-cutin-ribbon--chained': activeEd.chained },
+      ]"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="attack-cutin-ribbon__band">
+        <div v-if="activeEd.attackerImage" class="attack-cutin-ribbon__attacker">
+          <img
+            :src="activeEd.attackerImage"
+            alt=""
+            class="attack-cutin-ribbon__attacker-img"
+            draggable="false"
+          />
+        </div>
+
+        <div class="attack-cutin-ribbon__copy">
+          <div class="attack-cutin-ribbon__verb">{{ activeEd.verb }}</div>
+          <div class="attack-cutin-ribbon__sub">{{ subtitle }}</div>
+        </div>
+
+        <div v-if="activeEd.targets.length > 0" class="attack-cutin-ribbon__targets">
+          <div
+            v-for="target in activeEd.targets.slice(0, 4)"
+            :key="target.id"
+            class="attack-cutin-ribbon__chip"
+          >
+            <img
+              v-if="target.image"
+              :src="target.image"
+              alt=""
+              class="attack-cutin-ribbon__chip-img"
+              draggable="false"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+</template>
+
+<style scoped>
+.attack-cutin-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse var(--spot-rx, 160px) var(--spot-ry, 140px) at var(--spot-x, 50%) var(--spot-y, 48%),
+    transparent 45%,
+    rgba(6, 8, 14, 0.56) 78%,
+    rgba(4, 6, 11, 0.82) 100%
+  );
+  transition: opacity 280ms ease;
+}
+
+.attack-cutin-vignette--enemy {
+  background: radial-gradient(
+    ellipse var(--spot-rx, 160px) var(--spot-ry, 140px) at var(--spot-x, 50%) var(--spot-y, 48%),
+    transparent 45%,
+    color-mix(in srgb, var(--threat) 16%, rgba(8, 5, 8, 0.6)) 78%,
+    rgba(5, 4, 9, 0.84) 100%
+  );
+}
+
+.attack-cutin-ribbon {
+  --ribbon-accent: var(--threat);
+  --ribbon-accent-soft: #ff9a8e;
+  --ribbon-band-mid: rgba(26, 11, 13, 0.96);
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+  word-break: keep-all;
+}
+
+.attack-cutin-ribbon--bottom {
+  bottom: 14px;
+}
+
+.attack-cutin-ribbon--top {
+  top: 14px;
+}
+
+.attack-cutin-ribbon--investigator {
+  --ribbon-accent: var(--usable);
+  --ribbon-accent-soft: #ffe7b8;
+  --ribbon-band-mid: rgba(20, 18, 14, 0.96);
+}
+
+.attack-cutin-ribbon__band {
+  position: relative;
+  width: min(560px, 96%);
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 26px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(12, 8, 10, 0.92) 12%,
+    var(--ribbon-band-mid) 50%,
+    rgba(12, 8, 10, 0.92) 88%,
+    transparent 100%
+  );
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.88));
+}
+
+.attack-cutin-ribbon__band::before,
+.attack-cutin-ribbon__band::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ribbon-accent) 90%, transparent) 28%,
+    color-mix(in srgb, var(--usable) 78%, white) 50%,
+    color-mix(in srgb, var(--ribbon-accent) 90%, transparent) 72%,
+    transparent
+  );
+}
+
+.attack-cutin-ribbon__band::before {
+  top: 0;
+}
+
+.attack-cutin-ribbon__band::after {
+  bottom: 0;
+}
+
+.attack-cutin-ribbon__attacker {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  margin: -10px 0;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: none;
+  border: 1.5px solid color-mix(in srgb, var(--ribbon-accent) 88%, transparent);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.85),
+    0 0 14px color-mix(in srgb, var(--ribbon-accent) 46%, transparent);
+  background: var(--gothic-obsidian-bottom);
+}
+
+.attack-cutin-ribbon__attacker-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  animation: ribbon-art-drift 1900ms ease-out forwards;
+}
+
+.attack-cutin-ribbon__copy {
+  min-width: 0;
+  text-align: left;
+}
+
+.attack-cutin-ribbon__verb {
+  font-family: var(--gothic-serif);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ribbon-accent-soft);
+  line-height: 1.15;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+.attack-cutin-ribbon__sub {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: #e8dcc4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(320px, 52vw);
+}
+
+.attack-cutin-ribbon__targets {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+
+.attack-cutin-ribbon__chip {
+  position: relative;
+  width: 36px;
+  height: 44px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1.5px solid var(--gothic-brass);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+  background: var(--gothic-obsidian-top);
+}
+
+.attack-cutin-ribbon__chip-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+
+@keyframes ribbon-art-drift {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: translateX(4px) scale(1.1);
+  }
+}
+
+.cutin-vig-enter-active,
+.cutin-vig-leave-active {
+  transition: opacity 280ms ease;
+}
+.cutin-vig-enter-from,
+.cutin-vig-leave-to {
+  opacity: 0;
+}
+
+.cutin-ribbon-enter-active {
+  transition: opacity 260ms cubic-bezier(0.18, 0.9, 0.25, 1), translate 260ms cubic-bezier(0.18, 0.9, 0.25, 1);
+}
+.cutin-ribbon-leave-active {
+  transition: opacity 220ms ease-in, translate 220ms ease-in;
+}
+.cutin-ribbon-enter-from {
+  opacity: 0;
+  translate: -32px 0;
+}
+.cutin-ribbon-leave-to {
+  opacity: 0;
+  translate: 24px 0;
+}
+
+@media (max-width: 1100px) {
+  .attack-cutin-ribbon--bottom {
+    bottom: 10px;
+  }
+  .attack-cutin-ribbon--top {
+    top: 10px;
+  }
+  .attack-cutin-ribbon__band {
+    min-height: 52px;
+    gap: 9px;
+    padding: 5px 14px;
+  }
+  .attack-cutin-ribbon__attacker {
+    width: 58px;
+    height: 60px;
+    margin: -8px 0;
+  }
+  .attack-cutin-ribbon__verb {
+    font-size: 0.92rem;
+  }
+  .attack-cutin-ribbon__sub {
+    font-size: 0.72rem;
+    max-width: min(210px, 46vw);
+  }
+  .attack-cutin-ribbon__chip {
+    width: 28px;
+    height: 35px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attack-cutin-ribbon__attacker-img {
+    animation: none;
+  }
+  .cutin-ribbon-enter-active,
+  .cutin-ribbon-leave-active,
+  .cutin-vig-enter-active,
+  .cutin-vig-leave-active {
+    transition: opacity 120ms ease;
+  }
+  .cutin-ribbon-enter-from,
+  .cutin-ribbon-leave-to {
+    translate: 0 0;
+  }
+}
+</style>
