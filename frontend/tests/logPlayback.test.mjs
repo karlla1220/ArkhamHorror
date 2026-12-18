@@ -215,7 +215,7 @@ test('log playback: enemyDefeatCause classifies the 4-way defeat', async (t) => 
 test('fx timing: a strike per point of damage, a spell one big one, the defeat its last', async (t) => {
   const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { strikesFor, strikeSpanMs, enemyDefeatTiming } = await server.ssrLoadModule('/src/arkham/ux/components/fx/fxTiming.ts')
+  const { strikesFor, strikeSpanMs, enemyDefeatTiming, spellHoldExtraMs } = await server.ssrLoadModule('/src/arkham/ux/components/fx/fxTiming.ts')
 
   assert.deepEqual([0, 1, 3, 9].map((n) => strikesFor('blade', n)), [0, 1, 3, 5])
   assert.deepEqual([0, 1, 4].map((n) => strikesFor('spell', n)), [0, 1, 1])
@@ -231,9 +231,13 @@ test('fx timing: a strike per point of damage, a spell one big one, the defeat i
   assert.equal(three.finisherAtMs, three.strikeAtMs + strikeSpanMs('blade', 2))
   assert.ok(three.sceneMs > one.sceneMs)
   assert.equal(enemyDefeatTiming(9, 'firearm', 'scene').preShots, 4)
-  // A spell's defeat always casts its big spell first, even from one point or none.
-  assert.equal(enemyDefeatTiming(1, 'spell', 'scene').preShots, 1)
-  assert.equal(enemyDefeatTiming(0, 'spell', 'scene').preShots, 1)
+  // A spell's finisher is its whole kill (the tentacles' grip): no strike before it, held until they sink.
+  const spell = enemyDefeatTiming(3, 'spell', 'faceoff')
+  assert.equal(spell.preShots, 0)
+  assert.equal(spell.finisherAtMs, spell.strikeAtMs)
+  assert.ok(spell.sceneMs - spell.finisherAtMs >= 3000)
+  // On the board one lash at 1 damage, the longer grip from 2: the board holds for them.
+  assert.ok(spellHoldExtraMs(2) > spellHoldExtraMs(1) && spellHoldExtraMs(1) > 0)
   // The head-to-head strikes once the attacker's lunge lands, later than the scene's.
   assert.ok(enemyDefeatTiming(2, 'blunt', 'faceoff').strikeAtMs > enemyDefeatTiming(2, 'blunt', 'scene').strikeAtMs)
 })

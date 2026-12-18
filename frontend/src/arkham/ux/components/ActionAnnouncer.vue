@@ -48,7 +48,7 @@ import {
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
-import { enemyDefeatTiming, shotTimesMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { exitSpray, gunHole, shotLine } from '@/arkham/ux/components/fx/gunShots'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
@@ -741,9 +741,9 @@ async function playEdCutin(
     // An investigator's attack plays a strike per point of damage (fxTiming): the strikes past
     // the first hold the beat longer.
     const extraStrikesMs =
-      !reduced && ed.direction === 'investigator' && ed.fx !== 'claw'
-        ? strikeSpanMs(ed.fx, strikesFor(ed.fx, ed.damage)) - strikeSpanMs(ed.fx, 1)
-        : 0
+      reduced || ed.direction !== 'investigator' || ed.fx === 'claw' ? 0
+      : ed.fx === 'spell' ? spellHoldExtraMs(ed.damage)
+      : strikeSpanMs(ed.fx, strikesFor(ed.fx, ed.damage)) - strikeSpanMs(ed.fx, 1)
     await wait((reduced ? 650 : fromReady ? 1100 : chained ? 940 : 1260) - contact + Math.max(0, extraStrikesMs))
     highlight.clearPlaying()
     if (!alive) return false
