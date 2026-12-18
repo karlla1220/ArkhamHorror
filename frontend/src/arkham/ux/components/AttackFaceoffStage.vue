@@ -199,6 +199,10 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 1100;
+  /* A board update that moves an entity runs a view transition (Game.vue), and its named board
+     cards (investigators, enemies) are drawn above the whole page meanwhile, over this scene too:
+     named, it is drawn in that layer as well, after them. */
+  view-transition-name: playback-faceoff;
   pointer-events: none;
   word-break: keep-all;
 }
