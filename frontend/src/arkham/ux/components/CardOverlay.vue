@@ -698,6 +698,8 @@ const offPanelBlocked = ref(false)
 const offPanelScale = ref(1)
 const MIN_OFF_PANEL_SCALE = 0.55
 let posRAF: number | null = null
+// The page's scroll when the overlay is drawn (read on each render: its position changing renders it).
+const pageScroll = () => ({ x: window.scrollX, y: window.scrollY })
 
 const cardHeight = computed(() => (sideways.value ? overlayW.value : Math.round(overlayW.value / CARD_RATIO)))
 
@@ -1541,8 +1543,9 @@ watchEffect(() => {
       class="card-overlay"
       ref="cardOverlay"
       :style="{
-        top: overlayPosition.top + 'px',
-        left: overlayPosition.left + 'px',
+        // Placed in page coordinates (getPosition), drawn fixed: less the scroll.
+        top: overlayPosition.top - pageScroll().y + 'px',
+        left: overlayPosition.left - pageScroll().x + 'px',
         '--overlay-w': overlayW + 'px',
         '--overlay-scale': overlayW / CARD_OVERLAY_SIZES.normal,
         ...(offPanelScale < 1 ? { transform: `scale(${offPanelScale})`, transformOrigin: 'top left' } : {}),
@@ -2004,7 +2007,10 @@ watchEffect(() => {
 }
 
 .card-overlay {
-  position: absolute;
+  /* Fixed, not absolute: placed before its text panel is measured, it can stand past the window's
+     edge for a frame (clampToViewport brings it back), and an absolute box there widens the page:
+     a scrollbar flashed on and off as a card's preview opened. A fixed one never adds to the page. */
+  position: fixed;
   z-index: var(--z-card-hover-overlay);
   display: flex;
   width: max-content;
