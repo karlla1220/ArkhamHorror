@@ -79,9 +79,9 @@ const subtitle = computed(() => {
   return tgt ? `→ ${tgt} · ${props.cutin.weaponName}` : props.cutin.weaponName
 })
 
-// The enemy comes in over this, whatever the strikes after it; fxTiming's faceoff strikeAtMs
-// is after it has.
-const FACEOFF_ENTER_MS = 1400
+// The enemy comes in over this and stands still: fxTiming's faceoff strikeAtMs (480 ms) is after
+// it has, so a cut never lands on a picture still sliding in.
+const FACEOFF_ENTER_MS = 360
 const preShotsReady = ref(false)
 let preShotTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
     linear-gradient(270deg, transparent, #000 12%, #000 72%, transparent),
     linear-gradient(transparent, #000 10%, #000 80%, transparent);
   mask-composite: intersect;
-  animation: faceoff-enemy-enter var(--faceoff-enter, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: faceoff-enemy-enter var(--faceoff-enter, 360ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .attack-faceoff__cell {
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
     opacity: 0;
     translate: calc(var(--dx) * 36px) calc(var(--dy) * 36px);
   }
-  15%, 100% {
+  100% {
     opacity: 1;
     translate: 0 0;
   }
