@@ -28,6 +28,8 @@ export interface BoardHighlightStore {
   isFocusedTarget: (id: string | null | undefined) => boolean
   isHighlighted: (...ids: (string | null | undefined)[]) => boolean
   setPlaying: (play: BoardPlay) => void
+  /** One more enemy hit, on top of what plays: a volley's hits overlap (ActionAnnouncer). */
+  addPlayingAttack: (id: string, attack: BoardAttack) => void
   clearPlaying: () => void
   isPlayingThreat: (...ids: (string | null | undefined)[]) => boolean
   isPlayingPrimary: (...ids: (string | null | undefined)[]) => boolean
@@ -66,8 +68,9 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   /* The row's one place the 재생 모달 sits beside (logPrimaryId): the places drawing it add
    * `playback-anchor`, and components.css gives one copy of it the CSS anchor name. */
   const playingPrimary = ref<string | null>(null)
-  // An enemy attack row's target, FX kind, and damage dealt, drawn by the enemy card (PlaybackFx).
-  const playingAttack = ref<{ id: string; fx: AttackFx; amount: number; seq: number } | null>(null)
+  // Enemy hits by id: FX kind, damage dealt, row seq, drawn by the enemy card (PlaybackFx). One
+  // per played row, several while a volley's hits overlap.
+  const playingAttacks = ref<ReadonlyMap<string, BoardAttack>>(new Map())
   // An ally/investigator hit row's target and its damage/horror, drawn on its card (PlaybackFx).
   const playingHit = ref<({ id: string } & BoardHit) | null>(null)
 
@@ -113,7 +116,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
       case 'blunt':
         // The one hit takes the attack FX; the rest of the row (the attacker) rings.
         playingIds.value = new Set(ids)
-        if (primary && amount > 0) playingAttack.value = { id: primary, fx: effect, amount, seq }
+        if (primary && amount > 0) playingAttacks.value = new Map([[primary, { fx: effect, amount, seq }]])
         return
       case 'hit':
         // The one hit plays its card FX (damage slash / horror ghost); the source still rings.
@@ -135,7 +138,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     if (playingIds.value.size > 0) playingIds.value = new Set()
     if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
     playingPrimary.value = null
-    playingAttack.value = null
+    if (playingAttacks.value.size > 0) playingAttacks.value = new Map()
     playingHit.value = null
   }
 
@@ -147,15 +150,21 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const isPlayingPrimary = (...ids: (string | null | undefined)[]) =>
     playingPrimary.value !== null && ids.includes(playingPrimary.value)
 
-  /** The damage an enemy attack row deals to the place known by any of these ids; 0 if none. */
-  const shotOf = (...ids: (string | null | undefined)[]) =>
-    playingAttack.value && ids.includes(playingAttack.value.id) ? playingAttack.value.amount : 0
+  const addPlayingAttack = (id: string, attack: BoardAttack) => {
+    playingAttacks.value = new Map([...playingAttacks.value, [id, attack]])
+  }
 
   /** The enemy attack FX and damage on the place known by any of these ids; null if none. */
-  const attackOf = (...ids: (string | null | undefined)[]): BoardAttack | null =>
-    playingAttack.value && ids.includes(playingAttack.value.id)
-      ? { fx: playingAttack.value.fx, amount: playingAttack.value.amount, seq: playingAttack.value.seq }
-      : null
+  const attackOf = (...ids: (string | null | undefined)[]): BoardAttack | null => {
+    for (const id of ids) {
+      const hit = id ? playingAttacks.value.get(id) : undefined
+      if (hit) return hit
+    }
+    return null
+  }
+
+  /** The damage an enemy attack row deals to the place known by any of these ids; 0 if none. */
+  const shotOf = (...ids: (string | null | undefined)[]) => attackOf(...ids)?.amount ?? 0
 
   /** The damage/horror a hit row deals to the place known by any of these ids; null if none. */
   const hitOf = (...ids: (string | null | undefined)[]): BoardHit | null =>
@@ -183,6 +192,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     isFocusedTarget,
     isHighlighted,
     setPlaying,
+    addPlayingAttack,
     clearPlaying,
     isPlayingThreat,
     isPlayingPrimary,

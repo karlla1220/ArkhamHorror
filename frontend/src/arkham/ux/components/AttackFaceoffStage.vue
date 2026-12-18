@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
-import { GUN_AIM_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
+import { GUN_AIM_MS, enemyDefeatTiming, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 import { type GunShot, exitSpray, gunHole, GUN_TRAVEL_MS, shotLine } from '@/arkham/ux/components/fx/gunShots'
 import type { AttackCutinState } from '@/arkham/composables/useAttackCutin'
 import { artCrop } from '@/arkham/cardImages'
@@ -27,6 +27,18 @@ const props = defineProps<{
 const { t } = useI18n()
 const defeat = computed(() => props.cutin.defeat!)
 const target = computed(() => props.cutin.targets[0] ?? null)
+/* The enemies going down: one, or a volley's kills (ActionAnnouncer volleyAnnouncements), each
+ * with its own strikes and cuts, all finishing together at the scene's finisher. Two side by
+ * side, three as a triangle, more on a grid. */
+const pack = computed(() =>
+  props.cutin.targets.filter((tgt) => tgt.image).map((tgt) => ({
+    ...tgt,
+    seed: tgt.seq ?? props.cutin.seq,
+    amount: tgt.damage ?? props.cutin.damage,
+    preShots: tgt.damage === undefined ? defeat.value.preShots : enemyDefeatTiming(tgt.damage, defeat.value.cause, 'faceoff').preShots,
+  })),
+)
+const packCols = computed(() => (pack.value.length <= 2 ? pack.value.length : pack.value.length <= 4 ? 2 : Math.ceil(Math.sqrt(pack.value.length))))
 const isFirearm = computed(() => defeat.value.cause === 'firearm')
 // A gun's shots, a tracer each from the investigator's side to its hole in the enemy's art
 // (gunShots): the N-1 as their holes open (AttackFirearmFx), the last into the finisher's
@@ -36,6 +48,8 @@ const duel = ref<HTMLElement | null>(null)
 const gun = ref<{ x: number; y: number; shots: GunShot[] } | null>(null)
 
 function aimGun() {
+  // A volley's kills: their holes open on each art (FinisherFirearmFx) without the tracers.
+  if (pack.value.length > 1) return
   const box = duel.value?.getBoundingClientRect()
   const art = duel.value?.querySelector('.enemy-defeat-art__img')?.getBoundingClientRect()
   if (!box || !art || art.width === 0) return
@@ -117,29 +131,33 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Enemy side (PC right, mobile top): reuses 4-way restrained EnemyDefeatArt -->
-      <div class="attack-faceoff__enemy">
-        <EnemyDefeatArt
-          v-if="target?.image"
-          :key="cutin.seq"
-          class="attack-faceoff__enemy-art"
-          :src="target.image"
-          :cause="defeat.cause"
-          :delay-ms="defeat.finisherAtMs"
-          :has-pre-shots="defeat.preShots > 0"
-          :pre-shots="defeat.preShots"
-          :strike-at-ms="defeat.strikeAtMs"
-          :seed="cutin.seq"
-        >
-          <PlaybackFx
-            v-if="preShotsReady && defeat.preShots > 0"
-            :key="`${cutin.seq}-pre`"
-            :kind="defeat.cause"
-            :seed="cutin.seq"
-            :amount="cutin.damage"
-            :shots="defeat.preShots"
-            :show-tokens="false"
-          />
-        </EnemyDefeatArt>
+      <div
+        class="attack-faceoff__enemy"
+        :class="{ 'attack-faceoff__enemy--pack': pack.length > 1, 'attack-faceoff__enemy--triangle': pack.length === 3 }"
+        :style="{ '--pack-cols': packCols }"
+      >
+        <div v-for="tgt in pack" :key="tgt.seed" class="attack-faceoff__cell">
+          <EnemyDefeatArt
+            class="attack-faceoff__enemy-art"
+            :src="tgt.image!"
+            :cause="defeat.cause"
+            :delay-ms="defeat.finisherAtMs"
+            :has-pre-shots="tgt.preShots > 0"
+            :pre-shots="tgt.preShots"
+            :strike-at-ms="defeat.strikeAtMs"
+            :seed="tgt.seed"
+          >
+            <PlaybackFx
+              v-if="preShotsReady && tgt.preShots > 0"
+              :key="`${tgt.seed}-pre`"
+              :kind="defeat.cause"
+              :seed="tgt.seed"
+              :amount="tgt.amount"
+              :shots="tgt.preShots"
+              :show-tokens="false"
+            />
+          </EnemyDefeatArt>
+        </div>
       </div>
 
       <AttackShotFx v-if="gun" :x="gun.x" :y="gun.y" :seed="cutin.seq" :shots="gun.shots" />
@@ -263,6 +281,34 @@ onBeforeUnmount(() => {
     linear-gradient(transparent, #000 10%, #000 80%, transparent);
   mask-composite: intersect;
   animation: faceoff-enemy-enter var(--faceoff-enter, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.attack-faceoff__cell {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A volley's kills share the enemy's side: a grid of --pack-cols, three as a triangle. */
+.attack-faceoff__enemy--pack {
+  display: grid;
+  grid-template-columns: repeat(var(--pack-cols), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 3%;
+  padding: 3% 6%;
+}
+
+.attack-faceoff__enemy--triangle {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.attack-faceoff__enemy--triangle .attack-faceoff__cell {
+  grid-column: span 2;
+}
+
+.attack-faceoff__enemy--triangle .attack-faceoff__cell:first-child {
+  grid-column: 2 / span 2;
 }
 
 .attack-faceoff__enemy-art {

@@ -21,6 +21,18 @@ export interface AttackCutinTarget {
   name: string
   image: string | null
   isInvestigator: boolean
+  /** In a volley's face-off (several kills at once): this one's damage and row seq. */
+  damage?: number
+  seq?: number
+}
+
+/** One hit of a volley on the board (several enemies hit by one effect), `atMs` after the first. */
+export interface AttackCutinStrike {
+  id: string
+  fx: AttackFx
+  amount: number
+  seq: number
+  atMs: number
 }
 
 export interface AttackCutinDefeat {
@@ -65,6 +77,8 @@ export interface AttackCutinState {
   /** An investigator's gun on the board: from the shooter, in px of `.location-cards-container`,
    * a line to each shot's hole and when it fires (AttackShotFx); seeded by the row (gunShots). */
   shot?: { x: number; y: number; seed: number; shots: GunShot[] }
+  /** A volley on the board: its hits, one per enemy, overlapping (targets in the same order). */
+  strikes?: AttackCutinStrike[]
 }
 
 export interface AttackCameraTransform {

@@ -9,6 +9,7 @@ import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, l
 import {
   ATTACK_SOUNDS,
   defeatSubject,
+  damageVolley,
   defeatedByDamage,
   enemyDefeatCause,
   firstAssignments,
@@ -528,6 +529,58 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
   }
 }
 
+/* One effect hitting several enemies at once (damageVolley: Dynamite, Storm of Spirits). Its rows
+ * play as two beats instead of one each: the enemies it leaves standing take their hits on the
+ * board under one camera, VOLLEY_GAP_MS apart and overlapping; then the ones it killed go down
+ * together in one face-off (they have already left the board). Each beat is the announcement of
+ * its first row with the others folded in; the volley's later rows and the kills' defeats are
+ * consumed. A
+ * volley whose rows have no attack cut-in (no investigator behind the source) plays row by row. */
+const VOLLEY_GAP_MS = 400
+function volleyAnnouncements(
+  entry: LogEntry,
+  log: readonly LogEntry[],
+  fresh: readonly LogEntry[],
+): { beats: Announcement[]; consumed: number[] } | null {
+  const volley = damageVolley(entry, fresh)
+  if (volley.length < 2) return null
+  const each = volley.map((row) => toAnnouncement(row, log, fresh))
+  if (each.some((a) => !a?.cutin)) return null
+  const all = each as (Announcement & { cutin: AttackCutinState })[]
+  const standing = all.filter((a) => a.cutin.mode === 'ed')
+  const killed = all.filter((a) => a.cutin.mode === 'faceoff')
+  const beats: Announcement[] = []
+  if (standing.length > 0) {
+    const [first] = standing
+    beats.push({
+      ...first,
+      ids: [...new Set(standing.flatMap((a) => a.ids))],
+      cutin: {
+        ...first.cutin,
+        targets: standing.map((a) => a.cutin.targets[0]),
+        strikes: standing.map((a, i) => ({ id: a.cutin.targets[0].id, fx: a.cutin.fx as AttackFx, amount: a.cutin.damage, seq: a.seq, atMs: i * VOLLEY_GAP_MS })),
+      },
+    })
+  }
+  if (killed.length > 0) {
+    const [first] = killed
+    const defeat = first.cutin.defeat!
+    const most = Math.max(...killed.map((a) => a.cutin.damage))
+    beats.push({
+      ...first,
+      cutin: {
+        ...first.cutin,
+        damage: most,
+        targets: killed.map((a) => ({ ...a.cutin.targets[0], damage: a.cutin.damage, seq: a.seq })),
+        defeat: { ...defeat, ...enemyDefeatTiming(most, defeat.cause, 'faceoff') },
+      },
+    })
+  }
+  // Every row but the first (played now) is played by these beats.
+  const consumed = [...all.slice(1).map((a) => a.seq), ...killed.map((a) => a.consumedDefeatSeq!)]
+  return { beats, consumed }
+}
+
 /* A row the results of a skill test set off says so: "Investigate passed". The result
  * row itself is the test, so it has no cause; a row with no test has none either. */
 function causeOf(entry: LogEntry, log: readonly LogEntry[]): string | null {
@@ -719,6 +772,18 @@ async function playEdCutin(
     } else {
       playSfx(next.sound)
       highlight.setPlaying(next)
+      // A volley: the other enemies' hits follow the first's, overlapping (volleyAnnouncements).
+      for (const [i, strike] of (ed.strikes ?? []).entries()) {
+        if (i === 0) {
+          highlight.addPlayingAttack(strike.id, strike)
+          continue
+        }
+        void wait(reduced ? 0 : strike.atMs).then(() => {
+          if (!alive || current.value?.seq !== next.seq) return
+          playSfx(next.sound)
+          highlight.addPlayingAttack(strike.id, strike)
+        })
+      }
       // An investigator's gun: a tracer from the shooter's card to each shot's hole in the one shot
       // (gunShots: the same holes its PlaybackFx opens), and what flies out the back.
       const shooter = attackerEl?.getBoundingClientRect()
@@ -740,10 +805,12 @@ async function playEdCutin(
 
     // An investigator's attack plays a strike per point of damage (fxTiming): the strikes past
     // the first hold the beat longer.
-    const extraStrikesMs =
-      reduced || ed.direction !== 'investigator' || ed.fx === 'claw' ? 0
-      : ed.fx === 'spell' ? spellHoldExtraMs(ed.damage)
-      : strikeSpanMs(ed.fx, strikesFor(ed.fx, ed.damage)) - strikeSpanMs(ed.fx, 1)
+    const extraMs = (fx: AttackFx | 'claw', damage: number) =>
+      reduced || ed.direction !== 'investigator' || fx === 'claw' ? 0
+      : fx === 'spell' ? spellHoldExtraMs(damage)
+      : strikeSpanMs(fx, strikesFor(fx, damage)) - strikeSpanMs(fx, 1)
+    // A volley holds until its last hit has played out.
+    const extraStrikesMs = Math.max(extraMs(ed.fx, ed.damage), ...(reduced ? [] : (ed.strikes ?? []).map((s) => s.atMs + extraMs(s.fx, s.amount))))
     await wait((reduced ? 650 : fromReady ? 1100 : chained ? 940 : 1260) - contact + Math.max(0, extraStrikesMs))
     highlight.clearPlaying()
     if (!alive) return false
@@ -905,6 +972,14 @@ watch(
       // A row already played as another surface's resolution beat (DamageSoakModal) is consumed.
       if (playback.handledSeqs.delete(entry.seq) || consumedDefeats.delete(entry.seq)) {
         trace('handled', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
+        continue
+      }
+      // One effect on several enemies plays as one volley (volleyAnnouncements).
+      const volley = echoes.has(entry.seq) ? null : volleyAnnouncements(entry, entries, fresh)
+      if (volley) {
+        for (const seq of volley.consumed) consumedDefeats.add(seq)
+        for (const a of volley.beats) enqueue(rows, { a, header: false, seq: a.seq })
+        trace('volley', { seq: entry.seq, beats: volley.beats.map((b) => b.seq), consumed: volley.consumed })
         continue
       }
       // A row only repeating this seat's click isn't played, but still sounds as it lands.
