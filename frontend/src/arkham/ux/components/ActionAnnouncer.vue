@@ -83,9 +83,9 @@ const attackCutin = useAttackCutin()
 const lockQueue = useLockQueue()
 /* 할당 전 재생: a damage assignment asked for the first time plays its hit (kinds only, no
  * tokens) on the asked investigator before its question shows, on every seat -- each seat holds
- * every seat's question. An enemy's attack plays it as the cut-in (the lunge, then the hit); the
- * attack's row does when they arrive together (takeAsk), else it plays here, after the window
- * that came between. Other damage is the hit alone. Read off the arriving update (the own seat's
+ * every seat's question. An enemy's attack plays it as the cut-in's lunge and hit, on from the
+ * wind-up its attack's row played (a window between, which may cancel the attack, comes after
+ * the wind-up and before the lunge). Other damage is the hit alone. Read off the arriving update (the own seat's
  * question is hidden from props.game while playback holds it); the log watch plays them after
  * the update's rows. */
 const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
@@ -119,6 +119,12 @@ const ASSIGN_KEY = 'assign'
 const HIT_MS = 1100
 // When a cut-in's lunge lands (or a gun fires): AttackCutinRibbon's keyframes.
 const ATTACK_CONTACT_MS = 330
+// The same from the wind-up an attack's row left held (attack-cutin-strike).
+const STRIKE_CONTACT_MS = 90
+// How long an attack's row holds its wind-up.
+const ATTACK_READY_MS = 700
+// The attacker whose wind-up the camera still holds, for its assignment's strike to go on from.
+let readyFor: string | null = null
 function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
   return {
     key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
@@ -135,11 +141,6 @@ function askRow(ask: FirstAssignment, seq: number): Row {
   const target = buildTargetChip({ kind: 'RefInvestigator', name: '', cardCode: inv?.cardCode ?? null, cardId: null, entityId: ask.investigatorId, faceDown: false })
   const cutin = ask.attackerId ? enemyAttackCutin(seq, ask.attackerId, null, [target], ask) : null
   return { a: { ...a, cutin }, header: false, seq }
-}
-// The first assignment of this enemy's attack on one of these targets, taken so it plays once.
-function takeAsk(enemyId: string | null, targetIds: readonly string[]): FirstAssignment | null {
-  const at = firstAsks.findIndex((ask) => ask.attackerId === enemyId && targetIds.includes(ask.investigatorId))
-  return at < 0 ? null : firstAsks.splice(at, 1)[0]
 }
 
 const NORMAL_MS = 1300
@@ -299,7 +300,7 @@ function enemyAttackCutin(
   enemyId: string,
   enemyRef: LogRef | null,
   targets: AttackCutinTarget[],
-  ask: FirstAssignment,
+  ask: FirstAssignment | null,
 ): AttackCutinState {
   const enemy = props.game.enemies[enemyId]
   const enemyCode = enemy?.cardCode ?? enemyRef?.cardCode ?? null
@@ -316,9 +317,10 @@ function enemyAttackCutin(
     weaponName: null,
     verb: targets.length > 1 ? t('hud.announce.verb.massiveAttack') : t('hud.announce.verb.enemyAttacks'),
     targets,
-    // What the assignment asks: the kinds the hit draws (its tokens come as it resolves).
-    damage: ask.damage,
-    horror: ask.horror,
+    // What the assignment asks: the kinds the hit draws (its tokens come as it resolves); none
+    // for the attack's row, which is the wind-up alone.
+    damage: ask?.damage ?? 0,
+    horror: ask?.horror ?? 0,
     chained: false,
     phase: 'enter',
     lungeX: -1,
@@ -341,12 +343,9 @@ function buildAttackCutin(
     const enemyRef = logRef(vars.enemy)
     const enemyId = enemyRef?.entityId ?? null
     const targets = unpackLogRefs(vars.target).map(buildTargetChip).filter((tgt) => tgt.id)
-    // The cut-in is the lunge and the hit together: only where the hit is asked (see onArrive).
-    const ask = takeAsk(enemyId, targets.map((tgt) => tgt.id))
-    if (!enemyId || !ask) return null
-    // The one hit first: the strike lands on targets[0].
-    const ordered = [...targets.filter((tgt) => tgt.id === ask.investigatorId), ...targets.filter((tgt) => tgt.id !== ask.investigatorId)]
-    return { cutin: enemyAttackCutin(entry.seq, enemyId, enemyRef, ordered, ask), defeatSound: null, consumedDefeatSeq: null }
+    if (!enemyId) return null
+    // The attack's row is its wind-up (no hit: the lunge and hit come with its assignment).
+    return { cutin: enemyAttackCutin(entry.seq, enemyId, enemyRef, targets, null), defeatSound: null, consumedDefeatSeq: null }
   }
 
   // Investigator -> Enemy damage: E + D-1 normally, or A head-to-head face-off when lethal.
@@ -667,40 +666,58 @@ async function playEdCutin(
     if (!reduced) attackCutin.setCamera(computedCam.camera)
   }
 
+  // An enemy attack's row hits nothing yet: its wind-up alone (see onArrive).
+  const windupOnly = ed.direction === 'enemy' && ed.damage === 0 && ed.horror === 0
+  // Its assignment's strike goes straight on from the wind-up the camera still holds.
+  const fromReady = !windupOnly && chained && readyFor !== null && readyFor === ed.attackerId
+  readyFor = null
   attackCutin.setActive({
     ...ed,
     chained,
-    phase: 'enter',
+    phase: fromReady ? 'strike' : 'enter',
+    fromReady,
     lungeX,
     lungeY,
     ribbonPlacement,
   })
   visible.value = true
 
-  await wait(reduced ? 100 : chained ? 300 : 420)
-  if (!alive) return false
-
-  // Strike beat: the attacker lunges/recoils and the hit lands with it: an investigator's on the
-  // enemy's card, an enemy's on the asked investigator (kinds only; the tokens come as the
-  // assignment resolves).
-  attackCutin.setPhase('strike')
-  // The wind-up, then the hit as the lunge lands (AttackCutinRibbon's keyframes).
-  const contact = reduced ? 0 : ATTACK_CONTACT_MS
-  await wait(contact)
-  if (!alive) return false
-  const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
-  if (hit && (ed.damage > 0 || ed.horror > 0)) {
-    playSfx(ed.damage > 0 ? 'hit' : 'horror')
-    if (ed.damage > 0 && ed.horror > 0) playSfx('horror', { delay: 0.3 })
-    highlight.setPlaying({ ids: [hit.id], primary: hit.id, effect: 'hit', amount: ed.damage, horror: ed.horror, tokens: false })
-  } else {
-    playSfx(next.sound)
-    highlight.setPlaying(next)
+  if (!fromReady) {
+    await wait(reduced ? 100 : chained ? 300 : 420)
+    if (!alive) return false
   }
 
-  await wait((reduced ? 650 : chained ? 940 : 1260) - contact)
-  highlight.clearPlaying()
-  if (!alive) return false
+  if (windupOnly) {
+    attackCutin.setPhase('ready')
+    playSfx(next.sound)
+    highlight.setPlaying(next)
+    await wait(reduced ? 300 : ATTACK_READY_MS)
+    highlight.clearPlaying()
+    if (!alive) return false
+    readyFor = ed.attackerId
+  } else {
+    // Strike beat: the attacker lunges/recoils and the hit lands with it: an investigator's on the
+    // enemy's card, an enemy's on the asked investigator (kinds only; the tokens come as the
+    // assignment resolves).
+    attackCutin.setPhase('strike')
+    // The hit as the lunge lands (AttackCutinRibbon's keyframes).
+    const contact = reduced ? 0 : fromReady ? STRIKE_CONTACT_MS : ATTACK_CONTACT_MS
+    await wait(contact)
+    if (!alive) return false
+    const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
+    if (hit && (ed.damage > 0 || ed.horror > 0)) {
+      playSfx(ed.damage > 0 ? 'hit' : 'horror')
+      if (ed.damage > 0 && ed.horror > 0) playSfx('horror', { delay: 0.3 })
+      highlight.setPlaying({ ids: [hit.id], primary: hit.id, effect: 'hit', amount: ed.damage, horror: ed.horror, tokens: false })
+    } else {
+      playSfx(next.sound)
+      highlight.setPlaying(next)
+    }
+
+    await wait((reduced ? 650 : fromReady ? 1100 : chained ? 940 : 1260) - contact)
+    highlight.clearPlaying()
+    if (!alive) return false
+  }
 
   const nextIsEd = queue[0]?.a.cutin?.mode === 'ed'
   if (nextIsEd && !reduced && attackCutin.camera.value) {
@@ -710,6 +727,7 @@ async function playEdCutin(
   }
 
   // Final attack in chain: hide ribbon and zoom smoothly back out to 1x.
+  readyFor = null
   attackCutin.setActive(null)
   visible.value = false
   if (!reduced && attackCutin.camera.value) {
