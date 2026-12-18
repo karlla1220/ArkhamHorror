@@ -116,7 +116,7 @@ const tokens = computed(() =>
 
 .playback-fx__edge--horror {
   box-shadow:
-    inset 0 0 0 2px #7498ff,
+    inset 0 0 0 1.5px #7498ff,
     inset 0 0 15px 3px color-mix(in oklch, var(--horror-token-ink) 62%, transparent);
   animation: fx-edge 720ms var(--horror-delay, 0ms) ease-out forwards;
 }
