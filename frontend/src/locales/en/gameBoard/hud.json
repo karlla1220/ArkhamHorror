@@ -119,7 +119,6 @@
     "minimize": "Minimize",
     "remainingDamage": "{count} Damage",
     "remainingHorror": "{count} Horror",
-    "hint": "Click a target below or on the board to assign damage/horror.",
     "kindInvestigator": "Investigator",
     "kindAsset": "Asset",
     "addDamage": "Damage",

@@ -119,7 +119,6 @@
     "minimize": "최소화 (보드 보기)",
     "remainingDamage": "남은 피해 {count}",
     "remainingHorror": "남은 공포 {count}",
-    "hint": "아래 대상 또는 보드 위 카드를 클릭해 피해·공포를 할당하세요.",
     "kindInvestigator": "조사자",
     "kindAsset": "자산",
     "addDamage": "피해",

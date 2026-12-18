@@ -503,8 +503,6 @@ function pick(index: number) {
       </div>
     </template>
 
-    <p class="soak-hint">{{ t('hud.damage.hint') }}</p>
-
     <div ref="recipientsEl" class="soak-recipients" :style="slotArt">
       <div
         v-for="rec in shownRecipients"
@@ -685,14 +683,6 @@ function pick(index: number) {
   margin-left: 6px;
   font: 400 1.3rem / 1 Arkham, Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
-}
-
-.soak-hint {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--gothic-brass);
-  text-align: left;
-  word-break: keep-all;
 }
 
 .soak-recipients {
@@ -1048,5 +1038,9 @@ function pick(index: number) {
   .meter__track { padding: 3px 5px; gap: 1px; }
   .recipient-card__img { width: 40px; height: 51px; }
   .recipient-card__actions { grid-template-columns: 1fr; }
+}
+/* A short phone: the card above smaller still, so the recipients and their buttons fit. */
+@media (max-width: 640px) and (max-height: 720px) {
+  .soak-source-card { width: 76px; }
 }
 </style>
