@@ -1,5 +1,5 @@
 import type { AttackFx } from '@/arkham/interpreter/logPlayback'
-import { TENTACLE_END_MS, spellHitMotion } from '@/arkham/ux/components/fx/tentacles'
+import { TENTACLE_END_MS, TENTACLE_HIT_MS, spellHitMotion } from '@/arkham/ux/components/fx/tentacles'
 
 /* How many strikes an attack plays and when, the one place both frames read it: the
  * board cut-in (E, the enemy survives) and the head-to-head (A, the killing attack) or
@@ -10,6 +10,16 @@ export const MAX_STRIKES = 5
 
 /** A gun's first shot fires this long after its FX mounts (gunShots: its tracer, then the hole). */
 export const GUN_AIM_MS = 250
+
+/** A tracer reaches its hole this long after it leaves the muzzle (AttackShotFx's impact). */
+export const GUN_TRAVEL_MS = 60
+
+/** A blade's first cut lands this long after its FX mounts: its arc has swept in (AttackBladeFx). */
+export const BLADE_CONTACT_MS = 45
+
+/** The health left counts down this fast when one blow takes several points: a spell's one hit,
+ * or the last strike past MAX_STRIKES. */
+export const COUNTDOWN_TICK_MS = 90
 
 /** When each of a gun's `strikes` shots fires, in ms after its FX mounts. */
 export function shotTimesMs(strikes: number): number[] {
@@ -40,6 +50,23 @@ export function strikeGapMs(fx: AttackFx, strikes: number): number {
       throw new Error(`unhandled attack fx ${never}`)
     }
   }
+}
+
+/** When each point of an attack's damage lands, in ms after its FX mounts: one per strike, the
+ * points past MAX_STRIKES with the last, a spell's all with its one hit, counting down. The
+ * health on the map drops at these (useBoardHighlight's heldOf). */
+export function damageLandsMs(fx: AttackFx, damage: number): number[] {
+  const n = Math.max(0, Math.floor(damage))
+  if (n === 0) return []
+  const strikes = strikesFor(fx, n)
+  const gap = strikeGapMs(fx, strikes)
+  const first =
+    fx === 'spell' ? TENTACLE_HIT_MS[spellHitMotion(n)]
+    : fx === 'blade' ? BLADE_CONTACT_MS
+    : fx === 'firearm' ? GUN_AIM_MS + GUN_TRAVEL_MS
+    : 0
+  const last = first + (strikes - 1) * gap
+  return Array.from({ length: n }, (_, k) => (k < strikes - 1 ? first + k * gap : last + (k - strikes + 1) * COUNTDOWN_TICK_MS))
 }
 
 // One strike, from its start until it has settled (a gun first aims, 250 ms).

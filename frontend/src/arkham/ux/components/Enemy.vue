@@ -28,7 +28,7 @@ import Event from '@/arkham/ux/components/Event.vue'
 import Skill from '@/arkham/ux/components/Skill.vue'
 import SealedChaosTokens from '@/arkham/ux/components/SealedChaosTokens.vue'
 import EnemyHealthBar from '@/arkham/ux/components/EnemyHealthBar.vue'
-import { enemyHealthReading } from '@/arkham/enemyHealth'
+import { enemyHealthReading, withHeld } from '@/arkham/enemyHealth'
 import SceneEnemyFace from '@/arkham/ux/components/SceneEnemyFace.vue'
 import SceneEnemyStats from '@/arkham/ux/components/SceneEnemyStats.vue'
 import { enemyTarget, cardDropHandlers } from '@/arkham/debugCardDrop'
@@ -260,6 +260,9 @@ const cardDrop = cardDropHandlers(props.game.id, () => enemyTarget(props.enemy.i
 
 // Health left, damage on it and damage about to land, as every enemy surface reads them.
 const healthReading = computed(() => enemyHealthReading(props.enemy))
+// As the printed card shows it: less the damage still to land from rows waiting to play (재생).
+const heldDamage = computed(() => boardHighlight.heldOf(props.enemy.id, props.enemy.cardId))
+const shownHealth = computed(() => withHeld(healthReading.value, heldDamage.value))
 const enemyTokens = computed(() => {
   const { Damage, ...rest } = props.enemy.tokens
   return rest
@@ -509,7 +512,6 @@ function onDrop(event: DragEvent) {
               v-else-if="showsScene"
               :image="image"
               :enemy="enemy"
-              :shot="shot"
               :attack="attackFx"
               :locked="isCannotBeDamaged"
               :exhausted="isExhausted"
@@ -567,15 +569,15 @@ function onDrop(event: DragEvent) {
                 :evade="enemy.modifiedEvade"
                 :printedFight="enemy.printedFight"
                 :printedEvade="enemy.printedEvade"
-                :reading="healthReading"
-                :shot="shot"
+                :reading="shownHealth"
+                :held="heldDamage"
                 :locked="isCannotBeDamaged"
               />
             </span>
             <EnemyHealthBar
               v-if="!showsScene && !omnipotent && !attached && healthReading.max === null && showDamage"
-              :reading="healthReading"
-              :shot="shot"
+              :reading="shownHealth"
+              :held="heldDamage"
               :locked="isCannotBeDamaged"
             />
           </div>

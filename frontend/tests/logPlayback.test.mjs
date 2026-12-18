@@ -215,7 +215,18 @@ test('log playback: enemyDefeatCause classifies the 4-way defeat', async (t) => 
 test('fx timing: a strike per point of damage, a spell one big one, the defeat its last', async (t) => {
   const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { strikesFor, strikeSpanMs, enemyDefeatTiming, spellHoldExtraMs } = await server.ssrLoadModule('/src/arkham/ux/components/fx/fxTiming.ts')
+  const { strikesFor, strikeSpanMs, enemyDefeatTiming, spellHoldExtraMs, damageLandsMs, strikeGapMs, COUNTDOWN_TICK_MS } = await server.ssrLoadModule('/src/arkham/ux/components/fx/fxTiming.ts')
+
+  // The health drops a point a blow; past MAX_STRIKES the last blow counts the rest down; a spell's
+  // one hit counts all of it down.
+  const blade = damageLandsMs('blade', 3)
+  assert.deepEqual(blade.map((ms) => ms - blade[0]), [0, strikeGapMs('blade', 3), 2 * strikeGapMs('blade', 3)])
+  const seven = damageLandsMs('blunt', 7)
+  assert.equal(seven.length, 7)
+  assert.equal(seven[5] - seven[4], COUNTDOWN_TICK_MS)
+  const tentacles = damageLandsMs('spell', 3)
+  assert.deepEqual(tentacles.map((ms) => ms - tentacles[0]), [0, COUNTDOWN_TICK_MS, 2 * COUNTDOWN_TICK_MS])
+  assert.deepEqual(damageLandsMs('firearm', 0), [])
 
   assert.deepEqual([0, 1, 3, 9].map((n) => strikesFor('blade', n)), [0, 1, 3, 5])
   assert.deepEqual([0, 1, 4].map((n) => strikesFor('spell', n)), [0, 1, 1])

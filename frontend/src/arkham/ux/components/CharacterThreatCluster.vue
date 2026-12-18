@@ -127,7 +127,6 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       <SceneEnemyFace
         :image="cardImage(enemy.cardCode)"
         :enemy="enemy"
-        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
         :attack="highlight.attackOf(enemy.id, enemy.cardId)"
         :exhausted="enemy.exhausted"
         :playingThreat="highlight.isPlayingThreat(enemy.id, enemy.cardId)"

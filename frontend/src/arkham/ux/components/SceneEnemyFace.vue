@@ -15,9 +15,9 @@ import EnemyHealthBar from '@/arkham/ux/components/EnemyHealthBar.vue'
 import SceneEnemyArt from '@/arkham/ux/components/SceneEnemyArt.vue'
 import SceneEnemyDiscs from '@/arkham/ux/components/SceneEnemyDiscs.vue'
 import SceneEnemyStats from '@/arkham/ux/components/SceneEnemyStats.vue'
-import { enemyHealthReading } from '@/arkham/enemyHealth'
-import type { BoardAttack } from '@/arkham/composables/useBoardHighlight'
-import { strikeGapMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { enemyHealthReading, withHeld } from '@/arkham/enemyHealth'
+import { type BoardAttack, useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { BLADE_CONTACT_MS, strikeGapMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { playCleaves } from '@/arkham/ux/components/fx/cleave'
 import { playPunches } from '@/arkham/ux/components/fx/punch'
 import { TENTACLE_END_MS, TENTACLE_HIT_MS, playTentacles, spellHitMotion } from '@/arkham/ux/components/fx/tentacles'
@@ -32,8 +32,6 @@ const props = defineProps<{
   image: string
   /** The enemy in play: its numbers, health and attack. Without one the frame shows no numbers. */
   enemy?: Enemy | null
-  /** The damage of a row being played back on this enemy (useBoardHighlight().shotOf), else 0. */
-  shot?: number
   /** The attack being played back on this enemy (useBoardHighlight().attackOf), if any. */
   attack?: BoardAttack | null
   /** It cannot be damaged right now: the health ring greys. */
@@ -49,7 +47,10 @@ const props = defineProps<{
   usable?: boolean
 }>()
 
-const reading = computed(() => (props.enemy ? enemyHealthReading(props.enemy) : undefined))
+// The health as the map shows it: less the damage still to land from rows waiting to play (재생).
+const highlight = useBoardHighlight()
+const held = computed(() => (props.enemy ? highlight.heldOf(props.enemy.id, props.enemy.cardId) : 0))
+const reading = computed(() => (props.enemy ? withHeld(enemyHealthReading(props.enemy), held.value) : undefined))
 
 const ring = computed(() =>
   props.playingThreat ? 'playing-threat'
@@ -86,8 +87,7 @@ function playCleave(strikes: number, seed: number) {
   const card = (b: boolean) => [...root.children].filter((el) => el.matches('.scene-face__art, .scene-face__frame') && el.matches('.scene-face__half-b') === b)
   const plates = platesOf(root)
   running.forEach((a) => a.cancel())
-  // 45 ms: the blade's arc has swept in (AttackBladeFx).
-  running = playCleaves({ box: root, sideA: card(false), sideB: card(true), plates, revealB: true }, seed, strikes, 45, strikeGapMs('blade', strikes))
+  running = playCleaves({ box: root, sideA: card(false), sideB: card(true), plates, revealB: true }, seed, strikes, BLADE_CONTACT_MS, strikeGapMs('blade', strikes))
 }
 // Immediate: a card can mount already struck (a swarm card out of its pile for its hit, SwarmPile).
 watch(cleaving, (n) => {
@@ -164,12 +164,12 @@ onBeforeUnmount(() => {
       :printedFight="enemy?.printedFight"
       :printedEvade="enemy?.printedEvade"
       :reading="reading"
-      :shot="shot"
+      :held="held"
       :locked="locked"
     />
     <SceneEnemyDiscs class="scene-face__discs" :damage="enemy?.healthDamage" :horror="enemy?.sanityDamage" :threat="attacking" />
     <!-- The diamond holds the health; only damage on an enemy with no health value needs the bar's bare count. -->
-    <EnemyHealthBar v-if="reading && reading.max === null" :reading="reading" :shot="shot" :locked="locked" />
+    <EnemyHealthBar v-if="reading && reading.max === null" :reading="reading" :held="held" :locked="locked" />
     <span v-if="$slots.tokens" class="scene-face__tokens"><slot name="tokens" /></span>
   </span>
 </template>

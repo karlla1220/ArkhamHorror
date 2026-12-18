@@ -1,4 +1,6 @@
-import { GUN_AIM_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
+import { GUN_AIM_MS, GUN_TRAVEL_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
+
+export { GUN_TRAVEL_MS }
 
 /* A gun's shots (the chosen A, 관통): where each bullet goes through the picture it hits, how big
  * the hole is, and what flies out the back. One place for the tracer that brings it (AttackShotFx,
@@ -42,8 +44,6 @@ export function gunHole(seed: number, i: number, picture: GunPicture): [number, 
 export const HOLE_RADIUS = { card: 0.0385, art: 0.022, final: 0.0495 } as const
 export const RIM_PER_RADIUS = 4
 
-/** A tracer reaches its hole this long after it leaves the muzzle (AttackShotFx's impact). */
-export const GUN_TRAVEL_MS = 60
 
 /** When each of a gun's `strikes` shots goes through, in ms after its FX mounts: its tracer left
  * GUN_TRAVEL_MS before (fxTiming's shotTimesMs). */

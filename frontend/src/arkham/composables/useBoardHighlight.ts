@@ -1,6 +1,7 @@
 import { inject, provide, readonly, ref, type InjectionKey, type Ref } from 'vue'
 import type { ActionCategory } from '@/arkham/interpreter'
 import type { AttackFx, LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { damageLandsMs } from '@/arkham/ux/components/fx/fxTiming'
 
 export interface BoardAttack {
   fx: AttackFx
@@ -39,6 +40,20 @@ export interface BoardHighlightStore {
   attackOf: (...ids: (string | null | undefined)[]) => BoardAttack | null
   /** The ally/investigator hit FX (damage/horror) on this place (null if none). */
   hitOf: (...ids: (string | null | undefined)[]) => BoardHit | null
+  /** A queued row's damage on an enemy, kept off its health until its strikes land (heldOf). */
+  holdDamage: (hit: HeldHit) => void
+  /** Drop what no row still queued (or playing) holds: an undone row, the end of a playback. */
+  pruneHeld: (live: ReadonlySet<number>) => void
+  /** The damage on this place still to land: the map shows its health without it (withHeld). */
+  heldOf: (...ids: (string | null | undefined)[]) => number
+}
+
+/** One queued damage row on an enemy: the place it hits (as attackOf will know it), its row. */
+export interface HeldHit {
+  id: string
+  seq: number
+  fx: AttackFx
+  amount: number
 }
 
 /** What a played row does on the board: its places, its effect, the place it is about
@@ -73,6 +88,33 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   const playingAttacks = ref<ReadonlyMap<string, BoardAttack>>(new Map())
   // An ally/investigator hit row's target and its damage/horror, drawn on its card (PlaybackFx).
   const playingHit = ref<({ id: string } & BoardHit) | null>(null)
+  /* Damage rows on enemies queued for playback, by row seq: what of each is still to land. The
+   * health on the map is shown without it, and each strike as it lands gives a point back
+   * (damageLandsMs), so the health drops with the blows and not when the update arrives. Built
+   * from the queue, not from a remembered health, so a reload (nothing queued) shows the state. */
+  const held = ref<ReadonlyMap<number, { id: string; left: number }>>(new Map())
+  const landing = new Map<number, ReturnType<typeof setTimeout>[]>()
+
+  const setHeld = (seq: number, left: number | null) => {
+    const next = new Map(held.value)
+    const was = next.get(seq)
+    if (!was) return
+    if (left === null || left <= 0) next.delete(seq)
+    else next.set(seq, { ...was, left })
+    held.value = next
+  }
+  // The row starts playing on this enemy: its points land one by one with its strikes.
+  const land = (seq: number, fx: AttackFx, amount: number) => {
+    if (landing.has(seq) || !held.value.has(seq)) return
+    landing.set(seq, damageLandsMs(fx, amount).map((ms) => setTimeout(() => setHeld(seq, (held.value.get(seq)?.left ?? 1) - 1), ms)))
+  }
+  const stopLanding = () => {
+    for (const [seq, timers] of landing) {
+      timers.forEach(clearTimeout)
+      setHeld(seq, null)
+    }
+    landing.clear()
+  }
 
   const setHoverIds = (ids: Iterable<string>) => {
     hoveredIds.value = new Set(ids)
@@ -116,7 +158,10 @@ export function createBoardHighlightStore(): BoardHighlightStore {
       case 'blunt':
         // The one hit takes the attack FX; the rest of the row (the attacker) rings.
         playingIds.value = new Set(ids)
-        if (primary && amount > 0) playingAttacks.value = new Map([[primary, { fx: effect, amount, seq }]])
+        if (primary && amount > 0) {
+          playingAttacks.value = new Map([[primary, { fx: effect, amount, seq }]])
+          land(seq, effect, amount)
+        }
         return
       case 'hit':
         // The one hit plays its card FX (damage slash / horror ghost); the source still rings.
@@ -135,6 +180,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   }
 
   const clearPlaying = () => {
+    stopLanding()
     if (playingIds.value.size > 0) playingIds.value = new Set()
     if (playingThreatIds.value.size > 0) playingThreatIds.value = new Set()
     playingPrimary.value = null
@@ -152,6 +198,26 @@ export function createBoardHighlightStore(): BoardHighlightStore {
 
   const addPlayingAttack = (id: string, attack: BoardAttack) => {
     playingAttacks.value = new Map([...playingAttacks.value, [id, attack]])
+    land(attack.seq, attack.fx, attack.amount)
+  }
+
+  const holdDamage = ({ id, seq, amount }: HeldHit) => {
+    if (amount <= 0 || held.value.has(seq)) return
+    held.value = new Map([...held.value, [seq, { id, left: amount }]])
+  }
+
+  const pruneHeld = (live: ReadonlySet<number>) => {
+    const gone = [...held.value.keys()].filter((seq) => !live.has(seq) && !landing.has(seq))
+    if (gone.length === 0) return
+    const next = new Map(held.value)
+    for (const seq of gone) next.delete(seq)
+    held.value = next
+  }
+
+  const heldOf = (...ids: (string | null | undefined)[]) => {
+    let sum = 0
+    for (const { id, left } of held.value.values()) if (ids.includes(id)) sum += left
+    return sum
   }
 
   /** The enemy attack FX and damage on the place known by any of these ids; null if none. */
@@ -199,6 +265,9 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     shotOf,
     attackOf,
     hitOf,
+    holdDamage,
+    pruneHeld,
+    heldOf,
   }
 }
 
