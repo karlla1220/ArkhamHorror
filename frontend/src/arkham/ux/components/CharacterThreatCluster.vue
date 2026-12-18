@@ -199,6 +199,12 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   margin-top: calc(var(--scene-enemy-width) * -0.168);
 }
 
+/* After a host's swarm fanned out (SwarmPile's region round the host and its column), the next card
+   stands clear of that region instead of riding up over it: where the swarm ends shows. */
+.swarm-pile--fanned + .engaged-enemy-thumb {
+  margin-top: calc(var(--scene-enemy-width) * 0.217 + 8px);
+}
+
 /* Hovered (here or anywhere that hovers this enemy): on top of its neighbours, whole. */
 .engaged-enemy-thumb:hover,
 .engaged-enemy-thumb:focus-visible {
