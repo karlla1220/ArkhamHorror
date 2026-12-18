@@ -12,7 +12,7 @@ import { artCrop } from '@/arkham/cardImages'
  * scene so the lethal strike and 4-way restrained defeat play as one unified moment. Laid out
  * as the harmony mockup's A: the two illustrations full-bleed, facing each other, their far
  * edges fading into the dark.
- * The investigator's portrait on the left lunges right (or kicks back on firearm) against the
+ * The investigator's portrait on the left drifts slowly, as a cut-in does, against the
  * enemy's illustration (its card cropped to the art, in EnemyDefeatArt) on the right; a phone
  * (≤ 1100px) draws the same stage at its 16:9 shape across the middle of the screen.
  * - Pre-shots (`N - 1`, tokens off) play in `EnemyDefeatArt`'s slot right as the attacker
@@ -40,9 +40,9 @@ const subtitle = computed(() => {
   return props.cutin.weaponName ? `→ ${tgt} · ${props.cutin.weaponName}` : `→ ${tgt}`
 })
 
-// The lunge keeps its length whatever the strikes after it: its contact (34%) is fxTiming's
-// faceoff strikeAtMs.
-const FACEOFF_LUNGE_MS = 1400
+// The enemy comes in over this, whatever the strikes after it; fxTiming's faceoff strikeAtMs
+// is after it has.
+const FACEOFF_ENTER_MS = 1400
 const preShotsReady = ref(false)
 let preShotTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -68,7 +68,8 @@ onBeforeUnmount(() => {
       'attack-faceoff--spell': defeat.cause === 'spell',
     }"
     :style="{
-      '--faceoff-lunge': `${FACEOFF_LUNGE_MS}ms`,
+      '--faceoff-enter': `${FACEOFF_ENTER_MS}ms`,
+      '--faceoff-total': `${defeat.sceneMs}ms`,
       '--faceoff-finisher': `${defeat.finisherAtMs}ms`,
     }"
     role="status"
@@ -101,6 +102,9 @@ onBeforeUnmount(() => {
           :cause="defeat.cause"
           :delay-ms="defeat.finisherAtMs"
           :has-pre-shots="defeat.preShots > 0"
+          :pre-shots="defeat.preShots"
+          :strike-at-ms="defeat.strikeAtMs"
+          :seed="cutin.seq"
         >
           <PlaybackFx
             v-if="preShotsReady && defeat.preShots > 0"
@@ -199,11 +203,9 @@ onBeforeUnmount(() => {
     linear-gradient(90deg, transparent, #000 14%, #000 70%, transparent),
     linear-gradient(transparent, #000 10%, #000 80%, transparent);
   mask-composite: intersect;
-  animation: faceoff-atk-lunge var(--faceoff-lunge, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.attack-faceoff--firearm .attack-faceoff__attacker {
-  animation-name: faceoff-atk-recoil;
+  /* No wind-up or lunge: a cut-in's slow drift over the whole scene; the strikes are the
+     blade's (or the gun's) on the enemy, not the investigator's body. */
+  animation: faceoff-atk-drift var(--faceoff-total, 2400ms) linear forwards;
 }
 
 .attack-faceoff__attacker-frame {
@@ -229,7 +231,7 @@ onBeforeUnmount(() => {
     linear-gradient(270deg, transparent, #000 12%, #000 72%, transparent),
     linear-gradient(transparent, #000 10%, #000 80%, transparent);
   mask-composite: intersect;
-  animation: faceoff-enemy-enter var(--faceoff-lunge, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: faceoff-enemy-enter var(--faceoff-enter, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .attack-faceoff__enemy-art {
@@ -315,54 +317,19 @@ onBeforeUnmount(() => {
   100% { opacity: 0; }
 }
 
-@keyframes faceoff-atk-lunge {
+@keyframes faceoff-atk-drift {
   0% {
     opacity: 0;
-    translate: calc(var(--dx) * -42px) calc(var(--dy) * -42px);
-    scale: 0.98;
-  }
-  15% {
-    opacity: 1;
-    translate: 0 0;
-    scale: 1;
-  }
-  26% {
-    translate: calc(var(--dx) * -14px) calc(var(--dy) * -14px);
+    translate: calc(var(--dx) * -2.5%) calc(var(--dy) * -2.5%);
     scale: 1.02;
   }
-  34% {
-    translate: calc(var(--dx) * 32px) calc(var(--dy) * 32px);
-    scale: 1.08;
-  }
-  52%, 100% {
+  10% {
     opacity: 1;
-    translate: calc(var(--dx) * 16px) calc(var(--dy) * 16px);
-    scale: 1.05;
   }
-}
-
-@keyframes faceoff-atk-recoil {
-  0% {
-    opacity: 0;
-    translate: calc(var(--dx) * -36px) calc(var(--dy) * -36px);
-    scale: 0.98;
-  }
-  15% {
+  100% {
     opacity: 1;
-    translate: 0 0;
-    scale: 1;
-  }
-  26% {
-    scale: 1.02;
-  }
-  32% {
-    translate: calc(var(--dx) * -12px) calc(var(--dy) * -12px);
-    scale: 1.04;
-  }
-  48%, 100% {
-    opacity: 1;
-    translate: 0 0;
-    scale: 1.03;
+    translate: calc(var(--dx) * 2.5%) calc(var(--dy) * 2.5%);
+    scale: 1.06;
   }
 }
 

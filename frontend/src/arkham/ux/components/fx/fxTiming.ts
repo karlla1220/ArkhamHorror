@@ -64,13 +64,14 @@ export interface EnemyDefeatTiming {
 
 /* The defeat of an enemy: its killing damage's strikes but the last, then the finisher (the
  * last strike, which never comes back). A spell always casts its one big spell first. The
- * head-to-head (A) starts its strikes later than the defeat scene, after the attacker's
- * lunge lands. Effect defeats (no damage) play the finisher alone. */
+ * head-to-head (A) starts its strikes later than the defeat scene, once the two sides have
+ * come in. Effect defeats (no damage) play the finisher alone. */
 export function enemyDefeatTiming(damage: number, cause: AttackFx, frame: 'scene' | 'faceoff'): EnemyDefeatTiming {
   const n = Math.max(0, Math.floor(damage))
   const preShots = cause === 'spell' ? 1 : Math.max(0, Math.min(MAX_STRIKES, n) - 1)
   const strikeAtMs = frame === 'faceoff' ? 480 : 160
   const finisherAtMs = strikeAtMs + strikeSpanMs(cause, preShots)
-  const sceneMs = finisherAtMs + (frame === 'faceoff' ? 1500 : 1440)
+  // The face-off holds for the blade's halves to part, hang and fall (FinisherBladeFx).
+  const sceneMs = finisherAtMs + (frame === 'faceoff' ? 1800 : 1440)
   return { preShots, strikeAtMs, finisherAtMs, sceneMs }
 }
