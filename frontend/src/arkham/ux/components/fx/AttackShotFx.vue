@@ -1,19 +1,52 @@
 <script lang="ts" setup>
-/* 공격 FX · 총기, between the shooter and the one shot (the harmony mockup's .shot): at each
- * shot a muzzle flash where it leaves, a tracer along the line and sparks where it lands. Laid
- * from (x, y), `length` long, turned `angle`, in whatever units the host measures in (the
- * board: px from its container; the face-off: the mockup's % and cqw). `at`: when each shot
- * fires, in ms from mount. */
-defineProps<{ x: string; y: string; length: string; angle: string; at: readonly number[] }>()
+import { computed } from 'vue'
+import { type GunShot, GUN_TRAVEL_MS, scraps } from '@/arkham/ux/components/fx/gunShots'
+
+/* 공격 FX · 총기, between the shooter and the one shot (the chosen A, 관통): at each shot a muzzle
+ * flash where it leaves, a tracer along its line to its hole (gunShots), and out the hole's back a
+ * spark and torn scraps thrown on along the shot, past the card's edge. Laid from (x, y) in px of
+ * whatever box the host draws it in (the board's .location-cards-container, the face-off's duel),
+ * one line per shot: each ends where its hole opens. `seed`: the attack's row, so every seat
+ * throws the same scraps. Nothing shows before its shot: each part waits at opacity 0. */
+const props = defineProps<{ x: number; y: number; seed: number; shots: readonly GunShot[] }>()
+
+const COLORS = ['#e8dcc4', '#2a1a10', '#c9a46a', '#5a2a1a']
+
+const drawn = computed(() =>
+  props.shots.map((s, i) => {
+    const end = [props.x + Math.cos(s.angle) * s.length, props.y + Math.sin(s.angle) * s.length]
+    const muzzle = Math.max(24, s.length * 0.12)
+    return {
+      line: { left: `${props.x}px`, top: `${props.y}px`, width: `${s.length}px`, rotate: `${s.angle}rad` },
+      at: s.at,
+      muzzle: { width: `${muzzle}px`, height: `${muzzle}px`, animationDelay: `${s.at}ms` },
+      exit: { left: `${end[0]}px`, top: `${end[1]}px` },
+      spark: { width: `${s.spark}px`, height: `${s.spark}px`, animationDelay: `${s.at + GUN_TRAVEL_MS}ms` },
+      scraps: scraps(props.seed, i, s.angle, s.reach, s.bits).map((b) => ({
+        width: `${b.w}px`,
+        height: `${b.h}px`,
+        background: COLORS[b.color],
+        '--to': `${b.dx}px ${b.dy}px`,
+        '--rot': `${b.rot}deg`,
+        animationDuration: `${b.ms}ms`,
+        animationDelay: `${s.at + GUN_TRAVEL_MS}ms`,
+      })),
+    }
+  }),
+)
 </script>
 
 <template>
-  <div class="attack-shot" :style="{ left: x, top: y, width: length, rotate: angle }" aria-hidden="true">
-    <template v-for="(ms, i) in at" :key="i">
-      <i class="attack-shot__tracer" :style="{ animationDelay: `${ms}ms` }" />
-      <i class="attack-shot__tracer attack-shot__tracer--thin" :style="{ animationDelay: `${ms + 25}ms` }" />
-      <i class="attack-shot__muzzle" :style="{ animationDelay: `${ms}ms` }" />
-      <i class="attack-shot__impact" :style="{ animationDelay: `${ms + 60}ms` }" />
+  <div class="attack-shot" aria-hidden="true">
+    <template v-for="(s, i) in drawn" :key="i">
+      <div class="attack-shot__line" :style="s.line">
+        <i class="attack-shot__tracer" :style="{ animationDelay: `${s.at}ms` }" />
+        <i class="attack-shot__muzzle" :style="s.muzzle" />
+      </div>
+      <div class="attack-shot__exit" :style="s.exit">
+        <i class="attack-shot__spark" :style="s.spark" />
+        <i v-for="(b, k) in s.scraps" :key="k" class="attack-shot__scrap" :style="b" />
+      </div>
     </template>
   </div>
 </template>
@@ -21,13 +54,22 @@ defineProps<{ x: string; y: string; length: string; angle: string; at: readonly 
 <style scoped>
 .attack-shot {
   position: absolute;
-  height: 0;
-  transform-origin: 0 50%;
+  inset: 0;
   pointer-events: none;
   z-index: 30;
 }
 
-.attack-shot > i {
+.attack-shot__line,
+.attack-shot__exit {
+  position: absolute;
+  height: 0;
+}
+
+.attack-shot__line {
+  transform-origin: 0 50%;
+}
+
+.attack-shot i {
   position: absolute;
   display: block;
   opacity: 0;
@@ -42,60 +84,55 @@ defineProps<{ x: string; y: string; length: string; angle: string; at: readonly 
   transform-origin: 0 50%;
   background: linear-gradient(90deg, rgba(255, 243, 208, 0), #ffe7b0 40%, #fffaf0);
   box-shadow: 0 0 8px #ffb04a, 0 0 18px #ff7a2a;
-  animation: attack-shot-tracer 300ms linear both;
-}
-
-.attack-shot__tracer--thin {
-  top: -10px;
-  height: 2px;
-  animation-name: attack-shot-tracer-thin;
+  animation: attack-shot-tracer 260ms linear forwards;
 }
 
 .attack-shot__muzzle {
-  left: -28px;
-  top: -28px;
-  width: 56px;
-  height: 56px;
+  translate: -50% -50%;
   border-radius: 50%;
   background: radial-gradient(circle, #fffbe8 0 12%, #ffcf6a 24%, rgba(255, 122, 42, 0.53) 42%, transparent 66%);
-  animation: attack-shot-muzzle 260ms ease-out both;
+  animation: attack-shot-muzzle 220ms ease-out forwards;
 }
 
-.attack-shot__impact {
-  right: -40px;
-  top: -40px;
-  width: 80px;
-  height: 80px;
+.attack-shot__spark {
+  translate: -50% -50%;
   border-radius: 50%;
   background:
     radial-gradient(circle, #fff 0 8%, #ffd28a 18%, transparent 40%),
     repeating-conic-gradient(#ffe2a8 0 4deg, transparent 4deg 24deg);
   mask-image: radial-gradient(circle, #000 30%, transparent 70%);
-  animation: attack-shot-impact 420ms ease-out both;
+  animation: attack-shot-spark 320ms ease-out forwards;
 }
 
+.attack-shot__scrap {
+  border-radius: 1px;
+  animation: attack-shot-scrap 480ms cubic-bezier(0.15, 0.7, 0.4, 1) forwards;
+}
+
+/* Every part starts hidden and ends hidden: `forwards`, never `both`, so a shot not fired yet
+   leaves nothing on the picture. */
 @keyframes attack-shot-tracer {
   0% { opacity: 1; transform: scaleX(0); }
   28% { opacity: 1; transform: scaleX(1); }
   100% { opacity: 0; transform: scaleX(1); }
 }
 
-@keyframes attack-shot-tracer-thin {
-  0% { opacity: 0.7; transform: scaleX(0); }
-  30% { opacity: 0.7; transform: scaleX(1); }
-  85%, 100% { opacity: 0; transform: scaleX(1); }
-}
-
 @keyframes attack-shot-muzzle {
-  0% { opacity: 0; transform: scale(0.3); }
-  20% { opacity: 1; transform: scale(1.2); }
-  100% { opacity: 0; transform: scale(1.6); }
+  0% { opacity: 0; scale: 0.3; }
+  20% { opacity: 1; scale: 1.2; }
+  100% { opacity: 0; scale: 1.6; }
 }
 
-@keyframes attack-shot-impact {
-  0% { opacity: 0; transform: scale(0.2) rotate(0deg); }
-  18% { opacity: 1; transform: scale(1) rotate(10deg); }
-  100% { opacity: 0; transform: scale(1.7) rotate(20deg); }
+@keyframes attack-shot-spark {
+  0% { opacity: 0; scale: 0.2; }
+  18% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 1.6; }
+}
+
+@keyframes attack-shot-scrap {
+  0% { opacity: 1; translate: 0 0; rotate: 0deg; }
+  60% { opacity: 1; }
+  100% { opacity: 0; translate: var(--to); rotate: var(--rot); }
 }
 
 @media (prefers-reduced-motion: reduce) {

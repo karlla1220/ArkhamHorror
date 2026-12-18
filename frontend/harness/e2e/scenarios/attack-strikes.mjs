@@ -1,7 +1,8 @@
 // An investigator's attack plays a strike per point of damage (fxTiming): on the board (E) a
 // survivor takes one per point; a kill (A, the face-off) plays N-1 of them, then the finisher.
 // A Machete's kill cleaves the card: its halves part along the cut without turning, so nothing
-// reads twice, then fall.
+// reads twice, then fall. A .45 Automatic's shots go through (gunShots): nothing shows before a
+// shot, each opens a hole in the picture's mask, the kill's last one too.
 import { id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -9,9 +10,11 @@ const PRIEST = id(41)
 const MINION = id(42)
 const MACHETE = id(43)
 const MINION_2 = id(44)
+const GUN = id(45)
+const MINION_3 = id(46)
 
 export async function setup({ engine, debug }) {
-  for (const m of [debug.createCard(PRIEST, '01116'), debug.placeCard('c01001', PRIEST), debug.createCard(MINION, '01160'), debug.placeCard('c01001', MINION), debug.createCard(MACHETE, '01020'), debug.placeCard('c01001', MACHETE), debug.createCard(MINION_2, '01160'), debug.placeCard('c01001', MINION_2)]) await engine.raw(m)
+  for (const m of [debug.createCard(PRIEST, '01116'), debug.placeCard('c01001', PRIEST), debug.createCard(MINION, '01160'), debug.placeCard('c01001', MINION), debug.createCard(MACHETE, '01020'), debug.placeCard('c01001', MACHETE), debug.createCard(MINION_2, '01160'), debug.placeCard('c01001', MINION_2), debug.createCard(GUN, '01016'), debug.placeCard('c01001', GUN), debug.createCard(MINION_3, '01160'), debug.placeCard('c01001', MINION_3)]) await engine.raw(m)
 }
 
 const dealDamage = (enemyId, n, source = { tag: 'InvestigatorSource', contents: 'c01001' }) => ({
@@ -37,6 +40,25 @@ const watch = () => {
     if (f) seen.finisher = f.className
   }
   setInterval(check, 30)
+}
+
+// A gun's shots: at the FX's first frame nothing of the shot shows yet (no scrap, rim or tracer
+// waiting on the picture); then the most holes cut through any picture's mask.
+const watchGun = () => {
+  const seen = (window.__gun = { early: null, holes: 0, rims: 0, at: [] })
+  const holes = (el) => (getComputedStyle(el).maskImage.match(/radial-gradient/g) ?? []).length
+  const tick = () => {
+    const fx = document.querySelector('.playback-fx--firearm, .attack-faceoff--firearm')
+    if (fx && seen.early === null)
+      seen.early = [...document.querySelectorAll('.attack-shot i, .playback-fx__rim, .enemy-defeat-art__gun-rim')].filter((e) => Number(getComputedStyle(e).opacity) > 0.05).length
+    for (const el of document.querySelectorAll('.scene-face__frame, .enemy-defeat-art__img, .card-wrapper > img')) seen.holes = Math.max(seen.holes, holes(el))
+    const rims = [...document.querySelectorAll('.playback-fx__rim')]
+    seen.rims = Math.max(seen.rims, rims.length + document.querySelectorAll('.enemy-defeat-art__gun-rim').length)
+    // where each hole is, in % of its layer: the same on every seat
+    if (rims.length > seen.at.length) seen.at = rims.map((r) => [r.offsetLeft / r.parentElement.offsetWidth, r.offsetTop / r.parentElement.offsetHeight].map((v) => Math.round(v * 100)))
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
 }
 
 const enemyOf = async (c, cardId) => Object.values((await c.engine.get()).enemies).find((e) => e.cardId === cardId)
@@ -91,6 +113,41 @@ export const steps = [
       const halves = await parted
       if (halves.length !== 2 || halves.some((h) => h.turned || h.moved < 4 || h.opacity < 1)) throw new Error(`halves ${JSON.stringify(halves)}`)
       return JSON.stringify(halves)
+    },
+  },  {
+    name: 'E: a .45 Automatic\'s 2 damage on the Ghoul Priest: two holes, nothing before the shots',
+    run: async (c) => {
+      const page = c.page('roland')
+      const other = c.page('daisy')
+      await page.evaluate(watchGun)
+      await other.evaluate(watchGun)
+      const g = await c.engine.get()
+      const gun = Object.values(g.assets).find((a) => a.cardId === GUN)
+      await c.engine.raw(dealDamage((await enemyOf(c, PRIEST)).id, 2, { tag: 'AssetSource', contents: gun.id }))
+      await page.waitForSelector('.playback-fx--firearm', { timeout: 30000 })
+      await page.waitForTimeout(1200)
+      const seen = await page.evaluate(() => window.__gun)
+      const theirs = await other.evaluate(() => window.__gun)
+      if (seen.early !== 0 || seen.holes !== 2 || seen.rims !== 2) throw new Error(`gun E ${JSON.stringify(seen)}`)
+      if (JSON.stringify(theirs.at) !== JSON.stringify(seen.at)) throw new Error(`seats differ ${JSON.stringify([seen, theirs])}`)
+      return JSON.stringify({ seen, theirs })
+    },
+  },
+  {
+    name: 'A: a .45 Automatic kills the third Ghoul Minion: one shot, then the killing hole, nothing before',
+    run: async (c) => {
+      const page = c.page('roland')
+      await c.sleep(3000)
+      await page.evaluate(watchGun)
+      const g = await c.engine.get()
+      const gun = Object.values(g.assets).find((a) => a.cardId === GUN)
+      await c.engine.raw(dealDamage((await enemyOf(c, MINION_3)).id, 2, { tag: 'AssetSource', contents: gun.id }))
+      await page.waitForSelector('.attack-faceoff--firearm', { timeout: 30000 })
+      await page.waitForTimeout(2000)
+      const seen = await page.evaluate(() => window.__gun)
+      // the one shot before the finisher, then the finisher's mask with both holes
+      if (seen.early !== 0 || seen.holes !== 2 || seen.rims !== 2) throw new Error(`gun A ${JSON.stringify(seen)}`)
+      return JSON.stringify(seen)
     },
   },
 ]

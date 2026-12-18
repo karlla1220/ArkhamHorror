@@ -7,8 +7,7 @@ import type { AttackFx } from '@/arkham/interpreter/logPlayback'
  * how far apart. */
 export const MAX_STRIKES = 5
 
-/** A gun first aims (its reticle settles): its shots fire this long after its FX mounts
- * (PlaybackFx's --aim). */
+/** A gun's first shot fires this long after its FX mounts (gunShots: its tracer, then the hole). */
 export const GUN_AIM_MS = 250
 
 /** When each of a gun's `strikes` shots fires, in ms after its FX mounts. */
