@@ -32,8 +32,6 @@ const isFirearm = computed(() => defeat.value.cause === 'firearm')
 // come in (at the strikes' start), in px of the duel; `at` from then.
 const duel = ref<HTMLElement | null>(null)
 const gun = ref<{ x: number; y: number; shots: GunShot[] } | null>(null)
-// The killing shot's line: the finisher throws the art back along it (FinisherFirearmFx).
-const gunDir = ref<[number, number]>([1, 0])
 
 function aimGun() {
   const box = duel.value?.getBoundingClientRect()
@@ -50,8 +48,6 @@ function aimGun() {
     const at = last ? finisherAtMs - strikeAtMs - GUN_TRAVEL_MS : GUN_AIM_MS + i * gap
     return { at, ...shotLine([x, y], to), ...exitSpray(art.width, last ? 'final' : 'art') }
   })
-  const fin = shots[preShots]
-  gunDir.value = [Math.cos(fin.angle), Math.sin(fin.angle)]
   gun.value = { x, y, shots }
 }
 // The enemy's card shows its illustration alone, where an enemy's art sits on the card.
@@ -95,8 +91,6 @@ onBeforeUnmount(() => {
       '--faceoff-enter': `${FACEOFF_ENTER_MS}ms`,
       '--faceoff-total': `${defeat.sceneMs}ms`,
       '--faceoff-finisher': `${defeat.finisherAtMs}ms`,
-      '--gun-dx': gunDir[0],
-      '--gun-dy': gunDir[1],
     }"
     role="status"
     aria-live="polite"

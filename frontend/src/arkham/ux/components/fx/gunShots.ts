@@ -38,7 +38,7 @@ export function gunHole(seed: number, i: number, picture: GunPicture): [number, 
 }
 
 /** A hole's radius, in the picture's width: a board card's (small on the screen, so a larger
- * share), a face-off's and the killing shot's. Its scorched rim is four times as wide. */
+ * share), a face-off's and the killing shot's. Its scorched rim is four radii wide (the hole is its middle half). */
 export const HOLE_RADIUS = { card: 0.0385, art: 0.022, final: 0.0495 } as const
 export const RIM_PER_RADIUS = 4
 
