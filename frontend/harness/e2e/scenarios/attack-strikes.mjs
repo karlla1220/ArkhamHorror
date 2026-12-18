@@ -101,9 +101,17 @@ export const steps = [
       const minion = Object.values(g.enemies).find((e) => e.cardId === MINION_2)
       const p = c.page('roland')
       const parted = p.waitForSelector('.attack-faceoff .enemy-defeat-art--blade', { timeout: 30000 }).then(async () => {
-        await p.waitForTimeout(1800) // the finisher's halves parted, before they fall
+        await p.waitForTimeout(300) // its halves mounted
         // Parted along the cut (translate), not turned (rotate), still whole: the fall comes after.
+        // Read in the hold, 40% into the parting (18-55%), whatever the machine's load: the part
+        // animation paused there, counted from its own delay.
         return p.evaluate(() => [...document.querySelectorAll('.attack-faceoff .enemy-defeat-art__half')].map((h) => {
+          for (const an of h.getAnimations()) {
+            if (an.animationName !== 'ed-blade-part') continue
+            const t = an.effect.getTiming()
+            an.pause()
+            an.currentTime = t.delay + t.duration * 0.4
+          }
           const cs = getComputedStyle(h)
           const [x = 0, y = 0] = cs.translate === 'none' ? [] : cs.translate.split(' ').map(parseFloat)
           return { turned: cs.rotate !== 'none' && parseFloat(cs.rotate) !== 0, moved: Math.hypot(x, y), opacity: Number(cs.opacity) * Number(getComputedStyle(h.querySelector('img')).opacity) }
