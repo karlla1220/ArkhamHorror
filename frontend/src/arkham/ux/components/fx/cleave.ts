@@ -3,8 +3,9 @@ import { bladeCut, cutHalf, cutShift, cutSide } from '@/arkham/ux/components/fx/
 /* A blade's cleave of the picture it strikes, once a strike (bladeCuts): what keeps one side of
  * the cut and what keeps the other part along it and close again. One motion for the map's scene
  * card (SceneEnemyFace) and the defeat's art (EnemyDefeatArt), so a strike reads the same in both.
- * Plates ride the side their centre is on and are not cut. Web Animations: each strike has its
- * own cut. Nothing plays under reduced motion. */
+ * Plates ride the side their centre is on and are not cut. As the blade lands, 25 ms before the
+ * parting, the picture flashes once in high contrast (the impact frame, as anime cuts do).
+ * Web Animations: each strike has its own cut. Nothing plays under reduced motion. */
 const SPLIT_MS = 560
 // How far each side moves at the widest, in the picture's width: along the cut and off it.
 const SLIDE = 0.08
@@ -39,6 +40,13 @@ export function playCleaves(parts: CleaveParts, seed: number, strikes: number, f
     for (const el of parts.sideA) running.push(el.animate(moves(shift).map((k) => ({ ...k, clipPath: cutHalf(cut, 1) })), timing))
     for (const el of parts.sideB)
       running.push(el.animate(moves(back).map((k) => ({ ...k, clipPath: cutHalf(cut, -1), ...(parts.revealB ? { opacity: 1 } : {}) })), timing))
+    const flash = [
+      { filter: 'none' },
+      { filter: 'brightness(2.6) contrast(1.6) saturate(0)', offset: 0.15 },
+      { filter: 'brightness(1.25)', offset: 0.4 },
+      { filter: 'none' },
+    ]
+    for (const el of parts.sideA) running.push(el.animate(flash, { duration: 180, delay: Math.max(0, firstMs - 25) + i * gapMs }))
     for (const els of parts.plates ?? []) {
       const r = els[0].getBoundingClientRect()
       const at: [number, number] = [((r.left + r.width / 2 - box.left) / box.width) * 100, ((r.top + r.height / 2 - box.top) / box.height) * 100]

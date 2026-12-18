@@ -107,3 +107,49 @@ export function cutStroke(c: BladeCut) {
     gradient: { x1: c.from[0] / 100, y1: c.from[1] / 100, x2: c.to[0] / 100, y2: c.to[1] / 100 },
   }
 }
+
+export interface NeedleOptions {
+  /** Half its width at the thickest, in px. */
+  width: number
+  /** How fast it thins toward its ends: higher, a shorter thick middle. */
+  taper?: number
+  /** How far past the card it runs at each end, in % of the cut's length through it. */
+  past?: number
+  /** Beside the cut, in px (a hairline next to the blade). */
+  off?: number
+  /** The part of its length it covers, 0..1. */
+  from?: number
+  to?: number
+}
+
+/** A blade's line along a cut, filled, thick in the middle and coming to a point at each end
+ * (an SVG stroke can't change its width along its length), in px of a `w` x `h` box (the SVG's
+ * viewBox). Along the cut itself, so the picture parts exactly where the blade went. Its ends run
+ * only a little past the card: further, and the thinning falls where nothing shows. */
+export function cutNeedle(c: BladeCut, w: number, h: number, o: NeedleOptions): string {
+  const { width, taper = 1.5, past = 14, off = 0, from = 0, to = 1 } = o
+  const ax = (c.from[0] * w) / 100
+  const ay = (c.from[1] * h) / 100
+  let dx = ((c.to[0] - c.from[0]) * w) / 100
+  let dy = ((c.to[1] - c.from[1]) * h) / 100
+  const len = Math.hypot(dx, dy) || 1
+  dx /= len
+  dy /= len
+  const ext = (len * past) / 100
+  const total = len + 2 * ext
+  const nx = -dy
+  const ny = dx
+  const left: string[] = []
+  const right: string[] = []
+  const steps = 32
+  for (let i = 0; i <= steps; i++) {
+    const t = from + ((to - from) * i) / steps
+    const along = -ext + total * t
+    const half = width * Math.pow(Math.sin(Math.PI * t), taper)
+    const cx = ax + dx * along + nx * off
+    const cy = ay + dy * along + ny * off
+    left.push(`${(cx + nx * half).toFixed(2)},${(cy + ny * half).toFixed(2)}`)
+    right.push(`${(cx - nx * half).toFixed(2)},${(cy - ny * half).toFixed(2)}`)
+  }
+  return `M${left.join(' L')} L${right.reverse().join(' L')} Z`
+}
