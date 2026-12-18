@@ -1,20 +1,41 @@
 <script lang="ts" setup>
-import { computed, useId } from 'vue'
-import { bladeCut, cutHalf, cutShift, cutStroke } from '@/arkham/ux/components/fx/bladeCuts'
+import { computed, onMounted, ref } from 'vue'
+import { bladeCut, cutHalf, cutNeedle, cutShift } from '@/arkham/ux/components/fx/bladeCuts'
 
 /* 피니셔 · 검 (enemy defeat finisher), inside EnemyDefeatArt's body: the last strike's cut, a
  * random way like every strike before it (bladeCuts, seeded by the attack: `seed`, and this is
- * strike `strike`). A brass slash along it, then the two halves part far along the cut, hang a
- * beat so the cut reads, and fall away into the dark, losing their colour: unlike a hit, they
- * never close. An invisible sizer keeps the card's bounds; the strikes before this one cleave
+ * strike `strike`). The blade's line along it, larger than a hit's and slow to go (the last
+ * swing lingers): a needle thick in the middle, pointed at each end, exactly on the cut, so the
+ * picture parts where the blade went; the picture flashes once (the impact frame). Then the two
+ * halves part far along the cut, hang a beat so the cut reads, and fall away into the dark,
+ * losing their colour: unlike a hit, they never close. An invisible sizer keeps the card's bounds; the strikes before this one cleave
  * the same two halves and close (EnemyDefeatArt). Starts at EnemyDefeatArt's --defeat-at. Its
  * style is unscoped (every name is enemy-defeat-art__* / ed-*) because it also moves
  * EnemyDefeatArt's body and image. */
 const props = defineProps<{ src: string; alt: string; seed?: number; strike?: number }>()
-const bladeGradId = `enemy-defeat-blade-${useId()}`
-
 const cut = computed(() => bladeCut(props.seed ?? 0, props.strike ?? 0))
-const stroke = computed(() => cutStroke(cut.value))
+// The art's size in px: the needle's widths are px, whatever the art's size.
+const svg = ref<SVGSVGElement | null>(null)
+const size = ref<{ w: number; h: number } | null>(null)
+onMounted(() => {
+  const r = svg.value?.getBoundingClientRect()
+  if (r && r.width > 0 && r.height > 0) size.value = { w: r.width, h: r.height }
+})
+const needle = computed(() => {
+  const box = size.value
+  if (!box) return null
+  const { w, h } = box
+  // About twice a hit's on a face-off's art (7 px a side on a PC's), never thinner than a hit's.
+  const g = Math.min(7, Math.max(3.2, w * 0.0085))
+  return {
+    viewBox: `0 0 ${w} ${h}`,
+    glow: cutNeedle(cut.value, w, h, { width: g }),
+    core: cutNeedle(cut.value, w, h, { width: g * 0.37, taper: 1.2 }),
+    hairs:
+      cutNeedle(cut.value, w, h, { width: g * 0.14, off: g * 1.7, from: 0.15, to: 0.85 }) +
+      cutNeedle(cut.value, w, h, { width: g * 0.12, off: -g * 1.45, from: 0.22, to: 0.92 }),
+  }
+})
 // In % of the art box: well along the cut and off it, the top-left side one way, the other back.
 const parting = computed(() => {
   const [tx, ty] = cutShift(cut.value, 100, 100, 14, 6)
@@ -48,16 +69,14 @@ const flashStyle = computed(() => {
     <slot />
   </div>
   <span class="enemy-defeat-art__blade-flash" :style="flashStyle" aria-hidden="true" />
-  <svg class="enemy-defeat-art__blade-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <linearGradient :id="bladeGradId" v-bind="stroke.gradient">
-        <stop offset="0%" stop-color="#fffef6" />
-        <stop offset="55%" stop-color="#f3d999" />
-        <stop offset="100%" stop-color="#ffffff" />
-      </linearGradient>
-    </defs>
-    <line class="enemy-defeat-art__blade-seam" v-bind="stroke.line" />
-    <line class="enemy-defeat-art__blade-line" :stroke="`url(#${bladeGradId})`" v-bind="stroke.line" />
+  <svg ref="svg" class="enemy-defeat-art__blade-svg" :viewBox="needle?.viewBox" preserveAspectRatio="none" aria-hidden="true" :style="{ '--from-x': `${cut.from[0]}%`, '--from-y': `${cut.from[1]}%` }">
+    <template v-if="needle">
+      <g class="enemy-defeat-art__blade-needle">
+        <path class="enemy-defeat-art__blade-glow" :d="needle.glow" />
+        <path class="enemy-defeat-art__blade-core" :d="needle.core" />
+      </g>
+      <path class="enemy-defeat-art__blade-hairs" :d="needle.hairs" />
+    </template>
   </svg>
 </template>
 
@@ -114,29 +133,50 @@ const flashStyle = computed(() => {
   overflow: visible;
 }
 
-.enemy-defeat-art__blade-line {
-  fill: none;
-  stroke-width: 3.3;
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  stroke-dasharray: 260;
-  stroke-dashoffset: 260;
-  opacity: 0;
-  filter: drop-shadow(0 0 5px color-mix(in oklch, var(--usable) 90%, transparent));
-  animation:
-    ed-stroke-draw 140ms var(--defeat-at) cubic-bezier(0.12, 0.9, 0.2, 1) forwards,
-    ed-fade-out 240ms calc(var(--defeat-at) + 140ms) ease-out forwards;
+.enemy-defeat-art__blade-needle,
+.enemy-defeat-art__blade-hairs {
+  clip-path: circle(0% at var(--from-x) var(--from-y));
 }
 
-.enemy-defeat-art__blade-seam {
-  fill: none;
-  stroke: var(--hovered);
-  stroke-width: 1.6;
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  opacity: 0;
-  filter: drop-shadow(0 0 4px var(--usable));
-  animation: ed-seam-hold 290ms calc(var(--defeat-at) + 55ms) ease-out both;
+/* The last swing: sweeps in from where the cut starts, holds bright, and goes slowly. */
+.enemy-defeat-art__blade-needle {
+  animation:
+    ed-blade-sweep 120ms var(--defeat-at) cubic-bezier(0.1, 0.9, 0.2, 1) forwards,
+    ed-blade-linger 1600ms var(--defeat-at) linear forwards;
+}
+
+.enemy-defeat-art__blade-glow {
+  fill: #ffd27a;
+  opacity: 0.92;
+  filter: drop-shadow(0 0 4px #ff9a3c) drop-shadow(0 0 12px rgba(255, 154, 60, 0.55));
+}
+
+.enemy-defeat-art__blade-core {
+  fill: #fff;
+}
+
+.enemy-defeat-art__blade-hairs {
+  fill: #fff6dc;
+  animation:
+    ed-blade-sweep 90ms var(--defeat-at) cubic-bezier(0.1, 0.9, 0.2, 1) forwards,
+    ed-fade-out 360ms calc(var(--defeat-at) + 60ms) ease-out forwards;
+}
+
+@keyframes ed-blade-sweep {
+  from { clip-path: circle(0% at var(--from-x) var(--from-y)); }
+  to { clip-path: circle(170% at var(--from-x) var(--from-y)); }
+}
+
+@keyframes ed-blade-linger {
+  0%, 30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes ed-blade-impact {
+  0% { filter: none; }
+  15% { filter: brightness(2.6) contrast(1.6) saturate(0); }
+  45% { filter: brightness(1.3); }
+  100% { filter: none; }
 }
 
 /* The halves part along the cut (eased out), hang a beat, then fall away (eased in): the whole
@@ -163,17 +203,18 @@ const flashStyle = computed(() => {
   object-position: var(--defeat-art-position, 50% 50%);
 }
 
+/* The impact frame first (it wins while both run): the art flashes once as the last blade lands. */
 .enemy-defeat-art__half--top .enemy-defeat-art__img {
-  animation: ed-tone-sepia-top 440ms calc(var(--defeat-at) + 140ms) ease-out both;
+  animation:
+    ed-tone-sepia-top 440ms calc(var(--defeat-at) + 140ms) ease-out both,
+    ed-blade-impact 220ms calc(var(--defeat-at) + 20ms) linear;
 }
 
 .enemy-defeat-art__half--bot .enemy-defeat-art__img {
-  animation: ed-tone-sepia-bot 480ms calc(var(--defeat-at) + 140ms) ease-out both;
+  animation:
+    ed-tone-sepia-bot 480ms calc(var(--defeat-at) + 140ms) ease-out both,
+    ed-blade-impact 220ms calc(var(--defeat-at) + 20ms) linear;
 }
-
-@keyframes ed-stroke-draw { 0% { stroke-dashoffset: 260; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
-
-@keyframes ed-seam-hold { 0% { opacity: 0; } 20% { opacity: 0.95; } 64% { opacity: 0.85; } 100% { opacity: 0; } }
 
 @keyframes ed-flash-pop { 0% { opacity: 0; } 25% { opacity: 0.9; } 100% { opacity: 0; } }
 
