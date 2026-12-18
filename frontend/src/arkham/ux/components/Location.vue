@@ -683,6 +683,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :game="game"
             :investigatorId="investigator.id"
             :playerId="playerId"
+            @choose="choose"
           />
         </div>
       </div>

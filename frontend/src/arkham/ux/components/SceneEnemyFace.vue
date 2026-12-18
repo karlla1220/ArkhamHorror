@@ -89,9 +89,10 @@ function playCleave(strikes: number, seed: number) {
   // 45 ms: the blade's arc has swept in (AttackBladeFx).
   running = playCleaves({ box: root, sideA: card(false), sideB: card(true), plates, revealB: true }, seed, strikes, 45, strikeGapMs('blade', strikes))
 }
+// Immediate: a card can mount already struck (a swarm card out of its pile for its hit, SwarmPile).
 watch(cleaving, (n) => {
   if (n > 0) void nextTick(() => playCleave(n, props.attack?.seq ?? 0))
-})
+}, { immediate: true })
 /* A blow (fx/punch) moves the card itself the same way: its art and frame squash where it lands
  * and are knocked along it, its plates follow a beat behind, its diamonds stay put. */
 const punching = computed(() => (props.attack?.fx === 'blunt' ? strikesFor('blunt', props.attack.amount) : 0))
@@ -105,7 +106,7 @@ watch([punching, () => props.attack?.seq], ([n]) => {
     const body = [...root.querySelectorAll(':scope > .scene-face__art, :scope > .scene-face__frame')]
     running = playPunches({ box: root, body, plates: platesOf(root).flat() }, props.attack?.seq ?? 0, n, 0, strikeGapMs('blunt', n))
   })
-})
+}, { immediate: true })
 onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 /* A spell's hit (AttackSpellFx's, for a scene card): its tentacles rise inside the card, over its
  * art and frame and under its diamonds, cut by the card's box; the card takes the mind hit (its

@@ -175,6 +175,7 @@ before/after view. A run of more than one scenario also writes
 | `enemy-attack-hit` | the Ghoul Minion's attack of opportunity on Roland: its row winds up, then with his assignment it lunges and hits before the assignment modal, in his window and Daisy's | ~7 s |
 | `enemy-attack-dodge` | Roland Dodges that attack: its wind-up only, no lunge, hit or assignment in either window, no damage | ~7 s |
 | `attack-strikes` | Roland's 3 damage on the Ghoul Priest plays 3 strikes on the board; 2 damage killing the Ghoul Minion plays the face-off, 1 strike then the finisher; a Machete's kill parts the card's halves, opaque and unturned | ~22 s |
+| `swarm-pile` | A swarm host engaged with Roland is one card with a pill of its swarm; a press fans the swarm cards out, a second folds them; a Machete's hit brings the swarm card out of the pill as a scene card for the blade, in two windows | ~15 s |
 | `card-commit` | Roland, Daisy and Wendy commit to Roland's test (Wendy takes hers back); the result counts them | ~25 s |
 | `hide-card` | Roland hides Guard Dog from its HUD tile (a phone: from its card view), it stays hidden over a reload, and comes back out from the Hidden popover | ~7 s |
 | `forced-triggers` | two Dissonant Voices on Roland fire together at the end of the round: the centre modal with one tile each (the reaction dock stays empty), then the one left as its card and 계속; both discarded | ~19 s |
