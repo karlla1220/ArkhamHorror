@@ -38,3 +38,14 @@ test('past eight health it is one bar, not a barcode', () => {
 test('no health value: no bar', () => {
   assert.equal(h.healthBarLayout(h.enemyHealthReading(enemy(null, 3))), null)
 })
+
+test('held damage comes back off the tokens, never above what the enemy had', () => {
+  // 5 health, 3 dealt by a row still to play: shown whole until its blows land
+  assert.deepEqual(h.withHeld(h.enemyHealthReading(enemy(5, 3)), 3), { max: 5, dealt: 0, pending: 0, left: 5 })
+  assert.equal(h.withHeld(h.enemyHealthReading(enemy(5, 3)), 1).left, 3)
+  // not defeated past its health: 3 health, 2 dealt, then 4 more -> it had 1, not 3
+  assert.equal(h.withHeld(h.enemyHealthReading(enemy(3, 6)), 4).left, 1)
+  // a delayed hit: its row's damage is still pending, not yet tokens
+  assert.deepEqual(h.withHeld(h.enemyHealthReading(enemy(5, 1, 3)), 3), { max: 5, dealt: 1, pending: 0, left: 4 })
+  assert.equal(h.withHeld(h.enemyHealthReading(enemy(5, 3)), 0).left, 2)
+})

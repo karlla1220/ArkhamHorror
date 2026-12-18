@@ -47,7 +47,7 @@ import {
   type AttackCutinTarget,
 } from '@/arkham/composables/useAttackCutin'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
-import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { type HeldHit, useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
 import { enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { exitSpray, gunHole, shotLine } from '@/arkham/ux/components/fx/gunShots'
@@ -647,6 +647,18 @@ function enqueue(list: Row[], row: Row) {
   else list.push(row)
 }
 
+/* The enemy damage a queued row will land on the map (the hits setPlaying / addPlayingAttack play):
+ * held off the enemy's health until its blows land (useBoardHighlight's holdDamage). A face-off's
+ * enemy has already left the map. */
+function heldHits(a: Announcement): HeldHit[] {
+  if (a.cutin?.mode === 'faceoff') return []
+  if (a.cutin?.strikes?.length) return a.cutin.strikes.map(({ id, seq, fx, amount }) => ({ id, seq, fx, amount }))
+  return a.primary && a.amount > 0 && isAttackFx(a.effect) ? [{ id: a.primary, seq: a.seq, fx: a.effect, amount: a.amount }] : []
+}
+// What is still held for the row playing and those queued or waiting their turn; the rest is let go (pruneHeld).
+const liveHeld = () =>
+  new Set([...(current.value ? [current.value] : []), ...[...queue, ...[...waitingTurns].flat()].map((r) => r.a)].flatMap((a) => heldHits(a).map((h) => h.seq)))
+
 /* Their turn: the lock is free, or already the playback's. */
 function play(rows: Row[]) {
   waitingTurns.delete(rows)
@@ -943,6 +955,7 @@ async function pump() {
     highlight.clearPlaying()
     current.value = null
     playback.playing.value = null
+    highlight.pruneHeld(liveHeld())
     pumping = false
     burst = false
     release()
@@ -965,6 +978,7 @@ watch(
     // Undone before it was played: it did not happen.
     for (const rows of [queue, ...waitingTurns])
       for (let i = rows.length - 1; i >= 0; i--) if (rows[i].a.seq > kept) rows.splice(i, 1)
+    highlight.pruneHeld(liveHeld())
     lastSigs = sigs
     const rows: Row[] = []
     // props.game is still the state the seat answered in: the update is applied after its log.
@@ -999,6 +1013,7 @@ watch(
     const after = (fresh[fresh.length - 1]?.seq ?? kept) + 0.5
     for (const ask of firstAsks) rows.push(askRow(ask, after))
     firstAsks = []
+    for (const row of rows) for (const hit of heldHits(row.a)) highlight.holdDamage(hit)
     if (rows.length === 0 && queue.length === 0 && !pumping) release()
     // Behind a reveal (or anything else queued first), these rows wait their turn.
     const cards = fresh.map((e) => ({ seq: e.seq, cards: logCardIds(e) }))
