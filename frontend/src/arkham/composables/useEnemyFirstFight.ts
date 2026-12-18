@@ -104,6 +104,12 @@ export function provideEnemyFirstFight(
 ): EnemyFirstFight {
   const previews = ref<Map<number, AttackPreview>>(new Map())
   const loading = ref(false)
+  /* The steps the script answers are answered unseen (blanked as sent, as a muted pass is):
+   * choose() keeps a question on screen for the round-trip, and the 선택 창 drew the mode or
+   * enemy question meanwhile for ~0.2 s (a flicker; an engaged enemy is off the map, so even
+   * its pick is the 선택 창's). */
+  const answerUnseen = inject<((playerId: string, index: number) => void) | null>('answerUnseen', null)
+  const answerStep = (index: number) => (answerUnseen ? answerUnseen(playerId(), index) : choose(index))
   let previewedFor = ''
 
   const answer = (choice: number, first: boolean) => ({
@@ -186,7 +192,7 @@ export function provideEnemyFirstFight(
         const index = choices.findIndex((c) => fightTargetOf(c) === step.enemyId)
         script = []
         // The engine does not offer that enemy after all: leave the choice to the player.
-        if (index !== -1) choose(index)
+        if (index !== -1) answerStep(index)
         return
       }
       if (isTargetQuestion || step.index >= choices.length) {
@@ -195,7 +201,7 @@ export function provideEnemyFirstFight(
         return
       }
       script = script.slice(1)
-      choose(step.index)
+      answerStep(step.index)
     },
   )
 
