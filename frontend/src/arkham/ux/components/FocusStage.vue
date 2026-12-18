@@ -708,6 +708,12 @@ watch(questionKey, () => {
   .fs-stage {
     flex-direction: column;
   }
+  /* The card above takes its height, so the column gives way and its body scrolls: on a short
+     phone a scene's choices (a damage assignment's buttons) ran off the screen, unscrollable. */
+  .fs-column {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
   .fs-column--ruled {
     padding-left: 0;
     border-left: 0;

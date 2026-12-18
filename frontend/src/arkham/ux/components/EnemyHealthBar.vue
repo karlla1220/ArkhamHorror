@@ -4,11 +4,12 @@
  * number at its right end. It lays itself above the box it is put in (absolute; the box must be
  * positioned) and ignores the pointer, so the card keeps its clicks and its hover overlay.
  *
- * Damage the engine holds but has not placed yet (pending) blinks in the cells it will take. When a
- * damage row is played back on this enemy (재생: `shot`, the same row as the gunshot FX), the cells it
- * took show pale and drain toward the new end. That drain is playback only: the state already says
- * what is left, so a reload shows the same bar without it. */
+ * Damage the engine holds but has not placed yet (pending) blinks in the cells it will take. As each
+ * blow of a damage row played back on this enemy lands (재생: `held` drops, healthLanding.ts), the
+ * cells it took show pale and drain toward the new end and the number pops. Playback only: a reload
+ * shows the same bar without it. */
 import { computed } from 'vue'
+import { useHealthLanding } from '@/arkham/ux/components/fx/healthLanding'
 import { useI18n } from 'vue-i18n'
 import { type EnemyHealthReading, healthBarLayout, TICK_EVERY } from '@/arkham/enemyHealth'
 // Spans, not <i>: base.css turns every <i> inside a <button> (the engaged token is one) into
@@ -16,8 +17,8 @@ import { type EnemyHealthReading, healthBarLayout, TICK_EVERY } from '@/arkham/e
 
 const props = defineProps<{
   reading: EnemyHealthReading
-  /** The damage of a row being played back on this enemy (useBoardHighlight().shotOf), else 0. */
-  shot?: number
+  /** The damage on this enemy still to land (useBoardHighlight().heldOf): each point landing drains its cell. */
+  held?: number
   /** It cannot be damaged right now: the bar greys. */
   locked?: boolean
 }>()
@@ -25,15 +26,13 @@ const props = defineProps<{
 const { t } = useI18n()
 const layout = computed(() => healthBarLayout(props.reading))
 
-// The stretch the played row took: right after what is left, as many cells as it dealt (never past
-// the bar's end).
+const { drain: landed, number: numberEl, drained } = useHealthLanding(() => props.held ?? 0, () => props.reading.left)
+// The stretch the landing blows took: right after what is left (never past the bar's end).
 const drain = computed(() => {
-  const l = layout.value
   const max = props.reading.max
-  if (!l || !max || !props.shot) return null
-  const cells = Math.min(props.shot, max - l.label)
-  if (cells <= 0) return null
-  return { left: `${(l.label / max) * 100}%`, width: `${(cells / max) * 100}%` }
+  const d = landed.value
+  if (!max || !d) return null
+  return { left: `${(d.from / max) * 100}%`, width: `${((Math.min(max, d.to) - d.from) / max) * 100}%` }
 })
 
 const ticks = computed(() => {
@@ -52,7 +51,7 @@ const label = computed(() =>
   <span
     v-if="layout"
     class="enemy-hb"
-    :class="{ 'enemy-hb--locked': locked, 'enemy-hb--hit': !!drain }"
+    :class="{ 'enemy-hb--locked': locked }"
     :style="{ '--hb-length': layout.length }"
     role="img"
     :aria-label="label"
@@ -70,9 +69,9 @@ const label = computed(() =>
         />
         <span class="enemy-hb__ticks" :style="{ '--tick': ticks }" />
       </template>
-      <span v-if="drain" :key="`${shot}:${layout.label}`" class="enemy-hb__drain" :style="drain" />
+      <span v-if="drain" :key="landed?.key" class="enemy-hb__drain" :style="drain" @animationend="drained" />
     </span>
-    <b class="enemy-hb__num">{{ layout.label }}</b>
+    <b ref="numberEl" class="enemy-hb__num">{{ layout.label }}</b>
   </span>
   <!-- No health value (a dash) but damage on it anyway: never hide damage that landed. -->
   <span v-else-if="reading.max === null && reading.dealt > 0" class="enemy-hb enemy-hb--bare" :style="{ '--hb-length': 0 }">
@@ -155,7 +154,7 @@ const label = computed(() =>
   );
 }
 
-/* A played damage row: the cells it took, pale, draining toward what is left. */
+/* A blow landing: the cells it took, pale, draining toward what is left. */
 .enemy-hb__drain {
   position: absolute;
   top: 1px;
@@ -163,7 +162,7 @@ const label = computed(() =>
   background: var(--health-drain);
   box-shadow: 0 0 4px color-mix(in oklch, var(--health-drain) 70%, transparent);
   transform-origin: left center;
-  animation: enemy-hb-drain 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.3s both;
+  animation: enemy-hb-drain 0.5s cubic-bezier(0.5, 0, 0.3, 1) 0.1s both;
 }
 
 @keyframes enemy-hb-drain {
@@ -192,14 +191,6 @@ const label = computed(() =>
   paint-order: stroke fill;
 }
 
-.enemy-hb--hit .enemy-hb__num {
-  animation: enemy-hb-pop 0.5s ease-out 0.3s;
-}
-
-@keyframes enemy-hb-pop {
-  40% { transform: translateY(-50%) scale(1.35); }
-}
-
 .enemy-hb--bare .enemy-hb__num {
   left: 0;
   transform: translate(0, -50%);
@@ -216,6 +207,5 @@ const label = computed(() =>
     background: repeating-linear-gradient(135deg, var(--health-drain) 0 2px, var(--health-cell) 2px 4px);
   }
   .enemy-hb__drain { display: none; }
-  .enemy-hb--hit .enemy-hb__num { animation: none; }
 }
 </style>

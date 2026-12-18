@@ -119,7 +119,6 @@
     "minimize": "최소화 (보드 보기)",
     "remainingDamage": "남은 피해 {count}",
     "remainingHorror": "남은 공포 {count}",
-    "hint": "아래 대상 또는 보드 위 카드를 클릭해 피해·공포를 할당하세요.",
     "kindInvestigator": "조사자",
     "kindAsset": "자산",
     "addDamage": "피해",
@@ -440,7 +439,16 @@
       "agendaAdvances": "주요사건 진행",
       "enemyDefeated": "적 쓰러뜨림",
       "investigatorDefeated": "조사자 쓰러짐",
+      "enemyAttacks": "공격",
+      "massiveAttack": "대규모 공격",
+      "investigatorAttacks": "공격",
+      "attackWith": "{weapon}{particle} 공격",
+      "retaliate": "반격",
       "phase": "단계"
+    },
+    "defeatCause": {
+      "physical": "육체적 쓰러짐",
+      "mental": "정신적 쓰러짐"
     },
     "cause": {
       "actionPassed": "{verb} 성공으로",

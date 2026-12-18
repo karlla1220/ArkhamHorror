@@ -683,6 +683,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :game="game"
             :investigatorId="investigator.id"
             :playerId="playerId"
+            @choose="choose"
           />
         </div>
       </div>
@@ -1306,6 +1307,15 @@ img.card.source-highlight {
   > .enemy--outer:has(.card--scene):not(:last-child),
   &:hover > .enemy--outer:has(.card--scene):not(:last-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.2);
+  }
+  /* A host whose swarm fanned out (SwarmPile's region round it and its column): the cards above
+     and below stand clear of that region rather than touching it, so where the swarm ends shows.
+     The column is reversed: a card's margin-top is its gap to the one drawn above it. */
+  > .enemy--outer:has(.swarm-pile--fanned):not(:last-child),
+  > .enemy--outer:has(+ .enemy--outer .swarm-pile--fanned),
+  &:hover > .enemy--outer:has(.swarm-pile--fanned):not(:last-child),
+  &:hover > .enemy--outer:has(+ .enemy--outer .swarm-pile--fanned) {
+    margin-top: calc(var(--scene-enemy-width) * 0.217 + 12px);
   }
 }
 

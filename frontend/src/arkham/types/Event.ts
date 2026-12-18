@@ -20,6 +20,7 @@ export type Event = {
   customizations: Customization[];
   mutated?: string;
   placement: Placement;
+  controller?: string;
 }
 
 export const eventDecoder = JsonDecoder.object<Event>({
@@ -33,4 +34,5 @@ export const eventDecoder = JsonDecoder.object<Event>({
   customizations: customizationsDecoder,
   mutated: v2Optional(JsonDecoder.string()),
   placement: placementDecoder,
+  controller: v2Optional(JsonDecoder.string()),
 }, 'Event');
