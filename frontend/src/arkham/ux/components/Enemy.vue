@@ -539,6 +539,7 @@ function onDrop(event: DragEvent) {
               :image="image"
               :enemy="enemy"
               :shot="shot"
+              :attack="attackFx"
               :locked="isCannotBeDamaged"
               :exhausted="isExhausted"
               :playingThreat="isPlayingThreat"
@@ -582,7 +583,8 @@ function onDrop(event: DragEvent) {
               :data-stats="wireStats"
               @click="clicked"
             />
-            <PlaybackFx v-if="attackFx" :kind="attackFx.fx" :amount="attackFx.amount" />
+            <!-- A scene card cleaves itself (SceneEnemyFace); a printed card is cut from its own image. -->
+            <PlaybackFx v-if="attackFx" :kind="attackFx.fx" :amount="attackFx.amount" :ghost-image="showsScene ? null : displayedImage" />
             <!-- A card that is not a scene card (True Form, a swarm card's back, off the map…) wears the
                  scene card's diamonds over its printed fight/health/evade, health ring and all, so every
                  enemy shows its health the same way. Only an enemy with no health value keeps the bar's
