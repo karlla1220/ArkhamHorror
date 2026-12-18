@@ -3119,6 +3119,9 @@ function applyFetchedGame(g: Arkham.Game) {
 provide(CARD_FLIGHT_STATE, { previewed: previewedCardIds, flying: flyingCardIds })
 provide(PENDING_DRAWS, heldPendingDraws)
 provide('skipAllTriggers', skipAllTriggers)
+/* An answer the frontend gives for the player without showing its question (the enemy-first
+ * fight's mode and enemy steps): the question is blanked as it is sent, as a muted pass does. */
+provide('answerUnseen', sendSkipFor)
 provide('skipAllAvailable', skipAllAvailable)
 provide('skipAllInProgress', skipAllInProgress)
 /* A spectator sees every hand. The setting is a player's, about how much of the
