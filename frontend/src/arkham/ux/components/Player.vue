@@ -1029,6 +1029,17 @@ function pageHand(step: 1 | -1) {
   z-index: 40;
 }
 
+/* The lift moves the card off a pointer resting on its lower edge: it would drop, be hovered
+   again and lift, over and over. Its hit area reaches back down over the place it rose from. */
+.player--desktop .hand-fan > :deep(.card-container:hover)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 32px;
+}
+
 .split-view .player--desktop .hand-fan {
   --card-width: clamp(72px, 5vw, 90px);
   flex-wrap: wrap;
