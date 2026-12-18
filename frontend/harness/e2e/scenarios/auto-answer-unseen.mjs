@@ -81,4 +81,34 @@ export const steps = [
       return `engine asked: ${[...tags].join(' / ')} ;; ` + log.map(([t, on]) => `${t}ms [${on}]`).join(' → ')
     },
   },
+  {
+    name: 'undone back to the enemy question the script answered: it is drawn and waits for him; his press goes on',
+    run: async (c) => {
+      const p = c.page('roland')
+      const enemyAsked = async () => {
+        const g = await c.engine.get()
+        return JSON.stringify(g.question?.[g.investigators.c01001.playerId] ?? {}).includes('"FightLabel"')
+      }
+      let undos = 0
+      while (!(await enemyAsked())) {
+        if (++undos > 10) throw new Error('ten undos and no enemy question')
+        await c.until('the playback to end', async () => !(await c.read('roland')).playback || 'playing', 15000)
+        await c.sleep(800)
+        const before = (await c.engine.get()).scenarioSteps
+        const box = await p.getByRole('button', { name: '되돌리기' }).first().boundingBox()
+        await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        await p.locator('.menu-items button', { hasText: '되돌리기' }).first().click()
+        await c.until('the undo in', async () => ((await c.engine.get()).scenarioSteps < before ? true : 'not yet'), 10000)
+      }
+      const stage = p.locator('.fs--full', { hasText: '들끓는 쥐 떼' })
+      await c.until('the enemy question drawn', async () => ((await stage.count()) ? true : 'not drawn'), 10000)
+      await c.sleep(3000)
+      if (!(await enemyAsked())) throw new Error('the enemy question was answered again by itself after the undo')
+      if (!(await stage.count())) throw new Error('the enemy question went off screen')
+      await p.screenshot({ path: `${c.outDir}/after-undo.png` })
+      await c.press(stage.locator('button, [role="button"], .wide-tile', { hasText: '들끓는 쥐 떼' }).first())
+      await c.until('the test screen', async () => ((await p.locator('.skill-test-focus-wrapper').count()) ? true : 'no test'), 15000)
+      return `${undos} undo(s) back: drawn, waited 3 s, his press started the test`
+    },
+  },
 ]
