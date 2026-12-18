@@ -12,9 +12,9 @@ import { artCrop } from '@/arkham/cardImages'
  * scene so the lethal strike and 4-way restrained defeat play as one unified moment. Laid out
  * as the harmony mockup's A: the two illustrations full-bleed, facing each other, their far
  * edges fading into the dark.
- * - PC: the investigator's portrait on the left lunges right (or kicks back on firearm)
- *   against the enemy's illustration (its card cropped to the art, in EnemyDefeatArt) right.
- * - Mobile (≤ 1100px): the enemy on top, the investigator below lunging up.
+ * The investigator's portrait on the left lunges right (or kicks back on firearm) against the
+ * enemy's illustration (its card cropped to the art, in EnemyDefeatArt) on the right; a phone
+ * (≤ 1100px) draws the same stage at its 16:9 shape across the middle of the screen.
  * - Pre-shots (`N - 1`, tokens off) play in `EnemyDefeatArt`'s slot right as the attacker
  *   strikes, followed by the finalized 4-way defeat finisher (no stamp on the card). */
 const props = defineProps<{
@@ -112,23 +112,23 @@ onBeforeUnmount(() => {
           />
         </EnemyDefeatArt>
       </div>
-    </div>
 
-    <AttackShotFx
-      v-if="isFirearm"
-      x="var(--shot-x)"
-      y="var(--shot-y)"
-      length="var(--shot-length)"
-      angle="var(--shot-angle)"
-      :at="shotTimes"
-    />
+      <AttackShotFx
+        v-if="isFirearm"
+        x="var(--shot-x)"
+        y="var(--shot-y)"
+        length="var(--shot-length)"
+        angle="var(--shot-angle)"
+        :at="shotTimes"
+      />
 
-    <!-- Bottom title: legible at a glance without a panel header -->
-    <div class="attack-faceoff__title">
-      <span class="attack-faceoff__kicker">{{ cutin.verb }}</span>
-      <span class="attack-faceoff__name">{{ cutin.attackerName }}</span>
-      <span v-if="subtitle" class="attack-faceoff__sub">{{ subtitle }}</span>
-      <span class="attack-faceoff__rule" aria-hidden="true" />
+      <!-- Bottom title: legible at a glance without a panel header -->
+      <div class="attack-faceoff__title">
+        <span class="attack-faceoff__kicker">{{ cutin.verb }}</span>
+        <span class="attack-faceoff__name">{{ cutin.attackerName }}</span>
+        <span v-if="subtitle" class="attack-faceoff__sub">{{ subtitle }}</span>
+        <span class="attack-faceoff__rule" aria-hidden="true" />
+      </div>
     </div>
   </div>
 </template>
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
   /* The gun's line: from the investigator's side across to the enemy's (the mockup's .shot). */
   --shot-x: 36%;
   --shot-y: 46%;
-  --shot-length: 34vw;
+  --shot-length: 34%;
   --shot-angle: -6deg;
   position: fixed;
   inset: 0;
@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
 }
 
 /* The harmony mockup's A: the two illustrations full-bleed, facing each other, their far
-   edges fading into the dark (PC: the investigator left, the enemy right). */
+   edges fading into the dark: the investigator left, the enemy right. */
 .attack-faceoff__duel {
   position: absolute;
   inset: 0;
@@ -387,37 +387,27 @@ onBeforeUnmount(() => {
   }
 }
 
+/* A phone keeps the PC's stage, side by side and at its 16:9 shape, in a band across the
+   middle of the screen: nothing is restretched, the rest stays dark. */
 @media (max-width: 1100px) {
-  .attack-faceoff {
-    --dx: 0;
-    --dy: -1;
-    --shot-x: 50%;
-    --shot-y: 68%;
-    --shot-length: 38vh;
-    --shot-angle: -90deg;
+  .attack-faceoff__duel {
+    inset: auto 0;
+    top: 50%;
+    aspect-ratio: 16 / 9;
+    translate: 0 -50%;
   }
-  .attack-faceoff__enemy {
-    left: 0;
-    right: auto;
-    top: 2%;
-    width: 100%;
-    height: 50%;
-    mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
+  .attack-faceoff__title {
+    bottom: 2%;
   }
-  .attack-faceoff__attacker {
-    left: 0;
-    top: 42%;
-    width: 100%;
-    height: 46%;
-    mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
+  .attack-faceoff__kicker {
+    font-size: 0.62rem;
   }
-  .attack-faceoff__flash {
-    background: radial-gradient(
-      circle at 50% 34%,
-      color-mix(in srgb, var(--faceoff-accent) 48%, white) 0%,
-      color-mix(in srgb, var(--faceoff-accent) 20%, transparent) 24%,
-      transparent 54%
-    );
+  .attack-faceoff__name {
+    font-size: 1.05rem;
+  }
+  .attack-faceoff__sub {
+    margin-top: 1px;
+    font-size: 0.72rem;
   }
 }
 
