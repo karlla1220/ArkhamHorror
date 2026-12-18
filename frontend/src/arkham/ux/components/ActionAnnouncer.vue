@@ -11,7 +11,6 @@ import {
   defeatSubject,
   defeatedByDamage,
   enemyDefeatCause,
-  enemyDefeatTiming,
   firstAssignments,
   investigatorDefeatCause,
   isAttackFx,
@@ -49,6 +48,7 @@ import {
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
+import { enemyDefeatTiming, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -380,9 +380,7 @@ function buildAttackCutin(
 
   if (pairedDefeat) {
     const cause = enemyDefeatCause(pairedDefeat, fresh, lookupTraits)
-    const { preShots } = enemyDefeatTiming(damage)
-    const finisherAtMs = preShots === 0 ? 560 : preShots === 1 ? 920 : 1060
-    const sceneMs = preShots === 0 ? 2100 : preShots === 1 ? 2300 : 2450
+    const { preShots, strikeAtMs, finisherAtMs, sceneMs } = enemyDefeatTiming(damage, cause, 'faceoff')
     const sentence = pairedDefeat.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
     return {
       cutin: {
@@ -400,7 +398,7 @@ function buildAttackCutin(
         targets: [targetChip],
         damage,
         horror: 0,
-        defeat: { cause, preShots, finisherAtMs, sceneMs, sentence },
+        defeat: { cause, preShots, strikeAtMs, finisherAtMs, sceneMs, sentence },
         chained: false,
         phase: 'enter',
         lungeX: 1,
@@ -559,7 +557,7 @@ const enemyDefeat = computed(() => {
   return {
     cause: a.enemyDefeatCause,
     damage,
-    ...enemyDefeatTiming(damage),
+    ...enemyDefeatTiming(damage, a.enemyDefeatCause, 'scene'),
   }
 })
 const announcerStyle = computed(() => {
@@ -714,7 +712,13 @@ async function playEdCutin(
       highlight.setPlaying(next)
     }
 
-    await wait((reduced ? 650 : fromReady ? 1100 : chained ? 940 : 1260) - contact)
+    // An investigator's attack plays a strike per point of damage (fxTiming): the strikes past
+    // the first hold the beat longer.
+    const extraStrikesMs =
+      !reduced && ed.direction === 'investigator' && ed.fx !== 'claw'
+        ? strikeSpanMs(ed.fx, strikesFor(ed.fx, ed.damage)) - strikeSpanMs(ed.fx, 1)
+        : 0
+    await wait((reduced ? 650 : fromReady ? 1100 : chained ? 940 : 1260) - contact + Math.max(0, extraStrikesMs))
     highlight.clearPlaying()
     if (!alive) return false
   }
@@ -778,7 +782,7 @@ async function pump() {
         attackCutin.setActive(next.cutin)
         visible.value = true
         if (defeat.preShots > 0) {
-          playSfx(ATTACK_SOUNDS[defeat.cause], { delay: 0.24 })
+          playSfx(ATTACK_SOUNDS[defeat.cause], { delay: defeat.strikeAtMs / 1000 })
           playSfx(next.cutinDefeatSound, { delay: defeat.finisherAtMs / 1000 })
         } else {
           playSfx(ATTACK_SOUNDS[defeat.cause], { delay: Math.max(0, defeat.finisherAtMs - 80) / 1000 })
@@ -813,9 +817,9 @@ async function pump() {
       // Enemy defeat: N >= 2 plays N-1 pre-shots first then the defeat finisher; N <= 1 plays
       // only the finisher (cause's attack sound for 1-damage lethal hit, row sound for effect).
       if (shownDefeatSubject.value === 'enemy' && next.enemyDefeatCause) {
-        const { preShots, finisherAtMs } = enemyDefeatTiming(next.kill?.amount ?? 0)
+        const { preShots, strikeAtMs, finisherAtMs } = enemyDefeatTiming(next.kill?.amount ?? 0, next.enemyDefeatCause, 'scene')
         if (preShots > 0) {
-          playSfx(ATTACK_SOUNDS[next.enemyDefeatCause])
+          playSfx(ATTACK_SOUNDS[next.enemyDefeatCause], { delay: strikeAtMs / 1000 })
           playSfx(next.sound, { delay: finisherAtMs / 1000 })
         } else {
           playSfx(next.kill ? ATTACK_SOUNDS[next.enemyDefeatCause] : next.sound, { delay: finisherAtMs / 1000 })
@@ -829,7 +833,8 @@ async function pump() {
       const sceneMs =
         shownDefeatSubject.value === 'investigator' ? INVESTIGATOR_DEFEAT_MS
         : shownDefeatSubject.value === 'asset' ? ASSET_DEFEAT_MS
-        : shownDefeatSubject.value === 'enemy' ? enemyDefeatTiming(next.kill?.amount ?? 0).sceneMs
+        : shownDefeatSubject.value === 'enemy' && next.enemyDefeatCause
+          ? enemyDefeatTiming(next.kill?.amount ?? 0, next.enemyDefeatCause, 'scene').sceneMs
         : SCENE_MS
       await wait(next.scene ? sceneMs : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false

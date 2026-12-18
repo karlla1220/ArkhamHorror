@@ -26,6 +26,9 @@ const subtitle = computed(() => {
   return props.cutin.weaponName ? `→ ${tgt} · ${props.cutin.weaponName}` : `→ ${tgt}`
 })
 
+// The lunge keeps its length whatever the strikes after it: its contact (34%) is fxTiming's
+// faceoff strikeAtMs.
+const FACEOFF_LUNGE_MS = 1400
 const preShotsReady = ref(false)
 let preShotTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -35,7 +38,7 @@ onMounted(() => {
   if (reduced) return
   preShotTimer = setTimeout(() => {
     preShotsReady.value = true
-  }, 240)
+  }, defeat.value.strikeAtMs)
 })
 
 onBeforeUnmount(() => {
@@ -51,7 +54,7 @@ onBeforeUnmount(() => {
       'attack-faceoff--spell': defeat.cause === 'spell',
     }"
     :style="{
-      '--faceoff-total': `${defeat.sceneMs}ms`,
+      '--faceoff-lunge': `${FACEOFF_LUNGE_MS}ms`,
       '--faceoff-finisher': `${defeat.finisherAtMs}ms`,
     }"
     role="status"
@@ -173,7 +176,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: faceoff-atk-lunge var(--faceoff-total, 2100ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: faceoff-atk-lunge var(--faceoff-lunge, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .attack-faceoff--firearm .attack-faceoff__attacker {
@@ -207,7 +210,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: faceoff-enemy-enter var(--faceoff-total, 2100ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: faceoff-enemy-enter var(--faceoff-lunge, 1400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .attack-faceoff__enemy-art {
