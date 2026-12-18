@@ -16,10 +16,10 @@ import { Game } from '@/arkham/types/Game'
  *   the larger the enemy it belongs to, and the region where the swarm ends (gestalt: size and a
  *   common region). What lies below moves down by as much as the column outgrows the host; a new
  *   question folds them again;
- * - struck: the pill shakes a little (where it comes from), then the swarm card a played row
- *   hits comes out of it beside it, at the column's size, and takes its weapon's FX as a scene card (Enemy.vue,
- *   PlaybackFx), all its strikes on the one card out, then goes back in; one defeated while out
- *   vanishes where it is instead, the pill's count dropping.
+ * - struck: the pill shakes a little (where it comes from), then each swarm card a played row
+ *   hits (several at once in a volley) comes out of it beside it, at the column's size, and takes
+ *   its weapon's FX as a scene card (Enemy.vue, PlaybackFx), all its strikes on the one card out,
+ *   then goes back in; one defeated while out vanishes where it is instead, the count dropping.
  * Enemy.vue draws each one (atLocation: a scene card), so its rings, choices and FX come with it. */
 // `side`: where the struck one comes out, away from the location card (a location's enemies stand
 // right of it, an engagement cluster left of it).
@@ -34,25 +34,39 @@ const swarm = computed(() =>
 )
 const { choicesForEnemy } = useActionHub(() => props.game, () => props.playerId)
 const actionable = computed(() => swarm.value.some((e) => choicesForEnemy(e.id).length > 0))
-// A target to pick among (not an action window, where every enemy can be chosen and the pill
-// answers a press instead).
-const toPick = computed(() => swarm.value.some((e) => choicesForEnemy(e.id).some((c) => c.kind === 'target')))
+const highlight = useBoardHighlight()
+// A target to pick among: a question's targets, or the action the dock armed (전투, 회피…: the board
+// lights its targets for it). Not a bare action window, where every enemy can be chosen and the
+// pill answers a press instead.
+const toPick = computed(() => {
+  const armed = highlight.activeCategory.value
+  return swarm.value.some((e) =>
+    choicesForEnemy(e.id).some((c) => c.kind === 'target' || (armed !== null && c.kind === 'action' && c.actionCategory === armed)),
+  )
+})
 const pressed = ref(false)
 watch(() => props.game.question, () => { pressed.value = false })
 const fanned = computed(() => swarm.value.length > 0 && (pressed.value || toPick.value))
 
-const highlight = useBoardHighlight()
 // Out from the moment the board's cut-in names it (before the blow lands, so the whole hit shows on
 // it), and while the row plays on it.
 const cutin = useAttackCutin()
 const aimedAt = (id: string) => cutin.active.value?.mode === 'ed' && cutin.active.value.targets.some((t) => t.id === id)
-const struck = computed(
-  () => swarm.value.find((e) => aimedAt(e.id) || highlight.attackOf(e.id, e.cardId) || highlight.isPlayingThreat(e.id, e.cardId)) ?? null,
+// Every one struck: one effect may hit several of a swarm at once (a volley), each out in a column.
+const struck = computed(() =>
+  swarm.value.filter((e) => aimedAt(e.id) || highlight.attackOf(e.id, e.cardId) || highlight.isPlayingThreat(e.id, e.cardId)),
 )
-// The last one out: gone from the game (defeated) when it leaves, it vanishes rather than going back.
-const lastOut = ref<string | null>(null)
-watch(struck, (e) => { if (e) lastOut.value = e.id })
-const outGone = computed(() => lastOut.value !== null && !props.game.enemies[lastOut.value])
+// Gone from the game (defeated) when it leaves: it vanishes where it is rather than going back. Noted
+// before the render that takes it out (a watcher runs first), read as it leaves.
+const gone = new Set<string>()
+watch(
+  () => swarm.value.map((e) => e.id),
+  (now, before) => { for (const id of before ?? []) if (!now.includes(id)) gone.add(id) },
+)
+function leaving(el: Element) {
+  const id = (el as HTMLElement).dataset.id
+  if (id && gone.has(id)) el.classList.add('swarm-pile__out--gone')
+}
 
 // The fan stands beside the host (the element before this pile, in Enemy.vue and the cluster
 // alike), from the host's top: measured in layout px (offsets, unaffected by the map's zoom).
@@ -87,7 +101,7 @@ onBeforeUnmount(() => resize.disconnect())
     <button
       type="button"
       class="swarm-indicator"
-      :class="{ 'swarm-indicator--highlighted': actionable, 'swarm-indicator--open': fanned, 'swarm-indicator--cue': struck }"
+      :class="{ 'swarm-indicator--highlighted': actionable, 'swarm-indicator--open': fanned, 'swarm-indicator--cue': struck.length > 0 }"
       :aria-expanded="fanned"
       :aria-label="$t('gameUi.swarmCards', { count: swarm.length })"
       @click.stop="pressed = !pressed"
@@ -115,11 +129,11 @@ onBeforeUnmount(() => resize.disconnect())
     <div class="swarm-pile__spacer" :style="{ height: `${extra}px` }" />
     </template>
 
-    <Transition :name="outGone ? 'swarm-vanish' : 'swarm-pop'">
-      <div v-if="struck && !fanned" :key="struck.id" class="swarm-pile__popped" :class="`swarm-pile__popped--${side}`">
-        <Enemy :enemy="struck" :game="game" :playerId="playerId" :atLocation="true" @choose="emit('choose', $event)" />
+    <TransitionGroup tag="div" name="swarm-pop" class="swarm-pile__popped" :class="`swarm-pile__popped--${side}`" @before-leave="leaving">
+      <div v-for="enemy in fanned ? [] : struck" :key="enemy.id" :data-id="enemy.id" class="swarm-pile__out">
+        <Enemy :enemy="enemy" :game="game" :playerId="playerId" :atLocation="true" @choose="emit('choose', $event)" />
       </div>
-    </Transition>
+    </TransitionGroup>
   </div>
 </template>
 
@@ -274,8 +288,13 @@ onBeforeUnmount(() => resize.disconnect())
   scale: 0.5;
 }
 
-/* The struck one, out of the pill beside it for its hit (after the cue), then back in. */
+/* The struck ones, out of the pill beside it for their hit (after the cue), then back in: a column,
+   rising from the pill's foot. */
 .swarm-pile__popped {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: calc(var(--scene-enemy-width) * 0.217 + 2px);
   --from: -0.9;
   --scene-enemy-width: var(--swarm-card-width);
   position: absolute;
@@ -300,13 +319,14 @@ onBeforeUnmount(() => resize.disconnect())
 }
 
 /* Defeated while out: it fades where it stands, greying, and does not go back. */
-.swarm-vanish-leave-active {
+.swarm-pile__out--gone.swarm-pop-leave-active {
   transition: opacity 520ms ease, scale 520ms ease, filter 520ms ease;
 }
 
-.swarm-vanish-leave-to {
+.swarm-pile__out--gone.swarm-pop-leave-to {
   opacity: 0;
   scale: 1.06;
+  translate: 0 0;
   filter: grayscale(1) brightness(0.5);
 }
 
@@ -322,7 +342,7 @@ onBeforeUnmount(() => resize.disconnect())
   .swarm-pile__region { animation: none; }
   .swarm-pop-enter-active,
   .swarm-pop-leave-active,
-  .swarm-vanish-leave-active,
+  .swarm-pile__out--gone.swarm-pop-leave-active,
   .swarm-count-enter-active,
   .swarm-count-leave-active { transition: none; }
   .swarm-indicator--cue { animation: none; }

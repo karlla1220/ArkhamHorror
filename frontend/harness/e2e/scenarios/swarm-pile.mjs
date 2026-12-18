@@ -45,13 +45,13 @@ export const steps = [
       const g = await c.engine.get()
       const machete = Object.values(g.assets).find((a) => a.cardId === MACHETE)
       const swarm = Object.values(g.enemies).find((e) => e.placement.tag === 'AsSwarm')
-      const out = c.names.slice(0, 2).map((n) => c.page(n).waitForSelector('.swarm-pile__popped .scene-face', { timeout: 20000 })
-        .then(() => c.page(n).waitForSelector('.swarm-pile__popped .playback-fx--blade', { timeout: 5000 }))
-        .then(() => c.page(n).evaluate(() => !!document.querySelector('.swarm-pile__popped img[src*="back_player"]')))
+      const out = c.names.slice(0, 2).map((n) => c.page(n).waitForSelector('.swarm-pile__out .scene-face', { timeout: 20000 })
+        .then(() => c.page(n).waitForSelector('.swarm-pile__out .playback-fx--blade', { timeout: 5000 }))
+        .then(() => c.page(n).evaluate(() => !!document.querySelector('.swarm-pile__out img[src*="back_player"]')))
         .then((back) => { if (back) throw new Error(`${n}: a card back came out`) }))
       await c.engine.raw(dealDamage(swarm.id, 1, { tag: 'AssetSource', contents: machete.id }))
       await Promise.all(out)
-      await c.page('roland').waitForSelector('.swarm-pile__popped', { state: 'detached', timeout: 15000 })
+      await c.page('roland').waitForSelector('.swarm-pile__out', { state: 'detached', timeout: 15000 })
       return 'out, struck, back in'
     },
   },
