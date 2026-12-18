@@ -31,7 +31,7 @@ const props = withDefaults(
     damage?: number
     horror?: number
     ghostImage?: string | null
-    /** What seeds a blade's cuts (bladeCuts): the played row's seq, the same on every seat. */
+    /** What seeds a blade's cuts (bladeCuts) or a blow's spots (punch): the played row's seq, the same on every seat. */
     seed?: number
   }>(),
   {
@@ -75,7 +75,7 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
       :ghost-image="ghostImage"
       :seed="seed"
     />
-    <AttackBluntFx v-else-if="kind === 'blunt'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" />
+    <AttackBluntFx v-else-if="kind === 'blunt'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" :seed="seed" />
     <HitFx v-else :damage="hitDamage" :horror="hitHorror" :ghost-image="ghostImage" :show-tokens="showTokens" />
   </div>
 </template>
@@ -98,8 +98,10 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
   overflow: hidden;
 }
 
-/* A blade's swing runs past the card it cuts (bladeCuts' cutStroke). */
-.playback-fx--blade {
+/* A blade's swing runs past the card it cuts (bladeCuts' cutStroke), a blow's ring past the card
+   it strikes (PunchRing). */
+.playback-fx--blade,
+.playback-fx--blunt {
   overflow: visible;
 }
 
