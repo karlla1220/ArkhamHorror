@@ -91,7 +91,10 @@ const lockQueue = useLockQueue()
 const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
 let lastQuestions: Readonly<Record<string, unknown>> | null = props.game.question
 let firstAsks: FirstAssignment[] = []
+// The update its rows arrive with: who it leaves off the map (props.game is still the one before).
+let arriving: Game | null = null
 function onArrive(next: Game) {
+  arriving = next
   firstAsks = firstAssignments(next, lastQuestions)
   lastQuestions = next.question
   if (firstAsks.length === 0 || bringsRows(next)) return
@@ -114,6 +117,8 @@ function bringsRows(next: Game): boolean {
 }
 const ASSIGN_KEY = 'assign'
 const HIT_MS = 1100
+// When a cut-in's lunge lands (or a gun fires): AttackCutinRibbon's keyframes.
+const ATTACK_CONTACT_MS = 330
 function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
   return {
     key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
@@ -186,7 +191,7 @@ interface Announcement {
   horror: number
   // false: the kinds only (할당 전 재생); the tokens come as the assignment resolves.
   tokens?: boolean
-  // Off-map asset direct hit: plays PlaybackFx on this panel's card art (mobile has no HUD tiles open).
+  // A hit on a card not on the map (an asset; one of ours the hit took off it): PlaybackFx on this panel's card art.
   hitArtFx: boolean
   // What it sounds like as it shows (LOG_SOUNDS).
   sound: Sfx | null
@@ -478,6 +483,9 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
   const damage = logDamageAmount(entry)
   const horror = logHorrorAmount(entry)
   const targetKind = logRef(vars.target)?.kind ?? null
+  // One of ours the update leaves off the map (defeated, resigned): their hit plays on the panel's card.
+  const targetInv = targetKind === 'RefInvestigator' ? (arriving ?? props.game).investigators[logRef(vars.target)?.entityId ?? ''] : undefined
+  const offMap = targetInv?.eliminated ? targetInv : undefined
   const cutinBundle = buildAttackCutin(entry, key, vars, effect, damage, log, fresh)
   return {
     key,
@@ -493,13 +501,13 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
     parts: entry.body,
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
-    image: out ? cardImage(out.cardCode) : art ? cardImage(art) : null,
+    image: out ? cardImage(out.cardCode) : offMap && effect === 'hit' ? cardImage(offMap.cardCode) : art ? cardImage(art) : null,
     ids: Object.values(vars).flatMap((part) => logRefIds(part)),
     primary: logPrimaryId(vars),
     effect,
     amount: damage,
     horror,
-    hitArtFx: effect === 'hit' && targetKind === 'RefAsset' && (damage > 0 || horror > 0),
+    hitArtFx: effect === 'hit' && (targetKind === 'RefAsset' || !!offMap) && (damage > 0 || horror > 0),
     sound: logSound(entry, lookupTraits),
     defeat,
     defeatSubject: subject,
@@ -676,6 +684,10 @@ async function playEdCutin(
   // enemy's card, an enemy's on the asked investigator (kinds only; the tokens come as the
   // assignment resolves).
   attackCutin.setPhase('strike')
+  // The wind-up, then the hit as the lunge lands (AttackCutinRibbon's keyframes).
+  const contact = reduced ? 0 : ATTACK_CONTACT_MS
+  await wait(contact)
+  if (!alive) return false
   const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
   if (hit && (ed.damage > 0 || ed.horror > 0)) {
     playSfx(ed.damage > 0 ? 'hit' : 'horror')
@@ -686,7 +698,7 @@ async function playEdCutin(
     highlight.setPlaying(next)
   }
 
-  await wait(reduced ? 650 : chained ? 940 : 1260)
+  await wait((reduced ? 650 : chained ? 940 : 1260) - contact)
   highlight.clearPlaying()
   if (!alive) return false
 

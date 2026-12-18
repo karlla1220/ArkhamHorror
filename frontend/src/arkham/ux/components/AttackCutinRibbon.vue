@@ -391,6 +391,126 @@ const subtitle = computed(() => {
   z-index: 22;
 }
 
+/* As the mockup's E draft: a wind-up (the attack readying: pulled back, swelling, its glow
+ * rising), then the lunge that lands at ATTACK_CONTACT_MS (ActionAnnouncer.vue plays the hit
+ * then), then it settles back. A gun aims and kicks instead; a target not hit braces at contact. */
+[data-attack-cutin~="lunge"] {
+  animation: attack-cutin-lunge 1260ms linear forwards;
+}
+
+[data-attack-cutin~="recoil"] {
+  animation: attack-cutin-recoil 1000ms linear forwards;
+}
+
+[data-attack-cutin~="target"] {
+  position: relative;
+  z-index: 20;
+}
+
+[data-attack-cutin~="brace"] {
+  animation: attack-cutin-brace 460ms ease-out 330ms forwards;
+}
+
+/* 330 ms (26%) is the contact. */
+@keyframes attack-cutin-lunge {
+  0% {
+    translate: 0 0;
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  14% {
+    translate: calc(var(--attack-lx, 1) * -18%) calc(var(--attack-ly, 0) * -18%);
+    scale: 1.06;
+    filter: drop-shadow(0 0 6px var(--attack-col, var(--usable)));
+  }
+  20% {
+    translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  26% {
+    translate: calc(var(--attack-lx, 1) * 46%) calc(var(--attack-ly, 0) * 46%);
+    scale: 1.18;
+    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  36%,
+  70% {
+    translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
+    scale: 1.05;
+    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+/* 330 ms (33%) is the shot. */
+@keyframes attack-cutin-recoil {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  20%,
+  30% {
+    translate: 0 0;
+    scale: 1.04;
+    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
+  }
+  33% {
+    translate: calc(var(--attack-lx, 1) * -10%) calc(var(--attack-ly, 0) * -10%);
+    scale: 1.07;
+    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
+  }
+  50%,
+  75% {
+    translate: 0 0;
+    scale: 1.04;
+    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+@keyframes attack-cutin-brace {
+  0%, 100% { translate: 0 0; }
+  20% { translate: calc(var(--attack-lx, 1) * 5px) calc(var(--attack-ly, 0) * 5px); }
+  45% { translate: calc(var(--attack-lx, 1) * -3px) calc(var(--attack-ly, 0) * -3px); }
+  70% { translate: calc(var(--attack-lx, 1) * 2px) calc(var(--attack-ly, 0) * 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attack-cutin-ribbon__attacker-img {
+    animation: none;
+  }
+  .cutin-ribbon-enter-active,
+  .cutin-ribbon-leave-active,
+  .cutin-vig-enter-active,
+  .cutin-vig-leave-active {
+    transition: opacity 120ms ease;
+  }
+  .cutin-ribbon-enter-from,
+  .cutin-ribbon-leave-to {
+    translate: 0 0;
+  }
+}
+</style>
+
+<style>
+/* Not scoped: the board's cards wear data-attack-cutin (set above). They lunge or recoil along
+ * (--attack-lx, --attack-ly) with individual `translate` / `scale` so exhausted cards keep their rotation. */
+[data-attack-cutin~="attacker"] {
+  position: relative;
+  z-index: 22;
+}
+
 [data-attack-cutin~="lunge"] {
   animation: attack-cutin-lunge 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
