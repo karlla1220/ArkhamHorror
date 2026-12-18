@@ -1167,6 +1167,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .action-announcer {
   position: fixed;
+  /* drawn above a board view transition's cards, as its dim (.action-announcer__dim) */
+  view-transition-name: playback-announcer;
   /* The middle, centred on 40% of the height. */
   inset: 0 0 20% 0;
   margin: auto;
@@ -1305,6 +1307,10 @@ onBeforeUnmount(() => {
 .action-announcer__dim {
   position: fixed;
   inset: 0;
+  /* A board update that moves an entity runs a view transition (Game.vue), and its named board
+     cards (investigators, enemies) are drawn above the whole page meanwhile, over this scene too:
+     named, it is drawn in that layer as well, after them. */
+  view-transition-name: playback-dim;
   z-index: 1098;
   pointer-events: none;
 }
