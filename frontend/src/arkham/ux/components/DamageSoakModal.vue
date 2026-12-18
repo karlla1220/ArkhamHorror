@@ -1,10 +1,12 @@
 <script lang="ts" setup>
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
-import { computed, inject, ref, type Ref } from 'vue'
+import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
+import { computed, inject, onBeforeUnmount, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { imgsrc } from '@/arkham/helpers'
 import { assetWillBeDefeated } from '@/arkham/assetDefeat'
 import WillBeDefeatedStamp from '@/arkham/ux/components/WillBeDefeatedStamp.vue'
@@ -16,8 +18,13 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import { choicesOf } from '@/arkham/interpreter'
+import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
+import { logDamageAmount, logHorrorAmount } from '@/arkham/interpreter/logPlayback'
+import { logHead, logRef } from '@/arkham/logNews'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import { playSfx } from '@/arkham/sfx'
 import type { Game } from '@/arkham/types/Game'
+import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -36,13 +43,22 @@ const { hub } = useActionHub(
   () => props.playerId,
 )
 const highlight = useBoardHighlight()
+const playback = useLogPlayback()
 
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
+const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
+const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
 
-const damageSummary = computed(() => hub.value.damageAssignment)
-const visible = computed(
-  () => !uiLock.value && hub.value.surface === 'damageAssignment' && damageSummary.value !== null,
-)
+const DAMAGE_LOG_KEYS = new Set([
+  'log.takesDamage',
+  'log.takesDamageFrom',
+  'log.takesHorror',
+  'log.takesHorrorFrom',
+  'log.takesDamageAndHorror',
+  'log.takesDamageAndHorrorFrom',
+])
+
+const recipientsEl = ref<HTMLElement | null>(null)
 
 interface SoakRecipient {
   key: string
@@ -61,6 +77,53 @@ interface SoakRecipient {
   damageChoiceIndex: number | null
   horrorChoiceIndex: number | null
 }
+
+interface ResolvingRecipient extends SoakRecipient {
+  hitDamage: number
+  hitHorror: number
+  willFallAfter: boolean
+}
+
+interface ResolvingSnapshot {
+  heading: string
+  eyebrow: string | undefined
+  title: string
+  cardCode: string | null
+  sourceThumb: string | null
+  sourceOverlay: string | undefined
+  recipients: ResolvingRecipient[]
+}
+
+const resolving = ref<ResolvingSnapshot | null>(null)
+const activeHitKeys = ref<ReadonlySet<string>>(new Set())
+const settledHitKeys = ref<ReadonlySet<string>>(new Set())
+const soakLock = ref(false)
+let resolveTimers: ReturnType<typeof setTimeout>[] = []
+
+function setSoakLock(on: boolean) {
+  if (on && !uiLock.value) uiLock.value = soakLock.value = true
+  else if (!on && soakLock.value) uiLock.value = soakLock.value = false
+}
+
+function clearResolveTimers() {
+  for (const timer of resolveTimers) clearTimeout(timer)
+  resolveTimers = []
+}
+
+function finishResolution() {
+  clearResolveTimers()
+  resolving.value = null
+  activeHitKeys.value = new Set()
+  settledHitKeys.value = new Set()
+  setSoakLock(false)
+}
+
+const damageSummary = computed(() => hub.value.damageAssignment)
+const visible = computed(
+  () =>
+    resolving.value !== null ||
+    (!uiLock.value && hub.value.surface === 'damageAssignment' && damageSummary.value !== null),
+)
 
 function investigatorRecipient(id: string): SoakRecipient {
   const inv = props.game.investigators?.[id]
@@ -145,32 +208,63 @@ const recipients = computed<SoakRecipient[]>(() => {
   )
 })
 
+const shownRecipients = computed<readonly (SoakRecipient | ResolvingRecipient)[]>(() =>
+  resolving.value ? resolving.value.recipients : recipients.value,
+)
+
 /* Health and sanity count what is left, as the HUD does: a token per point left, the ones this
  * assignment takes blinking (dealt, not placed until it is done, so a reload shows them the same),
  * then an empty slot per point already lost. */
-type Slot = 'left' | 'going' | 'lost'
-interface Meter { kind: 'health' | 'sanity'; max: number; left: number; slots: Slot[] }
-function meter(kind: Meter['kind'], max: number | null, placed: number, assigned: number): Meter | null {
+type Slot = 'left' | 'going' | 'breaking' | 'lost'
+interface Meter {
+  kind: 'health' | 'sanity'
+  max: number
+  left: number
+  delta: number
+  slots: Slot[]
+}
+function meter(
+  kind: Meter['kind'],
+  max: number | null,
+  placed: number,
+  assigned: number,
+  phase: 'assign' | 'breaking' | 'settled',
+): Meter | null {
   if (max === null) return null
   const lost = Math.min(placed, max)
   const going = Math.min(assigned, max - lost)
   const left = max - lost - going
+  const goingState: Slot = phase === 'settled' ? 'lost' : phase === 'breaking' ? 'breaking' : 'going'
   const slots: Slot[] = [
     ...Array<Slot>(left).fill('left'),
-    ...Array<Slot>(going).fill('going'),
+    ...Array<Slot>(going).fill(goingState),
     ...Array<Slot>(lost).fill('lost'),
   ]
-  return { kind, max, left, slots }
+  return { kind, max, left, delta: phase !== 'assign' ? going : 0, slots }
 }
-const meters = (rec: SoakRecipient) =>
-  [
-    meter('health', rec.maxHealth, rec.damage, rec.assignedDamage),
-    meter('sanity', rec.maxSanity, rec.horror, rec.assignedHorror),
+
+function isResolvingRecipient(rec: SoakRecipient | ResolvingRecipient): rec is ResolvingRecipient {
+  return 'hitDamage' in rec
+}
+
+const meters = (rec: SoakRecipient | ResolvingRecipient) => {
+  const isRes = isResolvingRecipient(rec)
+  const active = isRes && activeHitKeys.value.has(rec.key)
+  const settled = isRes && settledHitKeys.value.has(rec.key)
+  const phase: 'assign' | 'breaking' | 'settled' = settled ? 'settled' : active ? 'breaking' : 'assign'
+  const dmgAssigned = isRes ? rec.hitDamage : rec.assignedDamage
+  const horAssigned = isRes ? rec.hitHorror : rec.assignedHorror
+  return [
+    meter('health', rec.maxHealth, rec.damage, dmgAssigned, phase),
+    meter('sanity', rec.maxSanity, rec.horror, horAssigned, phase),
   ].filter((m): m is Meter => m !== null)
+}
+
 // An asset this assignment already defeats: the HUD's and the board card's one rule (assetWillBeDefeated,
 // which knows CannotBeDefeated and the spirits). An investigator has no such rule shared yet, so it
 // is read off its meters: nothing left of one once this assignment is placed.
-const willFall = (rec: SoakRecipient) => {
+const willFall = (rec: SoakRecipient | ResolvingRecipient) => {
+  if (isResolvingRecipient(rec)) return rec.willFallAfter
   if (rec.kind === 'asset') {
     const asset = props.game.assets?.[rec.entityId]
     return asset ? assetWillBeDefeated(asset) : false
@@ -190,6 +284,12 @@ const slotArt = {
 // The tokens still to place, drawn as a stack (at most a few: the number says the rest).
 const STACK_MAX = 3
 const poolStacks = computed(() => {
+  if (resolving.value) {
+    return [
+      { kind: 'health' as const, count: 0 },
+      { kind: 'sanity' as const, count: 0 },
+    ]
+  }
   const d = damageSummary.value
   if (!d) return []
   // Both kinds always, an empty one faded: the head does not move when one runs out.
@@ -205,25 +305,154 @@ const sourceName = computed(() =>
   resolveEntityDisplayName(props.game, dbCards, effectiveSourceRef.value, t),
 )
 const sourceThumb = computed(() =>
-  resolveEntityThumbnailUrl(props.game, effectiveSourceRef.value),
+  resolving.value ? resolving.value.sourceThumb : resolveEntityThumbnailUrl(props.game, effectiveSourceRef.value),
 )
 const sourceOverlay = computed(() =>
-  resolveEntityOverlayImageId(props.game, effectiveSourceRef.value),
+  resolving.value ? resolving.value.sourceOverlay : resolveEntityOverlayImageId(props.game, effectiveSourceRef.value),
+)
+const sourceCardCode = computed(() =>
+  resolving.value ? resolving.value.cardCode : (effectiveSourceRef.value?.cardCode ?? null),
 )
 
 const modalHeading = computed(() => {
+  if (resolving.value) return resolving.value.heading
   if (sourceName.value) {
     return t('hud.damage.titleWithSource', { source: sourceName.value })
   }
   return t('hud.damage.defaultTitle')
 })
 // As a reveal's head: what happens above, the card it comes from as the title.
-const eyebrow = computed(() => (sourceName.value ? t('hud.damage.defaultTitle') : undefined))
-const title = computed(() => sourceName.value || t('hud.damage.defaultTitle'))
+const eyebrow = computed(() =>
+  resolving.value ? resolving.value.eyebrow : sourceName.value ? t('hud.damage.defaultTitle') : undefined,
+)
+const title = computed(() =>
+  resolving.value ? resolving.value.title : sourceName.value || t('hud.damage.defaultTitle'),
+)
 
-const doneChoice = computed(() => (damageSummary.value ? hub.value.allChoices.find((c) => c.isSkipOrDone) ?? null : null))
+const doneChoice = computed(() =>
+  !resolving.value && damageSummary.value ? hub.value.allChoices.find((c) => c.isSkipOrDone) ?? null : null,
+)
+
+function hitOf(rec: SoakRecipient | ResolvingRecipient): { damage: number; horror: number } | null {
+  if (!isResolvingRecipient(rec) || !activeHitKeys.value.has(rec.key)) return null
+  if (rec.hitDamage <= 0 && rec.hitHorror <= 0) return null
+  return { damage: rec.hitDamage, horror: rec.hitHorror }
+}
+
+function recipientHitClasses(rec: SoakRecipient | ResolvingRecipient) {
+  const h = hitOf(rec)
+  if (!h) return null
+  const dmg = h.damage > 0
+  const hor = h.horror > 0
+  return {
+    'recipient-card--hit-dmg': dmg && !hor,
+    'recipient-card--hit-hor': hor && !dmg,
+    'recipient-card--hit-both': dmg && hor,
+  }
+}
+
+/* Resolution beat: when the player confirms their assignment, hold uiLock briefly (beforeApply,
+ * as SkillTestFocusModal holds it for the chaos-token draw) so the damage/horror hits play right
+ * on these recipient cards -- identical on phone and desktop -- before the modal folds. Only the
+ * matching takesDamage/takesHorror log rows for these recipients are claimed in handledSeqs so
+ * ActionAnnouncer doesn't replay the same hits twice, while defeat scenes and everything else
+ * still play right after. */
+const RECIPIENT_STAGGER_MS = 140
+const SLOT_SETTLE_MS = 420
+const RESOLUTION_MS = 1080
+
+function holdForResolution(next: Game) {
+  if (resolving.value || !recipientsEl.value || !damageSummary.value) return
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  if (interpretSeatOf(next, props.playerId).surface === 'damageAssignment') return
+
+  const currentRecs = recipients.value
+  const recById = new Map(currentRecs.map((r) => [r.entityId, r] as const))
+  if (recById.size === 0) return
+
+  const lastSeq = gameLog.value.reduce((max, e) => Math.max(max, e.seq), -Infinity)
+  const hitsById = new Map<string, { damage: number; horror: number }>()
+  const claimedSeqs: number[] = []
+
+  for (const row of next.log) {
+    if (row.tag !== 'LogRowStructured') continue
+    const entry = row.contents
+    if (entry.seq <= lastSeq) continue
+    const head = logHead(entry)
+    if (!head || !DAMAGE_LOG_KEYS.has(head.contents[0])) continue
+    const targetId = logRef(head.contents[1].target)?.entityId
+    if (!targetId || !recById.has(targetId)) continue
+    const d = logDamageAmount(entry)
+    const h = logHorrorAmount(entry)
+    if (d <= 0 && h <= 0) continue
+    const prev = hitsById.get(targetId) ?? { damage: 0, horror: 0 }
+    hitsById.set(targetId, { damage: prev.damage + d, horror: prev.horror + h })
+    claimedSeqs.push(entry.seq)
+  }
+
+  if (hitsById.size === 0) return
+
+  for (const seq of claimedSeqs) playback.handledSeqs.add(seq)
+
+  const snapRecipients: ResolvingRecipient[] = currentRecs.map((r) => {
+    const hit = hitsById.get(r.entityId)
+    return {
+      ...r,
+      damageChoiceIndex: null,
+      horrorChoiceIndex: null,
+      hitDamage: hit?.damage ?? 0,
+      hitHorror: hit?.horror ?? 0,
+      willFallAfter: willFall(r),
+    }
+  })
+
+  resolving.value = {
+    heading: modalHeading.value,
+    eyebrow: eyebrow.value,
+    title: title.value,
+    cardCode: effectiveSourceRef.value?.cardCode ?? null,
+    sourceThumb: sourceThumb.value,
+    sourceOverlay: sourceOverlay.value,
+    recipients: snapRecipients,
+  }
+  setSoakLock(true)
+
+  const hitRecs = snapRecipients.filter((r) => r.hitDamage > 0 || r.hitHorror > 0)
+  const anyDamage = hitRecs.some((r) => r.hitDamage > 0)
+  const anyHorror = hitRecs.some((r) => r.hitHorror > 0)
+  const anyBoth = hitRecs.some((r) => r.hitDamage > 0 && r.hitHorror > 0)
+  if (anyDamage) playSfx('hit')
+  if (anyHorror) playSfx('horror', anyDamage ? { delay: 0.3 } : undefined)
+
+  clearResolveTimers()
+  hitRecs.forEach((rec, idx) => {
+    const delay = idx * RECIPIENT_STAGGER_MS
+    const recBoth = rec.hitDamage > 0 && rec.hitHorror > 0
+    resolveTimers.push(
+      setTimeout(() => {
+        activeHitKeys.value = new Set([...activeHitKeys.value, rec.key])
+      }, delay),
+    )
+    resolveTimers.push(
+      setTimeout(() => {
+        settledHitKeys.value = new Set([...settledHitKeys.value, rec.key])
+      }, delay + SLOT_SETTLE_MS + (recBoth ? 220 : 0)),
+    )
+  })
+
+  const baseMs = anyBoth ? RESOLUTION_MS + 180 : RESOLUTION_MS
+  const totalMs = Math.min(1640, baseMs + Math.max(0, hitRecs.length - 1) * RECIPIENT_STAGGER_MS)
+  resolveTimers.push(setTimeout(finishResolution, totalMs))
+}
+
+beforeApply.add(holdForResolution)
+onBeforeUnmount(() => {
+  beforeApply.delete(holdForResolution)
+  finishResolution()
+})
 
 function pick(index: number) {
+  if (resolving.value) return
   highlight.clearHover()
   emit('choose', index)
 }
@@ -233,7 +462,7 @@ function pick(index: number) {
   <!-- The scenario acting on you, drawn as a reveal or a forced trigger is: the board steps back,
        the card it comes from in a red halo on the left, the recipients beside it. -->
   <FocusStage
-    v-if="visible && damageSummary"
+    v-if="visible && (damageSummary || resolving)"
     class="damage-soak-backdrop"
     variant="scene"
     tone="threat"
@@ -241,7 +470,7 @@ function pick(index: number) {
     :label="modalHeading"
     :eyebrow="eyebrow"
     :title="title"
-    :card-code="effectiveSourceRef?.cardCode ?? null"
+    :card-code="sourceCardCode"
     :game="game"
     :question="game.question?.[playerId]"
   >
@@ -274,14 +503,12 @@ function pick(index: number) {
       </div>
     </template>
 
-    <p class="soak-hint">{{ t('hud.damage.hint') }}</p>
-
-    <div class="soak-recipients" :style="slotArt">
+    <div ref="recipientsEl" class="soak-recipients" :style="slotArt">
       <div
-        v-for="rec in recipients"
+        v-for="rec in shownRecipients"
         :key="rec.key"
         class="recipient-card"
-        :class="[`recipient-card--${rec.kind}`, { 'recipient-card--falls': willFall(rec) }]"
+        :class="[`recipient-card--${rec.kind}`, { 'recipient-card--falls': willFall(rec) }, recipientHitClasses(rec)]"
         @mouseenter="highlight.setHoverIds([rec.entityId])"
         @mouseleave="highlight.clearHover()"
       >
@@ -297,7 +524,18 @@ function pick(index: number) {
               draggable="false"
             />
             <!-- the HUD tile's stamp, across the card as there -->
-            <WillBeDefeatedStamp v-if="willFall(rec)" class="recipient-card__falls" />
+            <WillBeDefeatedStamp
+              v-if="willFall(rec)"
+              class="recipient-card__falls"
+              :class="{ 'recipient-card__falls--landed': settledHitKeys.has(rec.key) }"
+            />
+            <PlaybackFx
+              v-if="hitOf(rec)"
+              kind="hit"
+              :damage="hitOf(rec)!.damage"
+              :horror="hitOf(rec)!.horror"
+              :ghost-image="rec.image ? thumbOf(rec.image, 120) : null"
+            />
           </span>
           <div class="recipient-card__who">
             <div class="recipient-card__role">
@@ -308,9 +546,34 @@ function pick(index: number) {
         </div>
 
         <div v-for="m in meters(rec)" :key="m.kind" class="meter" :class="`meter--${m.kind}`">
-          <span class="meter__left" :class="{ 'meter__left--zero': m.left === 0 }">{{ m.left }}<small>/{{ m.max }}</small></span>
-          <span class="meter__track">
-            <span v-for="(slot, i) in m.slots" :key="i" class="meter__slot" :class="`meter__slot--${slot}`" />
+          <span class="meter__head">
+            <span
+              class="meter__left"
+              :class="[
+                { 'meter__left--zero': m.left === 0 },
+                m.delta > 0 && (m.kind === 'health' ? 'meter__left--tick-dmg' : 'meter__left--tick-hor'),
+              ]"
+            >{{ m.left }}<small>/{{ m.max }}</small></span>
+            <span
+              v-if="m.delta > 0"
+              class="meter__delta"
+              :class="m.kind === 'health' ? 'meter__delta--dmg' : 'meter__delta--hor'"
+            >-{{ m.delta }}</span>
+          </span>
+          <span
+            class="meter__track"
+            :class="{ 'meter__track--hor-pulse': m.kind === 'sanity' && m.delta > 0 }"
+          >
+            <span
+              v-for="(slot, i) in m.slots"
+              :key="i"
+              class="meter__slot"
+              :class="[
+                `meter__slot--${slot}`,
+                slot === 'breaking' && (m.kind === 'health' ? 'meter__slot--break-dmg' : 'meter__slot--break-hor'),
+              ]"
+              :style="slot === 'breaking' ? { '--sd': `${70 + i * 55}ms` } : undefined"
+            />
           </span>
         </div>
 
@@ -325,7 +588,7 @@ function pick(index: number) {
             @click="rec.damageChoiceIndex !== null && pick(rec.damageChoiceIndex)"
           >
             <img :src="tokenArt.health" alt="" />{{ t('hud.damage.addDamage') }}
-            <span v-if="lastOne(meters(rec).find((m) => m.kind === 'health'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
+            <span v-if="!resolving && lastOne(meters(rec).find((m) => m.kind === 'health'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
           </button>
           <button
             v-if="rec.maxSanity !== null || rec.horrorChoiceIndex !== null"
@@ -335,7 +598,7 @@ function pick(index: number) {
             @click="rec.horrorChoiceIndex !== null && pick(rec.horrorChoiceIndex)"
           >
             <img :src="tokenArt.sanity" alt="" />{{ t('hud.damage.addHorror') }}
-            <span v-if="lastOne(meters(rec).find((m) => m.kind === 'sanity'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
+            <span v-if="!resolving && lastOne(meters(rec).find((m) => m.kind === 'sanity'))" class="assign-btn__last">{{ t('hud.damage.last') }}</span>
           </button>
         </div>
       </div>
@@ -422,14 +685,6 @@ function pick(index: number) {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-.soak-hint {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--gothic-brass);
-  text-align: left;
-  word-break: keep-all;
-}
-
 .soak-recipients {
   display: flex;
   flex-wrap: wrap;
@@ -451,7 +706,7 @@ function pick(index: number) {
   color: #eadfc6;
   text-shadow: none;
   position: relative;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -461,6 +716,55 @@ function pick(index: number) {
 .recipient-card--falls {
   border-color: var(--threat);
   box-shadow: 0 0 0 1px var(--threat), 0 0 18px color-mix(in oklch, var(--threat) 55%, transparent), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+/* Resolution beat: card recoil & crimson/indigo hit rings. */
+.recipient-card--hit-dmg {
+  border-color: var(--damage-token-ink);
+  box-shadow: 0 0 0 2px var(--damage-token-ink), 0 0 20px 3px color-mix(in oklch, var(--threat) 75%, transparent);
+  animation: soak-card-slash 460ms 0ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.recipient-card--hit-hor {
+  border-color: #7498ff;
+  box-shadow: 0 0 0 2px #7498ff, 0 0 20px 3px color-mix(in oklch, var(--horror-token-ink) 85%, transparent);
+  animation: soak-card-shudder 520ms 30ms linear;
+}
+.recipient-card--hit-both {
+  --horror-delay: 300ms;
+  border-color: var(--damage-token-ink);
+  animation:
+    soak-card-slash 300ms 0ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    soak-card-shudder 520ms 330ms linear,
+    soak-card-both-border 960ms 0ms ease-out forwards;
+}
+@keyframes soak-card-both-border {
+  0%, 28% {
+    border-color: var(--damage-token-ink);
+    box-shadow: 0 0 0 2px var(--damage-token-ink), 0 0 20px 3px color-mix(in oklch, var(--threat) 75%, transparent);
+  }
+  34%, 78% {
+    border-color: #7498ff;
+    box-shadow: 0 0 0 2px #7498ff, 0 0 20px 3px color-mix(in oklch, var(--horror-token-ink) 85%, transparent);
+  }
+  100% {
+    border-color: var(--gothic-brass-subtle);
+    box-shadow: none;
+  }
+}
+@keyframes soak-card-slash {
+  0%, 10% { translate: 0 0; }
+  18% { translate: -5px 3px; }
+  36% { translate: 3.5px -2px; }
+  56% { translate: -2.5px 1.5px; }
+  78% { translate: 1px -0.5px; }
+  100% { translate: 0 0; }
+}
+@keyframes soak-card-shudder {
+  0%, 100% { translate: 0 0; }
+  14% { translate: -2.5px 0; }
+  28% { translate: 2.5px -1px; }
+  42% { translate: -2px 1px; }
+  56% { translate: 1.5px 0; }
+  74% { translate: -1px 0; }
 }
 
 .recipient-card__top {
@@ -496,6 +800,8 @@ function pick(index: number) {
   position: relative;
   flex: 0 0 auto;
   display: flex;
+  border-radius: 5px;
+  overflow: hidden;
 }
 /* Across the card's lower part, as on the HUD tile; out of the flow, so nothing moves. */
 .recipient-card__falls {
@@ -503,7 +809,14 @@ function pick(index: number) {
   top: 68%;
   left: 50%;
   translate: -50% -50%;
-  z-index: 1;
+  z-index: 7;
+}
+.recipient-card__falls--landed {
+  animation: soak-stamp-slam 240ms cubic-bezier(0.2, 1.4, 0.35, 1) both;
+}
+@keyframes soak-stamp-slam {
+  0% { opacity: 0; scale: 1.7; }
+  100% { opacity: 1; scale: 1; }
 }
 
 /* A meter: what is left in Arkham, then a slot per point on an obsidian strip. */
@@ -520,6 +833,11 @@ function pick(index: number) {
   --slot-w: 21px;
   --slot-h: 17px;
 }
+.meter__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
 .meter__left {
   font: 400 1.4rem / 1 Arkham, Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
@@ -529,6 +847,36 @@ function pick(index: number) {
   opacity: 0.6;
 }
 .meter__left--zero { color: var(--threat) !important; }
+.meter__left--tick-dmg { animation: soak-num-dmg 460ms 160ms ease-out; }
+.meter__left--tick-hor { animation: soak-num-hor 520ms calc(160ms + var(--horror-delay, 0ms)) ease-out; }
+@keyframes soak-num-dmg {
+  0% { color: #fff; scale: 1.3; }
+  45% { color: #ff6e5e; scale: 1.06; }
+  100% { scale: 1; }
+}
+@keyframes soak-num-hor {
+  0% { color: #fff; scale: 1.3; }
+  45% { color: #8da8ff; scale: 1.06; }
+  100% { scale: 1; }
+}
+
+.meter__delta {
+  font-size: 0.72rem;
+  font-weight: 800;
+  opacity: 0;
+  animation: soak-delta-rise 780ms 140ms ease-out forwards;
+}
+.meter__delta--dmg { color: #ff8e80; }
+.meter__delta--hor {
+  color: #9eb8ff;
+  animation-delay: calc(140ms + var(--horror-delay, 0ms));
+}
+@keyframes soak-delta-rise {
+  0% { opacity: 0; translate: 0 4px; }
+  18% { opacity: 1; translate: 0 0; }
+  72% { opacity: 1; translate: 0 -2px; }
+  100% { opacity: 0; translate: 0 -6px; }
+}
 
 .meter__track {
   align-self: flex-start;
@@ -545,17 +893,27 @@ function pick(index: number) {
     inset 0 1px 3px rgba(0, 0, 0, 0.7),
     inset 0 0 0 1px var(--gothic-brass-subtle);
 }
+.meter__track--hor-pulse {
+  animation: soak-track-hor 680ms calc(80ms + var(--horror-delay, 0ms)) ease-out;
+}
+@keyframes soak-track-hor {
+  0% { box-shadow: inset 0 0 0 1.5px #7498ff, 0 0 10px rgba(84, 114, 240, 0.75); }
+  100% { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), inset 0 0 0 1px var(--gothic-brass-subtle); }
+}
+
 .meter__slot {
   width: var(--slot-w);
   height: var(--slot-h);
   background: center / contain no-repeat;
 }
 .meter--health .meter__slot--left,
-.meter--health .meter__slot--going {
+.meter--health .meter__slot--going,
+.meter--health .meter__slot--breaking {
   background-image: var(--token-health);
 }
 .meter--sanity .meter__slot--left,
-.meter--sanity .meter__slot--going {
+.meter--sanity .meter__slot--going,
+.meter--sanity .meter__slot--breaking {
   background-image: var(--token-sanity);
 }
 /* Dealt by this assignment, not placed until it is done: it blinks, as an enemy bar's pending cells. */
@@ -565,6 +923,24 @@ function pick(index: number) {
 @keyframes soak-going {
   50% { opacity: 0.15; }
 }
+.meter__slot--break-dmg {
+  animation: soak-slot-shatter 390ms var(--sd, 70ms) cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
+}
+.meter__slot--break-hor {
+  animation: soak-slot-ghost 440ms calc(var(--sd, 70ms) + var(--horror-delay, 0ms)) ease-out forwards;
+}
+@keyframes soak-slot-shatter {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  24% { opacity: 1; transform: scale(1.42) rotate(-14deg); filter: brightness(2.1) drop-shadow(0 0 5px #ff4f3d); }
+  100% { opacity: 0; transform: scale(0.3) translateY(6px) rotate(22deg); filter: brightness(0.4); }
+}
+@keyframes soak-slot-ghost {
+  0% { opacity: 1; transform: translateX(0) scale(1); filter: brightness(1); }
+  28% { opacity: 0.9; transform: translateX(-5px) scale(1.24); filter: brightness(1.8) drop-shadow(5px 0 3px rgba(108, 146, 255, 0.9)); }
+  65% { opacity: 0.4; transform: translateX(4px) scale(0.95); }
+  100% { opacity: 0; transform: translateX(0) scale(0.5); }
+}
+
 /* Lost: the kind's line drawing, pale on the dark strip. */
 .meter__slot--lost {
   background: #d8c7b0;
@@ -636,6 +1012,16 @@ function pick(index: number) {
 
 @media (prefers-reduced-motion: reduce) {
   .meter__slot--going { animation: none; opacity: 0.45; }
+  .recipient-card--hit-dmg,
+  .recipient-card--hit-hor,
+  .recipient-card--hit-both,
+  .recipient-card__falls--landed,
+  .meter__left--tick-dmg,
+  .meter__left--tick-hor,
+  .meter__delta,
+  .meter__track--hor-pulse,
+  .meter__slot--break-dmg,
+  .meter__slot--break-hor { animation: none; }
 }
 
 @media (max-width: 1100px) {
@@ -652,5 +1038,9 @@ function pick(index: number) {
   .meter__track { padding: 3px 5px; gap: 1px; }
   .recipient-card__img { width: 40px; height: 51px; }
   .recipient-card__actions { grid-template-columns: 1fr; }
+}
+/* A short phone: the card above smaller still, so the recipients and their buttons fit. */
+@media (max-width: 640px) and (max-height: 720px) {
+  .soak-source-card { width: 76px; }
 }
 </style>

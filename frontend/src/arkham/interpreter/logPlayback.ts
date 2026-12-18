@@ -178,38 +178,64 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * - threat: the scenario acting on an investigator, or the clock running down (doom, the
  *   agenda advancing): the threat ring, louder than an attacking enemy's steady one. A
  *   scene with it takes the threat tone too.
- * - gunshot: an enemy shot on its own card (PlaybackFx), one hole per damage dealt
- *   (logDamageAmount). Picked by attackFx.
+ * - firearm / blade / spell / blunt (AttackFx): an enemy hit on its own card (PlaybackFx),
+ *   classified once here from the source card's English traits (real_traits) and shared by
+ *   both the hit FX and the enemy defeat scene.
+ * - hit (HitFx): one of ours (an investigator or asset) taking damage or horror on its card.
  *
  * Where the effect depends on what the row is about, the entry is keyed by the row's
  * target kind (`other` for the rest): the engine writes every defeat with one key, and an
- * enemy going down is the point while one of ours going down is a loss (the scene's stamp
- * follows the same split). Damage goes one step further: its entry names a resolver
- * (attackFx, hitFx) that picks the FX from the row. Every played key has an entry;
- * tests/logPlayback.test.mjs fails when one is missing. Removing doom is good news, so it
- * stays a ring. */
-export type LogBoardEffect = 'ring' | 'threat' | AttackFx
-/** What hitting an enemy plays on its card (PlaybackFx's kinds). */
-export type AttackFx = 'gunshot'
-type Resolve = LogBoardEffect | ((vars: Readonly<Record<string, LogPart>>) => LogBoardEffect)
+ * enemy going down is the point while one of ours going down is a loss. Damage and horror
+ * go one step further: their entry names a resolver (attackFx, hitFx) that picks the FX
+ * from the row. Every played key has an entry; tests/logPlayback.test.mjs fails when one
+ * is missing. Removing doom is good news, so it stays a ring. */
+export type LogBoardEffect = 'ring' | 'threat' | AttackFx | HitFx
+/** What hitting or defeating an enemy plays, classified once from source traits. */
+export type AttackFx = 'firearm' | 'blade' | 'spell' | 'blunt'
+/** What hitting one of ours (an investigator or asset) plays on its card (PlaybackFx). */
+export type HitFx = 'hit'
+export type TraitsLookup = (cardCode: string) => string | null | undefined
+
+type Resolve =
+  | LogBoardEffect
+  | ((vars: Readonly<Record<string, LogPart>>, lookupTraits?: TraitsLookup) => LogBoardEffect)
 type ByTarget = { readonly [kind in LogRefKind]?: Resolve } & { readonly other: Resolve }
 
-/* What hitting an enemy plays, by what hit it: the row's source card ("takes 2 damage
- * from .45 Automatic"). The one place a later rule picks a fist, a spell or a blade (a
- * card code here, a kind in PlaybackFx, a case in setPlaying); until one is decided every
- * hit is a gunshot. A trait rule would need the card db, which this module doesn't read. */
-export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = {
-  // 'c01016': 'gunshot', // .45 Automatic -- the shape of an entry, not a decision
+const ATTACK_FX_SET: ReadonlySet<string> = new Set<AttackFx>(['firearm', 'blade', 'spell', 'blunt'])
+export const isAttackFx = (effect: LogBoardEffect): effect is AttackFx => ATTACK_FX_SET.has(effect)
+
+/* Per-card-code overrides on top of the trait rule (e.g. a blunt Melee weapon whose card
+ * code shouldn't play a blade cut). Accepts normalized codes ('01074') or engine 'c'-prefixed
+ * codes ('c01074'). */
+export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = {}
+
+/** Classify an English real_traits string into one of the four AttackFx causes. */
+export function attackFxFromTraits(traits: string | null | undefined): AttackFx {
+  if (!traits) return 'blunt'
+  const words = new Set(traits.split(/[^A-Za-z]+/).filter(Boolean))
+  if (words.has('Firearm') || words.has('Ranged')) return 'firearm'
+  if (words.has('Melee')) return 'blade'
+  if (words.has('Spell') || words.has('Ritual')) return 'spell'
+  return 'blunt'
 }
 
-export function attackFx(vars: Readonly<Record<string, LogPart>>): AttackFx {
+/** Single classifier for what hitting/defeating an enemy plays, from the row's source card. */
+export function attackFx(
+  vars: Readonly<Record<string, LogPart>>,
+  lookupTraits?: TraitsLookup,
+): AttackFx {
   const source = vars.source?.tag === 'LogRefPart' ? vars.source.contents.cardCode : null
-  return (source && ATTACK_FX_BY_SOURCE[source]) || 'gunshot'
+  if (!source) return 'blunt'
+  const norm = source.replace(/^c/, '')
+  const override = ATTACK_FX_BY_SOURCE[source] ?? ATTACK_FX_BY_SOURCE[norm]
+  if (override) return override
+  return attackFxFromTraits(lookupTraits?.(norm))
 }
 
-/* What one of ours (an investigator, an asset) being hit plays: the threat ring for now.
- * An "investigator hit" FX is a new kind returned from here. */
-export const hitFx = (): LogBoardEffect => 'threat'
+/* What one of ours (an investigator, an asset) being hit plays on its card: PlaybackFx's
+ * `hit` (damage slash + horror double-exposure + split tokens), played on the map portrait,
+ * on a board/off-map asset, and on DamageSoakModal's resolution beat. */
+export const hitFx = (): HitFx => 'hit'
 
 export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarget>> = {
   'log.round': 'ring',
@@ -239,8 +265,8 @@ export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarge
   'log.spendsResources': 'ring',
   'log.takesDamage': { RefEnemy: attackFx, other: hitFx },
   'log.takesDamageFrom': { RefEnemy: attackFx, other: hitFx },
-  'log.takesHorror': 'threat',
-  'log.takesHorrorFrom': 'threat',
+  'log.takesHorror': { RefEnemy: 'threat', other: hitFx },
+  'log.takesHorrorFrom': { RefEnemy: 'threat', other: hitFx },
   'log.takesDamageAndHorror': { RefEnemy: attackFx, other: hitFx },
   'log.takesDamageAndHorrorFrom': { RefEnemy: attackFx, other: hitFx },
   'log.healsDamage': 'ring',
@@ -250,7 +276,7 @@ export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarge
   'log.engages': 'ring',
   'log.disengages': 'ring',
   'log.enemyAttacks': 'threat',
-  'log.retaliate': 'ring',
+  'log.retaliate': 'threat',
   'log.evades': 'ring',
   'log.defeated': { RefEnemy: 'ring', other: 'threat' },
   'log.defeatedBy': { RefEnemy: 'ring', other: 'threat' },
@@ -299,7 +325,7 @@ export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarge
 }
 
 /** What a played row does on the board (LOG_BOARD_EFFECTS); a row with no entry rings. */
-export function logBoardEffect(entry: LogEntry): LogBoardEffect {
+export function logBoardEffect(entry: LogEntry, lookupTraits?: TraitsLookup): LogBoardEffect {
   const head = entry.body.find((p) => p.tag === 'LogI18n')
   if (head?.tag !== 'LogI18n') return 'ring'
   const [key, vars] = head.contents
@@ -307,19 +333,23 @@ export function logBoardEffect(entry: LogEntry): LogBoardEffect {
   if (typeof effect === 'string') return effect
   const target = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
   const resolve = (target && effect[target]) || effect.other
-  return typeof resolve === 'function' ? resolve(vars) : resolve
+  return typeof resolve === 'function' ? resolve(vars, lookupTraits) : resolve
 }
 
 /* What a played row sounds like (sfx.ts) as it plays: the one table to edit when a row
  * kind gets a sound of its own. null: silent -- a test's result (its screen already gave
  * the verdict), a round or turn (the turn sound is Game.vue's, for the seat whose turn it
  * is). Split by the row's target kind where the board effect is (a defeat: an enemy down
- * is a stamp, one of ours a loss). Hitting an enemy sounds as its FX (ATTACK_SOUNDS), so
- * a later fist or blade FX brings its own sound. Every played key has an entry;
- * tests/logPlayback.test.mjs fails when one is missing. */
+ * is a stamp, one of ours a loss). Hitting an enemy sounds as its FX (ATTACK_SOUNDS).
+ * Every played key has an entry; tests/logPlayback.test.mjs fails when one is missing. */
 type SoundByTarget = { readonly [kind in LogRefKind]?: Sfx | null } & { readonly other: Sfx | null }
 
-const ATTACK_SOUNDS: Readonly<Record<AttackFx, Sfx>> = { gunshot: 'gunshot' }
+export const ATTACK_SOUNDS: Readonly<Record<AttackFx, Sfx>> = {
+  firearm: 'gunshot',
+  blade: 'swing',
+  spell: 'glow', // placeholder sound until spell attack FX is finalized
+  blunt: 'hit',
+}
 
 export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = {
   'log.round': null,
@@ -409,9 +439,9 @@ export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = 
 }
 
 /** What a played row sounds like (LOG_SOUNDS); null for none. */
-export function logSound(entry: LogEntry): Sfx | null {
-  const effect = logBoardEffect(entry)
-  if (effect !== 'ring' && effect !== 'threat') return ATTACK_SOUNDS[effect]
+export function logSound(entry: LogEntry, lookupTraits?: TraitsLookup): Sfx | null {
+  const effect = logBoardEffect(entry, lookupTraits)
+  if (isAttackFx(effect)) return ATTACK_SOUNDS[effect]
   const head = entry.body.find((p) => p.tag === 'LogI18n')
   if (head?.tag !== 'LogI18n') return null
   const [key, vars] = head.contents
@@ -421,13 +451,20 @@ export function logSound(entry: LogEntry): Sfx | null {
   return (target && sound[target]) ?? sound.other
 }
 
-/* The var a damage row keeps its damage in (Narrator.hs renderAssignedDamage): `count`
- * when it is damage only, `damage` beside `horror` when it is both. */
+/* The var a damage or horror row keeps its amount in (Narrator.hs renderAssignedDamage):
+ * `count` when it is one kind only, `damage` / `horror` when it is both. */
 const DAMAGE_AMOUNT_VARS: Readonly<Record<string, string>> = {
   'log.takesDamage': 'count',
   'log.takesDamageFrom': 'count',
   'log.takesDamageAndHorror': 'damage',
   'log.takesDamageAndHorrorFrom': 'damage',
+}
+
+const HORROR_AMOUNT_VARS: Readonly<Record<string, string>> = {
+  'log.takesHorror': 'count',
+  'log.takesHorrorFrom': 'count',
+  'log.takesDamageAndHorror': 'horror',
+  'log.takesDamageAndHorrorFrom': 'horror',
 }
 
 /** The damage a played row deals, 0 for a row that deals none. */
@@ -439,23 +476,158 @@ export function logDamageAmount(entry: LogEntry): number {
   return part?.tag === 'LogNumber' ? part.contents : 0
 }
 
-/* The shot that killed an enemy, played on its defeat scene before the stamp: by the time
- * the damage row plays the enemy has left the board. It is the nearest damage row before
- * the defeat that hit the same enemy (entity or card id), among `rows` -- the rows that
- * arrived with the defeat, so an earlier hit it survived is never taken for the kill. FX
- * by the same resolver as on the board (attackFx). Defeated without damage (an effect):
- * null, and the scene shows only its stamp. */
-export function killingShot(defeat: LogEntry, rows: readonly LogEntry[]): { fx: AttackFx; amount: number } | null {
+/** The horror a played row deals, 0 for a row that deals none. */
+export function logHorrorAmount(entry: LogEntry): number {
+  const head = entry.body.find((p) => p.tag === 'LogI18n')
+  if (head?.tag !== 'LogI18n') return 0
+  const [key, vars] = head.contents
+  const part = HORROR_AMOUNT_VARS[key] ? vars[HORROR_AMOUNT_VARS[key]] : undefined
+  return part?.tag === 'LogNumber' ? part.contents : 0
+}
+
+const sameRef = (a: LogPart | undefined, b: LogPart | undefined) => {
+  if (a?.tag !== 'LogRefPart' || b?.tag !== 'LogRefPart') return false
+  const { entityId, cardId } = a.contents
+  return (
+    (entityId !== null && b.contents.entityId === entityId) ||
+    (cardId !== null && b.contents.cardId === cardId)
+  )
+}
+
+/* The shot that killed an enemy, played on its defeat scene: by the time the damage row
+ * plays the enemy has left the board. It is the nearest damage row before the defeat that
+ * hit the same enemy (entity or card id), among `rows` -- the rows that arrived with the
+ * defeat, so an earlier hit it survived is never taken for the kill. FX by the same
+ * classifier as on the board (attackFx). Defeated without damage (an effect): null. */
+export function killingShot(
+  defeat: LogEntry,
+  rows: readonly LogEntry[],
+  lookupTraits?: TraitsLookup,
+): { fx: AttackFx; amount: number } | null {
   const enemy = headVars(defeat)?.target
   if (enemy?.tag !== 'LogRefPart' || enemy.contents.kind !== 'RefEnemy') return null
-  const { entityId, cardId } = enemy.contents
-  const same = (part: LogPart | undefined) =>
-    part?.tag === 'LogRefPart' &&
-    ((entityId !== null && part.contents.entityId === entityId) || (cardId !== null && part.contents.cardId === cardId))
   const hit = rows
-    .filter((e) => e.seq < defeat.seq && logDamageAmount(e) > 0 && same(headVars(e)?.target))
+    .filter((e) => e.seq < defeat.seq && logDamageAmount(e) > 0 && sameRef(enemy, headVars(e)?.target))
     .reduce<LogEntry | null>((last, e) => (last && last.seq > e.seq ? last : e), null)
-  return hit ? { fx: attackFx(headVars(hit)!), amount: logDamageAmount(hit) } : null
+  return hit ? { fx: attackFx(headVars(hit)!, lookupTraits), amount: logDamageAmount(hit) } : null
+}
+
+/** What defeat visual plays on a defeated enemy card: the killing hit's AttackFx if a
+ * damage row killed it, else the defeat row's own source card traits (for effect defeats
+ * like a Spell), else 'blunt' (neutral collapse without guessing a weapon). */
+export function enemyDefeatCause(
+  defeat: LogEntry,
+  rows: readonly LogEntry[],
+  lookupTraits?: TraitsLookup,
+): AttackFx {
+  const hit = killingShot(defeat, rows, lookupTraits)
+  if (hit) return hit.fx
+  const vars = headVars(defeat)
+  return vars ? attackFx(vars, lookupTraits) : 'blunt'
+}
+
+const DEFEAT_ROW_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
+
+/* Whether a damage row against an enemy is immediately followed (within the same arriving
+ * batch, with no later damage row on the same enemy in between) by that enemy's defeat row.
+ * Used to promote the killing attack into the combined face-off + defeat scene and skip
+ * playing the paired log.defeated row a second time. Purely log-ordered, no timer guesses. */
+export function defeatedByDamage(damageRow: LogEntry, rows: readonly LogEntry[]): LogEntry | null {
+  const target = headVars(damageRow)?.target
+  if (target?.tag !== 'LogRefPart' || target.contents.kind !== 'RefEnemy') return null
+  if (logDamageAmount(damageRow) <= 0) return null
+  const after = [...rows].filter((e) => e.seq > damageRow.seq).sort((a, b) => a.seq - b.seq)
+  for (const e of after) {
+    const key = headKey(e)
+    const vars = headVars(e)
+    if (!key || !vars) continue
+    if (!sameRef(target, vars.target)) continue
+    if (logDamageAmount(e) > 0) return null // another hit landed later and killed it instead
+    if (DEFEAT_ROW_KEYS.has(key)) return e
+  }
+  return null
+}
+
+/* One effect's damage on several enemies (Dynamite, Storm of Spirits): the engine writes a damage
+ * row per enemy, each followed by the defeat (and discard) it caused. A volley is the run of such
+ * rows that arrived together (`rows`, one batch) from the damage row `first`: damage rows on
+ * enemies from the same source in the same block, with nothing between them but defeats and
+ * discards. A question between two hits (a reaction to a defeat) ends the batch, so those hits are
+ * not one volley. Purely log-ordered. A single row when nothing follows it. */
+const VOLLEY_GAP_KEYS = new Set([...DEFEAT_ROW_KEYS, 'log.discarded'])
+export function damageVolley(first: LogEntry, rows: readonly LogEntry[]): LogEntry[] {
+  const head = headVars(first)
+  if (head?.target?.tag !== 'LogRefPart' || head.target.contents.kind !== 'RefEnemy' || logDamageAmount(first) <= 0) return [first]
+  const volley = [first]
+  for (const e of [...rows].filter((r) => r.seq > first.seq).sort((a, b) => a.seq - b.seq)) {
+    const key = headKey(e)
+    const vars = headVars(e)
+    if (!key || !vars) break
+    if (VOLLEY_GAP_KEYS.has(key)) continue
+    const onEnemy = vars.target?.tag === 'LogRefPart' && vars.target.contents.kind === 'RefEnemy'
+    const sameCause = sameRef(head.source, vars.source) && e.group?.id === first.group?.id
+    if (!onEnemy || !sameCause || logDamageAmount(e) <= 0 || volley.some((v) => sameRef(headVars(v)?.target, vars.target))) break
+    volley.push(e)
+  }
+  return volley
+}
+
+/** Who went down in a defeat/elimination scene: enemy, asset (ally/item), or investigator. */
+export type DefeatSubject = 'enemy' | 'asset' | 'investigator'
+
+/** Why an investigator was defeated, from backend state and trauma logs alone (no guesses). */
+export type InvestigatorDefeatCause = 'physical' | 'mental' | 'neutral'
+
+export function defeatSubject(
+  entry: LogEntry,
+  game?: Pick<Game, 'investigators'> | null,
+): DefeatSubject | null {
+  const key = headKey(entry)
+  const vars = headVars(entry)
+  if (!key || !vars) return null
+  if (DEFEAT_ROW_KEYS.has(key)) {
+    const kind = vars.target?.tag === 'LogRefPart' ? vars.target.contents.kind : null
+    if (kind === 'RefEnemy') return 'enemy'
+    if (kind === 'RefInvestigator') return 'investigator'
+    return kind ? 'asset' : null
+  }
+  if (key === 'log.eliminated') {
+    const invId = vars.investigator?.tag === 'LogRefPart' ? vars.investigator.contents.entityId : null
+    return invId && game?.investigators?.[invId]?.defeated ? 'investigator' : null
+  }
+  return null
+}
+
+export function investigatorDefeatCause(
+  investigatorId: string | null | undefined,
+  fresh: readonly LogEntry[],
+  game?: Pick<Game, 'investigators'> | null,
+): InvestigatorDefeatCause {
+  if (!investigatorId) return 'neutral'
+  let physicalTrauma = false
+  let mentalTrauma = false
+  for (const e of fresh) {
+    const key = headKey(e)
+    const vars = headVars(e)
+    const who = vars?.investigator?.tag === 'LogRefPart' ? vars.investigator.contents.entityId : null
+    if (who !== investigatorId) continue
+    if (key === 'log.sufferTraumaBoth') return 'neutral'
+    if (key === 'log.sufferPhysicalTrauma') physicalTrauma = true
+    if (key === 'log.sufferMentalTrauma') mentalTrauma = true
+  }
+  if (physicalTrauma && mentalTrauma) return 'neutral'
+  if (physicalTrauma) return 'physical'
+  if (mentalTrauma) return 'mental'
+
+  const inv = game?.investigators?.[investigatorId]
+  if (!inv) return 'neutral'
+  const damage = inv.tokens?.Damage ?? 0
+  const horror = inv.tokens?.Horror ?? 0
+  const physical = inv.health !== null && inv.health !== undefined && damage >= inv.health
+  const mental = inv.sanity !== null && inv.sanity !== undefined && horror >= inv.sanity
+  if (physical && !mental) return 'physical'
+  if (mental && !physical) return 'mental'
+  return 'neutral'
 }
 
 const headVars = (e: LogEntry) => {
@@ -587,4 +759,35 @@ export function ownEchoes(before: Game, playerId: string, fresh: readonly LogEnt
   const asked = Object.keys(before.question ?? {}).filter((pid) => before.question[pid])
   const alone = asked.length === 1 && asked[0] === playerId
   return echoRows(fresh, seat.investigatorId, alone ? seat.allChoices : [])
+}
+
+/** A damage assignment asked for the first time: its 할당 전 재생 (the hit, kinds only). */
+export interface FirstAssignment {
+  investigatorId: string
+  damage: number
+  horror: number
+  // The enemy whose attack it resolves (its EnemyAttackSource); null for other damage.
+  attackerId: string | null
+}
+
+/* The damage assignments this update asks for the first time. The engine counts each pick on
+ * its recipient (assignedHealthDamage / assignedSanityDamage, investigators and assets) and
+ * clears them as the assignment resolves, so a question asked while nothing is counted is an
+ * assignment's first; the later ones of the same assignment are asked with picks counted. A
+ * seat asked the very question it held in the previous update (`previous`) is not asked anew.
+ * shortcut: DamageEvenly (Eyes in the Walls) places an asset's pick at once, uncounted, so its
+ * next question reads as a first; count those placements if it is ever seen. */
+export function firstAssignments(
+  game: Game,
+  previous: Readonly<Record<string, unknown>> | null,
+): FirstAssignment[] {
+  const recipients = [...Object.values(game.investigators ?? {}), ...Object.values(game.assets ?? {})]
+  if (recipients.some((r) => r.assignedHealthDamage > 0 || r.assignedSanityDamage > 0)) return []
+  return Object.entries(game.question ?? {}).flatMap(([pid, question]) => {
+    if (previous && JSON.stringify(previous[pid]) === JSON.stringify(question)) return []
+    const asked = interpretSeatOf(game, pid).damageAssignment
+    const investigator = Object.values(game.investigators ?? {}).find((i) => i.playerId === pid)
+    if (!asked || !investigator || asked.damage + asked.horror === 0) return []
+    return [{ investigatorId: investigator.id, damage: asked.damage, horror: asked.horror, attackerId: asked.attackerId }]
+  })
 }

@@ -33,6 +33,7 @@ import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import Story from '@/arkham/ux/components/Story.vue';
 import { useCardFlip } from '@/arkham/composables/useCardFlip';
 import SealedChaosTokens from '@/arkham/ux/components/SealedChaosTokens.vue';
+import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue';
 import { assetTarget, cardDropHandlers } from '@/arkham/debugCardDrop';
 import * as DebugInPlay from '@/arkham/debugInPlay';
 import * as Arkham from '@/arkham/types/Asset';
@@ -71,11 +72,13 @@ const exhausted = computed(() => props.asset.exhausted)
 const jammed = computed(() => props.asset.rifleStatus === 'Jammed')
 const highlighter = useHighlighter()
 const boardHighlight = useBoardHighlight()
+const assetHit = computed(() => boardHighlight.hitOf(props.asset.id, props.asset.cardId))
 const isHighlighted = computed(
   () =>
-    highlighter.highlighted.value === props.asset.id ||
-    boardHighlight.isHighlighted(props.asset.id) ||
-    boardHighlight.isHighlighted(props.asset.cardId),
+    !assetHit.value &&
+    (highlighter.highlighted.value === props.asset.id ||
+      boardHighlight.isHighlighted(props.asset.id) ||
+      boardHighlight.isHighlighted(props.asset.cardId)),
 )
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.asset.id))
 
@@ -489,6 +492,14 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             @click="clicked"
             :data-customizations="JSON.stringify(asset.customizations)"
             :data-chained="asset.chained || undefined"
+          />
+          <PlaybackFx
+            v-if="assetHit"
+            kind="hit"
+            :damage="assetHit.damage"
+            :horror="assetHit.horror"
+            :ghost-image="displayedImage"
+            :style="{ borderRadius: '5px' }"
           />
           <span v-if="showDiscardMark" class="discard-mark" aria-hidden="true" @click="clicked">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">

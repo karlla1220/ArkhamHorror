@@ -29,6 +29,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import useEmitter from '@/composable/useEmitter';
 import useHighlighter from '@/composable/useHighlighter';
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import Resources from '@/arkham/ux/components/Resources.vue';
 import Draw from '@/arkham/ux/components/Draw.vue';
 const { t } = useI18n();
@@ -49,8 +50,10 @@ const highlighter = useHighlighter()
 const isHighlighted = computed(() => highlighter.highlighted.value === props.investigator.id)
 // The board's own highlight: hovered (or a playing row naming them) cream, a threat row red.
 const boardHighlight = useBoardHighlight()
+// A hit row plays its damage/horror FX on the portrait instead of a bare ring.
+const portraitHit = computed(() => boardHighlight.hitOf(id.value))
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(id.value))
-const isHovered = computed(() => !isPlayingThreat.value && boardHighlight.isHighlighted(id.value))
+const isHovered = computed(() => !isPlayingThreat.value && !portraitHit.value && boardHighlight.isHighlighted(id.value))
 const isAttackTarget = computed(() => props.game.enemyAttackTargets.some((e) => e.target.contents === props.investigator.id))
 const debug = useDebug()
 const debugging = ref(false)
@@ -220,6 +223,14 @@ const investigatorCardPortraitStyle = computed(() => ({
   // the ended-turn class supplies the visual back-side cue instead.
   backgroundImage: `url(${JSON.stringify(portraitImage(props.investigator.cardCode))})`,
 }))
+
+const portraitGhostImage = computed(() =>
+  miniCardDevoured.value
+    ? null
+    : investigatorPortraitUsesCardArt.value
+      ? portraitImage(props.investigator.cardCode)
+      : investigatorPortraitImage.value,
+)
 
 const miniCardDevoured = computed(() => {
   const devouredMiniCards = props.game.scenario?.meta?.devouredMiniCards
@@ -486,6 +497,8 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
         <line x1="5" y1="5" x2="19" y2="19" />
       </svg>
     </span>
+    <!-- The portrait and its PlaybackFx share one box, clear of the action pips above. -->
+    <div class="portrait-hit-box">
     <div
       v-if="miniCardDevoured"
       class="portrait portrait--replacement-marker portrait--devoured-mini-card"
@@ -529,6 +542,15 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       @dragover.prevent="dragover($event)"
       @dragenter.prevent
     />
+    <PlaybackFx
+      v-if="portraitHit"
+      kind="hit"
+      :damage="portraitHit.damage"
+      :horror="portraitHit.horror"
+      :ghost-image="portraitGhostImage"
+      :show-tokens="portraitHit.tokens"
+    />
+    </div>
   </div>
   <div v-else class="player-container" v-bind="cardDrop">
     <div class="player-area">
@@ -880,6 +902,13 @@ i.action {
   :deep(.action) {
     font-size: 0.35rem;
   }
+}
+
+.portrait-hit-box {
+  position: relative;
+  display: inline-flex;
+  border-radius: 3px;
+  line-height: 0;
 }
 
 .portrait {
