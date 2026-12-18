@@ -8,7 +8,6 @@ import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import { enemyTarget } from '@/arkham/debugCardDrop'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
@@ -29,7 +28,6 @@ const { hub, choicesForEnemy, openEnemyPicker, activePickerCategory, activePicke
   () => props.playerId,
 )
 const highlight = useBoardHighlight()
-const attackCutin = useAttackCutin()
 // Engaged enemies are drawn only here (not in Location's enemy row), so this is where a revealed one flies to.
 const flightState = useCardFlightState()
 const pickerOpen = computed(
@@ -99,19 +97,16 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       :key="enemy.id"
       type="button"
       class="engaged-enemy-thumb"
-      :class="[
-        {
-          'engaged-enemy-thumb--exhausted': enemy.exhausted,
-          'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
-          'engaged-enemy-thumb--engageable': canEngage(enemy),
-          'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId),
-          'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
-          'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
-          'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
-          'focus-target': highlight.isFocusedTarget(enemy.id),
-        },
-        attackCutin.cardClassesOf(enemy.id, enemy.cardId),
-      ]"
+      :class="{
+        'engaged-enemy-thumb--exhausted': enemy.exhausted,
+        'engaged-enemy-thumb--actionable': enemyActions(enemy).length > 0,
+        'engaged-enemy-thumb--engageable': canEngage(enemy),
+        'engaged-enemy-thumb--highlighted': highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId),
+        'engaged-enemy-thumb--attacking': hub.attackingEnemyIds.includes(enemy.id),
+        'engaged-enemy-thumb--playing-threat': highlight.isPlayingThreat(enemy.id, enemy.cardId),
+        'playback-anchor': highlight.isPlayingPrimary(enemy.id, enemy.cardId),
+        'focus-target': highlight.isFocusedTarget(enemy.id),
+      }"
       :data-engaged-enemy-id="enemy.id"
       :data-image-id="pickerOpen ? undefined : cardArt(enemy.cardCode)"
       :data-card-code="pickerOpen ? undefined : enemy.cardCode"

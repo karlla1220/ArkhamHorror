@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { AttackFx } from '@/arkham/interpreter/logPlayback'
 
 export type AttackCutinDirection = 'enemy' | 'investigator'
@@ -249,54 +249,32 @@ export function computeAttackCamera(
 }
 
 /* Singleton reactive state shared between ActionAnnouncer (orchestrator), Scenario /
- * AttackCutinRibbon (map camera & ink ribbon), and board card components (lunge/recoil). */
+ * Scenario / AttackCutinRibbon (map camera, ink ribbon, the cards' lunge/recoil). */
 const active = ref<AttackCutinState | null>(null)
 const camera = ref<AttackCameraTransform | null>(null)
 
-function matchesAny(ids: readonly (string | null | undefined)[], a: string | null, b: string | null): boolean {
-  for (const id of ids) {
-    if (!id) continue
-    if (id === a || id === b) return true
+// The map container's lunge direction and tone, and the scroller's camera (Scenario.vue binds them).
+const containerStyle = computed(() => {
+  const cur = active.value
+  if (!cur || cur.mode !== 'ed') return undefined
+  return {
+    '--attack-lx': String(cur.lungeX),
+    '--attack-ly': String(cur.lungeY),
+    '--attack-col': cur.direction === 'enemy' ? 'var(--threat)' : 'var(--usable)',
   }
-  return false
-}
+})
+const cameraStyle = computed(() => {
+  const cam = camera.value
+  if (!cam) return undefined
+  return {
+    transformOrigin: '0 0',
+    transform: `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.zoom})`,
+    transition: cam.transitionMs > 0 ? `transform ${cam.transitionMs}ms cubic-bezier(0.3, 0, 0.2, 1)` : 'none',
+    willChange: 'transform',
+  }
+})
 
 export function useAttackCutin() {
-  function roleOf(...ids: (string | null | undefined)[]): 'attacker' | 'target' | null {
-    const cur = active.value
-    if (!cur || cur.mode !== 'ed') return null
-    if (matchesAny(ids, cur.attackerId, cur.attackerCardId)) return 'attacker'
-    if (cur.targets.some((t) => matchesAny(ids, t.id, t.cardId))) return 'target'
-    return null
-  }
-
-  function attackerMotionOf(...ids: (string | null | undefined)[]): 'lunge' | 'recoil' | null {
-    const cur = active.value
-    if (!cur || cur.mode !== 'ed' || cur.phase !== 'strike') return null
-    if (!matchesAny(ids, cur.attackerId, cur.attackerCardId)) return null
-    return cur.fx === 'firearm' ? 'recoil' : 'lunge'
-  }
-
-  function braceOf(...ids: (string | null | undefined)[]): boolean {
-    const cur = active.value
-    if (!cur || cur.mode !== 'ed' || cur.phase !== 'strike') return false
-    if (cur.damage > 0 || cur.horror > 0) return false
-    return cur.targets.some((t) => matchesAny(ids, t.id, t.cardId))
-  }
-
-  function cardClassesOf(...ids: (string | null | undefined)[]): Record<string, boolean> | undefined {
-    const role = roleOf(...ids)
-    if (!role) return undefined
-    const motion = role === 'attacker' ? attackerMotionOf(...ids) : null
-    return {
-      'attack-cutin-card--attacker': role === 'attacker',
-      'attack-cutin-card--lunge': motion === 'lunge',
-      'attack-cutin-card--recoil': motion === 'recoil',
-      'attack-cutin-card--target': role === 'target',
-      'attack-cutin-card--brace': role === 'target' && braceOf(...ids),
-    }
-  }
-
   function setActive(state: AttackCutinState | null) {
     active.value = state
   }
@@ -317,10 +295,8 @@ export function useAttackCutin() {
   return {
     active,
     camera,
-    roleOf,
-    attackerMotionOf,
-    braceOf,
-    cardClassesOf,
+    containerStyle,
+    cameraStyle,
     setActive,
     setPhase,
     setCamera,

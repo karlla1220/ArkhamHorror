@@ -6,7 +6,6 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { Dropdown } from 'floating-vue';
 import useHighlighter from '@/composable/useHighlighter'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight';
-import { useAttackCutin } from '@/arkham/composables/useAttackCutin';
 import { useDebug } from '@/arkham/debug';
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { TokenType } from '@/arkham/types/Token';
@@ -73,7 +72,6 @@ const exhausted = computed(() => props.asset.exhausted)
 const jammed = computed(() => props.asset.rifleStatus === 'Jammed')
 const highlighter = useHighlighter()
 const boardHighlight = useBoardHighlight()
-const attackCutin = useAttackCutin()
 const assetHit = computed(() => boardHighlight.hitOf(props.asset.id, props.asset.cardId))
 const isHighlighted = computed(
   () =>
@@ -461,7 +459,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
           <span class="deck-size">{{asset.spiritDeck.length}}</span>
         </div>
-        <div class="card-wrapper" :class="[{ 'asset--can-interact': canInteract, 'asset--pending': pending, 'asset--doomed': doomed }, attackCutin.cardClassesOf(asset.id, asset.cardId)]">
+        <div class="card-wrapper" :class="{ 'asset--can-interact': canInteract, 'asset--pending': pending, 'asset--doomed': doomed }">
           <MissingCardBadge :card-code="cardCode" />
           <span v-if="doomed && !showDiscardMark" class="doomed-mark" v-tooltip="$t('gameUi.willBeDefeated')">
             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -501,6 +499,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :damage="assetHit.damage"
             :horror="assetHit.horror"
             :ghost-image="displayedImage"
+            :style="{ borderRadius: '5px' }"
           />
           <span v-if="showDiscardMark" class="discard-mark" aria-hidden="true" @click="clicked">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -957,7 +956,6 @@ img.card.source-highlight {
 
 .card-wrapper {
   position: relative;
-  border-radius: 5px;
 }
 
 .asset-cards-under {

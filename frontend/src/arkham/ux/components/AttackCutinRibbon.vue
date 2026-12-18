@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
+import { mapEntityElement } from '@/arkham/boardAnchor'
 import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 
 /* E + D-1 overlay mounted directly inside `.location-cards-container` (outside
@@ -23,6 +24,43 @@ const vignetteStyle = computed(() => {
     '--cam-ms': `${cam.transitionMs}ms`,
   }
 })
+
+/* The board's cards in the cut-in wear data-attack-cutin: attacker / target, and in the strike
+ * lunge or recoil, or brace for a target the attack doesn't hit itself. Set here on the card the
+ * camera frames rather than bound in every card component; Vue leaves an attribute it doesn't
+ * bind alone. */
+const CARD_ATTR = 'data-attack-cutin'
+let marked: Element[] = []
+const cardOf = (...ids: (string | null)[]): Element | null => {
+  for (const id of ids) {
+    const el = mapEntityElement(id)
+    // The portrait's own box (beside the action pips), an asset's card wrapper, else the match.
+    if (el) return el.querySelector('.portrait-hit-box') ?? el.closest('.card-wrapper') ?? el
+  }
+  return null
+}
+function unmark() {
+  for (const el of marked) el.removeAttribute(CARD_ATTR)
+  marked = []
+}
+watch(
+  activeEd,
+  (a) => {
+    unmark()
+    if (!a) return
+    const strike = a.phase === 'strike'
+    const put = (el: Element | null, value: string) => {
+      if (!el) return
+      el.setAttribute(CARD_ATTR, value)
+      marked.push(el)
+    }
+    put(cardOf(a.attackerId, a.attackerCardId), strike ? `attacker ${a.fx === 'firearm' ? 'recoil' : 'lunge'}` : 'attacker')
+    const brace = strike && a.damage === 0 && a.horror === 0
+    for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(unmark)
 
 const subtitle = computed(() => {
   const a = activeEd.value
@@ -341,6 +379,95 @@ const subtitle = computed(() => {
   .cutin-ribbon-enter-from,
   .cutin-ribbon-leave-to {
     translate: 0 0;
+  }
+}
+</style>
+
+<style>
+/* Not scoped: the board's cards wear data-attack-cutin (set above). They lunge or recoil along
+ * (--attack-lx, --attack-ly) with individual `translate` / `scale` so exhausted cards keep their rotation. */
+[data-attack-cutin~="attacker"] {
+  position: relative;
+  z-index: 22;
+}
+
+[data-attack-cutin~="lunge"] {
+  animation: attack-cutin-lunge 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-attack-cutin~="recoil"] {
+  animation: attack-cutin-recoil 640ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+[data-attack-cutin~="target"] {
+  position: relative;
+  z-index: 20;
+}
+
+[data-attack-cutin~="brace"] {
+  animation: attack-cutin-brace 460ms ease-out forwards;
+}
+
+@keyframes attack-cutin-lunge {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  18% {
+    translate: calc(var(--attack-lx, 1) * -14%) calc(var(--attack-ly, 0) * -14%);
+    scale: 1.04;
+  }
+  40% {
+    translate: calc(var(--attack-lx, 1) * 34%) calc(var(--attack-ly, 0) * 34%);
+    scale: 1.15;
+    filter: drop-shadow(0 0 14px var(--attack-col, var(--usable)));
+  }
+  68% {
+    translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
+    scale: 1.05;
+    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+@keyframes attack-cutin-recoil {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  20% {
+    translate: calc(var(--attack-lx, 1) * -10%) calc(var(--attack-ly, 0) * -10%);
+    scale: 1.06;
+    filter: drop-shadow(0 0 14px var(--attack-col, var(--usable)));
+  }
+  58% {
+    translate: 0 0;
+    scale: 1.03;
+    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+@keyframes attack-cutin-brace {
+  0%, 100% { translate: 0 0; }
+  20% { translate: calc(var(--attack-lx, 1) * 5px) calc(var(--attack-ly, 0) * 5px); }
+  45% { translate: calc(var(--attack-lx, 1) * -3px) calc(var(--attack-ly, 0) * -3px); }
+  70% { translate: calc(var(--attack-lx, 1) * 2px) calc(var(--attack-ly, 0) * 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-attack-cutin~="lunge"],
+  [data-attack-cutin~="recoil"],
+  [data-attack-cutin~="brace"] {
+    animation: none;
   }
 }
 </style>

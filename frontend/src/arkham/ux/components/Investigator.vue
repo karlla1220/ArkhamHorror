@@ -29,7 +29,6 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import useEmitter from '@/composable/useEmitter';
 import useHighlighter from '@/composable/useHighlighter';
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import Resources from '@/arkham/ux/components/Resources.vue';
 import Draw from '@/arkham/ux/components/Draw.vue';
@@ -49,10 +48,9 @@ const emit = defineEmits(['showCards', 'hideCards', 'choose'])
 const id = computed(() => props.investigator.id)
 const highlighter = useHighlighter()
 const isHighlighted = computed(() => highlighter.highlighted.value === props.investigator.id)
-// The board's own highlight: hovered (or a playing row naming them) cream, a threat row red,
-// and a hit row plays its damage/horror FX directly on the portrait instead of a bare ring.
+// The board's own highlight: hovered (or a playing row naming them) cream, a threat row red.
 const boardHighlight = useBoardHighlight()
-const attackCutin = useAttackCutin()
+// A hit row plays its damage/horror FX on the portrait instead of a bare ring.
 const portraitHit = computed(() => boardHighlight.hitOf(id.value))
 const isPlayingThreat = computed(() => boardHighlight.isPlayingThreat(id.value))
 const isHovered = computed(() => !isPlayingThreat.value && !portraitHit.value && boardHighlight.isHighlighted(id.value))
@@ -499,58 +497,59 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
         <line x1="5" y1="5" x2="19" y2="19" />
       </svg>
     </span>
-    <div class="portrait-hit-box" :class="attackCutin.cardClassesOf(id)">
-      <div
-        v-if="miniCardDevoured"
-        class="portrait portrait--replacement-marker portrait--devoured-mini-card"
-        :class="portraitClasses"
-        :style="replacementMiniCardStyle"
-        :draggable="debug.active"
-        v-tooltip="localizedInvestigatorName(investigator.name.title)"
-        @click="clicked"
-        @dragstart="startDrag($event)"
-        @dragstop="endDrag"
-        @drop="onDrop($event)"
-        @dragover.prevent="dragover($event)"
-        @dragenter.prevent
-      >
-        {{ replacementMiniCardInitials }}
-        <img class="portrait--blob-overlay" :src="imgsrc('extra/the-blob-that-ate-everything/blob-overlay.png')" alt="" aria-hidden="true" />
-      </div>
-      <div
-        v-else-if="investigatorPortraitUsesCardArt"
-        class="portrait portrait--card-art"
-        :class="[portraitClasses, { 'portrait--ended-turn': investigator.endedTurn }]"
-        :style="investigatorCardPortraitStyle"
-        :draggable="debug.active"
-        @click="clicked"
-        @dragstart="startDrag($event)"
-        @dragstop="endDrag"
-        @drop="onDrop($event)"
-        @dragover.prevent="dragover($event)"
-        @dragenter.prevent
-      ></div>
-      <img
-        v-else
-        :src="investigatorPortraitImage"
-        class="portrait"
-        :class="portraitClasses"
-        :draggable="debug.active"
-        @click="clicked"
-        @dragstart="startDrag($event)"
-        @dragstop="endDrag"
-        @drop="onDrop($event)"
-        @dragover.prevent="dragover($event)"
-        @dragenter.prevent
-      />
-      <PlaybackFx
-        v-if="portraitHit"
-        kind="hit"
-        :damage="portraitHit.damage"
-        :horror="portraitHit.horror"
-        :show-tokens="portraitHit.tokens"
-        :ghost-image="portraitGhostImage"
-      />
+    <!-- The portrait and its PlaybackFx share one box, clear of the action pips above. -->
+    <div class="portrait-hit-box">
+    <div
+      v-if="miniCardDevoured"
+      class="portrait portrait--replacement-marker portrait--devoured-mini-card"
+      :class="portraitClasses"
+      :style="replacementMiniCardStyle"
+      :draggable="debug.active"
+      v-tooltip="localizedInvestigatorName(investigator.name.title)"
+      @click="clicked"
+      @dragstart="startDrag($event)"
+      @dragstop="endDrag"
+      @drop="onDrop($event)"
+      @dragover.prevent="dragover($event)"
+      @dragenter.prevent
+    >
+      {{ replacementMiniCardInitials }}
+      <img class="portrait--blob-overlay" :src="imgsrc('extra/the-blob-that-ate-everything/blob-overlay.png')" alt="" aria-hidden="true" />
+    </div>
+    <div
+      v-else-if="investigatorPortraitUsesCardArt"
+      class="portrait portrait--card-art"
+      :class="[portraitClasses, { 'portrait--ended-turn': investigator.endedTurn }]"
+      :style="investigatorCardPortraitStyle"
+      :draggable="debug.active"
+      @click="clicked"
+      @dragstart="startDrag($event)"
+      @dragstop="endDrag"
+      @drop="onDrop($event)"
+      @dragover.prevent="dragover($event)"
+      @dragenter.prevent
+    ></div>
+    <img
+      v-else
+      :src="investigatorPortraitImage"
+      class="portrait"
+      :class="portraitClasses"
+      :draggable="debug.active"
+      @click="clicked"
+      @dragstart="startDrag($event)"
+      @dragstop="endDrag"
+      @drop="onDrop($event)"
+      @dragover.prevent="dragover($event)"
+      @dragenter.prevent
+    />
+    <PlaybackFx
+      v-if="portraitHit"
+      kind="hit"
+      :damage="portraitHit.damage"
+      :horror="portraitHit.horror"
+      :ghost-image="portraitGhostImage"
+      :show-tokens="portraitHit.tokens"
+    />
     </div>
   </div>
   <div v-else class="player-container" v-bind="cardDrop">
@@ -895,7 +894,7 @@ i.action {
   align-items: center;
   flex-direction: column;
   overflow: visible;
-  > span {
+  :deep(span) {
     height: 0.87rem;
     overflow: visible;
     z-index: var(--z-index-10);
@@ -905,7 +904,6 @@ i.action {
   }
 }
 
-/* Holds the portrait art and its PlaybackFx layer at the exact same box, clear of compact actions above. */
 .portrait-hit-box {
   position: relative;
   display: inline-flex;
