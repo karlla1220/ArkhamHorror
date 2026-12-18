@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
@@ -22,6 +23,7 @@ const props = defineProps<{
   cutin: AttackCutinState
 }>()
 
+const { t } = useI18n()
 const defeat = computed(() => props.cutin.defeat!)
 const target = computed(() => props.cutin.targets[0] ?? null)
 const isFirearm = computed(() => defeat.value.cause === 'firearm')
@@ -35,10 +37,12 @@ const shotTimes = computed(() => {
 // The enemy's card shows its illustration alone, where an enemy's art sits on the card.
 const enemyArtPosition = artCrop('enemy')
 
+// Bare-handed (no card named the attack): the action's own name, "전투" (the user's pick); the
+// enemy is already there, large.
 const subtitle = computed(() => {
   const tgt = target.value?.name
-  if (!tgt) return props.cutin.weaponName ?? ''
-  return props.cutin.weaponName ? `→ ${tgt} · ${props.cutin.weaponName}` : `→ ${tgt}`
+  if (!props.cutin.weaponName) return t('hud.skillTest.actionName.Fight')
+  return tgt ? `→ ${tgt} · ${props.cutin.weaponName}` : props.cutin.weaponName
 })
 
 // The enemy comes in over this, whatever the strikes after it; fxTiming's faceoff strikeAtMs
