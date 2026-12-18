@@ -426,3 +426,23 @@ test('할당 전 재생: a damage assignment asked for the first time, once', as
   // No assignment asked: nothing.
   assert.deepEqual(firstAssignments(game({}), first.question), [])
 })
+
+test('log playback: one effect on several enemies in one batch is one volley', async (t) => {
+  const { damageVolley } = await load(t)
+  const ref = (kind, entityId, cardCode = null) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode, cardId: null, faceDown: false } })
+  const num = (n) => ({ tag: 'LogNumber', contents: n })
+  const row = (seq, key, vars = {}, group = 'cardPlay:dyn') => ({ seq, group: { id: group, role: 'GroupMember' }, body: [{ tag: 'LogI18n', contents: [key, vars] }] })
+  const dyn = ref('RefAsset', 'a1', 'c08616')
+  const hit = (seq, enemy, source = dyn, group) => row(seq, 'log.takesDamageFrom', { target: ref('RefEnemy', enemy), count: num(3), source }, group)
+  // Dynamite on the Ghoul Priest and two Ghoul Minions (area-probe3): each kill's defeat and discard between.
+  const batch = [hit(16, 'p'), hit(17, 'm1'), row(18, 'log.defeatedBy', { target: ref('RefEnemy', 'm1') }), row(19, 'log.discarded', {}), hit(20, 'm2'), row(21, 'log.defeatedBy', { target: ref('RefEnemy', 'm2') }), row(22, 'log.discarded', {})]
+  assert.deepEqual(damageVolley(batch[0], batch).map((r) => r.seq), [16, 17, 20])
+  // Another source, another block, another kind of row between, or the same enemy again: the volley ends.
+  assert.deepEqual(damageVolley(batch[0], [batch[0], hit(17, 'm1', ref('RefAsset', 'a2', 'c01016'))]).map((r) => r.seq), [16])
+  assert.deepEqual(damageVolley(batch[0], [batch[0], hit(17, 'm1', dyn, 'cardPlay:other')]).map((r) => r.seq), [16])
+  assert.deepEqual(damageVolley(batch[0], [batch[0], row(17, 'log.gainsResources', {}), hit(18, 'm1')]).map((r) => r.seq), [16])
+  assert.deepEqual(damageVolley(batch[0], [batch[0], hit(17, 'p')]).map((r) => r.seq), [16])
+  // Damage on one of ours is no volley of enemies.
+  const onRoland = row(30, 'log.takesDamageFrom', { target: ref('RefInvestigator', 'r'), count: num(3), source: dyn })
+  assert.deepEqual(damageVolley(onRoland, [onRoland, hit(31, 'm1')]).map((r) => r.seq), [30])
+})
