@@ -11,7 +11,8 @@ import { Game } from '@/arkham/types/Game'
  * (CharacterThreatCluster): folded into one pill under the host -- a card on the table is one
  * enemy, the pill its swarm -- with the count only. They come out only when it matters:
  * - picked: when a question offers one of them as a target, or the pill is pressed, they fan out
- *   as scene cards (each with its own diamonds) to be chosen; a new question folds them again;
+ *   under it as scene cards (each with its own diamonds) to be chosen, pushing what lies below
+ *   down rather than covering it; a new question folds them again;
  * - struck: the pill shakes a little (where it comes from), then the swarm card a played row
  *   hits comes out of it beside it and takes its weapon's FX as a scene card (Enemy.vue,
  *   PlaybackFx), all its strikes on the one card out, then goes back in; one defeated while out
@@ -76,7 +77,7 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
         :playerId="playerId"
         :atLocation="true"
         class="swarm-pile__card"
-        :style="{ '--i': i - (swarm.length - 1) / 2, '--a': Math.abs(i - (swarm.length - 1) / 2) }"
+        :style="{ '--i': i - (swarm.length - 1) / 2 }"
         @choose="emit('choose', $event)"
       />
     </div>
@@ -147,32 +148,29 @@ const outGone = computed(() => lastOut.value !== null && !props.game.enemies[las
   font-variant-numeric: tabular-nums;
 }
 
-/* Fanned out under the pill, each tilted a little from the middle, overlapping by a third: the
-   cards of one pile, spread to be chosen. Over what lies below (the next enemy, the portrait). */
+/* Fanned out under the pill, in the column's own flow: a short cascade, each tilted a little from
+   the middle, stacked as the engagement cluster stacks its cards (its diamonds over the lower part
+   of the card above). In the flow, so the enemies below move down rather than being covered, and
+   it stays in the column's width. */
 .swarm-pile__fan {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  translate: -50% 0;
   display: flex;
-  z-index: var(--z-index-30);
-  padding-top: calc(var(--scene-enemy-width) * 0.22);
+  flex-direction: column;
+  align-items: center;
   animation: swarm-fan-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 .swarm-pile__card {
   flex: none;
-  rotate: calc(var(--i) * 7deg);
-  translate: 0 calc(var(--a) * 4px);
-  transform-origin: 50% 120%;
+  margin-top: calc(var(--scene-enemy-width) * 0.217);
+  rotate: calc(var(--i) * 4deg);
 }
 
 .swarm-pile__card + .swarm-pile__card {
-  margin-left: calc(var(--scene-enemy-width) * -0.33);
+  margin-top: calc(var(--scene-enemy-width) * -0.168);
 }
 
 @keyframes swarm-fan-in {
-  from { opacity: 0; scale: 0.4; translate: -50% -30%; }
+  from { opacity: 0; translate: 0 -12px; }
 }
 
 /* The cue before a card comes out: the pill shakes, once. */

@@ -14,37 +14,41 @@ const cutin = useAttackCutin()
 const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.active.value : null))
 const camera = computed(() => cutin.camera.value)
 
-/* The targets stand above the spotlight's dark (a hit's FX, the horror's blue above all, must
- * not be dimmed or tinted by it). The spotlight is outside the camera's layer, so no z-index can
- * lift a card over it: it leaves a hole over each target instead, measured once the camera has
- * settled. */
+/* The spotlight: one soft pool of light on the attacker and one on each target, where they
+ * stand once the camera has settled, the rest of the board in the dark. A pool's middle is clear
+ * over its whole card (a hit's FX, the horror's blue above all, must not be dimmed or tinted), its
+ * edge fades. A target may come out after the cut-in starts (a swarm card out of its pill,
+ * SwarmPile), so they are measured again after that. Before the first measure, the camera's one
+ * ellipse over the pair. The spotlight is outside the camera's layer, so no z-index could lift a
+ * card over it. */
 const vignette = ref<HTMLElement | null>(null)
-const holes = ref<{ x: number; y: number; w: number; h: number }[]>([])
-let holeTimer: ReturnType<typeof setTimeout> | null = null
-function measureHoles() {
+const spots = ref<{ x: number; y: number; rx: number; ry: number }[]>([])
+let spotTimers: ReturnType<typeof setTimeout>[] = []
+function measureSpots() {
   const a = activeEd.value
   const box = vignette.value?.getBoundingClientRect()
-  if (!a || !box) return void (holes.value = [])
-  const pad = 4
-  holes.value = a.targets.flatMap((t) => {
-    const r = cardOf(t.id, t.cardId)?.getBoundingClientRect()
-    return r ? [{ x: r.left - box.left - pad, y: r.top - box.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }] : []
+  if (!a || !box) return void (spots.value = [])
+  const els = [cardOf(a.attackerId, a.attackerCardId), ...a.targets.map((t) => cardOf(t.id, t.cardId))]
+  spots.value = els.flatMap((el) => {
+    const r = el?.getBoundingClientRect()
+    // An ellipse round the card's box (half-sides x 1.42), clear to 70% of its size and fading out.
+    return r ? [{ x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, rx: (r.width / 2) * 1.42 / 0.7, ry: (r.height / 2) * 1.42 / 0.7 }] : []
   })
 }
 const vignetteStyle = computed(() => {
   const cam = camera.value
   if (!cam) return undefined
-  const mask = holes.value.length
+  // The dark everywhere, a pool cut out of it at each spot: kept where every layer is opaque.
+  const pools = spots.value.length
     ? {
-        maskImage: ['linear-gradient(#000 0 0)', ...holes.value.map(() => 'linear-gradient(#000 0 0)')].join(', '),
-        maskSize: ['100% 100%', ...holes.value.map((h) => `${h.w}px ${h.h}px`)].join(', '),
-        maskPosition: ['0 0', ...holes.value.map((h) => `${h.x}px ${h.y}px`)].join(', '),
+        background: 'rgba(4, 6, 11, 0.78)',
+        maskImage: spots.value.map((p) => `radial-gradient(${p.rx}px ${p.ry}px at ${p.x}px ${p.y}px, transparent 70%, #000 100%)`).join(', '),
         maskRepeat: 'no-repeat',
-        maskComposite: 'exclude',
+        maskComposite: 'intersect',
       }
     : {}
   return {
-    ...mask,
+    ...pools,
     '--spot-x': `${cam.spotX}px`,
     '--spot-y': `${cam.spotY}px`,
     '--spot-rx': `${cam.spotRx}px`,
@@ -84,10 +88,12 @@ watch(
       marked.push(el)
     }
     put(cardOf(a.attackerId, a.attackerCardId), motion ? `attacker ${motion}` : 'attacker')
-    // Where the targets are now, and again once the camera's move has ended.
-    if (holeTimer !== null) clearTimeout(holeTimer)
-    measureHoles()
-    holeTimer = setTimeout(measureHoles, (camera.value?.transitionMs ?? 0) + 30)
+    // Where they are now, again once the camera's move has ended, and once a target that comes out
+    // (a swarm card) has.
+    spotTimers.forEach(clearTimeout)
+    measureSpots()
+    const settled = (camera.value?.transitionMs ?? 0) + 30
+    spotTimers = [setTimeout(measureSpots, settled), setTimeout(measureSpots, Math.max(settled, 520))]
     const brace = strike && a.damage === 0 && a.horror === 0
     for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
   },
@@ -95,7 +101,7 @@ watch(
 )
 onBeforeUnmount(() => {
   unmark()
-  if (holeTimer !== null) clearTimeout(holeTimer)
+  spotTimers.forEach(clearTimeout)
 })
 
 const subtitle = computed(() => {
