@@ -1,10 +1,12 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { AttackFx } from '@/arkham/interpreter/logPlayback'
 import FinisherBladeFx from '@/arkham/ux/components/fx/FinisherBladeFx.vue'
 import FinisherBluntFx from '@/arkham/ux/components/fx/FinisherBluntFx.vue'
 import FinisherFirearmFx from '@/arkham/ux/components/fx/FinisherFirearmFx.vue'
 import FinisherSpellFx from '@/arkham/ux/components/fx/FinisherSpellFx.vue'
+import { playCleaves } from '@/arkham/ux/components/fx/cleave'
+import { strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 
 /* Reusable defeated-enemy card art with a cause-specific restrained defeat finisher (no
  * rubber stamp on the card; the surrounding panel's heading carries the label). Each
@@ -28,13 +30,41 @@ const props = withDefaults(
     alt?: string
     /** True when pre-finisher PlaybackFx strikes (N-1 > 0) are mounted in the default slot. */
     hasPreShots?: boolean
+    /** A blade's strikes before the finisher, when they start (ms from mount), and what seeds
+     *  their cuts (the attack's row): each cleaves the art and closes, the finisher is the next. */
+    preShots?: number
+    strikeAtMs?: number
+    seed?: number
   }>(),
   {
     delayMs: 160,
     alt: '',
     hasPreShots: false,
+    preShots: 0,
+    strikeAtMs: 0,
+    seed: 0,
   },
 )
+
+const body = ref<HTMLElement | null>(null)
+let cleaves: Animation[] = []
+let cleaveTimer: ReturnType<typeof setTimeout> | null = null
+// A blade's strikes before the finisher cleave the finisher's own two halves and close, as the
+// map's card does (fx/cleave), their arcs drawn by the PlaybackFx in the slot. Started at the
+// first strike, when the art has its size.
+onMounted(() => {
+  if (props.cause !== 'blade' || props.preShots <= 0) return
+  cleaveTimer = setTimeout(() => {
+    const root = body.value
+    const a = root?.querySelector('.enemy-defeat-art__half--top')
+    const b = root?.querySelector('.enemy-defeat-art__half--bot')
+    if (root && a && b) cleaves = playCleaves({ box: root, sideA: [a], sideB: [b] }, props.seed, props.preShots, 45, strikeGapMs('blade', props.preShots))
+  }, Math.max(0, props.strikeAtMs))
+})
+onBeforeUnmount(() => {
+  if (cleaveTimer !== null) clearTimeout(cleaveTimer)
+  cleaves.forEach((c) => c.cancel())
+})
 
 const FINISHERS = { blade: FinisherBladeFx, firearm: FinisherFirearmFx, spell: FinisherSpellFx, blunt: FinisherBluntFx }
 const rootStyle = computed(() => ({
@@ -51,8 +81,13 @@ const rootStyle = computed(() => ({
     ]"
     :style="rootStyle"
   >
-    <div class="enemy-defeat-art__body">
-      <component :is="FINISHERS[cause] ?? FinisherBluntFx" :src="src" :alt="alt">
+    <div ref="body" class="enemy-defeat-art__body">
+      <component
+        :is="FINISHERS[cause] ?? FinisherBluntFx"
+        :src="src"
+        :alt="alt"
+        v-bind="cause === 'blade' ? { seed, strike: preShots } : {}"
+      >
         <template v-if="$slots.default" #default><slot /></template>
       </component>
     </div>

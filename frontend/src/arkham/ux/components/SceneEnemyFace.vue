@@ -18,7 +18,7 @@ import SceneEnemyStats from '@/arkham/ux/components/SceneEnemyStats.vue'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
 import type { BoardAttack } from '@/arkham/composables/useBoardHighlight'
 import { strikeGapMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
-import { bladeCut, cutHalf, cutShift, cutSide } from '@/arkham/ux/components/fx/bladeCuts'
+import { playCleaves } from '@/arkham/ux/components/fx/cleave'
 import { sceneEnemyFrame } from '@/arkham/sceneEnemy'
 import type { Enemy } from '@/arkham/types/Enemy'
 
@@ -64,45 +64,21 @@ const ring = computed(() =>
  * across carries them together. The diamonds stay put: they are where the health is seen to
  * drop. Played on the elements (Web Animations): each strike has its own cut, and every plate
  * its own side. */
-const SPLIT_MS = 560
-const SLIDE = 0.08
-const APART = 0.03
 const face = ref<HTMLElement | null>(null)
 const cleaving = computed(() => (props.attack?.fx === 'blade' ? strikesFor('blade', props.attack.amount) : 0))
 let running: Animation[] = []
 
 function playCleave(strikes: number, seed: number) {
   const root = face.value
-  if (!root || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-  const box = root.getBoundingClientRect()
-  if (box.width === 0 || box.height === 0) return
-  const gap = strikeGapMs('blade', strikes)
+  if (!root) return
   const card = (b: boolean) => [...root.children].filter((el) => el.matches('.scene-face__art, .scene-face__frame') && el.matches('.scene-face__half-b') === b)
   const plates = new Map<string, Element[]>()
   for (const el of root.querySelectorAll('[data-plate]')) plates.set(el.getAttribute('data-plate')!, [...(plates.get(el.getAttribute('data-plate')!) ?? []), el])
   const rail = root.querySelector(':scope > .scene-face__tokens')
   if (rail) plates.set('tokens', [rail])
-  const easing = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
-  const moves = ([x, y]: [number, number]) =>
-    [0, 1, 0.6, 0, 0].map((k, i) => ({ offset: [0, 0.16, 0.55, 0.88, 1][i], translate: `${x * k}px ${y * k}px` }))
   running.forEach((a) => a.cancel())
-  running = []
-  for (let i = 0; i < strikes; i++) {
-    const cut = bladeCut(seed, i)
-    const shift = cutShift(cut, box.width, box.height, box.width * SLIDE, box.width * APART)
-    const back: [number, number] = [-shift[0], -shift[1]]
-    const timing: KeyframeAnimationOptions = { duration: SPLIT_MS, delay: 45 + i * gap, easing }
-    for (const el of card(false))
-      running.push(el.animate(moves(shift).map((k) => ({ ...k, clipPath: cutHalf(cut, 1) })), timing))
-    for (const el of card(true))
-      running.push(el.animate(moves(back).map((k) => ({ ...k, clipPath: cutHalf(cut, -1), opacity: 1 })), timing))
-    for (const els of plates.values()) {
-      const r = els[0].getBoundingClientRect()
-      const at: [number, number] = [((r.left + r.width / 2 - box.left) / box.width) * 100, ((r.top + r.height / 2 - box.top) / box.height) * 100]
-      const side = cutSide(cut, at) === 1 ? shift : back
-      for (const el of els) running.push(el.animate(moves(side), timing))
-    }
-  }
+  // 45 ms: the blade's arc has swept in (AttackBladeFx).
+  running = playCleaves({ box: root, sideA: card(false), sideB: card(true), plates: [...plates.values()], revealB: true }, seed, strikes, 45, strikeGapMs('blade', strikes))
 }
 watch(cleaving, (n) => {
   if (n > 0) void nextTick(() => playCleave(n, props.attack?.seq ?? 0))

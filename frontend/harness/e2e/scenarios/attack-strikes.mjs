@@ -1,6 +1,7 @@
 // An investigator's attack plays a strike per point of damage (fxTiming): on the board (E) a
 // survivor takes one per point; a kill (A, the face-off) plays N-1 of them, then the finisher.
-// A Machete's kill cleaves the card: its halves part without turning, so nothing reads twice.
+// A Machete's kill cleaves the card: its halves part along the cut without turning, so nothing
+// reads twice, then fall.
 import { id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -78,10 +79,12 @@ export const steps = [
       const minion = Object.values(g.enemies).find((e) => e.cardId === MINION_2)
       const p = c.page('roland')
       const parted = p.waitForSelector('.attack-faceoff .enemy-defeat-art--blade', { timeout: 30000 }).then(async () => {
-        await p.waitForTimeout(1800) // the finisher settled (face-off: one strike, then the cleave)
+        await p.waitForTimeout(1800) // the finisher's halves parted, before they fall
+        // Parted along the cut (translate), not turned (rotate), still whole: the fall comes after.
         return p.evaluate(() => [...document.querySelectorAll('.attack-faceoff .enemy-defeat-art__half')].map((h) => {
-          const m = new DOMMatrix(getComputedStyle(h).transform)
-          return { turned: Math.abs(m.b) > 1e-3 || Math.abs(m.a - 1) > 1e-3, moved: Math.hypot(m.e, m.f), opacity: Number(getComputedStyle(h.querySelector('img')).opacity) }
+          const cs = getComputedStyle(h)
+          const [x = 0, y = 0] = cs.translate === 'none' ? [] : cs.translate.split(' ').map(parseFloat)
+          return { turned: cs.rotate !== 'none' && parseFloat(cs.rotate) !== 0, moved: Math.hypot(x, y), opacity: Number(cs.opacity) * Number(getComputedStyle(h.querySelector('img')).opacity) }
         }))
       })
       await c.engine.raw(dealDamage(minion.id, 2, { tag: 'AssetSource', contents: machete.id }))

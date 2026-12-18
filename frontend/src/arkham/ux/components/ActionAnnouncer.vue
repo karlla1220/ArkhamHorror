@@ -995,6 +995,9 @@ onBeforeUnmount(() => {
           :cause="enemyDefeat.cause"
           :delay-ms="enemyDefeat.finisherAtMs"
           :has-pre-shots="enemyDefeat.preShots > 0"
+          :pre-shots="enemyDefeat.preShots"
+          :strike-at-ms="enemyDefeat.strikeAtMs"
+          :seed="current.seq"
         >
           <PlaybackFx
             v-if="enemyDefeat.preShots > 0"
