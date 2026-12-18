@@ -11,6 +11,7 @@
  * card needs no health bar of its own. Put it in the body's box: it lays
  * itself over it and rises 166 units past its top (no pointer); sizes are in frame widths (cqw). */
 import { computed } from 'vue'
+import { useHealthLanding } from '@/arkham/ux/components/fx/healthLanding'
 import SceneEnemyHealthRing from '@/arkham/ux/components/SceneEnemyHealthRing.vue'
 import type { EnemyHealthReading } from '@/arkham/enemyHealth'
 import { sceneEnemyGems } from '@/arkham/sceneEnemy'
@@ -26,8 +27,9 @@ const props = defineProps<{
   /** An enemy in play: the health diamond shows the health left, its frame the cells
    *  (SceneEnemyHealthRing). Without it the diamond shows `health` as printed. */
   reading?: EnemyHealthReading
-  /** The damage of a row being played back on this enemy (useBoardHighlight().shotOf), else 0. */
-  shot?: number
+  /** The damage on this enemy still to land (useBoardHighlight().heldOf; `reading` is shown without
+   *  it): each point that lands pops the health left. */
+  held?: number
   /** It cannot be damaged right now: the ring greys. */
   locked?: boolean
 }>()
@@ -40,16 +42,17 @@ const evadeDrift = computed(() => drift(props.evade, props.printedEvade))
 // The health left when the enemy has a health; the bare value (or "—") otherwise.
 const healthShown = computed(() => (props.reading?.left != null ? String(props.reading.left) : show(props.health)))
 const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
+const { number: healthEl } = useHealthLanding(() => props.held ?? 0, () => props.reading?.left ?? null)
 </script>
 
 <template>
   <span class="scene-stats">
     <span class="scene-stats__gems">
       <img :src="sceneEnemyGems" alt="" draggable="false" />
-      <SceneEnemyHealthRing v-if="reading" :reading="reading" :shot="shot" :locked="locked" />
+      <SceneEnemyHealthRing v-if="reading" :reading="reading" :held="held" :locked="locked" />
     </span>
     <span v-if="fight !== undefined" class="scene-stats__n scene-stats__n--fight" :class="fightDrift && `scene-stats__n--${fightDrift}`" :style="figureInk(show(fight))">{{ show(fight) }}</span>
-    <span v-if="health !== undefined" class="scene-stats__n scene-stats__n--health" :class="{ 'scene-stats__n--hurt': hurt, 'scene-stats__n--hit': !!shot }" :style="figureInk(healthShown)">{{ healthShown }}</span>
+    <span v-if="health !== undefined" ref="healthEl" class="scene-stats__n scene-stats__n--health" :class="{ 'scene-stats__n--hurt': hurt }" :style="figureInk(healthShown)">{{ healthShown }}</span>
     <span v-if="evade !== undefined" class="scene-stats__n scene-stats__n--evade" :class="evadeDrift && `scene-stats__n--${evadeDrift}`" :style="figureInk(show(evade))">{{ show(evade) }}</span>
   </span>
 </template>
@@ -102,16 +105,6 @@ const hurt = computed(() => (props.reading?.dealt ?? 0) > 0)
 /* Damaged: the health left reddens, as on the ring. */
 .scene-stats__n--hurt { color: color-mix(in oklch, #fbf3e2 72%, var(--health)); }
 
-/* A played damage row: the number pops as the ring drains. */
-.scene-stats__n--hit { animation: scene-stats-hit 0.5s ease-out 0.3s; }
-
-@keyframes scene-stats-hit {
-  40% { transform: translate(-50%, calc(-50% + var(--ink-lift))) scale(1.3); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scene-stats__n--hit { animation: none; }
-}
 .scene-stats__n--evade { left: 82.09cqw; top: 23.01cqw; }
 
 /* filter, not text-shadow: Chrome paints no text-shadow under paint-order: stroke fill */

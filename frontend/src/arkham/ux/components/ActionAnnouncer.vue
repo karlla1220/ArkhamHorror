@@ -1,21 +1,56 @@
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
+import { artCrop, cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { renderLogPart } from '@/arkham/logTranscript'
-import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefId, seatEntry } from '@/arkham/logNews'
-import { killingShot, logBoardEffect, logDamageAmount, logPlayback, logSound, ownEchoes, testResultOf, type AttackFx, type LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefIds, seatEntry } from '@/arkham/logNews'
+import {
+  ATTACK_SOUNDS,
+  defeatSubject,
+  damageVolley,
+  defeatedByDamage,
+  enemyDefeatCause,
+  firstAssignments,
+  investigatorDefeatCause,
+  isAttackFx,
+  killingShot,
+  logBoardEffect,
+  logDamageAmount,
+  logHorrorAmount,
+  logPlayback,
+  logSound,
+  ownEchoes,
+  testResultOf,
+  type AttackFx,
+  type DefeatSubject,
+  type FirstAssignment,
+  type InvestigatorDefeatCause,
+  type LogBoardEffect,
+} from '@/arkham/interpreter/logPlayback'
 import { playSfx, type Sfx } from '@/arkham/sfx'
+import AttackFaceoffStage from '@/arkham/ux/components/AttackFaceoffStage.vue'
+import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
+import OurDefeatStage from '@/arkham/ux/components/OurDefeatStage.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
-import { revealPlaybackAnchor } from '@/arkham/boardAnchor'
+import { mapEntityElement, revealMapElements, revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
-import type { LogEntry, LogPart } from '@/arkham/types/GameLog'
+import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
 import LogPartView from '@/arkham/ux/components/LogPart.vue'
 import { useDbCardStore } from '@/stores/dbCards'
+import {
+  computeAttackCamera,
+  untransformRect,
+  useAttackCutin,
+  type AttackCutinState,
+  type AttackCutinTarget,
+} from '@/arkham/composables/useAttackCutin'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
-import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { type HeldHit, useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
+import { enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { exitSpray, gunHole, shotLine } from '@/arkham/ux/components/fx/gunShots'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
  * order: what just happened and why the next question is being asked (AGENTS.md).
@@ -46,16 +81,80 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const spectate = inject<Ref<boolean>>('spectate', ref(false))
 const playback = useLogPlayback()
 const highlight = useBoardHighlight()
+const attackCutin = useAttackCutin()
 const lockQueue = useLockQueue()
+/* 할당 전 재생: a damage assignment asked for the first time plays its hit (kinds only, no
+ * tokens) on the asked investigator before its question shows, on every seat -- each seat holds
+ * every seat's question. An enemy's attack plays it as the cut-in's lunge and hit, on from the
+ * wind-up its attack's row played (a window between, which may cancel the attack, comes after
+ * the wind-up and before the lunge). Other damage is the hit alone. Read off the arriving update (the own seat's
+ * question is hidden from props.game while playback holds it); the log watch plays them after
+ * the update's rows. */
+const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
+let lastQuestions: Readonly<Record<string, unknown>> | null = props.game.question
+let firstAsks: FirstAssignment[] = []
+// The update its rows arrive with: who it leaves off the map (props.game is still the one before).
+let arriving: Game | null = null
+function onArrive(next: Game) {
+  arriving = next
+  const asks = firstAssignments(next, lastQuestions)
+  const rows = bringsRows(next)
+  // Behind another screen's lock (a reveal) with no rows of its own: Game.vue queues this
+  // update and replays it once the lock frees, so its asks are left to that replay.
+  if (asks.length > 0 && !rows && uiLock.value && !holding) return
+  firstAsks = asks
+  lastQuestions = next.question
+  if (firstAsks.length === 0 || rows) return
+  // No new rows, so the log watch won't run: play them here, taking the lock now so the
+  // question waits for them (Game.vue reads uiLock right after the log).
+  firstAsks = []
+  play(asks.map((ask) => askRow(ask, lastSeq() + 0.5)))
+}
+beforeApply.add(onArrive)
+const lastSeq = () => gameLog.value[gameLog.value.length - 1]?.seq ?? 0
+// Whether the update's log tail ends past the one shown (Game.vue's updateGameLog skips the same tail).
+function bringsRows(next: Game): boolean {
+  const last = next.log[next.log.length - 1]
+  const shown = gameLog.value[gameLog.value.length - 1]
+  if (last?.tag !== 'LogRowStructured') return false
+  return !shown || shown.seq !== last.contents.seq || shown.step !== last.contents.step
+}
+const ASSIGN_KEY = 'assign'
+const HIT_MS = 1100
+// When a cut-in's lunge lands (or a gun fires): AttackCutinRibbon's keyframes.
+const ATTACK_CONTACT_MS = 330
+// The same from the wind-up an attack's row left held (attack-cutin-strike).
+const STRIKE_CONTACT_MS = 90
+// How long an attack's row holds its wind-up.
+const ATTACK_READY_MS = 700
+// The attacker whose wind-up the camera still holds, for its assignment's strike to go on from.
+let readyFor: string | null = null
+function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
+  return {
+    key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
+    parts: null, cause: null, image: null, ids: [ask.investigatorId], primary: ask.investigatorId,
+    effect: 'hit', amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
+    sound: ask.damage > 0 ? 'hit' : 'horror', scene: false, phase: null, defeat: null, defeatSubject: null,
+    defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
+    cutin: null, cutinDefeatSound: null, consumedDefeatSeq: null,
+  }
+}
+function askRow(ask: FirstAssignment, seq: number): Row {
+  const a = assignAnnouncement(ask, seq)
+  const inv = props.game.investigators[ask.investigatorId]
+  const target = buildTargetChip({ kind: 'RefInvestigator', name: '', cardCode: inv?.cardCode ?? null, cardId: null, entityId: ask.investigatorId, faceDown: false })
+  const cutin = ask.attackerId ? enemyAttackCutin(seq, ask.attackerId, null, [target], ask) : null
+  return { a: { ...a, cutin }, header: false, seq }
+}
 
 const NORMAL_MS = 1300
 const FAST_MS = 500
 // A scene is a turn in the story: never hurried by a backlog.
 const SCENE_MS = 1800
-/* An enemy's defeat scene plays the killing shot first (PlaybackFx's gunshot, ~1 s), then
- * the stamp lands; the scene grows by enough that the stamp still reads as long. */
-const KILL_FX_MS = 1000
-const KILL_SCENE_MS = SCENE_MS + 600
+// Weight hierarchy for our own losses (OurDefeatStage): ally/asset burn-out stays crisp,
+// while investigator defeat holds the stage as the heaviest moment in a scenario.
+const ASSET_DEFEAT_MS = 1550
+const INVESTIGATOR_DEFEAT_MS = 2500
 const FAST_AT = 3
 const FADE_MS = 220
 
@@ -92,8 +191,13 @@ interface Announcement {
   primary: string | null
   // What it does on the board (LOG_BOARD_EFFECTS); a scene with a threat takes its tone.
   effect: LogBoardEffect
-  // The damage a gunshot deals (its bullet holes and number).
+  // The damage / horror a hit or attack deals (for PlaybackFx).
   amount: number
+  horror: number
+  // false: the kinds only (할당 전 재생); the tokens come as the assignment resolves.
+  tokens?: boolean
+  // A hit on a card not on the map (an asset; one of ours the hit took off it): PlaybackFx on this panel's card art.
+  hitArtFx: boolean
   // What it sounds like as it shows (LOG_SOUNDS).
   sound: Sfx | null
   // A turn in the story (logPlayback's scene): big in the middle over a dimmed board.
@@ -104,15 +208,31 @@ interface Announcement {
    * -- an investigator, an ally -- is a loss (red), as LOG_BOARD_EFFECTS splits it by
    * the row's target. */
   defeat: 'enemy' | 'ours' | null
-  // The shot that killed a defeated enemy, played on the scene's card before the stamp.
+  // Shared classifier for enemy vs asset vs investigator defeat scenes.
+  defeatSubject: DefeatSubject | null
+  // Defeated investigator id and any trauma rows from the same batch, read against the
+  // updated game state once the scene displays.
+  defeatedInvestigatorId: string | null
+  traumaRows: readonly LogEntry[]
+  // The shot that killed a defeated enemy, when damage caused the defeat.
   kill: { fx: AttackFx; amount: number } | null
+  // The 4-way cause driving EnemyDefeatArt (from killing hit or defeat source traits, else 'blunt').
+  enemyDefeatCause: AttackFx | null
   /* An investigator out of the scenario. A defeated one is logged as eliminated, as one who
    * resigned is; which it was their state says -- read as the row shows, since the row is
    * taken in before its update reaches the board. */
   outId: string | null
+  /* Attack cut-in: E + D-1 (board camera zoom + non-occluding ink ribbon) for normal attacks,
+   * or A (head-to-head face-off with EnemyDefeatArt) when an investigator attack defeats an enemy. */
+  cutin: AttackCutinState | null
+  /* Defeat sound synced to the finisher when `cutin.mode === 'faceoff'`. */
+  cutinDefeatSound: Sfx | null
+  /* Paired log.defeated / log.defeatedBy seq consumed into a `faceoff` cut-in so it never plays twice. */
+  consumedDefeatSeq: number | null
 }
 
 const DEFEAT_KEYS = new Set(['log.defeated', 'log.defeatedBy'])
+const TRAUMA_KEYS = new Set(['log.sufferPhysicalTrauma', 'log.sufferMentalTrauma', 'log.sufferTraumaBoth'])
 
 const current = ref<Announcement | null>(null)
 const visible = ref(false)
@@ -145,6 +265,191 @@ function release() {
   uiLock.value = false
 }
 
+const lookupTraits = (cardCode: string) => dbCards.getDbCard(cardCode)?.real_traits
+
+function unpackLogRefs(part: LogPart | undefined): LogRef[] {
+  if (!part) return []
+  if (part.tag === 'LogRefPart') return [part.contents]
+  if (part.tag === 'LogList') return part.contents.flatMap(unpackLogRefs)
+  return []
+}
+
+function buildTargetChip(ref: LogRef): AttackCutinTarget {
+  const id = ref.entityId ?? ref.cardId ?? ''
+  if (ref.kind === 'RefInvestigator') {
+    const inv = ref.entityId ? props.game.investigators[ref.entityId] : undefined
+    return {
+      id,
+      cardId: ref.cardId,
+      name: inv ? localizedInvestigatorName(inv.name.title) : ref.cardCode ? lookupCardName(dbCards, ref.cardCode, ref.cardCode) : id,
+      image: inv ? portraitThumb(inv.cardCode, '', 130) : ref.cardCode ? portraitThumb(ref.cardCode, '', 130) : null,
+      isInvestigator: true,
+    }
+  }
+  const code = ref.cardCode
+    ?? (ref.kind === 'RefEnemy' && ref.entityId ? props.game.enemies[ref.entityId]?.cardCode : null)
+    ?? (ref.kind === 'RefAsset' && ref.entityId ? props.game.assets[ref.entityId]?.cardCode : null)
+    ?? null
+  return {
+    id,
+    cardId: ref.cardId,
+    name: code ? lookupCardName(dbCards, code, code) : id,
+    image: code ? thumbOf(cardImage(code), 240) : null,
+    isInvestigator: false,
+  }
+}
+
+function enemyAttackCutin(
+  seq: number,
+  enemyId: string,
+  enemyRef: LogRef | null,
+  targets: AttackCutinTarget[],
+  ask: FirstAssignment | null,
+): AttackCutinState {
+  const enemy = props.game.enemies[enemyId]
+  const enemyCode = enemy?.cardCode ?? enemyRef?.cardCode ?? null
+  return {
+    seq,
+    mode: 'ed',
+    direction: 'enemy',
+    fx: 'claw',
+    attackerId: enemyId,
+    attackerCardId: enemy?.cardId ?? enemyRef?.cardId ?? null,
+    attackerName: enemyCode ? lookupCardName(dbCards, enemyCode, enemyCode) : '',
+    attackerImage: enemyCode ? thumbOf(cardImage(enemyCode), 240) : null,
+    attackerFaceoffImage: enemyCode ? cardImage(enemyCode) : null,
+    weaponName: null,
+    verb: targets.length > 1 ? t('hud.announce.verb.massiveAttack') : t('hud.announce.verb.enemyAttacks'),
+    targets,
+    // What the assignment asks: the kinds the hit draws (its tokens come as it resolves); none
+    // for the attack's row, which is the wind-up alone.
+    damage: ask?.damage ?? 0,
+    horror: ask?.horror ?? 0,
+    chained: false,
+    phase: 'enter',
+    lungeX: -1,
+    lungeY: 0,
+    ribbonPlacement: 'bottom',
+  }
+}
+
+function buildAttackCutin(
+  entry: LogEntry,
+  key: string,
+  vars: Readonly<Record<string, LogPart>>,
+  effect: LogBoardEffect,
+  damage: number,
+  log: readonly LogEntry[],
+  fresh: readonly LogEntry[],
+): { cutin: AttackCutinState; defeatSound: Sfx | null; consumedDefeatSeq: number | null } | null {
+  // Enemy -> Investigator (normal, massive, retaliate, opportunity): E + D-1 board camera zoom.
+  if (key === 'log.enemyAttacks') {
+    const enemyRef = logRef(vars.enemy)
+    const enemyId = enemyRef?.entityId ?? null
+    const targets = unpackLogRefs(vars.target).map(buildTargetChip).filter((tgt) => tgt.id)
+    if (!enemyId) return null
+    // The attack's row is its wind-up (no hit: the lunge and hit come with its assignment).
+    return { cutin: enemyAttackCutin(entry.seq, enemyId, enemyRef, targets, null), defeatSound: null, consumedDefeatSeq: null }
+  }
+
+  // Investigator -> Enemy damage: E + D-1 normally, or A head-to-head face-off when lethal.
+  if (!DAMAGE_KEYS.has(key) || !isAttackFx(effect) || damage <= 0) return null
+  const targetRef = logRef(vars.target)
+  if (!targetRef || targetRef.kind !== 'RefEnemy') return null
+
+  const pairedDefeat = defeatedByDamage(entry, fresh)
+  const sourceRef = logRef(vars.source)
+  let invId = logOwner(props.game, sourceRef)
+  if (!invId && pairedDefeat) {
+    const defeatVars = logHead(pairedDefeat)?.contents[1]
+    invId = logRef(defeatVars?.investigator)?.entityId ?? null
+  }
+  if (!invId) {
+    const testResult = testResultOf(entry, log)
+    const testVars = testResult ? logHead(testResult)?.contents[1] : undefined
+    invId = logRef(testVars?.investigator)?.entityId ?? null
+  }
+  const inv = invId ? props.game.investigators[invId] : undefined
+  /* No investigator behind it (an effect, an enemy's or a location's damage): the source card the
+   * row names stands where the investigator would, cropped to its art. Nothing named: no cut-in. */
+  const sourceCode = sourceRef && sourceRef.kind !== 'RefInvestigator' ? sourceRef.cardCode : null
+  if (!inv && !sourceCode) return null
+
+  const targetChip = buildTargetChip(targetRef)
+  const weaponName = inv && sourceCode ? lookupCardName(dbCards, sourceCode, '') || null : null
+  const attackerName = inv ? localizedInvestigatorName(inv.name.title) : lookupCardName(dbCards, sourceCode!, sourceCode!)
+  const attackerPortrait = inv ? portraitThumb(inv.cardCode, '', 130) : thumbOf(cardImage(sourceCode!), 240)
+  // The face-off sets the two illustrations full-bleed against each other: the printed portrait.
+  const attackerCardArt = inv ? portraitImage(inv.cardCode) : cardImage(sourceCode!)
+  const attackerArtPosition = inv ? undefined : artCrop(dbCards.getDbCard(sourceCode!.replace(/^c/, ''))?.type_code)
+  const attackerId = inv?.id ?? sourceRef?.entityId ?? null
+
+  if (pairedDefeat) {
+    const cause = enemyDefeatCause(pairedDefeat, fresh, lookupTraits)
+    const { preShots, strikeAtMs, finisherAtMs, sceneMs } = enemyDefeatTiming(damage, cause, 'faceoff')
+    const sentence = pairedDefeat.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
+    return {
+      cutin: {
+        seq: entry.seq,
+        mode: 'faceoff',
+        direction: 'investigator',
+        fx: cause,
+        attackerId,
+        attackerCardId: null,
+        attackerName,
+        attackerImage: attackerPortrait,
+        attackerFaceoffImage: attackerCardArt,
+        attackerArtPosition,
+        weaponName,
+        weaponSeal:
+          weaponName && sourceRef?.cardCode
+            ? { code: sourceRef.cardCode, image: thumbOf(cardImage(sourceRef.cardCode), 150), crop: sealArtCrop(dbCards.getDbCard(sourceRef.cardCode.replace(/^c/, ''))?.type_code) }
+            : null,
+        verb: t('hud.announce.verb.enemyDefeated'),
+        // Its illustration full-bleed, cropped from the printed card (a thumbnail would blur).
+        targets: [{ ...targetChip, image: targetRef.cardCode ? cardImage(targetRef.cardCode) : targetChip.image }],
+        damage,
+        horror: 0,
+        defeat: { cause, preShots, strikeAtMs, finisherAtMs, sceneMs, sentence },
+        chained: false,
+        phase: 'enter',
+        lungeX: 1,
+        lungeY: 0,
+        ribbonPlacement: 'bottom',
+      },
+      defeatSound: logSound(pairedDefeat, lookupTraits),
+      consumedDefeatSeq: pairedDefeat.seq,
+    }
+  }
+
+  return {
+    cutin: {
+      seq: entry.seq,
+      mode: 'ed',
+      direction: 'investigator',
+      fx: effect,
+      attackerId,
+      attackerCardId: null,
+      attackerName,
+      attackerImage: attackerPortrait,
+      attackerFaceoffImage: attackerCardArt,
+      attackerArtPosition,
+      weaponName,
+      verb: t('hud.announce.verb.investigatorAttacks'),
+      targets: [targetChip],
+      damage,
+      horror: 0,
+      chained: false,
+      phase: 'enter',
+      lungeX: 1,
+      lungeY: 0,
+      ribbonPlacement: 'bottom',
+    },
+    defeatSound: null,
+    consumedDefeatSeq: null,
+  }
+}
+
 function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly LogEntry[]): Announcement | null {
   // Another seat's draw reads with no card; any other row of theirs isn't this seat's to read.
   const entry = seatEntry(row, props.playerId)
@@ -153,17 +458,29 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
   if (!kind) return null
   const [key, vars] = logHead(entry)!.contents
   const draw = DRAW_KEYS.has(key)
-  // Who it is about: the investigator named, or for damage the investigator (or the
+  // Who it is about: the investigator named, or for damage/defeat the investigator (or the
   // controller of the asset) hit. Rows about no investigator (doom, an enemy) have none.
-  const actorId = DAMAGE_KEYS.has(key) ? logOwner(props.game, logRef(vars.target)) : logRef(vars.investigator)?.entityId
+  const actorId = (DAMAGE_KEYS.has(key) || DEFEAT_KEYS.has(key))
+    ? logOwner(props.game, logRef(vars.target))
+    : logRef(vars.investigator)?.entityId
   const actor = actorId ? props.game.investigators[actorId] : undefined
-  const effect = logBoardEffect(entry)
+  const effect = logBoardEffect(entry, lookupTraits)
   const defeated = DEFEAT_KEYS.has(key) ? logRef(vars.target)?.kind ?? null : null
+  const subject = defeatSubject(entry, props.game)
   // A defeat shows what went down, not the first card it names ("defeated by Roland").
   const art = (defeated && logRef(vars.target)?.cardCode) || logArt(vars) || entry.source?.cardCode || null
   const defeat = defeated === null ? null : effect === 'threat' ? 'ours' : 'enemy'
   const outId = key === 'log.eliminated' ? logRef(vars.investigator)?.entityId ?? null : null
   const out = outId ? props.game.investigators[outId] : undefined
+  const defeatedInvestigatorId = subject === 'investigator'
+    ? (logRef(vars.target)?.entityId ?? outId)
+    : outId
+  const traumaRows = defeatedInvestigatorId
+    ? fresh.filter((e) => {
+        const k = logHead(e)?.contents[0]
+        return !!k && TRAUMA_KEYS.has(k)
+      })
+    : []
   const verbKey = `hud.announce.verb.${
     draw ? 'drawsCard'
     : DAMAGE_KEYS.has(key) ? 'damage'
@@ -173,10 +490,17 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
     : key.replace(/^log\./, '')
   }`
   const verb = t(verbKey)
+  const damage = logDamageAmount(entry)
+  const horror = logHorrorAmount(entry)
+  const targetKind = logRef(vars.target)?.kind ?? null
+  // One of ours the update leaves off the map (defeated, resigned): their hit plays on the panel's card.
+  const targetInv = targetKind === 'RefInvestigator' ? (arriving ?? props.game).investigators[logRef(vars.target)?.entityId ?? ''] : undefined
+  const offMap = targetInv?.eliminated ? targetInv : undefined
+  const cutinBundle = buildAttackCutin(entry, key, vars, effect, damage, log, fresh)
   return {
     key,
     marker: kind === 'marker',
-    scene: kind === 'scene',
+    scene: kind === 'scene' || cutinBundle?.cutin.mode === 'faceoff',
     phase: kind === 'scene' && key.startsWith('log.phase.') ? key.slice('log.phase.'.length) : null,
     seq: entry.seq,
     groupId: entry.group?.id ?? null,
@@ -187,16 +511,77 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
     parts: entry.body,
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
-    image: out ? cardImage(out.cardCode) : art ? cardImage(art) : null,
-    ids: Object.values(vars).flatMap((part) => logRefId(part) ?? []),
+    image: out ? cardImage(out.cardCode) : offMap && effect === 'hit' ? cardImage(offMap.cardCode) : art ? cardImage(art) : null,
+    ids: Object.values(vars).flatMap((part) => logRefIds(part)),
     primary: logPrimaryId(vars),
     effect,
-    amount: logDamageAmount(entry),
-    sound: logSound(entry),
+    amount: damage,
+    horror,
+    hitArtFx: effect === 'hit' && (targetKind === 'RefAsset' || !!offMap) && (damage > 0 || horror > 0),
+    sound: logSound(entry, lookupTraits),
     defeat,
-    kill: defeat === 'enemy' ? killingShot(entry, fresh) : null,
+    defeatSubject: subject,
+    defeatedInvestigatorId,
+    traumaRows,
+    kill: defeat === 'enemy' ? killingShot(entry, fresh, lookupTraits) : null,
+    enemyDefeatCause: defeat === 'enemy' ? enemyDefeatCause(entry, fresh, lookupTraits) : null,
     outId,
+    cutin: cutinBundle?.cutin ?? null,
+    cutinDefeatSound: cutinBundle?.defeatSound ?? null,
+    consumedDefeatSeq: cutinBundle?.consumedDefeatSeq ?? null,
   }
+}
+
+/* One effect hitting several enemies at once (damageVolley: Dynamite, Storm of Spirits). Its rows
+ * play as two beats instead of one each: the enemies it leaves standing take their hits on the
+ * board under one camera, VOLLEY_GAP_MS apart and overlapping; then the ones it killed go down
+ * together in one face-off (they have already left the board). Each beat is the announcement of
+ * its first row with the others folded in; the volley's later rows and the kills' defeats are
+ * consumed. A
+ * volley whose rows have no attack cut-in (no investigator behind the source) plays row by row. */
+const VOLLEY_GAP_MS = 400
+function volleyAnnouncements(
+  entry: LogEntry,
+  log: readonly LogEntry[],
+  fresh: readonly LogEntry[],
+): { beats: Announcement[]; consumed: number[] } | null {
+  const volley = damageVolley(entry, fresh)
+  if (volley.length < 2) return null
+  const each = volley.map((row) => toAnnouncement(row, log, fresh))
+  if (each.some((a) => !a?.cutin)) return null
+  const all = each as (Announcement & { cutin: AttackCutinState })[]
+  const standing = all.filter((a) => a.cutin.mode === 'ed')
+  const killed = all.filter((a) => a.cutin.mode === 'faceoff')
+  const beats: Announcement[] = []
+  if (standing.length > 0) {
+    const [first] = standing
+    beats.push({
+      ...first,
+      ids: [...new Set(standing.flatMap((a) => a.ids))],
+      cutin: {
+        ...first.cutin,
+        targets: standing.map((a) => a.cutin.targets[0]),
+        strikes: standing.map((a, i) => ({ id: a.cutin.targets[0].id, fx: a.cutin.fx as AttackFx, amount: a.cutin.damage, seq: a.seq, atMs: i * VOLLEY_GAP_MS })),
+      },
+    })
+  }
+  if (killed.length > 0) {
+    const [first] = killed
+    const defeat = first.cutin.defeat!
+    const most = Math.max(...killed.map((a) => a.cutin.damage))
+    beats.push({
+      ...first,
+      cutin: {
+        ...first.cutin,
+        damage: most,
+        targets: killed.map((a) => ({ ...a.cutin.targets[0], damage: a.cutin.damage, seq: a.seq })),
+        defeat: { ...defeat, ...enemyDefeatTiming(most, defeat.cause, 'faceoff') },
+      },
+    })
+  }
+  // Every row but the first (played now) is played by these beats.
+  const consumed = [...all.slice(1).map((a) => a.seq), ...killed.map((a) => a.consumedDefeatSeq!)]
+  return { beats, consumed }
 }
 
 /* A row the results of a skill test set off says so: "Investigate passed". The result
@@ -212,10 +597,39 @@ function causeOf(entry: LogEntry, log: readonly LogEntry[]): string | null {
     : t(passed ? 'hud.announce.cause.testPassed' : 'hud.announce.cause.testFailed')
 }
 
-const shownDefeat = computed(() => {
+const shownDefeatSubject = computed<DefeatSubject | null>(() => {
   const a = current.value
   if (!a) return null
-  return a.outId && props.game.investigators[a.outId]?.defeated ? 'ours' : a.defeat
+  return a.outId && props.game.investigators[a.outId]?.defeated ? 'investigator' : a.defeatSubject
+})
+const ourDefeatSubject = computed<'asset' | 'investigator' | null>(() => {
+  const s = shownDefeatSubject.value
+  return s === 'asset' || s === 'investigator' ? s : null
+})
+const shownInvestigatorCause = computed<InvestigatorDefeatCause>(() => {
+  const a = current.value
+  if (!a || shownDefeatSubject.value !== 'investigator') return 'neutral'
+  return investigatorDefeatCause(a.defeatedInvestigatorId, a.traumaRows, props.game)
+})
+const shownDefeat = computed(() => {
+  const s = shownDefeatSubject.value
+  return s === null ? null : s === 'enemy' ? 'enemy' : 'ours'
+})
+const enemyDefeat = computed(() => {
+  const a = current.value
+  if (!a || shownDefeatSubject.value !== 'enemy' || !a.enemyDefeatCause) return null
+  const damage = a.kill?.amount ?? 0
+  return {
+    cause: a.enemyDefeatCause,
+    damage,
+    ...enemyDefeatTiming(damage, a.enemyDefeatCause, 'scene'),
+  }
+})
+const announcerStyle = computed(() => {
+  const style: Record<string, string> = {}
+  if (current.value?.phase) style['--phase-tone'] = `var(--phase-${current.value.phase})`
+  if (enemyDefeat.value) style['--defeat-at'] = `${enemyDefeat.value.finisherAtMs}ms`
+  return Object.keys(style).length > 0 ? style : undefined
 })
 const shownVerb = computed(() => {
   const a = current.value
@@ -233,6 +647,18 @@ function enqueue(list: Row[], row: Row) {
   else list.push(row)
 }
 
+/* The enemy damage a queued row will land on the map (the hits setPlaying / addPlayingAttack play):
+ * held off the enemy's health until its blows land (useBoardHighlight's holdDamage). A face-off's
+ * enemy has already left the map. */
+function heldHits(a: Announcement): HeldHit[] {
+  if (a.cutin?.mode === 'faceoff') return []
+  if (a.cutin?.strikes?.length) return a.cutin.strikes.map(({ id, seq, fx, amount }) => ({ id, seq, fx, amount }))
+  return a.primary && a.amount > 0 && isAttackFx(a.effect) ? [{ id: a.primary, seq: a.seq, fx: a.effect, amount: a.amount }] : []
+}
+// What is still held for the row playing and those queued or waiting their turn; the rest is let go (pruneHeld).
+const liveHeld = () =>
+  new Set([...(current.value ? [current.value] : []), ...[...queue, ...[...waitingTurns].flat()].map((r) => r.a)].flatMap((a) => heldHits(a).map((h) => h.seq)))
+
 /* Their turn: the lock is free, or already the playback's. */
 function play(rows: Row[]) {
   waitingTurns.delete(rows)
@@ -245,9 +671,210 @@ function play(rows: Row[]) {
   void pump()
 }
 
+// A target's card on the map. A swarm card folded in its host's pill (SwarmPile) is not drawn until
+// the cut-in brings it out, so the camera frames that pill, where it comes out.
+function targetElement(tgt: { id: string; cardId: string | null }): HTMLElement | null {
+  const el = mapEntityElement(tgt.id) ?? mapEntityElement(tgt.cardId)
+  if (el) return el
+  const placement = props.game.enemies[tgt.id]?.placement
+  if (placement?.tag !== 'AsSwarm') return null
+  const host = mapEntityElement(placement.swarmHost)
+  const pile = host?.closest('.enemy--outer')?.querySelector<HTMLElement>(':scope > .swarm-pile') ?? host?.nextElementSibling
+  return pile instanceof HTMLElement && pile.classList.contains('swarm-pile') ? pile : host
+}
+
+async function playEdCutin(
+  next: Announcement,
+  cameraEngaged: boolean,
+): Promise<boolean> {
+  const ed = next.cutin!
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 1100
+  const container = document.querySelector<HTMLElement>('.location-cards-container')
+
+  let chained = cameraEngaged
+  let attackerEl = mapEntityElement(ed.attackerId) ?? mapEntityElement(ed.attackerCardId)
+  let targetEls = ed.targets
+    .map(targetElement)
+    .filter((el): el is HTMLElement => el !== null)
+
+  // If already zoomed from a previous consecutive attack, check whether the next pair's
+  // untransformed boxes are visible inside the map container. If off-view, zoom back out
+  // briefly so the scroller can bring them into view before zooming in.
+  if (chained && container && attackCutin.camera.value) {
+    const cRect = container.getBoundingClientRect()
+    const prev = attackCutin.camera.value
+    const checkEls = [...(attackerEl ? [attackerEl] : []), ...targetEls]
+    const allInView = checkEls.every((el) => {
+      const r = untransformRect(el.getBoundingClientRect(), cRect, prev)
+      return r.left >= -24 && r.right <= cRect.width + 24 && r.top >= -24 && r.bottom <= cRect.height + 24
+    })
+    if (!allInView) {
+      attackCutin.setCamera({ ...prev, tx: 0, ty: 0, zoom: 1, transitionMs: 240, zoomed: false })
+      await wait(240)
+      attackCutin.setCamera(null)
+      chained = false
+    }
+  }
+
+  if (!chained) {
+    const revealEls = [...(attackerEl ? [attackerEl] : []), ...targetEls]
+    if (revealEls.length > 0) await revealMapElements(revealEls)
+    if (!alive) return false
+    attackerEl = mapEntityElement(ed.attackerId) ?? mapEntityElement(ed.attackerCardId)
+    targetEls = ed.targets
+      .map(targetElement)
+      .filter((el): el is HTMLElement => el !== null)
+  }
+
+  let ribbonPlacement = ed.ribbonPlacement
+  let lungeX = ed.lungeX
+  let lungeY = ed.lungeY
+
+  if (container) {
+    const cRect = container.getBoundingClientRect()
+    const prevCam = chained ? attackCutin.camera.value : null
+    const attackerRect = attackerEl ? untransformRect(attackerEl.getBoundingClientRect(), cRect, prevCam) : null
+    const targetRects = targetEls.map((el) => untransformRect(el.getBoundingClientRect(), cRect, prevCam))
+    const computedCam = computeAttackCamera(
+      { width: cRect.width, height: cRect.height },
+      attackerRect,
+      targetRects,
+      {
+        direction: ed.direction,
+        isMobile,
+        isMassive: ed.targets.length > 1,
+        transitionMs: reduced ? 0 : chained ? 320 : 380,
+      },
+    )
+    ribbonPlacement = computedCam.ribbonPlacement
+    lungeX = computedCam.lungeX
+    lungeY = computedCam.lungeY
+    if (!reduced) attackCutin.setCamera(computedCam.camera)
+  }
+
+  // An enemy attack's row hits nothing yet: its wind-up alone (see onArrive).
+  const windupOnly = ed.direction === 'enemy' && ed.damage === 0 && ed.horror === 0
+  // Its assignment's strike goes straight on from the wind-up the camera still holds.
+  const fromReady = !windupOnly && chained && readyFor !== null && readyFor === ed.attackerId
+  readyFor = null
+  attackCutin.setActive({
+    ...ed,
+    chained,
+    phase: fromReady ? 'strike' : 'enter',
+    fromReady,
+    lungeX,
+    lungeY,
+    ribbonPlacement,
+  })
+  visible.value = true
+
+  if (!fromReady) {
+    await wait(reduced ? 100 : chained ? 300 : 420)
+    if (!alive) return false
+  }
+
+  if (windupOnly) {
+    attackCutin.setPhase('ready')
+    playSfx(next.sound)
+    highlight.setPlaying(next)
+    await wait(reduced ? 300 : ATTACK_READY_MS)
+    highlight.clearPlaying()
+    if (!alive) return false
+    readyFor = ed.attackerId
+  } else {
+    // Strike beat: the attacker lunges/recoils and the hit lands with it: an investigator's on the
+    // enemy's card, an enemy's on the asked investigator (kinds only; the tokens come as the
+    // assignment resolves).
+    attackCutin.setPhase('strike')
+    // The hit as the lunge lands (AttackCutinRibbon's keyframes).
+    const contact = reduced ? 0 : fromReady ? STRIKE_CONTACT_MS : ATTACK_CONTACT_MS
+    await wait(contact)
+    if (!alive) return false
+    const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
+    if (hit && (ed.damage > 0 || ed.horror > 0)) {
+      playSfx(ed.damage > 0 ? 'hit' : 'horror')
+      if (ed.damage > 0 && ed.horror > 0) playSfx('horror', { delay: 0.3 })
+      highlight.setPlaying({ ids: [hit.id], primary: hit.id, effect: 'hit', amount: ed.damage, horror: ed.horror, tokens: false })
+    } else {
+      playSfx(next.sound)
+      highlight.setPlaying(next)
+      // A volley: the other enemies' hits follow the first's, overlapping (volleyAnnouncements).
+      for (const [i, strike] of (ed.strikes ?? []).entries()) {
+        if (i === 0) {
+          highlight.addPlayingAttack(strike.id, strike)
+          continue
+        }
+        void wait(reduced ? 0 : strike.atMs).then(() => {
+          if (!alive || current.value?.seq !== next.seq) return
+          playSfx(next.sound)
+          highlight.addPlayingAttack(strike.id, strike)
+        })
+      }
+      // An investigator's gun: a tracer from the shooter's card to each shot's hole in the one shot
+      // (gunShots: the same holes its PlaybackFx opens), and what flies out the back.
+      const shooter = attackerEl?.getBoundingClientRect()
+      const shotAt = targetEls[0]?.getBoundingClientRect()
+      const box = container?.getBoundingClientRect()
+      const cur = attackCutin.active.value
+      if (!reduced && ed.direction === 'investigator' && ed.fx === 'firearm' && shooter && shotAt && box && cur) {
+        const x = shooter.left + shooter.width / 2 - box.left
+        const y = shooter.top + shooter.height / 2 - box.top
+        const spray = exitSpray(shotAt.width, 'card')
+        const shots = shotTimesMs(strikesFor('firearm', ed.damage)).map((at, i) => {
+          const [hx, hy] = gunHole(next.seq, i, 'card')
+          const to = [shotAt.left + (shotAt.width * hx) / 100 - box.left, shotAt.top + (shotAt.height * hy) / 100 - box.top] as const
+          return { at, ...shotLine([x, y], to), ...spray }
+        })
+        attackCutin.setActive({ ...cur, shot: { x, y, seed: next.seq, shots } })
+      }
+    }
+
+    // An investigator's attack plays a strike per point of damage (fxTiming): the strikes past
+    // the first hold the beat longer.
+    const extraMs = (fx: AttackFx | 'claw', damage: number) =>
+      reduced || ed.direction !== 'investigator' || fx === 'claw' ? 0
+      : fx === 'spell' ? spellHoldExtraMs(damage)
+      : strikeSpanMs(fx, strikesFor(fx, damage)) - strikeSpanMs(fx, 1)
+    // A volley holds until its last hit has played out.
+    const extraStrikesMs = Math.max(extraMs(ed.fx, ed.damage), ...(reduced ? [] : (ed.strikes ?? []).map((s) => s.atMs + extraMs(s.fx, s.amount))))
+    await wait((reduced ? 650 : fromReady ? 1100 : chained ? 940 : 1260) - contact + Math.max(0, extraStrikesMs))
+    highlight.clearPlaying()
+    if (!alive) return false
+  }
+
+  const nextIsEd = queue[0]?.a.cutin?.mode === 'ed'
+  if (nextIsEd && !reduced && attackCutin.camera.value) {
+    // Stay zoomed so the next consecutive attack pans directly to its pair.
+    await wait(90)
+    return true
+  }
+
+  // Final attack in chain: hide ribbon and zoom smoothly back out to 1x.
+  readyFor = null
+  attackCutin.setActive(null)
+  visible.value = false
+  if (!reduced && attackCutin.camera.value) {
+    attackCutin.setCamera({
+      ...attackCutin.camera.value,
+      tx: 0,
+      ty: 0,
+      zoom: 1,
+      transitionMs: 360,
+      zoomed: false,
+    })
+    await wait(360)
+  } else {
+    await wait(FADE_MS)
+  }
+  attackCutin.clear()
+  return false
+}
+
 async function pump() {
   if (pumping) return
   pumping = true
+  let cameraEngaged = false
   try {
     while (alive && queue.length > 0) {
       hold()
@@ -257,6 +884,49 @@ async function pump() {
       fast.value = burst
       current.value = next
       playback.playing.value = next.seq
+
+      if (next.cutin?.mode === 'ed') {
+        await nextTick()
+        cameraEngaged = await playEdCutin(next, cameraEngaged)
+        continue
+      }
+
+      if (cameraEngaged) {
+        attackCutin.clear()
+        cameraEngaged = false
+      }
+
+      if (next.cutin?.mode === 'faceoff' && next.cutin.defeat) {
+        const defeat = next.cutin.defeat
+        const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        attackCutin.setActive(next.cutin)
+        visible.value = true
+        if (defeat.preShots > 0) {
+          playSfx(ATTACK_SOUNDS[defeat.cause], { delay: defeat.strikeAtMs / 1000 })
+          playSfx(next.cutinDefeatSound, { delay: defeat.finisherAtMs / 1000 })
+        } else {
+          playSfx(ATTACK_SOUNDS[defeat.cause], { delay: Math.max(0, defeat.finisherAtMs - 80) / 1000 })
+          playSfx(next.cutinDefeatSound, { delay: defeat.finisherAtMs / 1000 })
+        }
+        await wait(reduced ? 1100 : defeat.sceneMs)
+        visible.value = false
+        await wait(FADE_MS)
+        attackCutin.clear()
+        continue
+      }
+
+      if (next.key === ASSIGN_KEY) {
+        // The hit on the asked investigator alone: no row to tell, so no 재생 모달.
+        highlight.setPlaying(next)
+        await nextTick()
+        await revealPlaybackAnchor()
+        playSfx(next.sound)
+        if (next.amount > 0 && next.horror > 0) playSfx('horror', { delay: 0.3 })
+        await wait(HIT_MS)
+        highlight.clearPlaying()
+        continue
+      }
+
       highlight.setPlaying(next)
       // Its place off the map's view: the map scrolls to it first, then the 재생 모달 shows
       // beside it (laid out with its place off the view, it would stay in the middle).
@@ -264,21 +934,40 @@ async function pump() {
       await revealPlaybackAnchor()
       if (!alive) break
       visible.value = true
-      // A kill: the shot, then the stamp as it lands (KILL_FX_MS in); else the row's own sound.
-      if (next.kill) {
-        playSfx(next.kill.fx)
-        playSfx(next.sound, { delay: KILL_FX_MS / 1000 })
-      } else playSfx(next.sound)
-      await wait(next.kill ? KILL_SCENE_MS : next.scene ? SCENE_MS : fast.value ? FAST_MS : NORMAL_MS)
+      // Enemy defeat: N >= 2 plays N-1 pre-shots first then the defeat finisher; N <= 1 plays
+      // only the finisher (cause's attack sound for 1-damage lethal hit, row sound for effect).
+      if (shownDefeatSubject.value === 'enemy' && next.enemyDefeatCause) {
+        const { preShots, strikeAtMs, finisherAtMs } = enemyDefeatTiming(next.kill?.amount ?? 0, next.enemyDefeatCause, 'scene')
+        if (preShots > 0) {
+          playSfx(ATTACK_SOUNDS[next.enemyDefeatCause], { delay: strikeAtMs / 1000 })
+          playSfx(next.sound, { delay: finisherAtMs / 1000 })
+        } else {
+          playSfx(next.kill ? ATTACK_SOUNDS[next.enemyDefeatCause] : next.sound, { delay: finisherAtMs / 1000 })
+        }
+      } else if (next.effect === 'hit' && next.amount > 0 && next.horror > 0) {
+        playSfx('hit')
+        playSfx('horror', { delay: 0.3 })
+      } else {
+        playSfx(next.sound)
+      }
+      const sceneMs =
+        shownDefeatSubject.value === 'investigator' ? INVESTIGATOR_DEFEAT_MS
+        : shownDefeatSubject.value === 'asset' ? ASSET_DEFEAT_MS
+        : shownDefeatSubject.value === 'enemy' && next.enemyDefeatCause
+          ? enemyDefeatTiming(next.kill?.amount ?? 0, next.enemyDefeatCause, 'scene').sceneMs
+        : SCENE_MS
+      await wait(next.scene ? sceneMs : fast.value ? FAST_MS : NORMAL_MS)
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
       highlight.clearPlaying()
     }
   } finally {
+    attackCutin.clear()
     highlight.clearPlaying()
     current.value = null
     playback.playing.value = null
+    highlight.pruneHeld(liveHeld())
     pumping = false
     burst = false
     release()
@@ -301,18 +990,42 @@ watch(
     // Undone before it was played: it did not happen.
     for (const rows of [queue, ...waitingTurns])
       for (let i = rows.length - 1; i >= 0; i--) if (rows[i].a.seq > kept) rows.splice(i, 1)
+    highlight.pruneHeld(liveHeld())
     lastSigs = sigs
     const rows: Row[] = []
     // props.game is still the state the seat answered in: the update is applied after its log.
     const echoes = spectate.value ? new Set<number>() : ownEchoes(props.game, props.playerId, fresh)
+    // Defeat rows already folded into an A killing face-off cut-in are skipped so they don't play twice.
+    const consumedDefeats = new Set<number>()
     for (const entry of fresh) {
+      // A row already played as another surface's resolution beat (DamageSoakModal) is consumed.
+      if (playback.handledSeqs.delete(entry.seq) || consumedDefeats.delete(entry.seq)) {
+        trace('handled', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
+        continue
+      }
+      // One effect on several enemies plays as one volley (volleyAnnouncements).
+      const volley = echoes.has(entry.seq) ? null : volleyAnnouncements(entry, entries, fresh)
+      if (volley) {
+        for (const seq of volley.consumed) consumedDefeats.add(seq)
+        for (const a of volley.beats) enqueue(rows, { a, header: false, seq: a.seq })
+        trace('volley', { seq: entry.seq, beats: volley.beats.map((b) => b.seq), consumed: volley.consumed })
+        continue
+      }
       // A row only repeating this seat's click isn't played, but still sounds as it lands.
-      if (echoes.has(entry.seq)) playSfx(logSound(entry))
+      if (echoes.has(entry.seq)) playSfx(logSound(entry, lookupTraits))
       const a = echoes.has(entry.seq) ? null : toAnnouncement(entry, entries, fresh)
+      if (a?.consumedDefeatSeq !== null && a?.consumedDefeatSeq !== undefined) {
+        consumedDefeats.add(a.consumedDefeatSeq)
+      }
       trace(echoes.has(entry.seq) ? 'echo' : a ? 'queued' : 'skipped', { seq: entry.seq, kind: entry.kind, body: entry.body[0] })
       // In play order already, so a reveal placed among them (lockQueue.ts) cuts them there.
       if (a) enqueue(rows, { a, header: entry.group?.role === 'GroupHeader', seq: a.seq })
     }
+    // 할당 전 재생: after the rows, in front of the question that asks it.
+    const after = (fresh[fresh.length - 1]?.seq ?? kept) + 0.5
+    for (const ask of firstAsks) rows.push(askRow(ask, after))
+    firstAsks = []
+    for (const row of rows) for (const hit of heldHits(row.a)) highlight.holdDamage(hit)
     if (rows.length === 0 && queue.length === 0 && !pumping) release()
     // Behind a reveal (or anything else queued first), these rows wait their turn.
     const cards = fresh.map((e) => ({ seq: e.seq, cards: logCardIds(e) }))
@@ -326,17 +1039,42 @@ lastSigs = logNews(new Map(), gameLog.value).sigs
 
 onBeforeUnmount(() => {
   alive = false
+  beforeApply.delete(onArrive)
+  attackCutin.clear()
   release()
 })
 </script>
 
 <template>
   <Teleport to="body">
+    <transition name="our-defeat">
+      <AttackFaceoffStage
+        v-if="current && visible && current.cutin?.mode === 'faceoff' && current.cutin.defeat"
+        :key="current.seq"
+        :cutin="current.cutin"
+      />
+    </transition>
+    <transition name="our-defeat">
+      <OurDefeatStage
+        v-if="current && visible && ourDefeatSubject && !current.cutin"
+        :subject="ourDefeatSubject"
+        :cause="shownInvestigatorCause"
+        :image="current.image"
+        :actor="current.actor"
+        :portrait="current.portrait"
+        :verb="shownVerb"
+        :sentence="current.sentence"
+        :parts="current.parts"
+        :log-cause="current.cause"
+      />
+    </transition>
     <div
-      v-if="current && visible && current.scene"
+      v-if="current && visible && current.scene && !ourDefeatSubject && !current.cutin"
       class="action-announcer__dim"
       :class="{
         'action-announcer__dim--loss': shownDefeat === 'ours' || current.effect === 'threat',
+        'action-announcer__dim--enemy': !!enemyDefeat,
+        'action-announcer__dim--enemy-spell': enemyDefeat?.cause === 'spell',
         // With no card to look at, the board steps back as far as behind the agenda/act screen.
         'fs-backdrop': !current.image && !current.phase,
         'action-announcer__dim--phase': current.phase,
@@ -345,7 +1083,7 @@ onBeforeUnmount(() => {
     />
     <transition name="announce">
       <div
-        v-if="current && visible"
+        v-if="current && visible && !ourDefeatSubject && !current.cutin"
         class="action-announcer"
         :class="{
           'action-announcer--fast': fast,
@@ -353,23 +1091,51 @@ onBeforeUnmount(() => {
           'action-announcer--scene': current.scene,
           'action-announcer--defeat': shownDefeat,
           'action-announcer--defeat-ours': shownDefeat === 'ours',
+          'action-announcer--enemy-defeat': !!enemyDefeat,
+          'action-announcer--enemy-spell': enemyDefeat?.cause === 'spell',
           'action-announcer--threat': current.scene && current.effect === 'threat',
           'action-announcer--title': current.scene && !current.image,
           'action-announcer--phase': current.phase,
         }"
-        :style="current.phase ? { '--phase-tone': `var(--phase-${current.phase})` } : undefined"
+        :style="announcerStyle"
         role="status"
         aria-live="polite"
       >
+        <EnemyDefeatArt
+          v-if="current.image && enemyDefeat"
+          :key="current.seq"
+          class="action-announcer__enemy-art"
+          :src="thumbOf(current.image, 240)"
+          :cause="enemyDefeat.cause"
+          :delay-ms="enemyDefeat.finisherAtMs"
+          :has-pre-shots="enemyDefeat.preShots > 0"
+          :pre-shots="enemyDefeat.preShots"
+          :strike-at-ms="enemyDefeat.strikeAtMs"
+          :seed="current.seq"
+        >
+          <PlaybackFx
+            v-if="enemyDefeat.preShots > 0"
+            :kind="enemyDefeat.cause"
+            :seed="current.seq"
+            :amount="enemyDefeat.damage"
+            :shots="enemyDefeat.preShots"
+            :show-tokens="false"
+          />
+        </EnemyDefeatArt>
         <div
-          v-if="current.image"
+          v-else-if="current.image"
           class="action-announcer__art-wrap"
-          :class="{ 'action-announcer__art-wrap--shot': current.kill }"
-          :style="{ '--stamp-at': `${KILL_FX_MS}ms` }"
         >
           <img :src="thumbOf(current.image, 240)" alt="" class="action-announcer__art" />
-          <PlaybackFx v-if="current.kill" :kind="current.kill.fx" :amount="current.kill.amount" />
-          <span v-if="shownDefeat" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
+          <PlaybackFx
+            v-if="current.hitArtFx"
+            :key="current.seq"
+            kind="hit"
+            :damage="current.amount"
+            :horror="current.horror"
+            :ghost-image="thumbOf(current.image, 240)"
+          />
+          <span v-if="shownDefeat === 'ours'" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>
         <!-- A scene with no card (a phase starting): its heading is the centrepiece, in the
              agenda/act screen's heading type (FocusStage's fs-eyebrow / fs-title). -->
@@ -389,6 +1155,7 @@ onBeforeUnmount(() => {
             <span>{{ current.actor }}</span>
           </div>
           <div v-if="shownVerb" class="action-announcer__verb">{{ shownVerb }}</div>
+          <span v-if="enemyDefeat" class="action-announcer__defeat-rule" aria-hidden="true" />
           <div class="action-announcer__sentence"><LogPartView v-for="(part, i) in current.parts ?? []" :key="i" :part="part" /><template v-if="!current.parts">{{ current.sentence }}</template></div>
           <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
         </div>
@@ -400,6 +1167,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .action-announcer {
   position: fixed;
+  /* drawn above a board view transition's cards, as its dim (.action-announcer__dim) */
+  view-transition-name: playback-announcer;
   /* The middle, centred on 40% of the height. */
   inset: 0 0 20% 0;
   margin: auto;
@@ -533,30 +1302,15 @@ onBeforeUnmount(() => {
   display: block;
 }
 
-/* The killing shot plays on the live enemy first: the card greys and the stamp lands
-   once it is done (--stamp-at). */
-.action-announcer__art-wrap--shot .action-announcer__art {
-  animation: announce-gray 250ms var(--stamp-at) both;
-}
-
-.action-announcer__art-wrap--shot .action-announcer__stamp {
-  animation: announce-stamp 200ms var(--stamp-at) ease-in both;
-}
-
-@keyframes announce-gray {
-  from { filter: none; }
-}
-
-@keyframes announce-stamp {
-  from { opacity: 0; scale: 1.8; }
-  to { opacity: 1; scale: 1; }
-}
-
 /* A scene: the card big in the middle over a dimmed board. An act or agenda is a
-   landscape card, an enemy a portrait one: fit either. A defeat is also stamped. */
+   landscape card, an enemy a portrait one: fit either. */
 .action-announcer__dim {
   position: fixed;
   inset: 0;
+  /* A board update that moves an entity runs a view transition (Game.vue), and its named board
+     cards (investigators, enemies) are drawn above the whole page meanwhile, over this scene too:
+     named, it is drawn in that layer as well, after them. */
+  view-transition-name: playback-dim;
   z-index: 1098;
   pointer-events: none;
 }
@@ -605,6 +1359,67 @@ onBeforeUnmount(() => {
 
 .action-announcer__dim--loss {
   background: radial-gradient(ellipse at center, rgba(60, 0, 0, 0.45), rgba(5, 8, 12, 0.7));
+}
+
+/* Enemy defeat dim: subtle candlelit brass wash (or deep violet wash for spell defeats). */
+.action-announcer__dim.action-announcer__dim--enemy {
+  background: radial-gradient(
+    ellipse 58% 56% at 44% 50%,
+    color-mix(in oklch, var(--usable) 16%, rgba(5, 8, 12, 0.65)),
+    rgba(4, 6, 10, 0.78)
+  );
+  animation: announce-fade 360ms ease-out both;
+}
+
+.action-announcer__dim.action-announcer__dim--enemy-spell {
+  background: radial-gradient(
+    ellipse 58% 58% at 44% 50%,
+    color-mix(in oklch, var(--mystic-dark) 26%, rgba(5, 6, 12, 0.7)),
+    rgba(4, 5, 10, 0.84)
+  );
+}
+
+.action-announcer--enemy-defeat {
+  gap: 20px;
+  padding: 16px 24px 16px 16px;
+}
+
+.action-announcer__enemy-art {
+  --defeat-art-max-width: 360px;
+  --defeat-art-max-height: 260px;
+}
+
+/* Hairline brass (or muted mystic) rule drawn under the enemy-defeat heading as it lands. */
+.action-announcer__defeat-rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin-top: 7px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--gothic-brass-strong), transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: announce-defeat-rule 420ms calc(var(--defeat-at, 160ms) + 200ms) ease-out both;
+}
+
+.action-announcer--enemy-spell .action-announcer__defeat-rule {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--mystic) 72%, var(--usable)),
+    color-mix(in oklch, var(--gothic-brass-strong) 45%, transparent),
+    transparent
+  );
+}
+
+@keyframes announce-defeat-rule {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 0.88;
+    transform: scaleX(1);
+  }
 }
 
 .action-announcer__stamp {
@@ -762,13 +1577,41 @@ onBeforeUnmount(() => {
     max-width: 100%;
     max-height: 36vh;
   }
+  .action-announcer--enemy-defeat {
+    gap: 12px;
+    padding: 14px 14px;
+  }
+  .action-announcer__enemy-art {
+    --defeat-art-max-width: 100%;
+    --defeat-art-max-height: 34vh;
+    margin-bottom: 4px;
+  }
+  .action-announcer__defeat-rule {
+    transform-origin: center center;
+    margin: 5px auto 0;
+    background: linear-gradient(90deg, transparent, var(--gothic-brass-strong), transparent);
+  }
+  .action-announcer--enemy-spell .action-announcer__defeat-rule {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklch, var(--mystic) 76%, var(--usable)),
+      transparent
+    );
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .action-announcer--title .fs-title,
   .action-announcer__key,
-  .action-announcer__rule {
+  .action-announcer__rule,
+  .action-announcer__dim--enemy {
     animation: none;
+  }
+  .action-announcer__defeat-rule {
+    animation: none;
+    opacity: 0.88;
+    transform: scaleX(1);
   }
 }
 
@@ -799,5 +1642,13 @@ onBeforeUnmount(() => {
 .announce-leave-to {
   opacity: 0;
   transform: translateY(10px) scale(0.97);
+}
+
+.our-defeat-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.our-defeat-leave-to {
+  opacity: 0;
 }
 </style>

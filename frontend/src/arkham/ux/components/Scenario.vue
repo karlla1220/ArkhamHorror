@@ -72,6 +72,8 @@ import { homebrewNamespaceOf, homebrewTotalsTokens } from '@/arkham/homebrewData
 import scenarioMetadata from '@/arkham/data/scenarios';
 import SkillTestFocusModal from '@/arkham/ux/components/SkillTestFocusModal.vue';
 import DamageSoakModal from '@/arkham/ux/components/DamageSoakModal.vue';
+import AttackCutinRibbon from '@/arkham/ux/components/AttackCutinRibbon.vue';
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin';
 import ScenarioDeck from '@/arkham/ux/components/ScenarioDeck.vue';
 import CthulhuBoard from '@/arkham/ux/components/TheDrownedCity/CthulhuBoard.vue';
 import LocationCell from '@/arkham/ux/components/LocationCell.vue';
@@ -267,6 +269,7 @@ const realityAcidLightRect = reactive({ left: 0, top: 0, width: 0, height: 0 })
 const locationMap = ref<Element | null>(null)
 const locationCardsContainer = ref<HTMLElement | null>(null)
 const scrollerRef = ref<HTMLElement | null>(null)
+const { containerStyle: attackContainerStyle, cameraStyle: attackCameraStyle } = useAttackCutin()
 const hiddenLocationActionEdges = ref({ top: false, right: false, bottom: false, left: false })
 const hasHiddenLocationActionEdge = computed(() => Object.values(hiddenLocationActionEdges.value).some(Boolean))
 const viewingDiscard = ref(false)
@@ -3346,11 +3349,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
           'location-cards-container--unlocked': locationsUnlocked,
           'location-cards-container--fullscreen': locationsFullscreen,
         }"
+        :style="attackContainerStyle"
         @dragover="onDragOverLocations"
         @drop="onDropLocation"
         @dblclick.passive="toggleZoom"
         @wheel.alt="handleZoomScroll"
       >
+        <AttackCutinRibbon />
         <FocusSurfaceBoundary name="TargetPromptBar" :resetKey="game.scenarioSteps">
           <TargetPromptBar :game="game" :playerId="playerId" @choose="choose" />
         </FocusSurfaceBoundary>
@@ -3428,6 +3433,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
         <div
           class="location-cards-scroller"
           ref="scrollerRef"
+          :style="attackCameraStyle"
           @pointerdown="onStagePointerDown"
           @pointermove="onStagePointerMove"
           @pointerup="onStagePointerUp"
@@ -4011,12 +4017,17 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   /* Leave room at the map edges for cards rotated beyond their layout boxes. */
   padding-inline: calc(var(--card-width) / 2);
   /* An engagement cluster of scene cards hangs out of a location's left column (it is right-aligned
-     there): the left edge leaves room for one card. */
-  padding-inline-start: max(calc(var(--card-width) / 2), var(--scene-enemy-width));
+     there): the left edge leaves room for one card, and one more with its gap for a swarm card
+     coming out of its host's pill to the left (SwarmPile). */
+  padding-inline-start: max(calc(var(--card-width) / 2), calc(var(--scene-enemy-width) * 2 + 16px));
   /* ...and at the top and bottom for the modifier pip, which is centred ON a
      card's corner and so hangs half outside it. Without this the stage's
      `overflow: hidden` slices the pips off the first and last rows. */
   padding-block: var(--modifier-pip-overhang);
+  /* ...and at the top for a massive enemy closing in on a first-row location: raised 45% of its
+     width (Location.vue), its diamonds rising 166/765 of its width past that (SceneEnemyStats).
+     Always, so the map doesn't move when one engages. */
+  padding-block-start: max(var(--modifier-pip-overhang), calc(var(--scene-enemy-width-massive) * (0.45 + 166 / 765) + 4px));
   position: relative;
   display: grid;
   row-gap: 16px;

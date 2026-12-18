@@ -16,6 +16,14 @@ export const logRefId = (part: LogPart | undefined): string | null => {
   return ref?.entityId ?? ref?.cardId ?? null
 }
 
+/** Every entity/card id a part names, unpacking LogList (e.g. log.enemyAttacks targets). */
+export const logRefIds = (part: LogPart | undefined): string[] => {
+  if (!part) return []
+  if (part.tag === 'LogList') return part.contents.flatMap(logRefIds)
+  const id = logRefId(part)
+  return id ? [id] : []
+}
+
 // The cards a row names, by card id: a reveal or draw is placed after its row by these (lockQueue.ts).
 export const logCardIds = (e: LogEntry): string[] =>
   Object.values(logHead(e)?.contents[1] ?? {})
@@ -27,8 +35,8 @@ export const logCardIds = (e: LogEntry): string[] =>
  * the row names. Read by var name: the engine's vars carry no order to go by. */
 const PRIMARY_VARS = ['target', 'location', 'enemy', 'investigator']
 export const logPrimaryId = (vars: Record<string, LogPart>): string | null =>
-  PRIMARY_VARS.map((name) => logRefId(vars[name])).find(Boolean) ??
-  Object.values(vars).map(logRefId).find(Boolean) ??
+  PRIMARY_VARS.flatMap((name) => logRefIds(vars[name]))[0] ??
+  Object.values(vars).flatMap(logRefIds)[0] ??
   null
 
 /** Whose it is: the investigator named, or the controller of the asset named. */
@@ -36,6 +44,7 @@ export function logOwner(game: Game, ref: LogRef | null): string | null {
   if (!ref?.entityId) return null
   if (ref.kind === 'RefInvestigator') return ref.entityId
   if (ref.kind === 'RefAsset') return game.assets?.[ref.entityId]?.controller ?? null
+  if (ref.kind === 'RefEvent') return game.events?.[ref.entityId]?.controller ?? null
   return null
 }
 

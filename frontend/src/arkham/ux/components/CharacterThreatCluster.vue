@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/ux/components/TokenPool.vue'
 import SceneEnemyFace from '@/arkham/ux/components/SceneEnemyFace.vue'
+import SwarmPile from '@/arkham/ux/components/SwarmPile.vue'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -20,6 +21,7 @@ const props = defineProps<{
   investigatorId: string
   playerId: string
 }>()
+const emit = defineEmits<{ choose: [value: number] }>()
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
@@ -40,6 +42,8 @@ const engagedEnemies = computed<Enemy[]>(() => {
       (enemy.engagedInvestigators ?? []).includes(props.investigatorId) &&
       // A massive enemy engages everyone at its location but stays there: Location's row draws it, once.
       enemy.placement.tag !== 'AtLocation' &&
+      // A swarm card is its host's: folded into the pill under it (SwarmPile), as on the map.
+      enemy.placement.tag !== 'AsSwarm' &&
       enemy.asSelfLocation === null &&
       !isCthulhuBoardEnemy(enemy.cardCode),
   )
@@ -92,9 +96,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 
 <template>
   <div v-if="engagedEnemies.length > 0" class="character-threat-cluster">
+    <template v-for="enemy in engagedEnemies" :key="enemy.id">
     <button
-      v-for="enemy in engagedEnemies"
-      :key="enemy.id"
       type="button"
       class="engaged-enemy-thumb"
       :class="{
@@ -124,7 +127,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       <SceneEnemyFace
         :image="cardImage(enemy.cardCode)"
         :enemy="enemy"
-        :shot="highlight.shotOf(enemy.id, enemy.cardId)"
+        :attack="highlight.attackOf(enemy.id, enemy.cardId)"
         :exhausted="enemy.exhausted"
         :playingThreat="highlight.isPlayingThreat(enemy.id, enemy.cardId)"
         :hovered="highlight.isHighlighted(enemy.id, enemy.cardId) && !highlight.isPlayingThreat(enemy.id, enemy.cardId) && !highlight.shotOf(enemy.id, enemy.cardId)"
@@ -134,8 +137,15 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       >
         <template #tokens><TokenPool :tokens="enemyTokens(enemy)" :target="enemyTarget(enemy.id)" /></template>
       </SceneEnemyFace>
-      <PlaybackFx v-if="highlight.shotOf(enemy.id, enemy.cardId)" kind="gunshot" :amount="highlight.shotOf(enemy.id, enemy.cardId)" />
+      <PlaybackFx
+        v-if="highlight.attackOf(enemy.id, enemy.cardId)"
+        :kind="highlight.attackOf(enemy.id, enemy.cardId)!.fx"
+        :amount="highlight.attackOf(enemy.id, enemy.cardId)!.amount"
+        :seed="highlight.attackOf(enemy.id, enemy.cardId)!.seq"
+      />
     </button>
+    <SwarmPile :host="enemy" :game="game" :playerId="playerId" side="left" @choose="emit('choose', $event)" />
+    </template>
   </div>
 </template>
 
@@ -184,8 +194,14 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 
 /* The next card rides up over the one before (body 655/765 of its width high, diamonds rising
    166/765 past its top): its diamonds over the lower 45% of the body above. */
-.engaged-enemy-thumb + .engaged-enemy-thumb {
+.engaged-enemy-thumb ~ .engaged-enemy-thumb {
   margin-top: calc(var(--scene-enemy-width) * -0.168);
+}
+
+/* After a host's swarm fanned out (SwarmPile's region round the host and its column), the next card
+   stands clear of that region instead of riding up over it: where the swarm ends shows. */
+.swarm-pile--fanned + .engaged-enemy-thumb {
+  margin-top: calc(var(--scene-enemy-width) * 0.217 + 8px);
 }
 
 /* Hovered (here or anywhere that hovers this enemy): on top of its neighbours, whole. */
