@@ -55,6 +55,9 @@ export interface AttackCutinState {
   attackerImage: string | null
   /** Full card / large art used for the A face-off panel. */
   attackerFaceoffImage: string | null
+  /** Where the attacker's picture is cropped: an investigator's portrait as is, a source card (no
+   * investigator behind it) at its art (artCrop). */
+  attackerArtPosition?: string
   /** Weapon / card source name, only when the backend log names a card. */
   weaponName: string | null
   /** Its card, drawn as the seal chip (.seal-ref) the skill test names its cause with. */

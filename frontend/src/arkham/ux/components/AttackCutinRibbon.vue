@@ -153,6 +153,7 @@ const subtitle = computed(() => {
             :src="activeEd.attackerImage"
             alt=""
             class="attack-cutin-ribbon__attacker-img"
+            :style="activeEd.attackerArtPosition ? { objectPosition: activeEd.attackerArtPosition } : undefined"
             draggable="false"
           />
         </div>
