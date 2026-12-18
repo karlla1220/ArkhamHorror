@@ -394,7 +394,7 @@ test('할당 전 재생: a damage assignment asked for the first time, once', as
     assets: {}, enemies: {}, locations: {}, question, enemyAttackTargets: [],
   })
   const first = game({ p1: ask(2) })
-  assert.deepEqual(firstAssignments(first, {}), [{ investigatorId: 'inv-1', damage: 2, horror: 1 }])
+  assert.deepEqual(firstAssignments(first, {}), [{ investigatorId: 'inv-1', damage: 2, horror: 1, attackerId: 'enemy-1' }])
   // The same question again (another update while it waits): not asked anew.
   assert.deepEqual(firstAssignments(first, first.question), [])
   // The next question of the same assignment: a pick is counted.
