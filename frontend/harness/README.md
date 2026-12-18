@@ -172,6 +172,8 @@ before/after view. A run of more than one scenario also writes
 | `failed-skill-test` | Grasping Hands with a forced auto-fail: failure in every window, then its 3 damage | ~20 s |
 | `act-advance` | 2 clues each, Daisy spends them on Trapped from her window, the act spotlight, Roland resolves it | ~45 s |
 | `investigator-defeat` | an attack of opportunity defeats Roland; new lead, the enemy re-engages, play goes on | ~25 s |
+| `enemy-attack-hit` | the Ghoul Minion's attack of opportunity on Roland: its row winds up, then with his assignment it lunges and hits before the assignment modal, in his window and Daisy's | ~7 s |
+| `enemy-attack-dodge` | Roland Dodges that attack: its wind-up only, no lunge, hit or assignment in either window, no damage | ~7 s |
 | `card-commit` | Roland, Daisy and Wendy commit to Roland's test (Wendy takes hers back); the result counts them | ~25 s |
 | `hide-card` | Roland hides Guard Dog from its HUD tile (a phone: from its card view), it stays hidden over a reload, and comes back out from the Hidden popover | ~7 s |
 | `forced-triggers` | two Dissonant Voices on Roland fire together at the end of the round: the centre modal with one tile each (the reaction dock stays empty), then the one left as its card and 계속; both discarded | ~19 s |
