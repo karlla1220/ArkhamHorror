@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { mapEntityElement } from '@/arkham/boardAnchor'
 import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
@@ -14,10 +14,37 @@ const cutin = useAttackCutin()
 const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.active.value : null))
 const camera = computed(() => cutin.camera.value)
 
+/* The targets stand above the spotlight's dark (a hit's FX, the horror's blue above all, must
+ * not be dimmed or tinted by it). The spotlight is outside the camera's layer, so no z-index can
+ * lift a card over it: it leaves a hole over each target instead, measured once the camera has
+ * settled. */
+const vignette = ref<HTMLElement | null>(null)
+const holes = ref<{ x: number; y: number; w: number; h: number }[]>([])
+let holeTimer: ReturnType<typeof setTimeout> | null = null
+function measureHoles() {
+  const a = activeEd.value
+  const box = vignette.value?.getBoundingClientRect()
+  if (!a || !box) return void (holes.value = [])
+  const pad = 4
+  holes.value = a.targets.flatMap((t) => {
+    const r = cardOf(t.id, t.cardId)?.getBoundingClientRect()
+    return r ? [{ x: r.left - box.left - pad, y: r.top - box.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }] : []
+  })
+}
 const vignetteStyle = computed(() => {
   const cam = camera.value
   if (!cam) return undefined
+  const mask = holes.value.length
+    ? {
+        maskImage: ['linear-gradient(#000 0 0)', ...holes.value.map(() => 'linear-gradient(#000 0 0)')].join(', '),
+        maskSize: ['100% 100%', ...holes.value.map((h) => `${h.w}px ${h.h}px`)].join(', '),
+        maskPosition: ['0 0', ...holes.value.map((h) => `${h.x}px ${h.y}px`)].join(', '),
+        maskRepeat: 'no-repeat',
+        maskComposite: 'exclude',
+      }
+    : {}
   return {
+    ...mask,
     '--spot-x': `${cam.spotX}px`,
     '--spot-y': `${cam.spotY}px`,
     '--spot-rx': `${cam.spotRx}px`,
@@ -57,12 +84,19 @@ watch(
       marked.push(el)
     }
     put(cardOf(a.attackerId, a.attackerCardId), motion ? `attacker ${motion}` : 'attacker')
+    // Where the targets are now, and again once the camera's move has ended.
+    if (holeTimer !== null) clearTimeout(holeTimer)
+    measureHoles()
+    holeTimer = setTimeout(measureHoles, (camera.value?.transitionMs ?? 0) + 30)
     const brace = strike && a.damage === 0 && a.horror === 0
     for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
   },
   { flush: 'post' },
 )
-onBeforeUnmount(unmark)
+onBeforeUnmount(() => {
+  unmark()
+  if (holeTimer !== null) clearTimeout(holeTimer)
+})
 
 const subtitle = computed(() => {
   const a = activeEd.value
@@ -77,6 +111,7 @@ const subtitle = computed(() => {
   <transition name="cutin-vig">
     <div
       v-if="activeEd && camera"
+      ref="vignette"
       class="attack-cutin-vignette"
       :class="`attack-cutin-vignette--${activeEd.direction}`"
       :style="vignetteStyle"

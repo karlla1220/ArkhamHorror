@@ -107,16 +107,17 @@ const tokens = computed(() =>
 }
 
 .playback-fx__edge--damage {
+  /* Kept light: a heavy inner wash reddened the whole card and buried the slash. */
   box-shadow:
-    inset 0 0 0 2px color-mix(in oklch, var(--damage-token-ink) 92%, white),
-    inset 0 0 18px 4px color-mix(in oklch, var(--threat) 82%, transparent);
+    inset 0 0 0 1.5px color-mix(in oklch, var(--damage-token-ink) 80%, white),
+    inset 0 0 12px 2px color-mix(in oklch, var(--threat) 55%, transparent);
   animation: fx-edge 560ms 0ms ease-out forwards;
 }
 
 .playback-fx__edge--horror {
   box-shadow:
-    inset 0 0 0 2.5px #7498ff,
-    inset 0 0 22px 5px color-mix(in oklch, var(--horror-token-ink) 88%, transparent);
+    inset 0 0 0 2px #7498ff,
+    inset 0 0 15px 3px color-mix(in oklch, var(--horror-token-ink) 62%, transparent);
   animation: fx-edge 720ms var(--horror-delay, 0ms) ease-out forwards;
 }
 
