@@ -2,15 +2,18 @@
 // - The test's cause line with a long weapon and a long enemy is one line where the head is wide
 //   enough for it (a fold, a desktop; a phone wraps it) and never lies over what is under the head.
 // - A bystander's asset under an enemy at the same place (The Last King): the enemy does not cover it.
+// - More cards at one place than three cards' height: the column stays that high, every card's top is
+//   in view over the one above, and a mouse over the column moves nothing.
 // - Tough Crowd stands next to the agenda; at the round's end its forced ability asks on its own
 //   screen, and the popover of the agenda's strip does not open over it.
 import { closeReveals, id, enemy, fight, everyWindow, surface } from '../steps.mjs'
 import { DEVICES } from '../devices.mjs'
+import { debug } from '../engine.mjs'
 
 export const fixture = 'gathering-3p.json'
 const [CROWD, MAN, GUN, DIANNE, CONSTANCE] = [981, 982, 983, 984, 985].map(id)
 
-export async function setup({ engine, debug }) {
+export async function setup({ engine }) {
   for (const [cid, code] of [[MAN, '03059'], [GUN, '01006'], [CONSTANCE, '03076a'], [DIANNE, '03081'], [CROWD, '03083']]) {
     await engine.raw(debug.createCard(cid, code))
     await engine.raw(debug.placeCard('c01001', cid))
@@ -25,6 +28,18 @@ export async function setup({ engine, debug }) {
   await engine.raw({ tag: 'EngageMessage', contents: { tag: 'EngageEnemy_', contents: ['c01001', man.id, null, false] } })
 }
 
+const COLUMN = '.location-asset-column:has(.asset--outer)'
+// The column's cards, top to bottom: where each stands, and whether the middle of its top edge is its own.
+const column = (p) =>
+  p.locator(COLUMN).first().evaluate((el) => ({
+    height: el.getBoundingClientRect().height / (el.getBoundingClientRect().width / el.offsetWidth),
+    max: parseFloat(getComputedStyle(el).maxHeight),
+    cards: [...el.children].map((k) => {
+      const r = k.querySelector('img.card').getBoundingClientRect()
+      return { y: Math.round(r.top), own: k.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 4)) }
+    }),
+  }))
+
 const box = (p, sel) => p.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right } })
 const modal = (p) => p.locator('.forced-trigger-stage')
 
@@ -35,11 +50,42 @@ export const steps = [
     shot: 'mixed-column',
     run: async (c) => {
       const p = c.page('roland')
-      const column = '.location-asset-column:has(.asset--outer)'
-      const asset = await box(p, `${column} .asset--outer img.card`)
-      const face = await box(p, `${column} .enemy--outer img.card--scene`)
+      const asset = await box(p, `${COLUMN} .asset--outer img.card`)
+      const face = await box(p, `${COLUMN} .enemy--outer img.card--scene`)
       if (asset.top < face.bottom) throw new Error(`the enemy ends at ${face.bottom}, over the asset from ${asset.top}`)
       return `gap ${Math.round(asset.top - face.bottom)}px`
+    },
+  },
+  {
+    name: 'four more assets there: the column stays within its height, each card shows its top',
+    run: async (c) => {
+      const g = await c.engine.get()
+      const at = { tag: 'AtLocation', contents: Object.values(g.locations).find((l) => l.cardCode === 'c01111').id }
+      for (const [i, code] of ['03077', '03078', '03079', '03080'].entries()) {
+        await c.engine.raw(debug.createCard(id(990 + i), code))
+        await c.engine.raw(debug.placeCard('c01001', id(990 + i)))
+        const asset = Object.values((await c.engine.get()).assets).find((a) => a.cardCode === `c${code}`)
+        await c.engine.raw({ tag: 'PlaceAsset', contents: [asset.id, at] })
+      }
+      const p = c.page('roland')
+      await c.until('the cards there', async () => ((await p.locator(`${COLUMN} .asset--outer`).count()) === 5 ? true : 'not yet'))
+      await c.sleep(1000)
+      const before = await column(p)
+      if (before.height > before.max + 1) throw new Error(`the column is ${before.height}px, over ${before.max}px`)
+      const hidden = before.cards.filter((k) => !k.own).length
+      if (hidden) throw new Error(`${hidden} card(s) with their top covered: ${JSON.stringify(before.cards)}`)
+      if (!c.touch) {
+        // The bare mouse: a locator's hover() may scroll the map to its target.
+        const last = await box(p, `${COLUMN} > :last-child img.card`)
+        await p.mouse.move((last.left + last.right) / 2, last.top + 20)
+        await c.sleep(500)
+        const after = await column(p)
+        if (after.cards.some((k, i) => k.y !== before.cards[i].y)) throw new Error(`a hover moved the cards: ${JSON.stringify(after.cards)}`)
+        await p.mouse.move(5, 5)
+        await c.sleep(300)
+      }
+      await c.shot('full-column', ['roland'])
+      return `${Math.round(before.height)}px of ${before.max}px`
     },
   },
   {
