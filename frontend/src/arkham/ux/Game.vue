@@ -5307,6 +5307,12 @@ header {
   }
 }
 
+/* The site bar's user menu drops over the game bar, which stands above the site bar (z-index above);
+   only while open, so a full-screen scene still dims the site bar. */
+:global(#app #nav:has(.user-dropdown)) {
+  z-index: 1011;
+}
+
 .game-bar-item.active,
 .game-bar-item:hover {
   background: rgba(0, 0, 0, 0.21);
