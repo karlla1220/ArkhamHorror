@@ -61,9 +61,13 @@ const flashStyle = computed(() => {
   <span class="enemy-defeat-art__blade-gap" aria-hidden="true" />
   <div class="enemy-defeat-art__half enemy-defeat-art__half--top" :style="parting.a">
     <img :src="src" :alt="alt" class="enemy-defeat-art__img" draggable="false" />
+    <span class="enemy-defeat-art__tone enemy-defeat-art__tone--grey" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
+    <span class="enemy-defeat-art__tone enemy-defeat-art__tone--impact" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
   </div>
   <div class="enemy-defeat-art__half enemy-defeat-art__half--bot" :style="parting.b">
     <img :src="src" alt="" aria-hidden="true" class="enemy-defeat-art__img" draggable="false" />
+    <span class="enemy-defeat-art__tone enemy-defeat-art__tone--grey" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
+    <span class="enemy-defeat-art__tone enemy-defeat-art__tone--impact" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
   </div>
   <div v-if="$slots.default" class="enemy-defeat-art__slot enemy-defeat-art__slot--clear">
     <slot />
@@ -131,6 +135,9 @@ const flashStyle = computed(() => {
   z-index: 8;
   pointer-events: none;
   overflow: visible;
+  /* The last swing goes slowly. Faded whole, on the svg: faded inside it, its glow is painted again
+     every frame. (The hairlines are gone before it starts to go.) */
+  animation: ed-blade-linger 1600ms var(--defeat-at) linear forwards;
 }
 
 .enemy-defeat-art__blade-needle,
@@ -138,11 +145,9 @@ const flashStyle = computed(() => {
   clip-path: circle(0% at var(--from-x) var(--from-y));
 }
 
-/* The last swing: sweeps in from where the cut starts, holds bright, and goes slowly. */
+/* The last swing: sweeps in from where the cut starts, holds bright. */
 .enemy-defeat-art__blade-needle {
-  animation:
-    ed-blade-sweep 120ms var(--defeat-at) cubic-bezier(0.1, 0.9, 0.2, 1) forwards,
-    ed-blade-linger 1600ms var(--defeat-at) linear forwards;
+  animation: ed-blade-sweep 120ms var(--defeat-at) cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
 }
 
 .enemy-defeat-art__blade-glow {
@@ -173,10 +178,10 @@ const flashStyle = computed(() => {
 }
 
 @keyframes ed-blade-impact {
-  0% { filter: none; }
-  15% { filter: brightness(2.6) contrast(1.6) saturate(0); }
-  45% { filter: brightness(1.3); }
-  100% { filter: none; }
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  45% { opacity: 0.2; }
+  100% { opacity: 0; }
 }
 
 /* The halves part along the cut (eased out), hang a beat, then fall away (eased in): the whole
@@ -203,40 +208,30 @@ const flashStyle = computed(() => {
   object-position: var(--defeat-art-position, 50% 50%);
 }
 
-/* The impact frame first (it wins while both run): the art flashes once as the last blade lands. */
-.enemy-defeat-art__half--top .enemy-defeat-art__img {
-  animation:
-    ed-tone-sepia-top 440ms calc(var(--defeat-at) + 140ms) ease-out both,
-    ed-blade-impact 220ms calc(var(--defeat-at) + 20ms) linear;
+/* The impact frame: the art flashes once as the last blade lands; then it goes grey. */
+.enemy-defeat-art__half .enemy-defeat-art__tone--impact {
+  animation: ed-blade-impact 220ms calc(var(--defeat-at) + 20ms) linear;
 }
 
-.enemy-defeat-art__half--bot .enemy-defeat-art__img {
-  animation:
-    ed-tone-sepia-bot 480ms calc(var(--defeat-at) + 140ms) ease-out both,
-    ed-blade-impact 220ms calc(var(--defeat-at) + 20ms) linear;
+.enemy-defeat-art__half .enemy-defeat-art__tone--impact > .enemy-defeat-art__img {
+  filter: brightness(2.6) contrast(1.6) saturate(0);
+}
+
+.enemy-defeat-art__half .enemy-defeat-art__tone--grey {
+  animation: ed-fade-in 460ms calc(var(--defeat-at) + 140ms) ease-out forwards;
+}
+
+.enemy-defeat-art__half--top .enemy-defeat-art__tone--grey > .enemy-defeat-art__img {
+  filter: grayscale(0.8) sepia(0.18) brightness(0.74) contrast(1.06);
+}
+
+.enemy-defeat-art__half--bot .enemy-defeat-art__tone--grey > .enemy-defeat-art__img {
+  filter: grayscale(0.92) sepia(0.16) brightness(0.54) contrast(1.1);
 }
 
 @keyframes ed-flash-pop { 0% { opacity: 0; } 25% { opacity: 0.9; } 100% { opacity: 0; } }
 
-@keyframes ed-tone-sepia-top {
-  0% { filter: none; }
-  100% { filter: grayscale(0.8) sepia(0.18) brightness(0.74) contrast(1.06); }
-}
-
-@keyframes ed-tone-sepia-bot {
-  0% { filter: none; }
-  100% { filter: grayscale(0.92) sepia(0.16) brightness(0.54) contrast(1.1); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .enemy-defeat-art__half--top .enemy-defeat-art__img {
-    filter: grayscale(0.8) sepia(0.18) brightness(0.74) contrast(1.06);
-  }
-
-  .enemy-defeat-art__half--bot .enemy-defeat-art__img {
-    filter: grayscale(0.92) sepia(0.16) brightness(0.54) contrast(1.1);
-  }
-
   .enemy-defeat-art__half,
   .enemy-defeat-art__blade-gap {
     animation: none !important;

@@ -151,6 +151,25 @@ const rootStyle = computed(() => ({
   border-radius: inherit;
 }
 
+/* The picture in another tone (lit, grey), laid over it: a copy that wears the filter once, its
+   wrapper faded in and out. Never an animated `filter` on the picture: that is worked out again
+   over the whole picture every frame, from the moment the animation is waiting to start, and on a
+   slow GPU took the face-off to 35 fps. */
+.enemy-defeat-art__tone {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.enemy-defeat-art__tone > .enemy-defeat-art__img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+}
+
 .enemy-defeat-art__slot {
   position: absolute;
   inset: 0;
@@ -185,6 +204,14 @@ const rootStyle = computed(() => ({
   .enemy-defeat-art__img,
   .enemy-defeat-art__slot--clear {
     animation: none !important;
+  }
+
+  .enemy-defeat-art__tone {
+    animation: none !important;
+  }
+
+  .enemy-defeat-art__tone--grey {
+    opacity: 1;
   }
 
   .enemy-defeat-art__slot--clear {
