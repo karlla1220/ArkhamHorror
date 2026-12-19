@@ -185,19 +185,6 @@ export function createActionHub(
   }
 }
 
-const boardGameKey: InjectionKey<ComputedRef<Game>> = Symbol('boardGame')
-
-/** The game the board draws, for what is drawn many times or on every screen. As a `game` prop
- *  it is a new object on every update and re-renders its component each time; read here, inside
- *  a computed, it re-renders only when the computed's result changes. So: no read of it in a
- *  template, and a computed that builds an object or array returns the old one while equal
- *  (shareUnchanged). */
-export function useBoardGame(): ComputedRef<Game> {
-  const game = inject(boardGameKey, null)
-  if (!game) throw new Error('useBoardGame() requires a provideActionHub() ancestor')
-  return game
-}
-
 export function provideActionHub(
   game: () => Game,
   playerId: () => string,
@@ -205,7 +192,6 @@ export function provideActionHub(
 ): ActionHubContext {
   const ctx = createActionHub(game, playerId, highlightStore)
   provide(actionHubKey, ctx)
-  provide(boardGameKey, computed(game))
   return ctx
 }
 

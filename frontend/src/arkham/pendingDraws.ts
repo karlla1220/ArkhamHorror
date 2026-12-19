@@ -1,6 +1,7 @@
 import { computed, inject, toValue, type InjectionKey, type MaybeRefOrGetter, type Ref } from 'vue'
 import { cardId, type Card } from '@/arkham/types/Card'
 import { choices, type Game } from '@/arkham/types/Game'
+import { gameState } from '@/arkham/liveGame'
 
 export type PendingDraw = {
   investigatorId: string
@@ -30,6 +31,7 @@ export type PendingDraw = {
  * matches nothing and keeps its card, which is what should happen there.
  */
 export function pendingDraws(game: Game, playerId: string): PendingDraw[] {
+  game = gameState(game)
   let byPlayer = cache.get(game)
   if (!byPlayer) {
     byPlayer = new Map()

@@ -766,6 +766,7 @@ function pageHand(step: 1 | -1) {
           <HandCard
             v-if="topOfHunchDeck && topOfHunchDeckRevealed"
             :card="topOfHunchDeck"
+            :game="game"
             :ownerId="investigator.id"
             :playerId="playerId"
             @choose="$emit('choose', $event)"
@@ -853,6 +854,7 @@ function pageHand(step: 1 | -1) {
           <GroupItem v-for="(cardId, idx) in handKeys" :key="cardId">
           <HandCard
             :card="handById.get(cardId)!"
+            :game="game"
             :playerId="playerId"
             :ownerId="id"
             :style="handFanCardStyle(idx)"
