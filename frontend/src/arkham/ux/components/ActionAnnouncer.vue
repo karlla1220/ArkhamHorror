@@ -275,6 +275,9 @@ function unpackLogRefs(part: LogPart | undefined): LogRef[] {
   return []
 }
 
+// The ribbon's attacker at its largest (AttackCutinRibbon): a card's longest side, its art zoomed 2.1x.
+const RIBBON_ART_PX = 430
+
 function buildTargetChip(ref: LogRef): AttackCutinTarget {
   const id = ref.entityId ?? ref.cardId ?? ''
   if (ref.kind === 'RefInvestigator') {
@@ -297,6 +300,7 @@ function buildTargetChip(ref: LogRef): AttackCutinTarget {
     name: code ? lookupCardName(dbCards, code, code) : id,
     image: code ? thumbOf(cardImage(code), 240) : null,
     isInvestigator: false,
+    crop: code ? artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code) : undefined,
   }
 }
 
@@ -317,8 +321,9 @@ function enemyAttackCutin(
     attackerId: enemyId,
     attackerCardId: enemy?.cardId ?? enemyRef?.cardId ?? null,
     attackerName: enemyCode ? lookupCardName(dbCards, enemyCode, enemyCode) : '',
-    attackerImage: enemyCode ? thumbOf(cardImage(enemyCode), 240) : null,
+    attackerImage: enemyCode ? thumbOf(cardImage(enemyCode), RIBBON_ART_PX) : null,
     attackerFaceoffImage: enemyCode ? cardImage(enemyCode) : null,
+    attackerArtPosition: enemyCode ? artCrop('enemy') : undefined,
     weaponName: null,
     verb: targets.length > 1 ? t('hud.announce.verb.massiveAttack') : t('hud.announce.verb.enemyAttacks'),
     targets,
@@ -330,7 +335,6 @@ function enemyAttackCutin(
     phase: 'enter',
     lungeX: -1,
     lungeY: 0,
-    ribbonPlacement: 'bottom',
   }
 }
 
@@ -379,7 +383,7 @@ function buildAttackCutin(
   const targetChip = buildTargetChip(targetRef)
   const weaponName = inv && sourceCode ? lookupCardName(dbCards, sourceCode, '') || null : null
   const attackerName = inv ? localizedInvestigatorName(inv.name.title) : lookupCardName(dbCards, sourceCode!, sourceCode!)
-  const attackerPortrait = inv ? portraitThumb(inv.cardCode, '', 130) : thumbOf(cardImage(sourceCode!), 240)
+  const attackerPortrait = inv ? portraitThumb(inv.cardCode, '', 240) : thumbOf(cardImage(sourceCode!), RIBBON_ART_PX)
   // The face-off sets the two illustrations full-bleed against each other: the printed portrait.
   const attackerCardArt = inv ? portraitImage(inv.cardCode) : cardImage(sourceCode!)
   const attackerArtPosition = inv ? undefined : artCrop(dbCards.getDbCard(sourceCode!.replace(/^c/, ''))?.type_code)
@@ -416,7 +420,6 @@ function buildAttackCutin(
         phase: 'enter',
         lungeX: 1,
         lungeY: 0,
-        ribbonPlacement: 'bottom',
       },
       defeatSound: logSound(pairedDefeat, lookupTraits),
       consumedDefeatSeq: pairedDefeat.seq,
@@ -444,7 +447,6 @@ function buildAttackCutin(
       phase: 'enter',
       lungeX: 1,
       lungeY: 0,
-      ribbonPlacement: 'bottom',
     },
     defeatSound: null,
     consumedDefeatSeq: null,
@@ -737,7 +739,8 @@ async function playEdCutin(
   const fromReady = !windupOnly && chained && readyFor !== null && readyFor === ed.attackerId
   readyFor = null
 
-  let ribbonPlacement = ed.ribbonPlacement
+  // A strike from the held wind-up keeps the wind-up's ribbon where it is, as it keeps the camera.
+  let ribbon = fromReady ? attackCutin.active.value?.ribbon : undefined
   let lungeX = ed.lungeX
   let lungeY = ed.lungeY
 
@@ -754,10 +757,11 @@ async function playEdCutin(
         direction: ed.direction,
         isMobile,
         isMassive: ed.targets.length > 1,
+        still: reduced,
         transitionMs: reduced ? 0 : chained ? 320 : 380,
       },
     )
-    ribbonPlacement = computedCam.ribbonPlacement
+    ribbon ??= computedCam.ribbon
     lungeX = computedCam.lungeX
     lungeY = computedCam.lungeY
     // A strike from the held wind-up keeps the camera where it is: the attacker, measured pulled
@@ -772,7 +776,7 @@ async function playEdCutin(
     fromReady,
     lungeX,
     lungeY,
-    ribbonPlacement,
+    ribbon,
   })
   visible.value = true
 

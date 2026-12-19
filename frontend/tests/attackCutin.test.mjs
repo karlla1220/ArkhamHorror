@@ -25,6 +25,16 @@ const rect = (left, top, width, height) => ({
   height,
 })
 
+// The ribbon stands right by the cards as the camera draws them, off them and inside the map.
+function besideCards({ camera, ribbon }, container, cards, side) {
+  const top = Math.min(...cards.map((c) => c.top)) * camera.zoom + camera.ty
+  const bottom = Math.max(...cards.map((c) => c.bottom)) * camera.zoom + camera.ty
+  const gap = side === 'under' ? ribbon.top - bottom : top - (ribbon.top + ribbon.height)
+  assert.ok(gap > 0 && gap < 40, `ribbon ${side} the cards by ${gap}px`)
+  assert.ok(top >= 0 && bottom <= container.height, `cards clipped: ${top}..${bottom}`)
+  assert.ok(ribbon.top >= 0 && ribbon.top + ribbon.height <= container.height, `ribbon clipped: ${ribbon.top}`)
+}
+
 test('attack cut-in camera: PC 1v1 zooms up to ~2.1x, aims lunge vector, and keeps ribbon off the pair', async (t) => {
   const { computeAttackCamera } = await load(t)
   const container = { width: 1200, height: 700 }
@@ -38,7 +48,7 @@ test('attack cut-in camera: PC 1v1 zooms up to ~2.1x, aims lunge vector, and kee
   })
 
   assert.ok(res.camera.zoom >= 1.8 && res.camera.zoom <= 2.1, `unexpected zoom ${res.camera.zoom}`)
-  assert.equal(res.ribbonPlacement, 'bottom', 'upper-half pair leaves bottom clear for the ribbon')
+  besideCards(res, container, [roland, ghoul], 'under')
   assert.ok(res.lungeX > 0.9, `expected rightward lunge, got ${res.lungeX}`)
   assert.equal(res.camera.zoomed, true)
 })
@@ -55,7 +65,7 @@ test('attack cut-in camera: lower-half pair moves ribbon to top so cards are not
     isMassive: false,
   })
 
-  assert.equal(res.ribbonPlacement, 'top', 'lower-half pair places ribbon at top of map container')
+  besideCards(res, container, [enemy, inv], 'over')
   assert.ok(res.lungeX < -0.9, `expected leftward enemy lunge, got ${res.lungeX}`)
 })
 
@@ -78,6 +88,26 @@ test('attack cut-in camera: mobile massive attack clamps zoom dynamically so wid
   const zoomedRight = res.camera.tx + 340 * res.camera.zoom
   assert.ok(zoomedLeft >= 0, `Roland clipped off left edge: ${zoomedLeft}`)
   assert.ok(zoomedRight <= container.width, `Daisy clipped off right edge: ${zoomedRight}`)
+})
+
+test('attack cut-in camera: a pair too far apart zooms out until both and the ribbon fit; reduced motion moves nothing', async (t) => {
+  const { computeAttackCamera } = await load(t)
+  const container = { width: 1000, height: 600 }
+  const pair = [rect(100, 0, 80, 100), rect(700, 560, 90, 100)]
+  const options = { direction: 'enemy', isMobile: false, isMassive: false }
+  const res = computeAttackCamera(container, pair[0], [pair[1]], options)
+  assert.ok(res.camera.zoom < 1, `zoom ${res.camera.zoom}`)
+  besideCards(res, container, pair, 'under')
+
+  // An enemy under its target pulls back down, toward the ribbon: still off it.
+  const stacked = [rect(300, 160, 80, 100), rect(300, 40, 90, 100)]
+  const back = computeAttackCamera(container, stacked[0], [stacked[1]], options)
+  besideCards(back, container, [stacked[1], rect(300, 180, 80, 100)], 'under')
+
+  const near = [rect(100, 100, 80, 100), rect(200, 100, 90, 100)]
+  const still = computeAttackCamera(container, near[0], [near[1]], { ...options, still: true })
+  assert.deepEqual([still.camera.zoom, still.camera.tx, still.camera.ty], [1, 0, 0])
+  besideCards(still, container, near, 'under')
 })
 
 test('attack cut-in camera: untransformRect recovers exact container-local box during chained attacks', async (t) => {

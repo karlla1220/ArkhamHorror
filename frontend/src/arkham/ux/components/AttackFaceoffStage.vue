@@ -16,8 +16,8 @@ import { withParticle } from '@/arkham/particle'
  * as the harmony mockup's A: the two illustrations full-bleed, facing each other, their far
  * edges fading into the dark.
  * The investigator's portrait on the left drifts slowly, as a cut-in does, against the
- * enemy's illustration (its card cropped to the art, in EnemyDefeatArt) on the right; a phone
- * (≤ 1100px) draws the same stage at its 16:9 shape across the middle of the screen.
+ * enemy's illustration (its card cropped to the art, in EnemyDefeatArt) on the right: one 16:9
+ * stage in the middle of the screen, a phone's full width, at most 960px on a PC.
  * - Pre-shots (`N - 1`, tokens off) play in `EnemyDefeatArt`'s slot right as the attacker
  *   strikes, followed by the finalized 4-way defeat finisher (no stamp on the card). */
 const props = defineProps<{
@@ -243,10 +243,18 @@ onBeforeUnmount(() => {
 }
 
 /* The harmony mockup's A: the two illustrations full-bleed, facing each other, their far
-   edges fading into the dark: the investigator left, the enemy right. */
+   edges fading into the dark: the investigator left, the enemy right. One size rule for every
+   screen: as wide as it goes, up to 960px (past that the printed pictures, under 800px wide,
+   blur, and the finishers' filters repaint too many pixels to keep the frame rate), and never
+   taller than 70% of a low window. */
 .attack-faceoff__duel {
   position: absolute;
   inset: 0;
+  margin: auto;
+  width: min(100%, 960px, 70dvh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  height: fit-content;
+  container-type: inline-size;
   z-index: 2;
 }
 
@@ -352,6 +360,18 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
+/* What moves of the picture melts at its own edges too, not only at its side's: thrown about by a
+   blow, parted by a blade or crushed, its cut-off edge came out of the side's mask as a straight
+   line, plain on a bright picture. On the piece, over its tones as one, not on each copy. (A gun's
+   holes are the picture's mask, and it only sinks.) */
+.attack-faceoff__enemy-art :deep(:is(.enemy-defeat-art__half, .enemy-defeat-art__blunt-art)),
+.attack-faceoff__enemy-art.enemy-defeat-art--spell :deep(.enemy-defeat-art__img) {
+  mask-image:
+    linear-gradient(90deg, transparent, #000 22%, #000 86%, transparent),
+    linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  mask-composite: intersect;
+}
+
 /* Where the browser can (object-view-box: Chromium) the card is cut to its art window itself,
    so the art covers the side whatever its shape (a phone's wide band, a fold's near square). */
 @supports (object-view-box: inset(0)) {
@@ -366,19 +386,19 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 7%;
+  bottom: 2%;
   z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   margin: 0 auto;
-  max-width: min(640px, 92vw);
+  max-width: min(640px, 92%);
   animation: faceoff-title-in 360ms 120ms ease-out both;
 }
 
 .attack-faceoff__kicker {
-  font-size: 0.76rem;
+  font-size: clamp(0.62rem, 1.15cqw, 0.8rem);
   font-weight: 800;
   letter-spacing: 0.28em;
   color: var(--faceoff-accent);
@@ -388,7 +408,7 @@ onBeforeUnmount(() => {
 
 .attack-faceoff__name {
   font-family: var(--gothic-serif);
-  font-size: clamp(1.4rem, 3.2vw, 2rem);
+  font-size: clamp(1.05rem, 3.2cqw, 2.2rem);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: 0.04em;
@@ -397,15 +417,15 @@ onBeforeUnmount(() => {
 }
 
 .attack-faceoff__sub {
-  margin-top: 4px;
-  font-size: clamp(0.84rem, 1.6vw, 0.98rem);
+  margin-top: clamp(1px, 0.4cqw, 4px);
+  font-size: clamp(0.72rem, 1.6cqw, 1.05rem);
   color: #e8dcc4;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
 }
 
 .attack-faceoff__rule {
   display: block;
-  width: clamp(140px, 34vw, 320px);
+  width: clamp(140px, 34cqw, 320px);
   height: 1px;
   margin-top: 10px;
   background: linear-gradient(90deg, transparent, var(--gothic-brass), transparent);
@@ -457,30 +477,6 @@ onBeforeUnmount(() => {
   to {
     opacity: 1;
     translate: 0 0;
-  }
-}
-
-/* A phone keeps the PC's stage, side by side and at its 16:9 shape, in a band across the
-   middle of the screen: nothing is restretched, the rest stays dark. */
-@media (max-width: 1100px) {
-  .attack-faceoff__duel {
-    inset: auto 0;
-    top: 50%;
-    aspect-ratio: 16 / 9;
-    translate: 0 -50%;
-  }
-  .attack-faceoff__title {
-    bottom: 2%;
-  }
-  .attack-faceoff__kicker {
-    font-size: 0.62rem;
-  }
-  .attack-faceoff__name {
-    font-size: 1.05rem;
-  }
-  .attack-faceoff__sub {
-    margin-top: 1px;
-    font-size: 0.72rem;
   }
 }
 
