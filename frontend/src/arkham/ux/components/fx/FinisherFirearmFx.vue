@@ -16,7 +16,7 @@ const at = computed(() => gunHole(props.seed, props.strike, 'art'))
 const rimStyle = computed(() => ({ left: `${at.value[0]}%`, top: `${at.value[1]}%`, width: `${HOLE_RADIUS.final * RIM_PER_RADIUS * 100}%` }))
 
 let timer: ReturnType<typeof setTimeout> | null = null
-let hole: Animation | null = null
+let holed: Animation[] = []
 // The hole is the art's mask, with every shot's: made at --defeat-at, after the shots before it
 // made theirs, so it is the one that holds.
 onMounted(() => {
@@ -31,17 +31,20 @@ onMounted(() => {
       radius: i === props.strike ? HOLE_RADIUS.final : HOLE_RADIUS.art,
     }))
     const mask = maskFor(el, box, holes)
-    hole = el.animate([mask, mask], { duration: 1, fill: 'forwards' })
+    // Through its tones too.
+    holed = [...el.parentElement!.querySelectorAll('.enemy-defeat-art__img')].map((i) => i.animate([mask, mask], { duration: 1, fill: 'forwards' }))
   }, delay)
 })
 onBeforeUnmount(() => {
   if (timer !== null) clearTimeout(timer)
-  hole?.cancel()
+  holed.forEach((a) => a.cancel())
 })
 </script>
 
 <template>
   <img ref="img" :src="src" :alt="alt" class="enemy-defeat-art__img" draggable="false" />
+  <span class="enemy-defeat-art__tone enemy-defeat-art__tone--grey" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
+  <span class="enemy-defeat-art__tone enemy-defeat-art__tone--lit" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
   <div v-if="$slots.default" class="enemy-defeat-art__slot">
     <slot />
   </div>
@@ -60,8 +63,21 @@ onBeforeUnmount(() => {
   animation: ed-gun-collapse 1400ms calc(var(--defeat-at) + 120ms) linear forwards;
 }
 
-.enemy-defeat-art--firearm .enemy-defeat-art__img {
-  animation: ed-gun-tone 620ms var(--defeat-at) linear forwards;
+/* The hit's flare, then its colour goes. */
+.enemy-defeat-art--firearm .enemy-defeat-art__tone--lit {
+  animation: ed-gun-lit 620ms var(--defeat-at) linear forwards;
+}
+
+.enemy-defeat-art--firearm .enemy-defeat-art__tone--grey {
+  animation: ed-gun-grey 620ms var(--defeat-at) linear forwards;
+}
+
+.enemy-defeat-art--firearm .enemy-defeat-art__tone--lit > .enemy-defeat-art__img {
+  filter: brightness(1.5) contrast(1.15);
+}
+
+.enemy-defeat-art--firearm .enemy-defeat-art__tone--grey > .enemy-defeat-art__img {
+  filter: grayscale(0.9) brightness(0.55);
 }
 
 /* The shots before are the gun's own push (AttackFirearmFx), not the shared pre-shot jolt. */
@@ -109,10 +125,14 @@ onBeforeUnmount(() => {
   100% { translate: 0 55%; rotate: -5deg; scale: 1 0.9; opacity: 0; }
 }
 
-/* The hit's flare, then its colour goes. */
-@keyframes ed-gun-tone {
-  0%, 20% { filter: brightness(1.5) contrast(1.15); }
-  100% { filter: grayscale(0.9) brightness(0.55); }
+@keyframes ed-gun-lit {
+  0%, 20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes ed-gun-grey {
+  0%, 20% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 @keyframes ed-gun-rim {
@@ -122,17 +142,12 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .enemy-defeat-art--firearm .enemy-defeat-art__body,
-  .enemy-defeat-art--firearm .enemy-defeat-art__img,
   .enemy-defeat-art__gun-rim {
     animation: none !important;
   }
 
   .enemy-defeat-art__gun-rim {
     opacity: 1;
-  }
-
-  .enemy-defeat-art--firearm .enemy-defeat-art__img {
-    filter: grayscale(1) brightness(0.5);
   }
 }
 </style>

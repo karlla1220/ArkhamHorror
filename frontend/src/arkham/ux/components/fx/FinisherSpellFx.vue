@@ -19,7 +19,7 @@ let running: Animation[] = []
 onMounted(() => {
   if (!canvas.value || !img.value) return
   stop = playTentacles(canvas.value, 'gripKill', props.seed, props.delayMs)
-  running = playMindHit(img.value, [img.value], props.delayMs + TENTACLE_HIT_MS.gripKill)
+  running = playMindHit(img.value, [...img.value.parentElement!.querySelectorAll('.enemy-defeat-art__img')], props.delayMs + TENTACLE_HIT_MS.gripKill)
 })
 onBeforeUnmount(() => {
   stop()
@@ -29,6 +29,7 @@ onBeforeUnmount(() => {
 
 <template>
   <img ref="img" :src="src" :alt="alt" class="enemy-defeat-art__img" draggable="false" />
+  <span class="enemy-defeat-art__tone enemy-defeat-art__tone--grey" aria-hidden="true"><img :src="src" alt="" class="enemy-defeat-art__img" draggable="false" /></span>
   <div v-if="$slots.default" class="enemy-defeat-art__slot enemy-defeat-art__slot--clear">
     <slot />
   </div>
@@ -42,6 +43,14 @@ onBeforeUnmount(() => {
 /* only the picture is crushed, from the grip (0.6 s in) */
 .enemy-defeat-art--spell .enemy-defeat-art__img {
   animation: ed-spell-crush 2000ms calc(var(--defeat-at) + 600ms) ease-in forwards;
+}
+
+.enemy-defeat-art--spell .enemy-defeat-art__tone--grey {
+  animation: ed-spell-dark 2000ms calc(var(--defeat-at) + 600ms) ease-in forwards;
+}
+
+.enemy-defeat-art--spell .enemy-defeat-art__tone--grey > .enemy-defeat-art__img {
+  filter: grayscale(0.8) brightness(0.3);
 }
 
 /* the tentacles' layer: the picture's box, which cuts them, so their roots stay past its edge */
@@ -71,11 +80,17 @@ onBeforeUnmount(() => {
 
 @keyframes ed-spell-crush {
   /* times the host's zoom (--defeat-art-zoom), which the picture's own scale carries */
-  0% { scale: var(--defeat-art-zoom, 1); filter: none; }
+  0% { scale: var(--defeat-art-zoom, 1); }
   10% { scale: calc(var(--defeat-art-zoom, 1) * 0.95) calc(var(--defeat-art-zoom, 1) * 0.98); }
-  35% { scale: calc(var(--defeat-art-zoom, 1) * 0.9) calc(var(--defeat-art-zoom, 1) * 0.96); filter: brightness(0.6); }
-  75% { scale: calc(var(--defeat-art-zoom, 1) * 0.6) calc(var(--defeat-art-zoom, 1) * 0.9); filter: grayscale(0.8) brightness(0.3); }
-  100% { scale: calc(var(--defeat-art-zoom, 1) * 0.35) calc(var(--defeat-art-zoom, 1) * 0.85); opacity: 0; filter: brightness(0.1); }
+  35% { scale: calc(var(--defeat-art-zoom, 1) * 0.9) calc(var(--defeat-art-zoom, 1) * 0.96); }
+  75% { scale: calc(var(--defeat-art-zoom, 1) * 0.6) calc(var(--defeat-art-zoom, 1) * 0.9); }
+  100% { scale: calc(var(--defeat-art-zoom, 1) * 0.35) calc(var(--defeat-art-zoom, 1) * 0.85); opacity: 0; }
+}
+
+@keyframes ed-spell-dark {
+  0%, 10% { opacity: 0; }
+  35% { opacity: 0.5; }
+  75%, 100% { opacity: 1; }
 }
 
 @keyframes ed-spell-veil {
@@ -87,7 +102,6 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .enemy-defeat-art--spell .enemy-defeat-art__img {
     animation: none !important;
-    filter: grayscale(0.8) brightness(0.3);
   }
 
   .enemy-defeat-art__spell {
