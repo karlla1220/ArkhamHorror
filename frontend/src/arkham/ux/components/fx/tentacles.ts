@@ -145,7 +145,9 @@ function spikes(T: Arm, P: Pt[]): Path2D {
 function draw(ctx: CanvasRenderingContext2D, T: Arm, grow: number, strike: number, time: number) {
   if (grow <= 0.01) return
   const P = spine(T, grow, strike, time)
-  const body = bodyPath(P, 30)
+  // The root runs on past the box by a share of the arm's length, not a fixed size: the grip draws
+  // the arm in by up to 0.13 of it (spine's `hide`), and a big face-off showed the cut-off root.
+  const body = bodyPath(P, 30 + T.len * 0.25)
   const sp = spikes(T, P)
   if (T.back) {
     ctx.fillStyle = PAL.back
