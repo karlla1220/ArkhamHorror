@@ -18,7 +18,7 @@ export async function setup({ engine, debug }) {
 
 // Where a question can show: its own modal, the reaction stack, a target prompt, or
 // inside the test screen.
-const QUESTION = ['.gc-backdrop', '.st-reaction-box', '.st-footer__skip', '.reaction-stack-panel', '.target-focus-tab', '.st-embedded-question button', '.st-abilities-row']
+const QUESTION = ['.gc-backdrop', '.st-reaction-box', '.st-footer__skip', '.reaction-stack-panel', '.trigger-window-stage', '.target-focus-tab', '.st-embedded-question button', '.st-abilities-row']
 
 export const steps = [
   {

@@ -39,6 +39,8 @@ import {
   choicesOf,
   choicesForEntity,
   reactionStackOf,
+  stackHeaderKey,
+  triggerBadgeKey,
   type InterpretedChoice,
   type Surface,
 } from '@/arkham/interpreter'
@@ -398,28 +400,7 @@ const midTestSkipChoice = computed(() => stack.value.skipChoice)
 // The skip moves the test on, as drawing the token does: it lives in the pinned footer.
 const hasMidTestReactionPanel = computed(() => midTestReactions.value.length > 0)
 
-const midTestReactionHeader = computed(() => {
-  if (stack.value.forced.length > 0) return t('hud.dock.forcedHeader')
-  if (stack.value.reactions.length > 0) return t('hud.dock.reactionHeader')
-  if (stack.value.objectives.length > 0) return t('hud.dock.objectiveHeader')
-  if (stack.value.fasts.length > 0) return t('hud.dock.fastHeader')
-  return t('hud.dock.timingHeader')
-})
-
-function reactionBadgeLabel(item: InterpretedChoice): string {
-  switch (item.triggerKind) {
-    case 'forced':
-      return t('hud.dock.forcedBadge')
-    case 'reaction':
-      return t('hud.dock.reactionBadge')
-    case 'objective':
-      return t('hud.dock.objectiveBadge')
-    case 'fast':
-      return t('hud.dock.fastBadge')
-    default:
-      return t('hud.dock.triggerBadge')
-  }
-}
+const midTestReactionHeader = computed(() => t(stackHeaderKey(stack.value)))
 
 // Mid-test target/cost prompts (e.g. Wendy Adams's HandDiscardCost 1 #any after triggering her reaction).
 const midTestTargetChoices = computed(() => choicesOf(hub.value, 'target', 'fallback'))
@@ -1318,7 +1299,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             :title="formatChoiceTitle(item, game, dbCards, t)"
             :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef, 130)"
             :overlay-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
-            :badge="reactionBadgeLabel(item)"
+            :badge="t(triggerBadgeKey(item))"
             :tone="item.triggerKind"
             :desc-html="formatChoiceDescriptionHtml(item, t, dbCards)"
             @mouseenter="highlight.setHoverIds(item.highlightIds)"

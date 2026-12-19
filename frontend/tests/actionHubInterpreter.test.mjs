@@ -132,6 +132,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     unwrapQuestion,
     mutedCardCodes,
     mutedSkip,
+    answerFirstKey,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
   const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
@@ -398,6 +399,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
 
     const vm = interpretGameChoices(game, PLAYER_1)
     assert.equal(vm.surface, 'triggers')
+    assert.equal(answerFirstKey(vm), 'hud.answerFirst.reaction')
+    assert.equal(answerFirstKey(interpretGameChoices(makeBaseGame({ question: {} }), PLAYER_1)), null, 'nothing asked: nothing to answer first')
     assert.equal(vm.conservation.conserved, true)
     assert.deepEqual(reactionStackOf(vm).forced.map((c) => c.index), [0])
     assert.equal(reactionStackOf(vm).forced[0].sourceRef?.isGhost, true)

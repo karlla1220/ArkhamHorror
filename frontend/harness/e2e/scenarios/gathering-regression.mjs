@@ -104,7 +104,7 @@ export const steps = [
   {
     name: 'Roland: Guard Dog reaction → back to his turn',
     run: async (c) => {
-      await c.answer('roland', (p) => p.locator('.reaction-stack-panel .wide-tile', { hasText: '경비견' }))
+      await c.answer('roland', (p) => p.locator('.trigger-window-stage .wide-tile', { hasText: '경비견' }))
       await c.decides('roland')
       return expectEngine(c, 'Ghoul Priest damage (+1 Guard Dog)', tokens(await enemy(c, '01116'), 'Damage'), 3)
     },
@@ -143,7 +143,7 @@ export const steps = [
       await soak(c, 'roland', [['asset', 'damage'], ['investigator', 'damage'], ['investigator', 'horror'], ['investigator', 'horror']])
       // The upkeep that follows: what each window shows, in order (checked in the next step).
       await recordShown(c)
-      await c.answer('roland', '.reaction-stack-panel .skip-trigger-btn')
+      await c.answer('roland', '.trigger-window-stage .skip-trigger-btn')
       const roland = (await c.engine.get()).investigators.c01001
       return expectEngine(c, 'Roland damage/horror', `${tokens(roland, 'Damage')}/${tokens(roland, 'Horror')}`, '2/4')
     },

@@ -34,7 +34,7 @@ export const steps = [
     shot: 'search',
     run: async (c) => {
       await answerCard(c, 'roland', (p) => p.locator('.hand .card[src*="04037"], .hand img[src*="04037"]').first())
-      await c.answer('roland', (p) => p.locator('.reaction-stack-panel .wide-tile', { hasText: '배낭' }).first())
+      await c.answer('roland', (p) => p.locator('.trigger-window-stage .wide-tile', { hasText: '배낭' }).first())
       await c.until('the search heading', async () => {
         const h = await heading(c)
         return (h.includes('배낭') && h.includes('최대 3개 남음')) || `heading: ${h || '(none)'}`

@@ -70,6 +70,15 @@
     "menu": "Don't ask again menu",
     "menuTitle": "Don't ask again"
   },
+  "answerFirst": {
+    "reaction": "Choose a reaction first",
+    "trigger": "Choose a trigger first",
+    "forced": "Resolve the forced effect first",
+    "target": "Choose a target first",
+    "damage": "Assign the damage and horror first",
+    "skillTest": "Finish the test step first",
+    "choice": "Make your choice first"
+  },
   "dock": {
     "ariaLabel": "Phase and Reaction Stack",
     "forcedBadge": "Forced",

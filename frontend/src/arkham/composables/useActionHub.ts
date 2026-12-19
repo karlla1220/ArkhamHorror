@@ -61,13 +61,13 @@ export function choiceIsAbout(
 
 /** The board is where the question is answered, every choice left that does something is about these
  *  things, and there is one: a place that holds them may open by itself, since the board shows
- *  nothing else to click. Not under a screen of the question's own (a forced trigger's): the place
- *  would open over it. */
+ *  nothing else to click. Not under a screen of the question's own (a timing window's, a forced
+ *  trigger's): the place would open over it. */
 export function onlyChoicesAbout(
   hub: Pick<ActionHubViewModel, 'surface' | 'allChoices'>,
   isAbout: (c: InterpretedChoice) => boolean,
 ): boolean {
-  if (!isBoardSurface(hub.surface)) return false
+  if (hub.surface === 'triggers' || !isBoardSurface(hub.surface)) return false
   const actionable = hub.allChoices.filter((c) => !isInertChoice(c))
   return actionable.length > 0 && actionable.every(isAbout)
 }

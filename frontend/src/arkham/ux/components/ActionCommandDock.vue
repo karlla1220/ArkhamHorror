@@ -8,7 +8,7 @@ import {
   actionCategoryLabel,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import { choicesOf, type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
+import { type ActionCategory, type InterpretedChoice } from '@/arkham/interpreter'
 import { investigatorPortrait } from '@/arkham/cardImages'
 import { imgsrc } from '@/arkham/helpers'
 import { TokenType } from '@/arkham/types/Token'
@@ -58,14 +58,10 @@ const deckCount = computed(() => investigator.value?.deckSize ?? investigator.va
 const cardAbilities = computed(() => choicesForCategory('cardAbility'))
 const endTurn = computed(() => choicesForCategory('endTurn')[0] ?? null)
 
-const hasAnyAction = computed(() => choicesOf(hub.value, 'action').length > 0)
-
-// Strict visibility: only show during an active player action window (or when real action-dock
-// buttons exist with no blocking modal). Never linger during Mythos, setup, or another seat's prompt.
+// Strict visibility: only show during an active player action window (a timing window's own screen
+// lists the actions in it, TriggerFocusModal). Never linger during Mythos, setup, or another seat's prompt.
 const showDock = computed(
-  () =>
-    !props.game.inSetup &&
-    (hub.value.surface === 'actions' || (hub.value.surface === 'triggers' && hasAnyAction.value)),
+  () => !props.game.inSetup && hub.value.surface === 'actions',
 )
 
 const coreGridCategories: ActionCategory[] = [

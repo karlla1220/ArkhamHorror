@@ -118,12 +118,42 @@ export const steps = [
     },
   },
   {
+    name: 'A press on the bare map, a lit place\'s own cell included, says a target comes first (PressHint)',
+    run: async (c) => {
+      const p = c.page('roland')
+      const spot = await p.evaluate(() => {
+        const r = document.querySelector('.location-cards-container').getBoundingClientRect()
+        for (let y = r.bottom - 12; y > r.top; y -= 12)
+          for (let x = r.left + 12; x < r.right; x += 12) {
+            const el = document.elementFromPoint(x, y)
+            if (el?.closest('.location-cell--can-interact') && !el.closest('img, .card-frame-inner, .card-frame')) return { x, y }
+          }
+        return null
+      })
+      if (!spot) return 'no bare spot in a lit cell at this size'
+      if (c.touch) await p.touchscreen.tap(spot.x, spot.y)
+      else await p.mouse.click(spot.x, spot.y)
+      const hint = p.locator('.press-hint')
+      await hint.waitFor({ timeout: 3000 })
+      const text = (await hint.innerText()).trim()
+      if (text !== '먼저 대상을 선택하세요') throw new Error(`the hint says "${text}"`)
+      await c.until('the hint to go', async () => (await hint.count()) === 0, 4000)
+      // Noted from here on: the pick itself must bring none.
+      await p.evaluate(() => {
+        window.__hints = 0
+        new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('press-hint') && window.__hints++))).observe(document.body, { childList: true })
+      })
+    },
+  },
+  {
     name: 'Roland clicks the Parlor on the map → the Acolyte spawns there; the dim and the list are gone',
     shot: 'spawned',
     run: async (c) => {
       const parlorId = Object.values((await c.engine.get()).locations).find((l) => l.cardCode === `c${PARLOR}`)?.id
       await uncover(c.page('roland'), `${lit} [data-id="${parlorId}"]`)
       await c.answer('roland', (p) => p.locator(`${lit} [data-id="${parlorId}"]`).first())
+      const hints = await c.page('roland').evaluate(() => window.__hints ?? 0)
+      if (hints) throw new Error('the pick itself was answered with a hint')
       const g = await c.engine.get()
       const acolyte = Object.values(g.enemies).find((e) => e.cardCode === 'c01169')
       const parlor = g.locations[parlorId]
