@@ -79,7 +79,7 @@ const GAIN: Partial<Record<Sfx, number>> = {
   glow: 0.55,
   fail: 1,
   claw: 0.95,
-  hit: 0.92,
+  hit: 0.95,
   gunshot: 0.84,
   stamp: 0.53,
   step: 0.6,
@@ -153,7 +153,7 @@ export function audioContext(): AudioContext | null {
 }
 
 // Production caches /audio for 30 days. Bump when replacing samples in place.
-export const sfxUrl = (file: string) => `/audio/sfx/${file}.m4a?v=5`
+export const sfxUrl = (file: string) => `/audio/sfx/${file}.m4a?v=6`
 
 const variant = (name: Sfx, n: number) => (n === 0 ? name : `${name}-${n + 1}`)
 
