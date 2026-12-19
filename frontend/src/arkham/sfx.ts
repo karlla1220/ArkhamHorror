@@ -31,7 +31,7 @@ const VARIANTS = {
   spend: 2,
   hit: 3,
   horror: 1,
-  gunshot: 1,
+  gunshot: 3,
   swing: 2,
   engage: 1,
   evade: 1,
@@ -98,7 +98,6 @@ const LEAD_IN: Partial<Record<Sfx, number[]>> = {
   spend: [0.038, 0.026],
   token: [0.041, 0.03],
   swing: [0.077, 0.015],
-  gunshot: [0.055],
 }
 const MASTER = 0.7
 const KEY = 'arkhamSoundsDisabled'
@@ -154,7 +153,7 @@ export function audioContext(): AudioContext | null {
 }
 
 // Production caches /audio for 30 days. Bump when replacing samples in place.
-export const sfxUrl = (file: string) => `/audio/sfx/${file}.m4a?v=4`
+export const sfxUrl = (file: string) => `/audio/sfx/${file}.m4a?v=5`
 
 const variant = (name: Sfx, n: number) => (n === 0 ? name : `${name}-${n + 1}`)
 

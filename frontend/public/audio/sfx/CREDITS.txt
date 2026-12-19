@@ -10,7 +10,6 @@ Kenney (www.kenney.nl), CC0:
   ability          cardPlay's snap over stamp's low thud and select's tap, each cut to its attack: it sounds as the press lands
 
 OpenGameArt.org, CC0:
-  gunshot    "Gunshots" by kurt (Black Powder.wav, first shot)      opengameart.org/content/gunshots
   horror     "Heartbeat single sound" by Independent.nu             opengameart.org/content/heartbeat-single-sound
   evade      "Swishes Sound Pack" by artisticdude                  opengameart.org/content/swishes-sound-pack
   spawn, treachery, phase  "Dark Ambiences" by Ogrebane             opengameart.org/content/dark-ambiences
@@ -34,6 +33,7 @@ Sonniss GDC Game Audio Bundles (royalty free, no attribution required; via games
   claw        Sound Spark LLC, Gore -- Attack_Gore_Flesh_Rip_01.wav, Melee_Deep_Wound_05.wav;
               PMSFX, BLOODBATH -- PM_BB_CLEAN_STABS_20.wav
   hit         Gamemaster Audio, Punch Sound Pack -- punch_general_body_impact_03.wav, punch_grit_wet_impact_05.wav, punch_blocked_02.wav
+  gunshot     Super Thump, Weapons of World War II - Designed -- STDSGN_WoWW2_Wep_Pistol_Luger_Shot_X5.wav (3 pistol shots)
   cut         David Dumais Audio, Melee Weapons Sound Effects Pack 1 -- SWSH_Sword Slash Impact V2 Assorted 18_DDUMAIS_NONE.wav;
               Sound Spark LLC, Gore -- Melee_Sword_Attack_04.wav
   spellHit    Rogue Waves, Druid Magic -- MAGEvil_Dark Spell Dark Energy Attack_RogueWaves_DruidMagic.wav (trimmed to impact)
