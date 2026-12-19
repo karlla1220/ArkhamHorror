@@ -346,8 +346,8 @@ type SoundByTarget = { readonly [kind in LogRefKind]?: Sfx | null } & { readonly
 
 export const ATTACK_SOUNDS: Readonly<Record<AttackFx, Sfx>> = {
   firearm: 'gunshot',
-  blade: 'swing',
-  spell: 'glow', // placeholder sound until spell attack FX is finalized
+  blade: 'cut',
+  spell: 'spellHit',
   blunt: 'hit',
 }
 
@@ -377,12 +377,12 @@ export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = 
   'log.removesDoom': 'calm',
   'log.gainsResources': 'coins',
   'log.spendsResources': 'spend',
-  'log.takesDamage': 'hit',
-  'log.takesDamageFrom': 'hit',
+  'log.takesDamage': 'claw',
+  'log.takesDamageFrom': 'claw',
   'log.takesHorror': 'horror',
   'log.takesHorrorFrom': 'horror',
-  'log.takesDamageAndHorror': 'hit',
-  'log.takesDamageAndHorrorFrom': 'hit',
+  'log.takesDamageAndHorror': 'claw',
+  'log.takesDamageAndHorrorFrom': 'claw',
   'log.healsDamage': 'heal',
   'log.healsHorror': 'calm',
   'log.enemySpawned': 'spawn',

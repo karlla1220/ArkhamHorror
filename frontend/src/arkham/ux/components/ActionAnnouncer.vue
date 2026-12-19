@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { artCrop, cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -30,7 +30,7 @@ import {
   type InvestigatorDefeatCause,
   type LogBoardEffect,
 } from '@/arkham/interpreter/logPlayback'
-import { playSfx, type Sfx } from '@/arkham/sfx'
+import { playHit, playSfx, preloadSfx, type Sfx } from '@/arkham/sfx'
 import AttackFaceoffStage from '@/arkham/ux/components/AttackFaceoffStage.vue'
 import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
 import OurDefeatStage from '@/arkham/ux/components/OurDefeatStage.vue'
@@ -50,7 +50,7 @@ import {
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { type HeldHit, useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
-import { enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { attackSoundTimesMs, type EnemyDefeatTiming, enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { exitSpray, gunHole, shotLine } from '@/arkham/ux/components/fx/gunShots'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
@@ -136,7 +136,7 @@ function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
     key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
     parts: null, cause: null, image: null, ids: [ask.investigatorId], primary: ask.investigatorId,
     effect: 'hit', amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
-    sound: ask.damage > 0 ? 'hit' : 'horror', scene: false, phase: null, defeat: null, defeatSubject: null,
+    sound: ask.damage > 0 ? 'claw' : 'horror', scene: false, phase: null, defeat: null, defeatSubject: null,
     defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
     cutin: null, cutinDefeatSound: null, consumedDefeatSeq: null,
   }
@@ -690,12 +690,41 @@ function targetElement(tgt: { id: string; cardId: string | null }): HTMLElement 
 // The camera's style is on the map only after Vue's flush; then its move is there to wait for.
 const cameraArrives = () => nextTick().then(mapCameraSettled)
 
+onMounted(() => {
+  // A press can reveal a card or echo an action before its row reaches the queue.
+  preloadSfx(...Object.values(ATTACK_SOUNDS), 'claw', 'swing', 'horror', 'stamp', 'cardFlip', 'step', 'coins', 'cardDraw', 'cardPlay')
+})
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+let attackAudio = new AbortController()
+
+function soundAttack(fx: AttackFx, damage: number, defeat?: EnemyDefeatTiming, stamp?: Sfx | null) {
+  const signal = attackAudio.signal
+  const reduced = reducedMotion()
+  const times = reduced && damage > 0 ? [0] : attackSoundTimesMs(fx, damage, defeat)
+  // Start on the render that mounts the FX, after any work to prepare the board.
+  void nextTick(() => {
+    for (const [i, ms] of times.entries()) {
+      playSfx(ATTACK_SOUNDS[fx], {
+        signal,
+        delay: ms / 1000,
+        gain: i === times.length - 1 ? 1 : 0.79,
+        rate: i % 2 ? 0.96 : 1,
+      })
+    }
+    if (defeat && stamp) {
+      const contact = fx === 'spell' ? times.at(-1) : undefined
+      playSfx(stamp, { signal, delay: reduced ? 0 : (contact ?? defeat.finisherAtMs) / 1000 })
+    }
+  })
+}
+
 async function playEdCutin(
   next: Announcement,
   cameraEngaged: boolean,
 ): Promise<boolean> {
   const ed = next.cutin!
-  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduced = reducedMotion()
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 1100
   const container = document.querySelector<HTMLElement>('.location-cards-container')
 
@@ -806,12 +835,13 @@ async function playEdCutin(
     if (!alive) return false
     const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
     if (hit && (ed.damage > 0 || ed.horror > 0)) {
-      playSfx(ed.damage > 0 ? 'hit' : 'horror')
-      if (ed.damage > 0 && ed.horror > 0) playSfx('horror', { delay: 0.3 })
       highlight.setPlaying({ ids: [hit.id], primary: hit.id, effect: 'hit', amount: ed.damage, horror: ed.horror, tokens: false })
+      await nextTick()
+      if (alive) playHit(ed.damage, ed.horror)
     } else {
-      playSfx(next.sound)
       highlight.setPlaying(next)
+      if (ed.fx !== 'claw') soundAttack(ed.fx, ed.damage)
+      else playSfx(next.sound)
       // A volley: the other enemies' hits follow the first's, overlapping (volleyAnnouncements).
       for (const [i, strike] of (ed.strikes ?? []).entries()) {
         if (i === 0) {
@@ -820,8 +850,8 @@ async function playEdCutin(
         }
         void wait(reduced ? 0 : strike.atMs).then(() => {
           if (!alive || current.value?.seq !== next.seq) return
-          playSfx(next.sound)
           highlight.addPlayingAttack(strike.id, strike)
+          soundAttack(strike.fx, strike.amount)
         })
       }
       // An investigator's gun: a tracer from the shooter's card to each shot's hole in the one shot
@@ -895,6 +925,8 @@ async function pump() {
       // Once a backlog has built up, keep moving fast until it is cleared.
       if (queue.length + 1 >= FAST_AT) burst = true
       fast.value = burst
+      attackAudio.abort()
+      attackAudio = new AbortController()
       current.value = next
       playback.playing.value = next.seq
 
@@ -911,16 +943,10 @@ async function pump() {
 
       if (next.cutin?.mode === 'faceoff' && next.cutin.defeat) {
         const defeat = next.cutin.defeat
-        const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        const reduced = reducedMotion()
         attackCutin.setActive(next.cutin)
         visible.value = true
-        if (defeat.preShots > 0) {
-          playSfx(ATTACK_SOUNDS[defeat.cause], { delay: defeat.strikeAtMs / 1000 })
-          playSfx(next.cutinDefeatSound, { delay: defeat.finisherAtMs / 1000 })
-        } else {
-          playSfx(ATTACK_SOUNDS[defeat.cause], { delay: Math.max(0, defeat.finisherAtMs - 80) / 1000 })
-          playSfx(next.cutinDefeatSound, { delay: defeat.finisherAtMs / 1000 })
-        }
+        soundAttack(defeat.cause, next.cutin.damage, defeat, next.cutinDefeatSound)
         await wait(reduced ? 1100 : defeat.sceneMs)
         visible.value = false
         await wait(FADE_MS)
@@ -932,35 +958,31 @@ async function pump() {
         // The hit on the asked investigator alone: no row to tell, so no 재생 모달.
         highlight.setPlaying(next)
         await nextTick()
+        playHit(next.amount, next.horror)
         await revealPlaybackAnchor()
-        playSfx(next.sound)
-        if (next.amount > 0 && next.horror > 0) playSfx('horror', { delay: 0.3 })
         await wait(HIT_MS)
         highlight.clearPlaying()
         continue
       }
 
       highlight.setPlaying(next)
+      // The card is struck as the highlight mounts, even if the map has to scroll.
+      if (isAttackFx(next.effect)) soundAttack(next.effect, next.amount)
+      const boardHit = next.effect === 'hit' && !next.hitArtFx
       // Its place off the map's view: the map scrolls to it first, then the 재생 모달 shows
       // beside it (laid out with its place off the view, it would stay in the middle).
       await nextTick()
+      if (alive && boardHit) playHit(next.amount, next.horror)
       await revealPlaybackAnchor()
       if (!alive) break
       visible.value = true
-      // Enemy defeat: N >= 2 plays N-1 pre-shots first then the defeat finisher; N <= 1 plays
-      // only the finisher (cause's attack sound for 1-damage lethal hit, row sound for effect).
       if (shownDefeatSubject.value === 'enemy' && next.enemyDefeatCause) {
-        const { preShots, strikeAtMs, finisherAtMs } = enemyDefeatTiming(next.kill?.amount ?? 0, next.enemyDefeatCause, 'scene')
-        if (preShots > 0) {
-          playSfx(ATTACK_SOUNDS[next.enemyDefeatCause], { delay: strikeAtMs / 1000 })
-          playSfx(next.sound, { delay: finisherAtMs / 1000 })
-        } else {
-          playSfx(next.kill ? ATTACK_SOUNDS[next.enemyDefeatCause] : next.sound, { delay: finisherAtMs / 1000 })
-        }
-      } else if (next.effect === 'hit' && next.amount > 0 && next.horror > 0) {
-        playSfx('hit')
-        playSfx('horror', { delay: 0.3 })
-      } else {
+        const damage = next.kill?.amount ?? 0
+        soundAttack(next.enemyDefeatCause, damage, enemyDefeatTiming(damage, next.enemyDefeatCause, 'scene'), next.sound)
+      } else if (next.hitArtFx) {
+        await nextTick()
+        if (alive) playHit(next.amount, next.horror)
+      } else if (!boardHit && !isAttackFx(next.effect)) {
         playSfx(next.sound)
       }
       const sceneMs =
@@ -969,7 +991,10 @@ async function pump() {
         : shownDefeatSubject.value === 'enemy' && next.enemyDefeatCause
           ? enemyDefeatTiming(next.kill?.amount ?? 0, next.enemyDefeatCause, 'scene').sceneMs
         : SCENE_MS
-      await wait(next.scene ? sceneMs : fast.value ? FAST_MS : NORMAL_MS)
+      const span = isAttackFx(next.effect) && !reducedMotion()
+        ? strikeSpanMs(next.effect, strikesFor(next.effect, next.amount))
+        : 0
+      await wait(next.scene ? sceneMs : Math.max(span, fast.value ? FAST_MS : NORMAL_MS))
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
@@ -1039,7 +1064,10 @@ watch(
     const after = (fresh[fresh.length - 1]?.seq ?? kept) + 0.5
     for (const ask of firstAsks) rows.push(askRow(ask, after))
     firstAsks = []
-    for (const row of rows) for (const hit of heldHits(row.a)) highlight.holdDamage(hit)
+    for (const { a } of rows) {
+      if (a.sound) preloadSfx(a.sound)
+      for (const hit of heldHits(a)) highlight.holdDamage(hit)
+    }
     if (rows.length === 0 && queue.length === 0 && !pumping) release()
     // Behind a reveal (or anything else queued first), these rows wait their turn.
     const cards = fresh.map((e) => ({ seq: e.seq, cards: logCardIds(e) }))
@@ -1053,6 +1081,7 @@ lastSigs = logNews(new Map(), gameLog.value).sigs
 
 onBeforeUnmount(() => {
   alive = false
+  attackAudio.abort()
   beforeApply.delete(onArrive)
   attackCutin.clear()
   release()

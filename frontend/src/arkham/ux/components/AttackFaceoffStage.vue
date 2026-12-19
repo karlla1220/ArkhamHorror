@@ -84,17 +84,13 @@ const subtitle = computed(() => {
 // The enemy comes in over this and stands still: fxTiming's faceoff strikeAtMs (480 ms) is after
 // it has, so a cut never lands on a picture still sliding in.
 const FACEOFF_ENTER_MS = 360
-const preShotsReady = ref(false)
 let preShotTimer: ReturnType<typeof setTimeout> | null = null
 
 onMounted(() => {
-  if (defeat.value.preShots <= 0 && !isFirearm.value) return
+  if (!isFirearm.value) return
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (reduced) return
-  preShotTimer = setTimeout(() => {
-    if (isFirearm.value) aimGun()
-    preShotsReady.value = true
-  }, defeat.value.strikeAtMs)
+  preShotTimer = setTimeout(aimGun, defeat.value.strikeAtMs)
 })
 
 onBeforeUnmount(() => {
@@ -156,7 +152,7 @@ onBeforeUnmount(() => {
             :seed="tgt.seed"
           >
             <PlaybackFx
-              v-if="preShotsReady && tgt.preShots > 0"
+              v-if="tgt.preShots > 0"
               :key="`${tgt.seed}-pre`"
               :kind="defeat.cause"
               :seed="tgt.seed"

@@ -81,3 +81,14 @@ test('beam: each tuft lights when the head passes its distance on the easing cur
     assert.ok(Math.abs(reachTime(distance) - time) * TRAVEL < 0.01, `late or early at ${distance}`)
   }
 })
+
+test('the reel slows down to its last face, then holds through the bounce', async (t) => {
+  const { reelPosition, REEL_TRAVEL } = await load(t)
+  for (const cells of [8, 21, 24]) {
+    const position = fraction => reelPosition(fraction * REEL_TRAVEL, cells)
+    assert.equal(position(0), 0)
+    assert.ok(position(0.5) > cells / 2)
+    assert.equal(position(1), cells)
+    assert.equal(reelPosition(1, cells), cells)
+  }
+})

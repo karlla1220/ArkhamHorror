@@ -25,7 +25,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useI18n } from 'vue-i18n'
 import SkillTestVerdict from './fx/SkillTestVerdict.vue'
 import Token from '@/arkham/ux/components/Token.vue'
-import { audioContext, playSfx, soundsDisabled } from '@/arkham/sfx'
+import { audioContext, playSfx, preloadSfx, sfxUrl } from '@/arkham/sfx'
+import { useSoundsDisabled } from '@/composable/useSoundsDisabled'
 import { duckMusic } from '@/arkham/music'
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
 import type { Game } from '@/arkham/types/Game'
@@ -37,6 +38,8 @@ import {
   motionTokenImage,
   newlyRevealed,
   reelFaces,
+  reelPosition,
+  REEL_TRAVEL,
   type BagFace,
 } from '@/arkham/skillTestPlayback'
 import { createBeamLayer, STEP } from '@/arkham/skillTestBeam'
@@ -202,7 +205,7 @@ watch(
 )
 
 /* A slot reel: the cells scroll up, smeared while fast, sharp for the last four,
- * slowing on a fourth-power curve, overshooting a little and settling back. Several
+ * slowing on a quadratic curve, overshooting a little and settling back. Several
  * reels start together and stop left to right. */
 const STOP_GAP = 300
 // A beat to see a landed token before the one it made the test reveal next.
@@ -234,21 +237,36 @@ async function spin(id: string, order: number, again: boolean, g: number) {
   const dist = (n - 1) * cell
   const frames: Keyframe[] = []
   for (let j = 0; j <= 24; j++) {
-    const u = j / 24
-    frames.push({ offset: u * 0.9, transform: `translateY(${-dist * (1 - Math.pow(1 - u, 4))}%)` })
+    const offset = (j / 24) * REEL_TRAVEL
+    frames.push({ offset, transform: `translateY(${-cell * reelPosition(offset, passing)}%)` })
   }
   frames.push(
     { offset: 0.95, transform: `translateY(${-dist - cell * 0.08}%)` },
     { offset: 1, transform: `translateY(${-dist}%)` },
   )
   const ms = again ? 1000 : 2100 + order * STOP_GAP
-  // The bag's tokens tumbling while the reel turns, gone as it settles (the land is stopFx's).
-  playSfx('tokenRattle', { duration: (0.9 * ms) / 1000 })
-  await anim(strip, frames, ms, { easing: 'linear' })
+  const roll = strip.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' })
+  // Together the reels share one ratchet. Read the painted strip's timeline:
+  // a dropped frame skips teeth instead of playing a backlog of clicks.
+  let last = 0
+  let frame = 0
+  function tick() {
+    if (g !== gen || !strip?.isConnected) return
+    const tooth = Math.round(reelPosition(Number(roll.currentTime) / ms, passing))
+    if (tooth > last) {
+      last = tooth
+      const progress = tooth / passing
+      playSfx('reelTick', { rate: 1.13 - 0.32 * progress, gain: 0.58 + 0.42 * progress })
+    }
+    if (tooth < passing) frame = requestAnimationFrame(tick)
+  }
+  if (order === 0) frame = requestAnimationFrame(tick)
+  await roll.finished.catch(() => undefined)
+  cancelAnimationFrame(frame)
   if (g !== gen) return
   spinning.delete(id)
   await nextTick()
-  await stopFx(el)
+  if (g === gen && el.isConnected) await stopFx(el)
 }
 
 // The reel's stop sparks fly over the page.
@@ -498,6 +516,7 @@ watch(results, (r, prev) => {
     return
   }
   if (prev || reduce) {
+    stopBed()
     verdictPhase.value = 'ready'
     return
   }
@@ -506,9 +525,8 @@ watch(results, (r, prev) => {
   void play(r, gen)
 })
 
-/* The bed under an open test (BG3's low drone under its check): a suspense cello line
- * from the test's opening to its verdict, the music held down meanwhile. A test seen
- * already decided (a reload) gets none. */
+// A decided test on reload gets neither the drone nor a replay of its verdict.
+const { soundsDisabled } = useSoundsDisabled()
 let bed: RainAudioInstance | null = null
 function stopBed() {
   if (!bed) return
@@ -518,12 +536,18 @@ function stopBed() {
   setTimeout(() => b.destroy(), 2000)
   duckMusic(false, 'skillTest')
 }
-onMounted(() => {
-  if (results.value || soundsDisabled()) return
-  bed = createRainAudio({ src: '/audio/sfx/testBed.m4a', volume: 0.22, fade: 1.2, context: audioContext() })
+function startBed() {
+  if (soundsDisabled.value || results.value || bed) return
+  preloadSfx('reelTick', 'reelStop', 'riser', 'stream', 'pluck', 'glow', 'pass', 'fail')
+  bed = createRainAudio({ src: sfxUrl('testBed'), volume: 0.22, fade: 1.2, context: audioContext() })
   if (!bed) return
   void bed.start()
   duckMusic(true, 'skillTest')
+}
+onMounted(startBed)
+watch([soundsDisabled, () => props.skillTest.id], () => {
+  stopBed()
+  startBed()
 })
 
 onBeforeUnmount(() => {
