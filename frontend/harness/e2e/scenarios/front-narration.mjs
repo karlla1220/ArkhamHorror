@@ -22,6 +22,10 @@ export const steps = [
           said[n].push(JSON.parse(r.request().postData()).input)
           return r.fulfill({ status: 200, body: '' })
         })
+        // The first load reads them too, once its card data is in, which can be after the board is up
+        // and the counting above has begun: only what the reloaded page reads counts.
+        // (The main frame: the music's player is a frame of its own.)
+        c.page(n).on('framenavigated', (f) => { if (f === c.page(n).mainFrame()) said[n] = [] })
         await c.reloadSame(n)
       }
       await c.until('fronts read', async () => c.names.every((n) => count(n, /무슨 일이야/) === 1 && count(n, /서재에 갇힌 신세/) === 1) || JSON.stringify(said))
