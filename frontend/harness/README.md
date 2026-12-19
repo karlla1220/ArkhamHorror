@@ -171,6 +171,7 @@ before/after view. A run of more than one scenario also writes
 | `gathering-regression` | the round 41–46 review flow (23 steps) | ~100 s |
 | `failed-skill-test` | Grasping Hands with a forced auto-fail: failure in every window, then its 3 damage | ~20 s |
 | `act-advance` | 2 clues each, Daisy spends them on Trapped from her window, the act spotlight, Roland resolves it | ~45 s |
+| `stop-narration` | while the voice reads, a stop button stands in the game bar: over the board (the fronts) and over the act spotlight; a press stops only that seat's voice, moves nothing in the bar, and the next passage is read again | ~20 s |
 | `investigator-defeat` | an attack of opportunity defeats Roland; new lead, the enemy re-engages, play goes on | ~25 s |
 | `enemy-attack-hit` | the Ghoul Minion's attack of opportunity on Roland: its row winds up, then with his assignment it lunges and hits before the assignment modal, in his window and Daisy's | ~7 s |
 | `enemy-attack-dodge` | Roland Dodges that attack: its wind-up only, no lunge, hit or assignment in either window, no damage | ~7 s |
