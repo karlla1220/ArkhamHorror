@@ -32,7 +32,9 @@ Sonniss GDC Game Audio Bundles (royalty free, no attribution required; via games
   reelTick    Colin Lechner, Colinized Cuckoo Clock Library -- Cuckoo Clock, Wind-up_01.wav (3 single wooden ratchet teeth)
   claw        Sound Spark LLC, Gore -- Attack_Gore_Flesh_Rip_01.wav, Melee_Deep_Wound_05.wav;
               PMSFX, BLOODBATH -- PM_BB_CLEAN_STABS_20.wav
-  hit         Gamemaster Audio, Punch Sound Pack -- punch_general_body_impact_03.wav, punch_grit_wet_impact_05.wav, punch_blocked_02.wav
+  hit         PMSFX, Lethal Blow -- PM_LB_DESIGNED_PUNCH_SIMPLE_CLEAN_DEEP_48.wav;
+              The Chris Alan, Hand-to-Hand Combat -- Hand-to-Hand Combat - Body Hits - Deep Punch 02.wav;
+              Shapeforms, Hit & Punch -- PUNCH_PERCUSSIVE_HEAVY_06.wav
   gunshot     Super Thump, Weapons of World War II - Designed -- STDSGN_WoWW2_Wep_Pistol_Luger_Shot_X5.wav (3 pistol shots)
   cut         David Dumais Audio, Melee Weapons Sound Effects Pack 1 -- SWSH_Sword Slash Impact V2 Assorted 18_DDUMAIS_NONE.wav;
               Sound Spark LLC, Gore -- Melee_Sword_Attack_04.wav
