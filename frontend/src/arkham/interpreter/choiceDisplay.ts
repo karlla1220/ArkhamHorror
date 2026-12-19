@@ -529,7 +529,9 @@ const ACTION_CATEGORY_KEYS: Record<ActionCategory, string> = {
 }
 
 export function actionCategoryLabel(category: ActionCategory, t: TranslateFn): string {
-  return tryT(t, ACTION_CATEGORY_KEYS[category], category)
+  // English's "Investigate" translates to itself, which tryT reads as missing: the key is the word then.
+  const key = ACTION_CATEGORY_KEYS[category]
+  return tryT(t, key, key.includes('.') ? category : key)
 }
 
 /** How the generic choice screen draws a choice, by its message: a grid of its own
