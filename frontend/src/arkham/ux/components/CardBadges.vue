@@ -82,7 +82,7 @@ const count = computed(() => items.value.length + props.state.stats.length + pro
       <SceneLocationDisc v-if="discs.shroud !== null" kind="shroud" :value="discs.shroud" :seed="sceneSeed(entityId)" class="card-badges__disc" />
       <SceneLocationDisc kind="clues" :value="discs.clues" :seed="sceneSeed(entityId)" class="card-badges__disc card-badges__disc--clues" />
     </template>
-    <span v-for="{ item } in slots" :key="item.key" class="card-badge card-badges__print" :class="`card-badges__print--${item.key}`" role="img" :aria-label="`${item.label} ${item.text}`">
+    <span v-for="{ item } in slots" :key="item.key" class="card-badge card-badges__print" :class="[`card-badges__print--${item.key}`, `card-badge--${item.key}`]" role="img" :aria-label="`${item.label} ${item.text}`">
       <img :src="item.image" alt="" /><b>{{ item.text }}</b>
     </span>
 
@@ -91,7 +91,7 @@ const count = computed(() => items.value.length + props.state.stats.length + pro
         <span v-if="state.exhausted" class="card-badges__stamp">{{ t('hud.investigatorHud.exhaustedShort') }}</span>
         <WillBeDefeatedStamp v-if="state.doomed" class="card-badges__stamp--doomed" />
       </div>
-      <span v-for="item in items" :key="item.key" class="card-badge" role="img" :aria-label="`${item.label} ${item.text ?? ''}`.trim() || undefined">
+      <span v-for="item in items" :key="item.key" class="card-badge" :class="`card-badge--${item.key.toLowerCase()}`" role="img" :aria-label="`${item.label} ${item.text ?? ''}`.trim() || undefined">
         <span v-if="item.svg" class="card-badge__coin" v-html="item.svg" />
         <img v-else :src="item.image" alt="" />
         <b v-if="item.text">{{ item.text }}</b>
@@ -169,6 +169,19 @@ const count = computed(() => items.value.length + props.state.stats.length + pro
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* The damage token stands the badge's height; the horror token keeps its scale (tokens.css). */
+.card-badge--damage,
+.card-badge--horror {
+  width: auto;
+}
+.card-badge--damage > img {
+  width: auto;
+  height: var(--badge);
+}
+.card-badge--horror > img {
+  width: auto;
+  height: calc(var(--badge) * var(--horror-token-height));
 }
 /* A use with no token art of its own: its icon on a dark coin. */
 .card-badge__coin {
