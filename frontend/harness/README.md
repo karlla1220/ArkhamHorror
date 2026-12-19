@@ -265,8 +265,7 @@ is open.
 **Devices** (`--device`, `devices.mjs`): `desktop` 1600×900 mouse (default);
 touch: `phone` 390×844, `phoneSmall` 360×640, `fold` 700×840, `foldWide`
 1000×840. A phone held sideways is not supported and has no device. `both` is desktop + phone, `all`
-every one. Serve with the harness vite config: the dev server's Vue DevTools
-button sits on a phone's bottom-centre buttons.
+every one.
 
 **Reload reproduction** (`c.reloadSame(seat)`): reloads one window and checks
 it shows what it showed before (AGENTS.md: the same backend state gives the
