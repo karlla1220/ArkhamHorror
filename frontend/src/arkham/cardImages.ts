@@ -14,6 +14,7 @@ import type { Agenda } from '@/arkham/types/Agenda'
 import type { Source } from '@/arkham/types/Source'
 import { agendaIsBack } from '@/arkham/interpreter/agendaActAdvance'
 import { sideFor } from '@/arkham/thumbs'
+import { enemyArtPlace } from '@/arkham/enemyArt'
 
 export function cardArt(cardCode: string, suffix: string = ''): string {
   return `${cardCode.replace(/^c/, '')}${suffix}`
@@ -24,7 +25,7 @@ export function cardImage(cardCode: string, suffix: string = ''): string {
 }
 
 // Where a printed card's art sits, as an object-position for crops that show the art only:
-// an enemy is drawn at the foot of its card, every other type near the top.
+// an enemy is drawn at the foot of its card (but the few in enemyArt.ts), every other type near the top.
 const ART_CROP: Record<string, string> = {
   enemy: '50% 92%',
   location: '50% 15%',
@@ -32,7 +33,12 @@ const ART_CROP: Record<string, string> = {
   event: '50% 18%',
 }
 
-export function artCrop(type?: string | null): string {
+const ENEMY_CROP = { top: '50% 8%', landscape: '50% 45%' }
+
+/** `card`: its code or its image's URL, which tells an enemy printed another way. */
+export function artCrop(type?: string | null, card?: string | null): string {
+  const place = type === 'enemy' ? enemyArtPlace(card) : 'foot'
+  if (place !== 'foot') return ENEMY_CROP[place]
   return ART_CROP[type ?? ''] ?? '50% 22%'
 }
 
@@ -47,7 +53,11 @@ const SEAL_ART_CROP: Record<string, string> = {
   asset: '52% 30%',
 }
 
-export function sealArtCrop(type?: string | null): string {
+const ENEMY_SEAL_CROP = { top: '50% 20%', landscape: '50% 45%' }
+
+export function sealArtCrop(type?: string | null, card?: string | null): string {
+  const place = type === 'enemy' ? enemyArtPlace(card) : 'foot'
+  if (place !== 'foot') return ENEMY_SEAL_CROP[place]
   return SEAL_ART_CROP[type ?? ''] ?? '52% 30%'
 }
 

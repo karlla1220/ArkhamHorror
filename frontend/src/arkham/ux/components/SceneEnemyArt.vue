@@ -5,8 +5,10 @@
  * sizes are in frame widths (cqw, 1 frame unit = 100/765 cqw). Card images come at two aspects (ko
  * scans 750x1050, the others 423x600), so the vertical cut follows the image loaded. A landscape
  * enemy (Subject 8L-08, The Blob That Ate Everything) is nearly all art: wider than the frame, its
- * title banner cut off above, its middle in view. */
+ * title banner cut off above, its middle in view. One with its art at the top (enemyArt.ts) is cut
+ * from there. */
 import { ref } from 'vue'
+import { enemyArtImage, enemyArtPlace } from '@/arkham/enemyArt'
 
 defineProps<{ image: string }>()
 
@@ -18,9 +20,9 @@ function onLoad(e: Event) {
 </script>
 
 <template>
-  <span class="scene-art" :class="{ 'scene-art--landscape': ratio < 1 }" :style="{ '--card-ratio': ratio }">
+  <span class="scene-art" :class="{ 'scene-art--landscape': ratio < 1, 'scene-art--top': enemyArtPlace(image) === 'top' }" :style="{ '--card-ratio': ratio }">
     <span class="scene-art__box">
-      <img :src="image" alt="" draggable="false" @load="onLoad" />
+      <img :src="enemyArtImage(image)" alt="" draggable="false" @load="onLoad" />
     </span>
   </span>
 </template>
@@ -48,6 +50,10 @@ function onLoad(e: Event) {
   top: calc(-89.47cqw * var(--card-ratio));
   width: 156.57cqw;
   max-width: none;
+}
+
+.scene-art--top .scene-art__box img {
+  top: 0;
 }
 
 /* landscape: 140% of the frame wide, centred, its top 12% (the title banner) above the box */

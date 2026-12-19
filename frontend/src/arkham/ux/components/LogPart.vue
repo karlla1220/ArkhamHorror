@@ -73,7 +73,7 @@ function refThumb(ref: LogRef, type: string | null): { src: string; round: boole
   return {
     src: thumbOf(cardImage(ref.cardCode, ref.faceDown ? 'b' : ''), 150),
     round: false,
-    crop: sealArtCrop(type),
+    crop: sealArtCrop(type, ref.cardCode),
   }
 }
 

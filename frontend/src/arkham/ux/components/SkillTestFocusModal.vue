@@ -586,11 +586,11 @@ const causeTargetName = computed(() => {
 const causeTarget = computed(() => {
   if (!targetCard.value || !causeTargetName.value) return null
   const code = asCardCode(targetCard.value)
-  return { code, name: causeTargetName.value, image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code) }
+  return { code, name: causeTargetName.value, image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code, code) }
 })
 const causeSeal = computed(() =>
   cause.value.art
-    ? { code: cause.value.art, name: cause.value.name, image: cause.value.image ? thumbOf(cause.value.image, 150) : null, crop: sealArtCrop(dbCards.getDbCard(cause.value.art.replace(/^c/, ''))?.type_code) }
+    ? { code: cause.value.art, name: cause.value.name, image: cause.value.image ? thumbOf(cause.value.image, 150) : null, crop: sealArtCrop(dbCards.getDbCard(cause.value.art.replace(/^c/, ''))?.type_code, cause.value.art) }
     : null,
 )
 const causeVerb = computed(() =>
@@ -850,7 +850,7 @@ const skillMods = computed(() => {
 })
 // A modifier chip's crop: the card's art, as the cause's thumbnail crops it.
 const modArtStyle = (code: string) => {
-  const at = artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code)
+  const at = artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code, code)
   return { objectPosition: at, transformOrigin: at }
 }
 // The rest as chips. One for a skill this test doesn't use (Dr. Milan's +1 intellect in a
@@ -865,7 +865,7 @@ const damageRows = computed(() =>
         if (mod.type.tag !== 'DamageDealt') return []
         const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
         const seal = code
-          ? { code, name: lookupCardName(dbCards, code), image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code) }
+          ? { code, name: lookupCardName(dbCards, code), image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code, code) }
           : null
         return [{ mod, value: mod.type.contents, seal }]
       }),

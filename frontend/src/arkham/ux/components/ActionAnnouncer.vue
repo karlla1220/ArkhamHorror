@@ -2,6 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { artCrop, cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
+import { enemyArtImage } from '@/arkham/enemyArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { renderLogPart } from '@/arkham/logTranscript'
@@ -298,9 +299,9 @@ function buildTargetChip(ref: LogRef): AttackCutinTarget {
     id,
     cardId: ref.cardId,
     name: code ? lookupCardName(dbCards, code, code) : id,
-    image: code ? thumbOf(cardImage(code), 240) : null,
+    image: code ? enemyArtImage(thumbOf(cardImage(code), 240)) : null,
     isInvestigator: false,
-    crop: code ? artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code) : undefined,
+    crop: code ? artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code, code) : undefined,
   }
 }
 
@@ -321,9 +322,9 @@ function enemyAttackCutin(
     attackerId: enemyId,
     attackerCardId: enemy?.cardId ?? enemyRef?.cardId ?? null,
     attackerName: enemyCode ? lookupCardName(dbCards, enemyCode, enemyCode) : '',
-    attackerImage: enemyCode ? thumbOf(cardImage(enemyCode), RIBBON_ART_PX) : null,
+    attackerImage: enemyCode ? enemyArtImage(thumbOf(cardImage(enemyCode), RIBBON_ART_PX)) : null,
     attackerFaceoffImage: enemyCode ? cardImage(enemyCode) : null,
-    attackerArtPosition: enemyCode ? artCrop('enemy') : undefined,
+    attackerArtPosition: enemyCode ? artCrop('enemy', enemyCode) : undefined,
     weaponName: null,
     verb: targets.length > 1 ? t('hud.announce.verb.massiveAttack') : t('hud.announce.verb.enemyAttacks'),
     targets,
@@ -386,7 +387,7 @@ function buildAttackCutin(
   const attackerPortrait = inv ? portraitThumb(inv.cardCode, '', 240) : thumbOf(cardImage(sourceCode!), RIBBON_ART_PX)
   // The face-off sets the two illustrations full-bleed against each other: the printed portrait.
   const attackerCardArt = inv ? portraitImage(inv.cardCode) : cardImage(sourceCode!)
-  const attackerArtPosition = inv ? undefined : artCrop(dbCards.getDbCard(sourceCode!.replace(/^c/, ''))?.type_code)
+  const attackerArtPosition = inv ? undefined : artCrop(dbCards.getDbCard(sourceCode!.replace(/^c/, ''))?.type_code, sourceCode)
   const attackerId = inv?.id ?? sourceRef?.entityId ?? null
 
   if (pairedDefeat) {
@@ -412,7 +413,7 @@ function buildAttackCutin(
             : null,
         verb: t('hud.announce.verb.enemyDefeated'),
         // Its illustration full-bleed, cropped from the printed card (a thumbnail would blur).
-        targets: [{ ...targetChip, image: targetRef.cardCode ? cardImage(targetRef.cardCode) : targetChip.image }],
+        targets: [{ ...targetChip, image: targetRef.cardCode ? enemyArtImage(cardImage(targetRef.cardCode)) : targetChip.image }],
         damage,
         horror: 0,
         defeat: { cause, preShots, strikeAtMs, finisherAtMs, sceneMs, sentence },
