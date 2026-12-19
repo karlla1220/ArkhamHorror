@@ -358,14 +358,19 @@ const without = (m: Record<string, Hit>, key: string) => Object.fromEntries(Obje
 function strike(key: string, damage: number, horror: number) {
   const hit = { damage, horror, n: ++hitN }
   landed.value = { ...landed.value, [key]: hit }
+  // Vue proxies the stored hit. Compare its sequence so a second claw on
+  // the same card restarts the wipe and its sound in the same render.
+  const show = () => {
+    if (landed.value[key]?.n !== hit.n) return
+    hits.value = { ...hits.value, [key]: hit }
+    void nextTick(() => {
+      if (hits.value[key]?.n === hit.n) playHit(damage, horror)
+    })
+  }
   if (hits.value[key]) {
-    // Off for a frame, so a second hit on the same card plays from the start.
     hits.value = without(hits.value, key)
-    void nextTick(() => requestAnimationFrame(() => {
-      if (landed.value[key] === hit) hits.value = { ...hits.value, [key]: hit }
-    }))
-  } else hits.value = { ...hits.value, [key]: hit }
-  playHit(damage, horror)
+    void nextTick(() => requestAnimationFrame(show))
+  } else show()
   timers.push(setTimeout(() => {
     if (landed.value[key]?.n !== hit.n) return
     landed.value = without(landed.value, key)

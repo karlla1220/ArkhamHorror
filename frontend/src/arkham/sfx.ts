@@ -54,12 +54,12 @@ const VARIANTS = {
   reelStop: 1,
   stream: 1,
   pluck: 1,
-  charge: 1,
-  streamDark: 1,
+  riser: 1,
+  claw: 3,
   cut: 1,
   spellHit: 1,
   pass: 1,
-  verdict: 1,
+  glow: 1,
   fail: 1,
 } as const
 
@@ -72,13 +72,13 @@ const GAIN: Partial<Record<Sfx, number>> = {
   pen: 0.7,
   reelTick: 0.38,
   reelStop: 0.94,
-  charge: 0.32,
-  stream: 0.4,
-  streamDark: 0.36,
-  pluck: 0.67,
-  verdict: 0.68,
+  stream: 0.6,
+  pluck: 0.8,
+  riser: 0.6,
   pass: 0.8,
-  fail: 0.77,
+  glow: 0.55,
+  fail: 1,
+  claw: 0.95,
   hit: 0.89,
   gunshot: 0.84,
   stamp: 0.53,
@@ -154,7 +154,7 @@ export function audioContext(): AudioContext | null {
 }
 
 // Production caches /audio for 30 days. Bump when replacing samples in place.
-export const sfxUrl = (file: string) => `/audio/sfx/${file}.m4a?v=2`
+export const sfxUrl = (file: string) => `/audio/sfx/${file}.m4a?v=3`
 
 const variant = (name: Sfx, n: number) => (n === 0 ? name : `${name}-${n + 1}`)
 
@@ -265,6 +265,7 @@ export function playSfx(name: Sfx | null | undefined, { signal, delay = 0, gain 
 
 // HitFx shows one wave per kind, even when it puts down several points.
 export function playHit(damage: number, horror: number) {
-  if (damage > 0) playSfx('hit')
+  // The claw sample opens with 35 ms of air before the rake, matching HitFx's wipe.
+  if (damage > 0) playSfx('claw')
   if (horror > 0) playSfx('horror', { delay: damage > 0 ? 0.3 : 0 })
 }

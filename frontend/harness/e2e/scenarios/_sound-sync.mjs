@@ -17,6 +17,7 @@ function observe() {
     if (spinning) marks.start ??= performance.now()
     if (marks.start && !spinning) marks.stop ??= performance.now()
     if (document.querySelector('.st-beam-head')) marks.beam ??= performance.now()
+    if (document.querySelector('.st-disc__burst')) marks.burst ??= performance.now()
     if (document.querySelector('.st-result-stamp')) marks.stamp ??= performance.now()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
 }
@@ -46,10 +47,10 @@ export const steps = [{
       const page = c.page(name)
       await page.waitForSelector('.st-result-stamp', { timeout: 20000 })
       const { sounds, marks } = await page.evaluate(() => ({ sounds: window.__sfxTrace, marks: window.__marks }))
-      const cues = [['reelStop', 'stop'], [fail ? 'streamDark' : 'stream', 'beam'], [fail ? 'fail' : 'pass', 'stamp']]
-      for (const [file, key] of cues) {
+      const cues = [['reelStop', 'stop', 0], ['stream', 'beam', 0], fail ? ['fail', 'stamp', 120] : ['pass', 'burst', 0]]
+      for (const [file, key, delay] of cues) {
         const hits = sounds.filter(s => s.file === file)
-        const skew = hits[0]?.at - marks[key]
+        const skew = hits[0]?.at - marks[key] - delay
         if (hits.length !== 1 || !Number.isFinite(skew) || Math.abs(skew) > 80) throw Error(`${name} ${file} offset ${skew} ms`)
       }
       const ticks = sounds.filter(s => s.file === 'reelTick')

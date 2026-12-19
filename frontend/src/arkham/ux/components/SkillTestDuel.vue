@@ -355,9 +355,10 @@ interface Source {
 
 /* The sources fire STEP apart, the next charging while the previous stream is still in
  * flight; the number turns on each landing. A step down is red, with the laser.
- * A short struck string follows the change in the number. Keep the ladder
- * within an octave so a large commit never climbs into a whistle. */
-const LADDER = [0, 3, 5, 7, 10, 12]
+ * Each landing plucks an upright bass, a rung higher on a minor-pentatonic ladder for a
+ * step up, a tritone under the current rung for a step down -- the number heard climbing
+ * (BG3's rising chime per modifier, in a 1920s bass). */
+const LADDER = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]
 let rung = 0
 const pluck = (semitones: number) => playSfx('pluck', { rate: Math.pow(2, semitones / 12) })
 async function fireAll(list: Source[], from: number, g: number) {
@@ -367,15 +368,14 @@ async function fireAll(list: Source[], from: number, g: number) {
     list.map((s, i) =>
       wait(i * STEP).then(() => {
         if (g !== gen) return
-        const before = i === 0 ? from : list[i - 1].to
-        const down = s.red || s.to < before
-        if (s.last) playSfx('charge')
+        const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
+        // The last source to fire swells into the verdict, which lands skillTestBeam's TO_HIT + 220ms on (play): the riser is that long.
+        if (s.last) playSfx('riser')
         const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
         return shot.hit.then(() => {
           if (g !== gen) return
-          if (down) rung = Math.max(0, rung - 1)
-          else if (s.to > before) rung = Math.min(rung + 1, LADDER.length - 1)
-          pluck(LADDER[rung] - (down ? 7 : 0))
+          if (down) pluck(LADDER[rung] - 6)
+          else pluck(LADDER[(rung = Math.min(rung + 1, LADDER.length - 1))])
           void turn(s.to, s.note)
         })
       }),
@@ -411,9 +411,9 @@ const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>
 
 async function verdictFx(success: boolean, discs: HTMLElement[]) {
   stopBed()
-  // The burst or shake gets a short accent. The chord belongs to the word.
-  playSfx('verdict')
   if (success) {
+    playSfx('pass')
+    playSfx('glow')
     for (const el of discs) {
       const b = document.createElement('div')
       b.className = 'st-disc__burst'
@@ -511,7 +511,7 @@ async function play(r: SkillTestResults, g: number) {
   beams.restore()
   shown.value = null
   shownNote.value = null
-  playSfx(r.skillTestResultsSuccess ? 'pass' : 'fail')
+  if (!r.skillTestResultsSuccess) playSfx('fail', { delay: 0.12 })
   verdictReady.value = true
   playing.value = false
 }
@@ -527,7 +527,6 @@ watch(results, (r, prev) => {
   }
   if (prev || reduce) {
     stopBed()
-    if (!prev) playSfx(r.skillTestResultsSuccess ? 'pass' : 'fail')
     verdictReady.value = true
     return
   }
@@ -549,8 +548,8 @@ function stopBed() {
 }
 function startBed() {
   if (soundsDisabled.value || results.value || bed) return
-  preloadSfx('reelTick', 'reelStop', 'charge', 'stream', 'streamDark', 'pluck', 'verdict', 'pass', 'fail')
-  bed = createRainAudio({ src: sfxUrl('testBed'), volume: 0.16, fade: 0.5, context: audioContext() })
+  preloadSfx('reelTick', 'reelStop', 'riser', 'stream', 'pluck', 'glow', 'pass', 'fail')
+  bed = createRainAudio({ src: sfxUrl('testBed'), volume: 0.22, fade: 1.2, context: audioContext() })
   if (!bed) return
   void bed.start()
   duckMusic(true, 'skillTest')
