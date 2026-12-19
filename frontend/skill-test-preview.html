@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>판정 연출 시안</title>
+  <style>
+    @font-face {
+      font-family: Arkham;
+      src: url('src/assets/fonts/arkham.woff2');
+    }
+    @font-face {
+      font-family: Batang;
+      src: url('src/assets/fonts/GyeonggiBatang-700.woff2');
+      font-weight: 700;
+    }
+    :root {
+      color-scheme: light dark;
+      --usable: #f3d999;
+      --hovered: #fff2cc;
+      --threat: #b3302f;
+    }
+    body {
+      margin: 0;
+      color: var(--foreground, CanvasText);
+      font:
+        14px/1.5 var(--font-sans, system-ui),
+        sans-serif;
+      word-break: keep-all;
+    }
+    main {
+      max-width: 760px;
+      margin: auto;
+    }
+    button {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: transparent;
+      color: inherit;
+      border: 1px solid var(--border, #8886);
+      border-radius: 8px;
+      padding: 6px 12px;
+      white-space: nowrap;
+    }
+    button:hover {
+      background: var(--secondary, #8882);
+    }
+    button[aria-pressed='true'] {
+      background: var(--foreground, CanvasText);
+      color: var(--background, Canvas);
+    }
+    svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    header,
+    .controls,
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      gap: 12px;
+    }
+    input {
+      flex: 1;
+      min-width: 32px;
+      accent-color: var(--foreground, CanvasText);
+      cursor: ew-resize;
+      height: 4px;
+      margin: 0;
+    }
+    section {
+      margin: 22px 0 4px;
+    }
+    h2 {
+      margin: 0;
+      font:
+        700 20px Batang,
+        serif;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2 span {
+      font:
+        normal 15px Georgia,
+        serif;
+      opacity: 0.6;
+      min-width: 1.5em;
+      text-align: center;
+    }
+    p {
+      font-size: 13px;
+      opacity: 0.8;
+      margin: 4px 0 10px;
+    }
+    .stage {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background: #080b12;
+      border-radius: var(--radius, 12px);
+      padding: 16px;
+      width: 100%;
+      aspect-ratio: 700/324;
+      box-sizing: border-box;
+      min-height: 228px;
+      cursor: pointer;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    @media (max-width: 480px) {
+      button {
+        padding: 6px 9px;
+      }
+      h2 {
+        gap: 4px;
+        font-size: 18px;
+      }
+      header {
+        gap: 8px;
+      }
+      p {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <button id="replay">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1.7 8" /></svg
+        >전체 재생
+      </button>
+      <input
+        id="timeline"
+        type="range"
+        min="0"
+        max="2400"
+        step="10"
+        value="2400"
+        aria-label="세 시안의 재생 위치"
+      />
+      <button id="slow" aria-pressed="false">0.5배속</button>
+    </header>
+    <img hidden id="face" src="public/img/arkham/chaos-tokens/ct-minus2.png" alt="" />
+  </main>
+  <script>
+    // Isolated motion study. Both examples lose two points against difficulty three.
+    const studies = [
+      [
+        'Ⅰ',
+        '황금 여명',
+        '금박이 날리는 순간 감점돼요. 성공하면 부채가 펴지고, 실패하면 날개가 꺾여요.',
+      ],
+      [
+        'Ⅱ',
+        '심연의 눈',
+        '먹물이 숫자에 스며들어요. 성공하면 비취색 눈이 열리고, 실패하면 눈꺼풀이 조여 와요.',
+      ],
+      [
+        'Ⅲ',
+        '별의 봉인',
+        '별이 하나씩 꺼져요. 성공하면 별자리가 맞물리고, 실패하면 궤도가 어긋나요.',
+      ],
+    ]
+    const main = document.querySelector('main')
+    const face = document.querySelector('#face')
+    const timeline = document.querySelector('#timeline')
+    const slow = document.querySelector('#slow')
+    const colors = getComputedStyle(document.documentElement)
+    const gold = colors.getPropertyValue('--usable').trim()
+    const ivory = colors.getPropertyValue('--hovered').trim()
+    const red = colors.getPropertyValue('--threat').trim()
+    const tau = Math.PI * 2,
+      { sin, cos, abs, pow, PI } = Math
+    const clamp = (x) => Math.max(0, Math.min(1, x))
+    const smooth = (x) => ((x = clamp(x)), x * x * (3 - 2 * x))
+    const out = (x) => 1 - pow(1 - clamp(x), 3)
+    const random = (i) => {
+      const x = sin(i * 57.73 + 41.9) * 48756
+      return x - Math.floor(x)
+    }
+    const polar = (r, a) => [r * sin(a), -r * cos(a)]
+    let c
+    function stroke(d, color, width = 1, alpha = 1, fill = false) {
+      c.globalAlpha = clamp(alpha)
+      const p = new Path2D(d)
+      if (fill) {
+        c.fillStyle = color
+        c.fill(p)
+      } else {
+        c.strokeStyle = color
+        c.lineWidth = width
+        c.stroke(p)
+      }
+      c.globalAlpha = 1
+    }
+    function line(x, y, u, v, color, width, alpha) {
+      stroke(`M${x} ${y}L${u} ${v}`, color, width, alpha)
+    }
+    function circle(x, y, r, color, width = 1, alpha = 1, a = 0, b = tau) {
+      c.beginPath()
+      c.arc(x, y, r, a, b)
+      c.globalAlpha = clamp(alpha)
+      if (width) {
+        c.lineWidth = width
+        c.strokeStyle = color
+        c.stroke()
+      } else {
+        c.fillStyle = color
+        c.fill()
+      }
+      c.globalAlpha = 1
+    }
+    function light(x, y, r, color, alpha = 1, aspect = 1) {
+      c.save()
+      c.translate(x, y)
+      c.scale(1, aspect)
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r)
+      g.addColorStop(0, color)
+      g.addColorStop(0.35, color + '66')
+      g.addColorStop(1, color + '00')
+      c.globalCompositeOperation = 'lighter'
+      c.globalAlpha = clamp(alpha)
+      c.fillStyle = g
+      c.fillRect(-r, -r, 2 * r, 2 * r)
+      c.restore()
+    }
+    function star(x, y, r, color, alpha = 1) {
+      c.save()
+      c.translate(x, y)
+      c.scale(r, r)
+      stroke(
+        'M0 -1 Q.05 -.06 .67 0 Q.05 .06 0 1 Q-.05 .06 -.67 0 Q-.05 -.06 0 -1',
+        color,
+        1,
+        alpha,
+        true,
+      )
+      c.restore()
+    }
+    function mirror(paint) {
+      for (const sign of [-1, 1]) {
+        c.save()
+        c.scale(sign, 1)
+        paint(sign)
+        c.restore()
+      }
+    }
+    // A fixed grain and cloudy sky behind the moving metalwork.
+    function backdrop(id, w) {
+      const layer = document.createElement('canvas')
+      layer.width = Math.ceil(w * 1.5)
+      layer.height = 486
+      const ctx = layer.getContext('2d')
+      const pixels = ctx.createImageData(layer.width, layer.height)
+      const ink = [
+        [57, 37, 13],
+        [8, 50, 52],
+        [31, 28, 68],
+      ][id]
+      const grid = Array.from({ length: 4096 }, (_, i) => random(i + id * 1000))
+      function noise(x, y) {
+        const i = Math.floor(x),
+          j = Math.floor(y),
+          p = smooth(x - i),
+          q = smooth(y - j)
+        const k = i + 64 * j
+        return (
+          (grid[k & 4095] * (1 - p) + grid[(k + 1) & 4095] * p) * (1 - q) +
+          (grid[(k + 64) & 4095] * (1 - p) + grid[(k + 65) & 4095] * p) * q
+        )
+      }
+      for (let y = 0, k = 0; y < layer.height; y++)
+        for (let x = 0; x < layer.width; x++) {
+          let n = 0
+          for (let f = 1; f <= 32; f *= 2)
+            n += noise((x * f) / 155, ((y + x * 0.34) * f) / 90) / f ** 0.75
+          const value = pow(n / 2, 3) * 1.5
+          const grain = random(k) * 6
+          for (const base of ink) pixels.data[k++] = base * value + grain + 4
+          pixels.data[k++] = 255
+        }
+      ctx.putImageData(pixels, 0, 0)
+      return layer
+    }
+    function frame(w, id) {
+      const x = w / 2 - 10
+      for (let i = 0; i < 175; i++) {
+        const a = random(i) * w - w / 2,
+          b = random(i + 202) * 324 - 120
+        circle(a, b, 0.25 + random(i + 43) * 0.65, ivory, 0, random(i + 600) * 0.65)
+      }
+      mirror(() => {
+        for (const side of [-1, 1]) {
+          c.save()
+          c.translate(x, side === 1 ? -110 : 194)
+          c.scale(-1, side)
+          const ink = [gold, '#9bd7bf', '#c5bcff'][id]
+          stroke(`M0 153V23H7V15H15V7H23V0H${x}`, ink, 0.85, 0.45)
+          stroke('M5 54V28H12V20H20V12H28V5H54 M0 12V0H12', ink, 0.8, 0.55)
+          stroke('M1 1L8 4L4 8Z', ink, 1, 0.75, true)
+          c.restore()
+        }
+      })
+    }
+    function metal(tarnished = false) {
+      const g = c.createLinearGradient(0, -105, 0, 65)
+      const stops = tarnished
+        ? ['#783025', '#ffb38b', '#bf6644', '#492131', '#bf7040', '#67302a']
+        : ['#ad7034', '#fff1b3', '#db9747', '#754726', '#ffd896', '#9c5b26']
+      stops.forEach((v, i) => g.addColorStop(i / 5, v))
+      return g
+    }
+    // Folded gilded vanes open in pairs. Their dark facets catch light in sequence.
+    function sunrise(open, win, flare) {
+      const brass = metal(!win)
+      light(0, -15, 160, win ? '#ff9326' : red, 0.22 + flare * 0.24, 0.77)
+      mirror(() => {
+        c.save()
+        c.rotate((win ? 1 : -1) * (0.36 * (1 - open)))
+        if (!win) c.rotate(0.53 * open)
+        for (let i = 9; i >= 0; i--) {
+          const angle = 0.17 * i
+          const t = out(open * 1.55 - i * 0.058)
+          const length = 55 + (52 + i * 3.3 - (i % 2) * 12) * t
+          c.save()
+          c.rotate(angle * (0.56 + 0.44 * t))
+          const d = `M0 -46L-7 ${-length + 11}L0 ${-length}L7 ${-length + 11}Z`
+          stroke(d, brass, 1, 0.16 + 0.32 * t, true)
+          stroke(`M0 -46V${-length}L7 ${-length + 11}Z`, '#1a110b', 1, 0.72, true)
+          stroke(d, brass, 1.1, 0.92)
+          line(0, -49, 0, -length + 5, ivory, 0.8, 0.9)
+          if (i % 2 === 0) star(0, -length - 3, 2 + t * 4, ivory, t)
+          c.restore()
+        }
+        c.restore()
+        c.save()
+        c.scale(0.47 + 0.53 * open, 1)
+        if (!win) c.rotate(0.42 * open)
+        for (let i = 0; i < 5; i++) {
+          const x = 158 - i * 14,
+            y = -37 + 17 * i
+          const d = `M46 ${y * 0.3} L${x} ${y} l-13 14 L48 ${y * 0.3 + 11}Z`
+          stroke(d, '#120f0c', 1, 0.96, true)
+          stroke(d, brass, 1.25, 0.95)
+          stroke(`M59 ${y * 0.3 + 4} L${x - 8} ${y + 3} l-6 6Z`, brass, 1, 0.7, true)
+        }
+        c.restore()
+      })
+      circle(0, 0, 64, brass, 1.2, 0.95)
+      circle(0, 0, 67, brass, 0.6, 0.9)
+      for (let i = 0; i < 32; i++) {
+        const a = (i * tau) / 32
+        circle(...polar(60, a), i % 4 ? 1 : 2, ivory, 0, 0.85)
+      }
+      if (!win) {
+        for (let i = 0; i < 13; i++) {
+          const x = (random(i) - 0.5) * 156,
+            y = 68 + random(i + 18) * 35 - (1 - open) * 42
+          c.save()
+          c.translate(x, y)
+          c.rotate(i * 0.9)
+          stroke('M0 -6L3 0L0 6L-2 0Z', i % 3 ? '#c97045' : '#fea984', 1, open, true)
+          c.restore()
+        }
+        return
+      }
+      light(0, -98, 26, '#ffb535', 0.65 * open)
+      star(0, -98, 13, ivory, open)
+      for (let i = 0; i < 14; i++) {
+        const [x, y] = polar(81 + random(i) * 27, (i - 7) * 0.22)
+        light(x, y, 12, '#ffb535', (0.32 + 0.36 * flare) * open)
+        star(x, y, 3 + random(i) * 4, ivory, open)
+      }
+    }
+    // The token occupies the iris. The lids and the fine curls move independently.
+    function eye(open, win, flare) {
+      const mint = win ? '#83ffe1' : '#ff9b92',
+        shade = win ? '#0c9389' : '#aa2a56'
+      light(0, 0, 190, shade, 0.42 + flare * 0.45, 0.62)
+      mirror((sign) => {
+        for (let j = 0; j < 6; j++) {
+          const side = j % 2 ? 1 : -1
+          c.save()
+          c.scale(1, side)
+          const i = Math.floor(j / 2),
+            tip = 153 - i * 20 - 7 * side
+          const h = 21 + i * 29 + 12 * sin(open * 3 + sign + i * 3 + side)
+          const d = `M40 26C88 44 ${tip - 27} ${h + 14} ${tip} ${h}c32 -15 4 -42 -5 -25c-4 10 9 12 9 4`
+          stroke(d, '#040e14', 7, 0.95)
+          stroke(d, shade, 4 - i, 0.67)
+          c.translate(0, -1.3)
+          stroke(d, mint, 0.9, 0.7)
+          c.translate(0, 5)
+          stroke(d, mint, 0.55, 0.55)
+          c.restore()
+        }
+      })
+      const h = win ? 53 + 41 * open : 81 - 44 * open
+      const d = `M-157 0Q0 ${-h * 1.56} 157 0Q0 ${h * 1.56} -157 0`
+      stroke(d, '#030c10', 1, 0.98, true)
+      c.save()
+      c.clip(new Path2D(d))
+      light(0, 0, 147, shade, 0.82, 0.68)
+      for (let i = 0; i < 165; i++) {
+        const a = (i * tau) / 165
+        line(
+          ...polar(48, a),
+          ...polar(60 + random(i) * 65, a + 0.04),
+          mint,
+          0.4 + random(i + 6) * 1.6,
+          random(i + 7) * 0.42,
+        )
+      }
+      light(0, 0, 82, mint, 0.55)
+      circle(0, 0, 66, mint, 1, 0.67)
+      circle(0, 0, 71, mint, 0.5, 0.55)
+      c.restore()
+      stroke(d, mint, 1.6, 0.98)
+      for (const s of [-1, 1]) {
+        c.save()
+        c.scale(1, s)
+        stroke(`M-168 0 Q0 ${-h * 1.56 - 12} 168 0`, gold, 0.9, 0.83)
+        for (let i = -12; i <= 12; i++) {
+          const x = 12 * i,
+            y = -h * 0.78 * (1 - (x / 157) ** 2)
+          line(x, y - 2, x * 1.14, y - 11 - (i % 3 === 0 ? 10 : 0), mint, 1, 0.7)
+        }
+        c.restore()
+      }
+      star(0, -h * 0.78 - 20, 12, ivory)
+      mirror(() => {
+        light(155, 0, 19, mint, 0.45)
+        star(155, 0, 10, mint)
+      })
+    }
+    // Two independently moving groups of orbits lock into a seal or slip apart.
+    function orrery(open, win, flare) {
+      const blue = win ? '#b4ccff' : '#ee9dab'
+      light(0, 0, 180, win ? '#5c55d2' : '#ab305a', 0.45 + flare * 0.5, 0.7)
+      for (let i = 0; i < 3; i++) {
+        c.save()
+        c.rotate((i - 1) * (0.34 + (win ? 0.46 : -0.6) * (1 - open)) + (win ? 0 : 0.18 * open))
+        c.translate(win ? 0 : (i - 1) * open * 14, 0)
+        c.beginPath()
+        c.ellipse(0, 0, 166, 40 + i * 8, 0, 0, tau)
+        c.strokeStyle = i === 1 ? gold : blue
+        c.lineWidth = 0.9
+        c.globalAlpha = 0.8
+        c.stroke()
+        c.globalAlpha = 1
+        for (const side of [-1, 1]) {
+          const a = i * 2.4 + open * 1.32 + (side * PI) / 2
+          const x = 166 * cos(a),
+            y = (40 + i * 8) * sin(a)
+          circle(x, y, 6, '#090c1f', 0)
+          circle(x, y, 5, ivory, 1)
+          circle(x - 1, y - 1, 3, blue, 0, 0.9)
+          light(x, y, 15, blue, 0.5)
+        }
+        c.restore()
+      }
+      c.save()
+      c.rotate(win ? (open - 1) * 0.87 : open * 0.45)
+      for (let i = 0; i < 2; i++) {
+        c.rotate(PI / 4)
+        stroke('M0 -100L100 0L0 100L-100 0Z', i ? gold : blue, 1, 0.86)
+        stroke('M0 -94L94 0L0 94L-94 0Z', i ? gold : blue, 0.6, 0.78)
+      }
+      circle(0, 0, 78, blue, 1, 0.85)
+      circle(0, 0, 83, gold, 0.6, 0.74)
+      for (let i = 0; i < 96; i++) {
+        const a = (i * tau) / 96
+        line(...polar(i % 4 ? 75 : 70, a), ...polar(78, a), ivory, 0.8, i % 4 ? 0.55 : 1)
+        if (i % 12 === 0) {
+          const [x, y] = polar(99, a)
+          light(x, y, 19, blue, 0.65)
+          star(x, y, 12, ivory)
+        }
+      }
+      c.restore()
+    }
+    // The subtraction always looks the same, even on a successful test.
+    function subtract(id, t, x) {
+      const p = smooth((t - 360) / 460),
+        fade = 1 - smooth((t - 820) / 310)
+      if (!fade) return
+      light(0, 0, 95, ['#f7ac52', '#20be9d', '#a495ff'][id], smooth(t / 360) * fade * 0.55)
+      if (id === 0) {
+        for (let i = 0; i < 68; i++) {
+          const u = clamp(p * 1.4 - random(i) * 0.4),
+            a = sin(u * PI)
+          const px = -42 - (x - 42) * u,
+            py = a * (random(i + 56) * 84 - 75)
+          c.save()
+          c.translate(px, py)
+          c.rotate(i + u * 6)
+          stroke('M0 -6L2 0L0 6L-2 0Z', i % 3 ? gold : '#d58954', 1, fade * a, true)
+          c.restore()
+        }
+      } else if (id === 1) {
+        for (let i = 0; i < 10; i++) {
+          const a = (i % 3 ? 1 : -1) * (20 + i * 7),
+            u = clamp(p * 1.18 - i * 0.02)
+          const d = `M-40 0C${-x * 0.48} ${a} ${-x * (0.5 + random(i) * 0.41)} ${-a * 0.9} ${-x} ${12 * sin(i)}`
+          c.save()
+          c.setLineDash([u * x, x + 100])
+          stroke(d, '#030c13', 6, fade)
+          stroke(d, '#6be4bf', 1, fade * 0.83)
+          c.restore()
+        }
+      } else {
+        for (let i = 0; i < 7; i++) {
+          const u = i / 6,
+            px = -60 - u * (x - 74),
+            py = -sin(PI * u) * 27 + sin(i * 2) * 13
+          const a = smooth(t / 330) * (1 - smooth((p * 8 - i) / 1.5))
+          star(px, py, 8, '#d8e6ff', a)
+          light(px, py, 18, '#97adff', a * 0.8)
+        }
+      }
+      light(-x, 0, 60, '#db8059', smooth((t - 702) / 120) * fade * 0.42)
+    }
+    function label(text, x, y, font, color, opacity = 1) {
+      c.font = font
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.globalAlpha = clamp(opacity)
+      c.fillStyle = color
+      c.fillText(text, x, y)
+      c.globalAlpha = 1
+    }
+    function paint(scene) {
+      const { id, canvas, sky, w, win, time: t } = scene
+      if (!w) return
+      c = canvas.getContext('2d')
+      c.setTransform(
+        canvas.width / w,
+        0,
+        0,
+        canvas.height / 324,
+        canvas.width / 2,
+        (120 * canvas.height) / 324,
+      )
+      c.drawImage(sky, -w / 2, -120, w, 324)
+      frame(w, id)
+      const x = w * 0.339
+      const fit = Math.min(1, (x - 45) / 170)
+      const shift = (1 - fit) * 47
+      c.translate(0, shift)
+      // Match SkillTestDuel’s landing, pause, and verdict durations (milliseconds).
+      const start = 1040,
+        stamp = start + (win ? 750 : 570)
+      const progress = clamp((t - start) / (stamp - start))
+      const open = out(progress),
+        flare = sin(PI * progress)
+      const reveal = out((t - stamp) / 425)
+      const tone = win ? gold : '#ff9984'
+      const accent = win ? ['#ffc664', '#72efcf', '#adbfff'][id] : '#ee6557'
+      c.save()
+      c.scale(fit, fit)
+      if (progress) {
+        c.save()
+        c.scale(0.19 + 0.81 * open, 0.19 + 0.81 * open)
+        ;[sunrise, eye, orrery][id](open, win, flare)
+        c.restore()
+        for (let i = 0; i < 90; i++) {
+          const u = clamp(((t - start) / 1250) * 1.4 - random(i) * 0.42)
+          const [px, py] = polar(53 + out(u) * (24 + random(i + 1) * 115), i * 2.4)
+          const y = py * 0.55 + (win ? -1 : 1) * u * 27
+          if (i % 6) circle(px, y, 0.5 + random(i) * 1.1, accent, 0, sin(u * PI) * 0.9)
+          else star(px, y, 7, ivory, sin(u * PI))
+        }
+      }
+      c.restore()
+      const radius = Math.max(37, fit * 51)
+      subtract(id, t, x)
+      light(0, 0, radius + 32, progress ? accent : gold, 0.12 + 0.52 * flare)
+      circle(0, 0, radius + 4, '#0d0c12', 0)
+      circle(0, 0, radius + 3, metal(), 1.7)
+      if (face.naturalWidth) c.drawImage(face, -radius, -radius, 2 * radius, 2 * radius)
+      else label('−2', 0, 0, 'bold 38px Georgia', ivory)
+      const hit = t >= 820
+      const bump = sin(PI * clamp((t - 820) / 290))
+      const size = w < 550 ? 19 : 15
+      const caption = '700 ' + size + 'px Batang,serif'
+      const value = (win ? 6 : 4) - (hit ? 2 : 0)
+      for (const side of [-1, 1]) {
+        const left = side === -1,
+          pos = side * x
+        const active = left === win
+        const ink = active && progress ? tone : ivory
+        label(left ? '지식' : '난이도', pos, -53, caption, gold)
+        light(
+          pos,
+          0,
+          63,
+          active && progress ? accent : '#d29c59',
+          active ? 0.06 + flare * 0.26 : 0.05,
+        )
+        c.save()
+        c.translate(pos, left ? bump * 5 : 0)
+        if (left && bump) c.scale(1 + 0.12 * bump, 1 + 0.12 * bump)
+        label(
+          left ? value : 3,
+          0,
+          2,
+          '70px Arkham,Georgia,serif',
+          left && bump > 0.3 ? '#ffa78f' : ink,
+        )
+        c.restore()
+      }
+      label(hit ? '최종' : '능력값', -x, 49, caption, gold, 0.74)
+      if (!reveal) return
+      c.translate(0, -shift * 1.33)
+      c.save()
+      c.translate(0, 133 + (1 - reveal) * 9)
+      light(0, 0, 116, win ? '#dd9c44' : red, 0.14 * reveal, 0.46)
+      mirror(() => {
+        stroke('M55 0H102L108 -4L114 0L108 4L102 0M64 4H95', tone, 1, 0.75 * reveal)
+        star(53, 0, 7, ivory, reveal)
+      })
+      c.shadowColor = win ? '#ab6913' : '#9b1f1c'
+      c.shadowBlur = 12 * reveal
+      const verdict = win ? '성공' : '실패'
+      label(verdict, 0, 2, '700 36px Batang,serif', tone, reveal)
+      c.restore()
+      label('1 차이로 ' + verdict, 0, 170, caption, ivory, reveal * 0.82)
+    }
+    const scenes = studies.map(([n, title, copy], id) => {
+      const section = document.createElement('section')
+      section.innerHTML = `<div class="row"><h2><span>${n}</span>${title}</h2>
+      <div class="controls" role="group" aria-label="${title} 재생">
+        <button aria-pressed="true">성공</button><button aria-pressed="false">실패</button>
+      </div></div><p>${copy}</p>
+      <div class="stage"><canvas role="img"></canvas></div>`
+      main.append(section)
+      const canvas = section.querySelector('canvas')
+      const choices = section.querySelectorAll('button')
+      const scene = { id, canvas, win: true, time: 2400, playing: false }
+      function select(win) {
+        scene.win = win
+        choices.forEach((b, i) => b.setAttribute('aria-pressed', String(win === (i === 0))))
+        canvas.setAttribute(
+          'aria-label',
+          title +
+            ' · 지식 ' +
+            (win ? '6에서 4로 감소, 난이도 3, 성공' : '4에서 2로 감소, 난이도 3, 실패'),
+        )
+      }
+      select(true)
+      choices.forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            select(i === 0)
+            play([scene])
+          }),
+      )
+      canvas.onclick = () => play([scene])
+      new ResizeObserver(() => {
+        const box = canvas.getBoundingClientRect()
+        if (!box.width || !box.height) return
+        const scale = 2
+        canvas.width = box.width * scale
+        canvas.height = box.height * scale
+        scene.w = (324 * box.width) / box.height
+        scene.sky = backdrop(id, scene.w)
+        paint(scene)
+      }).observe(canvas)
+      return scene
+    })
+    // Start on the still frame. Only explicit playback requests trigger motion.
+    let frameId, last
+    function tick(now) {
+      const step =
+        Math.max(0, now - last) * (slow.getAttribute('aria-pressed') === 'true' ? 0.5 : 1)
+      last = now
+      for (const scene of scenes)
+        if (scene.playing) {
+          scene.time = Math.min(2400, scene.time + step)
+          scene.playing = scene.time < 2400
+          paint(scene)
+          timeline.value = scene.time
+        }
+      if (scenes.some((s) => s.playing)) frameId = requestAnimationFrame(tick)
+    }
+    function play(group) {
+      cancelAnimationFrame(frameId)
+      for (const scene of scenes) {
+        scene.playing = group.includes(scene)
+        scene.time = scene.playing ? 0 : 2400
+        paint(scene)
+      }
+      last = performance.now()
+      timeline.value = 0
+      frameId = requestAnimationFrame(tick)
+    }
+    timeline.oninput = () => {
+      cancelAnimationFrame(frameId)
+      for (const scene of scenes) {
+        scene.time = Number(timeline.value)
+        scene.playing = false
+        paint(scene)
+      }
+    }
+    document.querySelector('#replay').onclick = () => play(scenes)
+    slow.onclick = () => {
+      slow.setAttribute('aria-pressed', String(slow.getAttribute('aria-pressed') !== 'true'))
+      play(scenes)
+    }
+    face.onload = () => scenes.forEach(paint)
+    Promise.all([document.fonts.load('70px Arkham'), document.fonts.load('700 36px Batang')])
+      .catch(() => {})
+      .then(() => scenes.forEach(paint))
+  </script>
+</html>
