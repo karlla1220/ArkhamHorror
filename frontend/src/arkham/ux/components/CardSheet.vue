@@ -18,6 +18,10 @@ import type { InterpretedChoice } from '@/arkham/interpreter'
 import { guidedKeywords } from '@/arkham/interpreter/enemyKeywords'
 import KeywordGuide from '@/arkham/ux/components/KeywordGuide.vue'
 import { useCardStore } from '@/stores/cards'
+import { cardState } from '@/arkham/cardState'
+import { modifierRows } from '@/arkham/modifierDisplay'
+import CardBadges from '@/arkham/ux/components/CardBadges.vue'
+import ModifierPanel from '@/arkham/ux/components/ModifierPanel.vue'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -26,7 +30,7 @@ const props = withDefaults(
     // Only to name the choices' buttons: a card read with no choice (a modifier's source) needs none.
     game?: Game | null
     code: string
-    /** The entity on the board this is the view of, for the modifiers on it (a keyword granted). */
+    /** The entity on the board this is the view of: what is on it (tokens, exhausted, modifiers) shows on the card. */
     entityId?: string | null
     eyebrow?: string
     choices?: InterpretedChoice[]
@@ -48,6 +52,9 @@ const text = useCardText(toRef(props, 'code'), toRef(props, 'flipped'))
 // The face the table shows: a flipped card (an unrevealed place) never shows the side it hides.
 const image = computed(() => cardImage(text.cleanCode.value, props.flipped ? 'b' : ''))
 const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boolean).join(' · '))
+
+const inPlay = computed(() => (props.game && props.entityId ? cardState(props.game, props.entityId) : null))
+const inPlayModifiers = computed(() => (props.game && inPlay.value ? modifierRows(inPlay.value.modifiers, props.game) : []))
 
 // What each of an enemy's keywords does, as the hover overlay tells a mouse.
 const cardStore = useCardStore()
@@ -140,6 +147,7 @@ function choose(index: number) {
               <img v-for="u in unders" :key="u.src" :src="u.src" alt="" class="card-sheet__img card-sheet__img--under" :style="u.shown ? underStyle : { opacity: 0 }" draggable="false" />
             </template>
             <slot name="art"><img :src="image" :alt="text.title.value" class="card-sheet__img card-sheet__img--top" :style="hasNav ? topStyle : undefined" draggable="false" /></slot>
+            <CardBadges v-if="inPlay && entityId" :state="inPlay" :entityId="entityId" :sideways="sideways" class="card-sheet__badges" :style="hasNav ? topStyle : undefined" />
           </div>
           <button v-if="hasNav" type="button" class="card-sheet__nav card-sheet__nav--next" :aria-label="t('hud.cardSheet.next')" :disabled="!nextCode" @click="fly(1)">›</button>
           <span v-if="pos" class="card-sheet__pos">{{ pos }}</span>
@@ -151,6 +159,7 @@ function choose(index: number) {
           <span v-if="meta" class="card-sheet__meta">{{ meta }}</span>
           <div v-if="text.textHtml.value" class="card-sheet__rules" v-html="text.textHtml.value" />
           <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-sheet__keywords" />
+          <ModifierPanel v-if="inPlayModifiers.length > 0" :rows="inPlayModifiers" />
           <blockquote v-if="text.flavor.value" class="card-sheet__flavor" v-html="text.flavor.value" />
         </div>
         <div class="card-sheet__actions">

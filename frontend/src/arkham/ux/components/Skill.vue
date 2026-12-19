@@ -119,6 +119,7 @@ function press() {
     <MissingCardBadge :card-code="cardCode" />
     <img
       :src="image"
+      :data-id="skill.id"
       :class="{ 'skill--can-interact': cardAction !== -1 }"
       class="card skill"
       :draggable="debug.active"

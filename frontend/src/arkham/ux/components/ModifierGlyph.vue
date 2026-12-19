@@ -31,6 +31,10 @@ const STAT_ART: Record<string, string> = {
   sanity: 'tokens/horror-token.png',
 }
 
+const isHorror = computed(
+  () => (props.glyph.kind === 'token' && props.glyph.token === 'horror') || (props.glyph.kind === 'stat' && props.glyph.stat === 'sanity'),
+)
+
 const tokenSrc = computed(() =>
   props.glyph.kind === 'token' ? imgsrc(TOKEN_ART[props.glyph.token] ?? 'tokens/damage-token.png') : null,
 )
@@ -93,8 +97,8 @@ const shapePath = computed(() => {
 </script>
 
 <template>
-  <img v-if="tokenSrc" class="modifier-glyph modifier-glyph--art" :src="tokenSrc" alt="" />
-  <img v-else-if="statSrc" class="modifier-glyph modifier-glyph--art" :src="statSrc" alt="" />
+  <img v-if="tokenSrc" class="modifier-glyph modifier-glyph--art" :class="{ 'modifier-glyph--horror': isHorror }" :src="tokenSrc" alt="" />
+  <img v-else-if="statSrc" class="modifier-glyph modifier-glyph--art" :class="{ 'modifier-glyph--horror': isHorror }" :src="statSrc" alt="" />
   <i
     v-else-if="arkhamClass"
     class="modifier-glyph modifier-glyph--font"
@@ -123,6 +127,12 @@ const shapePath = computed(() => {
 .modifier-glyph--art {
   object-fit: contain;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+/* Fitted to the slot by its width (236px), the damage token by its height (229px): back to one scale,
+   in the same slot. */
+.modifier-glyph--horror {
+  scale: calc(236 / 229);
 }
 
 .modifier-glyph--font {
