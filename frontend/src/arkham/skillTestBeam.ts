@@ -265,7 +265,7 @@ export function createBeamLayer() {
       const to = centre(target)
       const path = beamPath(from, to, o.curved)
       const beam = stream(path, o.palette)
-      playSfx(o.palette === 'gold' ? 'stream' : 'streamDark')
+      playSfx('stream', { rate: o.palette === 'gold' ? 1 : 0.62 })
       const parts: Promise<unknown>[] = [beam.done]
       if (o.laser) parts.push(laserBeam(from, to))
       return { from, to, parts, arrived: beam.arrived }

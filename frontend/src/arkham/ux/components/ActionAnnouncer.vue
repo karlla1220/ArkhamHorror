@@ -136,7 +136,7 @@ function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
     key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
     parts: null, cause: null, image: null, ids: [ask.investigatorId], primary: ask.investigatorId,
     effect: 'hit', amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
-    sound: ask.damage > 0 ? 'hit' : 'horror', scene: false, phase: null, defeat: null, defeatSubject: null,
+    sound: ask.damage > 0 ? 'claw' : 'horror', scene: false, phase: null, defeat: null, defeatSubject: null,
     defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
     cutin: null, cutinDefeatSound: null, consumedDefeatSeq: null,
   }
@@ -692,7 +692,7 @@ const cameraArrives = () => nextTick().then(mapCameraSettled)
 
 onMounted(() => {
   // A press can reveal a card or echo an action before its row reaches the queue.
-  preloadSfx(...Object.values(ATTACK_SOUNDS), 'swing', 'horror', 'stamp', 'cardFlip', 'step', 'coins', 'cardDraw', 'cardPlay')
+  preloadSfx(...Object.values(ATTACK_SOUNDS), 'claw', 'swing', 'horror', 'stamp', 'cardFlip', 'step', 'coins', 'cardDraw', 'cardPlay')
 })
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -835,8 +835,9 @@ async function playEdCutin(
     if (!alive) return false
     const hit = ed.direction === 'enemy' ? ed.targets[0] : undefined
     if (hit && (ed.damage > 0 || ed.horror > 0)) {
-      playHit(ed.damage, ed.horror)
       highlight.setPlaying({ ids: [hit.id], primary: hit.id, effect: 'hit', amount: ed.damage, horror: ed.horror, tokens: false })
+      await nextTick()
+      if (alive) playHit(ed.damage, ed.horror)
     } else {
       highlight.setPlaying(next)
       if (ed.fx !== 'claw') soundAttack(ed.fx, ed.damage)
@@ -968,10 +969,10 @@ async function pump() {
       // The card is struck as the highlight mounts, even if the map has to scroll.
       if (isAttackFx(next.effect)) soundAttack(next.effect, next.amount)
       const boardHit = next.effect === 'hit' && !next.hitArtFx
-      if (boardHit) playHit(next.amount, next.horror)
       // Its place off the map's view: the map scrolls to it first, then the 재생 모달 shows
       // beside it (laid out with its place off the view, it would stay in the middle).
       await nextTick()
+      if (alive && boardHit) playHit(next.amount, next.horror)
       await revealPlaybackAnchor()
       if (!alive) break
       visible.value = true
@@ -979,7 +980,8 @@ async function pump() {
         const damage = next.kill?.amount ?? 0
         soundAttack(next.enemyDefeatCause, damage, enemyDefeatTiming(damage, next.enemyDefeatCause, 'scene'), next.sound)
       } else if (next.hitArtFx) {
-        playHit(next.amount, next.horror)
+        await nextTick()
+        if (alive) playHit(next.amount, next.horror)
       } else if (!boardHit && !isAttackFx(next.effect)) {
         playSfx(next.sound)
       }

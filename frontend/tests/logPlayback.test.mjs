@@ -97,7 +97,7 @@ test('log playback: every played key has its sound, and only played keys do', as
   assert.equal(logSound(row('log.takesDamageFrom', { target: ref('RefEnemy'), source: ref('RefAsset', 'c01016') }), traits), 'gunshot')
   assert.equal(logSound(row('log.takesDamageFrom', { target: ref('RefEnemy'), source: ref('RefAsset', 'c01020') }), traits), 'cut')
   assert.equal(logSound(row('log.takesDamageFrom', { target: ref('RefEnemy'), source: ref('RefAsset', 'c01060') }), traits), 'spellHit')
-  assert.equal(logSound(row('log.takesDamage', { target: ref('RefInvestigator') }), traits), 'hit')
+  assert.equal(logSound(row('log.takesDamage', { target: ref('RefInvestigator') }), traits), 'claw')
   assert.equal(logSound(row('log.takesHorror', { target: ref('RefInvestigator') }), traits), 'horror')
   assert.equal(logSound(row('log.defeated', { target: ref('RefEnemy') })), 'stamp')
   assert.equal(logSound(row('log.defeated', { target: ref('RefInvestigator') })), 'loss')
