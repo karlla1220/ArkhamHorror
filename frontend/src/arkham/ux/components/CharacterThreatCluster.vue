@@ -164,6 +164,17 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   /* below the last card for the discs hanging off it (46% of a 30%-wide disc), beside them for the
      discs (9%) and the token rail */
   padding: 2px calc(var(--scene-enemy-width) * 0.16) calc(var(--scene-enemy-width) * 0.14);
+  position: relative;
+}
+
+/* The plate, a layer of its own so it can fade: in an attack's cut-in the spotlight is clear and
+   only its cards are lit (AttackCutinRibbon). */
+.character-threat-cluster::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 280ms ease;
   border-radius: 8px;
   /* fades in from the open side toward the portrait it tucks behind */
   background: linear-gradient(
@@ -177,6 +188,10 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
     0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+.character-threat-cluster:has(> [data-attack-cutin])::before {
+  opacity: 0;
+}
+
 /* The button is only the face's box: the face sizes and rings itself. Its diamonds rise 166/765 of
    its width past its top: room for them above. */
 .engaged-enemy-thumb {
@@ -187,7 +202,7 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
   cursor: default;
   margin-top: calc(var(--scene-enemy-width) * 0.217);
   /* its own stack, so its tokens and discs stay with it under the next card; under the portrait it
-     tucks behind (Location.vue, z-index 3) until hovered */
+     tucks behind (Location.vue, z-index 7) until hovered */
   z-index: 2;
   transition: transform 0.14s ease;
 }

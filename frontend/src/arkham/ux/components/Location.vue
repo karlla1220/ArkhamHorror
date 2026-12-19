@@ -1192,7 +1192,8 @@ img.card.source-highlight {
 
 /* flat, not nested: a nested :deep() compiles to a descendant of the scope attribute, which misses */
 .investigator-mini-mover:has(> .character-threat-cluster) > :deep(.portrait-container) {
-  z-index: 3;
+  /* over a lit engaged card too (CharacterThreatCluster: 6), under a hovered one (10) */
+  z-index: 7;
   margin-top: calc(var(--scene-enemy-width) * 0.3);
 }
 
