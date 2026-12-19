@@ -21,18 +21,22 @@ Freesound.org, CC0 (HQ previews):
              "Fountainpen_Write_1_Texture" by hanasmusic                 freesound.org/s/841413
   page       "PageRustle" by Tomoyo Ichijouji                            freesound.org/s/211246
 
-Original synthesis (no external recordings):
-  reelTick, reelStop     damped wooden disc, brass catch and low resonant stop
-  hit (3 variants), cut, spellHit      pitch envelopes, filtered noise and short room responses
-  claw (3 variants)      short air movement, tearing friction and a damped low impact
-
 Skill test (Freesound.org and Kenney, CC0):
   testBed     "Cinematic Suspence Violoncelo.wav" by Johnnie_Holiday     freesound.org/s/547963
+  reelStop    344 Audio - Ultimate Chess SFX -- Closing Latches 4.wav (the wooden-brass latch)
+              + "Double bass (gut stringed) pizzicato ponticello" by giac.biagi (the ring)   freesound.org/s/567145
   pluck       "Standup_Bass_Normal_F4.wav" by pjcohen                    freesound.org/s/383711
   riser       "Dark Crescendo 3" by nomiqbomi (its last 1.04 s, the beam's TO_HIT + 220ms)          freesound.org/s/578577
   fail        the doom bell (Kenney Impact Sounds impactBell_heavy_000), tolled again a fourth down
 
 Sonniss GDC Game Audio Bundles (royalty free, no attribution required; via gamesounds.xyz):
+  reelTick    Colin Lechner, Colinized Cuckoo Clock Library -- Cuckoo Clock, Wind-up_01.wav (3 single wooden ratchet teeth)
+  claw        Sound Spark LLC, Gore -- Attack_Gore_Flesh_Rip_01.wav, Melee_Deep_Wound_05.wav;
+              PMSFX, BLOODBATH -- PM_BB_CLEAN_STABS_20.wav
+  hit         Gamemaster Audio, Punch Sound Pack -- punch_general_body_impact_03.wav, punch_grit_wet_impact_05.wav, punch_blocked_02.wav
+  cut         David Dumais Audio, Melee Weapons Sound Effects Pack 1 -- SWSH_Sword Slash Impact V2 Assorted 18_DDUMAIS_NONE.wav;
+              Sound Spark LLC, Gore -- Melee_Sword_Attack_04.wav
+  spellHit    Rogue Waves, Druid Magic -- MAGEvil_Dark Spell Dark Energy Attack_RogueWaves_DruidMagic.wav (trimmed to impact)
   pass        CB Sound Design, ACTIVATION UI & HUD -- Bell_10_b.wav, struck and then a fifth up (띠링)
   stream      Sound Spark LLC, Magic Spells, Buffs and Attacks -- Ice_Spell_Buff_Positive_02 (a beam's light; pitched down for red)
   glow        The Chris Alan, Musical Oddities -- BELL TREE UP DOWN ERIE STYLISTIC (its first run)
