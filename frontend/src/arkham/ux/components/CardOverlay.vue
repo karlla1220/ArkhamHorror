@@ -28,6 +28,7 @@ import ModifierPanel from '@/arkham/ux/components/ModifierPanel.vue'
 import {
   groupModifierRows,
   wireModifierRows,
+  modifierRows as rowsOfModifiers,
   type ModifierRow,
   type StatReading,
   type WireModifier,
@@ -41,6 +42,12 @@ import type { Customization } from '@/arkham/types/Customization'
 import { translateTrait } from '@/arkham/cardDetails'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 import { useSettings, CARD_OVERLAY_SIZES } from '@/stores/settings'
+import { cardState } from '@/arkham/cardState'
+import CardBadges from '@/arkham/ux/components/CardBadges.vue'
+import type { Game } from '@/arkham/types/Game'
+
+/* The game whose board this magnifies; none in the card builder and the card lists. */
+const props = defineProps<{ game?: Game | null }>()
 
 /* =============================================================================
  * Constants, basic helpers, and caches
@@ -604,6 +611,11 @@ watch(card, (image) => {
   })())
 })
 
+/* The card in play under the pointer and what is on it, read from the game as the phone's card view
+ * reads it: every place that draws the card previews the same. */
+const inPlayId = computed(() => hoveredElement.value?.dataset.id ?? hoveredElement.value?.dataset.engagedEnemyId ?? null)
+const inPlay = computed(() => (props.game && inPlayId.value ? cardState(props.game, inPlayId.value) : null))
+
 const overlayCardCode = computed<string | null>(() => {
   void hoveredVersion.value
   const el = hoveredElement.value
@@ -922,8 +934,10 @@ const overlay = ds('overlay')
  * is global -- mounted once per view, with no game to read. Hover with a mouse lands
  * here, so the full list needs no gesture of its own; a finger reads it from the
  * card's modifier pip. */
-const modifierRows = computed<ModifierRow[]>(() => wireModifierRows(jsonDs<WireModifier[]>('modifiers')))
-const modifierStats = computed<StatReading[]>(() => jsonDs<StatReading[]>('stats'))
+const modifierRows = computed<ModifierRow[]>(() =>
+  inPlay.value && props.game ? rowsOfModifiers(inPlay.value.modifiers, props.game) : wireModifierRows(jsonDs<WireModifier[]>('modifiers')))
+// A card in play wears its changed numbers (CardBadges).
+const modifierStats = computed<StatReading[]>(() => (inPlay.value ? [] : jsonDs<StatReading[]>('stats')))
 
 /* Rows the panel may draw before it cuts the list off -- see the constants.
  *
@@ -1079,7 +1093,7 @@ const showSheet = computed(() => !!customizationsCard.value && upgradeLines.valu
 const keywordGuide = computed(() => {
   if (!cardCode.value) return []
   const printed = cardDefs.cards.find((d) => d.cardCode === `c${cardCode.value}`)?.keywords ?? []
-  return guidedKeywords(printed, jsonDs<WireModifier[]>('modifiers'))
+  return guidedKeywords(printed, inPlay.value?.modifiers ?? jsonDs<WireModifier[]>('modifiers'))
 })
 /* With no text panel to close, the guide stands right under the card, as wide as it: beside it,
  * it took a second card's width for a line or two. (textOnly draws no card to stand under.) */
@@ -1652,6 +1666,10 @@ watchEffect(() => {
         </g>
       </svg>
 
+      <div v-if="inPlay && inPlayId && cardImage" class="card-in-play" :style="`width:${svgWidth}px;height:${svgHeight}px`">
+        <CardBadges :state="inPlay" :entityId="inPlayId" :sideways="sideways" />
+      </div>
+
       <font-awesome-icon v-if="isSpirit && cardImage" :icon="['fas', 'ghost']" class="spirit-icon" />
 
       <svg
@@ -2137,6 +2155,12 @@ watchEffect(() => {
 .reversed, .Reversed { transform: rotateZ(180deg); }
 
 .card-image { position: relative; }
+
+.card-in-play {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
 
 .card-errata {
   width: var(--overlay-w, 300px);

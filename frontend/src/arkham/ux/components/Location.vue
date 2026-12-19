@@ -10,6 +10,7 @@ import { Game } from '@/arkham/types/Game'
 import { investigatorMovementName } from '@/arkham/investigatorMovement'
 import { imgsrc } from '@/arkham/helpers'
 import { cardArt, cardImage } from '@/arkham/cardImages'
+import { sceneSeed } from '@/arkham/sceneDisc'
 import { keyToId } from '@/arkham/types/Key'
 import { useGameChoices, useStickyChoicesSource } from '@/arkham/composables/useGameChoices'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
@@ -110,7 +111,6 @@ const sceneNames = computed(() => {
   if (!card) return { name: null }
   return sceneUnrevealed.value ? { name: card.back_name || card.name } : { name: card.name, subname: card.subname }
 })
-const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
 
 const id = computed(() => props.location.id)
 const { hub, choicesForEntity, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
@@ -773,7 +773,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 v-bind="sceneNames"
                 :shroud="location.modifiedShroud"
                 :clues="displayedClues"
-                :seed="sceneSeed"
+                :seed="sceneSeed(location.id)"
                 :clueAttrs="removeAttrs('Clue', clues ?? 0)"
                 :class="{ 'location--can-interact': canInteract && !hasObjective && !blocked, 'location--can-interact-cursor': canInteract, 'source-highlight': sourceHighlighted }"
                 :data-modifiers="wireModifiers"

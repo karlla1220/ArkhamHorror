@@ -1507,6 +1507,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         v-if="sheet"
         :game="game"
         :code="sheet.code"
+        :entity-id="sheet.ids.find(Boolean)"
         :eyebrow="sheet.eyebrow"
         :choices="sheetChoices"
         @choose="choose"
