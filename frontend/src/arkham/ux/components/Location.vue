@@ -102,6 +102,14 @@ const { displayedImage, flipping } = useCardFlip(image)
 // enemy-locations and story-backed locations keep the whole card.
 // the face the tile crops, for the card overlay (as `image` above, by art id)
 const sceneArt = computed(() => cardArt(props.location.cardCode, props.location.revealed ? '' : 'b'))
+// the side the tile draws: mid-flip it is still the one being turned away
+const sceneUnrevealed = computed(() => !props.location.revealed || displayedImage.value !== image.value)
+// The back's name is its own where the data has one; its subtitle is printed on the front only.
+const sceneNames = computed(() => {
+  const card = dbCards.getDbCard(cardArt(props.location.cardCode))
+  if (!card) return { name: null }
+  return sceneUnrevealed.value ? { name: card.back_name || card.name } : { name: card.name, subname: card.subname }
+})
 const sceneSeed = computed(() => [...props.location.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff)
 
 const id = computed(() => props.location.id)
@@ -761,7 +769,8 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
                 :data-id="id"
                 :data-image-id="sceneArt"
                 :image="displayedImage"
-                :unrevealed="!location.revealed || displayedImage !== image"
+                :unrevealed="sceneUnrevealed"
+                v-bind="sceneNames"
                 :shroud="location.modifiedShroud"
                 :clues="displayedClues"
                 :seed="sceneSeed"

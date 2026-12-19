@@ -190545,6 +190545,7 @@
     "myriad": false,
     "encounter_position": 16,
     "code": "10582",
+    "back_name": "Caverna",
     "name": "Cueva fúngica",
     "real_name": "Fungal Cave",
     "text": "[reaction] Después de que descubras 1 o más pistas de la Cueva fúngica: Cúrate 1 punto de daño. Límite de grupo de una vez por ronda.\n<b>Obligado</b> - Al final de la ronda: Cada Enemigo que esté en la Cueva fúngica se cura 2 puntos de daño.",

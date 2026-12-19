@@ -190546,6 +190546,7 @@
     "myriad": false,
     "encounter_position": 16,
     "code": "10582",
+    "back_name": "Grotta",
     "name": "Grotta Fungina",
     "real_name": "Fungal Cave",
     "text": "[reaction] Dopo che hai scoperto 1 o più indizi nella Grotta Fungina: Curati 1 danno. (Limite di una volta in totale per round.)\n<b>Obbligo</b> - Alla fine del round: Ogni nemico nella Grotta Fungina si cura 2 danni.",
