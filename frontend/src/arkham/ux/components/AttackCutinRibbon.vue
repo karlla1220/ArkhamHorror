@@ -15,34 +15,46 @@ const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.activ
 const camera = computed(() => cutin.camera.value)
 
 /* The spotlight: one soft pool of light on the attacker and one on each target, where they
- * stand once the camera has settled, the rest of the board in the dark. A pool's middle is clear
- * over its whole card (a hit's FX, the horror's blue above all, must not be dimmed or tinted), its
- * edge fades. A target may come out after the cut-in starts (a swarm card out of its pill,
- * SwarmPile), so they are measured again after that. Before the first measure, the camera's one
- * ellipse over the pair. The spotlight is outside the camera's layer, so no z-index could lift a
+ * stand, the rest of the board in the dark. A pool's middle is clear over its whole card (a hit's
+ * FX, the horror's blue above all, must not be dimmed or tinted), its edge fades. Measured every
+ * frame, so a pool goes with its card through the camera's move, the lunge and a swarm card coming
+ * out of its pill; nothing redraws while they hold still (the same string). With no card on the
+ * map, the camera's one ellipse. The spotlight is outside the camera's layer, so no z-index could lift a
  * card over it. */
 const vignette = ref<HTMLElement | null>(null)
-const spots = ref<{ x: number; y: number; rx: number; ry: number }[]>([])
-let spotTimers: ReturnType<typeof setTimeout>[] = []
-function measureSpots() {
+const poolMask = ref('')
+let frame = 0
+function measurePools() {
   const a = activeEd.value
   const box = vignette.value?.getBoundingClientRect()
-  if (!a || !box) return void (spots.value = [])
+  if (!a || !box) return ''
   const els = [cardOf(a.attackerId, a.attackerCardId), ...a.targets.map((t) => cardOf(t.id, t.cardId))]
-  spots.value = els.flatMap((el) => {
-    const r = el?.getBoundingClientRect()
-    // An ellipse round the card's box (half-sides x 1.42), clear to 70% of its size and fading out.
-    return r ? [{ x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, rx: (r.width / 2) * 1.42 / 0.7, ry: (r.height / 2) * 1.42 / 0.7 }] : []
-  })
+  return els
+    .flatMap((el) => {
+      const r = el?.getBoundingClientRect()
+      if (!r) return []
+      // An ellipse round the card's box (half-sides x 1.42), clear to 70% of its size and fading out.
+      const px = (n: number) => `${n.toFixed(1)}px`
+      const size = `${px(((r.width / 2) * 1.42) / 0.7)} ${px(((r.height / 2) * 1.42) / 0.7)}`
+      const at = `${px(r.left + r.width / 2 - box.left)} ${px(r.top + r.height / 2 - box.top)}`
+      return [`radial-gradient(${size} at ${at}, transparent 70%, #000 100%)`]
+    })
+    .join(', ')
+}
+function followCards() {
+  cancelAnimationFrame(frame)
+  if (!activeEd.value) return
+  poolMask.value = measurePools()
+  frame = requestAnimationFrame(followCards)
 }
 const vignetteStyle = computed(() => {
   const cam = camera.value
   if (!cam) return undefined
   // The dark everywhere, a pool cut out of it at each spot: kept where every layer is opaque.
-  const pools = spots.value.length
+  const pools = poolMask.value
     ? {
         background: 'rgba(4, 6, 11, 0.78)',
-        maskImage: spots.value.map((p) => `radial-gradient(${p.rx}px ${p.ry}px at ${p.x}px ${p.y}px, transparent 70%, #000 100%)`).join(', '),
+        maskImage: poolMask.value,
         maskRepeat: 'no-repeat',
         maskComposite: 'intersect',
       }
@@ -88,12 +100,7 @@ watch(
       marked.push(el)
     }
     put(cardOf(a.attackerId, a.attackerCardId), motion ? `attacker ${motion}` : 'attacker')
-    // Where they are now, again once the camera's move has ended, and once a target that comes out
-    // (a swarm card) has.
-    spotTimers.forEach(clearTimeout)
-    measureSpots()
-    const settled = (camera.value?.transitionMs ?? 0) + 30
-    spotTimers = [setTimeout(measureSpots, settled), setTimeout(measureSpots, Math.max(settled, 520))]
+    followCards()
     const brace = strike && a.damage === 0 && a.horror === 0
     for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
   },
@@ -101,7 +108,7 @@ watch(
 )
 onBeforeUnmount(() => {
   unmark()
-  spotTimers.forEach(clearTimeout)
+  cancelAnimationFrame(frame)
 })
 
 const subtitle = computed(() => {
@@ -431,7 +438,15 @@ const subtitle = computed(() => {
 </style>
 
 <style>
-/* Not scoped: the board's cards wear data-attack-cutin (set above). They lunge or recoil along
+/* Not scoped, here and below. In the spotlight each card is lit by a close ring of its own: at the
+ * camera's zoom the playback's wide glows ran together into one patch of colour over the pair. */
+[data-attack-cutin] {
+  --threat-glow: 0 0 0 var(--ring) var(--threat), 0 0 10px color-mix(in oklch, var(--threat) 80%, transparent);
+  --threat-glow-strong: var(--threat-glow);
+  --hovered-glow: 0 0 0 var(--ring) var(--hovered), 0 0 10px color-mix(in oklch, var(--hovered) 80%, transparent);
+}
+
+/* The board's cards wear data-attack-cutin (set above). They lunge or recoil along
  * (--attack-lx, --attack-ly) with individual `translate` / `scale` so exhausted cards keep their rotation. */
 [data-attack-cutin~="attacker"] {
   position: relative;
