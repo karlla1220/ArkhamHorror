@@ -137,8 +137,10 @@ onMounted(() => {
   left: 50%;
   transform: translate(-50%, -50%);
   white-space: nowrap;
-  font: 600 calc(5.1cqw * var(--fit, 1)) / 1.1 'GyeonggiBatang', var(--gothic-serif);
+  font: 700 calc(5.6cqw * var(--fit, 1)) / 1.1 'GyeonggiBatang', var(--gothic-serif);
   color: var(--gothic-parchment-ink);
+  /* 700 is the heaviest cut the font has: the stroke is what makes it a little bolder */
+  -webkit-text-stroke: 0.025em currentColor;
 }
 
 /* A paper ribbon under the name, over the strip's point (as the enemy's scene card had). */
