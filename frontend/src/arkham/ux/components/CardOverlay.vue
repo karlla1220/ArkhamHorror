@@ -9,6 +9,7 @@ import {
   onMounted,
   onUnmounted,
   type VNodeRef,
+  nextTick,
 } from 'vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { fullOf } from '@/arkham/thumbs'
@@ -46,6 +47,11 @@ import { useSettings, CARD_OVERLAY_SIZES } from '@/stores/settings'
  * ========================================================================== */
 
 const CARD_RATIO = 0.705        // width / height (portrait)
+/* Must match `.card-data--under-card` in this file's styles: the gap above it and its padding,
+   a row (its text grows with the card: per px of --overlay-w) and the gap between rows. */
+const GUIDE_CHROME_PX = 24
+const GUIDE_ROW_PER_W = (16 * 0.9 * 0.9 * 1.4) / CARD_OVERLAY_SIZES.normal
+const GUIDE_ROW_GAP_PX = 3
 /* Must match `.card-modifiers` in this file's styles. The panel is a flex
    sibling of the card, so its width is part of the overlay's real width. */
 const MODIFIER_PANEL_W = 236
@@ -217,7 +223,10 @@ watch(hoveredElement, (el) => {
 const settings = useSettings()
 const overlayW = computed(() => {
   if (isMobile.value) return CARD_OVERLAY_SIZES.normal
-  const fitH = (viewportH.value - 20) * (sideways.value ? 1 : CARD_RATIO)
+  // The keyword guide under the card grows with it: both have to fit the window's height.
+  const guide = guideUnderCard.value ? guideHeight(0) : 0
+  const guidePerW = guideUnderCard.value ? guideHeight(1) - guide : 0
+  const fitH = (viewportH.value - 20 - guide) / ((sideways.value ? 1 : 1 / CARD_RATIO) + guidePerW)
   const fitW = (viewportW.value - 40) / (sideways.value ? 1 / CARD_RATIO + 1 : 2)
   return Math.round(Math.max(CARD_OVERLAY_SIZES.normal, Math.min(CARD_OVERLAY_SIZES[settings.cardOverlaySize], fitH, fitW)))
 })
@@ -702,6 +711,8 @@ let posRAF: number | null = null
 const pageScroll = () => ({ x: window.scrollX, y: window.scrollY })
 
 const cardHeight = computed(() => (sideways.value ? overlayW.value : Math.round(overlayW.value / CARD_RATIO)))
+// The card and the keyword guide under it: placed, and kept on screen, as one.
+const cardColumnHeight = computed(() => cardHeight.value + (guideUnderCard.value ? Math.ceil(guideHeight(overlayW.value)) : 0))
 
 const getPosition = (el: HTMLElement): { top: number; left: number } => {
   const rect = el.getBoundingClientRect()
@@ -720,11 +731,11 @@ const getPosition = (el: HTMLElement): { top: number; left: number } => {
   }
 
   const width = sideways.value ? overlayW.value / CARD_RATIO : overlayW.value
-  /* The CARD's height, not the overlay's. The magnified card is the thing
+  /* The CARD's height (its keyword guide with it), not the overlay's. The magnified card is the thing
      being looked at, and it belongs beside the card it came from -- so a
      modifier panel too long to fit cuts itself off against this placement
      (`magnifierMaxRows`) rather than shifting the card up the screen. */
-  const height = cardHeight.value
+  const height = cardColumnHeight.value
 
   const gap = 2
   const hasCust = showSheet.value || hasUpgradePanel.value
@@ -767,12 +778,13 @@ watch([hoveredElement, sideways], ([el]) => {
   offPanelScale.value = 1
   if (!el) { overlayPosition.value = { top: 0, left: 0 }; return }
   if (posRAF !== null) cancelAnimationFrame(posRAF)
-  posRAF = requestAnimationFrame(() => {
+  // Placed, laid out, measured and corrected before the frame is painted: corrected a frame later,
+  // the preview was seen to jump.
+  posRAF = requestAnimationFrame(async () => {
     overlayPosition.value = getPosition(el as HTMLElement)
-    requestAnimationFrame(() => {
-      clampToViewport(el as HTMLElement)
-      keepOffFocusPanel(el as HTMLElement)
-    })
+    await nextTick()
+    clampToViewport(el as HTMLElement)
+    keepOffFocusPanel(el as HTMLElement)
   })
 }, { flush: 'post' })
 
@@ -926,7 +938,7 @@ const modifierStats = computed<StatReading[]>(() => jsonDs<StatReading[]>('stats
  * what the card leaves; beside it, everything below the overlay's top edge. */
 const magnifierMaxRows = computed(() => {
   const rowPx = panelStacked.value ? MAGNIFIER_ROW_PX_STACKED : MAGNIFIER_ROW_PX
-  const stacked = panelStacked.value ? cardHeight.value + MODIFIER_PANEL_GAP : 0
+  const stacked = panelStacked.value ? cardColumnHeight.value + MODIFIER_PANEL_GAP : 0
   /* On a touch screen the overlay ignores this placement and centres itself
      (`.isMobile` below), so there it has the whole window to work with. */
   const top = isMobile.value ? 0 : Math.max(0, overlayPosition.value.top - window.scrollY)
@@ -1069,6 +1081,13 @@ const keywordGuide = computed(() => {
   const printed = cardDefs.cards.find((d) => d.cardCode === `c${cardCode.value}`)?.keywords ?? []
   return guidedKeywords(printed, jsonDs<WireModifier[]>('modifiers'))
 })
+/* With no text panel to close, the guide stands right under the card, as wide as it: beside it,
+ * it took a second card's width for a line or two. (textOnly draws no card to stand under.) */
+const guideUnderCard = computed(() => keywordGuide.value.length > 0 && !dbCardData.value && !textOnly.value)
+const guideHeight = (w: number) => {
+  const n = keywordGuide.value.length
+  return GUIDE_CHROME_PX + n * GUIDE_ROW_PER_W * w + (n - 1) * GUIDE_ROW_GAP_PX
+}
 const hasUpgradePanel = computed(() => !!upgradeLines.value?.length)
 
 /* =============================================================================
@@ -1729,11 +1748,17 @@ watchEffect(() => {
       <div v-for="entry in crossedOff" :key="entry" class="crossed-off" :class="{ [toCamelCase(entry)]: true }"></div>
 
       <p v-if="cardErrata" class="card-errata" v-html="`Errata: ${formatContent(cardErrata)}`"></p>
+
+      <div v-if="guideUnderCard" class="card-data card-data--guide-only card-data--under-card">
+        <div class="card-data-body">
+          <KeywordGuide :rows="keywordGuide" class="card-keyword-guide" />
+        </div>
+      </div>
     </div>
 
     <div
       class="card-data"
-      v-if="dbCardData || keywordGuide.length > 0"
+      v-if="dbCardData || (textOnly && keywordGuide.length > 0)"
       :class="{ reversed, Reversed: upsideDown, [`faction-${dbCardFactionCode || 'neutral'}`]: true, 'card-data--guide-only': !dbCardData }"
     >
       <div v-if="dbCardData" class="card-data-header">
@@ -1949,6 +1974,15 @@ watchEffect(() => {
 .card-data--guide-only .card-data-body {
   border-radius: 12px;
 }
+/* Right under the card and exactly as wide, whichever way up the card is (GUIDE_* above). */
+.card-data--under-card {
+  width: 0;
+  min-width: 100%;
+  margin: 4px 0 0;
+}
+.card-data--under-card .card-data-body {
+  padding: 10px 14px;
+}
 .card-keyword-guide {
   font-size: 0.9em;
 }
@@ -2088,6 +2122,8 @@ watchEffect(() => {
 }
 
 .card-svg {
+  /* A block: an inline one leaves a line's descent under it, between the card and its guide. */
+  display: block;
   filter: drop-shadow(1px 1px 6px rgba(0, 0, 0, 0.75));
   /* Korean scans print white rounded corners about 3.1% of the short side (--overlay-w, either
      way up), so the huge size (560px) needs more than 15px or the white shows past the clip. */
