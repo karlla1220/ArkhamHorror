@@ -1775,6 +1775,7 @@ const tileViewChoices = computed(() =>
       v-if="tileView && tileView.artId"
       :game="game"
       :code="tileView.artId"
+      :entity-id="tileView.id"
       :sideways="tileView.key === 'identity'"
       :eyebrow="investigatorName"
       :choices="tileViewChoices"
