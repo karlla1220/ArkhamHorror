@@ -23,6 +23,14 @@ export function motionTokenImage(face: TokenFace, strength: MotionStrength): str
   return motionImages[`/src/assets/chaos-token-motion/ct-${name}-${strength}.webp`] ?? null
 }
 
+// Position in cells on the strip's animation clock. Ease out until the last
+// tenth, then reserve that time for the little overshoot and return.
+export const REEL_TRAVEL = 0.9
+export function reelPosition(progress: number, passing: number): number {
+  const u = Math.min(1, Math.max(0, progress / REEL_TRAVEL))
+  return passing * (1 - (1 - u) ** 2)
+}
+
 export interface BagFace {
   face: TokenFace
   count: number

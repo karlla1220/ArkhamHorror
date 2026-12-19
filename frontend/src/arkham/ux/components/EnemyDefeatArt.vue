@@ -49,6 +49,7 @@ const props = withDefaults(
 
 const body = ref<HTMLElement | null>(null)
 let cleaves: Animation[] = []
+const preShotsReady = ref(false)
 let cleaveTimer: ReturnType<typeof setTimeout> | null = null
 // A blade's strikes before the finisher cleave the finisher's own two halves and close, as the
 // map's card does (fx/cleave), their arcs drawn by the PlaybackFx in the slot. Started at the
@@ -56,8 +57,10 @@ let cleaveTimer: ReturnType<typeof setTimeout> | null = null
 // A blow's strikes (fx/punch) squash and knock the art itself the same way, its rings drawn by
 // the PlaybackFx in the slot.
 onMounted(() => {
-  if ((props.cause !== 'blade' && props.cause !== 'blunt') || props.preShots <= 0) return
+  if (props.preShots <= 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   cleaveTimer = setTimeout(() => {
+    preShotsReady.value = true
+    if (props.cause === 'firearm') return
     const root = body.value
     if (root && props.cause === 'blunt') {
       cleaves = playPunches({ box: root, body: [root] }, props.seed, props.preShots, 0, strikeGapMs('blunt', props.preShots))
@@ -104,7 +107,7 @@ const rootStyle = computed(() => ({
               : {}
         "
       >
-        <template v-if="$slots.default" #default><slot /></template>
+        <template v-if="$slots.default && preShotsReady" #default><slot /></template>
       </component>
     </div>
   </div>

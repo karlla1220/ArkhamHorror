@@ -23,7 +23,7 @@ import { choicesOf } from '@/arkham/interpreter'
 import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
 import { logHead, logRef } from '@/arkham/logNews'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import { playSfx } from '@/arkham/sfx'
+import { playHit, playSfx } from '@/arkham/sfx'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -365,8 +365,7 @@ function strike(key: string, damage: number, horror: number) {
       if (landed.value[key] === hit) hits.value = { ...hits.value, [key]: hit }
     }))
   } else hits.value = { ...hits.value, [key]: hit }
-  if (damage > 0) playSfx('hit')
-  if (horror > 0) playSfx('horror', damage > 0 ? { delay: 0.3 } : undefined)
+  playHit(damage, horror)
   timers.push(setTimeout(() => {
     if (landed.value[key]?.n !== hit.n) return
     landed.value = without(landed.value, key)
