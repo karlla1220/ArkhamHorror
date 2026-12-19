@@ -83,7 +83,7 @@ const paperStyle = computed(() => {
     :style="paperStyle"
   >
     <span class="wide-tile__art" :class="{ 'wide-tile__art--zoom': zoom && image }" @click="onArt">
-      <img v-if="image" :src="image" alt="" draggable="false" :style="{ objectPosition: artCrop(kind) }" />
+      <img v-if="image" :src="image" alt="" draggable="false" :style="{ objectPosition: artCrop(kind, image) }" />
       <span v-if="zoom && image" class="wide-tile__zoom" aria-hidden="true"><LineIcon name="zoom" /></span>
       <span v-else class="wide-tile__icon" aria-hidden="true">{{ icon ?? '◆' }}</span>
     </span>

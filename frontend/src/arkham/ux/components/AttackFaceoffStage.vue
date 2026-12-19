@@ -8,6 +8,7 @@ import { GUN_AIM_MS, enemyDefeatTiming, strikeGapMs } from '@/arkham/ux/componen
 import { type GunShot, exitSpray, gunHole, GUN_TRAVEL_MS, shotLine } from '@/arkham/ux/components/fx/gunShots'
 import type { AttackCutinState } from '@/arkham/composables/useAttackCutin'
 import { artCrop } from '@/arkham/cardImages'
+import { enemyArtPlace } from '@/arkham/enemyArt'
 import { withParticle } from '@/arkham/particle'
 
 /* A · 정면 대치 (Head-to-Head Face-Off) — played exclusively when an investigator's attack
@@ -33,6 +34,9 @@ const target = computed(() => props.cutin.targets[0] ?? null)
 const pack = computed(() =>
   props.cutin.targets.filter((tgt) => tgt.image).map((tgt) => ({
     ...tgt,
+    // Its illustration alone, where it sits on this card.
+    place: enemyArtPlace(tgt.image),
+    crop: artCrop('enemy', tgt.image),
     seed: tgt.seq ?? props.cutin.seq,
     amount: tgt.damage ?? props.cutin.damage,
     preShots: tgt.damage === undefined ? defeat.value.preShots : enemyDefeatTiming(tgt.damage, defeat.value.cause, 'faceoff').preShots,
@@ -66,8 +70,6 @@ function aimGun() {
   })
   gun.value = { x, y, shots }
 }
-// The enemy's card shows its illustration alone, where an enemy's art sits on the card.
-const enemyArtPosition = artCrop('enemy')
 
 // Bare-handed (no card named the attack): the action's own name, "전투" (the user's pick); the
 // enemy is already there, large.
@@ -143,6 +145,8 @@ onBeforeUnmount(() => {
         <div v-for="tgt in pack" :key="tgt.seed" class="attack-faceoff__cell">
           <EnemyDefeatArt
             class="attack-faceoff__enemy-art"
+            :class="`attack-faceoff__enemy-art--${tgt.place}`"
+            :style="{ '--enemy-art-crop': tgt.crop }"
             :src="tgt.image!"
             :cause="defeat.cause"
             :delay-ms="defeat.finisherAtMs"
@@ -353,7 +357,7 @@ onBeforeUnmount(() => {
   --defeat-art-max-width: none;
   --defeat-art-max-height: none;
   --defeat-art-fit: cover;
-  --defeat-art-position: v-bind(enemyArtPosition);
+  --defeat-art-position: var(--enemy-art-crop);
   /* An enemy's art fills the foot of its card, about half its height: past the text box. */
   --defeat-art-zoom: 2.1;
   width: 100%;
@@ -379,6 +383,16 @@ onBeforeUnmount(() => {
     --defeat-art-zoom: 1;
     --defeat-art-view-box: inset(64% 3% 3% 3%);
     --defeat-art-position: 50% 35%;
+  }
+
+  /* Down to the text's arch. */
+  .attack-faceoff__enemy-art--top {
+    --defeat-art-view-box: inset(1% 3% 63% 3%);
+  }
+
+  /* Between the title banner and the text, left of the diamond printed in the middle. */
+  .attack-faceoff__enemy-art--landscape {
+    --defeat-art-view-box: inset(20% 62% 38% 4%);
   }
 }
 
