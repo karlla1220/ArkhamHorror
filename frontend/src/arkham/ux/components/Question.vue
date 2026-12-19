@@ -1357,7 +1357,8 @@ function chooseFromSheet(index: number) {
   place-items: center;
   width: 36px;
   min-height: 40px;
-  padding: 0;
+  /* The face draws − and + low in their line; lift them onto the button's centre. */
+  padding: 0 0 3px;
   border: 0;
   border-radius: 0;
   background: #2b2418;

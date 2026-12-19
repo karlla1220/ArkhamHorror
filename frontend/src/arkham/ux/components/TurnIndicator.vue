@@ -8,6 +8,7 @@
  * AgendaActAdvanceSpotlight already shows those to the whole table. */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LineIcon from '@/arkham/ux/components/LineIcon.vue'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
 import type { SeatQuestionSummary } from '@/arkham/interpreter'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
@@ -126,7 +127,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
         >
           <span class="turn-indicator__art" :style="row.image ? { backgroundImage: `url(${row.image})` } : undefined" aria-hidden="true" />
           <span class="turn-indicator__title" v-html="row.title" />
-          <span v-if="watchedRow(row)" class="turn-indicator__eye" aria-hidden="true">👁</span>
+          <LineIcon v-if="watchedRow(row)" name="eye" class="turn-indicator__eye" />
         </div>
         <div v-if="mirror.length > MIRROR_ROWS" class="turn-indicator__more">{{ t('hud.turn.more', { count: mirror.length - MIRROR_ROWS }) }}</div>
         <div class="turn-indicator__note">{{ t('hud.turn.mirrorNote', { name }) }}</div>
@@ -284,7 +285,8 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
 .turn-indicator__eye {
   position: absolute;
   right: 7px;
-  font-size: 0.8rem;
+  font-size: 1rem;
+  color: #7fb4ff;
 }
 .turn-indicator__more,
 .turn-indicator__note {

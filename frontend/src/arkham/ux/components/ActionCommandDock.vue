@@ -426,6 +426,9 @@ function choiceThumb(item: InterpretedChoice): string | null {
 }
 
 .dock-collapse-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
   width: 24px;
   height: 24px;
   border-radius: 4px;

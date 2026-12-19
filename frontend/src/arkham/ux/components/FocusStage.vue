@@ -137,7 +137,7 @@ watch(questionKey, () => {
               <button
                 v-if="variant === 'full' && !anchored"
                 type="button"
-                class="fs-dismiss fs-peek"
+                class="fs-dismiss"
                 :title="t('hud.genericChoice.peek')"
                 :aria-label="t('hud.genericChoice.peek')"
                 @click="peeking = true"
@@ -151,7 +151,7 @@ watch(questionKey, () => {
                 :aria-label="t('hud.genericChoice.minimize')"
                 @click="minimized = true"
               >
-                —
+                <LineIcon name="minus" />
               </button>
             </div>
           </header>
@@ -318,15 +318,22 @@ watch(questionKey, () => {
 }
 
 .fs-dismiss {
+  display: grid;
+  place-items: center;
+  /* The global button's side padding pushed the glyph off the circle's centre. */
+  padding: 0;
   width: 30px;
   height: 30px;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--fs-accent) 50%, transparent);
   background: rgba(10, 12, 18, 0.72);
   color: var(--gothic-gold-bright);
-  font-weight: 800;
   cursor: pointer;
-  text-shadow: none;
+}
+/* Whole, even px: the space around it splits evenly, so the glyph sits on the centre. */
+.fs-dismiss .line-icon {
+  width: 18px;
+  height: 18px;
 }
 .fs-dismiss:hover {
   border-color: var(--fs-accent);
@@ -555,16 +562,6 @@ watch(questionKey, () => {
   max-width: 100%;
   height: auto;
 }
-.fs-peek {
-  display: inline-grid;
-  place-items: center;
-  /* No button padding: in a 30px circle it squeezed the eye to 6px wide. */
-  padding: 0;
-}
-.fs-peek .line-icon {
-  width: 62%;
-  height: 62%;
-}
 /* The eye: the stage and its dim step aside; only the way back stays. */
 .fs--peeking {
   background: transparent;
@@ -621,6 +618,10 @@ watch(questionKey, () => {
   .fs-dismiss {
     width: 40px;
     height: 40px;
+  }
+  .fs-dismiss .line-icon {
+    width: 24px;
+    height: 24px;
   }
   .fs :slotted(.fs-btn),
   .fs :slotted(.fs-primary) {
