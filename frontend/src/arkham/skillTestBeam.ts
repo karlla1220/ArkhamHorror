@@ -153,8 +153,9 @@ export function createBeamLayer() {
   function stream(path: string, palette: TuftPalette) {
     const head = part(`st-beam-head st-beam-head--${palette}`)
     head.style.setProperty('offset-path', `path('${path}')`)
+    const arrived = play(head, [{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: TRAVEL, easing: EASE_CSS })
     const moves: Promise<unknown>[] = [
-      play(head, [{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: TRAVEL, easing: EASE_CSS }),
+      arrived,
       // Opacity on its own animation, so its keyframes don't split the motion's easing.
       play(head, [{ opacity: 0 }, { opacity: 1, offset: 60 / TRAVEL }, { opacity: 1, offset: 1 - 50 / TRAVEL }, { opacity: 0 }], {
         duration: TRAVEL,
@@ -186,7 +187,7 @@ export function createBeamLayer() {
         ).then(() => tuft.remove()),
       )
     }
-    return Promise.all(moves).then(() => head.remove())
+    return { arrived, done: Promise.all(moves).then(() => head.remove()) }
   }
 
   function laserBeam([x0, y0]: Pt, [x1, y1]: Pt) {
@@ -263,15 +264,18 @@ export function createBeamLayer() {
       const from = centre(source)
       const to = centre(target)
       const path = beamPath(from, to, o.curved)
-      playSfx('stream', { rate: o.palette === 'gold' ? 1 : 0.62 })
-      const parts: Promise<unknown>[] = [stream(path, o.palette)]
+      const beam = stream(path, o.palette)
+      playSfx(o.palette === 'gold' ? 'stream' : 'streamDark')
+      const parts: Promise<unknown>[] = [beam.done]
       if (o.laser) parts.push(laserBeam(from, to))
-      return { from, to, parts }
+      return { from, to, parts, arrived: beam.arrived }
     })
-    const hit = flight.then(() => wait(TRAVEL)).then(() => undefined)
+    // The head reaching the number drives both its sound and the turn.
+    const hit = flight.then((f) => f?.arrived)
     const done = flight.then(async (f) => {
-      await wait(TRAVEL + RING_AT)
-      if (!f) return
+      await hit
+      await wait(RING_AT)
+      if (!f || e !== epoch) return
       await Promise.all([...f.parts, ring(f.to, f.from, o.palette)])
     })
     return { hit, done }

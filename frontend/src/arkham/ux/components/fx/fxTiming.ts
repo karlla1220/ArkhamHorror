@@ -110,3 +110,15 @@ export function enemyDefeatTiming(damage: number, cause: AttackFx, frame: 'scene
   const sceneMs = finisherAtMs + (cause === 'spell' ? TENTACLE_END_MS.gripKill : frame === 'faceoff' ? 1800 : 1440)
   return { preShots, strikeAtMs, finisherAtMs, sceneMs }
 }
+
+/** One sound per visible strike. A gun sounds at the muzzle, other weapons
+ * at contact. Health ticks after a capped strike or a spell are silent. */
+export function attackSoundTimesMs(fx: AttackFx, damage: number, defeat?: EnemyDefeatTiming): number[] {
+  const count = strikesFor(fx, damage)
+  if (!count) return []
+  const regular = defeat?.preShots ?? count
+  const times = fx === 'firearm' ? shotTimesMs(regular) : damageLandsMs(fx, damage).slice(0, regular)
+  if (!defeat) return times
+  const final = defeat.finisherAtMs + (fx === 'firearm' ? -GUN_TRAVEL_MS : fx === 'spell' ? TENTACLE_HIT_MS.gripKill : 0)
+  return [...times.map((ms) => defeat.strikeAtMs + ms), final]
+}
