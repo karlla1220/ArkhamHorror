@@ -20,6 +20,7 @@ import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useNarrative } from '@/arkham/composables/useNarrative'
 import { useFrontNarration } from '@/arkham/composables/useFrontNarration'
+import { speaking, stopSpeaking } from '@/arkham/narration'
 import { provideLogPlayback } from '@/arkham/composables/useLogPlayback'
 import confetti from '@/effects/confetti'
 import { useWebSocket, useResizeObserver } from '@vueuse/core'
@@ -45,6 +46,7 @@ import {
   RectangleStackIcon,
   TableCellsIcon,
 } from '@heroicons/vue/20/solid'
+import { SpeakerXMarkIcon } from '@heroicons/vue/24/outline'
 import { LottieAnimation } from 'lottie-web-vue'
 import * as JsonDecoder from 'ts.data.json'
 import processingJSON from '@/assets/processing.json'
@@ -3711,47 +3713,61 @@ onUnmounted(() => {
           </button>
         </div>
       </template>
-      <div v-if="isActualScenarioView" class="right">
-        <!-- Not a button: there is nothing behind the number to open, and the
-             count is read, not used. Hidden at zero so a table nobody is
-             watching carries no extra furniture. -->
-        <div
-          v-if="watcherCount > 0"
-          class="watchers"
-          role="status"
-          v-tooltip="$t('gameBar.spectators')"
-          :aria-label="$t('gameBar.watching', { count: watcherCount }, { plural: watcherCount })"
-        >
-          <EyeIcon aria-hidden="true" />
-          <span class="watcher-count">{{ watcherCount }}</span>
-        </div>
-        <!-- The log's own controls, with the log: exporting is only on offer
-             while the panel it would export is open. A seat, like the scrollback
-             endpoint it reads beside. -->
+      <div v-if="isActualScenarioView || speaking" class="right">
+        <!-- Stops the voice reading now, whichever screen it reads (a story, an act's back, the
+             fronts behind the board); the next passage is read again. Off for good is in Settings.
+             First in the group, so its coming and going moves nothing. -->
         <button
-          v-if="showSidebar && !spectate"
-          class="drawer-toggle log-export"
-          :aria-label="$t('gameBar.exportLog')"
-          :title="$t('gameBar.exportLog')"
-          @click="showExportLog = true"
+          v-if="speaking"
+          class="drawer-toggle stop-narration"
+          :aria-label="$t('gameBar.stopNarration')"
+          :title="$t('gameBar.stopNarration')"
+          @click="stopSpeaking"
         >
-          <DocumentArrowDownIcon aria-hidden="true" />
+          <SpeakerXMarkIcon aria-hidden="true" />
         </button>
-        <button
-          class="drawer-toggle"
-          :class="{ 'drawer-toggle--playing': !showSidebar && logPlayback.playing.value !== null }"
-          :aria-label="$t('gameBar.toggleSidebar')"
-          :title="$t('gameBar.toggleSidebar')"
-          :aria-expanded="showSidebar"
-          aria-controls="game-log-sidebar"
-          @click="toggleSidebar"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M15 4v16" />
-            <path :d="showSidebar ? 'm8 9 3 3-3 3' : 'm11 9-3 3 3 3'" />
-          </svg>
-        </button>
+        <template v-if="isActualScenarioView">
+          <!-- Not a button: there is nothing behind the number to open, and the
+               count is read, not used. Hidden at zero so a table nobody is
+               watching carries no extra furniture. -->
+          <div
+            v-if="watcherCount > 0"
+            class="watchers"
+            role="status"
+            v-tooltip="$t('gameBar.spectators')"
+            :aria-label="$t('gameBar.watching', { count: watcherCount }, { plural: watcherCount })"
+          >
+            <EyeIcon aria-hidden="true" />
+            <span class="watcher-count">{{ watcherCount }}</span>
+          </div>
+          <!-- The log's own controls, with the log: exporting is only on offer
+               while the panel it would export is open. A seat, like the scrollback
+               endpoint it reads beside. -->
+          <button
+            v-if="showSidebar && !spectate"
+            class="drawer-toggle log-export"
+            :aria-label="$t('gameBar.exportLog')"
+            :title="$t('gameBar.exportLog')"
+            @click="showExportLog = true"
+          >
+            <DocumentArrowDownIcon aria-hidden="true" />
+          </button>
+          <button
+            class="drawer-toggle"
+            :class="{ 'drawer-toggle--playing': !showSidebar && logPlayback.playing.value !== null }"
+            :aria-label="$t('gameBar.toggleSidebar')"
+            :title="$t('gameBar.toggleSidebar')"
+            :aria-expanded="showSidebar"
+            aria-controls="game-log-sidebar"
+            @click="toggleSidebar"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M15 4v16" />
+              <path :d="showSidebar ? 'm8 9 3 3-3 3' : 'm11 9-3 3 3 3'" />
+            </svg>
+          </button>
+        </template>
       </div>
     </div>
     <div id="inline-modal-container" :class="{ 'inline-modal-container--active': inlineModals }" aria-live="polite"></div>
