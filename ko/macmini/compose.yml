@@ -20,6 +20,8 @@ services:
       # Web-sized copies the repo commits (scripts/web-assets.mjs). IMG_DIR above hides the
       # build's own img/, so they come from this clone (relative to docker-compose.yml).
       - ./frontend/public/img/arkham/web:/opt/arkham/src/frontend/dist/img/arkham/web:ro
+      # The board's frames and title strips, committed too: hidden by IMG_DIR the same way.
+      - ./frontend/public/img/arkham/scene:/opt/arkham/src/frontend/dist/img/arkham/scene:ro
       # Card thumbnails (scripts/card-thumbs.mjs, not committed). Without them the frontend
       # finds no thumbs/index.json and draws the full images.
       - ${THUMBS_DIR:-./frontend/public/img/arkham/thumbs}:/opt/arkham/src/frontend/dist/img/arkham/thumbs:ro

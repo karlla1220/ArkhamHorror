@@ -14,7 +14,7 @@
 ~/arkham-deploy/thumbs     카드 썸네일(scripts/card-thumbs.mjs가 만듦). dist/img/arkham/thumbs 에 마운트
 ```
 
-`frontend/public/img/arkham/web`(커밋된 웹용 축소본)은 IMG_DIR이 빌드의 img/를 가리므로 클론에서 따로 마운트합니다.
+`frontend/public/img/arkham/web`(커밋된 웹용 축소본)과 `scene`(커밋된 보드 틀 그림)은 IMG_DIR이 빌드의 img/를 가리므로 클론에서 따로 마운트합니다.
 
 `.env` 예:
 
