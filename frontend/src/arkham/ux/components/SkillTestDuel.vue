@@ -23,6 +23,7 @@
  * decides what the test is, only how fast its end state is shown (AGENTS.md). */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SkillTestVerdict from './fx/SkillTestVerdict.vue'
 import Token from '@/arkham/ux/components/Token.vue'
 import { audioContext, playSfx, soundsDisabled } from '@/arkham/sfx'
 import { duckMusic } from '@/arkham/music'
@@ -95,9 +96,10 @@ const shownNote = ref<string | null>(null)
 const displayNumber = computed(() => shown.value ?? naturalNumber.value)
 const displayNote = computed(() => shownNote.value ?? naturalNote.value)
 
-const verdictReady = ref(results.value !== null)
+// The ornament leads the word, but never releases the question early.
+const verdictPhase = ref<'pending' | 'revealing' | 'ready'>(results.value ? 'ready' : 'pending')
 const verdict = computed(() =>
-  results.value && verdictReady.value ? (results.value.skillTestResultsSuccess ? 'success' : 'failure') : null,
+  results.value && verdictPhase.value === 'ready' ? (results.value.skillTestResultsSuccess ? 'success' : 'failure') : null,
 )
 watch(verdict, (v) => emit('verdict', v), { immediate: true })
 
@@ -140,20 +142,19 @@ function setDisc(id: string, el: unknown) {
 
 const numberEl = ref<HTMLElement | null>(null)
 const noteEl = ref<HTMLElement | null>(null)
-const diffEl = ref<HTMLElement | null>(null)
-const bandEl = ref<HTMLElement | null>(null)
 
 watch(
   () => props.skillTest.id,
   () => {
     gen++
+    beams.clear()
     seen = new Set(props.tokens.map((tk) => tk.id))
     spinning.clear()
     waiting.clear()
     pendingReveal = Promise.resolve()
     shown.value = null
     shownNote.value = null
-    verdictReady.value = results.value !== null
+    verdictPhase.value = results.value ? 'ready' : 'pending'
     playing.value = false
   },
 )
@@ -214,7 +215,6 @@ async function spin(id: string, order: number, again: boolean, g: number) {
     spinning.delete(id)
     return
   }
-  const cell = el.offsetWidth
   const passing = again ? 8 : 21 + order * 3
   const faces = reelFaces(bag.value, passing, tk.face)
   const after = reelFaces(bag.value, 1, tk.face)[0]
@@ -229,15 +229,17 @@ async function spin(id: string, order: number, again: boolean, g: number) {
       return img
     }),
   )
+  // One extra cell follows the landed face. Percentages stay aligned if the row resizes.
+  const cell = 100 / (n + 1)
   const dist = (n - 1) * cell
   const frames: Keyframe[] = []
   for (let j = 0; j <= 24; j++) {
     const u = j / 24
-    frames.push({ offset: u * 0.9, transform: `translateY(${-dist * (1 - Math.pow(1 - u, 4))}px)` })
+    frames.push({ offset: u * 0.9, transform: `translateY(${-dist * (1 - Math.pow(1 - u, 4))}%)` })
   }
   frames.push(
-    { offset: 0.95, transform: `translateY(${-dist - cell * 0.08}px)` },
-    { offset: 1, transform: `translateY(${-dist}px)` },
+    { offset: 0.95, transform: `translateY(${-dist - cell * 0.08}%)` },
+    { offset: 1, transform: `translateY(${-dist}%)` },
   )
   const ms = again ? 1000 : 2100 + order * STOP_GAP
   // The bag's tokens tumbling while the reel turns, gone as it settles (the land is stopFx's).
@@ -325,7 +327,7 @@ async function turn(v: number, note?: string) {
 interface Source {
   el: HTMLElement
   to: number
-  // From the source row: a gentle curve, and the source greys once spent. A token: straight.
+  // A source on the row greys once spent. Tokens keep their faces.
   row: boolean
   note?: string
   // Red whatever the step (an automatic failure striking a number already at 0).
@@ -335,7 +337,7 @@ interface Source {
 }
 
 /* The sources fire STEP apart, the next charging while the previous stream is still in
- * flight; the number turns on each landing. A step down is red, with the laser.
+ * flight; the number turns on each landing. A step down sheds embers.
  * Each landing plucks an upright bass, a rung higher on a minor-pentatonic ladder for a
  * step up, a tritone under the current rung for a step down -- the number heard climbing
  * (BG3's rising chime per modifier, in a 1920s bass). */
@@ -352,7 +354,7 @@ async function fireAll(list: Source[], from: number, g: number) {
         const down = s.red || s.to < (i === 0 ? from : list[i - 1].to)
         // The last source to fire swells into the verdict, which lands skillTestBeam's TO_HIT + 220ms on (play): the riser is that long.
         if (s.last) playSfx('riser')
-        const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, laser: down, spend: s.row })
+        const shot = beams.fire(s.el, target, { palette: down ? 'red' : 'gold', curved: s.row, spend: s.row })
         return shot.hit.then(() => {
           if (g !== gen) return
           if (down) pluck(LADDER[rung] - 6)
@@ -389,25 +391,6 @@ async function settle(to: number) {
 
 const committedCards = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.card-row-card') ?? [])]
 const modSources = () => [...(props.committedRoot?.querySelectorAll<HTMLElement>('.st-source-mod') ?? [])]
-
-async function verdictFx(success: boolean, discs: HTMLElement[]) {
-  stopBed()
-  // A pass rings (띠링) and its light breaks over the tokens with a bell tree's run (a fail tolls with its word, play).
-  if (success) {
-    playSfx('pass')
-    playSfx('glow')
-    for (const el of discs) {
-      const b = document.createElement('div')
-      b.className = 'st-disc__burst'
-      el.appendChild(b)
-      anim(b, [{ opacity: 1, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(2.1)' }], 650).then(() => b.remove())
-    }
-    if (bandEl.value) await anim(bandEl.value, [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0.55, transform: 'scaleX(1)' }], 600, { delay: 150, fill: 'none' })
-  } else {
-    if (diffEl.value) await anim(diffEl.value, [{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 320, { fill: 'none' })
-    await wait(250)
-  }
-}
 
 async function play(r: SkillTestResults, g: number) {
   playing.value = true
@@ -488,14 +471,20 @@ async function play(r: SkillTestResults, g: number) {
   if (g !== gen) return
   await wait(220)
   if (g !== gen) return
-  await verdictFx(r.skillTestResultsSuccess, discs.map((d) => d.el))
+  stopBed()
+  verdictPhase.value = 'revealing'
+  if (r.skillTestResultsSuccess) {
+    playSfx('pass')
+    playSfx('glow')
+  }
+  // Keep the original cadence, including the toll just after the failure word appears.
+  await wait(r.skillTestResultsSuccess ? 750 : 570)
   if (g !== gen) return
   beams.restore()
   shown.value = null
   shownNote.value = null
-  // A fail tolls as its word comes in (the stamp's own entrance, SkillTestFocusModal), not with the shake before it.
   if (!r.skillTestResultsSuccess) playSfx('fail', { delay: 0.12 })
-  verdictReady.value = true
+  verdictPhase.value = 'ready'
   playing.value = false
 }
 
@@ -503,13 +492,13 @@ async function play(r: SkillTestResults, g: number) {
 // before the screen redraws with the total.
 watch(results, (r, prev) => {
   if (!r) {
-    verdictReady.value = false
+    verdictPhase.value = 'pending'
     shown.value = null
     shownNote.value = null
     return
   }
   if (prev || reduce) {
-    verdictReady.value = true
+    verdictPhase.value = 'ready'
     return
   }
   shown.value = Math.max(0, props.skillTest.modifiedSkillValue)
@@ -553,7 +542,12 @@ onBeforeUnmount(() => {
     class="st-duel"
     :class="{ 'st-duel--win': verdict === 'success', 'st-duel--lose': verdict === 'failure' }"
   >
-    <div class="st-duel__band" ref="bandEl" />
+    <SkillTestVerdict
+      v-if="results && verdictPhase !== 'pending'"
+      class="st-duel__band"
+      :success="results.skillTestResultsSuccess"
+      :playing="verdictPhase === 'revealing'"
+    />
     <div class="st-duel__side">
       <span class="st-duel__label"><slot name="skill-label" /></span>
       <div class="st-duel__value-row">
@@ -569,7 +563,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="st-duel__center">
-      <TransitionGroup tag="div" name="st-disc" class="st-duel__reels" :style="{ '--d': `${discSize}px` }">
+      <TransitionGroup tag="div" name="st-disc" class="st-duel__reels" :style="{ '--disc-size': `${discSize}px`, '--count': Math.max(1, tokens.length) }">
         <div
           v-for="tk in shownTokens"
           :key="tk.id"
@@ -600,7 +594,7 @@ onBeforeUnmount(() => {
       <span class="st-duel__label"><slot name="diff-label" /></span>
       <div class="st-duel__value-row">
         <slot name="diff-before" />
-        <strong ref="diffEl" class="st-duel__number st-duel__number--diff st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</strong>
+        <strong class="st-duel__number st-duel__number--diff st-stat-number--diff">{{ skillTest.modifiedDifficulty }}</strong>
         <slot name="diff-after" />
       </div>
       <span class="st-duel__note">&nbsp;</span>
@@ -610,7 +604,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .st-duel {
-  --st-neg: color-mix(in srgb, var(--threat) 45%, white);
+  container-type: inline-size;
   position: relative;
   display: grid;
   grid-template-columns: 1fr minmax(160px, auto) 1fr;
@@ -619,22 +613,6 @@ onBeforeUnmount(() => {
   padding: 10px 16px;
   min-height: 190px;
 }
-
-/* The success band runs behind the tokens and both numbers. */
-.st-duel__band {
-  position: absolute;
-  z-index: 0;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 8px;
-  margin-top: -4px;
-  background: linear-gradient(90deg, transparent, var(--hovered), transparent);
-  filter: drop-shadow(0 0 10px var(--hovered));
-  opacity: 0;
-  pointer-events: none;
-}
-.st-duel--win .st-duel__band { opacity: 0.55; }
 
 .st-duel__side {
   position: relative;
@@ -645,7 +623,7 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 /* The label above and the note below take the same fixed height on both sides, so each
-   number sits at its column's middle: on one line with the token (and the success band)
+   number sits at its column's middle: on one line with the token (and the verdict ornament)
    whatever the label holds -- a large skill icon, or plain text. */
 .st-duel__label {
   height: 2.6rem;
@@ -705,8 +683,13 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 .st-duel__reels {
+  /* Reserve the two number columns on a phone. Size the strip and the disc together,
+     including tokens still waiting, so a later draw keeps its place. */
+  --gap: min(12px, 44px / var(--count));
+  --room: max(160px, 100cqi - 156px);
+  --d: min(var(--disc-size), calc((var(--room) + var(--gap)) / var(--count) - var(--gap)));
   display: flex;
-  gap: 12px;
+  gap: var(--gap);
   align-items: center;
   justify-content: center;
 }
@@ -752,8 +735,7 @@ onBeforeUnmount(() => {
 .st-disc__strip { position: absolute; left: 0; top: 0; width: 100%; }
 .st-disc__strip :deep(img) { width: var(--d); height: var(--d); display: block; }
 
-.st-disc__ring,
-.st-disc :deep(.st-disc__burst) {
+.st-disc__ring {
   position: absolute;
   inset: -9px;
   border-radius: 50%;
@@ -812,8 +794,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 6px 2px #fff3d1, 0 0 16px 6px rgba(245, 197, 66, 0.6);
 }
 .st-beam-head--red {
-  background: #f0644c;
-  box-shadow: 0 0 6px 2px #f0644c, 0 0 16px 6px rgba(179, 48, 47, 0.7);
+  width: 5px;
+  height: 5px;
+  background: color-mix(in srgb, var(--threat), var(--hovered) 48%);
+  box-shadow: 0 0 5px 1px var(--threat), 0 0 14px 4px color-mix(in srgb, var(--threat) 50%, transparent);
   mix-blend-mode: normal;
 }
 .st-beam-tuft,
@@ -843,20 +827,6 @@ onBeforeUnmount(() => {
   width: 0;
   height: 0;
 }
-.st-beam-laser {
-  position: absolute;
-  height: 6px;
-  transform-origin: 0 50%;
-}
-.st-beam-laser__bar {
-  width: 100%;
-  height: 100%;
-  border-radius: 3px;
-  background: #8c1713;
-  box-shadow: 0 0 14px 3px rgba(176, 32, 28, 0.85), inset 0 0 3px 1px rgba(255, 140, 120, 0.5);
-  opacity: 0;
-}
-
 /* A source charging: the hovered look's halo without its ring, no brightening. Spent:
    greyed until the verdict. Playback classes on another component's elements, whose own
    scoped filter and transition would otherwise win, hence !important. */
