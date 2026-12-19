@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, onMounted, Ref, ref } from 'vue'
 import { CardContents, type Card } from '@/arkham/types/Card'
+import type { Game } from '@/arkham/types/Game'
 import type { AbilityLabel, AbilityMessage, Message } from '@/arkham/types/Message'
 import { MessageType } from '@/arkham/types/Message'
 import { imgsrc } from '@/arkham/helpers'
@@ -16,10 +17,11 @@ import { useDebug } from '@/arkham/debug'
 import { useCardStore } from '@/stores/cards'
 import { CARD_FLIGHT_ATTR, useCardFlight } from '@/arkham/cardFlight'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { useActionHub, useBoardGame } from '@/arkham/composables/useActionHub'
+import { useActionHub } from '@/arkham/composables/useActionHub'
 import { isBoardSurface } from '@/arkham/interpreter/interpretGameChoices'
 
 export interface Props {
+  game: Game
   card: Card
   playerId: string
   ownerId: string
@@ -27,7 +29,6 @@ export interface Props {
 }
 
 const props = defineProps<Props>()
-const game = useBoardGame()
 const debug = useDebug()
 const cardStore = useCardStore()
 const highlight = useBoardHighlight()
@@ -40,10 +41,9 @@ onMounted(() => {
 const finePointer = useFinePointer()
 const cardFrame = ref<HTMLElement | null>(null)
 const investigator = computed(() =>
-  Object.values(game.value.investigators).find((i) => i.playerId === props.playerId),
+  Object.values(props.game.investigators).find((i) => i.playerId === props.playerId),
 )
 const investigatorId = computed(() => investigator.value?.id)
-const gameId = computed(() => game.value.id)
 
 const cardContents = computed<CardContents>(() =>
   props.card.tag == 'VengeanceCard' ? props.card.contents.contents : props.card.contents,
@@ -51,8 +51,8 @@ const cardContents = computed<CardContents>(() =>
 
 const id = computed(() => cardContents.value.id)
 // Muted by its owner (🔕): its fast play is passed without asking.
-const muted = computed(() => isMuted(game.value, props.ownerId, cardContents.value.cardCode))
-const choices = computed(() => ArkhamGame.choices(game.value, props.playerId))
+const muted = computed(() => isMuted(props.game, props.ownerId, cardContents.value.cardCode))
+const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
 const revealed = computed(() => {
   const meta = investigator.value?.meta
@@ -99,7 +99,7 @@ function isAbility(v: Message): v is AbilityLabel {
       return true
     }
     if (!source.contents) return false
-    const asset = game.value.assets[source.contents]
+    const asset = props.game.assets[source.contents]
     if (asset) {
       return asset.cardId === id.value && asset.placement.tag === 'StillInHand'
     }
@@ -133,7 +133,7 @@ const onOffer = computed(() => cardAction.value !== -1)
 /* Greyed as well as badged, so a card an effect has taken away reads as spent
  * at a glance rather than only on hover. ProhibitedBadge owns the mark itself. */
 const prohibited = computed(
-  () => !onOffer.value && isProhibited(cardProhibition(game.value, props.ownerId, id.value)),
+  () => !onOffer.value && isProhibited(cardProhibition(props.game, props.ownerId, id.value)),
 )
 
 const hubHighlighted = computed(() => highlight.isHighlighted(id.value))
@@ -147,7 +147,7 @@ const classObject = computed(() => {
   }
 })
 
-const { hub, openEntityPicker } = useActionHub()
+const { hub, openEntityPicker } = useActionHub(() => props.game, () => props.playerId)
 
 /* A finger always opens the card view (it has no hover to read the card by). A mouse plays a
  * card at once, unless the card offers something besides being played (an ability from the
@@ -186,7 +186,7 @@ const canDebugCustomize = computed(
 )
 
 function debugCustomize() {
-  debug.send(game.value.id, { tag: 'DebugCustomize', contents: [props.ownerId, id.value] })
+  debug.send(props.game.id, { tag: 'DebugCustomize', contents: [props.ownerId, id.value] })
 }
 
 /*
@@ -326,14 +326,13 @@ function oilPaintEffect(canvas, radius, intensity) {
       :src="thumbOf(image, 200)"
       :data-customizations="JSON.stringify(cardContents.customizations)"
       :data-chained="cardContents.chained || undefined"
-      :data-playability-game-id="cardAction === -1 ? gameId : undefined"
+      :data-playability-game-id="cardAction === -1 ? game.id : undefined"
       :data-playability-investigator-id="cardAction === -1 ? investigatorId : undefined"
       :data-playability-card-id="cardAction === -1 ? id : undefined"
       @click="handleCardClick"
     />
 
-    <!-- `game` is read only while there is a ban to show (useBoardGame). -->
-    <ProhibitedBadge v-if="prohibited" :game="game" :ownerId="ownerId" :cardId="id" />
+    <ProhibitedBadge :game="game" :ownerId="ownerId" :cardId="id" :suppressed="onOffer" />
     <BellSlashIcon v-if="muted" class="hand-card-muted" :aria-label="$t('hud.mute.badge')" />
 
     <button
