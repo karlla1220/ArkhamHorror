@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { CardContents } from '@/arkham/types/Card';
 import * as CardT from '@/arkham/types/Card';
-import gsap from 'gsap';
 import { computed, inject, Ref, ref, ComputedRef, reactive } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSettings } from '@/stores/settings';
@@ -148,12 +147,15 @@ const totalHandSize = computed(() => {
     return a
   }, {})
 
+  // A card committed to a test stands in the hand but does not count.
+  const held = playerHand.value.filter((c) => !committedIdSet.value.has(toCardContents(c).id))
+
   // if onlyCountFirstCopy is true, we need to filter the hand to only count the first copy of each card
   const hand = onlyCountFirstCopy
-    ? playerHand.value.filter((c, i) => {
-        return playerHand.value.findIndex(cc => CardT.asCardCode(cc) === CardT.asCardCode(c)) === i
+    ? held.filter((c, i) => {
+        return held.findIndex(cc => CardT.asCardCode(cc) === CardT.asCardCode(c)) === i
       })
-    : playerHand.value
+    : held
 
   const playerHandSize = hand.reduce((a, c) => {
     return a + (sizeModifiers[toCardContents(c).id] ?? 1)
@@ -190,10 +192,11 @@ const hideCards = () => {
 const committedIds = computed<string[]>((prev) => sameKeys(prev, (props.game.skillTest?.committedCards ?? []).map(c => toCardContents(c).id)))
 const committedIdSet = computed(() => new Set(committedIds.value))
 
-// The same array while it holds the same cards, so a hand card's GroupItem re-renders only when the hand changes.
-const playerHand = computed<CardT.Card[]>((prev) =>
-  sameKeys(prev, props.investigator.hand.filter(card => !committedIdSet.value.has(toCardContents(card).id)))
-)
+/* The backend's hand as it is: a card committed to a test stays in it until the commit window closes,
+ * and so keeps its place in the fan, marked (HandCard `committed`). Taking it out re-laid the whole
+ * fan on every commit and take-back.
+ * The same array while it holds the same cards, so a hand card's GroupItem re-renders only when the hand changes. */
+const playerHand = computed<CardT.Card[]>((prev) => sameKeys(prev, props.investigator.hand))
 const handCardIdSet = computed(() => new Set(playerHand.value.map(card => toCardContents(card).id)))
 // What the hand's TransitionGroup reads: keys that keep their array while unchanged (GroupItem.vue).
 const handKeys = computed<string[]>((prev) => sameKeys(prev, playerHand.value.map(card => toCardContents(card).id)))
@@ -481,70 +484,6 @@ async function debugAddCardToHand(card: CardDef) {
 const debug = useDebug()
 
 const discardRandom = () => debug.send(props.game.id, discardRandomMessage(props.investigator.id))
-// global position information for animation
-const rectMap = new Map<string, DOMRect>()
-
-function isHtmlElement(el: Element): el is HTMLElement { return el instanceof HTMLElement }
-
-function onBeforeEnter(el: Element) {
-  if (!isHtmlElement(el)) return
-  if (el.hasAttribute('data-card-movement')) return
-  const idx = el.dataset.index
-  if (!idx || !rectMap.has(idx)) return
-  el.style.opacity = '0'
-  el.style.width = '0'
-}
-
-/* The card's inline style is Vue's (the fan's --fan-* variables, the flight's
- * name) and is set again only when the card re-renders: clear just what these
- * hooks set, never the whole attribute, or a card drawn or searched in last
- * keeps no fan place until some later update. */
-function onEnter(el: Element, done: () => void) {
-  if (!isHtmlElement(el)) return
-  if (el.hasAttribute('data-card-movement')) { done(); return }
-
-  const idx = el.dataset.index
-  const finalRect = el.getBoundingClientRect()
-
-  if (!idx) {
-    const width = window.getComputedStyle(el).width
-    gsap.to(el, { opacity: 1, width, clearProps: 'opacity,width', onComplete: done })
-    return
-  }
-
-  const rect = rectMap.get(idx)
-  rectMap.delete(idx)
-  if (!rect) { done(); return }
-
-  const startX = rect.left - finalRect.left
-  const startY = rect.top - finalRect.top
-
-  const c = el.cloneNode(true) as HTMLElement
-  c.style.position = 'fixed'
-  c.style.width = rect.width + 'px'
-  el.parentNode?.insertBefore(c, el)
-
-  const cRect = c.getBoundingClientRect()
-  const finalX = finalRect.left - cRect.left
-
-  gsap.timeline()
-    .add('start')
-    .to(el, { startAt: { opacity: 0, width: 0 }, width: rect.width, clearProps: 'width', duration: 0.3 }, 'start')
-    .to(c, {
-      startAt: { x: startX, y: startY, opacity: 1 },
-      x: finalX, y: 0, duration: 0.3,
-      onComplete: () => { c.remove(); el.style.removeProperty('opacity'); done() }
-    }, 'start')
-}
-
-function onLeave(el: Element, done: () => void) {
-  if (!isHtmlElement(el)) return
-  if (el.hasAttribute('data-card-movement')) { done(); return }
-  const idx = el.dataset.index
-  if (!idx) { done(); return }
-  rectMap.set(idx, el.getBoundingClientRect())
-  gsap.to(el, { startAt: { opacity: 0 }, width: 0, margin: 0, duration: 0.3, onComplete: done })
-}
 
 /* Whether the hand would take whatever is in the air: a card from another zone
  * (deck, discard, victory display) or an entity in play on its way back to hand.
@@ -611,14 +550,16 @@ function startHandDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
   }
 }
 
-// Desktop HandFan geometry: permanently freed vertical space from migrating .in-play to HUD,
-// generous card size, gentle fan arc, smooth overlap on larger hands, zero hover clipping.
+// The as-if-in-hand stack takes the fan's first place when there is one.
+const fanLead = computed(() => (hasAsIfInHand.value ? 1 : 0))
 const fanCardCount = computed(
-  () => playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
+  () => fanLead.value + playerHand.value.length + inHandEnemies.value.length + inHandTreacheries.value.length,
 )
 
-/* One hand, two layouts, chosen in CSS. The wide layout fans every card on a shallow
- * arc (--fan-rotate, --fan-lift). The phone (--layout-compact-max) centres one card,
+/* One hand, two layouts, chosen in CSS. In both a card's place is its transform alone, from
+ * these variables: no card takes room from another, so one that leaves fades where it stands
+ * while the rest glide to their new places once. The wide layout fans every card on a shallow
+ * arc (--fan-i steps from the middle, --fan-rotate, --fan-lift). The phone (--layout-compact-max) centres one card,
  * the focus, raised a little, and leans the rest away from it (--fan-dx/-dy/-turn/
  * -scale); a sideways drag moves the focus. The focus is screen state only. */
 const compact = useCompactLayout()
@@ -653,6 +594,8 @@ function handFanCardStyle(index: number): Record<string, string> {
     '--fan-scale': d === 0 ? '1.05' : '0.92',
     '--fan-show': a > 3 ? '0' : '1',
     '--fan-zc': String(20 - a),
+    '--fan-i': String(index - (n - 1) / 2),
+    '--fan-gaps': String(Math.max(1, n - 1)),
   }
   if (n <= 1) {
     return {
@@ -698,11 +641,11 @@ function openHandView(i: number) {
   if (!card) return
   handPagesChoosable.value = choosableInHand(card)
   handPages.open(Math.max(0, handPageList.value.findIndex((p) => p.i === i)))
-  handFocusRaw.value = i
+  handFocusRaw.value = fanLead.value + i
 }
 function pageHand(step: 1 | -1) {
   handPages.page(step)
-  if (handView.value !== null) handFocusRaw.value = handView.value
+  if (handView.value !== null) handFocusRaw.value = fanLead.value + handView.value
 }
 
 </script>
@@ -809,17 +752,18 @@ function pageHand(step: 1 | -1) {
         @dragend="handDraggedOver = false"
         @dragenter.prevent
       >
+        <!-- fan-still: no FLIP move. It writes its own inline transform over the fan's, which threw a
+             card to the fan's middle and back; the fan's transform transition glides it instead. -->
         <transition-group
           tag="section"
           class="hand hand-fan"
+          name="fan"
+          move-class="fan-still"
           v-on="handSwipe.handlers"
-          @enter="onEnter"
-          @leave="onLeave"
-          @before-enter="onBeforeEnter"
         >
           <!-- The group reads only key lists; each child is drawn in its own GroupItem (why: GroupItem.vue). -->
           <GroupItem v-if="hasAsIfInHand" key="as-if-in-hand">
-          <div class="special-hand-card-stack">
+          <div class="special-hand-card-stack" :style="handFanCardStyle(0)">
             <span
               v-for="card in asIfInHandPhantomCards"
               :key="toCardContents(card).id"
@@ -857,7 +801,8 @@ function pageHand(step: 1 | -1) {
             :game="game"
             :playerId="playerId"
             :ownerId="id"
-            :style="handFanCardStyle(idx)"
+            :committed="committedIdSet.has(cardId)"
+            :style="handFanCardStyle(fanLead + idx)"
             @choose="$emit('choose', $event)"
             @view="openHandView(idx)"
             :draggable="debug.active"
@@ -868,7 +813,7 @@ function pageHand(step: 1 | -1) {
           <!-- An encounter card in hand stands in a .card-container as a hand card does: the fan's rules position
                that, and the enter/leave hooks read its data-index (the card's id, as a hand card's). -->
           <GroupItem v-for="(enemyId, eIdx) in inHandEnemyKeys" :key="enemyId">
-            <div class="card-container" :data-index="game.enemies[enemyId].cardId" :style="handFanCardStyle(playerHand.length + eIdx)">
+            <div class="card-container" :data-index="game.enemies[enemyId].cardId" :style="handFanCardStyle(fanLead + playerHand.length + eIdx)">
               <EnemyView
                 v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
                 :enemy="game.enemies[enemyId]"
@@ -881,7 +826,7 @@ function pageHand(step: 1 | -1) {
           </GroupItem>
 
           <GroupItem v-for="(treacheryId, tIdx) in inHandTreacheryKeys" :key="treacheryId">
-            <div class="card-container" :data-index="game.treacheries[treacheryId].cardId" :style="handFanCardStyle(playerHand.length + inHandEnemies.length + tIdx)">
+            <div class="card-container" :data-index="game.treacheries[treacheryId].cardId" :style="handFanCardStyle(fanLead + playerHand.length + inHandEnemies.length + tIdx)">
               <Treachery
                 v-if="solo || showOtherPlayersHands || (playerId == investigator.playerId)"
                 :treachery="game.treacheries[treacheryId]"
@@ -992,37 +937,39 @@ function pageHand(step: 1 | -1) {
 
 .player--desktop .hand-fan {
   --card-width: clamp(108px, 7.2vw, 138px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 26px 24px 10px;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  /* The cards stand out of the flow: the card's height (5:7) with the fan's room above and below. */
+  height: calc(var(--card-width) * 1.4 + 36px);
+  padding: 0 24px;
   margin-top: -16px;
   overflow: visible;
+  container-type: inline-size;
 }
 
 .player--desktop .hand-fan > :deep(.card-container),
 .player--desktop .hand-fan > .special-hand-card-stack {
-  position: relative;
-  flex: 0 1 var(--card-width);
-  min-width: 28px;
-  transform: translateY(var(--fan-lift, 0px)) rotate(var(--fan-rotate, 0deg));
+  --fan-raise: 0px;
+  /* A card's width and a gap apart, closer once the hand is wider than its room. */
+  --fan-x: calc(var(--fan-i, 0) * min(var(--card-width) + 6px, (100cqw - var(--card-width)) / var(--fan-gaps, 1)));
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: var(--card-width);
+  margin-left: calc(var(--card-width) / -2);
+  transform: translateX(var(--fan-x)) translateY(calc(var(--fan-lift, 0px) + var(--fan-raise))) rotate(var(--fan-rotate, 0deg));
   transform-origin: center 125%;
   z-index: var(--fan-z, 1);
   transition:
-    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease,
     filter 0.14s ease;
 }
 
-.player--desktop .hand-fan > :deep(.card-container:last-child),
-.player--desktop .hand-fan > .special-hand-card-stack:last-child {
-  flex-shrink: 0;
-}
-
 .player--desktop .hand-fan > :deep(.card-container:has(.card--can-interact)) {
-  transform: translateY(calc(var(--fan-lift, 0px) - 7px)) rotate(var(--fan-rotate, 0deg));
+  --fan-raise: -7px;
 }
 
 .player--desktop .hand-fan > :deep(.card-container:hover),
@@ -1030,8 +977,25 @@ function pageHand(step: 1 | -1) {
   /* Stands up and grows a little about the fan's pivot below it (transform-origin: center 125%),
      so its foot barely moves: the card stays under a pointer resting anywhere on it, and so does
      its hover, rather than rising away from it. */
-  transform: translateY(calc(var(--fan-lift, 0px) - 7px)) rotate(0deg) scale(1.08);
+  --fan-raise: -7px;
+  transform: translateX(var(--fan-x)) translateY(calc(var(--fan-lift, 0px) + var(--fan-raise))) rotate(0deg) scale(1.08);
   z-index: 40;
+}
+
+/* Committed to a test: out of the fan by more than a usable card, in its own place. */
+.player--desktop .hand-fan > :deep(.card-container.card-container--committed) {
+  --fan-raise: -18px;
+}
+
+/* Leaving the hand: fades where it stands (over the phone's inline --fan-show too). */
+.hand-fan > :deep(.fan-leave-active) {
+  pointer-events: none;
+}
+.hand-fan > :deep(.fan-leave-to) {
+  opacity: 0 !important;
+}
+.hand-fan > :deep(.fan-still) {
+  transition: none !important;
 }
 
 /* What the foot still rises (a few px, more for a card the fan lifted): its hit area reaches back
@@ -1047,14 +1011,8 @@ function pageHand(step: 1 | -1) {
 
 .split-view .player--desktop .hand-fan {
   --card-width: clamp(72px, 5vw, 90px);
-  flex-wrap: wrap;
-  padding: 8px 6px;
+  padding: 0 6px;
   margin-top: 0;
-}
-
-.split-view .player--desktop .hand-fan > :deep(.card-container) {
-  transform: none;
-  margin-left: 0;
 }
 
 /* Phone: the hand is a fan along the foot of the screen, one card in the middle. */
@@ -1092,10 +1050,13 @@ function pageHand(step: 1 | -1) {
     width: var(--card-width);
     margin-left: calc(var(--card-width) / -2);
     transform-origin: 50% 100%;
-    transform: translateX(var(--fan-dx, 0px)) translateY(var(--fan-dy, 0px)) rotate(var(--fan-turn, 0deg)) scale(var(--fan-scale, 1));
+    transform: translateX(var(--fan-dx, 0px)) translateY(calc(var(--fan-dy, 0px) + var(--fan-raise-phone, 0px))) rotate(var(--fan-turn, 0deg)) scale(var(--fan-scale, 1));
     opacity: var(--fan-show, 1);
     z-index: var(--fan-zc, 1);
     transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+  .player > .hand-area > .hand-fan > :deep(.card-container--committed) {
+    --fan-raise-phone: -14px;
   }
   .player > .hand-area > .hand-meta-row {
     position: absolute;
@@ -1237,6 +1198,11 @@ function pageHand(step: 1 | -1) {
   line-height: 0;
 }
 
+/* A second source's card shows its head over the first: the stack keeps about one card's height. */
+.phantom-hand-card-frame + .phantom-hand-card-frame {
+  margin-top: calc(var(--card-width) * -1.2);
+}
+
 .phantom-hand-card-frame::after {
   content: '';
   position: absolute;
@@ -1287,22 +1253,6 @@ function pageHand(step: 1 | -1) {
 
 .special-hand-cards:deep(.cards-under-indicator__count) {
   font-size: 0.62rem;
-}
-
-.hand-move,
-.hand-enter-active,
-.hand-leave-active {
-  transition: all 0.3s ease;
-}
-
-.hand-enter-from,
-.hand-leave-to {
-  opacity: 0;
-  transform: translateY(-40px);
-}
-
-.hand-leave-active {
-  position: absolute;
 }
 
 .in-play-move,

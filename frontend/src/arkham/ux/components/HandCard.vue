@@ -26,6 +26,8 @@ export interface Props {
   playerId: string
   ownerId: string
   mobileHandOpen?: boolean
+  /** In the skill test: marked, in its place in the hand until the engine takes it out. */
+  committed?: boolean
 }
 
 const props = defineProps<Props>()
@@ -133,7 +135,7 @@ const onOffer = computed(() => cardAction.value !== -1)
 /* Greyed as well as badged, so a card an effect has taken away reads as spent
  * at a glance rather than only on hover. ProhibitedBadge owns the mark itself. */
 const prohibited = computed(
-  () => !onOffer.value && isProhibited(cardProhibition(props.game, props.ownerId, id.value)),
+  () => !onOffer.value && !props.committed && isProhibited(cardProhibition(props.game, props.ownerId, id.value)),
 )
 
 const hubHighlighted = computed(() => highlight.isHighlighted(id.value))
@@ -312,6 +314,7 @@ function oilPaintEffect(canvas, radius, intensity) {
 <template>
   <div
     class="card-container"
+    :class="{ 'card-container--committed': committed }"
     :data-index="id"
     :[CARD_FLIGHT_ATTR]="id"
     :style="cardFlightStyle"
@@ -332,7 +335,8 @@ function oilPaintEffect(canvas, radius, intensity) {
       @click="handleCardClick"
     />
 
-    <ProhibitedBadge :game="game" :ownerId="ownerId" :cardId="id" :suppressed="onOffer" />
+    <ProhibitedBadge :game="game" :ownerId="ownerId" :cardId="id" :suppressed="onOffer || committed" />
+    <span v-if="committed" class="hand-card-check" aria-hidden="true">✓</span>
     <BellSlashIcon v-if="muted" class="hand-card-muted" :aria-label="$t('hud.mute.badge')" />
 
     <button
@@ -347,7 +351,7 @@ function oilPaintEffect(canvas, radius, intensity) {
 
 
   </div>
-  <div class="card-container" v-else>
+  <div class="card-container" :class="{ 'card-container--committed': committed }" v-else>
     <img class="card in-hand" :src="cardBack" />
   </div>
 </template>
@@ -371,6 +375,23 @@ function oilPaintEffect(canvas, radius, intensity) {
   width: var(--card-width);
   min-width: var(--card-width);
   border-radius: 6px;
+}
+
+/* The check a committed card wears on the test screen (SkillTestFocusModal), on the side the fan leaves uncovered. */
+.hand-card-check {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--usable);
+  color: #1d1608;
+  font-size: 0.75rem;
+  font-weight: 900;
+  pointer-events: none;
 }
 
 /* Usable, in the HUD's own gold (HudCardTile's usable tile) rather than a second, pink

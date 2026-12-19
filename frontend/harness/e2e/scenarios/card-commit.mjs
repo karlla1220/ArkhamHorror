@@ -61,6 +61,13 @@ const slotPlaces = (c, seat) =>
     }))
   })
 
+// Where each card of a seat's hand stands (a committed card's lift is its mark, so only across), and its count.
+const handPlaces = (c, seat) =>
+  c.page(seat).evaluate(() => Object.fromEntries([...document.querySelectorAll('.hand-fan > .card-container[data-index]')].filter((el) => el.offsetParent)
+    .map((el) => [el.dataset.index, Math.round(new DOMMatrix(getComputedStyle(el).transform).m41)])))
+const handCount = (c, seat) => c.page(seat).evaluate(() => [...document.querySelectorAll('.hand-size')].find((el) => el.offsetParent)?.textContent.match(/\d+/)?.[0])
+const movedOf = (before, after) => Object.keys(before).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k])).map((k) => `${k} ${JSON.stringify(before[k])} → ${JSON.stringify(after[k])}`)
+
 export const steps = [
   {
     name: "Roland's turn: every window names Roland",
@@ -79,23 +86,39 @@ export const steps = [
     },
   },
   {
-    name: 'Roland commits Perception → every window shows it committed; in his window no card of the grid moved (AGENTS.md, Screen rules: no shift)',
+    name: 'Roland commits Perception → every window shows it committed; in his window no card of the grid or of his hand moved (AGENTS.md, Screen rules: no shift), the card checked in its place in the hand and out of the count',
     run: async (c) => {
       const before = await slotPlaces(c, 'roland')
+      await c.sleep(400) // the fan at rest
+      const hand = await handPlaces(c, 'roland')
+      const count = await handCount(c, 'roland')
       await answerCard(c, 'roland', commitTile('roland'))
       await committedEverywhere(c, ['01090'])
       const after = await slotPlaces(c, 'roland')
       const moved = Object.keys(before).filter((k) => after[k] && JSON.stringify(after[k]) !== JSON.stringify(before[k]))
       if (moved.length) throw new Error(`commit grid moved: ${moved.map((k) => `${k} ${JSON.stringify(before[k])} → ${JSON.stringify(after[k])}`).join(', ')}`)
-      return `${Object.keys(before).length} cards, none moved`
+      await c.sleep(400)
+      const handMoved = movedOf(hand, await handPlaces(c, 'roland'))
+      if (handMoved.length) throw new Error(`the hand moved: ${handMoved.join(', ')}`)
+      const marked = await c.page('roland').locator('.hand-fan > .card-container--committed').evaluateAll((els) => els.map((e) => e.dataset.index))
+      if (marked.join() !== CARD.roland.id) throw new Error(`marked in the hand: ${marked.join() || 'none'}`)
+      const now = await handCount(c, 'roland')
+      if (Number(now) !== Number(count) - 1) throw new Error(`hand count ${count} → ${now}`)
+      return `${Object.keys(before).length} cards in the grid, ${Object.keys(hand).length} in the hand, none moved; count ${count} → ${now}`
     },
   },
   {
     name: "Daisy commits Deduction to Roland's test → both in every window; Daisy's reload keeps both",
     shot: 'two-committed',
     run: async (c) => {
+      const before = await slotPlaces(c, 'roland')
       await answerCard(c, 'daisy', commitTile('daisy'))
       await committedEverywhere(c, ['01090', '01039'])
+      // Another seat's commit adds at the end of Roland's grid: his own cards stay.
+      const after = await slotPlaces(c, 'roland')
+      const own = Object.fromEntries(Object.entries(before).filter(([k]) => !k.startsWith('01039')))
+      const moved = movedOf(own, after)
+      if (moved.length) throw new Error(`Daisy's commit moved Roland's cards: ${moved.join(', ')}`)
       await c.reloadSame('daisy')
       await committedEverywhere(c, ['01090', '01039'])
     },
@@ -138,8 +161,18 @@ export const steps = [
     name: 'Roland starts the test (forced −2): 3 + 2 + 1 − 2 = 4 vs 2 → success stamp by 2 in every window',
     shot: 'result',
     run: async (c) => {
+      // The committed cards leave the hand now. Nothing may write its own width or transform on a
+      // hand card: over the fan's, that throws the card aside and back (Player.vue, fan-still).
+      await c.page('roland').evaluate(() => {
+        window.__handWrites = []
+        new MutationObserver((ms) => { for (const { target: t } of ms) if (t.matches?.('.hand-fan > .card-container') && (t.style.transform || t.style.width)) window.__handWrites.push(t.style.cssText.slice(-80)) })
+          .observe(document.querySelector('.hand-fan'), { subtree: true, attributeFilter: ['style'] })
+      })
       await c.answer('roland', '.skill-test-focus-wrapper .st-primary-btn')
       await everyWindow(c, 'the success stamp', (s) => s.testResult === 'success')
+      await c.until('Perception to leave his hand', async () => (await c.page('roland').locator(`.hand-fan > .card-container[data-index="${CARD.roland.id}"]`).count()) === 0 || 'still there')
+      const writes = await c.page('roland').evaluate(() => window.__handWrites)
+      if (writes.length) throw new Error(`something moved a hand card by itself: ${writes[0]}`)
       const margins = await Promise.all(c.names.map((n) => c.page(n).locator('.st-result-stamp__margin').innerText()))
       if (margins.some((m) => !m.includes('2'))) throw new Error(`the stamp's margin does not say 2 everywhere: ${JSON.stringify(margins)}`)
       // The commit window closed (hand cards gone), the token and the verdict came: the

@@ -226,10 +226,11 @@ const committedCards = computed(() => props.skillTest.committedCards)
 
 /* The commit as one grid (AGENTS.md, Screen rules: cards chosen as cards, no shift): every
  * card that is in the test or can go in, the committed ones checked. A card keeps its place
- * when it goes in or comes out: the order is read from state alone (seat order, then name,
- * then id), never from which group it is in, and each slot is keyed by its card. A committed
- * card is a button only when the engine offers to take it back (uncommit); an uncommit whose
- * card the test does not list still gets a slot, so no choice is lost. */
+ * when one goes in or comes out, whoever's: the order is read from state alone (this seat's
+ * cards first, so another seat's commit adds at the end; then seat order, name and id), never
+ * from which group it is in, and each slot is keyed by its card. A committed card is a button
+ * only when the engine offers to take it back (uncommit); an uncommit whose card the test does
+ * not list still gets a slot, so no choice is lost. */
 const commitSlots = computed(() => {
   const uncommitByCard = new Map(uncommitChoices.value.map((c) => [c.targetRef?.cardId ?? c.targetRef?.id, c]))
   // Another seat's commit carries its committer's portrait: two copies of one card read apart.
@@ -263,6 +264,7 @@ const commitSlots = computed(() => {
   const seatOf = (slot: (typeof slots)[number]) => {
     const id = slot.key.slice('card-'.length)
     const owner = slot.committed ? (props.skillTest.committedBy[id] ?? mine) : mine
+    if (owner === mine) return -1
     const at = order.indexOf(owner)
     return at === -1 ? order.length : at
   }
