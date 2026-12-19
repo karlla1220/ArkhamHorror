@@ -69,3 +69,6 @@ export function sceneDiscSvg(seed: number, dark: boolean): string {
 <g clip-path="url(#${id}c)"><rect width="100" height="100" fill="url(#${id}g)"/><rect width="100" height="100" filter="url(#${id}b)"/><rect width="100" height="100" filter="url(#${id}n)"/><rect width="100" height="100" fill="url(#${id}l)"/></g>
 <g fill="${ink}" opacity=".92"><path fill-rule="evenodd" d="${crescent}"/><path d="${inner}" fill="none" stroke="${ink}" stroke-width="${INNER}"/><path d="${twice}" fill="none" stroke="${ink}" stroke-width="${STROKE * 0.45}" opacity="${TWICE}"/></g></svg>`
 }
+
+/** Stable per location, so each of its discs keeps its own wobble wherever it is drawn. */
+export const sceneSeed = (locationId: string) => [...locationId].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0xffff

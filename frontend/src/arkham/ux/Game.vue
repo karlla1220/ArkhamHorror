@@ -3350,7 +3350,7 @@ onUnmounted(() => {
         ref="anim"
       />
     </div>
-    <CardOverlay />
+    <CardOverlay :game="game" />
     <div
       v-if="realityAcidLightActive"
       class="reality-acid-flashlight"

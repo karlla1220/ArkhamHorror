@@ -430,6 +430,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         v-if="cardPages.sheet.value && cardPages.current.value"
         :game="game"
         :code="cardPages.sheet.value.code"
+        :entity-id="cardPages.current.value.targetRef?.id"
         :choices="[cardPages.current.value]"
         :pos="cardPages.sheet.value.pos"
         :prev-code="cardPages.sheet.value.prevCode"

@@ -89,6 +89,7 @@ const abilities = computed(() => {
     <div class="scarletKey-card">
       <div class="image-container">
         <img :src="image"
+          :data-id="scarletKey.id"
           :class="{'scarletKey--can-interact': cardAction !== -1 }"
           :data-crossed-off="crossedOff"
           class="card scarletKey"

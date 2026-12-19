@@ -146,6 +146,7 @@ const choose = (index: number) => emits('choose', index)
     <MissingCardBadge :card-code="cardCode" />
     <img
       :src="image"
+      :data-id="event.id"
       :class="{ 'event--can-interact': cardAction !== -1, exhausted, attached }"
       class="card event"
       :draggable="debug.active"

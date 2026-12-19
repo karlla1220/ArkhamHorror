@@ -149,6 +149,7 @@ function activate() {
           'playback-anchor': highlight.isPlayingPrimary(tile.id, tile.cardId),
         },
       ]"
+      :data-id="tile.id"
       :data-image-id="tile.artId"
       :data-card-overlay-above="tile.artId ? 'true' : undefined"
       :data-customizations="tile.customizations"
@@ -260,6 +261,7 @@ function activate() {
         class="hud-attach-chip"
         :class="{ 'hud-attach-chip--clickable': att.clickable }"
         :disabled="!att.clickable"
+        :data-id="att.entityId"
         :data-image-id="att.artId"
         data-card-overlay-above="true"
         @mouseenter="highlight.setHoverIds([att.entityId])"

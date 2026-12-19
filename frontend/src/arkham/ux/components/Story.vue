@@ -137,6 +137,7 @@ const sealedChaosTokens = computed(() => props.story.sealedChaosTokens ?? [])
     <div class="story-card">
       <div class="image-container">
         <img :src="displayedImage"
+          :data-id="story.id"
           :class="{'story--can-interact': directAction !== -1, 'card--flipping': flipping }"
           :data-crossed-off="crossedOff"
           :data-checkmarks="JSON.stringify(checkmarks)"

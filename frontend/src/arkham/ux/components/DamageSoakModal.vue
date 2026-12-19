@@ -672,8 +672,9 @@ function pick(index: number) {
 .soak-stack img + img {
   margin-left: -9px;
 }
+/* The horror token keeps the damage token's scale, here and on its button (tokens.css). */
 .soak-stack--sanity img {
-  height: 22px;
+  height: calc(26px * var(--horror-token-height));
 }
 .soak-stack--empty {
   opacity: 0.3;
@@ -980,7 +981,7 @@ function pick(index: number) {
   height: 22px;
 }
 .assign-btn--horror img {
-  height: 18px;
+  height: calc(22px * var(--horror-token-height));
 }
 .assign-btn:disabled {
   opacity: 0.35;
@@ -1034,7 +1035,7 @@ function pick(index: number) {
   .soak-recipients { justify-content: center; }
   .recipient-card { width: calc(50% - 6px); min-width: 158px; padding: 8px; }
   .meter { --slot-w: 12px; --slot-h: 15px; }
-  .meter--sanity { --slot-w: 16px; --slot-h: 13px; }
+  .meter--sanity { --slot-w: 15px; --slot-h: 13px; }
   .meter__track { padding: 3px 5px; gap: 1px; }
   .recipient-card__img { width: 40px; height: 51px; }
   .recipient-card__actions { grid-template-columns: 1fr; }
