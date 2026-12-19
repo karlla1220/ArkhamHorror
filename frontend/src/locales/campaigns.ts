@@ -25,7 +25,7 @@
  * hand.
  */
 import { currentLocale, mergeMessages } from '@/locales/i18n'
-import { normalizeLocale } from '@/locales/messages'
+import { normalizeIconPlaceholders, normalizeLocale } from '@/locales/messages'
 
 type Loaded = { default?: unknown }
 type Loader = () => Promise<unknown>
@@ -111,6 +111,8 @@ async function loadInto(locale: string, scope: string): Promise<void> {
     }
     if (!Object.keys(merged).length) return
 
+    // As loadLocaleMessages does for the startup bundle: unescaped, vue-i18n drops `{skull}`.
+    merged = normalizeIconPlaceholders(merged)
     const alias = aliases[scope]
     mergeMessages(locale, alias ? { [scope]: merged, [alias]: merged } : { [scope]: merged })
   })()
