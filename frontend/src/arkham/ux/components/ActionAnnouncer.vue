@@ -97,7 +97,8 @@ let firstAsks: FirstAssignment[] = []
 let arriving: Game | null = null
 function onArrive(next: Game) {
   arriving = next
-  const asks = firstAssignments(next, lastQuestions)
+  // An undo back to the assignment's start asks nothing new.
+  const asks = next.scenarioSteps < props.game.scenarioSteps ? [] : firstAssignments(next, lastQuestions)
   const rows = bringsRows(next)
   // Behind another screen's lock (a reveal) with no rows of its own: Game.vue queues this
   // update and replays it once the lock frees, so its asks are left to that replay.
