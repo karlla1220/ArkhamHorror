@@ -80,8 +80,9 @@ function strip(P: Pt[], a: number, b: number) {
 
 /* Cut like the tentacles on the automatic-failure token: two flat inks, no shading and no
  * suckers. A red band runs down the smooth back, its inner edge torn; the rest is near black. */
-const BAND = '#a03430'
-const BODY = '#1d0b0f'
+// The token's crimson, a step lighter than its ground so that an arm still stands off it.
+const BAND = '#97202a'
+const BODY = '#22070c'
 // Fixed teeth along the torn edge, the same on every draw.
 const TORN = Array.from({ length: N + 1 }, (_, i) => {
   const n = Math.sin(i * 12.9898) * 43758.5453
@@ -98,7 +99,7 @@ function drawArm(c: CanvasRenderingContext2D, P: Pt[], far = false) {
   for (const e of [-1, 1]) c.stroke(strip(P, e, e))
   c.fillStyle = BODY
   c.fill(body)
-  c.strokeStyle = c.fillStyle = far ? '#5c2022' : BAND
+  c.strokeStyle = c.fillStyle = far ? '#561018' : BAND
   if (!far) {
     const band = new Path2D()
     P.forEach((p, i) => band[i ? 'lineTo' : 'moveTo'](p.x - p.nx * p.w, p.y - p.ny * p.w))
