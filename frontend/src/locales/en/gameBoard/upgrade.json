@@ -46,15 +46,19 @@
         "aiTitle": "AI recommendations",
         "apply": "Apply",
         "applied": "Applied",
+        "applyAgain": "Apply another",
         "swapsTitle": "This upgrade",
         "swapsHint": "click a card to change it",
         "noSwaps": "No swaps yet. Apply a recommended swap or add one.",
         "out": "Out",
         "in": "In",
         "choose": "Choose",
+        "noOut": "None",
+        "addOnly": "Add",
         "remove": "Remove swap",
         "add": "Add swap",
         "noReason": "A swap you edited has no reason.",
+        "permanent": "A Permanent does not count toward the deck size, so no card comes out for it.",
         "pickIn": "Choose a card to put in",
         "pickOut": "Choose a card to take out",
         "fromRecommendations": "From the recommendations",
@@ -69,7 +73,8 @@
             "xp": "not enough XP",
             "rules": "breaks deck rules",
             "none-left": "none left",
-            "locked": "cannot be removed"
+            "locked": "cannot be removed",
+            "unneeded": "stays in"
         },
         "status": {
             "incomplete": "A swap has an empty slot",
@@ -78,6 +83,7 @@
         },
         "error": {
             "deckSize": "Deck has {count} cards ({required} required)",
+            "deckShort": "The deck needs {n} more card(s): use Add swap and choose only the card to put in.",
             "deckOption": "Deckbuilding: {error} ({count})",
             "cardCount": "Too many copies: {cards}",
             "requirements": "A required card is missing",

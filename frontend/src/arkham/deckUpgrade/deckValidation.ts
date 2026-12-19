@@ -48,7 +48,7 @@ export function validateDeck(deck: UpgradeDeck, source: UpgradeCardSource): Deck
   if (back?.type_code === 'investigator' && !back.deck_options) return result([])
   if (!back || !validateInvestigator(back, deck.meta)) return result([{ type: 'INVALID_INVESTIGATOR' }])
 
-  const errors = [...validateDeckSize(deck, back), ...validateRewardCardLimit(deck), ...validateSlots(deck, source, 'slots')]
+  const errors = [...sizeErrors('slots', deckSize(deck), requiredDeckSize(deck, back)), ...validateRewardCardLimit(deck), ...validateSlots(deck, source, 'slots')]
   if (back.side_deck_options) errors.push(...validateExtraDeckSize(deck, back), ...validateSlots(deck, source, 'extraSlots'))
   return result(errors)
 }
@@ -94,7 +94,7 @@ function sizeErrors(target: Target, count: number, countRequired: number): DeckV
   return [{ type: count > countRequired ? 'TOO_MANY_CARDS' : 'TOO_FEW_CARDS', details: { target, count, countRequired } }]
 }
 
-function validateDeckSize(deck: UpgradeDeck, back: UpgradeCard): DeckValidationError[] {
+function requiredDeckSize(deck: UpgradeDeck, back: UpgradeCard): number {
   let size = selectedDeckSize(back, deck.meta) ?? back.deck_requirements?.size ?? 0
   const optionSelect = back.deck_options?.find((o) => !!o.option_select)
   const selected = optionSelect?.option_select?.find((o) => o.id === deck.meta.option_selected)
@@ -103,7 +103,12 @@ function validateDeckSize(deck: UpgradeDeck, back: UpgradeCard): DeckValidationE
     const adjust = deck.cards.slots[code]?.deck_requirements?.size
     if (quantity && adjust != null) size += adjust * quantity
   }
-  return sizeErrors('slots', deckSize(deck), size)
+  return size
+}
+
+/* Cards the deck still takes to reach its size; negative when it is over. */
+export function deckRoom(deck: UpgradeDeck): number {
+  return deck.investigatorBack ? requiredDeckSize(deck, deck.investigatorBack) - deckSize(deck) : 0
 }
 
 function validateRewardCardLimit(deck: UpgradeDeck): DeckValidationError[] {

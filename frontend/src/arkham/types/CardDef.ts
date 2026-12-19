@@ -46,6 +46,8 @@ export type CardDef = {
   cardTraits: string[];
   /* Printed keywords by constructor tag ("Retaliate"); a keyword's value (Swarming 2) is dropped. */
   keywords?: string[];
+  /* The campaign log key a Researched card needs recorded before it may be bought. */
+  researched?: string;
   /* The card's printed uses, when it has any. Only the type is decoded: the
    * amount is a GameCalculation and nothing here needs it. */
   uses?: { type: string };
@@ -111,6 +113,11 @@ export const cardDefDecoder = JsonDecoder.object<CardDef>(
     classSymbols: withDefault([], JsonDecoder.array<string>(JsonDecoder.string(), 'string[]')),
     cardTraits: withDefault([], JsonDecoder.array<string>(JsonDecoder.string(), 'string[]')),
     keywords: withDefault([], JsonDecoder.array<string>(JsonDecoder.object({ tag: JsonDecoder.string() }, 'Keyword').map((k) => k.tag), 'Keyword[]')),
+    researched: {
+      fromKey: 'keywords',
+      decoder: withDefault<unknown[]>([], JsonDecoder.array(JsonDecoder.succeed(), 'Keyword[]')).map((ks) =>
+        (ks as { tag: string; contents?: { tag?: string } }[]).find((k) => k.tag === 'Researched')?.contents?.tag),
+    },
     skills: withDefault([], JsonDecoder.array<SkillIcon>(skillIconDecoder, 'SkillIcon[]')),
     name: nameDecoder,
     cost: withDefault(null, cardCostDecoder),

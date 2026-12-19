@@ -9,7 +9,11 @@ import { useDbCardStore } from '@/stores/dbCards'
 import { arkhamDbCardSource, type ArkhamDbCardRecord, type ArkhamDbTabooList } from './arkhamDbSource'
 import type { UpgradeCardSource } from './types'
 
-export type UpgradeData = { source: UpgradeCardSource; implemented: string[]; decks: Deck[] }
+export type UpgradeData = {
+  source: UpgradeCardSource
+  implemented: { cardCode: string; researched?: string }[]
+  decks: Deck[]
+}
 
 let taboos: Promise<ArkhamDbTabooList[]> | null = null
 
@@ -31,7 +35,7 @@ export async function loadUpgradeData(): Promise<UpgradeData> {
   if (!cardStore.loaded || dbCards.dbCards.length === 0) throw new Error('card data did not load')
   return {
     source: arkhamDbCardSource(dbCards.dbCards as unknown as ArkhamDbCardRecord[], tabooLists),
-    implemented: cardStore.cards.map((c) => c.cardCode),
+    implemented: cardStore.cards,
     decks,
   }
 }

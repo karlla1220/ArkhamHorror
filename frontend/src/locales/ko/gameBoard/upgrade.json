@@ -46,15 +46,19 @@
     "aiTitle": "AI 추천",
     "apply": "반영",
     "applied": "반영됨",
+    "applyAgain": "한 장 더 반영",
     "swapsTitle": "이번 향상",
     "swapsHint": "카드를 눌러 바꾸세요",
     "noSwaps": "아직 교체가 없어요. 추천 교체안에서 반영하거나 교체를 추가하세요.",
     "out": "빼는 카드",
     "in": "넣는 카드",
     "choose": "고르기",
+    "noOut": "없음",
+    "addOnly": "추가",
     "remove": "교체 취소",
     "add": "교체 추가",
     "noReason": "직접 바꾼 교체라 이유가 없어요.",
+    "permanent": "영속 카드는 덱 장수에 들지 않아서, 빼는 카드 없이 넣어요.",
     "pickIn": "넣을 카드 고르기",
     "pickOut": "뺄 카드 고르기",
     "fromRecommendations": "추천에 나왔던 카드",
@@ -69,7 +73,8 @@
       "xp": "XP 부족",
       "rules": "덱 규칙 위반",
       "none-left": "이미 다 뺌",
-      "locked": "뺄 수 없음"
+      "locked": "뺄 수 없음",
+      "unneeded": "안 빼도 됨"
     },
     "status": {
       "incomplete": "빈 칸이 있는 교체가 있어요",
@@ -78,6 +83,7 @@
     },
     "error": {
       "deckSize": "덱이 {count}장이에요 (필요: {required}장)",
+      "deckShort": "덱에 {n}장을 더 넣어야 해요. 교체 추가에서 넣는 카드만 고르세요.",
       "deckOption": "덱 구성 규칙: {error} ({count})",
       "cardCount": "같은 카드가 너무 많아요: {cards}",
       "requirements": "필수 카드가 빠졌어요",

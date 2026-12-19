@@ -1,5 +1,5 @@
-/* Asks a model for deck-upgrade swaps and passes on only those our own rule code
- * accepts. One call answers in two parts: "picks" ({ out, in }, most important
+/* Asks a model for deck-upgrade swaps (a Permanent comes in with no card out) and
+ * passes on only those our own rule code accepts. One call answers in two parts: "picks" ({ out, in }, most important
  * first) and then "details" (the text for each pick, in the same order). Each
  * pick is checked as soon as it is complete and sent as a `pick` event; each
  * detail is translated (translate.ts), given card names (names.ts) and sent as a
@@ -9,7 +9,7 @@
 
 import { Output, streamText, type LanguageModel, type ModelMessage } from 'ai'
 import { z } from 'zod'
-import { createSession, newErrors, xpSpent, type Session } from '../../frontend/src/arkham/deckUpgrade/swapSession'
+import { createSession, fitSwap, newErrors, xpSpent, type Session } from '../../frontend/src/arkham/deckUpgrade/swapSession'
 import type { DeckValidationError } from '../../frontend/src/arkham/deckUpgrade/deckValidation'
 import type { UpgradeCardSource, UpgradeDecklist } from '../../frontend/src/arkham/deckUpgrade/types'
 import { placeholders, substituteNames } from './names'
@@ -37,30 +37,31 @@ export function answerSchema(removable: string[], candidates: string[]) {
   const out = z.enum(removable as [string, ...string[]]).describe('Code of the DECK card to remove.')
   const inn = z.enum(candidates as [string, ...string[]]).describe('Code of the CANDIDATES card to add.')
   return z.object({
-    picks: z.array(z.object({ out, in: inn })).min(1).max(10).describe('The swaps, most important first.'),
+    picks: z.array(z.object({ out: out.nullable().describe('Code of the DECK card to remove; null when "in" is a Permanent.'), in: inn })).min(1).max(10).describe('The swaps, most important first.'),
     details: z.array(z.object({
-      reason: z.string().describe(`At most two sentences: why give up [[out]] and why [[in]] does better there. ${PLAIN}`),
+      reason: z.string().describe(`At most two sentences: why give up [[out]] and why [[in]] does better there (with no out: why this deck wants [[in]]). ${PLAIN}`),
       how: z.string().describe(`One sentence: how to play [[in]]. ${PLAIN}`),
       alternatives: z.array(z.object({
         out,
         note: z.string().describe(`At most 12 words: when to remove this card instead. ${PLAIN}`),
-      })).max(2).describe('Other DECK cards that could be removed for the same [[in]].'),
+      })).max(2).describe('Other DECK cards that could be removed for the same [[in]]; none for a Permanent.'),
     })).describe('One entry per pick, in the same order as picks.'),
   })
 }
 
 type Answer = z.infer<ReturnType<typeof answerSchema>>
-type Pick = Answer['picks'][number]
+type Pick = { out: string | null; in: string }
 type Detail = Answer['details'][number]
-const pickShape = z.object({ out: z.string(), in: z.string() })
+const pickShape = z.object({ out: z.string().nullable(), in: z.string() })
 const detailShape = z.object({ reason: z.string(), how: z.string(), alternatives: z.array(z.object({ out: z.string(), note: z.string() })) })
 
-export type Dropped = { in: string; out: string; why: string }
+export type Dropped = Pick & { why: string }
 export type Usage = { input: number; output: number; reasoning: number; cacheRead: number; cacheWrite: number }
 export type DetailText = { reason: string; how: string; alternatives: { out: string; note: string }[] }
 
 export type AdviseEvent =
-  | { type: 'pick'; id: number; out: string; in: string }
+  /** No `out` for a Permanent: it takes no other card's place. */
+  | { type: 'pick'; id: number; out: string | null; in: string }
   /** Final text in the player's language with card names; `raw` is the model's English with [[code]], for debugging. */
   | ({ type: 'detail'; id: number; raw: DetailText } & DetailText)
   | { type: 'retry'; n: number }
@@ -103,15 +104,19 @@ function describeError(e: DeckValidationError): string {
 
 /* Why a swap cannot be offered, or null when it can. `accepted` are the swaps
  * already kept: together they must not take out more copies than the deck has. */
-export function rejectReason(session: Session, accepted: { in: string; out: string }[], s: { in: string; out: string }): string | null {
-  const have = session.prev.slots[s.out] ?? 0
-  if (have <= 0) return `${s.out} is not in the deck`
-  const out = session.source.card(s.out)
-  if (!out || out.xp == null || out.subtype_code) return `${s.out} is a signature, weakness or story card and cannot be removed`
-  if (accepted.filter((a) => a.out === s.out).length + 1 > have) return `the deck has only ${have} copies of ${s.out}, already removed by other swaps`
-  if (!session.pool.includes(s.in)) return `${s.in} is not in the list of cards this investigator may add`
+export function rejectReason(session: Session, accepted: Pick[], s: Pick): string | null {
   const inn = session.source.card(s.in)
-  if (inn && inn.real_name === out.real_name && (inn.xp ?? 0) > (out.xp ?? 0)) return `${s.in} is a higher level of ${s.out}; those upgrades are listed separately`
+  if (s.out === null) {
+    if (!inn?.permanent) return `${s.in} is not a Permanent, so a card must go out for it`
+  } else {
+    const have = session.prev.slots[s.out] ?? 0
+    if (have <= 0) return `${s.out} is not in the deck`
+    const out = session.source.card(s.out)
+    if (!out || out.xp == null || out.subtype_code) return `${s.out} is a signature, weakness or story card and cannot be removed`
+    if (accepted.filter((a) => a.out === s.out).length + 1 > have) return `the deck has only ${have} copies of ${s.out}, already removed by other swaps`
+    if (inn && inn.real_name === out.real_name) return `${s.in} and ${s.out} are the same card at different levels; those upgrades are listed separately`
+  }
+  if (!session.pool.includes(s.in)) return `${s.in} is not in the list of cards this investigator may add`
   if (accepted.some((a) => a.in === s.in && a.out === s.out)) return 'this exact swap was already suggested'
   const cost = xpSpent(session, [s])
   if (cost > session.xp) return `costs ${cost} XP but only ${session.xp} XP is available`
@@ -170,8 +175,8 @@ function channel<T>() {
 function retryPrompt(rejected: Dropped[], accepted: Pick[]): string {
   return [
     'Some picks were rejected by the rules check:',
-    ...rejected.map((r) => `- out ${r.out} -> in ${r.in}: ${r.why}`),
-    `Already accepted (do not repeat): ${accepted.map((a) => `${a.out}->${a.in}`).join(', ') || 'none'}.`,
+    ...rejected.map((r) => `- out ${r.out ?? 'null'} -> in ${r.in}: ${r.why}`),
+    `Already accepted (do not repeat): ${accepted.map((a) => `${a.out ?? 'null'}->${a.in}`).join(', ') || 'none'}.`,
     `Give ${rejected.length} replacement pick(s) only, then their details in the same order, following the same rules.`,
   ].join('\n')
 }
@@ -247,16 +252,18 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
         local[i] = null
         return
       }
-      const why = rejectReason(session, accepted, p.data)
+      // A card named to go out for a Permanent stays in the deck.
+      const pick: Pick = { in: p.data.in, out: fitSwap(session, p.data).out }
+      const why = rejectReason(session, accepted, pick)
       if (why) {
         local[i] = null
-        fresh.push({ ...p.data, why })
+        fresh.push({ ...pick, why })
         return
       }
       const id = nextId++
       local[i] = id
-      accepted.push({ ...p.data, id })
-      out.push({ type: 'pick', id, out: p.data.out, in: p.data.in })
+      accepted.push({ ...pick, id })
+      out.push({ type: 'pick', id, out: pick.out, in: pick.in })
     }
     const takeDetail = (raw: unknown, i: number) => {
       const id = local[i]
@@ -273,7 +280,7 @@ async function produce(req: AdviseRequest, deps: AdviseDeps, out: ReturnType<typ
         return
       }
       const others = accepted.filter((a) => a !== pick)
-      const alternatives = d.data.alternatives.filter((a) => a.out !== pick.out && !rejectReason(session, [...others, pick], { in: pick.in, out: a.out }))
+      const alternatives = d.data.alternatives.filter((a) => pick.out !== null && a.out !== pick.out && !rejectReason(session, [...others, pick], { in: pick.in, out: a.out }))
       const raw2 = { ...d.data, alternatives }
       finishing.push(finishDetail(raw2, req, deps).then((final) => out.push({ type: 'detail', id, ...final, raw: raw2 })))
     }

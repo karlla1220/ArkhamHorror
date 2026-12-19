@@ -36,7 +36,7 @@ test('the prefetch and the upgrade screen send the same advice request', async (
   const { arkhamDbCardSource } = await server.ssrLoadModule('/src/arkham/deckUpgrade/arkhamDbSource.ts')
   const cards = publicFile('cards_en.json')
   const source = arkhamDbCardSource(cards, publicFile('taboos.json'))
-  const implemented = cards.map((c) => `c${c.code}`)
+  const implemented = cards.map((c) => ({ cardCode: `c${c.code}` }))
   const name = (step) => `name of ${step.tag}:${JSON.stringify(step.contents ?? null)}`
 
   // The continue screen holds the next step itself; the lead's "Upgrade Decks" wraps it.
@@ -72,7 +72,7 @@ test('a saved deck from ArkhamDB keeps its candidates', async (t) => {
   const { arkhamDbCardSource } = await server.ssrLoadModule('/src/arkham/deckUpgrade/arkhamDbSource.ts')
   const cards = publicFile('cards_en.json')
   const source = arkhamDbCardSource(cards, publicFile('taboos.json'))
-  const implemented = cards.map((c) => `c${c.code}`)
+  const implemented = cards.map((c) => ({ cardCode: `c${c.code}` }))
 
   const g = game({ tag: 'ContinueCampaignStep', contents: { nextStep: nextScenario, canUpgradeDecks: true } })
   const inv = { ...g.investigators.c01001, deckUrl: 'https://arkhamdb.com/api/public/deck/1' }
@@ -87,4 +87,27 @@ test('a saved deck from ArkhamDB keeps its candidates', async (t) => {
   assert.equal(body.deck.investigator_code, '01001')
   assert.deepEqual(body.deck.sideSlots, { '01088': 1 })
   assert.deepEqual(body.candidates, session.pool)
+})
+
+test('a Researched card is offered once the campaign log records its research', async (t) => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const a = await server.ssrLoadModule('/src/arkham/deckUpgrade/adviceRequest.ts')
+  const { cardDefDecoder } = await server.ssrLoadModule('/src/arkham/types/CardDef.ts')
+  const { arkhamDbCardSource } = await server.ssrLoadModule('/src/arkham/deckUpgrade/arkhamDbSource.ts')
+  const source = arkhamDbCardSource(publicFile('cards_en.json'), publicFile('taboos.json'))
+  // As GET /arkham/cards sends it.
+  const def = { cardCode: 'c02262', name: { title: 'Strange Solution', subtitle: 'Restorative Concoction' }, level: 4, cardType: 'AssetType', classSymbols: ['Seeker'], keywords: [{ tag: 'Researched', contents: { tag: 'YouHaveIdentifiedTheSolution' } }], art: '02262' }
+  const card = cardDefDecoder.decode(def).value
+  assert.deepEqual([card.keywords, card.researched], [['Researched'], 'YouHaveIdentifiedTheSolution'])
+
+  const g = game({ tag: 'ContinueCampaignStep', contents: { nextStep: nextScenario } })
+  const inv = g.investigators.c01002
+  g.campaign.id = '02'
+  g.campaign.decks.c01002 = [{ cardCode: 'c02021' }, { cardCode: 'c01088' }]
+  const pool = (log) => a.upgradeSession({ ...g, campaign: { ...g.campaign, log } }, inv, null, source, [card]).pool
+  const key = { tag: 'YouHaveIdentifiedTheSolution' }
+  assert.deepEqual(pool({ recorded: [], recordedCounts: [] }), [])
+  assert.deepEqual(pool({ recorded: [key], recordedCounts: [] }), ['02262'])
+  assert.deepEqual(pool({ recorded: [], recordedCounts: [[key, 2]] }), ['02262'])
 })

@@ -2,7 +2,7 @@
  * them. Stable part first (rules, investigator, team, campaign, guide, deck and
  * candidate tables), per-request part last, so a provider can cache the prefix. */
 
-import { xpSpent, type Session } from '../../frontend/src/arkham/deckUpgrade/swapSession'
+import { fitSwap, newErrors, xpSpent, type Session } from '../../frontend/src/arkham/deckUpgrade/swapSession'
 import type { DeckOption } from '../../frontend/src/arkham/deckUpgrade/types'
 
 /* What the prompt reads from cards_en.json (ArkhamDB's export). */
@@ -18,6 +18,7 @@ export type RawCard = {
   faction3_code?: string | null
   type_code?: string
   subtype_code?: string | null
+  permanent?: boolean
   real_slot?: string | null
   real_traits?: string | null
   real_text?: string | null
@@ -108,18 +109,23 @@ export function optionText(o: DeckOption): string {
   return parts.join(', ')
 }
 
-/* XP to take each candidate in place of a level-0 card of the deck, from our
- * own calculator (level min 1, Exceptional x2, taboo, Myriad). */
+/* The plain way to take a card: in place of another card of the deck, the lowest
+ * level first, or (a Permanent) of none. */
+function plainSwap(session: Session, code: string) {
+  const card = session.source.card
+  const from = Object.keys(session.prev.slots)
+    .filter((o) => card(o)?.xp != null && !card(o)?.subtype_code && card(o)?.real_name !== card(code)?.real_name)
+    .sort((a, b) => (card(a)?.xp ?? 0) - (card(b)?.xp ?? 0))[0]
+  return from && fitSwap(session, { out: from, in: code })
+}
+
+/* XP to take each candidate that way, from our own calculator (level min 1,
+ * Exceptional x2, taboo, Myriad). */
 export function swapInXp(session: Session, codes: string[]): Map<string, number> {
-  const level0 = Object.keys(session.prev.slots).filter((code) => {
-    const c = session.source.card(code)
-    return c && c.xp === 0 && !c.subtype_code
-  })
   const out = new Map<string, number>()
   for (const code of codes) {
-    const name = session.source.card(code)?.real_name
-    const from = level0.find((o) => session.source.card(o)?.real_name !== name)
-    if (from) out.set(code, xpSpent(session, [{ out: from, in: code }]))
+    const swap = plainSwap(session, code)
+    if (swap) out.set(code, xpSpent(session, [swap]))
   }
   return out
 }
@@ -131,6 +137,7 @@ export function systemPrompt(): string {
   return [
     'You recommend deck upgrades in Arkham Horror: The Card Game for players new to the game, after a scenario.',
     'An upgrade is a list of one-for-one swaps: remove one card from the deck ("out") and add one card ("in").',
+    'The exception is a Permanent card (its CANDIDATES text starts with "Permanent."): it starts in play and does not count toward the deck size, so it is added with "out": null and nothing is given up. Judge it by its XP against the other picks.',
     'Use only card codes from the tables you are given: "out" from DECK, "in" from CANDIDATES. Signature cards and weaknesses cannot be removed.',
     '',
     'XP rules (the app computes every cost itself):',
@@ -150,9 +157,9 @@ export function systemPrompt(): string {
     '- Investigators are cards too: write the investigator and teammates as their placeholder (e.g. "[[01001]]"), never as a plain name like "Roland"; a plain name cannot be translated to the official one.',
     '- Do NOT write XP amounts or resource numbers in reason, how or notes: the app shows its own numbers next to your text.',
     '- Do not invent card stats or effects: use only what the tables say.',
-    '- "reason": at most two sentences: why give up [[out]], and why [[in]] does better in that spot, for this investigator and team.',
+    '- "reason": at most two sentences: why give up [[out]], and why [[in]] does better in that spot, for this investigator and team. For a Permanent: why this deck wants it.',
     '- "how": one sentence on how to play [[in]].',
-    '- "alternatives": up to two other DECK cards that could be removed for the same [[in]], each with a note of at most 12 words on when to remove that card instead. No reason for alternatives.',
+    '- "alternatives": up to two other DECK cards that could be removed for the same [[in]], each with a note of at most 12 words on when to remove that card instead. No reason for alternatives. None for a Permanent.',
   ].join('\n')
 }
 
@@ -215,30 +222,40 @@ export function deckTable(session: Session, cards: PromptCards): string {
   return `## DECK\n${table(['code', 'name', 'level', 'copies', ...CARD_COLUMNS], rows)}`
 }
 
-/* The first sentence of a card's text, at most `max` characters: enough to tell
- * candidates apart, while hundreds of them stay affordable to send. */
-export function firstSentence(text: string | null | undefined, max = 120): string {
-  const plain = plainText(text).replace(/\s*\n\s*/g, ' / ')
-  const end = plain.search(/[.!?](\s|$)|\s\/\s/)
-  const first = (end >= 0 ? plain.slice(0, end + 1) : plain).replace(/\s\/$/, '').trim()
-  return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first
+/* The opening of a card's text, whole sentences until they say something, at most
+ * `max` characters: enough to tell candidates apart, while hundreds of them stay
+ * affordable to send. The first sentence alone is often only a keyword ("Fast."). */
+export function gist(text: string | null | undefined, max = 160): string {
+  const plain = plainText(text).replace(/\s*\n\s*/g, ' / ').trim()
+  let end = 0
+  while (end < plain.length && end < 60) {
+    const next = plain.slice(end).search(/[.!?](\s|$)/)
+    end = next < 0 ? plain.length : end + next + 1
+  }
+  const opening = plain.slice(0, end)
+  return opening.length > max ? `${opening.slice(0, max - 1).trimEnd()}…` : opening
 }
 
-/* Compact: no resource cost or soak, text cut to its first sentence (the DECK table keeps all of it). */
+/* Compact: no resource cost or soak, text cut short (the DECK table keeps all of it). */
 export function candidateTable(codes: string[], xp: Map<string, number>, cards: PromptCards): string {
   const rows = codes.flatMap((code) => {
     const c = cards.card(code)
-    return c ? [[code, c.real_name, c.xp, xp.get(code) ?? '-', classOf(c), c.type_code, c.real_slot, c.real_traits, icons(c), firstSentence(c.real_text)]] : []
+    return c ? [[code, c.real_name, c.xp, xp.get(code) ?? '-', classOf(c), c.type_code, c.real_slot, c.real_traits, icons(c), gist(c.real_text)]] : []
   })
-  return `## CANDIDATES (higher levels of cards already in the deck are left out: the app lists those itself; text is the first sentence only)\n${table(['code', 'name', 'level', 'XP to swap in', 'class', 'type', 'slot', 'traits', 'skill icons', 'text'], rows)}`
+  return `## CANDIDATES (higher levels of cards already in the deck are left out: the app lists those itself; text is only its opening)\n${table(['code', 'name', 'level', 'XP to swap in', 'class', 'type', 'slot', 'traits', 'skill icons', 'text'], rows)}`
 }
 
-/* Candidates worth showing: not a higher level of a deck card, affordable. */
+/* Candidates worth showing: affordable; of a card already in the deck only one
+ * more copy of the level it has, where the rules allow it; none that changes the
+ * deck size, which takes more than one swap (Versatile). */
 export function promptCandidates(session: Session, xp: Map<string, number>): string[] {
   const deckNames = new Set(Object.keys(session.prev.slots).map((c) => session.source.card(c)?.real_name))
   return session.pool.filter((code) => {
     const c = session.source.card(code)
-    return c && !deckNames.has(c.real_name) && (xp.get(code) ?? Infinity) <= session.xp
+    if (!c || c.deck_requirements?.size || (xp.get(code) ?? Infinity) > session.xp) return false
+    if (!deckNames.has(c.real_name)) return true
+    const swap = session.prev.slots[code] ? plainSwap(session, code) : undefined
+    return !!swap && newErrors(session, [swap]).length === 0
   })
 }
 

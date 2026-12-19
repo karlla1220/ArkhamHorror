@@ -15,7 +15,7 @@ import { openAnswerCache } from '../src/cache'
 import { userFromAuthorization } from '../src/auth'
 import { resolveModel } from '../src/models'
 import { nameEnding, placeholderBag, substituteNames } from '../src/names'
-import { candidateTable, cell, firstSentence, plainText, swapInXp, table, type RawCard } from '../src/prompt'
+import { candidateTable, cell, gist, plainText, shownCandidates, swapInXp, table, type RawCard } from '../src/prompt'
 import { createTranslator, loadTranslatePrompts } from '../src/translate'
 
 // Run from advisor/ (npm test); the bundle lives in dist/, so resolve from the working directory.
@@ -45,7 +45,7 @@ const request: AdviseRequest = {
   candidates: english.map((c) => c.code),
 }
 
-type Swap = { out: string; in: string; reason: string; how: string; alternatives: { out: string; note: string }[] }
+type Swap = { out: string | null; in: string; reason: string; how: string; alternatives: { out: string; note: string }[] }
 const swap = (out: string, inn: string, alternatives: { out: string; note: string }[] = []): Swap =>
   ({ in: inn, out, reason: 'r', how: 'h', alternatives })
 
@@ -101,12 +101,35 @@ test('the candidate table charges what our calculator charges', () => {
   assert.deepEqual(Object.fromEntries(xp), { '01026': 1, '01029': 4, '01086': 1, '01094': 3 })
   for (const [code, n] of xp) assert.equal(n, xpSpent(session, [{ out: '01088', in: code }]))
   const lines = candidateTable(['01029'], xp, cards).split('\n')
-  // Compact: no resource cost or soak, text cut to its first sentence.
+  // Compact: no resource cost or soak, text cut to its opening.
   assert.match(lines[1], /^\| code \| name \| level \| XP to swap in \| class \| type \| slot \| traits \| skill icons \| text \|$/)
-  assert.equal(lines[3], '| 01029 | Shotgun | 4 | 4 | guardian | asset | Hand x2 | Item. Weapon. Firearm. | C2 | Uses (2 ammo). |')
-  assert.equal(firstSentence('[action] Spend 1 ammo: <b>Fight.</b> You get +3.'), 'Action: Spend 1 ammo: Fight.')
-  assert.equal(firstSentence('Fast. Play when an enemy attacks.'), 'Fast.')
-  assert.equal(firstSentence(`${'a'.repeat(200)}.`).length, 120)
+  assert.equal(lines[3], '| 01029 | Shotgun | 4 | 4 | guardian | asset | Hand x2 | Item. Weapon. Firearm. | C2 | Uses (2 ammo). / Action: Spend 1 ammo: Fight. You get +3 Combat for this attack. |')
+  // Keywords alone say nothing: sentences are taken until they do.
+  assert.equal(gist('Fast. Play when an enemy attacks.'), 'Fast. Play when an enemy attacks.')
+  assert.equal(gist(`Fast. ${'a'.repeat(60)}. And more.`), `Fast. ${'a'.repeat(60)}.`)
+  assert.equal(gist(`${'a'.repeat(200)}.`).length, 160)
+})
+
+test('a Permanent is offered, priced and taken with no card out', async () => {
+  // Charisma (3, limit 2), Versatile (2, +5 deck size), a third Emergency Cache, Guts.
+  const session = createSession(request.deck, 4, source, ['02158', '06167', '01088', '01089'])
+  const shown = shownCandidates(session)
+  assert.deepEqual(shown.codes, ['02158', '01089'])
+  assert.equal(shown.xp.get('02158'), 3)
+  assert.match(candidateTable(['02158'], shown.xp, cards), /\| Permanent\. \/ You have 1 additional ally slot\. \|/)
+  // One more copy of a card the deck has is a candidate while the rules allow it.
+  const one = createSession({ ...request.deck, slots: { ...ROLAND, '02158': 1 } }, 4, source, ['02158', '01039'])
+  assert.deepEqual(shownCandidates(one).codes, ['02158', '01039'])
+
+  const asked = scripted([[
+    { ...swap('01088', '02158', [{ out: '01037', note: 'n' }]), out: null },
+    swap('01088', '02158'), // a card named for it all the same: the same pick again
+    { ...swap('01088', '01026'), out: null }, // not a Permanent
+  ]])
+  const events = await collect(adviseStream(request, deps(asked.model, { maxCalls: 1 })))
+  assert.deepEqual(pairs(events), ['null>02158'])
+  assert.deepEqual((events.find((e) => e.type === 'detail') as { alternatives: unknown[] }).alternatives, [])
+  assert.deepEqual(events.flatMap((e) => (e.type === 'dropped' ? [e.why.slice(0, 22)] : [])), ['this exact swap was al', '01026 is not a Permane'])
 })
 
 test('a rejected swap is asked again; events arrive in order', async () => {
@@ -148,7 +171,7 @@ test('over budget, same-name upgrades and spent copies are rejected; bad alterna
   assert.deepEqual(detail.alternatives.map((a) => a.out), ['01037'])
   const dropped = events.filter((e) => e.type === 'dropped') as { in: string; why: string }[]
   assert.deepEqual(dropped.map((d) => d.in), ['01028', '01094', '02301'])
-  assert.match(dropped[0].why, /higher level/)
+  assert.match(dropped[0].why, /same card at different levels/)
   assert.match(dropped[1].why, /only 2 copies/)
   assert.match(dropped[2].why, /costs 5 XP/)
 })
@@ -157,6 +180,7 @@ test('the answer schema limits codes to this deck and these candidates', () => {
   const schema = answerSchema(['01088', '01023'], ['01026', '01027'])
   const ok = { picks: [{ out: '01088', in: '01026' }], details: [{ reason: 'r', how: 'h', alternatives: [{ out: '01023', note: 'n' }] }] }
   assert.ok(schema.safeParse(ok).success)
+  assert.ok(schema.safeParse({ ...ok, picks: [{ out: null, in: '01026' }] }).success) // a Permanent
   assert.ok(!schema.safeParse({ ...ok, picks: [{ out: '01006', in: '01026' }] }).success) // the signature is not removable
   assert.ok(!schema.safeParse({ ...ok, picks: [{ out: '01088', in: '02301' }] }).success) // not a shown candidate
   assert.ok(!schema.safeParse({ ...ok, picks: [] }).success)

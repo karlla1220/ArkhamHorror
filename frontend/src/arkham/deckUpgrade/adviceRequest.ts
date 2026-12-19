@@ -13,6 +13,7 @@ import type { Investigator } from '@/arkham/types/Investigator'
 import { campaignCardPool } from './cardPool'
 import { createSession, slotsOf, type Session } from './swapSession'
 import type { UpgradeCardSource } from './types'
+import type { UpgradeData } from './upgradeData'
 
 export type CampaignInfo = { name?: string; played?: string; next?: string }
 
@@ -72,9 +73,12 @@ export function savedSideSlots(savedDeck: Deck | null): Record<string, number> |
 
 /* The campaign deck as a swap session: the campaign's cards, the saved deck's
  * meta, the game's taboo list (the roster can change it), the XP on hand, and
- * the cards this campaign's pool offers that the app implements. */
-export function upgradeSession(game: Game, inv: Investigator, savedDeck: Deck | null, source: UpgradeCardSource, implemented: string[]): Session {
+ * the cards this campaign's pool offers that the app implements (a Researched
+ * one only once the campaign log records its research). */
+export function upgradeSession(game: Game, inv: Investigator, savedDeck: Deck | null, source: UpgradeCardSource, implemented: UpgradeData['implemented']): Session {
   const list = savedDeck?.list
+  const log = game.campaign?.log
+  const recorded = new Set([...(log?.recorded ?? []), ...(log?.recordedCounts ?? []).map(([key]) => key)].map((key) => key.tag))
   return createSession(
     {
       // Our server hands a saved deck back with the game's card ids ("c01001"); the rule code takes ArkhamDB codes.
@@ -86,7 +90,7 @@ export function upgradeSession(game: Game, inv: Investigator, savedDeck: Deck | 
     },
     inv.xp - inv.spentXp,
     source,
-    campaignCardPool(implemented.map((c) => c.replace(/^c/, '')), game.campaign?.id),
+    campaignCardPool(implemented.filter((c) => !c.researched || recorded.has(c.researched)).map((c) => c.cardCode.replace(/^c/, '')), game.campaign?.id),
   )
 }
 

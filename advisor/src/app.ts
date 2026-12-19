@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { adviseStream, type AdviseDeps, type AdviseEvent, type AdviseRequest } from './advise'
 import { userFromAuthorization } from './auth'
 import { openAnswerCache, type AnswerCache } from './cache'
+import { systemPrompt } from './prompt'
 
 export type AppOptions = {
   deps: (lang: string) => AdviseDeps
@@ -61,8 +62,9 @@ function stable(v: unknown): string {
   return JSON.stringify(v) ?? 'null'
 }
 
+/* The instructions are part of the key: an answer given under older ones is not replayed. */
 export function requestKey(r: AdviseRequest): string {
-  return createHash('sha256').update(stable({ ...r, candidates: [...r.candidates].sort() })).digest('hex')
+  return createHash('sha256').update(systemPrompt()).update(stable({ ...r, candidates: [...r.candidates].sort() })).digest('hex')
 }
 
 type Line = AdviseEvent | { type: 'error'; errorMsg: string }

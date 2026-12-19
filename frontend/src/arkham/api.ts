@@ -1699,13 +1699,14 @@ type AdviceUsage = { input: number; output: number; reasoning: number; cacheRead
 
 /* One line of the advisor's answer (advisor/src/advise.ts). */
 export type AdviceEvent =
-  /** A swap, checked, most important first; its text follows as a `detail` with the same id. */
-  | { type: 'pick'; id: number; out: string; in: string }
+  /** A swap, checked, most important first; its text follows as a `detail` with the same id.
+   *  No `out` for a Permanent: it takes no other card's place. */
+  | { type: 'pick'; id: number; out: string | null; in: string }
   /** `raw`: the model's English with [[code]] placeholders, before translation and card names (debugging). */
   | ({ type: 'detail'; id: number; raw?: AdviceText } & AdviceText)
   | { type: 'retry'; n: number }
   /** With an id when a pick already sent is taken back. */
-  | { type: 'dropped'; id?: number; in: string; out: string; why: string }
+  | { type: 'dropped'; id?: number; in: string; out: string | null; why: string }
   | { type: 'done'; model: string; calls: number; cached?: boolean; usage: { advise: AdviceUsage; translate: AdviceUsage } }
   | { type: 'error'; errorMsg: string }
 

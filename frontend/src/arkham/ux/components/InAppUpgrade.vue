@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-/* Upgrading a deck inside the app, as one-for-one swaps over the campaign deck.
+/* Upgrading a deck inside the app, as swaps over the campaign deck: one card for
+ * another, or only a card in (a Permanent takes no place in the deck).
  * Two tabs share one swap list: 추천 교체안 (upgrades of the deck's own cards, and
  * AI recommendations from advisor/) and 직접 고치기 (edit either side of any swap;
  * no AI). Prices and rules come from deckUpgrade/, never from a recommendation. */
@@ -18,7 +19,7 @@ import type { DeckValidationError } from '@/arkham/deckUpgrade/deckValidation'
 import { adviceRequest, campaignInfo as campaignInfoOf, deckGuide, nextStepAfterUpgrade, savedDeckOf, savedSideSlots, unavailableReason, upgradeSession } from '@/arkham/deckUpgrade/adviceRequest'
 import { loadUpgradeData, type UpgradeData } from '@/arkham/deckUpgrade/upgradeData'
 import {
-  inOptions, newErrors, nextDecklist, outOptions, reasonFor, upgradePairs, xpSpent,
+  blockedBy, finished, fitSwap, inOptions, newErrors, nextDecklist, outOptions, reasonFor, rowCosts, upgradePairs, xpSpent,
   type Blocked, type Recommendation, type Swap,
 } from '@/arkham/deckUpgrade/swapSession'
 
@@ -156,20 +157,19 @@ const factionStyle = (code: string | null) => ({ '--faction': `var(--${(code && 
 
 const spent = computed(() => session.value ? xpSpent(session.value, swaps.value) : 0)
 const xpLeft = computed(() => (session.value?.xp ?? 0) - spent.value)
-const incomplete = computed(() => swaps.value.some((s) => !s.out || !s.in))
+const done = computed(() => new Set(session.value ? finished(session.value, swaps.value) : []))
+const incomplete = computed(() => swaps.value.some((s) => !done.value.has(s)))
 const errors = computed(() => session.value ? newErrors(session.value, swaps.value) : [])
-const rowCost = (s: Swap) => session.value && s.out && s.in ? xpSpent(session.value, [s]) : null
+const costs = computed(() => (session.value ? rowCosts(session.value, swaps.value) : []))
+const isPermanent = (code: string | null) => !!code && !!card(code)?.permanent
 
 const upgrades = computed(() => session.value ? upgradePairs(session.value) : [])
 const pairCost = (p: Swap) => (session.value ? xpSpent(session.value, [p]) : 0)
 const openRec = ref<string | null>(null)
 const isApplied = (p: Swap) => swaps.value.some((s) => s.out === p.out && s.in === p.in)
-const pairBlocked = (p: Swap) => {
-  const s = session.value
-  if (!s) return true
-  const trial = [...swaps.value, p]
-  return xpSpent(s, trial) > s.xp || newErrors(s, trial).length > 0
-}
+const pairBlocked = (p: Swap) => !session.value || !!blockedBy(session.value, [...swaps.value, p])
+/* Applied once, a pair stays open while the deck can take it again (both copies of a card). */
+const applyText = (p: Swap) => t(!isApplied(p) ? 'upgrade.inApp.apply' : pairBlocked(p) ? 'upgrade.inApp.applied' : 'upgrade.inApp.applyAgain')
 function addPair(p: Swap) {
   swaps.value = [...swaps.value, { out: p.out, in: p.in }]
 }
@@ -183,8 +183,9 @@ function removeSwap(i: number) {
 }
 function setSlot(code: string) {
   const e = edit.value
-  if (!e) return
-  swaps.value = swaps.value.map((s, j) => (j === e.i ? { ...s, [e.side]: code } : s))
+  const now = session.value
+  if (!e || !now) return
+  swaps.value = swaps.value.map((s, j) => (j === e.i ? fitSwap(now, { ...s, [e.side]: code }) : s))
   edit.value = null
 }
 
@@ -207,8 +208,9 @@ const blockedText = (b: Blocked) => (b ? t(`upgrade.inApp.blocked.${b}`) : '')
 
 function errorText(e: DeckValidationError): string {
   switch (e.type) {
-    case 'TOO_MANY_CARDS':
     case 'TOO_FEW_CARDS':
+      return t('upgrade.inApp.error.deckShort', { n: e.details.countRequired - e.details.count })
+    case 'TOO_MANY_CARDS':
       return t('upgrade.inApp.error.deckSize', { count: e.details.count, required: e.details.countRequired })
     case 'INVALID_DECK_OPTION':
       return t('upgrade.inApp.error.deckOption', { error: e.details.error, count: e.details.count })
@@ -285,9 +287,7 @@ async function submit() {
                 <span aria-hidden="true">→</span>
                 <HudCardTile class="swap-card" :style="factionStyle(p.in)" :tile="tileOf(p.in)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                 <span class="xp">{{ t('upgrade.inApp.xp', { n: p.cost }) }}</span>
-                <button class="apply" :disabled="isApplied(p) || pairBlocked(p)" @click="addPair(p)">
-                  {{ isApplied(p) ? t('upgrade.inApp.applied') : t('upgrade.inApp.apply') }}
-                </button>
+                <button class="apply" :disabled="pairBlocked(p)" @click="addPair(p)">{{ applyText(p) }}</button>
               </div>
             </section>
             <section class="in-app-section">
@@ -301,16 +301,17 @@ async function submit() {
                 </div>
                 <section v-if="recommendations.length > 0" class="in-app-section">
                   <div v-for="r in recommendations" :key="r.id ?? `${r.outs[0].out}>${r.in}`" class="rec-row">
-                    <template v-for="(o, k) in r.outs" :key="o.out">
+                    <template v-for="(o, k) in r.outs" :key="o.out ?? ''">
                       <div v-if="k === 0 || openRec === r.in" class="pair-row" :class="{ alt: k > 0 }">
                         <span v-if="k > 0" class="hint">{{ o.note }}</span>
-                        <HudCardTile class="swap-card out" :style="factionStyle(o.out)" :tile="tileOf(o.out)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
-                        <span aria-hidden="true">→</span>
+                        <template v-if="o.out">
+                          <HudCardTile class="swap-card out" :style="factionStyle(o.out)" :tile="tileOf(o.out)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
+                          <span aria-hidden="true">→</span>
+                        </template>
+                        <span v-else class="hint">{{ t('upgrade.inApp.addOnly') }}</span>
                         <HudCardTile class="swap-card" :style="factionStyle(r.in)" :tile="tileOf(r.in)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                         <span class="xp">{{ t('upgrade.inApp.xp', { n: pairCost({ out: o.out, in: r.in }) }) }}</span>
-                        <button class="apply" :disabled="isApplied({ out: o.out, in: r.in }) || pairBlocked({ out: o.out, in: r.in })" @click="addPair({ out: o.out, in: r.in })">
-                          {{ isApplied({ out: o.out, in: r.in }) ? t('upgrade.inApp.applied') : t('upgrade.inApp.apply') }}
-                        </button>
+                        <button class="apply" :disabled="pairBlocked({ out: o.out, in: r.in })" @click="addPair({ out: o.out, in: r.in })">{{ applyText({ out: o.out, in: r.in }) }}</button>
                         <p v-if="k === 0 && r.pending" class="reason hint">{{ t('upgrade.inApp.ai.writing') }}</p>
                         <p v-else-if="o.reason" class="reason">{{ o.reason }}</p>
                       </div>
@@ -333,7 +334,7 @@ async function submit() {
                 <button class="slot out" :class="{ active: edit?.i === i && edit.side === 'out' }" :style="factionStyle(s.out)" @click="edit = { i, side: 'out' }">
                   <span class="slot-label">{{ t('upgrade.inApp.out') }}</span>
                   <HudCardTile v-if="s.out" class="swap-card out" :tile="tileOf(s.out)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
-                  <span v-else>{{ cardName(null) }}</span>
+                  <span v-else>{{ done.has(s) ? t('upgrade.inApp.noOut') : cardName(null) }}</span>
                 </button>
                 <span aria-hidden="true">→</span>
                 <button class="slot" :class="{ active: edit?.i === i && edit.side === 'in' }" :style="factionStyle(s.in)" @click="edit = { i, side: 'in' }">
@@ -341,10 +342,10 @@ async function submit() {
                   <HudCardTile v-if="s.in" class="swap-card" :tile="tileOf(s.in)" :game="game" :playerId="investigator.playerId" @view="(tl) => (viewing = tl.artId ?? null)" />
                   <span v-else>{{ cardName(null) }}</span>
                 </button>
-                <span class="xp">{{ rowCost(s) != null ? t('upgrade.inApp.xp', { n: rowCost(s) }) : '' }}</span>
+                <span class="xp">{{ done.has(s) ? t('upgrade.inApp.xp', { n: costs[i] }) : '' }}</span>
                 <button class="remove" :aria-label="t('upgrade.inApp.remove')" @click="removeSwap(i)">×</button>
               </div>
-              <p class="hint">{{ reasonFor(recommendations, s) ?? (s.out && s.in ? t('upgrade.inApp.noReason') : '') }}</p>
+              <p class="hint">{{ reasonFor(recommendations, s) ?? (s.out && s.in ? t('upgrade.inApp.noReason') : isPermanent(s.in) ? t('upgrade.inApp.permanent') : '') }}</p>
             </div>
             <button class="add" @click="addEmpty">+ {{ t('upgrade.inApp.add') }}</button>
           </template>
@@ -359,7 +360,7 @@ async function submit() {
                 <button v-if="o.recommended" class="pick" :class="{ upgrade: o.upgrade }" :disabled="!!o.blocked" :style="factionStyle(o.code)" :data-image-id="cardArt(o.code)" @click="setSlot(o.code)">
                   <span class="pick-name">{{ cardName(o.code) }}</span>
                   <span class="blocked">{{ blockedText(o.blocked) }}</span>
-                  <span class="xp">{{ swaps[edit.i]?.out ? t('upgrade.inApp.xp', { n: o.cost }) : '' }}</span>
+                  <span class="xp">{{ o.cost != null ? t('upgrade.inApp.xp', { n: o.cost }) : '' }}</span>
                 </button>
               </template>
             </template>
@@ -368,14 +369,14 @@ async function submit() {
             <button v-for="o in otherInPicks" :key="o.code" class="pick" :class="{ upgrade: o.upgrade }" :disabled="!!o.blocked" :style="factionStyle(o.code)" :data-image-id="cardArt(o.code)" @click="setSlot(o.code)">
               <span class="pick-name">{{ cardName(o.code) }}</span>
               <span class="blocked">{{ blockedText(o.blocked) }}</span>
-              <span class="xp">{{ swaps[edit.i]?.out ? t('upgrade.inApp.xp', { n: o.cost }) : '' }}</span>
+              <span class="xp">{{ o.cost != null ? t('upgrade.inApp.xp', { n: o.cost }) : '' }}</span>
             </button>
           </template>
           <template v-else>
             <button v-for="o in outPicks" :key="o.code" class="pick" :disabled="!!o.blocked" :style="factionStyle(o.code)" :data-image-id="cardArt(o.code)" @click="setSlot(o.code)">
               <span class="pick-name">{{ cardName(o.code) }}</span>
               <span class="blocked">{{ o.blocked ? blockedText(o.blocked) : t('upgrade.inApp.copiesLeft', { n: o.left }) }}</span>
-              <span class="xp">{{ swaps[edit.i]?.in ? t('upgrade.inApp.xp', { n: o.cost }) : '' }}</span>
+              <span class="xp">{{ o.cost != null ? t('upgrade.inApp.xp', { n: o.cost }) : '' }}</span>
             </button>
           </template>
         </aside>
@@ -616,6 +617,8 @@ h3, h4 {
 .summary-bar {
   position: sticky;
   bottom: 0;
+  /* Over the names on the card tiles that scroll under it. */
+  z-index: 2;
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--background-dark);
