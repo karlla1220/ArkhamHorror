@@ -99,6 +99,7 @@ import { isHeld, passNotice } from '@/arkham/muteCard'
 import MutedSkipToast from '@/arkham/ux/components/MutedSkipToast.vue'
 import { toasts } from '@/toasts'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { pressSound } from '@/arkham/interpreter/logPlayback'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { questionBehindReveal } from '@/arkham/composables/useActionHub'
@@ -154,7 +155,7 @@ import CardRevealFocusModal from '@/arkham/ux/components/CardRevealFocusModal.vu
 import Draggable from '@/components/Draggable.vue'
 import Menu from '@/components/Menu.vue'
 import Prompt from '@/components/Prompt.vue'
-import { playSfx } from '@/arkham/sfx'
+import { playSfx, type Sfx } from '@/arkham/sfx'
 import { musicMood, setMusicBoard, setMusicMood } from '@/arkham/music'
 
 interface GameCard {
@@ -1861,7 +1862,7 @@ async function resyncGame() {
 
 // Every path that answers a question goes through here, so there is one place to
 // change if answering ever needs to do more than flip `processing`.
-function sendAnswer(payload: string) {
+function sendAnswer(payload: string, sound: Sfx = 'select') {
   passNotice.undoable = false // a pass's 되돌리기 no longer takes back just the pass
   if (hudFixtureMode) {
     // Kept for the reachability probe: which choice a click on the board answered.
@@ -1870,7 +1871,7 @@ function sendAnswer(payload: string) {
     return
   }
   processing.value = true
-  playSfx('select')
+  playSfx(sound)
   send(payload)
 }
 
@@ -2978,6 +2979,7 @@ async function choose(idx: number) {
         tag: 'Answer',
         contents: { choice: idx, playerId: playerId.value, questionVersion },
       }),
+      pressSound(playerId.value ? interpretSeatOf(game.value, playerId.value).allChoices.find((c) => c.index === idx) : undefined),
     )
   }
 }
