@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
-import { computed, inject, onBeforeUnmount, ref, type Ref } from 'vue'
+import SplitTokens from '@/arkham/ux/components/fx/SplitTokens.vue'
+import { pileToken } from '@/arkham/ux/components/fx/splitTokens'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardArt, cardImage, portraitThumb, thumbOf } from '@/arkham/cardImages'
 import { useActionHub } from '@/arkham/composables/useActionHub'
@@ -19,7 +21,6 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import { choicesOf } from '@/arkham/interpreter'
 import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
-import { logDamageAmount, logHorrorAmount } from '@/arkham/interpreter/logPlayback'
 import { logHead, logRef } from '@/arkham/logNews'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { playSfx } from '@/arkham/sfx'
@@ -79,8 +80,6 @@ interface SoakRecipient {
 }
 
 interface ResolvingRecipient extends SoakRecipient {
-  hitDamage: number
-  hitHorror: number
   willFallAfter: boolean
 }
 
@@ -95,26 +94,27 @@ interface ResolvingSnapshot {
 }
 
 const resolving = ref<ResolvingSnapshot | null>(null)
-const activeHitKeys = ref<ReadonlySet<string>>(new Set())
-const settledHitKeys = ref<ReadonlySet<string>>(new Set())
+// A point landing on a card: n tells two in a row apart.
+interface Hit { damage: number; horror: number; n: number }
+// The FX and ring on the card; and what the newest hit put down (its tokens, its meter's cells).
+const hits = ref<Record<string, Hit>>({})
+const landed = ref<Record<string, Hit>>({})
+const fallen = ref<ReadonlySet<string>>(new Set())
 const soakLock = ref(false)
-let resolveTimers: ReturnType<typeof setTimeout>[] = []
+let timers: ReturnType<typeof setTimeout>[] = []
 
 function setSoakLock(on: boolean) {
   if (on && !uiLock.value) uiLock.value = soakLock.value = true
   else if (!on && soakLock.value) uiLock.value = soakLock.value = false
 }
 
-function clearResolveTimers() {
-  for (const timer of resolveTimers) clearTimeout(timer)
-  resolveTimers = []
-}
-
 function finishResolution() {
-  clearResolveTimers()
+  for (const timer of timers) clearTimeout(timer)
+  timers = []
   resolving.value = null
-  activeHitKeys.value = new Set()
-  settledHitKeys.value = new Set()
+  hits.value = {}
+  landed.value = {}
+  fallen.value = new Set()
   setSoakLock(false)
 }
 
@@ -212,10 +212,10 @@ const shownRecipients = computed<readonly (SoakRecipient | ResolvingRecipient)[]
   resolving.value ? resolving.value.recipients : recipients.value,
 )
 
-/* Health and sanity count what is left, as the HUD does: a token per point left, the ones this
- * assignment takes blinking (dealt, not placed until it is done, so a reload shows them the same),
- * then an empty slot per point already lost. */
-type Slot = 'left' | 'going' | 'breaking' | 'lost'
+/* Health and sanity count what is left, as the HUD does: a token per point left, then an empty
+ * slot per point lost. A point this assignment has placed is lost at once, its token on the card;
+ * the one landing now breaks. */
+type Slot = 'left' | 'breaking' | 'lost'
 interface Meter {
   kind: 'health' | 'sanity'
   max: number
@@ -223,53 +223,50 @@ interface Meter {
   delta: number
   slots: Slot[]
 }
-function meter(
-  kind: Meter['kind'],
-  max: number | null,
-  placed: number,
-  assigned: number,
-  phase: 'assign' | 'breaking' | 'settled',
-): Meter | null {
+function meter(kind: Meter['kind'], max: number | null, taken: number, hit: number): Meter | null {
   if (max === null) return null
-  const lost = Math.min(placed, max)
-  const going = Math.min(assigned, max - lost)
-  const left = max - lost - going
-  const goingState: Slot = phase === 'settled' ? 'lost' : phase === 'breaking' ? 'breaking' : 'going'
+  const lost = Math.min(taken, max)
+  const breaking = Math.min(hit, lost)
+  const left = max - lost
   const slots: Slot[] = [
     ...Array<Slot>(left).fill('left'),
-    ...Array<Slot>(going).fill(goingState),
-    ...Array<Slot>(lost).fill('lost'),
+    ...Array<Slot>(breaking).fill('breaking'),
+    ...Array<Slot>(lost - breaking).fill('lost'),
   ]
-  return { kind, max, left, delta: phase !== 'assign' ? going : 0, slots }
+  return { kind, max, left, delta: breaking, slots }
 }
 
-function isResolvingRecipient(rec: SoakRecipient | ResolvingRecipient): rec is ResolvingRecipient {
-  return 'hitDamage' in rec
-}
-
-const meters = (rec: SoakRecipient | ResolvingRecipient) => {
-  const isRes = isResolvingRecipient(rec)
-  const active = isRes && activeHitKeys.value.has(rec.key)
-  const settled = isRes && settledHitKeys.value.has(rec.key)
-  const phase: 'assign' | 'breaking' | 'settled' = settled ? 'settled' : active ? 'breaking' : 'assign'
-  const dmgAssigned = isRes ? rec.hitDamage : rec.assignedDamage
-  const horAssigned = isRes ? rec.hitHorror : rec.assignedHorror
+const meters = (rec: SoakRecipient) => {
+  const hit = landed.value[rec.key]
   return [
-    meter('health', rec.maxHealth, rec.damage, dmgAssigned, phase),
-    meter('sanity', rec.maxSanity, rec.horror, horAssigned, phase),
+    meter('health', rec.maxHealth, rec.damage + rec.assignedDamage, hit?.damage ?? 0),
+    meter('sanity', rec.maxSanity, rec.horror + rec.assignedHorror, hit?.horror ?? 0),
   ].filter((m): m is Meter => m !== null)
 }
+// This assignment takes the last of its health or sanity.
+const emptied = (r: SoakRecipient) =>
+  (r.maxHealth !== null && r.assignedDamage > 0 && r.damage + r.assignedDamage >= r.maxHealth) ||
+  (r.maxSanity !== null && r.assignedHorror > 0 && r.horror + r.assignedHorror >= r.maxSanity)
+
+// The tokens this assignment has put on a card: state's count, so an undo takes one off.
+const pileOf = (rec: SoakRecipient) =>
+  (['damage', 'horror'] as const).flatMap((kind) => {
+    const count = kind === 'damage' ? rec.assignedDamage : rec.assignedHorror
+    const fresh = landed.value[rec.key]?.[kind] ?? 0
+    return Array.from({ length: count }, (_, k) =>
+      pileToken(rec.entityId, rec.damage + rec.horror, kind, k, k >= count - fresh))
+  })
 
 // An asset this assignment already defeats: the HUD's and the board card's one rule (assetWillBeDefeated,
 // which knows CannotBeDefeated and the spirits). An investigator has no such rule shared yet, so it
 // is read off its meters: nothing left of one once this assignment is placed.
 const willFall = (rec: SoakRecipient | ResolvingRecipient) => {
-  if (isResolvingRecipient(rec)) return rec.willFallAfter
+  if ('willFallAfter' in rec) return rec.willFallAfter
   if (rec.kind === 'asset') {
     const asset = props.game.assets?.[rec.entityId]
     return asset ? assetWillBeDefeated(asset) : false
   }
-  return meters(rec).some((m) => m.left === 0 && m.slots.includes('going'))
+  return emptied(rec)
 }
 // One point left: the next token takes the last.
 const lastOne = (m: Meter | undefined) => m?.left === 1
@@ -333,14 +330,8 @@ const doneChoice = computed(() =>
   !resolving.value && damageSummary.value ? hub.value.allChoices.find((c) => c.isSkipOrDone) ?? null : null,
 )
 
-function hitOf(rec: SoakRecipient | ResolvingRecipient): { damage: number; horror: number } | null {
-  if (!isResolvingRecipient(rec) || !activeHitKeys.value.has(rec.key)) return null
-  if (rec.hitDamage <= 0 && rec.hitHorror <= 0) return null
-  return { damage: rec.hitDamage, horror: rec.hitHorror }
-}
-
-function recipientHitClasses(rec: SoakRecipient | ResolvingRecipient) {
-  const h = hitOf(rec)
+function recipientHitClasses(rec: SoakRecipient) {
+  const h = hits.value[rec.key]
   if (!h) return null
   const dmg = h.damage > 0
   const hor = h.horror > 0
@@ -351,60 +342,106 @@ function recipientHitClasses(rec: SoakRecipient | ResolvingRecipient) {
   }
 }
 
-/* Resolution beat: when the player confirms their assignment, hold uiLock briefly (beforeApply,
- * as SkillTestFocusModal holds it for the chaos-token draw) so the damage/horror hits play right
- * on these recipient cards -- identical on phone and desktop -- before the modal folds. Only the
- * matching takesDamage/takesHorror log rows for these recipients are claimed in handledSeqs so
- * ActionAnnouncer doesn't replay the same hits twice, while defeat scenes and everything else
- * still play right after. */
-const RECIPIENT_STAGGER_MS = 140
-const SLOT_SETTLE_MS = 420
-const RESOLUTION_MS = 1080
+/* Each point lands as it is placed (할당 피격): the hit is what the arriving state holds on a card
+ * more than the one shown, so an undo (less) and a reload (nothing to compare) play none. The last
+ * one holds uiLock (beforeApply, as SkillTestFocusModal holds it for the chaos-token draw) so it
+ * is seen before the screen folds, with any asset it put down falling on its own card. That is read
+ * off state too: the engine logs such an asset's discard, no damage and no defeat. The assignment's
+ * own takesDamage / takesHorror rows are then told, so they are claimed in handledSeqs. */
+const HIT_MS = 720
+const FALL_AT_MS = 900
+const FALL_MS = 700
+const HOLD_MS = 900
+let hitN = 0
 
-function holdForResolution(next: Game) {
-  if (resolving.value || !recipientsEl.value || !damageSummary.value) return
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-  if (interpretSeatOf(next, props.playerId).surface === 'damageAssignment') return
+const without = (m: Record<string, Hit>, key: string) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== key))
+function strike(key: string, damage: number, horror: number) {
+  const hit = { damage, horror, n: ++hitN }
+  landed.value = { ...landed.value, [key]: hit }
+  if (hits.value[key]) {
+    // Off for a frame, so a second hit on the same card plays from the start.
+    hits.value = without(hits.value, key)
+    void nextTick(() => requestAnimationFrame(() => {
+      if (landed.value[key] === hit) hits.value = { ...hits.value, [key]: hit }
+    }))
+  } else hits.value = { ...hits.value, [key]: hit }
+  if (damage > 0) playSfx('hit')
+  if (horror > 0) playSfx('horror', damage > 0 ? { delay: 0.3 } : undefined)
+  timers.push(setTimeout(() => {
+    if (landed.value[key]?.n !== hit.n) return
+    landed.value = without(landed.value, key)
+    hits.value = without(hits.value, key)
+  }, HIT_MS))
+}
 
-  const currentRecs = recipients.value
-  const recById = new Map(currentRecs.map((r) => [r.entityId, r] as const))
-  if (recById.size === 0) return
-
-  const lastSeq = gameLog.value.reduce((max, e) => Math.max(max, e.seq), -Infinity)
-  const hitsById = new Map<string, { damage: number; horror: number }>()
-  const claimedSeqs: number[] = []
-
-  for (const row of next.log) {
-    if (row.tag !== 'LogRowStructured') continue
-    const entry = row.contents
-    if (entry.seq <= lastSeq) continue
-    const head = logHead(entry)
-    if (!head || !DAMAGE_LOG_KEYS.has(head.contents[0])) continue
-    const targetId = logRef(head.contents[1].target)?.entityId
-    if (!targetId || !recById.has(targetId)) continue
-    const d = logDamageAmount(entry)
-    const h = logHorrorAmount(entry)
-    if (d <= 0 && h <= 0) continue
-    const prev = hitsById.get(targetId) ?? { damage: 0, horror: 0 }
-    hitsById.set(targetId, { damage: prev.damage + d, horror: prev.horror + h })
-    claimedSeqs.push(entry.seq)
+// What `next` holds on this card more than `rec` shows; null once the card has left play.
+function gained(rec: SoakRecipient, next: Game): { damage: number; horror: number } | null {
+  const e = rec.kind === 'investigator' ? next.investigators?.[rec.entityId] : next.assets?.[rec.entityId]
+  if (!e) return null
+  return {
+    damage: Math.max(0, (e.tokens?.Damage ?? 0) + e.assignedHealthDamage - rec.damage - rec.assignedDamage),
+    horror: Math.max(0, (e.tokens?.Horror ?? 0) + e.assignedSanityDamage - rec.horror - rec.assignedHorror),
   }
+}
 
-  if (hitsById.size === 0) return
+// Set as the next state arrives, played as it is drawn: the hit and its token show in one render.
+let arriving: { key: string; damage: number; horror: number }[] = []
+// (The game prop is one live object, so its step is watched, not itself.)
+watch(() => props.game.scenarioSteps, () => {
+  for (const h of arriving) strike(h.key, h.damage, h.horror)
+  arriving = []
+})
 
-  for (const seq of claimedSeqs) playback.handledSeqs.add(seq)
+// The button last pressed: where the last point went, when the card it went to has left play.
+let pressed: { key: string; kind: 'damage' | 'horror' } | null = null
 
-  const snapRecipients: ResolvingRecipient[] = currentRecs.map((r) => {
-    const hit = hitsById.get(r.entityId)
-    return {
+function onArrive(next: Game) {
+  if (resolving.value || !recipientsEl.value || !damageSummary.value) return
+  if (next.scenarioSteps <= props.game.scenarioSteps) return
+  const shown = recipients.value
+  const left = damageSummary.value
+  const dealt = shown.map((r) => {
+    const here = pressed?.key === r.key ? pressed.kind : null
+    const got = gained(r, next) ?? { damage: here === 'damage' ? left.damage : 0, horror: here === 'horror' ? left.horror : 0 }
+    return { r, ...got }
+  })
+  const hit = dealt.filter((d) => d.damage > 0 || d.horror > 0).map((d) => ({ key: d.r.key, damage: d.damage, horror: d.horror }))
+  pressed = null
+  /* Still this assignment: points are held as assigned until it is done. None held is the next one
+   * (two attackers), asked in the same update and maybe word for word the same.
+   * shortcut: an even split (DamageEvenly) places an asset's point at once, so it is held as a last
+   * one each time; tell it apart if that ever feels slow. */
+  const goesOn = interpretSeatOf(next, props.playerId).surface === 'damageAssignment'
+    && [...Object.values(next.investigators), ...Object.values(next.assets)].some((e) => e.assignedHealthDamage > 0 || e.assignedSanityDamage > 0)
+  if (goesOn) {
+    arriving = hit
+    return
+  }
+  // A reduced-motion seat reads the rows as the log plays them.
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+
+  const snap: ResolvingRecipient[] = dealt.map(({ r, damage, horror }) => {
+    const rec = {
       ...r,
+      assignedDamage: r.assignedDamage + damage,
+      assignedHorror: r.assignedHorror + horror,
       damageChoiceIndex: null,
       horrorChoiceIndex: null,
-      hitDamage: hit?.damage ?? 0,
-      hitHorror: hit?.horror ?? 0,
-      willFallAfter: willFall(r),
     }
+    return { ...rec, willFallAfter: r.kind === 'asset' ? emptied(rec) && !next.assets?.[r.entityId] : emptied(rec) }
   })
+  const falls = snap.filter((r) => r.kind === 'asset' && r.willFallAfter).map((r) => r.key)
+  if (hit.length === 0 && falls.length === 0) return
+
+  const lastSeq = gameLog.value.reduce((max, e) => Math.max(max, e.seq), -Infinity)
+  const ids = new Set(shown.map((r) => r.entityId))
+  for (const row of next.log) {
+    if (row.tag !== 'LogRowStructured' || row.contents.seq <= lastSeq) continue
+    const head = logHead(row.contents)
+    if (!head || !DAMAGE_LOG_KEYS.has(head.contents[0])) continue
+    const targetId = logRef(head.contents[1].target)?.entityId
+    if (targetId && ids.has(targetId)) playback.handledSeqs.add(row.contents.seq)
+  }
 
   resolving.value = {
     heading: modalHeading.value,
@@ -413,46 +450,29 @@ function holdForResolution(next: Game) {
     cardCode: effectiveSourceRef.value?.cardCode ?? null,
     sourceThumb: sourceThumb.value,
     sourceOverlay: sourceOverlay.value,
-    recipients: snapRecipients,
+    recipients: snap,
   }
   setSoakLock(true)
-
-  const hitRecs = snapRecipients.filter((r) => r.hitDamage > 0 || r.hitHorror > 0)
-  const anyDamage = hitRecs.some((r) => r.hitDamage > 0)
-  const anyHorror = hitRecs.some((r) => r.hitHorror > 0)
-  const anyBoth = hitRecs.some((r) => r.hitDamage > 0 && r.hitHorror > 0)
-  if (anyDamage) playSfx('hit')
-  if (anyHorror) playSfx('horror', anyDamage ? { delay: 0.3 } : undefined)
-
-  clearResolveTimers()
-  hitRecs.forEach((rec, idx) => {
-    const delay = idx * RECIPIENT_STAGGER_MS
-    const recBoth = rec.hitDamage > 0 && rec.hitHorror > 0
-    resolveTimers.push(
-      setTimeout(() => {
-        activeHitKeys.value = new Set([...activeHitKeys.value, rec.key])
-      }, delay),
-    )
-    resolveTimers.push(
-      setTimeout(() => {
-        settledHitKeys.value = new Set([...settledHitKeys.value, rec.key])
-      }, delay + SLOT_SETTLE_MS + (recBoth ? 220 : 0)),
-    )
-  })
-
-  const baseMs = anyBoth ? RESOLUTION_MS + 180 : RESOLUTION_MS
-  const totalMs = Math.min(1640, baseMs + Math.max(0, hitRecs.length - 1) * RECIPIENT_STAGGER_MS)
-  resolveTimers.push(setTimeout(finishResolution, totalMs))
+  for (const h of hit) strike(h.key, h.damage, h.horror)
+  if (falls.length > 0) {
+    timers.push(setTimeout(() => {
+      fallen.value = new Set(falls)
+      playSfx('loss')
+    }, FALL_AT_MS))
+  }
+  timers.push(setTimeout(finishResolution, (falls.length > 0 ? FALL_AT_MS + FALL_MS : HIT_MS) + HOLD_MS))
 }
 
-beforeApply.add(holdForResolution)
+beforeApply.add(onArrive)
 onBeforeUnmount(() => {
-  beforeApply.delete(holdForResolution)
+  beforeApply.delete(onArrive)
   finishResolution()
 })
 
 function pick(index: number) {
   if (resolving.value) return
+  const rec = recipients.value.find((r) => r.damageChoiceIndex === index || r.horrorChoiceIndex === index)
+  pressed = rec ? { key: rec.key, kind: rec.damageChoiceIndex === index ? 'damage' : 'horror' } : null
   highlight.clearHover()
   emit('choose', index)
 }
@@ -508,7 +528,7 @@ function pick(index: number) {
         v-for="rec in shownRecipients"
         :key="rec.key"
         class="recipient-card"
-        :class="[`recipient-card--${rec.kind}`, { 'recipient-card--falls': willFall(rec) }, recipientHitClasses(rec)]"
+        :class="[`recipient-card--${rec.kind}`, { 'recipient-card--falls': willFall(rec), 'recipient-card--fallen': fallen.has(rec.key) }, recipientHitClasses(rec)]"
         @mouseenter="highlight.setHoverIds([rec.entityId])"
         @mouseleave="highlight.clearHover()"
       >
@@ -523,17 +543,20 @@ function pick(index: number) {
               class="recipient-card__img"
               draggable="false"
             />
+            <span class="recipient-card__pile"><SplitTokens :tokens="pileOf(rec)" /></span>
+            <template v-if="fallen.has(rec.key)">
+              <span class="recipient-card__char" />
+              <span class="recipient-card__epitaph">{{ t('hud.announce.verb.defeated') }}</span>
+            </template>
             <!-- the HUD tile's stamp, across the card as there -->
-            <WillBeDefeatedStamp
-              v-if="willFall(rec)"
-              class="recipient-card__falls"
-              :class="{ 'recipient-card__falls--landed': settledHitKeys.has(rec.key) }"
-            />
+            <WillBeDefeatedStamp v-else-if="willFall(rec)" class="recipient-card__falls" />
             <PlaybackFx
-              v-if="hitOf(rec)"
+              v-if="hits[rec.key]"
+              :key="hits[rec.key].n"
               kind="hit"
-              :damage="hitOf(rec)!.damage"
-              :horror="hitOf(rec)!.horror"
+              :damage="hits[rec.key].damage"
+              :horror="hits[rec.key].horror"
+              :show-tokens="false"
               :ghost-image="rec.image ? thumbOf(rec.image, 120) : null"
             />
           </span>
@@ -812,12 +835,61 @@ function pick(index: number) {
   translate: -50% -50%;
   z-index: 7;
 }
-.recipient-card__falls--landed {
-  animation: soak-stamp-slam 240ms cubic-bezier(0.2, 1.4, 0.35, 1) both;
+/* Over the slash, as the hit's own tokens are; cqw is the card art's width. */
+.recipient-card__pile {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  border-radius: 5px;
+  container-type: inline-size;
+  pointer-events: none;
 }
-@keyframes soak-stamp-slam {
-  0% { opacity: 0; scale: 1.7; }
-  100% { opacity: 1; scale: 1; }
+/* An asset this assignment put down: OurDefeatStage's 재로 스러짐, on the card where it fell. */
+.recipient-card--fallen {
+  animation: soak-fallen 700ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+.recipient-card--fallen .recipient-card__img {
+  animation: soak-fallen-art 620ms ease-out forwards;
+}
+@keyframes soak-fallen {
+  to {
+    scale: 0.97;
+    border-color: rgba(120, 90, 80, 0.35);
+    filter: saturate(0.5) brightness(0.85);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+}
+@keyframes soak-fallen-art {
+  to { filter: sepia(0.4) grayscale(0.75) brightness(0.75) contrast(1.06); transform: translateY(3px) scale(0.97); }
+}
+.recipient-card__char {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: 5px;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 42%, transparent 25%, rgba(8, 6, 8, 0.78) 85%, rgba(4, 4, 6, 0.94) 100%),
+    linear-gradient(180deg, transparent 48%, color-mix(in srgb, var(--auto-fail) 85%, #050507) 100%);
+  animation: soak-fade-in 520ms ease-out backwards;
+}
+.recipient-card__epitaph {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  z-index: 7;
+  translate: -50% 0;
+  padding: 2px 7px;
+  border-block: 1px solid color-mix(in srgb, #f3b8b0 48%, transparent);
+  background: rgba(8, 10, 15, 0.88);
+  color: #f3b8b0;
+  font: 800 0.72rem / 1.3 var(--gothic-serif);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  animation: soak-fade-in 300ms 160ms ease-out backwards;
+}
+@keyframes soak-fade-in {
+  from { opacity: 0; }
 }
 
 /* A meter: what is left in Arkham, then a slot per point on an obsidian strip. */
@@ -908,21 +980,12 @@ function pick(index: number) {
   background: center / contain no-repeat;
 }
 .meter--health .meter__slot--left,
-.meter--health .meter__slot--going,
 .meter--health .meter__slot--breaking {
   background-image: var(--token-health);
 }
 .meter--sanity .meter__slot--left,
-.meter--sanity .meter__slot--going,
 .meter--sanity .meter__slot--breaking {
   background-image: var(--token-sanity);
-}
-/* Dealt by this assignment, not placed until it is done: it blinks, as an enemy bar's pending cells. */
-.meter__slot--going {
-  animation: soak-going 0.9s ease-in-out infinite;
-}
-@keyframes soak-going {
-  50% { opacity: 0.15; }
 }
 .meter__slot--break-dmg {
   animation: soak-slot-shatter 390ms var(--sd, 70ms) cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
@@ -1012,11 +1075,9 @@ function pick(index: number) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .meter__slot--going { animation: none; opacity: 0.45; }
   .recipient-card--hit-dmg,
   .recipient-card--hit-hor,
   .recipient-card--hit-both,
-  .recipient-card__falls--landed,
   .meter__left--tick-dmg,
   .meter__left--tick-hor,
   .meter__delta,
