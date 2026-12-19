@@ -598,6 +598,16 @@ const causeVerb = computed(() =>
     ? t(`hud.skillTest.actionName.${props.skillTest.action}`, props.skillTest.action)
     : t(`hud.skillTest.cause.${cause.value.kind}`),
 )
+/* The sentence's order is the language's ("[구울 사제] 전투", "Fight [Ghoul Priest]"): the strings place
+ * the names. An effect's label ("Revelation") follows its card in every language. */
+const causeRefs = computed(() => ({
+  source: causeSeal.value ?? { code: null, name: cause.value.name, image: null, crop: '' },
+  ...(causeTarget.value ? { target: causeTarget.value } : {}),
+}))
+const causeKey = computed(() => {
+  const line = cause.value.kind === 'action' ? 'action' : 'effect'
+  return `hud.skillTest.causeSentence.${line}${causeTarget.value ? 'With' : ''}`
+})
 
 // One line where the head is wide enough for it at a phone's size (a fold, a desktop); a phone wraps it.
 const causeLineEl = ref<HTMLElement | null>(null)
@@ -1009,16 +1019,19 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
            itself stands at the head's start (mockup D). -->
       <template #heading>
       <p v-if="cause.name" ref="causeLineEl" class="st-cause-line">
-        <template v-for="(ref, i) in [causeSeal ?? { code: null, name: cause.name, image: null, crop: '' }, causeTarget].filter(Boolean)" :key="i">
-          <button
-            type="button"
-            class="seal-ref"
-            :data-image-id="ref!.code ?? undefined"
-            :disabled="!ref!.code"
-            @click="ref!.code && openSheet(ref!.code, [])"
-          ><span v-if="ref!.image" class="seal-ref__seal"><img :src="ref!.image" alt="" class="card-token-art" :style="{ '--art-crop': ref!.crop, '--art-zoom': '1.9' }" draggable="false" /></span><span class="seal-ref__name">{{ ref!.name }}</span></button><span v-if="i === 0 && causeTarget" class="st-cause-line__word">{{ withParticle(ref!.name) }}</span>{{ ' ' }}
-        </template>
-        <span class="st-cause-line__verb">{{ causeVerb }}</span>
+        <i18n-t :keypath="causeKey" tag="span" scope="global">
+          <template v-for="(ref, slot) in causeRefs" :key="slot" #[slot]>
+            <button
+              type="button"
+              class="seal-ref"
+              :data-image-id="ref!.code ?? undefined"
+              :disabled="!ref!.code"
+              @click="ref!.code && openSheet(ref!.code, [])"
+            ><span v-if="ref!.image" class="seal-ref__seal"><img :src="ref!.image" alt="" class="card-token-art" :style="{ '--art-crop': ref!.crop, '--art-zoom': '1.9' }" draggable="false" /></span><span class="seal-ref__name">{{ ref!.name }}</span></button>
+          </template>
+          <template #particle><span class="st-cause-line__word">{{ withParticle(cause.name) }}</span></template>
+          <template #verb><span class="st-cause-line__verb">{{ causeVerb }}</span></template>
+        </i18n-t>
       </p>
       </template>
 

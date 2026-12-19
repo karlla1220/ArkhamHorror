@@ -1208,7 +1208,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="shownVerb" class="action-announcer__verb">{{ shownVerb }}</div>
           <span v-if="enemyDefeat" class="action-announcer__defeat-rule" aria-hidden="true" />
-          <div class="action-announcer__sentence"><LogPartView v-for="(part, i) in current.parts ?? []" :key="i" :part="part" /><template v-if="!current.parts">{{ current.sentence }}</template></div>
+          <div class="action-announcer__sentence"><template v-for="(part, i) in current.parts ?? []" :key="i">{{ part.tag === 'LogI18n' && part.contents[0] === 'log.testArithmetic' ? ' · ' : '' }}<LogPartView :part="part" /></template><template v-if="!current.parts">{{ current.sentence }}</template></div>
           <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
         </div>
       </div>

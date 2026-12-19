@@ -173,6 +173,12 @@
       "enemy": "Enemy ability",
       "other": "Effect"
     },
+    "causeSentence": {
+      "action": "{verb} {source}",
+      "actionWith": "{verb} {target} with {source}",
+      "effect": "{source} {verb}",
+      "effectWith": "{source} {verb}: {target}"
+    },
     "actionName": {
       "Fight": "Fight",
       "Investigate": "Investigate",

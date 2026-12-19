@@ -449,7 +449,9 @@ function onHead(item: InterpretedChoice): boolean {
 }
 
 function itemIcon(item: InterpretedChoice): string | null {
-  return onHead(item) && item.actionCategory ? actionCategoryLabel(item.actionCategory, t) : null
+  if (!onHead(item) || !item.actionCategory) return null
+  const word = actionCategoryLabel(item.actionCategory, t)
+  return word.length > 5 ? null : word // the slot is 3rem: "Investigate" was cut, the title says it anyway
 }
 
 function itemThumb(item: InterpretedChoice): string | null {

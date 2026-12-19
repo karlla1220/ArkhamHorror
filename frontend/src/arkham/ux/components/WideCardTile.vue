@@ -85,7 +85,7 @@ const paperStyle = computed(() => {
     <span class="wide-tile__art" :class="{ 'wide-tile__art--zoom': zoom && image }" @click="onArt">
       <img v-if="image" :src="image" alt="" draggable="false" :style="{ objectPosition: artCrop(kind, image) }" />
       <span v-if="zoom && image" class="wide-tile__zoom" aria-hidden="true"><LineIcon name="zoom" /></span>
-      <span v-else class="wide-tile__icon" aria-hidden="true">{{ icon ?? '◆' }}</span>
+      <span v-else-if="!image" class="wide-tile__icon" aria-hidden="true">{{ icon ?? '◆' }}</span>
     </span>
     <span class="wide-tile__body">
       <span class="wide-tile__head">
@@ -250,6 +250,11 @@ const paperStyle = computed(() => {
   gap: 6px;
   min-width: 0;
   overflow: hidden;
+}
+/* Beside a badge a long name ("Use · Trapped" in a phone's dock) has no room: it takes the next line whole. */
+.wide-tile__head:has(> .wide-tile__badge) {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 /* One line: the name stays whole; the cost and tags after it are pushed out and cut at the row's edge. */
 .wide-tile__head .wide-tile__title {

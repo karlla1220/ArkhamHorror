@@ -173,6 +173,12 @@
       "enemy": "적 기능",
       "other": "효과"
     },
+    "causeSentence": {
+      "action": "{source} {verb}",
+      "actionWith": "{source}{particle} {target} {verb}",
+      "effect": "{source} {verb}",
+      "effectWith": "{source}{particle} {target} {verb}"
+    },
     "actionName": {
       "Fight": "전투",
       "Investigate": "조사",
