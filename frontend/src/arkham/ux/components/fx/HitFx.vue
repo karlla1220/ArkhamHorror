@@ -172,7 +172,9 @@ const tokens = computed(() =>
  * The hosts named, not a bare `:has()`: a subject-less :has makes every element a :has subject,
  * so any DOM change anywhere re-checks it up to <html> (seen as style recalcs in a trace). */
 :is(.portrait-hit-box, .recipient-card__art, .card-wrapper, .action-announcer__art-wrap):has(> .playback-fx--hit-damage:not(.playback-fx--hit-horror)) {
-  animation: playback-fx-slash-recoil 460ms 0ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation:
+    playback-fx-slash-recoil 460ms 0ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    playback-fx-outer-out 560ms 400ms ease-out forwards;
 }
 
 :is(.portrait-hit-box, .recipient-card__art, .card-wrapper, .action-announcer__art-wrap):has(> .playback-fx--hit-both) {
@@ -186,7 +188,9 @@ const tokens = computed(() =>
 }
 
 :is(.portrait-hit-box, .recipient-card__art, .card-wrapper, .action-announcer__art-wrap):has(> .playback-fx--hit-horror:not(.playback-fx--hit-damage)) {
-  animation: playback-fx-shudder 520ms 30ms linear;
+  animation:
+    playback-fx-shudder 520ms 30ms linear,
+    playback-fx-outer-out 560ms 400ms ease-out forwards;
 }
 
 :is(.portrait-hit-box, .card-wrapper, .action-announcer__art-wrap):has(> .playback-fx--hit-damage:not(.playback-fx--hit-horror)) {
@@ -220,6 +224,11 @@ const tokens = computed(() =>
   42% { translate: -2px 1px; }
   56% { translate: 1.5px 0; }
   74% { translate: -1px 0; }
+}
+
+/* The hit's outer light (damage or horror alone) burns down rather than going out with the FX. */
+@keyframes playback-fx-outer-out {
+  to { box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; }
 }
 
 @keyframes playback-fx-outer-both {
