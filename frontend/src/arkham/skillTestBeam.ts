@@ -143,8 +143,9 @@ export function createBeamLayer() {
     const drift = falling ? 18 * Math.sign(to[0] - from[0]) : 3
     const head = part(`st-beam-head st-beam-head--${palette}`)
     head.style.setProperty('offset-path', `path('${path}')`)
+    const arrived = play(head, [{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: TRAVEL, easing: EASE_CSS })
     const moves: Promise<unknown>[] = [
-      play(head, [{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: TRAVEL, easing: EASE_CSS }),
+      arrived,
       // Opacity on its own animation, so its keyframes don't split the motion's easing.
       play(head, [{ opacity: 0 }, { opacity: 1, offset: 60 / TRAVEL }, { opacity: 1, offset: 1 - 50 / TRAVEL }, { opacity: 0 }], {
         duration: TRAVEL,
@@ -176,7 +177,7 @@ export function createBeamLayer() {
         ).then(() => tuft.remove()),
       )
     }
-    return Promise.all(moves).then(() => head.remove())
+    return { arrived, done: Promise.all(moves).then(() => head.remove()) }
   }
 
   /** Tufts around the number, lit from the stream's side first; the ring turns 70°. */
@@ -235,14 +236,17 @@ export function createBeamLayer() {
       if (e !== epoch || !source.isConnected || !target.isConnected) return undefined
       const from = centre(source)
       const to = centre(target)
+      const beam = stream(from, to, o)
       playSfx('stream', { rate: o.palette === 'gold' ? 1 : 0.62 })
-      return { from, to, stream: stream(from, to, o) }
+      return { from, to, beam }
     })
-    const hit = flight.then(() => wait(TRAVEL)).then(() => undefined)
+    // The head reaching the number drives both its sound and the turn.
+    const hit = flight.then((f) => f?.beam.arrived)
     const done = flight.then(async (f) => {
-      await wait(TRAVEL + RING_AT)
+      await hit
+      await wait(RING_AT)
       if (!f || e !== epoch) return
-      await Promise.all([f.stream, ring(f.to, f.from, o.palette)])
+      await Promise.all([f.beam.done, ring(f.to, f.from, o.palette)])
     })
     return { hit, done }
   }

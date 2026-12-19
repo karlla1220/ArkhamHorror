@@ -23,7 +23,7 @@ import { choicesOf } from '@/arkham/interpreter'
 import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
 import { logHead, logRef } from '@/arkham/logNews'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import { playSfx } from '@/arkham/sfx'
+import { playHit, playSfx } from '@/arkham/sfx'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -358,15 +358,19 @@ const without = (m: Record<string, Hit>, key: string) => Object.fromEntries(Obje
 function strike(key: string, damage: number, horror: number) {
   const hit = { damage, horror, n: ++hitN }
   landed.value = { ...landed.value, [key]: hit }
+  // Vue proxies the stored hit. Compare its sequence so a second claw on
+  // the same card restarts the wipe and its sound in the same render.
+  const show = () => {
+    if (landed.value[key]?.n !== hit.n) return
+    hits.value = { ...hits.value, [key]: hit }
+    void nextTick(() => {
+      if (hits.value[key]?.n === hit.n) playHit(damage, horror)
+    })
+  }
   if (hits.value[key]) {
-    // Off for a frame, so a second hit on the same card plays from the start.
     hits.value = without(hits.value, key)
-    void nextTick(() => requestAnimationFrame(() => {
-      if (landed.value[key] === hit) hits.value = { ...hits.value, [key]: hit }
-    }))
-  } else hits.value = { ...hits.value, [key]: hit }
-  if (damage > 0) playSfx('hit')
-  if (horror > 0) playSfx('horror', damage > 0 ? { delay: 0.3 } : undefined)
+    void nextTick(() => requestAnimationFrame(show))
+  } else show()
   timers.push(setTimeout(() => {
     if (landed.value[key]?.n !== hit.n) return
     landed.value = without(landed.value, key)
