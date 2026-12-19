@@ -132,6 +132,10 @@ export default defineConfig({
    * index.html. prod.nginxconf's @cdn_assets fallback stays as it is -- it
    * still covers a tab that was loaded before a deploy. */
   base: process.env.VITE_ASSET_BASE || '/',
+  // This checkout's own dependency cache. Vite's default is inside node_modules, which worktrees link to
+  // the main checkout's: their tests and servers replaced it under the running :8080, which then mixed
+  // two builds of Vue, and the game bar's menus (headlessui on the other Vue) did not draw at all.
+  cacheDir: '.vite',
   plugins: [
     preloadBodyFont(),
     vue({
