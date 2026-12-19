@@ -317,7 +317,8 @@ const containerStyle = computed(() => {
   return {
     '--attack-lx': String(cur.lungeX),
     '--attack-ly': String(cur.lungeY),
-    '--attack-col': cur.direction === 'enemy' ? 'var(--threat)' : 'var(--usable)',
+    // An investigator throws no light of their own: gold over the spotlight's only muddied it.
+    '--attack-col': cur.direction === 'enemy' ? 'var(--threat)' : 'transparent',
   }
 })
 const cameraStyle = computed(() => {

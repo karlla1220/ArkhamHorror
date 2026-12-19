@@ -453,7 +453,8 @@ const subtitle = computed(() => {
 [data-attack-cutin] {
   --threat-glow: 0 0 0 var(--ring) var(--threat), 0 0 10px color-mix(in oklch, var(--threat) 80%, transparent);
   --threat-glow-strong: var(--threat-glow);
-  --hovered-glow: 0 0 0 var(--ring) var(--hovered), 0 0 10px color-mix(in oklch, var(--hovered) 80%, transparent);
+  /* the ring alone: a pale halo over the spotlight's light muddied it and the hit's effects */
+  --hovered-glow: 0 0 0 var(--ring) var(--hovered);
 }
 
 /* The board's cards wear data-attack-cutin (set above). They lunge or recoil along
