@@ -5,8 +5,9 @@ Kenney (www.kenney.nl), CC0:
   Casino Audio     cardDraw, cardPlay, cardFlip, cardDiscard, encounter, token, spend, reelStop (the clack)
   RPG Audio        door, resign, clue, coins, swing, haunted, heal
   Impact Sounds    enemyStep, hit, engage, doom, stamp; step (one stride or two, a snow crunch over a wooden heel: 저벅)
-  Interface Sounds act, ability, forced, calm, cancel, remove
+  Interface Sounds act, forced, calm, cancel, remove
   Sci-Fi Sounds    agenda, loss
+  ability          cardPlay's snap over stamp's low thud and select's tap, each cut to its attack: it sounds as the press lands
 
 OpenGameArt.org, CC0:
   gunshot    "Gunshots" by kurt (Black Powder.wav, first shot)      opengameart.org/content/gunshots
@@ -15,7 +16,7 @@ OpenGameArt.org, CC0:
   spawn, treachery, phase  "Dark Ambiences" by Ogrebane             opengameart.org/content/dark-ambiences
 
 Freesound.org, CC0 (HQ previews):
-  select     "Tapping and handling paper" by IENBA (three taps)          freesound.org/s/834340
+  select     "Tapping and handling paper" by IENBA (three taps, cut to the attack)          freesound.org/s/834340
   pen        "Writing with Fountain Pen Nib" by black_trillium           freesound.org/s/397282
              "Fountainpen_Write_1_Texture" by hanasmusic                 freesound.org/s/841413
   page       "PageRustle" by Tomoyo Ichijouji                            freesound.org/s/211246

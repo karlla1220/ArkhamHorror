@@ -12,6 +12,7 @@ import {
   defeatSubject,
   damageVolley,
   defeatedByDamage,
+  echoSound,
   enemyDefeatCause,
   firstAssignments,
   investigatorDefeatCause,
@@ -1024,8 +1025,9 @@ watch(
         trace('volley', { seq: entry.seq, beats: volley.beats.map((b) => b.seq), consumed: volley.consumed })
         continue
       }
-      // A row only repeating this seat's click isn't played, but still sounds as it lands.
-      if (echoes.has(entry.seq)) playSfx(logSound(entry, lookupTraits))
+      // A row only repeating this seat's click isn't played, but still sounds as it lands
+      // (unless the press itself did).
+      if (echoes.has(entry.seq)) playSfx(echoSound(entry, lookupTraits))
       const a = echoes.has(entry.seq) ? null : toAnnouncement(entry, entries, fresh)
       if (a?.consumedDefeatSeq !== null && a?.consumedDefeatSeq !== undefined) {
         consumedDefeats.add(a.consumedDefeatSeq)

@@ -728,6 +728,21 @@ export const LOG_ECHOES: Readonly<Record<string, (ctx: EchoContext) => boolean>>
   'log.drawsTreachery': pressedEncounterDeck,
 }
 
+/* Using an ability sounds as it is pressed, not a round-trip later when its row lands, so the
+ * row stays silent for the seat that pressed it (echoSound); every other seat hears the row.
+ * A forced ability isn't the press's doing: its row plays, with its own sound. */
+const PRESSED_KEYS = new Set(['log.activatesAbility', 'log.triggersAbility'])
+
+/** What answering with a choice sounds like, as it is pressed. */
+export function pressSound(choice: InterpretedChoice | undefined): Sfx {
+  return choice?.ability && !choice.isBasic && choice.triggerKind !== 'forced' ? 'ability' : 'select'
+}
+
+/** What a row only repeating this seat's press sounds like as it lands. */
+export function echoSound(entry: LogEntry, lookupTraits?: TraitsLookup): Sfx | null {
+  return PRESSED_KEYS.has(headKey(entry) ?? '') ? null : logSound(entry, lookupTraits)
+}
+
 const MOVES_ON = /^log\.(turn|round|phase\.)/
 const cardEffect = (e: LogEntry) =>
   e.group?.role === 'GroupMember' && e.group.id.split('/').some((k) => k.startsWith('cardPlay:'))

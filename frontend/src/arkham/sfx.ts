@@ -43,7 +43,7 @@ const VARIANTS = {
   act: 1,
   stamp: 1,
   loss: 1,
-  ability: 1,
+  ability: 3,
   forced: 1,
   haunted: 1,
   heal: 1,
@@ -78,7 +78,7 @@ const GAIN: Partial<Record<Sfx, number>> = {
   fail: 1,
   step: 0.6,
   token: 0.6,
-  ability: 0.5,
+  ability: 0.75,
   forced: 0.5,
   spawn: 0.8,
   phase: 0.7,
@@ -109,9 +109,13 @@ export function audioContext(): AudioContext | null {
     // iOS mutes Web Audio under the silent switch while the YouTube music plays on; as media, both sound.
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
     if (session) session.type = 'playback'
+    // A press sounds at once: its sounds are fetched before the first one.
+    for (const name of ['select', 'ability'] as const) for (let n = 0; n < VARIANTS[name]; n++) void load(ctx, variant(name, n))
   }
   return ctx
 }
+
+const variant = (name: Sfx, n: number) => (n === 0 ? name : `${name}-${n + 1}`)
 
 function load(c: AudioContext, file: string): Promise<AudioBuffer | null> {
   let p = buffers.get(file)
@@ -167,7 +171,7 @@ export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1, rat
   if (Math.abs(at - (lastAt.get(name) ?? -1)) < 0.03) return
   lastAt.set(name, at)
   const n = Math.floor(Math.random() * VARIANTS[name])
-  void load(c, n === 0 ? name : `${name}-${n + 1}`).then((buffer) => {
+  void load(c, variant(name, n)).then((buffer) => {
     if (!buffer) return
     const source = c.createBufferSource()
     source.buffer = buffer
@@ -178,7 +182,7 @@ export function playSfx(name: Sfx | null | undefined, { delay = 0, gain = 1, rat
     source.connect(level).connect(c.destination)
     const start = Math.max(at, c.currentTime)
     source.start(start, offset)
-    trace({ file: n === 0 ? name : `${name}-${n + 1}`, at: performance.now() + (start - c.currentTime) * 1000, gain: peak, rate, offset, duration })
+    trace({ file: variant(name, n), at: performance.now() + (start - c.currentTime) * 1000, gain: peak, rate, offset, duration })
     if (duration !== undefined) {
       const end = start + Math.max(0.05, duration)
       level.gain.setValueAtTime(peak, Math.max(start, end - 0.15))

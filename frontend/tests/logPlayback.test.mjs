@@ -104,6 +104,21 @@ test('log playback: every played key has its sound, and only played keys do', as
   assert.equal(logSound(row('log.skillTestPassed')), null)
 })
 
+test('log playback: an ability sounds at the press, and its own row stays silent', async (t) => {
+  const { pressSound, echoSound } = await load(t)
+  const ability = (over = {}) => ({ ability: {}, isBasic: false, triggerKind: null, ...over })
+  assert.equal(pressSound(ability()), 'ability')
+  assert.equal(pressSound(ability({ triggerKind: 'reaction' })), 'ability')
+  assert.equal(pressSound(ability({ triggerKind: 'forced' })), 'select')
+  assert.equal(pressSound(ability({ isBasic: true })), 'select')
+  assert.equal(pressSound(ability({ ability: null })), 'select')
+  assert.equal(pressSound(undefined), 'select')
+  const row = (key) => ({ seq: 1, body: [{ tag: 'LogI18n', contents: [key, {}] }] })
+  assert.equal(echoSound(row('log.activatesAbility')), null)
+  assert.equal(echoSound(row('log.triggersAbility')), null)
+  assert.equal(echoSound(row('log.playsCard')), 'cardPlay')
+})
+
 test('log playback: threat rows are the scenario acting on an investigator or the clock running down', async (t) => {
   const { logBoardEffect } = await load(t)
   const ref = (kind, entityId) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode: null, cardId: null, faceDown: false } })
