@@ -190560,6 +190560,7 @@
     "myriad": false,
     "encounter_position": 16,
     "code": "10582",
+    "back_name": "Cavern",
     "name": "Fungal Cave",
     "real_name": "Fungal Cave",
     "text": "[reaction] After you discover 1 or more clues from Fungal Cave: Heal 1 damage. (Group limit once per round.)\n<b>Forced</b> - At the end of the round: Each enemy at Fungal Cave heals 2 damage.",

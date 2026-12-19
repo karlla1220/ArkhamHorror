@@ -190934,6 +190934,7 @@
     "myriad": false,
     "encounter_position": 16,
     "code": "10582",
+    "back_name": "岩穴",
     "name": "真菌洞穴",
     "real_name": "Fungal Cave",
     "text": "[reaction]你发现真菌洞穴的线索后：治愈1点伤害。(团队每轮仅限一次。)\n<b>强制</b> - 当一轮结束时：每个在真菌洞穴的敌人治愈2点伤害。",
