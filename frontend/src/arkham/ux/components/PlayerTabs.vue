@@ -715,14 +715,17 @@ ul.tabs__header > li.tab--has-actions {
   background-color: var(--neutral-dark);
 }
 
-.tab--active-player {
-  &:before {
-    font-weight: normal;
-    font-family: "Arkham";
-    content: "\0058" / "Active Player";
-    margin-left: 5px;
-    align-self: center;
-  }
+/* Whose turn it is. Every seat's tab keeps the mark's room, so the names stand still as the turn passes. */
+ul.tabs__header > li:not(.inactive)::before {
+  font-weight: normal;
+  font-family: "Arkham";
+  content: "\0058" / "Active Player";
+  margin-left: 5px;
+  align-self: center;
+  visibility: hidden;
+}
+ul.tabs__header > li.tab--active-player::before {
+  visibility: visible;
 }
 
 
@@ -850,7 +853,7 @@ ul.tabs__header > li > img.tab-portrait {
   }
   ul.tabs__header > li > span,
   ul.tabs__header > li > .switch-investigators,
-  ul.tabs__header > li.tab--active-player::before,
+  ul.tabs__header > li:not(.inactive)::before,
   ul.tabs__header > li.inactive::before {
     display: none;
   }
