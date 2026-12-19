@@ -5,10 +5,10 @@ import { createServer } from 'vite'
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url))
 
-async function load(t) {
+async function load(t, path = '/src/arkham/skillTestPlayback.ts') {
   const server = await createServer({ root: projectRoot, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  return server.ssrLoadModule('/src/arkham/skillTestPlayback.ts')
+  return server.ssrLoadModule(path)
 }
 
 // A fixed sequence stands in for Math.random.
@@ -67,4 +67,17 @@ test('motion images: every standard face has both strengths baked; homebrew has 
     assert.ok(motionTokenImage(face, 'vl'), `${face} vl`)
   }
   assert.equal(motionTokenImage('homebrew:camp:key', 'v'), null)
+})
+
+test('beam: each tuft lights when the head passes its distance on the easing curve', async (t) => {
+  const { reachTime, TRAVEL } = await load(t, '/src/arkham/skillTestBeam.ts')
+  // Sample the CSS cubic-bezier(.45, .05, .25, 1) directly, including its slow ends.
+  for (let i = 0; i <= 100; i++) {
+    const u = i / 100
+    const a = 3 * u * (1 - u) ** 2
+    const b = 3 * u ** 2 * (1 - u)
+    const time = a * 0.45 + b * 0.25 + u ** 3
+    const distance = a * 0.05 + b + u ** 3
+    assert.ok(Math.abs(reachTime(distance) - time) * TRAVEL < 0.01, `late or early at ${distance}`)
+  }
 })
