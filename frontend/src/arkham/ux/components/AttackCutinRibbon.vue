@@ -8,8 +8,8 @@ import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
  * `.location-cards-scroller`: the ribbon stays put while the board camera zooms, the spotlight
  * wears the same camera.
  * - Spotlight vignette dims the rest of the board around the zoomed attacker+target box.
- * - D-1 ink ribbon sits at whichever edge (`top` | `bottom`) leaves the attacker and target
- *   cards least occluded, tinted crimson for enemy attacks and gold for investigator attacks. */
+ * - D-1 ink ribbon sits right under (or over) the attacker and target cards the camera framed
+ *   (computeAttackCamera), everything in it sized from its height, tinted crimson for enemy attacks and gold for investigator attacks. */
 const cutin = useAttackCutin()
 
 const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.active.value : null))
@@ -147,9 +147,9 @@ const subtitle = computed(() => {
       class="attack-cutin-ribbon"
       :class="[
         `attack-cutin-ribbon--${activeEd.direction}`,
-        `attack-cutin-ribbon--${activeEd.ribbonPlacement}`,
-        { 'attack-cutin-ribbon--chained': activeEd.chained },
+        { 'attack-cutin-ribbon--chained': activeEd.chained, 'attack-cutin-ribbon--many': activeEd.targets.length > 2 },
       ]"
+      :style="activeEd.ribbon && { top: `${activeEd.ribbon.top}px`, '--ribbon-h': `${activeEd.ribbon.height}px` }"
       role="status"
       aria-live="polite"
     >
@@ -159,7 +159,8 @@ const subtitle = computed(() => {
             :src="activeEd.attackerImage"
             alt=""
             class="attack-cutin-ribbon__attacker-img"
-            :style="activeEd.attackerArtPosition ? { objectPosition: activeEd.attackerArtPosition } : undefined"
+            :class="{ 'card-token-art': activeEd.attackerArtPosition }"
+            :style="activeEd.attackerArtPosition ? { '--art-crop': activeEd.attackerArtPosition, '--art-zoom': '2.1' } : undefined"
             draggable="false"
           />
         </div>
@@ -180,6 +181,8 @@ const subtitle = computed(() => {
               :src="target.image"
               alt=""
               class="attack-cutin-ribbon__chip-img"
+              :class="{ 'card-token-art': target.crop }"
+              :style="target.crop ? { '--art-crop': target.crop, '--art-zoom': '2.1' } : undefined"
               draggable="false"
             />
           </div>
@@ -222,17 +225,8 @@ const subtitle = computed(() => {
   z-index: 30;
   display: flex;
   justify-content: center;
-  padding: 0 12px;
   pointer-events: none;
   word-break: keep-all;
-}
-
-.attack-cutin-ribbon--bottom {
-  bottom: 14px;
-}
-
-.attack-cutin-ribbon--top {
-  top: 14px;
 }
 
 .attack-cutin-ribbon--investigator {
@@ -241,15 +235,19 @@ const subtitle = computed(() => {
   --ribbon-band-mid: rgba(20, 18, 14, 0.96);
 }
 
+.attack-cutin-ribbon--many {
+  --chip: 0.42;
+}
+
 .attack-cutin-ribbon__band {
   position: relative;
-  width: min(560px, 96%);
-  min-height: 62px;
+  width: min(100%, var(--ribbon-h) * 7.4);
+  height: var(--ribbon-h);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 6px 26px;
+  gap: calc(var(--ribbon-h) * 0.16);
+  padding: 0 calc(var(--ribbon-h) * 0.2);
   background: linear-gradient(
     90deg,
     transparent 0%,
@@ -258,7 +256,6 @@ const subtitle = computed(() => {
     rgba(12, 8, 10, 0.92) 88%,
     transparent 100%
   );
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.88));
 }
 
 .attack-cutin-ribbon__band::before,
@@ -290,9 +287,8 @@ const subtitle = computed(() => {
 .attack-cutin-ribbon__attacker {
   position: relative;
   z-index: 1;
-  width: 74px;
-  height: 74px;
-  margin: -10px 0;
+  width: calc(var(--ribbon-h) * 1.16);
+  height: calc(var(--ribbon-h) * 1.16);
   border-radius: 6px;
   overflow: hidden;
   flex: none;
@@ -308,7 +304,6 @@ const subtitle = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 22%;
   animation: ribbon-art-drift 1900ms ease-out forwards;
 }
 
@@ -319,7 +314,7 @@ const subtitle = computed(() => {
 
 .attack-cutin-ribbon__verb {
   font-family: var(--gothic-serif);
-  font-size: 1.1rem;
+  font-size: calc(var(--ribbon-h) * 0.27);
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--ribbon-accent-soft);
@@ -329,26 +324,25 @@ const subtitle = computed(() => {
 
 .attack-cutin-ribbon__sub {
   margin-top: 2px;
-  font-size: 0.78rem;
+  font-size: max(12px, var(--ribbon-h) * 0.15);
   line-height: 1.3;
   color: #e8dcc4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(320px, 52vw);
 }
 
 .attack-cutin-ribbon__targets {
   display: flex;
-  gap: 5px;
+  gap: calc(var(--ribbon-h) * 0.06);
   flex: none;
 }
 
 .attack-cutin-ribbon__chip {
   position: relative;
   z-index: 1;
-  width: 36px;
-  height: 44px;
+  width: calc(var(--ribbon-h) * var(--chip, 0.62));
+  height: calc(var(--ribbon-h) * var(--chip, 0.62) * 1.25);
   border-radius: 5px;
   overflow: hidden;
   border: 1.5px solid var(--gothic-brass);
@@ -361,15 +355,15 @@ const subtitle = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 22%;
 }
 
 @keyframes ribbon-art-drift {
   from {
-    transform: scale(1.04);
+    scale: 1.04;
   }
   to {
-    transform: translateX(4px) scale(1.1);
+    translate: 3% 0;
+    scale: 1.1;
   }
 }
 
@@ -395,36 +389,6 @@ const subtitle = computed(() => {
 .cutin-ribbon-leave-to {
   opacity: 0;
   translate: 24px 0;
-}
-
-@media (max-width: 1100px) {
-  .attack-cutin-ribbon--bottom {
-    bottom: 10px;
-  }
-  .attack-cutin-ribbon--top {
-    top: 10px;
-  }
-  .attack-cutin-ribbon__band {
-    min-height: 52px;
-    gap: 9px;
-    padding: 5px 14px;
-  }
-  .attack-cutin-ribbon__attacker {
-    width: 58px;
-    height: 60px;
-    margin: -8px 0;
-  }
-  .attack-cutin-ribbon__verb {
-    font-size: 0.92rem;
-  }
-  .attack-cutin-ribbon__sub {
-    font-size: 0.72rem;
-    max-width: min(210px, 46vw);
-  }
-  .attack-cutin-ribbon__chip {
-    width: 28px;
-    height: 35px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

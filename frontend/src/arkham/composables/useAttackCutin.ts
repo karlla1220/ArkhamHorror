@@ -4,7 +4,12 @@ import type { GunShot } from '@/arkham/ux/components/fx/gunShots'
 
 export type AttackCutinDirection = 'enemy' | 'investigator'
 export type AttackCutinMode = 'ed' | 'faceoff'
-export type RibbonPlacement = 'top' | 'bottom'
+/** The ink ribbon's box in px of the map container: beside the pair it names, everything in it
+ * sized from its height. */
+export interface RibbonBox {
+  top: number
+  height: number
+}
 
 export interface RectLike {
   left: number
@@ -21,6 +26,8 @@ export interface AttackCutinTarget {
   name: string
   image: string | null
   isInvestigator: boolean
+  /** A card's picture is cut to its art (artCrop); a portrait's is whole. */
+  crop?: string
   /** In a volley's face-off (several kills at once): this one's damage and row seq. */
   damage?: number
   seq?: number
@@ -76,7 +83,8 @@ export interface AttackCutinState {
   fromReady?: boolean
   lungeX: number
   lungeY: number
-  ribbonPlacement: RibbonPlacement
+  /** Measured as the cut-in begins (computeAttackCamera). */
+  ribbon?: RibbonBox
   /** An investigator's gun on the board: from the shooter, in px of `.location-cards-container`,
    * a line to each shot's hole and when it fires (AttackShotFx); seeded by the row (gunShots). */
   shot?: { x: number; y: number; seed: number; shots: GunShot[] }
@@ -96,13 +104,14 @@ export interface ComputeAttackCameraOptions {
   direction: AttackCutinDirection
   isMobile: boolean
   isMassive: boolean
-  ribbonHeight?: number
+  /** No camera move (reduced motion): the ribbon goes beside the cards where they are. */
+  still?: boolean
   transitionMs?: number
 }
 
 export interface ComputedAttackCamera {
   camera: AttackCameraTransform
-  ribbonPlacement: RibbonPlacement
+  ribbon: RibbonBox
   lungeX: number
   lungeY: number
 }
@@ -166,12 +175,12 @@ export function spotlightPools(cards: readonly Pick<RectLike, 'left' | 'top' | '
   }
 }
 
-/** Pure geometry solver for the E + D-1 board camera zoom and non-occluding ink ribbon.
+/** Pure geometry solver for the E + D-1 board camera zoom and the ink ribbon beside the pair.
  * All input rects are in container-local coordinates (0..container.width, 0..container.height).
- * - Clamps zoom dynamically from the union of attacker + all target rects so mobile massive
- *   attacks never clip investigators off the edge.
- * - Evaluates both top and bottom ribbon placements inside `.location-cards-container` and
- *   picks whichever side leaves the attacker and targets least occluded (and with minimal camera jump). */
+ * - The attacker, every target and the ribbon are framed as one group in the middle of the map:
+ *   the zoom comes from what is left beside the ribbon, under 1 when the cards would not fit.
+ * - The ribbon goes right under the cards, or right over them when they stand in the lower half
+ *   (the camera travels less). */
 export function computeAttackCamera(
   container: { width: number; height: number },
   attackerRect: RectLike | null,
@@ -180,9 +189,11 @@ export function computeAttackCamera(
 ): ComputedAttackCamera {
   const W = Math.max(container.width, 1)
   const H = Math.max(container.height, 1)
-  const ribbonH = options.ribbonHeight ?? (options.isMobile ? 58 : 70)
+  // One size rule for a phone and a PC: a fifth of the map's height, as far as its width carries it.
+  const ribbonH = Math.round(clamp(Math.min(H * 0.2, W * 0.17), 60, 128))
+  // Clear of the tokens on the cards' edges.
+  const gap = ribbonH * 0.3
   const margin = options.isMobile ? 10 : 14
-  const ribbonReserve = ribbonH + margin * 2
 
   const allRects: RectLike[] = [
     ...(attackerRect ? [attackerRect] : []),
@@ -199,26 +210,11 @@ export function computeAttackCamera(
         transitionMs: options.transitionMs ?? 340,
         zoomed: false,
       },
-      ribbonPlacement: 'bottom',
+      ribbon: { top: (H - ribbonH) / 2, height: ribbonH },
       lungeX: options.direction === 'investigator' ? 1 : -1,
       lungeY: 0,
     }
   }
-
-  let uLeft = Infinity
-  let uTop = Infinity
-  let uRight = -Infinity
-  let uBottom = -Infinity
-  for (const r of allRects) {
-    uLeft = Math.min(uLeft, r.left)
-    uTop = Math.min(uTop, r.top)
-    uRight = Math.max(uRight, r.right)
-    uBottom = Math.max(uBottom, r.bottom)
-  }
-  const uW = Math.max(1, uRight - uLeft)
-  const uH = Math.max(1, uBottom - uTop)
-  const cx = (uLeft + uRight) / 2
-  const cy = (uTop + uBottom) / 2
 
   // Unit vector from attacker center toward average target center.
   let lungeX = options.direction === 'investigator' ? 1 : -1
@@ -243,38 +239,53 @@ export function computeAttackCamera(
     }
   }
 
-  // Fit the entire attacker + target union inside the safe area with room for lunge & ribbon.
+  // The attacker's wind-up pulls it back (AttackCutinRibbon's attack-cutin-ready, 20%): in view and
+  // off the ribbon there too.
+  if (attackerRect) {
+    const back = { x: -lungeX * attackerRect.width * 0.2, y: -lungeY * attackerRect.height * 0.2 }
+    allRects.push({
+      ...attackerRect,
+      left: attackerRect.left + back.x,
+      right: attackerRect.right + back.x,
+      top: attackerRect.top + back.y,
+      bottom: attackerRect.bottom + back.y,
+    })
+  }
+
+  let uLeft = Infinity
+  let uTop = Infinity
+  let uRight = -Infinity
+  let uBottom = -Infinity
+  for (const r of allRects) {
+    uLeft = Math.min(uLeft, r.left)
+    uTop = Math.min(uTop, r.top)
+    uRight = Math.max(uRight, r.right)
+    uBottom = Math.max(uBottom, r.bottom)
+  }
+  const uW = Math.max(1, uRight - uLeft)
+  const uH = Math.max(1, uBottom - uTop)
+  const cx = (uLeft + uRight) / 2
+  const cy = (uTop + uBottom) / 2
+
+  // Fit the whole attacker + target union beside the ribbon, with room for the lunge.
+  const roomH = H - ribbonH - gap - margin * 2
   const safeW = W * (options.isMobile ? 0.84 : 0.76)
-  const safeH = Math.max(96, H - ribbonReserve - H * 0.14)
+  const safeH = Math.max(96, roomH - H * 0.1)
   const fitZoom = Math.min(safeW / Math.max(uW, 48), safeH / Math.max(uH, 48))
   const multi = options.isMassive || targetRects.length > 1
   const capZoom = multi ? (options.isMobile ? 1.55 : 1.7) : (options.isMobile ? 1.85 : 2.1)
-  const zoom = Number(clamp(fitZoom, 1.0, capZoom).toFixed(3))
+  // Never smaller than the board is, unless a card would be out of view.
+  const minZoom = Math.min(1, (W - margin * 2) / uW, Math.max(96, roomH) / uH)
+  const zoom = options.still ? 1 : Number(clamp(fitZoom, minZoom, capZoom).toFixed(3))
 
-  const halfZoomedH = (uH * zoom) / 2
-
-  // Evaluate both ribbon slots inside the map container: pick whichever occludes less.
-  const bottomBandTop = H - ribbonH - margin
-  const bottomAimY = clamp((H - ribbonReserve) * 0.5, halfZoomedH + 12, Math.max(halfZoomedH + 12, bottomBandTop - halfZoomedH - 8))
-  const bottomOverlap = Math.max(0, bottomAimY + halfZoomedH - bottomBandTop)
-
-  const topBandBottom = margin + ribbonH
-  const topAimY = clamp(ribbonReserve + (H - ribbonReserve) * 0.5, topBandBottom + halfZoomedH + 8, Math.max(topBandBottom + halfZoomedH + 8, H - halfZoomedH - 12))
-  const topOverlap = Math.max(0, topBandBottom - (topAimY - halfZoomedH))
-
-  let ribbonPlacement: RibbonPlacement
-  if (Math.abs(topOverlap - bottomOverlap) > 1) {
-    ribbonPlacement = topOverlap < bottomOverlap ? 'top' : 'bottom'
-  } else {
-    // Both clear the ribbon equally: keep the ribbon on the opposite half from where the
-    // cards naturally sit so the camera travels less and never sweeps across the ribbon.
-    ribbonPlacement = cy > H * 0.54 ? 'top' : 'bottom'
-  }
-
-  const aimX = W / 2
-  const aimY = ribbonPlacement === 'top' ? topAimY : bottomAimY
-  const tx = Number((aimX - cx * zoom).toFixed(2))
-  const ty = Number((aimY - cy * zoom).toFixed(2))
+  const cardsH = uH * zoom
+  const above = cy > H * 0.54
+  const groupTop = Math.max(margin, (H - cardsH - gap - ribbonH) / 2)
+  const cardsTop = above ? groupTop + ribbonH + gap : groupTop
+  const tx = options.still ? 0 : Number((W / 2 - cx * zoom).toFixed(2))
+  const ty = options.still ? 0 : Number((cardsTop - uTop * zoom).toFixed(2))
+  const drawnTop = uTop * zoom + ty
+  const ribbonTop = above ? drawnTop - gap - ribbonH : drawnTop + cardsH + gap
 
   return {
     camera: {
@@ -282,9 +293,9 @@ export function computeAttackCamera(
       ty,
       zoom,
       transitionMs: options.transitionMs ?? 380,
-      zoomed: zoom > 1.01 || Math.hypot(tx, ty) > 2,
+      zoomed: Math.abs(zoom - 1) > 0.01 || Math.hypot(tx, ty) > 2,
     },
-    ribbonPlacement,
+    ribbon: { top: Math.round(clamp(ribbonTop, margin, H - ribbonH - margin)), height: ribbonH },
     lungeX: Number(lungeX.toFixed(3)),
     lungeY: Number(lungeY.toFixed(3)),
   }
