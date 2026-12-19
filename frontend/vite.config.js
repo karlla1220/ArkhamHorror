@@ -2,7 +2,6 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import vueDevTools from 'vite-plugin-vue-devtools'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -148,8 +147,6 @@ export default defineConfig({
         },
       },
     }),
-    // Vue DevTools (component tree, timeline, render flamegraph) in `vite dev` only; Alt+Shift+D toggles it.
-    vueDevTools(),
     homebrewImages(),
     cardData(),
   ],
