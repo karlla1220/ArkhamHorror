@@ -25,5 +25,6 @@ pnpm-debug.log*
 *.sw?
 
 # e2e runs (harness/e2e)
+.vite
 .vite-e2e
 harness/e2e/out/
