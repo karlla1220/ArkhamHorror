@@ -1877,8 +1877,8 @@ function sendAnswer(payload: string) {
 // The background music follows how far the scenario has gone (music.ts); leaving the game stops it.
 watch(() => (game.value ? musicMood(game.value) : null), (mood) => setMusicMood(mood), { immediate: true })
 onUnmounted(() => setMusicMood(null))
-/* A scenario with its own soundtrack picks the chapter from the board (scenarioMusic.ts):
- * the active investigator's location and the enemies in play, by their English names. */
+/* A scenario with its own soundtrack picks the track from the board (scenarioMusic.ts): the
+ * enemies in play, the active investigator's location, the acts and agendas, by their English names. */
 watch(
   () => {
     const g = game.value
@@ -1893,6 +1893,13 @@ watch(
       enemies: Object.values(g.enemies)
         .filter((e) => e.placement.tag !== 'OutOfPlay')
         .flatMap((e) => name(e.cardCode) ?? []),
+      // The further of the decks first, as musicMood reads them.
+      stages: [
+        ...Object.values(g.acts).map((a) => ({ id: a.id, stage: a.sequence.number })),
+        ...Object.values(g.agendas).map((a) => ({ id: a.id, stage: a.sequence.step })),
+      ]
+        .sort((a, b) => b.stage - a.stage)
+        .flatMap((s) => name(s.id) ?? []),
     }
   },
   (board) => board && setMusicBoard(board),

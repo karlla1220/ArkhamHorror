@@ -1,14 +1,18 @@
 /*
- * Scenario soundtracks played from YouTube (youtubeMusic.ts): mostly Romain Giovanni's
- * "Arkham Horror Music" mixes, one video per scenario, cut by its own chapters into
- * the places and threats of that scenario. Nothing is downloaded; the video is embedded.
+ * Scenario soundtracks played from YouTube (youtubeMusic.ts). Nothing is downloaded; the
+ * video is embedded. A scenario has a list of tracks, from one of two sources:
+ *  - a mix: one long video cut by its own chapters (mostly Romain Giovanni's "Arkham
+ *    Horror Music"); a chapter loops;
+ *  - an album: a video per track (data/scenarioAlbums.json: The Arkham Horrors' album for
+ *    each scenario, as YouTube Music lists it); a track that ends goes on to the next.
  *
- * Which chapter plays follows the board (scenarioCue): the story screen plays the
- * first chapter (the prologue); an enemy in play with a chapter of its own (a boss
- * theme) wins; else the chapter named after the active investigator's location; else
- * whatever was playing keeps playing. A scenario not listed here uses the local tracks
- * (music.ts).
+ * Which track plays follows the board (scenarioCue): the story screen plays the first one
+ * (the prologue); an enemy in play with a track of its own (a boss theme) wins; else the
+ * one named after the active investigator's location; else after the act or agenda in play
+ * (both sources name tracks after those cards); else whatever was playing keeps playing. A
+ * scenario not listed here uses the local tracks (music.ts).
  */
+import albums from '@/arkham/data/scenarioAlbums.json'
 
 type Chapter = readonly [start: number, title: string]
 interface Mix {
@@ -121,6 +125,11 @@ const CARCOSA_1: Mix = {
   chapters: [[0, 'The King in Yellow'], [519, 'Awakening'], [803, 'After the Stranger'], [1178, 'Royal Emissary'], [1268, 'Mounting Corruption']],
 }
 
+// Luke S. Doveson went on to The Last King with three pieces, a video each; the album follows them.
+const LAST_KING = [['AWNGAbDy6Vs', '1452 Atlantic Avenue'], ['hBWNd_AgoGw', 'Constance Dumaine'], ['jLosfdqANsE', 'The Courtyard']]
+// The Midwinter Gala's album is not on YouTube, only its artist's sampler of it.
+const MIDWINTER_GALA = [['N8O8I6_e4Gk', 'Selections from "Mayhem at the Midwinter Gala"']]
+
 /** By scenario code, the Return to box included (it tells the same scenario). */
 const MIXES: Readonly<Record<string, Mix>> = {
   '01104': NIGHT_OF_THE_ZEALOT_1, '50011': NIGHT_OF_THE_ZEALOT_1,
@@ -137,11 +146,51 @@ const MIXES: Readonly<Record<string, Mix>> = {
 
 export interface YoutubeCue {
   video: string
-  /** Seconds into the video: the chapter plays from start to end, then from start again. */
+  /** Seconds into the video: a chapter plays from start to end, then from start again.
+   *  No end: the video is one track, and cueAfter plays when it is over. */
   start: number
-  end: number
+  end: number | null
   title: string
   artist: string
+}
+
+const fromMix = (mix: Mix): YoutubeCue[] =>
+  mix.chapters.map(([start, title], i) => ({
+    video: mix.video,
+    start,
+    end: mix.chapters[i + 1]?.[0] ?? mix.duration,
+    title,
+    artist: mix.artist ?? 'Romain Giovanni',
+  }))
+const fromAlbum = (tracks: string[][], artist = 'The Arkham Horrors'): YoutubeCue[] =>
+  tracks.map(([video, title]) => ({ video, start: 0, end: null, title, artist }))
+
+const TRACKS = new Map<string, YoutubeCue[]>([
+  ...albums.flatMap(({ scenarios, tracks }) => {
+    const cues = fromAlbum(tracks)
+    return scenarios.map((code) => [code, cues] as const)
+  }),
+  ...Object.entries(MIXES).map(([code, mix]) => [code, fromMix(mix)] as const),
+  ['71001', fromAlbum(MIDWINTER_GALA)],
+])
+for (const code of ['03061', '52021']) TRACKS.set(code, [...fromAlbum(LAST_KING, 'Luke S. Doveson'), ...TRACKS.get(code)!])
+
+const unplayable = new Set<string>()
+/** A video YouTube will not play here (taken down, not in this country): its tracks are passed over. */
+export function markUnplayable(video: string) {
+  unplayable.add(video)
+}
+const tracksOf = (scenario: string | null) =>
+  (TRACKS.get(scenario?.replace(/^c/, '') ?? '') ?? []).filter((c) => !unplayable.has(c.video))
+
+/** One track whatever object carries it. */
+export const sameCue = (a: Pick<YoutubeCue, 'video' | 'start'> | null, b: Pick<YoutubeCue, 'video' | 'start'> | null) =>
+  !!a && !!b && a.video === b.video && a.start === b.start
+
+/** The track after this one in its scenario, the first after the last. */
+export function cueAfter(scenario: string | null, cue: YoutubeCue): YoutubeCue | null {
+  const tracks = tracksOf(scenario)
+  return tracks[(tracks.findIndex((c) => sameCue(c, cue)) + 1) % tracks.length] ?? null
 }
 
 // Words, lower case, without "the", possessives or punctuation: "Southside's Church" -> southside church.
@@ -167,28 +216,17 @@ export interface BoardForMusic {
   /** The active investigator's location by English name, the most precise first ("Arkham Woods Quiet Glade", "Arkham Woods"). */
   location: readonly string[]
   enemies: readonly string[]
+  /** The acts and agendas in play, the furthest along first. */
+  stages: readonly string[]
 }
 
-/** The chapter to play, or null when the scenario has no mix. `playing` is the chapter playing now, kept when nothing names another. */
-export function scenarioCue(board: BoardForMusic, playing: YoutubeCue | null): YoutubeCue | null {
-  const mix = board.scenario ? MIXES[board.scenario.replace(/^c/, '')] : undefined
-  if (!mix) return null
-  const at = (i: number): YoutubeCue => ({
-    video: mix.video,
-    start: mix.chapters[i][0],
-    end: mix.chapters[i + 1]?.[0] ?? mix.duration,
-    title: mix.chapters[i][1],
-    artist: mix.artist ?? 'Romain Giovanni',
-  })
-  const find = (name: string | null) => (name ? mix.chapters.findIndex(([, title]) => names(title, name)) : -1)
-  if (board.story) return at(0)
-  for (const enemy of board.enemies) {
-    const i = find(enemy)
-    if (i >= 0) return at(i)
+/** The track to play, or null when the scenario has none. `playing` is what plays now, kept when nothing names another. */
+export function scenarioCue(board: BoardForMusic, playing: Pick<YoutubeCue, 'video' | 'start'> | null): YoutubeCue | null {
+  const tracks = tracksOf(board.scenario)
+  if (board.story) return tracks[0] ?? null
+  for (const name of [...board.enemies, ...board.location, ...board.stages]) {
+    const named = tracks.find((c) => names(c.title, name))
+    if (named) return named
   }
-  for (const name of board.location) {
-    const i = find(name)
-    if (i >= 0) return at(i)
-  }
-  return playing?.video === mix.video ? playing : at(Math.min(1, mix.chapters.length - 1))
+  return tracks.find((c) => sameCue(c, playing)) ?? tracks[1] ?? tracks[0] ?? null
 }

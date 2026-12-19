@@ -7,15 +7,15 @@
  * Under every track, far-off rain (rain.ogg low-passed by the build) -- the low strings,
  * the rain and the paper-and-pen effects are one palette.
  * A scenario with its own soundtrack on YouTube (scenarioMusic.ts) plays that instead,
- * chapter by chapter as the board moves (youtubeMusic.ts); the local tracks are for the rest.
+ * track by track as the board moves (youtubeMusic.ts); the local tracks are for the rest.
  * Its own switch, "Music", in this browser.
  */
 import { ref } from 'vue'
 import type { Game } from '@/arkham/types/Game'
 import { audioContext } from '@/arkham/sfx'
 import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
-import { scenarioCue, type BoardForMusic, type YoutubeCue } from '@/arkham/scenarioMusic'
-import { hasHost, playCue, setHost } from '@/arkham/youtubeMusic'
+import { cueAfter, markUnplayable, scenarioCue, type BoardForMusic, type YoutubeCue } from '@/arkham/scenarioMusic'
+import { hasHost, lastHeard, onTrackEnd, onUnplayable, playCue, setHost } from '@/arkham/youtubeMusic'
 
 export type Mood = 'explore' | 'tense' | 'dire'
 export type Track = Mood | 'story'
@@ -43,8 +43,10 @@ let stories = 0
 export const storyOpen = ref(false)
 // What holds the music down now: the narration voice, an open skill test (its own bed plays).
 const ducking = new Set<string>()
-let board: Omit<BoardForMusic, 'story'> = { scenario: null, location: [], enemies: [] }
+let board: Omit<BoardForMusic, 'story'> = { scenario: null, location: [], enemies: [], stages: [] }
 let cue: YoutubeCue | null = null
+// What the board last picked: an album that has played on past it goes back only when the board picks anew.
+let picked: YoutubeCue | null = null
 const YOUTUBE_VOLUME = 35 // of 100
 
 function musicDisabled(): boolean {
@@ -57,7 +59,8 @@ function musicDisabled(): boolean {
 
 function update() {
   const off = mood === null || musicDisabled()
-  cue = off || !hasHost() ? null : scenarioCue({ ...board, story: stories > 0 }, cue)
+  const pick = off || !hasHost() ? null : scenarioCue({ ...board, story: stories > 0 }, cue ?? lastHeard())
+  if (pick !== picked) cue = picked = pick
   void playCue(cue, ducking.size > 0 ? YOUTUBE_VOLUME * 0.35 : YOUTUBE_VOLUME)
   const track: Track | null = off || cue ? null : stories > 0 ? 'story' : mood
   for (const [name, loop] of tracks) if (name !== track) loop.stop()
@@ -86,6 +89,16 @@ export function setMusicHost(el: HTMLElement | null) {
   setHost(el)
   update()
 }
+
+onTrackEnd((ended) => {
+  cue = cueAfter(board.scenario, ended)
+  update()
+})
+onUnplayable((video) => {
+  markUnplayable(video)
+  if (cue?.video === video) cue = cueAfter(board.scenario, cue)
+  update()
+})
 
 /** What on the board picks a scenario soundtrack's chapter (scenarioCue). */
 export function setMusicBoard(next: Omit<BoardForMusic, 'story'>) {
