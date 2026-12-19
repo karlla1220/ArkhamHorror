@@ -699,7 +699,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       </div>
       <div v-if="vehicleAssetIds.length > 0" class="location-vehicle-asset-column">
         <Asset
-          v-for="assetId in vehicleAssetIds"
+          v-for="assetId in [...vehicleAssetIds].reverse()"
           :asset="game.assets[assetId]"
           :game="game"
           :playerId="playerId"
@@ -927,33 +927,12 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
         />
       </div>
       <div class="location-asset-column">
-        <Asset
-          v-for="assetId in nonVehicleAssetIds"
-          :asset="game.assets[assetId]"
+        <ConcealedCard
+          v-for="card in [...knownConcealed].reverse()"
+          :key="card.id"
+          :card="card"
           :game="game"
           :playerId="playerId"
-          :key="assetId"
-          :atLocation="true"
-          @choose="choose"
-        />
-        <Enemy
-          v-for="enemyId in columnEnemies"
-          :key="enemyId"
-          :class="{ 'enemy--massive': massiveIds.has(enemyId), 'enemy--closing-in': closingInIds.includes(enemyId) }"
-          :enemy="game.enemies[enemyId]"
-          :style="{ viewTransitionName: `enemy-${enemyId}` }"
-          :game="game"
-          :playerId="playerId"
-          :atLocation="true"
-          @choose="choose"
-        />
-        <Story
-          v-for="storyId in stories"
-          :key="storyId"
-          :story="game.stories[storyId]"
-          :game="game"
-          :playerId="playerId"
-          :atLocation="true"
           @choose="choose"
         />
         <div v-if="unknownConcealed.length > 0" class="concealed-card-stack">
@@ -965,12 +944,33 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
           <span class="count">{{ unknownConcealed.length }}</span>
         </div>
-        <ConcealedCard
-          v-for="card in knownConcealed"
-          :key="card.id"
-          :card="card"
+        <Story
+          v-for="storyId in [...stories].reverse()"
+          :key="storyId"
+          :story="game.stories[storyId]"
           :game="game"
           :playerId="playerId"
+          :atLocation="true"
+          @choose="choose"
+        />
+        <Enemy
+          v-for="enemyId in [...columnEnemies].reverse()"
+          :key="enemyId"
+          :class="{ 'enemy--massive': massiveIds.has(enemyId), 'enemy--closing-in': closingInIds.includes(enemyId) }"
+          :enemy="game.enemies[enemyId]"
+          :style="{ viewTransitionName: `enemy-${enemyId}` }"
+          :game="game"
+          :playerId="playerId"
+          :atLocation="true"
+          @choose="choose"
+        />
+        <Asset
+          v-for="assetId in [...nonVehicleAssetIds].reverse()"
+          :asset="game.assets[assetId]"
+          :game="game"
+          :playerId="playerId"
+          :key="assetId"
+          :atLocation="true"
           @choose="choose"
         />
       </div>
@@ -1242,9 +1242,22 @@ img.card.source-highlight {
 .location-vehicle-asset-column {
   justify-self: start;
   display: flex;
-  flex-direction: column-reverse;
+  /* In the order seen, top to bottom. Always spread; past three cards' height the cards share that
+     height instead: each one's box shrinks while its card keeps its size, so the next lies over its
+     foot and its name and art stay in view. A hover changes nothing (it spread a tucked column, and
+     the longer column moved the whole map). */
+  flex-direction: column;
+  max-height: calc(var(--card-width) * 0.8 / var(--card-aspect) * 3 + 20px);
   min-width: calc(var(--card-width) * 0.8);
   height: fit-content;
+  > * {
+    min-height: 0;
+    /* painted in order, whatever z-index a card has inside (Enemy.vue's 5) */
+    isolation: isolate;
+  }
+  > :last-child {
+    flex-shrink: 0;
+  }
   &:deep(.card) {
     width: calc(var(--card-width) * 0.8) !important;
   }
@@ -1290,49 +1303,33 @@ img.card.source-highlight {
   &:deep(.enemy--outer .card-frame > .pool .token-pool--clumped) {
     --token-size: var(--scene-enemy-token) !important;
   }
-  &:hover {
-    animation-fill-mode: forwards;
-    > div:not(:last-child) {
-      margin-top: 10px;
-    }
-  }
-
-  animation-fill-mode: fowards;
-
   div {
     transition: all 0.2s;
   }
 
-  > div:not(:last-child) {
-    margin-top: -40px;
+  > div:not(:first-child) {
+    margin-top: 10px;
   }
-  /* Enemies do not overlap: each keeps its health bar above it (EnemyHealthBar) and a scene card's
-     discs hanging below in view, so the gap is the discs' drop (14% of a scene card) plus the bar. */
-  > .enemy--outer:not(:last-child),
-  &:hover > .enemy--outer:not(:last-child) {
+  /* An enemy keeps its health bar above it (EnemyHealthBar) and a scene card's discs hanging below in
+     view, so the gap over it is the discs' drop (14% of a scene card) plus the bar. */
+  > .enemy--outer:not(:first-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.14 + 14px);
   }
   /* Two scene cards: no bar (the health is on the diamond), and the lower card's diamonds rise
      between the upper card's discs (corners, 30% wide) rather than under them: the side diamonds'
      top corners sit 29% in from the sides, so they clear the discs down to 1% above the body's
      bottom edge (measured on the images). */
-  > .enemy--outer:has(.card--scene):not(:last-child),
-  &:hover > .enemy--outer:has(.card--scene):not(:last-child) {
+  > .enemy--outer:has(.card--scene):not(:first-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.2);
   }
-  /* A card right under an enemy (a bystander's asset) is not tucked: the enemy's face covered its name
-     and art, all but the foot. Its gap clears the enemy's discs, as between enemies. */
-  > div:not(.enemy--outer):has(+ .enemy--outer),
-  &:hover > div:not(.enemy--outer):has(+ .enemy--outer) {
+  /* A card right under an enemy (a bystander's asset) clears the enemy's discs. */
+  > .enemy--outer + div:not(.enemy--outer) {
     margin-top: calc(var(--scene-enemy-width) * 0.14 + 4px);
   }
   /* A host whose swarm fanned out (SwarmPile's region round it and its column): the cards above
-     and below stand clear of that region rather than touching it, so where the swarm ends shows.
-     The column is reversed: a card's margin-top is its gap to the one drawn above it. */
-  > .enemy--outer:has(.swarm-pile--fanned):not(:last-child),
-  > .enemy--outer:has(+ .enemy--outer .swarm-pile--fanned),
-  &:hover > .enemy--outer:has(.swarm-pile--fanned):not(:last-child),
-  &:hover > .enemy--outer:has(+ .enemy--outer .swarm-pile--fanned) {
+     and below stand clear of that region rather than touching it, so where the swarm ends shows. */
+  > .enemy--outer:has(.swarm-pile--fanned):not(:first-child),
+  > .enemy--outer:has(.swarm-pile--fanned) + .enemy--outer {
     margin-top: calc(var(--scene-enemy-width) * 0.217 + 12px);
   }
 }
@@ -1346,7 +1343,7 @@ img.card.source-highlight {
   --scene-enemy-width: var(--scene-enemy-width-massive);
 }
 /* Closing in: raised by 45% of its width (its foot then ends 40-70% down the location, clear of the clue
-   disc at the card's bottom right). The top one (last child: the column is reversed) also slides over the
+   disc at the card's bottom right). The top one also slides over the
    card's right side by 30% of its width, past the column gap (10px; none on a phone); a second one hangs
    beside it, or it would cover the clue disc. Transforms, so the column keeps its layout. */
 .location-asset-column > .enemy--closing-in {
@@ -1357,11 +1354,11 @@ img.card.source-highlight {
   transform: translateY(calc(var(--scene-enemy-width-massive) * -0.45));
   filter: drop-shadow(-8px 8px 12px color-mix(in oklch, #7a1016 80%, transparent));
 }
-.location-asset-column > .enemy--closing-in:last-child {
+.location-asset-column > .enemy--closing-in:first-child {
   transform: translate(calc(var(--scene-enemy-width-massive) * -0.3 - 10px), calc(var(--scene-enemy-width-massive) * -0.45));
 }
 @media (max-width: 1100px) and (orientation: portrait) {
-  .location-asset-column > .enemy--closing-in:last-child {
+  .location-asset-column > .enemy--closing-in:first-child {
     transform: translate(calc(var(--scene-enemy-width-massive) * -0.3), calc(var(--scene-enemy-width-massive) * -0.45));
   }
 }
