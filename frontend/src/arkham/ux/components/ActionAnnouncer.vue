@@ -34,7 +34,7 @@ import AttackFaceoffStage from '@/arkham/ux/components/AttackFaceoffStage.vue'
 import EnemyDefeatArt from '@/arkham/ux/components/EnemyDefeatArt.vue'
 import OurDefeatStage from '@/arkham/ux/components/OurDefeatStage.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
-import { mapEntityElement, revealMapElements, revealPlaybackAnchor } from '@/arkham/boardAnchor'
+import { mapCameraSettled, mapEntityElement, revealMapElements, revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
 import LogPartView from '@/arkham/ux/components/LogPart.vue'
@@ -684,6 +684,9 @@ function targetElement(tgt: { id: string; cardId: string | null }): HTMLElement 
   return pile instanceof HTMLElement && pile.classList.contains('swarm-pile') ? pile : host
 }
 
+// The camera's style is on the map only after Vue's flush; then its move is there to wait for.
+const cameraArrives = () => nextTick().then(mapCameraSettled)
+
 async function playEdCutin(
   next: Announcement,
   cameraEngaged: boolean,
@@ -712,7 +715,7 @@ async function playEdCutin(
     })
     if (!allInView) {
       attackCutin.setCamera({ ...prev, tx: 0, ty: 0, zoom: 1, transitionMs: 240, zoomed: false })
-      await wait(240)
+      await cameraArrives()
       attackCutin.setCamera(null)
       chained = false
     }
@@ -727,6 +730,12 @@ async function playEdCutin(
       .map(targetElement)
       .filter((el): el is HTMLElement => el !== null)
   }
+
+  // An enemy attack's row hits nothing yet: its wind-up alone (see onArrive).
+  const windupOnly = ed.direction === 'enemy' && ed.damage === 0 && ed.horror === 0
+  // Its assignment's strike goes straight on from the wind-up the camera still holds.
+  const fromReady = !windupOnly && chained && readyFor !== null && readyFor === ed.attackerId
+  readyFor = null
 
   let ribbonPlacement = ed.ribbonPlacement
   let lungeX = ed.lungeX
@@ -751,14 +760,11 @@ async function playEdCutin(
     ribbonPlacement = computedCam.ribbonPlacement
     lungeX = computedCam.lungeX
     lungeY = computedCam.lungeY
-    if (!reduced) attackCutin.setCamera(computedCam.camera)
+    // A strike from the held wind-up keeps the camera where it is: the attacker, measured pulled
+    // back, would re-aim it, and the blow would land in the middle of that move.
+    if (!reduced && !fromReady) attackCutin.setCamera(computedCam.camera)
   }
 
-  // An enemy attack's row hits nothing yet: its wind-up alone (see onArrive).
-  const windupOnly = ed.direction === 'enemy' && ed.damage === 0 && ed.horror === 0
-  // Its assignment's strike goes straight on from the wind-up the camera still holds.
-  const fromReady = !windupOnly && chained && readyFor !== null && readyFor === ed.attackerId
-  readyFor = null
   attackCutin.setActive({
     ...ed,
     chained,
@@ -771,7 +777,8 @@ async function playEdCutin(
   visible.value = true
 
   if (!fromReady) {
-    await wait(reduced ? 100 : chained ? 300 : 420)
+    // Nothing is struck before the camera is there, however late its move began.
+    await Promise.all([wait(reduced ? 100 : chained ? 300 : 420), cameraArrives()])
     if (!alive) return false
   }
 
@@ -864,7 +871,7 @@ async function playEdCutin(
       transitionMs: 360,
       zoomed: false,
     })
-    await wait(360)
+    await cameraArrives()
   } else {
     await wait(FADE_MS)
   }

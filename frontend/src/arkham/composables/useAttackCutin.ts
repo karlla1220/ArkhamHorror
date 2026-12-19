@@ -308,7 +308,9 @@ const containerStyle = computed(() => {
 })
 const cameraStyle = computed(() => {
   const cam = camera.value
-  if (!cam) return undefined
+  // Not undefined: Vue then takes the whole style attribute off, and the scroller's own drag margins
+  // (Scenario.vue's keepMapPlace) with it, and the map jumps as the cut-in ends.
+  if (!cam) return {}
   return {
     transformOrigin: '0 0',
     transform: `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.zoom})`,
