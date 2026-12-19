@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
+import { localeCatalog } from './localeCatalog.mjs'
 
 const frontend = path.resolve(import.meta.dirname, '..')
 let server
@@ -17,8 +18,8 @@ before(async () => {
     logLevel: 'silent',
     server: { middlewareMode: true, hmr: false, watch: null },
   })
-  english = (await server.ssrLoadModule('/src/locales/en.ts')).default
-  simplifiedChinese = (await server.ssrLoadModule('/src/locales/zh-cn.ts')).default
+  english = await localeCatalog(server, 'en')
+  simplifiedChinese = await localeCatalog(server, 'zh-cn')
 })
 
 after(async () => {

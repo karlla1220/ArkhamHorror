@@ -20,6 +20,7 @@ import {
   type Ref
 } from 'vue';
 import { type Game } from '@/arkham/types/Game';
+import { liveGame } from '@/arkham/liveGame';
 import { type Scenario, type GroupLayout, usesHardExpertReference } from '@/arkham/types/Scenario';
 import { type Story as StoryAttrs } from '@/arkham/types/Story';
 import { type Enemy } from '@/arkham/types/Enemy';
@@ -143,6 +144,8 @@ export interface Props {
   realityAcidLightActive?: boolean
 }
 const props = defineProps<Props>()
+// What the template hands down; the script reads props.game.
+const game = liveGame(() => props.game)
 const allowCurvedPaths = computed(() => {
   const scenarioId = props.scenario.id.replace(/^c(?=:)/, '')
   return scenarioMetadata.find(metadata => metadata.id === scenarioId)?.allowCurvedPaths === true
@@ -701,11 +704,7 @@ function locationOffsetStyle(location: { id: string }) {
   // Apply the user's current rotation so the offset moves with the rotated
   // layout instead of staying in absolute screen space.
   const off = rotateOffset(canonical, rotationSteps.value)
-  const style: Record<string, string> = {}
-  if (off.x !== 0 || off.y !== 0) {
-    style.transform = `translate(${off.x}px, ${off.y}px)`
-  }
-  return style
+  return off.x !== 0 || off.y !== 0 ? { transform: `translate(${off.x}px, ${off.y}px)` } : undefined
 }
 
 function onLocationPointerDown(event: PointerEvent, location: { id: string, group?: { key: string } | null }) {
@@ -1993,9 +1992,12 @@ const spentKeys = computed(() => props.scenario.keys)
 // attached to another location but is still a location on the map, sitting in
 // its own berth cell. Only placements that take a location off the map entirely
 // (InPlayArea) are filtered out here.
-const locations = computed(() => Object.values(props.game.locations).
-  filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos"))
-watch(locations, updateScrollMargins, { flush: 'post' })
+// The same array while no location changed (each keeps its object, shareUnchanged): the
+// watches on it (cell sizes, lines, offsets) then run only when a location does.
+const locations = computed<Game['locations'][string][]>((prev) => sameKeys(prev, Object.values(props.game.locations).
+  filter((a) => (a.placement === null || a.placement.tag === 'AttachedToLocation') && a.label !== "cosmos")))
+// The zoom margins follow the grid's size alone (gridSizeObserver) and the zoom paths; a
+// location coming or going resizes the grid, so no watch on locations here.
 watch(layoutPadding, updateScrollMargins, { flush: 'post' })
 // Cell size, padding and the emissary's formation are in unzoomed units: a pinch or an ease settles them once, at its end.
 watch([locations, rotationSteps, locationsZoom], () => { if (!zoomBusy()) updateCellDimensions() }, { flush: 'post' })
@@ -3475,7 +3477,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
               :game="game"
               :playerId="playerId"
               :location="location"
-              :cellStyle="cosmicEmissaryLocationCellStyles[location.label] ?? {}"
+              :cellStyle="cosmicEmissaryLocationCellStyles[location.label]"
               :canInteract="locationCanInteract(location)"
               :locationsUnlocked="locationsUnlocked"
               :dragging="draggingLocationIds.includes(location.id)"
@@ -3494,7 +3496,7 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
             :playerId="playerId"
             :location="location"
             :gridArea="location.label"
-            :cellStyle="cosmicEmissaryLocationCellStyles[location.label] ?? {}"
+            :cellStyle="cosmicEmissaryLocationCellStyles[location.label]"
             :offsetStyle="locationOffsetStyle(location)"
             :canInteract="locationCanInteract(location)"
             :locationsUnlocked="locationsUnlocked"

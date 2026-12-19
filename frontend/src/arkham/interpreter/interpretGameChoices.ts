@@ -1,3 +1,4 @@
+import { gameState } from '@/arkham/liveGame'
 import { toRaw } from 'vue'
 import { abilityNeedsGhostModal } from '@/arkham/ghostAbility'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
@@ -903,6 +904,7 @@ interface TableInterpretation {
 const tables = new WeakMap<Game, TableInterpretation>()
 
 function interpretTable(game: Game): TableInterpretation {
+  game = gameState(game)
   const key = toRaw(game)
   const cached = tables.get(key)
   if (cached) return cached

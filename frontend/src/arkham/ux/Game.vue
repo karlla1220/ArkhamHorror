@@ -12,6 +12,7 @@ import {
   watch,
 } from 'vue'
 import { useToast } from '@/toasts'
+import { shareUnchanged } from '@/arkham/shareUnchanged'
 import { storeToRefs } from 'pinia'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -1239,7 +1240,9 @@ watch(realityAcidLightMetaActive, () => {
   realityAcidLightOverride.value = null
 })
 
-watch(question, async () => {
+// On every update, not just a new question: an update can move the highlighted card
+// (the hand, the map) while its question and its classes stay the same.
+watch(game, async () => {
   await nextTick()
   updateFocusLight()
 })
@@ -1508,7 +1511,9 @@ function entitiesMoved(previous: Arkham.Game, current: Arkham.Game) {
     || placementChanged(previous.enemies, current.enemies)
 }
 
-function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
+function applyGameUpdate(decodedGame: Arkham.Game, locked: boolean): Arkham.Game {
+  // What did not change keeps its object, so only what changed re-renders (shareUnchanged.ts).
+  const updatedGame = shareUnchanged(game.value, decodedGame)
   const nextGame = locked
     ? { ...updatedGame, question: ArkhamGame.questionsBehindReveal(updatedGame.question, playerId.value ?? '', solo.value) }
     : updatedGame
@@ -1540,6 +1545,7 @@ function applyGameUpdate(updatedGame: Arkham.Game, locked: boolean) {
   } else {
     void apply()
   }
+  return updatedGame
 }
 
 /* `queued` says whether the caller already put this update on the replay queue,
@@ -1581,8 +1587,7 @@ function scheduleApplyUpdate(payload: string, queued: boolean, seq: number) {
       // Behind a revelation: refresh the board but keep the question hidden so the
       // player can't act until they dismiss it. On unlock the queued GameUpdate is
       // replayed (locked === false) and restores the real question + side effects.
-      applyGameUpdate(updatedGame, locked)
-      preloadImages(updatedGame)
+      preloadImages(applyGameUpdate(updatedGame, locked))
       if (!locked) {
         // PlayerTabs owns in-scenario perspective changes so tab routing and
         // return navigation remain coordinated. Campaign/setup screens do not
@@ -2868,7 +2873,11 @@ const continueUI = () => {
   flyThenDismiss(card ? [card] : [], clearRevealState)
 }
 
+// The cards record keeps its object while no card changes (shareUnchanged), so most updates skip this.
+let preloadedCards: Arkham.Game['cards'] | null = null
 function preloadImages(game: Arkham.Game): void {
+  if (game.cards === preloadedCards) return
+  preloadedCards = game.cards
   void loadAllImages(game).catch((e: unknown) => {
     console.error(e)
   })

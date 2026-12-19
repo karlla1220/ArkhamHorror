@@ -1,3 +1,4 @@
+import { gameState } from '@/arkham/liveGame';
 import * as JsonDecoder from 'ts.data.json';
 import { v2Optional, withDefault } from '@/arkham/parser';
 import { LogRow, logRowDecoder } from '@/arkham/types/GameLog';
@@ -222,6 +223,7 @@ const choicesSourceCache = new WeakMap<Game, Map<string, Source | null>>();
 const choicesTooltipCache = new WeakMap<Game, Map<string, string | null>>();
 
 function cachedByPlayer<T>(cache: WeakMap<Game, Map<string, T>>, game: Game, playerId: string, build: () => T): T {
+  game = gameState(game);
   let gameCache = cache.get(game);
   if (!gameCache) {
     gameCache = new Map();
@@ -298,10 +300,13 @@ export function revealedCards(game: Game, playerId: string): Card[] {
   ];
 }
 
+// One list for every seat asked nothing: a new one each update re-rendered whatever reads its choices.
+const NO_CHOICES: Message[] = [];
+
 export function choices(game: Game, playerId: string): Message[] {
   return cachedByPlayer(choicesCache, game, playerId, () => {
     const question = game.question[playerId];
-    return question ? questionChoices(question) : [];
+    return question ? questionChoices(question) : NO_CHOICES;
   });
 }
 
