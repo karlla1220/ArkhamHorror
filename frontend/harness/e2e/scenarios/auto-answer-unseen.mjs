@@ -22,7 +22,7 @@ export async function setup({ engine, debug }) {
 const PROBES = {
   targetBar: '.target-focus-tab',
   reactionTile: '.wide-tile--tone-reaction',
-  dockPanel: '.reaction-stack-panel',
+  dockPanel: '.reaction-stack-panel, .trigger-window-stage',
   dockSkip: '.skip-trigger-btn',
   testScreen: '.skill-test-focus-wrapper',
   choiceModal: '.choice-modal, .question-modal',

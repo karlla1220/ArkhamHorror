@@ -100,9 +100,10 @@ export type Surface =
   | 'idle'
   /** The action dock and the board: a player window, or a triggered action. */
   | 'actions'
-  /** The reaction dock: a timing window's triggers. */
+  /** A timing window's triggers, which hold the game until answered: the centre window
+   *  (`TriggerFocusModal`). Those of an action window stay in the reaction dock (`actions`). */
   | 'triggers'
-  /** Only forced abilities to resolve, one or several: the centre modal (`ForcedTriggerFocusModal`). */
+  /** Only forced abilities to resolve, one or several: the centre modal (`TriggerFocusModal`). */
   | 'forcedTriggers'
   | 'skillTest'
   | 'damageAssignment'

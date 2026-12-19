@@ -36,7 +36,9 @@ export const steps = [
       if (process.env.FILM) film = await c.window('roland', { video: true })
       await c.answer('roland', '[data-dock-category="draw"]')
       await c.until('the fast window', async () => !!surface(await c.read('roland'), 'triggers'))
-      await answerCard(c, 'roland', (p) => p.locator('img.card--can-interact.in-hand').first())
+      // On a phone the window stands over the hand: the card is its row there.
+      if (c.touch) await c.answer('roland', (p) => p.locator('.trigger-window-stage .wide-tile', { hasText: '예견' }))
+      else await answerCard(c, 'roland', (p) => p.locator('img.card--can-interact.in-hand').first())
       // The card to name: the choice window draws the engine's dropdown as rows.
       const paranoia = (p) => p.locator('.choice-modal-stage .wide-tile', { hasText: 'Paranoia' }).first()
       await c.until('the card to name', async () => (await paranoia(c.page('roland')).count()) > 0)

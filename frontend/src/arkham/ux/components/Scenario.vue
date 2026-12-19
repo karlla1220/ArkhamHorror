@@ -99,7 +99,8 @@ import ActionCommandDock from '@/arkham/ux/components/ActionCommandDock.vue';
 import ActionPickerModal from '@/arkham/ux/components/ActionPickerModal.vue';
 import AgendaActAdvanceSpotlight from '@/arkham/ux/components/AgendaActAdvanceSpotlight.vue';
 import GenericChoiceModal from '@/arkham/ux/components/GenericChoiceModal.vue';
-import ForcedTriggerFocusModal from '@/arkham/ux/components/ForcedTriggerFocusModal.vue';
+import PressHint from '@/arkham/ux/components/PressHint.vue';
+import TriggerFocusModal from '@/arkham/ux/components/TriggerFocusModal.vue';
 import TargetPromptBar from '@/arkham/ux/components/TargetPromptBar.vue';
 import { provideEnemyFirstFight } from '@/arkham/composables/useEnemyFirstFight';
 import { provideSkillTestIntro } from '@/arkham/composables/useSkillTestIntro';
@@ -2721,12 +2722,13 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
     <FocusSurfaceBoundary name="GenericChoiceModal" :resetKey="game.scenarioSteps">
       <GenericChoiceModal :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
-    <FocusSurfaceBoundary name="ForcedTriggerFocusModal" :resetKey="game.scenarioSteps">
-      <ForcedTriggerFocusModal :game="game" :playerId="playerId" @choose="choose" />
+    <FocusSurfaceBoundary name="TriggerFocusModal" :resetKey="game.scenarioSteps">
+      <TriggerFocusModal :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
     <FocusSurfaceBoundary name="AgendaActAdvanceSpotlight" :resetKey="game.scenarioSteps">
       <AgendaActAdvanceSpotlight :game="game" :playerId="playerId" @choose="choose" />
     </FocusSurfaceBoundary>
+    <PressHint :game="game" :playerId="playerId" />
     <SkillTestIntro :game="game" :playerId="playerId" />
     <ActionAnnouncer :game="game" :playerId="playerId" />
     <PeerFocusMarks :game="game" :playerId="playerId" />

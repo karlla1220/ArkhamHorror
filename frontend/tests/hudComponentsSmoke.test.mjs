@@ -107,6 +107,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       { default: ActionCommandDock },
       { default: ActionPickerModal },
       { default: PhaseAndReactionDock },
+      { default: TriggerFocusModal },
       { default: TargetPromptBar },
       { default: CharacterThreatCluster },
       { default: InvestigatorHudDock },
@@ -127,6 +128,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       server.ssrLoadModule('/src/arkham/ux/components/ActionCommandDock.vue'),
       server.ssrLoadModule('/src/arkham/ux/components/ActionPickerModal.vue'),
       server.ssrLoadModule('/src/arkham/ux/components/PhaseAndReactionDock.vue'),
+      server.ssrLoadModule('/src/arkham/ux/components/TriggerFocusModal.vue'),
       server.ssrLoadModule('/src/arkham/ux/components/TargetPromptBar.vue'),
       server.ssrLoadModule('/src/arkham/ux/components/CharacterThreatCluster.vue'),
       server.ssrLoadModule('/src/arkham/ux/components/InvestigatorHudDock.vue'),
@@ -224,6 +226,9 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
                 : null,
               h(FocusSurfaceBoundary, { name: 'TargetPromptBar', resetKey: game.scenarioSteps }, () =>
                 h(TargetPromptBar, { game, playerId }),
+              ),
+              h(FocusSurfaceBoundary, { name: 'TriggerFocusModal', resetKey: game.scenarioSteps }, () =>
+                h(TriggerFocusModal, { game, playerId }),
               ),
               h(FocusSurfaceBoundary, { name: 'PhaseAndReactionDock', resetKey: game.scenarioSteps }, () =>
                 h(PhaseAndReactionDock, { game, playerId }),

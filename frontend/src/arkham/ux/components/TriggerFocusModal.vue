@@ -1,8 +1,15 @@
 <script lang="ts" setup>
-/* The surface 'forcedTriggers': a question holding only forced abilities. By the rules
- * there is nothing to decide but, with several, which resolves first; the backend still
- * asks (one button for one), so the centre shows what is about to happen. One: its card,
- * its text and 계속. Several: one tile each, picked in the order they resolve. */
+/* The triggers that hold the game until they are answered, in the centre.
+ *  - 'triggers': a timing window (Lone Wolf as the turn begins). A sheet over the board, which
+ *    stays lit and live, with a row per choice and the skip at its foot. What an action window
+ *    offers beside everything else stays in the reaction dock (PhaseAndReactionDock).
+ *  - 'forcedTriggers': only forced abilities. By the rules there is nothing to decide but, with
+ *    several, which resolves first; the backend still asks (one button for one), so the centre
+ *    shows what is about to happen. One: its card, its text and 계속. Several: one tile each,
+ *    picked in the order they resolve. */
+import { deckTopOwnsChoices, discardOwnsChoices } from '@/arkham/pileChoice'
+import { ForwardIcon } from '@heroicons/vue/20/solid'
+import MuteSkipButton from '@/arkham/ux/components/MuteSkipButton.vue'
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
 import WideCardTile from '@/arkham/ux/components/WideCardTile.vue'
 import { computed, inject, ref, type Ref } from 'vue'
@@ -16,8 +23,9 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import { choicesOf, type InterpretedChoice } from '@/arkham/interpreter'
+import { choicesOf, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
+import * as ArkhamGame from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -36,9 +44,30 @@ const minimized = ref(false)
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const { hub } = useActionHub(() => props.game, () => props.playerId)
 
-const visible = computed(() => !uiLock.value && hub.value.surface === 'forcedTriggers')
-const items = computed(() => (visible.value ? choicesOf(hub.value, 'trigger') : []))
-const single = computed(() => (items.value.length === 1 ? items.value[0] : null))
+const skipAllTriggers = inject<(() => void)>('skipAllTriggers')
+const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
+const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
+
+const isWindow = computed(() => hub.value.surface === 'triggers')
+// A pile every choice is about opens its own list, skip included (pileChoice.ts).
+const pileOwns = computed(() => {
+  const investigator = hub.value.investigatorId ? props.game.investigators[hub.value.investigatorId] : null
+  if (!isWindow.value || !investigator) return false
+  const choices = ArkhamGame.choices(props.game, props.playerId)
+  return discardOwnsChoices(props.game, investigator, choices) || deckTopOwnsChoices(investigator, choices)
+})
+const visible = computed(
+  () => !uiLock.value && !pileOwns.value && (isWindow.value || hub.value.surface === 'forcedTriggers'),
+)
+// Every choice of the window, a muted card's too: it is the only screen that answers it.
+const stack = computed(() => reactionStackOf(hub.value))
+const items = computed(() => {
+  const { forced, objectives, reactions, fasts, other } = stack.value
+  return visible.value ? [...choicesOf(hub.value, 'action'), ...forced, ...objectives, ...reactions, ...fasts, ...other] : []
+})
+const skip = computed(() => (isWindow.value ? stack.value.skipChoice : null))
+const single = computed(() => (!isWindow.value && items.value.length === 1 ? items.value[0] : null))
+const header = computed(() => t(stackHeaderKey(stack.value)))
 
 function title(item: InterpretedChoice): string {
   return choiceRowTitle(item, props.game, dbCards, t, te)
@@ -70,14 +99,14 @@ function choose(index: number) {
 
 <template>
   <FocusStage
-    v-if="visible && items.length > 0"
+    v-if="visible && (items.length > 0 || skip)"
     v-model:minimized="minimized"
-    class="forced-trigger-stage"
-    :variant="single ? 'scene' : 'full'"
-    tone="threat"
-    :label="t('hud.dock.forcedHeader')"
-    :eyebrow="t('hud.dock.forcedBadge')"
-    :title="single ? title(single) : t('hud.dock.forcedHeader')"
+    :class="isWindow ? 'trigger-window-stage' : 'forced-trigger-stage'"
+    :variant="isWindow ? 'modal' : single ? 'scene' : 'full'"
+    :tone="isWindow ? 'default' : 'threat'"
+    :label="header"
+    :eyebrow="isWindow ? undefined : t('hud.dock.forcedBadge')"
+    :title="single ? title(single) : header"
     :question="hub.envelope?.rawQuestion"
   >
     <!-- One forced trigger is the scenario acting on you, as a reveal is: drawn the same way
@@ -102,16 +131,17 @@ function choose(index: number) {
       <div v-if="descHtml(single)" class="ftf-rules" v-html="descHtml(single)" />
     </template>
     <template v-else>
-      <p class="ftf-desc">{{ t('hud.dock.forcedOrder') }}</p>
-      <div class="ftf-list">
+      <p v-if="!isWindow" class="ftf-desc">{{ t('hud.dock.forcedOrder') }}</p>
+      <div v-if="items.length > 0" class="ftf-list">
         <WideCardTile
           v-for="item in items"
           :key="item.index"
           :title="title(item)"
           :image="image(item, 130)"
           :overlay-id="overlayId(item)"
-          :badge="t('hud.dock.forcedBadge')"
-          tone="forced"
+          :badge="item.kind === 'trigger' ? t(triggerBadgeKey(item)) : null"
+          :tone="item.triggerKind"
+          :kind="(item.sourceRef ?? item.targetRef)?.kind"
           :note="item.sourceRef?.isGhost ? t('hud.dock.resolving') : null"
           :desc-html="descHtml(item)"
           @mouseenter="highlight.setHoverIds(item.highlightIds)"
@@ -121,7 +151,23 @@ function choose(index: number) {
       </div>
     </template>
 
-    <template v-if="single" #actions>
+    <template v-if="skip" #actions>
+      <button type="button" class="fs-btn skip-trigger-btn" :disabled="Boolean(skipAllInProgress)" @click="choose(skip.index)">
+        {{ skip.message.tag === 'SkipTriggersButton' ? t('investigator.skipTriggers') : title(skip) }}
+      </button>
+      <button
+        v-if="skipAllAvailable && !skipAllInProgress && skipAllTriggers"
+        type="button"
+        class="fs-btn ftf-skip-all"
+        v-tooltip="t('investigator.skipAllTriggers')"
+        :aria-label="t('investigator.skipAllTriggers')"
+        @click="skipAllTriggers()"
+      >
+        <ForwardIcon aria-hidden="true" />
+      </button>
+      <MuteSkipButton :game="game" :playerId="playerId" />
+    </template>
+    <template v-else-if="single" #actions>
       <button type="button" class="fs-primary ftf-continue-btn" @click="choose(single.index)">
         {{ t('hud.revealModal.continue') }} →
       </button>
@@ -171,6 +217,14 @@ function choose(index: number) {
 .ftf-continue-btn {
   min-width: 170px;
 }
+.ftf-skip-all {
+  padding-inline: 12px;
+}
+.ftf-skip-all svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
 .ftf-desc {
   margin: 0;
   line-height: 1.5;
@@ -179,6 +233,5 @@ function choose(index: number) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
 }
 </style>

@@ -14,8 +14,10 @@ const SURFACE_CLASSES = {
   'action-picker-backdrop': 'actionPicker',
   // The target prompt's list in front (TargetPromptBar), on the 전체 선택 화면.
   'target-prompt-stage': 'targetPrompt',
-  // Only forced abilities in the question (ForcedTriggerFocusModal).
+  // Only forced abilities in the question (TriggerFocusModal).
   'forced-trigger-stage': 'forcedTriggers',
+  // A timing window's triggers, in the centre (TriggerFocusModal).
+  'trigger-window-stage': 'triggers',
   // The 선택 창 (ChoiceModal), on the 전체 선택 화면.
   'choice-modal-stage': 'choiceWindow',
 }
@@ -40,7 +42,7 @@ function readScreen(surfaceClasses) {
   for (const el of document.querySelectorAll('.spotlight')) {
     if (visible(el)) surfaces.push({ kind: 'drawSpotlight', label: el.querySelector('.spotlight__title')?.textContent?.trim() ?? '' })
   }
-  // So is the reaction stack while it offers triggers.
+  // So is the reaction dock while it offers an action window's triggers.
   for (const el of document.querySelectorAll('.reaction-stack-panel')) {
     if (visible(el) && el.querySelector('.stack-header')) surfaces.push({ kind: 'triggers', label: el.querySelector('.stack-header__title')?.textContent?.trim() ?? '' })
   }

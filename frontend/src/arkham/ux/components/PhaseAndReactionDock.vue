@@ -13,7 +13,7 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import { mutedCardCodes, reactionStackOf, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { mutedCardCodes, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -43,14 +43,14 @@ const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
 const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 
-// While the skill test owns the screen it shows the reaction/timing UI itself,
-// so the right-rail duplicate panel stays out (one place for triggers). Forced-only
-// questions are the centre modal's (ForcedTriggerFocusModal).
+// Only an action window's triggers stand here, beside everything else the seat can do. A question
+// that holds the game until it is answered has a screen of its own: a timing window and forced
+// abilities the centre (TriggerFocusModal), a test's the skill test screen.
 // A pile every choice is about (a discard pile, the deck's revealed top card) owns them too: its
 // list opens and holds them (pileChoice.ts).
-const skillTestOwnsReactions = computed(() => {
+const ownedElsewhere = computed(() => {
   if (uiLock.value) return false
-  if (hub.value.surface === 'skillTest' || hub.value.surface === 'forcedTriggers') return true
+  if (['skillTest', 'triggers', 'forcedTriggers'].includes(hub.value.surface)) return true
   const investigator = hub.value.investigatorId ? props.game.investigators[hub.value.investigatorId] : null
   const choices = ArkhamGame.choices(props.game, props.playerId)
   return !!investigator && (discardOwnsChoices(props.game, investigator, choices) || deckTopOwnsChoices(investigator, choices))
@@ -62,48 +62,14 @@ const phaseStep = computed(() => props.game.phaseStep)
 const stack = computed(() => reactionStackOf(hub.value, mutedCardCodes(props.game, props.playerId)))
 
 const triggerGroups = computed(() => {
-  const groups: Array<{
-    kind: 'forced' | 'objective' | 'reaction' | 'fast' | 'other'
-    badge: string
-    items: InterpretedChoice[]
-  }> = []
-
-  if (stack.value.forced.length > 0) {
-    groups.push({
-      kind: 'forced',
-      badge: t('hud.dock.forcedBadge'),
-      items: stack.value.forced,
-    })
-  }
-  if (stack.value.objectives.length > 0) {
-    groups.push({
-      kind: 'objective',
-      badge: t('hud.dock.objectiveBadge'),
-      items: stack.value.objectives,
-    })
-  }
-  if (stack.value.reactions.length > 0) {
-    groups.push({
-      kind: 'reaction',
-      badge: t('hud.dock.reactionBadge'),
-      items: stack.value.reactions,
-    })
-  }
-  if (stack.value.fasts.length > 0) {
-    groups.push({
-      kind: 'fast',
-      badge: t('hud.dock.fastBadge'),
-      items: stack.value.fasts,
-    })
-  }
-  if (stack.value.other.length > 0) {
-    groups.push({
-      kind: 'other',
-      badge: t('hud.dock.triggerBadge'),
-      items: stack.value.other,
-    })
-  }
-  return groups
+  const { forced, objectives, reactions, fasts, other } = stack.value
+  return [
+    { kind: 'forced', items: forced },
+    { kind: 'objective', items: objectives },
+    { kind: 'reaction', items: reactions },
+    { kind: 'fast', items: fasts },
+    { kind: 'other', items: other },
+  ].filter((g) => g.items.length > 0)
 })
 
 const hasTriggers = computed(() => triggerGroups.value.length > 0 || stack.value.skipChoice !== null)
@@ -111,15 +77,7 @@ const showSkipAll = computed(
   () => Boolean(stack.value.skipChoice && skipAllAvailable?.value && !skipAllInProgress?.value),
 )
 
-// What the stack offers, not the engine's window names ("차례 중 · 신속 플레이어 행동 기회"):
-// engine terms are never shown (AGENTS.md, Screen rules: text choices).
-const windowHeader = computed(() => {
-  if (stack.value.forced.length > 0) return t('hud.dock.forcedHeader')
-  if (stack.value.reactions.length > 0) return t('hud.dock.reactionHeader')
-  if (stack.value.objectives.length > 0) return t('hud.dock.objectiveHeader')
-  if (stack.value.fasts.length > 0) return t('hud.dock.fastHeader')
-  return t('hud.dock.timingHeader')
-})
+const windowHeader = computed(() => t(stackHeaderKey(stack.value)))
 
 // Whom the table waits on is the table-status hub's (TurnIndicator). These stay on the
 // board's hub: the seats a one-player, many-seat game can switch to and answer now.
@@ -194,7 +152,7 @@ function triggerChoice(index: number) {
 
 <template>
   <aside class="phase-reaction-dock" :aria-label="t('hud.dock.ariaLabel')">
-    <div v-if="!skillTestOwnsReactions && (hasTriggers || otherSeatAlerts.length > 0)" class="reaction-stack-panel" data-game-actionable="true">
+    <div v-if="!ownedElsewhere && (hasTriggers || otherSeatAlerts.length > 0)" class="reaction-stack-panel" data-game-actionable="true">
       <div v-if="hasTriggers" class="stack-header" :class="{ 'stack-header--forced': stack.forced.length > 0, 'stack-header--reaction': stack.forced.length === 0 && stack.reactions.length > 0 }">
         <span class="stack-header__title">{{ windowHeader }}</span>
         <span v-if="stack.forced.length + stack.reactions.length + stack.fasts.length + stack.objectives.length > 0" class="stack-header__count">
@@ -209,7 +167,7 @@ function triggerChoice(index: number) {
           :title="itemTitle(item)"
           :image="itemThumbnail(item)"
           :overlay-id="itemOverlayId(item)"
-          :badge="group.badge"
+          :badge="t(triggerBadgeKey(item))"
           :tone="group.kind"
           :note="item.sourceRef?.isGhost ? t('hud.dock.resolving') : null"
           :desc-html="itemDescHtml(item)"

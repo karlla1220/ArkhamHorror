@@ -767,13 +767,14 @@ function classifySingleChoice(
   }
 }
 
-/** The surfaces that leave the board free (no central modal of a question's own). */
+/** The surfaces that leave the board's cards pressable for their own choices: none asked, an action
+ *  window, or a timing window (its window stands over a live board). */
 export const isBoardSurface = (surface: Surface) => surface === 'idle' || surface === 'actions' || surface === 'triggers'
 
 /* Whether the screen that owns a question draws its ability choices (kind 'action' or 'trigger')
  * itself, so that no card needs a button of its own to offer one: the action dock lists every
- * action by category and the reaction dock every trigger (actions, triggers), the forced modal its
- * forced triggers, the skill test screen its reactions and fast plays, and the choice screens every
+ * action by category and the reaction dock every trigger (actions), the trigger window every choice of
+ * a timing window (triggers), the forced modal its forced triggers, the skill test screen its reactions and fast plays, and the choice screens every
  * choice as a row. A surface that answers false here must never be given one (protocolFixtures
  * test, corpus triage): a card's ability button would be its only way in. */
 export function surfaceDrawsAbilities(surface: Surface, kind: 'action' | 'trigger'): boolean {
@@ -839,7 +840,7 @@ function decideSurface(game: Game, envelope: QuestionEnvelope | null, choices: I
     if (menu) return 'genericChoice'
     if (has('target')) return 'targetPrompt'
     // Nothing to decide but which forced ability first (no skip, no reaction beside it):
-    // the centre, not the reaction dock kept clear for the optional windows.
+    // a scene of its own, not the window that can be passed.
     return choices.every((c) => c.kind === 'trigger' && c.triggerKind === 'forced') ? 'forcedTriggers' : 'triggers'
   }
   const noOptionButDone = choices.every((c) => c.kind !== 'option' || c.isSkipOrDone)
@@ -1065,6 +1066,54 @@ export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }, muted:
     other: [...triggers.filter((c) => c.triggerKind === 'other' || c.triggerKind === null), ...otherSkips],
     skipChoice,
     windowTags: [...new Set(triggers.flatMap((c) => c.windowTags))],
+  }
+}
+
+/** What a stack offers, as the header's key under `hud.dock` (the dock, the trigger window, the
+ *  skill test screen): never the engine's window names (AGENTS.md, Screen rules: text choices). */
+export function stackHeaderKey(stack: ReactionStackBuckets): string {
+  if (stack.forced.length > 0) return 'hud.dock.forcedHeader'
+  if (stack.reactions.length > 0) return 'hud.dock.reactionHeader'
+  if (stack.objectives.length > 0) return 'hud.dock.objectiveHeader'
+  if (stack.fasts.length > 0) return 'hud.dock.fastHeader'
+  return 'hud.dock.timingHeader'
+}
+
+/** A trigger row's badge, as its key under `hud.dock`. */
+export function triggerBadgeKey(choice: InterpretedChoice): string {
+  const kind = choice.triggerKind
+  return `hud.dock.${kind === null || kind === 'other' ? 'trigger' : kind}Badge`
+}
+
+/** What this seat has to answer before anything else on the board does something, as the key of
+ *  the line a press elsewhere shows (PressHint.vue); null when nothing of its own holds it: no
+ *  question, or an action window, where the board itself is the answer. */
+export function answerFirstKey(hub: SeatInterpretation): string | null {
+  if (!hub.envelope || hub.envelope.isPlayerWindow) return null
+  switch (hub.surface) {
+    case 'idle':
+    case 'dedicatedScreen':
+      return null
+    case 'triggers':
+      return hub.allChoices.some((c) => c.triggerKind === 'reaction') ? 'hud.answerFirst.reaction' : 'hud.answerFirst.trigger'
+    case 'forcedTriggers':
+      return 'hud.answerFirst.forced'
+    case 'actions':
+    case 'targetPrompt':
+      return 'hud.answerFirst.target'
+    case 'damageAssignment':
+      return 'hud.answerFirst.damage'
+    case 'skillTest':
+      return 'hud.answerFirst.skillTest'
+    case 'cardReveal':
+    case 'structuredPicker':
+    case 'agendaAct':
+    case 'genericChoice':
+      return 'hud.answerFirst.choice'
+    default: {
+      const _exhaustive: never = hub.surface
+      return _exhaustive
+    }
   }
 }
 

@@ -70,6 +70,15 @@
     "menu": "다음부터 묻지 않기 메뉴",
     "menuTitle": "다음부터 묻지 않기"
   },
+  "answerFirst": {
+    "reaction": "먼저 반응 격발을 선택하세요",
+    "trigger": "먼저 격발을 선택하세요",
+    "forced": "먼저 강제 효과를 해결하세요",
+    "target": "먼저 대상을 선택하세요",
+    "damage": "먼저 피해와 공포를 할당하세요",
+    "skillTest": "먼저 테스트를 진행하세요",
+    "choice": "먼저 선택을 마치세요"
+  },
   "dock": {
     "ariaLabel": "단계 및 반응 스택",
     "forcedBadge": "강제 격발",
