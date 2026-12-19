@@ -29,6 +29,8 @@ From backend state (reproducible):
 | 포커스 화면 (focus stage) | The shared shell of the modal surfaces | `FocusStage.vue` |
 | 공개 (reveal) | A card the backend reveals (`GameCard` / `GameCardOnly`). Every seat shows it and closes its own with 계속; a Hidden card only the seat `GameCardOnly` names | `CardRevealFocusModal.vue` (not the surface `cardReveal`, which is a `Read` / `ChooseOneWizard` question, drawn by the 선택 창) |
 | 선택 창 (choice window) | The fallback for every question no other surface draws (story reads, amounts, searches, focused cards and tokens, a skill test's buttons outside its screen), on the 전체 선택 화면 (it was upstream's draggable window until 2026-12-15) | `ChoiceModal.vue` → `Question.vue` |
+| 격발 창 (trigger window) | A timing window's triggers, which hold the game until answered: a sheet in the centre (from the bottom on a phone) over the live board. An action window's triggers, beside everything else the seat can do, stay in the reaction dock at the top right | surface `triggers`, `TriggerFocusModal.vue`; the dock `PhaseAndReactionDock.vue` |
+| 누름 안내 (press hint) | The line shown where a press did nothing because this seat's question comes first; the screen that asks, or its pill, lights once. Which line follows from the question | `PressHint.vue`, `answerFirstKey` |
 | 진행 장면 (advance spotlight) | An agenda or act being resolved | surface `agendaAct` |
 | 대기 표시 (waiting indicator) | Whom the table waits on: turn indicator, tab light, choice mirror | `seatQuestions`, `TurnIndicator.vue`, `TabBusyLight.vue` |
 | 알약 (pill) | A minimised focus stage, stacked at the board's top-right | `MinimizedPill.vue` |
