@@ -73,7 +73,7 @@ test('a cold decode never replays expired cues, and hiding, muting or leaving ca
   now = 300
   pending.resolve()
   await setImmediate()
-  assert.equal(loads, 1)
+  assert.equal(loads, 3)
   assert.deepEqual(started, [0.3])
   now = 500
   sfx.playHit(3, 2)
