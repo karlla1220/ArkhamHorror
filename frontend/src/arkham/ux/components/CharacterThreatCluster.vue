@@ -227,7 +227,9 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
 
 /* Hovered on the board, or a threat row playing back on it (재생): above its neighbours. */
 .engaged-enemy-thumb--highlighted,
-.engaged-enemy-thumb--playing-threat {
+.engaged-enemy-thumb--playing-threat,
+/* for the whole cut-in: its order must not change between the wind-up and the blow */
+.engaged-enemy-thumb[data-attack-cutin] {
   z-index: 6;
 }
 
