@@ -15,8 +15,8 @@
  * halfway. Each tuft lights at the inverse of that easing for its place on the path.
  * Only opacity and transform (with the motion-path offset) animate.
  *
- * A + or 0 is gold dust. A decrease sheds embers along the same path, whether the
- * test ultimately passes or fails.
+ * A + or 0 is a flux of gold dust, a decrease one of embers, whether the test
+ * ultimately passes or fails.
  *
  * Sound follows the same phases in this window (sfx.ts): the stream's light sounds as it
  * leaves (a shimmer, lower and darker for red); the caller sounds the hit.
@@ -137,10 +137,7 @@ export function createBeamLayer() {
   const sprite = () => `${(Math.floor(Math.random() * TUFTS_PER_PALETTE) / (TUFTS_PER_PALETTE - 1)) * 100}%`
 
   function stream(from: Pt, to: Pt, { palette, curved }: BeamOptions) {
-    const falling = palette === 'red'
     const path = beamPath(from, to, curved)
-    // Tufts rotate with their path. On a leftward flight their local y points up.
-    const drift = falling ? 18 * Math.sign(to[0] - from[0]) : 3
     const head = part(`st-beam-head st-beam-head--${palette}`)
     head.style.setProperty('offset-path', `path('${path}')`)
     const arrived = play(head, [{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: TRAVEL, easing: EASE_CSS })
@@ -158,8 +155,9 @@ export function createBeamLayer() {
       const r = gauss() * 25
       const curl = gauss() * 30
       const s = 0.75 + (1 - d) * 0.45 + Math.random() * 0.2 // wider at the tail
-      const dx = gauss() * 8
-      const dy = gauss() * 8 + drift
+      // A flux, not falling sparks: a tuft turns with the path, so +x carries it on toward the number.
+      const dx = 12 + gauss() * 8
+      const dy = gauss() * 6
       const tuft = part(`st-beam-tuft st-beam-tuft--${palette}`)
       tuft.style.setProperty('offset-path', `path('${path}')`)
       tuft.style.setProperty('offset-distance', `${(d * 100).toFixed(1)}%`)

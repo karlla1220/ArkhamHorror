@@ -23,6 +23,7 @@
  * decides what the test is, only how fast its end state is shown (AGENTS.md). */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SkillTestGrip from './fx/SkillTestGrip.vue'
 import SkillTestVerdict from './fx/SkillTestVerdict.vue'
 import Token from '@/arkham/ux/components/Token.vue'
 import { audioContext, playSfx, preloadSfx, sfxUrl } from '@/arkham/sfx'
@@ -566,12 +567,10 @@ onBeforeUnmount(() => {
     class="st-duel"
     :class="{ 'st-duel--win': verdict === 'success', 'st-duel--lose': verdict === 'failure' }"
   >
-    <SkillTestVerdict
-      v-if="results && verdictPhase !== 'pending'"
-      class="st-duel__band"
-      :success="results.skillTestResultsSuccess"
-      :playing="verdictPhase === 'revealing'"
-    />
+    <template v-if="results && verdictPhase !== 'pending'">
+      <SkillTestVerdict v-if="results.skillTestResultsSuccess" :playing="verdictPhase === 'revealing'" />
+      <SkillTestGrip v-else :playing="verdictPhase === 'revealing'" />
+    </template>
     <div class="st-duel__side">
       <span class="st-duel__label"><slot name="skill-label" /></span>
       <div class="st-duel__value-row">
@@ -640,7 +639,8 @@ onBeforeUnmount(() => {
 
 .st-duel__side {
   position: relative;
-  z-index: 1;
+  /* over a failed test's tentacles (SkillTestGrip) */
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
