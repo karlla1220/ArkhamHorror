@@ -281,13 +281,15 @@ const horror = computed(() => (props.asset.tokens[TokenType.Horror] || 0) + prop
 
 const doomed = computed(() => assetWillBeDefeated(props.asset))
 
+// At 0 a token only covers the art: the enlarged card tells what is left (cardState). It stays while
+// a question asks for it, as what to press.
 const forcedTokenItems = computed<TokenPoolItem[]>(() => [
   {
     key: 'health',
     type: 'health',
     removeToken: 'Damage',
     amount: damage.value || 0,
-    force: !isSpirit.value && (cardCode.value == 'c07189' || (props.asset.health !== null || (damage.value || 0) > 0)),
+    force: !isSpirit.value && healthAction.value !== -1,
     class: { 'health--can-interact': healthAction.value !== -1 },
   },
   {
@@ -295,7 +297,7 @@ const forcedTokenItems = computed<TokenPoolItem[]>(() => [
     type: 'sanity',
     removeToken: 'Horror',
     amount: horror.value || 0,
-    force: !isSpirit.value && (cardCode.value == 'c07189' || (props.asset.sanity !== null || (horror.value || 0) > 0)),
+    force: !isSpirit.value && sanityAction.value !== -1,
     class: { 'sanity--can-interact': sanityAction.value !== -1 },
   },
 ])
