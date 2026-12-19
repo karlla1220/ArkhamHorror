@@ -2,7 +2,6 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { artCrop, cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
-import { enemyArtImage } from '@/arkham/enemyArt'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { renderLogPart } from '@/arkham/logTranscript'
@@ -300,7 +299,7 @@ function buildTargetChip(ref: LogRef): AttackCutinTarget {
     id,
     cardId: ref.cardId,
     name: code ? lookupCardName(dbCards, code, code) : id,
-    image: code ? enemyArtImage(thumbOf(cardImage(code), 240)) : null,
+    image: code ? thumbOf(cardImage(code), 240) : null,
     isInvestigator: false,
     crop: code ? artCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code, code) : undefined,
   }
@@ -323,7 +322,7 @@ function enemyAttackCutin(
     attackerId: enemyId,
     attackerCardId: enemy?.cardId ?? enemyRef?.cardId ?? null,
     attackerName: enemyCode ? lookupCardName(dbCards, enemyCode, enemyCode) : '',
-    attackerImage: enemyCode ? enemyArtImage(thumbOf(cardImage(enemyCode), RIBBON_ART_PX)) : null,
+    attackerImage: enemyCode ? thumbOf(cardImage(enemyCode), RIBBON_ART_PX) : null,
     attackerFaceoffImage: enemyCode ? cardImage(enemyCode) : null,
     attackerArtPosition: enemyCode ? artCrop('enemy', enemyCode) : undefined,
     weaponName: null,
@@ -414,7 +413,7 @@ function buildAttackCutin(
             : null,
         verb: t('hud.announce.verb.enemyDefeated'),
         // Its illustration full-bleed, cropped from the printed card (a thumbnail would blur).
-        targets: [{ ...targetChip, image: targetRef.cardCode ? enemyArtImage(cardImage(targetRef.cardCode)) : targetChip.image }],
+        targets: [{ ...targetChip, image: targetRef.cardCode ? cardImage(targetRef.cardCode) : targetChip.image }],
         damage,
         horror: 0,
         defeat: { cause, preShots, strikeAtMs, finisherAtMs, sceneMs, sentence },
