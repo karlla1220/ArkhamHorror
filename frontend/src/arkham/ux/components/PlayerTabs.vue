@@ -744,6 +744,8 @@ ul.tabs__header > li.tab--has-actions {
 }
 
 .switch-investigators {
+  display: grid;
+  place-items: center;
   height: 100%;
   background: none;
   border: none;

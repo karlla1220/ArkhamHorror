@@ -3,6 +3,7 @@ import { encounterBack } from '@/arkham/cardArt'
 import { rememberEncounterDraw } from '@/arkham/cardFlight'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LineIcon from '@/arkham/ux/components/LineIcon.vue'
 import MinimizedPill from '@/arkham/ux/components/MinimizedPill.vue'
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
 import HybridCard from '@/arkham/ux/components/HybridCard.vue'
@@ -503,7 +504,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         :aria-label="t('hud.genericChoice.minimize')"
         @click="minimized = true"
       >
-        —
+        <LineIcon name="minus" />
       </button>
     </div>
 
@@ -712,6 +713,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 }
 
 .target-prompt-bar__minimize {
+  display: grid;
+  place-items: center;
   margin-left: auto;
   padding: 0 8px;
   border: 0;
