@@ -1319,6 +1319,12 @@ img.card.source-highlight {
   &:hover > .enemy--outer:has(.card--scene):not(:last-child) {
     margin-top: calc(var(--scene-enemy-width) * 0.2);
   }
+  /* A card right under an enemy (a bystander's asset) is not tucked: the enemy's face covered its name
+     and art, all but the foot. Its gap clears the enemy's discs, as between enemies. */
+  > div:not(.enemy--outer):has(+ .enemy--outer),
+  &:hover > div:not(.enemy--outer):has(+ .enemy--outer) {
+    margin-top: calc(var(--scene-enemy-width) * 0.14 + 4px);
+  }
   /* A host whose swarm fanned out (SwarmPile's region round it and its column): the cards above
      and below stand clear of that region rather than touching it, so where the swarm ends shows.
      The column is reversed: a card's margin-top is its gap to the one drawn above it. */

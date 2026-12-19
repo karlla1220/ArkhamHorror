@@ -2692,7 +2692,7 @@ const referenceAbout = computed(() => ({
 }))
 const isReferenceChoice = (c: InterpretedChoice) => choiceIsAbout(c, referenceAbout.value)
 const referenceHasChoice = computed<boolean>(() => actionHub.hub.value.allChoices.some(isReferenceChoice))
-const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub.value.allChoices, isReferenceChoice))
+const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub.value, isReferenceChoice))
 </script>
 
 <template>

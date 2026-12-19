@@ -27,6 +27,7 @@ import { withParticle } from '@/arkham/particle'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { useActionHub, useTableStatus } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
+import { useFitLine } from '@/arkham/composables/useFitLine'
 import { useDebug } from '@/arkham/debug'
 import { formatContent, imgsrc } from '@/arkham/helpers'
 import { signedValue } from '@/arkham/skillTestPlayback'
@@ -598,6 +599,10 @@ const causeVerb = computed(() =>
     : t(`hud.skillTest.cause.${cause.value.kind}`),
 )
 
+// One line where the head is wide enough for it at a phone's size (a fold, a desktop); a phone wraps it.
+const causeLineEl = ref<HTMLElement | null>(null)
+useFitLine(causeLineEl, () => [cause.value.name, causeTargetName.value, causeVerb.value].join(' '), () => 16.8)
+
 const causeChip = computed(() =>
   cause.value.kind === 'action' && props.skillTest.action
     ? `${t('hud.skillTest.cause.action')} · ${t(`hud.skillTest.actionName.${props.skillTest.action}`, props.skillTest.action)}`
@@ -1003,7 +1008,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
            width lets it be: which card a press opens is the name pressed. On a phone the card
            itself stands at the head's start (mockup D). -->
       <template #heading>
-      <p v-if="cause.name" class="st-cause-line">
+      <p v-if="cause.name" ref="causeLineEl" class="st-cause-line">
         <template v-for="(ref, i) in [causeSeal ?? { code: null, name: cause.name, image: null, crop: '' }, causeTarget].filter(Boolean)" :key="i">
           <button
             type="button"

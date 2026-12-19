@@ -220,3 +220,15 @@ export async function logTail(c, seat, view = null) {
   await c.press(p.locator('[aria-controls="game-log-sidebar"][aria-expanded="true"]').first())
   return tail
 }
+
+// Upkeep's draws show as reveals or draw spotlights that wait for a press: close them as they come.
+export function closeReveals(c) {
+  let on = true
+  const done = (async () => {
+    while (on) {
+      for (const n of c.names) await c.page(n).locator('.crf-backdrop .crf-continue-btn, .spotlight .spotlight__ok').first().click({ timeout: 200 }).catch(() => {})
+      await c.sleep(200)
+    }
+  })()
+  return async () => { on = false; await done }
+}
