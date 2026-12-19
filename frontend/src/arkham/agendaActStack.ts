@@ -40,6 +40,19 @@ function resolvedSideImage(card: Card): string {
   return cardImg(resolvedSideArt(art))
 }
 
+// cardDefs is every card (~16k): looked up by code once per list, not scanned per card.
+const defsIndex = new WeakMap<readonly CardDef[], Map<string, CardDef>>()
+function defsByCode(cardDefs: readonly CardDef[]): Map<string, CardDef> {
+  let index = defsIndex.get(cardDefs)
+  if (!index) {
+    index = new Map()
+    // The first def wins, as Array.find did.
+    for (const def of cardDefs) if (!index.has(def.cardCode)) index.set(def.cardCode, def)
+    defsIndex.set(cardDefs, index)
+  }
+  return index
+}
+
 export function deckStack(
   kind: 'Agenda' | 'Act',
   current: { id: string; step: number; image: string },
@@ -48,8 +61,8 @@ export function deckStack(
   cardDefs: readonly CardDef[],
 ): DeckStack {
   const remaining = remainingStack.filter((c) => asCardCode(c) !== current.id)
-  const cardDefFor = (code: string) =>
-    cardDefs.find((def) => def.cardCode === code || def.cardCode === code.replace(/^c/, ''))
+  const byCode = defsByCode(cardDefs)
+  const cardDefFor = (code: string) => byCode.get(code) ?? byCode.get(code.replace(/^c/, ''))
   const cardStage = (code: string): number | null => cardDefFor(code)?.stage ?? null
   // Cards sharing a stage are usually branch alternatives (only one of "All In" /
   // "Fold" is ever played), so they share a pip. Same-stage cards that also share

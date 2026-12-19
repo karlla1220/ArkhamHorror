@@ -57,7 +57,7 @@ export function escapeIconPlaceholders(text: string): string {
   return text.replace(iconPlaceholder, "{'{'}$1{'}'}")
 }
 
-function normalizeIconPlaceholders<T>(value: T): T {
+export function normalizeIconPlaceholders<T>(value: T): T {
   if (typeof value === 'string') return escapeIconPlaceholders(value) as T
   if (Array.isArray(value)) return value.map(normalizeIconPlaceholders) as T
   if (value && typeof value === 'object') {

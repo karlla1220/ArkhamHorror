@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { shareUnchanged } from '@/arkham/shareUnchanged'
+import { sameKeys } from '@/arkham/ux/components/groupKeys'
 import { useCardView } from '@/arkham/composables/useCardView'
 import { useI18n } from 'vue-i18n'
 import { onBeforeUnmount, ComputedRef, ref, computed, watch, nextTick } from 'vue'
@@ -249,14 +251,14 @@ function isAbility(v: Message): v is AbilityLabel {
   return false
 }
 
-const abilities = computed(() => {
-  return choices.value.reduce<AbilityMessage[]>((acc, v, i) => {
+const abilities = computed<AbilityMessage[]>((prev) => {
+  return shareUnchanged(prev, choices.value.reduce<AbilityMessage[]>((acc, v, i) => {
     if (isAbility(v)) {
       return [...acc, { contents: v, displayAsAction: false, index: i }]
     }
 
     return acc
-  }, [])
+  }, []))
 })
 
 const hasObjective = computed(() =>
@@ -311,7 +313,7 @@ const attachedKeys = computed(() => {
   )
 })
 
-const stories = computed(() => gameIndexes.value.storyIdsByLocation.get(props.location.id) ?? [])
+const stories = computed<string[]>((prev) => sameKeys(prev, [...(gameIndexes.value.storyIdsByLocation.get(props.location.id) ?? [])]))
 
 const treacheries = computed(() => {
   const treacheryIds = props.location.treacheries
@@ -492,11 +494,11 @@ const breaches = computed(() => {
 
   return 0
 })
-const investigators = computed(() => {
-  return [...new Set(props.location.investigators)]
+const investigators = computed<Game['investigators'][string][]>((prev) => sameKeys(prev,
+  [...new Set(props.location.investigators)]
     .map((i) => props.game.investigators[i])
-    .filter((i) => i && i.placement.tag === 'AtLocation')
-})
+    .filter((i) => i && i.placement.tag === 'AtLocation'),
+))
 
 
 const floodLevel = computed(() => {
@@ -529,7 +531,7 @@ const cardDrop = cardDropHandlers(props.game.id, () => locationTarget(props.loca
 const removeAttrs = (token: string, count: number) =>
   debug.active && count > 0
     ? removeDragAttrs(locationTarget(props.location.id), token, count)
-    : {}
+    : undefined
 
 /* What the pool shows while one of its tokens is in flight off this location. */
 const inFlight = (token: string, count: number) =>

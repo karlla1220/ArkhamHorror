@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { shareUnchanged } from '@/arkham/shareUnchanged'
+import { sameKeys } from '@/arkham/ux/components/groupKeys'
 import { useCardView, useOpenChoices } from '@/arkham/composables/useCardView'
 import { computed, ref } from 'vue';
 import { useFinePointer } from '@/arkham/composables/useLayout'
@@ -104,12 +106,12 @@ const hasCardOptions = computed(
   () => (cardStore.cards.find((def) => def.cardCode === cardCode.value)?.options?.length ?? 0) > 0
 )
 const isTheBeyond = computed(() => cardCode.value === 'c90052')
-const investigators = computed(() => Object.values(props.game.investigators).filter((i) => {
+const investigators = computed<Game['investigators'][string][]>((prev) => sameKeys(prev, Object.values(props.game.investigators).filter((i) => {
   if (i.placement.tag === 'InVehicle') return i.placement.contents === id.value
   if (i.placement.tag === 'AttachedToAsset') return i.placement.contents[0] === id.value
 
   return false
-}))
+})))
 const marketPopoverShown = ref(false)
 const knownMarketDeck = computed(() => props.asset.knownMarketDeck ?? [])
 const marketDeckCardImage = (card: ArkhamCard) => imgsrc(cardToImage(card))
@@ -239,8 +241,8 @@ function isAbility(v: Message): v is AbilityLabel {
   return false
 }
 
-const abilities = computed(() => {
-  return choices
+const abilities = computed<AbilityMessage[]>((prev) => {
+  return shareUnchanged(prev, choices
     .value
     .reduce<AbilityMessage[]>((acc, v, i) => {
       if (isAbility(v)) {
@@ -248,7 +250,7 @@ const abilities = computed(() => {
       }
 
       return acc;
-    }, []);
+    }, []));
 })
 
 const cardsUnderneath = computed(() => props.asset.cardsUnderneath)

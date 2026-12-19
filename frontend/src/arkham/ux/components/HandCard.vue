@@ -11,6 +11,7 @@ import ProhibitedBadge from '@/arkham/components/ProhibitedBadge.vue'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { isMuted } from '@/arkham/muteCard'
 import * as ArkhamGame from '@/arkham/types/Game'
+import { shareUnchanged } from '@/arkham/shareUnchanged'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useDebug } from '@/arkham/debug'
 import { useCardStore } from '@/stores/cards'
@@ -109,14 +110,14 @@ function isAbility(v: Message): v is AbilityLabel {
   return false
 }
 
-const abilities = computed(() => {
-  return choices.value.reduce<AbilityMessage[]>((acc, v, i) => {
+const abilities = computed<AbilityMessage[]>((prev) => {
+  return shareUnchanged(prev, choices.value.reduce<AbilityMessage[]>((acc, v, i) => {
     if (isAbility(v)) {
       return [...acc, { contents: v, displayAsAction: false, index: i }]
     }
 
     return acc
-  }, [])
+  }, []))
 })
 
 /* Whether the game is offering this card right now, for whatever purpose.

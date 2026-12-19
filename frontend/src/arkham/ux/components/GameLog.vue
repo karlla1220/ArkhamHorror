@@ -188,7 +188,7 @@ watch(
   /* Length plus the newest seq, not a deep watch: entries are append-only, so
      these are the only two things that should move the scroll. A legacy-only
      log has no seq to change, which is why length is in here too. */
-  () => [props.entries.length, props.entries[props.entries.length - 1]?.seq ?? 0] as const,
+  [() => props.entries.length, () => props.entries[props.entries.length - 1]?.seq ?? 0],
   async () => {
     if (!pinnedToBottom.value) return
     await nextTick()

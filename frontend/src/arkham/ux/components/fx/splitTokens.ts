@@ -21,9 +21,6 @@ const SCATTER: Readonly<Record<number, readonly (readonly [number, number, numbe
   5: [[-23, -17, -18], [21, -15, 14], [0, 0, -5], [-20, 18, -11], [22, 16, 15]],
 }
 
-const damageTokenImg = imgsrc('tokens/damage-token.png')
-const horrorTokenImg = imgsrc('tokens/horror-token.png')
-
 /** `count` tokens of one kind; `dual` when damage and horror land together (two clusters);
  * `delayShift` ms later than a single strike's (after a strike train). */
 export function makeSplits(kind: 'damage' | 'horror', count: number, dual: boolean, delayShift: number): SplitToken[] {
@@ -34,7 +31,7 @@ export function makeSplits(kind: 'damage' | 'horror', count: number, dual: boole
   const oy = dual ? (kind === 'damage' ? '42%' : '64%') : '53%'
   const spread = dual ? 0.72 : 1
   const sizeW = dual ? (n >= 3 ? '26cqw' : '29cqw') : (n >= 3 ? '31cqw' : '35cqw')
-  const src = kind === 'damage' ? damageTokenImg : horrorTokenImg
+  const src = imgsrc(kind === 'damage' ? 'tokens/damage-token.png' : 'tokens/horror-token.png')
   const glow = kind === 'damage' ? '#ff7058' : '#7a9dff'
 
   return pts.map(([x, y, rot], i) => ({

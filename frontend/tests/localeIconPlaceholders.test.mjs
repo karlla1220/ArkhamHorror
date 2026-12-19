@@ -23,12 +23,14 @@ async function loadModules(t) {
     server: { middlewareMode: true, hmr: false },
   })
   t.after(() => server.close())
-  const [messages, helpers, icons] = await Promise.all([
+  const [messages, helpers, icons, i18n, campaigns] = await Promise.all([
     server.ssrLoadModule('/src/locales/messages.ts'),
     server.ssrLoadModule('/src/arkham/helpers.ts'),
     server.ssrLoadModule('/src/arkham/icons.ts'),
+    server.ssrLoadModule('/src/locales/i18n.ts'),
+    server.ssrLoadModule('/src/locales/campaigns.ts'),
   ])
-  return { ...messages, ...helpers, ...icons }
+  return { ...messages, ...helpers, ...icons, ...i18n, ...campaigns }
 }
 
 function translator(messages) {
@@ -97,12 +99,14 @@ test('real named parameters are not escaped', async (t) => {
 })
 
 test('the Doom of Arkham Part II intro names the token it adds (#5597)', async (t) => {
-  const { loadLocaleMessages, formatContent } = await loadModules(t)
+  const { loadLocaleMessages, loadCampaignMessages, setI18n, formatContent } = await loadModules(t)
 
   const { messages } = await loadLocaleMessages('en')
-  const t9n = translator(messages)
+  const i18n = createI18n({ legacy: false, locale: 'en', warnHtmlMessage: false, messages: { en: messages } })
+  setI18n(i18n)
+  await loadCampaignMessages('theDrownedCity')
 
-  const rendered = formatContent(t9n('theDrownedCity.theDoomOfArkhamPartII.intro.addToken'))
+  const rendered = formatContent(i18n.global.t('theDrownedCity.theDoomOfArkhamPartII.intro.addToken'))
   assert.match(rendered, /<span class="elder-thing-icon"><\/span>/)
 })
 

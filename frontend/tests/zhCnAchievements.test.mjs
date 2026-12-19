@@ -28,11 +28,17 @@ before(async () => {
   const zh = await loadLocaleMessages('zh-cn')
   const en = await loadLocaleMessages('en')
   messages = zh.messages
-  composer = createI18n({
+  const i18n = createI18n({
     legacy: false, locale: 'zh-cn', fallbackLocale: 'en', warnHtmlMessage: false,
     messages: { 'zh-cn': zh.messages, en: en.messages },
-  }).global
+  })
+  composer = i18n.global
   catalog = await server.ssrLoadModule('/src/arkham/achievements.ts')
+  // A homebrew campaign's text arrives with its campaign, as in the app.
+  const { setI18n } = await server.ssrLoadModule('/src/locales/i18n.ts')
+  const { loadCampaignMessages } = await server.ssrLoadModule('/src/locales/campaigns.ts')
+  setI18n(i18n)
+  await loadCampaignMessages(catalog.achievementCatalog.map((entry) => catalog.achievementEntryScope(entry.tag)))
 })
 
 after(async () => { await server?.close() })
