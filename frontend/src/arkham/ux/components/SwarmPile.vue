@@ -87,13 +87,13 @@ function measure() {
   const below = pile.offsetHeight - extra.value
   extra.value = fan ? Math.max(0, fan.offsetTop + fan.offsetHeight - below) : 0
 }
-const resize = new ResizeObserver(() => measure())
+let resize: ResizeObserver | null = null
 watch(fanEl, (el, old) => {
-  if (old) resize.unobserve(old)
-  if (el) resize.observe(el)
+  if (old) resize?.unobserve(old)
+  if (el) (resize ??= new ResizeObserver(() => measure())).observe(el)
   void nextTick(measure)
 })
-onBeforeUnmount(() => resize.disconnect())
+onBeforeUnmount(() => resize?.disconnect())
 </script>
 
 <template>
