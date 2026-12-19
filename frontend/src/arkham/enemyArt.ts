@@ -32,9 +32,3 @@ export function enemyArtPlace(card?: string | null): EnemyArtPlace {
   const code = card?.match(/([^/]+?)(\.\w+)?$/)?.[1].replace(/^c/, '') ?? ''
   return PLACES[code] ?? 'foot'
 }
-
-/* shortcut: the Korean images of the 'top' ones have the ordinary enemy frame laid over their art
- * (arkham-ko-cards), so the art is cut from the printed card; drop once those are baked right. */
-export function enemyArtImage(url: string): string {
-  return enemyArtPlace(url) === 'top' ? url.replace('/ko/cards/', '/cards/') : url
-}

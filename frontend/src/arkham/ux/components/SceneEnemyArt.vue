@@ -8,7 +8,7 @@
  * title banner cut off above, its middle in view. One with its art at the top (enemyArt.ts) is cut
  * from there. */
 import { ref } from 'vue'
-import { enemyArtImage, enemyArtPlace } from '@/arkham/enemyArt'
+import { enemyArtPlace } from '@/arkham/enemyArt'
 
 defineProps<{ image: string }>()
 
@@ -22,7 +22,7 @@ function onLoad(e: Event) {
 <template>
   <span class="scene-art" :class="{ 'scene-art--landscape': ratio < 1, 'scene-art--top': enemyArtPlace(image) === 'top' }" :style="{ '--card-ratio': ratio }">
     <span class="scene-art__box">
-      <img :src="enemyArtImage(image)" alt="" draggable="false" @load="onLoad" />
+      <img :src="image" alt="" draggable="false" @load="onLoad" />
     </span>
   </span>
 </template>
