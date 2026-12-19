@@ -350,7 +350,8 @@ function activate() {
 .hud-slot-cell--hub-highlighted {
   border-color: var(--hovered);
   box-shadow: var(--hovered-glow);
-  transform: translateY(-4px);
+  /* Grows in place, never rises: a lifted tile leaves a pointer that came in from below. */
+  transform: scale(1.03);
 }
 
 .hud-threat-card--enemy {

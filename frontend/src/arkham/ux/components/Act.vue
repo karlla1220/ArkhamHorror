@@ -650,13 +650,12 @@ const wireModifiers = computed(() =>
   cursor: pointer;
   line-height: 1;
   backdrop-filter: blur(4px);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .cards-under-indicator:hover {
   border-color: rgba(255, 255, 255, 0.32);
   background: rgba(0, 0, 0, 0.68);
-  transform: translateY(-1px);
 }
 
 .cards-under-indicator__icon {

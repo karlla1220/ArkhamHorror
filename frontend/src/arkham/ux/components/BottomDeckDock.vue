@@ -309,13 +309,12 @@ function onOpenChaosBag() {
   font-size: 0.66rem;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .bdd-symbol-chip:hover {
   border-color: color-mix(in oklch, var(--usable) 65%, transparent);
   background: color-mix(in oklch, var(--usable) 14%, transparent);
-  transform: translateY(-1px);
 }
 
 .bdd-symbol-chip__img {

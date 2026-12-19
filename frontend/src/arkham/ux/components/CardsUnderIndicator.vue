@@ -292,13 +292,12 @@ onBeforeUnmount(() => finishDrag())
   cursor: pointer;
   backdrop-filter: blur(4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .cards-under-indicator:hover {
   background: rgba(0, 0, 0, 0.68);
   border-color: rgba(255, 255, 255, 0.32);
-  transform: translateY(-1px);
 }
 
 .cards-under-indicator--highlighted {

@@ -407,8 +407,7 @@ function oilPaintEffect(canvas, radius, intensity) {
 .card--hub-highlighted {
   border-color: var(--hovered);
   box-shadow: var(--hovered-glow);
-  transform: translateY(-4px);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: box-shadow 0.12s ease;
 }
 
 /* Readable at a glance without hiding the card: the art stays identifiable, it
