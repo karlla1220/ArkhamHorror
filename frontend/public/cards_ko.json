@@ -190659,6 +190659,7 @@
     "myriad": false,
     "encounter_position": 16,
     "code": "10582",
+    "back_name": "동굴",
     "name": "균류로 뒤덮인 동굴",
     "real_name": "Fungal Cave",
     "text": "[reaction] 당신이 ‘균류로 뒤덮인 동굴’에서 단서를 1개 이상 발견한 후: 피해를 1 회복합니다. (라운드당 1번 그룹 한정.)\n<b>강제</b> - 라운드 끝에: ‘균류로 뒤덮인 동굴’에 있는 각 적은 피해를 2 회복합니다.",
