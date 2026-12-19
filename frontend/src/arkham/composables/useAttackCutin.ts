@@ -88,10 +88,6 @@ export interface AttackCameraTransform {
   tx: number
   ty: number
   zoom: number
-  spotX: number
-  spotY: number
-  spotRx: number
-  spotRy: number
   transitionMs: number
   zoomed: boolean
 }
@@ -200,10 +196,6 @@ export function computeAttackCamera(
         tx: 0,
         ty: 0,
         zoom: 1,
-        spotX: W / 2,
-        spotY: H / 2,
-        spotRx: W * 0.45,
-        spotRy: H * 0.45,
         transitionMs: options.transitionMs ?? 340,
         zoomed: false,
       },
@@ -284,18 +276,11 @@ export function computeAttackCamera(
   const tx = Number((aimX - cx * zoom).toFixed(2))
   const ty = Number((aimY - cy * zoom).toFixed(2))
 
-  const spotRx = Math.round(Math.max(uW * zoom * 0.68 + 44, options.isMobile ? 96 : 124))
-  const spotRy = Math.round(Math.max(uH * zoom * 0.68 + 44, options.isMobile ? 96 : 124))
-
   return {
     camera: {
       tx,
       ty,
       zoom,
-      spotX: Math.round(aimX),
-      spotY: Math.round(aimY),
-      spotRx,
-      spotRy,
       transitionMs: options.transitionMs ?? 380,
       zoomed: zoom > 1.01 || Math.hypot(tx, ty) > 2,
     },
@@ -310,7 +295,8 @@ export function computeAttackCamera(
 const active = ref<AttackCutinState | null>(null)
 const camera = ref<AttackCameraTransform | null>(null)
 
-// The map container's lunge direction and tone, and the scroller's camera (Scenario.vue binds them).
+// The map container's lunge direction and tone, and the camera: the scroller's
+// (Scenario.vue binds both) and the spotlight's (AttackCutinRibbon), which is a thing on the map.
 const containerStyle = computed(() => {
   const cur = active.value
   if (!cur || cur.mode !== 'ed') return undefined
