@@ -94,3 +94,20 @@ test('attack cut-in camera: untransformRect recovers exact container-local box d
   assert.equal(recovered.width, 60)
   assert.equal(recovered.height, 80)
 })
+
+test('attack cut-in spotlight: close cards share one round pool, far ones keep their own, at any zoom', async (t) => {
+  const { spotlightPools, POOL_CLEAR } = await load(t)
+  const enemy = rect(0, 0, 80, 70)
+  const near = rect(85, 10, 45, 70)
+  const far = rect(600, 0, 45, 70)
+  const at = (r, zoom) => rect(r.left * zoom, r.top * zoom, r.width * zoom, r.height * zoom)
+  for (const zoom of [0.5, 1, 2.1]) {
+    const pools = spotlightPools([enemy, near, far].map((r) => at(r, zoom)))
+    assert.deepEqual(pools.map((p) => p.cards).sort(), [[0, 1], [2]])
+    const shared = pools.find((p) => p.cards.length === 2)
+    for (const c of [enemy, near].map((r) => at(r, zoom)))
+      for (const [x, y] of [[c.left, c.top], [c.right, c.top], [c.left, c.bottom], [c.right, c.bottom]])
+        assert.ok(Math.hypot(x - shared.x, y - shared.y) < shared.r * POOL_CLEAR, 'a card corner is in the clear')
+  }
+  assert.deepEqual(spotlightPools([]), [])
+})

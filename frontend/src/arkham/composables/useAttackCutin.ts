@@ -140,6 +140,36 @@ export function untransformRect(
   return { left, top, right: left + width, bottom: top + height, width, height }
 }
 
+/** How much of a pool's radius is fully clear; the rest fades into the dark. */
+export const POOL_CLEAR = 0.75
+
+export interface SpotlightPool {
+  x: number
+  y: number
+  r: number
+  /** Which of the given cards stand in it. */
+  cards: number[]
+}
+
+/** The cut-in's round pools of light: one per card, and one round all the cards whose pools would
+ * touch. Only the cards' places relative to each other decide it, so the camera's zoom does not. */
+export function spotlightPools(cards: readonly Pick<RectLike, 'left' | 'top' | 'right' | 'bottom'>[]): SpotlightPool[] {
+  const poolOf = (ids: number[]): SpotlightPool => {
+    const of = ids.map((i) => cards[i])
+    const x = (Math.min(...of.map((c) => c.left)) + Math.max(...of.map((c) => c.right))) / 2
+    const y = (Math.min(...of.map((c) => c.top)) + Math.max(...of.map((c) => c.bottom))) / 2
+    const reach = Math.max(...of.map((c) => Math.hypot(Math.max(x - c.left, c.right - x), Math.max(y - c.top, c.bottom - y))))
+    // 1.15: room for the wind-up's pull back and swell.
+    return { x, y, r: (reach * 1.15) / POOL_CLEAR, cards: ids }
+  }
+  let pools = cards.map((_, i) => poolOf([i]))
+  for (;;) {
+    const pair = pools.flatMap((p, i) => pools.slice(i + 1).map((q) => [p, q] as const)).find(([p, q]) => Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r)
+    if (!pair) return pools
+    pools = [...pools.filter((p) => !pair.includes(p)), poolOf([...pair[0].cards, ...pair[1].cards])]
+  }
+}
+
 /** Pure geometry solver for the E + D-1 board camera zoom and non-occluding ink ribbon.
  * All input rects are in container-local coordinates (0..container.width, 0..container.height).
  * - Clamps zoom dynamically from the union of attacker + all target rects so mobile massive

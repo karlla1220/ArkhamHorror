@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { mapEntityElement } from '@/arkham/boardAnchor'
-import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
+import { POOL_CLEAR, spotlightPools, useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
 
 /* E + D-1 overlay mounted directly inside `.location-cards-container` (outside
@@ -14,13 +14,14 @@ const cutin = useAttackCutin()
 const activeEd = computed(() => (cutin.active.value?.mode === 'ed' ? cutin.active.value : null))
 const camera = computed(() => cutin.camera.value)
 
-/* The spotlight: one soft pool of light on the attacker and one on each target, where they
- * stand, the rest of the board in the dark. A pool's middle is clear over its whole card (a hit's
- * FX, the horror's blue above all, must not be dimmed or tinted), its edge fades. Measured every
- * frame, so a pool goes with its card through the camera's move, the lunge and a swarm card coming
- * out of its pill; nothing redraws while they hold still (the same string). With no card on the
- * map, the camera's one ellipse. The spotlight is outside the camera's layer, so no z-index could lift a
- * card over it. */
+/* The spotlight: round pools of light on the attacker and the targets, the rest of the board in the
+ * dark. Cards whose pools would touch share one pool round them all. A pool's middle is clear over
+ * its cards (a hit's FX, the horror's blue above all, must not be dimmed or tinted), its edge fades.
+ * Placed every frame, so it goes with the camera's move and with a swarm card coming out of its pill;
+ * nothing redraws while it holds still (the same string). A shared pool stands still while its cards
+ * lunge inside it; an attacker alone in its pool takes it along. With no card on the map, the
+ * camera's one ellipse. The spotlight is outside the camera's layer, so no z-index could lift a card
+ * over it. */
 const vignette = ref<HTMLElement | null>(null)
 const poolMask = ref('')
 let frame = 0
@@ -28,18 +29,27 @@ function measurePools() {
   const a = activeEd.value
   const box = vignette.value?.getBoundingClientRect()
   if (!a || !box) return ''
-  const els = [cardOf(a.attackerId, a.attackerCardId), ...a.targets.map((t) => cardOf(t.id, t.cardId))]
-  return els
-    .flatMap((el) => {
-      const r = el?.getBoundingClientRect()
-      if (!r) return []
-      // An ellipse round the card's box (half-sides x 1.42), clear to 70% of its size and fading out.
-      const px = (n: number) => `${n.toFixed(1)}px`
-      const size = `${px(((r.width / 2) * 1.42) / 0.7)} ${px(((r.height / 2) * 1.42) / 0.7)}`
-      const at = `${px(r.left + r.width / 2 - box.left)} ${px(r.top + r.height / 2 - box.top)}`
-      return [`radial-gradient(${size} at ${at}, transparent 70%, #000 100%)`]
+  const attacker = cardOf(a.attackerId, a.attackerCardId)
+  const els = [attacker, ...a.targets.map((t) => cardOf(t.id, t.cardId))].filter((el): el is HTMLElement => el !== null)
+  return spotlightPools(els.map(restRect))
+    .map(({ x, y, r, cards }) => {
+      const alone = cards.length === 1 && els[cards[0]] === attacker ? attacker.getBoundingClientRect() : null
+      const cx = (alone ? alone.left + alone.width / 2 : x) - box.left
+      const cy = (alone ? alone.top + alone.height / 2 : y) - box.top
+      return `radial-gradient(circle ${r.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent ${POOL_CLEAR * 100}%, #000 100%)`
     })
     .join(', ')
+}
+/* Where a card stands without its own lunge, recoil or brace, at the camera's zoom: an element's
+ * offset leaves its own transforms out, its offset parent's drawn box has the camera's. */
+function restRect(el: HTMLElement) {
+  const parent = el.offsetParent as HTMLElement | null
+  if (!parent?.offsetWidth) return el.getBoundingClientRect()
+  const p = parent.getBoundingClientRect()
+  const zoom = p.width / parent.offsetWidth
+  const left = p.left + (parent.clientLeft + el.offsetLeft) * zoom
+  const top = p.top + (parent.clientTop + el.offsetTop) * zoom
+  return { left, top, right: left + el.offsetWidth * zoom, bottom: top + el.offsetHeight * zoom }
 }
 function followCards() {
   cancelAnimationFrame(frame)
@@ -75,11 +85,11 @@ const vignetteStyle = computed(() => {
  * bind alone. */
 const CARD_ATTR = 'data-attack-cutin'
 let marked: Element[] = []
-const cardOf = (...ids: (string | null)[]): Element | null => {
+const cardOf = (...ids: (string | null)[]): HTMLElement | null => {
   for (const id of ids) {
     const el = mapEntityElement(id)
     // The portrait's own box (beside the action pips), an asset's card wrapper, else the match.
-    if (el) return el.querySelector('.portrait-hit-box') ?? el.closest('.card-wrapper') ?? el
+    if (el) return el.querySelector<HTMLElement>('.portrait-hit-box') ?? el.closest<HTMLElement>('.card-wrapper') ?? el
   }
   return null
 }
@@ -451,6 +461,14 @@ const subtitle = computed(() => {
 [data-attack-cutin~="attacker"] {
   position: relative;
   z-index: 22;
+}
+
+/* An investigator's portrait and the enemies engaged with them are one stack (their mover's
+ * view-transition-name), so their own z-index stays inside it. The stack is lifted for the whole
+ * cut-in, over the place's card and over an enemy loose on the map: the portrait is on top from the
+ * wind-up to the end, whoever attacks. */
+.investigator-mini-mover:has(> * > [data-attack-cutin]) {
+  z-index: 24;
 }
 
 /* As the mockup's E draft: a wind-up (the attack readying: pulled back, swelling, its glow
