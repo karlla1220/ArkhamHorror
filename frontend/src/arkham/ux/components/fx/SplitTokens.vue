@@ -35,8 +35,9 @@ defineProps<{ tokens: readonly SplitToken[] }>()
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.96));
 }
 
+/* The horror token keeps the damage token's scale (tokens.css). */
 .playback-fx__split-tok--horror img {
-  width: calc(var(--st-w, 34cqw) * 1.18);
+  width: calc(var(--st-w, 34cqw) * var(--horror-token-width));
 }
 
 @keyframes fx-tok-split {

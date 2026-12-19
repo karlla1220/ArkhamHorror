@@ -6,6 +6,11 @@ export const fixture = 'gathering-3p.json'
 const DOG = id(961)
 export async function setup({ engine, debug }) {
   for (const m of [debug.createCard(DOG, '01021'), debug.placeCard('c01001', DOG)]) await engine.raw(m)
+  const dog = Object.values((await engine.get()).assets).find((a) => a.cardId === DOG).id
+  await engine.raw({
+    tag: 'CreateWindowModifierEffect',
+    contents: [{ tag: 'EffectGameWindow' }, { tag: 'EffectModifiers', contents: [{ source: { tag: 'GameSource' }, type: { tag: 'HealthModifier', contents: 1 }, activeDuringSetup: false, card: null }] }, { tag: 'GameSource' }, { tag: 'AssetTarget', contents: dog }],
+  })
 }
 
 const tile = (p) => p.locator('.hud-tile', { hasText: '경비견' }).first()
@@ -42,6 +47,12 @@ export const steps = [
           return getComputedStyle(b).opacity === '1' && b.contains(hit)
         })
         if (!onTop) throw new Error('the hide button is not shown on top of the hovered tile')
+        // Its modifier pip stays in reach beside it: a real click, which fails on anything over it.
+        await tile(p).locator('.modifier-pip').click({ timeout: 3000 })
+        await p.waitForSelector('.modifier-popper .modifier-panel__row', { timeout: 3000 })
+        await p.screenshot({ path: `${c.outDir}/pip-open.png` })
+        await p.keyboard.press('Escape')
+        await tile(p).hover()
         await p.locator('.hud-slot-cell__hide').first().click()
       }
       await c.until('tile gone, stack shown', async () =>

@@ -505,6 +505,11 @@ function activate() {
   opacity: 0;
   transition: opacity 0.15s ease;
 }
+/* A single tile's top-right corner is its modifier pip's. */
+.hud-slot-cell:not(.hud-slot-cell--span2) .hud-slot-cell__hide {
+  top: auto;
+  bottom: 4px;
+}
 .hud-slot-cell__hide svg {
   width: 13px;
   height: 13px;
@@ -523,6 +528,14 @@ function activate() {
   transform: none;
   top: auto;
   right: auto;
+}
+/* Over the hover text, where it stood: a press on it lists what changed the card. The rest of the
+   corner stays under the text. */
+.hud-slot-cell:is(:hover, :focus-visible):has(> .hud-slot-cell__hover) .hud-slot-cell__status {
+  z-index: 5;
+}
+.hud-slot-cell:is(:hover, :focus-visible):has(> .hud-slot-cell__hover) .hud-slot-cell__status > :not(.hud-slot-cell__pip) {
+  opacity: 0;
 }
 
 .hud-slot-cell__stamp {
