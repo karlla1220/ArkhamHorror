@@ -166,6 +166,8 @@ test('log playback: enemy damage classifies by traits into 4 AttackFx kinds; all
   }
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a1', 'c01016') }), traits), 'firearm')
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a2', 'c01020') }), traits), 'blade')
+  // A club is Melee like a knife; its own entry (ATTACK_FX_BY_SOURCE) keeps it from cutting.
+  assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a5', 'c01074') }), () => 'Item. Weapon. Melee.'), 'blunt')
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a3', 'c01060') }), traits), 'spell')
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a4', 'c01021') }), traits), 'blunt')
   // The amounts are the row's own: `count` for single kind, `damage`/`horror` beside each other.

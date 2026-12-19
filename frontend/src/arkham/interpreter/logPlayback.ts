@@ -207,7 +207,20 @@ export const isAttackFx = (effect: LogBoardEffect): effect is AttackFx => ATTACK
 /* Per-card-code overrides on top of the trait rule (e.g. a blunt Melee weapon whose card
  * code shouldn't play a blade cut). Accepts normalized codes ('01074') or engine 'c'-prefixed
  * codes ('c01074'). */
-export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = {}
+export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = Object.fromEntries(
+  [
+    '01074', '01574', '09113', // Baseball Bat
+    '02016', '51002', // Blackjack
+    '02114', '08080', // Fire Extinguisher
+    '03037', '52010', // Gravedigger's Shovel
+    '03110', // Knuckleduster
+    '08002', // Mechanic's Wrench
+    '08060', // Dragon Pole
+    '08093', // Cyclopean Hammer
+    '08094', '08096', // Sledgehammer
+    '11021', // Crowbar
+  ].map((code) => [code, 'blunt']),
+)
 
 /** Classify an English real_traits string into one of the four AttackFx causes. */
 export function attackFxFromTraits(traits: string | null | undefined): AttackFx {
