@@ -79,10 +79,10 @@ const vignetteStyle = computed(() => {
   }
 })
 
-/* The board's cards in the cut-in wear data-attack-cutin: attacker / target, and in the strike
- * lunge or recoil, or brace for a target the attack doesn't hit itself. Set here on the card the
- * camera frames rather than bound in every card component; Vue leaves an attribute it doesn't
- * bind alone. */
+/* The board's cards in the cut-in wear data-attack-cutin: attacker / target, then `lit` (the
+ * light rises) or `dims` (the wind-up: it burns down before the blow), and in the strike lunge or
+ * recoil, or brace for a target the attack doesn't hit itself. Set here on the card the camera
+ * frames rather than bound in every card component; Vue leaves an attribute it doesn't bind alone. */
 const CARD_ATTR = 'data-attack-cutin'
 let marked: Element[] = []
 const cardOf = (...ids: (string | null)[]): HTMLElement | null => {
@@ -93,31 +93,36 @@ const cardOf = (...ids: (string | null)[]): HTMLElement | null => {
   }
   return null
 }
-function unmark() {
-  for (const el of marked) el.removeAttribute(CARD_ATTR)
-  marked = []
+// Only a card that leaves the cut-in loses its mark: taken off and put back, a light that is
+// burning down would go out at once.
+function mark(cards: Map<Element, string>) {
+  for (const el of marked) if (!cards.has(el)) el.removeAttribute(CARD_ATTR)
+  for (const [el, value] of cards) el.setAttribute(CARD_ATTR, value)
+  marked = [...cards.keys()]
 }
 watch(
   activeEd,
   (a) => {
-    unmark()
-    if (!a) return
-    const strike = a.phase === 'strike'
-    const motion = a.phase === 'ready' ? 'ready' : !strike ? null : a.fromReady ? 'strike' : a.fx === 'firearm' ? 'recoil' : 'lunge'
-    const put = (el: Element | null, value: string) => {
-      if (!el) return
-      el.setAttribute(CARD_ATTR, value)
-      marked.push(el)
+    const cards = new Map<Element, string>()
+    if (a) {
+      const strike = a.phase === 'strike'
+      const light = a.phase === 'enter' ? ' lit' : a.phase === 'ready' ? ' dims' : ''
+      const motion = a.phase === 'ready' ? ' ready' : !strike ? '' : a.fromReady ? ' strike' : a.fx === 'firearm' ? ' recoil' : ' lunge'
+      const brace = strike && a.damage === 0 && a.horror === 0 ? ' brace' : ''
+      for (const t of a.targets) {
+        const el = cardOf(t.id, t.cardId)
+        if (el) cards.set(el, `target${brace}${light}`)
+      }
+      const attacker = cardOf(a.attackerId, a.attackerCardId)
+      if (attacker) cards.set(attacker, `attacker${motion}${light}`)
     }
-    put(cardOf(a.attackerId, a.attackerCardId), motion ? `attacker ${motion}` : 'attacker')
+    mark(cards)
     followCards()
-    const brace = strike && a.damage === 0 && a.horror === 0
-    for (const t of a.targets) put(cardOf(t.id, t.cardId), brace ? 'target brace' : 'target')
   },
   { flush: 'post' },
 )
 onBeforeUnmount(() => {
-  unmark()
+  mark(new Map())
   cancelAnimationFrame(frame)
 })
 
@@ -448,13 +453,32 @@ const subtitle = computed(() => {
 </style>
 
 <style>
-/* Not scoped, here and below. In the spotlight each card is lit by a close ring of its own: at the
- * camera's zoom the playback's wide glows ran together into one patch of colour over the pair. */
+/* Not scoped, here and below. One light for the cut-in, on the attacker and the targets alike, in the
+ * attack's colour: it rises as the camera comes in, burns down over the last of the wind-up, and the
+ * blow itself is struck by unlit cards, so nothing lies over the hit's own effects. It never goes
+ * out at once. The board's rings (the playing row's, an attacking enemy's) stay out of it. */
 [data-attack-cutin] {
-  --threat-glow: 0 0 0 var(--ring) var(--threat), 0 0 10px color-mix(in oklch, var(--threat) 80%, transparent);
-  --threat-glow-strong: var(--threat-glow);
-  /* the ring alone: a pale halo over the spotlight's light muddied it and the hit's effects */
-  --hovered-glow: 0 0 0 var(--ring) var(--hovered);
+  --threat-glow: 0 0 #0000;
+  --threat-glow-strong: 0 0 #0000;
+  --hovered-glow: 0 0 #0000;
+}
+
+[data-attack-cutin] .scene-face__frame.scene-face__frame:is(.scene-face__frame--playing-threat, .scene-face__frame--attacking, .scene-face__frame--hovered) {
+  box-shadow: none;
+}
+
+/* The two classes: over a card's own transition (its hover's). */
+.location-cards-container .location-cards [data-attack-cutin] {
+  transition: filter 240ms ease-in-out;
+}
+
+[data-attack-cutin~="lit"] {
+  filter: drop-shadow(0 0 1px var(--attack-col)) drop-shadow(0 0 5px var(--attack-col));
+}
+
+/* Held, then out with the end of the wind-up (ActionAnnouncer's ATTACK_READY_MS, 700). */
+.location-cards-container .location-cards [data-attack-cutin~="dims"] {
+  transition-delay: 440ms;
 }
 
 /* The board's cards wear data-attack-cutin (set above). They lunge or recoil along
@@ -472,8 +496,7 @@ const subtitle = computed(() => {
   z-index: 24;
 }
 
-/* As the mockup's E draft: a wind-up (the attack readying: pulled back, swelling, its glow
- * rising), then the lunge that lands at ATTACK_CONTACT_MS (ActionAnnouncer.vue plays the hit
+/* As the mockup's E draft: a wind-up (the attack readying: pulled back, swelling), then the lunge that lands at ATTACK_CONTACT_MS (ActionAnnouncer.vue plays the hit
  * then), then it settles back. A gun aims and kicks instead; a target not hit braces at contact. */
 [data-attack-cutin~="lunge"] {
   animation: attack-cutin-lunge 1260ms linear forwards;
@@ -511,31 +534,26 @@ const subtitle = computed(() => {
   14% {
     translate: calc(var(--attack-lx, 1) * -18%) calc(var(--attack-ly, 0) * -18%);
     scale: 1.06;
-    filter: drop-shadow(0 0 6px var(--attack-col, var(--usable)));
   }
   20% {
     translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
     scale: 1.07;
-    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
     animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
   }
   26% {
     translate: calc(var(--attack-lx, 1) * 46%) calc(var(--attack-ly, 0) * 46%);
     scale: 1.18;
-    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
   36%,
   70% {
     translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
     scale: 1.05;
-    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   100% {
     translate: 0 0;
     scale: 1;
-    filter: none;
   }
 }
 
@@ -548,7 +566,6 @@ const subtitle = computed(() => {
   100% {
     translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
     scale: 1.07;
-    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
   }
 }
 
@@ -557,26 +574,22 @@ const subtitle = computed(() => {
   0% {
     translate: calc(var(--attack-lx, 1) * -20%) calc(var(--attack-ly, 0) * -20%);
     scale: 1.07;
-    filter: drop-shadow(0 0 10px var(--attack-col, var(--usable)));
     animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
   }
   8% {
     translate: calc(var(--attack-lx, 1) * 46%) calc(var(--attack-ly, 0) * 46%);
     scale: 1.18;
-    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
   20%,
   60% {
     translate: calc(var(--attack-lx, 1) * 8%) calc(var(--attack-ly, 0) * 8%);
     scale: 1.05;
-    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   100% {
     translate: 0 0;
     scale: 1;
-    filter: none;
   }
 }
 
@@ -590,23 +603,19 @@ const subtitle = computed(() => {
   30% {
     translate: 0 0;
     scale: 1.04;
-    filter: drop-shadow(0 0 8px var(--attack-col, var(--usable)));
   }
   33% {
     translate: calc(var(--attack-lx, 1) * -10%) calc(var(--attack-ly, 0) * -10%);
     scale: 1.07;
-    filter: drop-shadow(0 0 22px var(--attack-col, var(--usable)));
   }
   50%,
   75% {
     translate: 0 0;
     scale: 1.04;
-    filter: drop-shadow(0 0 12px var(--attack-col, var(--usable)));
   }
   100% {
     translate: 0 0;
     scale: 1;
-    filter: none;
   }
 }
 
