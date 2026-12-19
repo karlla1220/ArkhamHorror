@@ -1,7 +1,7 @@
 /* One beam of the skill-test playback: from a source (a modifier chip, a committed card,
  * a chaos token) into the skill number. Per source:
  *   charge   the source takes the hovered halo (tokens.css --hovered-halo, no ring);
- *   stream   a bright head runs the path, and ~20 dust tufts set at fixed points on it
+ *   stream   a bright head runs the path, and 20 dust tufts set at fixed points on it
  *            light as the head passes them, then drift and fade;
  *   hit      the caller turns the number (`hit` resolves);
  *   ring     9–11 tufts on uneven arcs light around the number, the ring turning one way;
@@ -9,15 +9,14 @@
  * There is no flying "+N": the stepping number, the ring and the greyed source say which
  * source added what.
  *
- * Head, tufts and laser share one ease-in-out over the whole path. A strong ease-out
+ * Head and tufts share one ease-in-out over the whole path. A strong ease-out
  * shows the head at full speed on its first frame and then crawls, which reads as a
  * jerk; and a keyframe in the middle of the motion splits the easing so the dust clumps
  * halfway. Each tuft lights at the inverse of that easing for its place on the path.
  * Only opacity and transform (with the motion-path offset) animate.
  *
- * A + or 0 is gold dust; a − is red dust with a one-tone dark-red laser alongside it,
- * revealed by clip-path (scaleX squashes its glow into a knot). Red dust blends normally:
- * plus-lighter adds next to nothing on the dark stage, so it would vanish.
+ * A + or 0 is a flux of gold dust, a decrease one of embers, whether the test
+ * ultimately passes or fails.
  *
  * Sound follows the same phases in this window (sfx.ts): the stream's light sounds as it
  * leaves (a shimmer, lower and darker for red); the caller sounds the hit.
@@ -52,27 +51,16 @@ const BEND = 30
 function bezier(u: number, a: number, b: number) {
   return 3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u * u * b + u ** 3
 }
-/** Progress of EASE at time fraction t. */
-function progressAt(t: number) {
-  let lo = 0
-  let hi = 1
-  for (let i = 0; i < 30; i++) {
-    const u = (lo + hi) / 2
-    if (bezier(u, EASE[0], EASE[2]) < t) lo = u
-    else hi = u
-  }
-  return bezier((lo + hi) / 2, EASE[1], EASE[3])
-}
-/** The time fraction at which the head passes path fraction d: EASE's inverse. */
+/** Invert the distance (y) once, then read time (x) at the same curve parameter. */
 export function reachTime(d: number) {
   let lo = 0
   let hi = 1
-  for (let i = 0; i < 30; i++) {
-    const m = (lo + hi) / 2
-    if (progressAt(m) < d) lo = m
-    else hi = m
+  for (let i = 0; i < 20; i++) {
+    const u = (lo + hi) / 2
+    if (bezier(u, EASE[1], EASE[3]) < d) lo = u
+    else hi = u
   }
-  return (lo + hi) / 2
+  return bezier((lo + hi) / 2, EASE[0], EASE[2])
 }
 
 type Pt = readonly [number, number]
@@ -109,10 +97,8 @@ export interface BeamShot {
 
 export interface BeamOptions {
   palette: TuftPalette
-  /** From the source row below: a gentle curve. From a token: straight. */
+  /** Only sources on the row below curve. A token always travels straight. */
   curved: boolean
-  /** A − also fires the dark-red laser. */
-  laser: boolean
   /** Grey the source once it has fired (not a token: its face stays readable). */
   spend: boolean
 }
@@ -150,7 +136,8 @@ export function createBeamLayer() {
   // One of the eight cells in the palette's row (the row is the tuft's palette class).
   const sprite = () => `${(Math.floor(Math.random() * TUFTS_PER_PALETTE) / (TUFTS_PER_PALETTE - 1)) * 100}%`
 
-  function stream(path: string, palette: TuftPalette) {
+  function stream(from: Pt, to: Pt, { palette, curved }: BeamOptions) {
+    const path = beamPath(from, to, curved)
     const head = part(`st-beam-head st-beam-head--${palette}`)
     head.style.setProperty('offset-path', `path('${path}')`)
     const arrived = play(head, [{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: TRAVEL, easing: EASE_CSS })
@@ -168,8 +155,9 @@ export function createBeamLayer() {
       const r = gauss() * 25
       const curl = gauss() * 30
       const s = 0.75 + (1 - d) * 0.45 + Math.random() * 0.2 // wider at the tail
-      const dx = gauss() * 8
-      const dy = gauss() * 8 + 3
+      // A flux, not falling sparks: a tuft turns with the path, so +x carries it on toward the number.
+      const dx = 12 + gauss() * 8
+      const dy = gauss() * 6
       const tuft = part(`st-beam-tuft st-beam-tuft--${palette}`)
       tuft.style.setProperty('offset-path', `path('${path}')`)
       tuft.style.setProperty('offset-distance', `${(d * 100).toFixed(1)}%`)
@@ -188,23 +176,6 @@ export function createBeamLayer() {
       )
     }
     return { arrived, done: Promise.all(moves).then(() => head.remove()) }
-  }
-
-  function laserBeam([x0, y0]: Pt, [x1, y1]: Pt) {
-    const box = part('st-beam-laser')
-    box.style.left = `${x0}px`
-    box.style.top = `${y0 - 3}px`
-    box.style.width = `${Math.hypot(x1 - x0, y1 - y0)}px`
-    box.style.transform = `rotate(${Math.atan2(y1 - y0, x1 - x0)}rad)`
-    const bar = part('st-beam-laser__bar', box)
-    const shut = 'inset(-20px 100% -20px -20px)'
-    const open = 'inset(-20px -20px -20px -20px)'
-    return Promise.all([
-      play(bar, [{ clipPath: shut }, { clipPath: open }], { duration: TRAVEL, easing: EASE_CSS }),
-      play(bar, [{ opacity: 0 }, { opacity: 1, offset: 60 / (TRAVEL + 280) }, { opacity: 1, offset: TRAVEL / (TRAVEL + 280) }, { opacity: 0 }], {
-        duration: TRAVEL + 280,
-      }),
-    ]).then(() => box.remove())
   }
 
   /** Tufts around the number, lit from the stream's side first; the ring turns 70°. */
@@ -263,20 +234,17 @@ export function createBeamLayer() {
       if (e !== epoch || !source.isConnected || !target.isConnected) return undefined
       const from = centre(source)
       const to = centre(target)
-      const path = beamPath(from, to, o.curved)
-      const beam = stream(path, o.palette)
+      const beam = stream(from, to, o)
       playSfx('stream', { rate: o.palette === 'gold' ? 1 : 0.62 })
-      const parts: Promise<unknown>[] = [beam.done]
-      if (o.laser) parts.push(laserBeam(from, to))
-      return { from, to, parts, arrived: beam.arrived }
+      return { from, to, beam }
     })
     // The head reaching the number drives both its sound and the turn.
-    const hit = flight.then((f) => f?.arrived)
+    const hit = flight.then((f) => f?.beam.arrived)
     const done = flight.then(async (f) => {
       await hit
       await wait(RING_AT)
       if (!f || e !== epoch) return
-      await Promise.all([...f.parts, ring(f.to, f.from, o.palette)])
+      await Promise.all([f.beam.done, ring(f.to, f.from, o.palette)])
     })
     return { hit, done }
   }

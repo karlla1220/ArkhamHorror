@@ -34,6 +34,12 @@ export const steps = [
       await c.decides('roland')
       await c.reloadSame('roland')
       await c.reloadSame('wendy')
+      // The tentacles are a canvas: after a reload too, it holds a picture, not a blank.
+      await c.until('the tentacles drawn after the reload', () => c.page('roland').evaluate(() => {
+        const g = document.querySelector('.skill-test-focus-wrapper canvas.grip')
+        if (!g?.width) return 'no canvas'
+        return g.getContext('2d').getImageData(0, 0, g.width, g.height).data.some((v) => v > 0) || 'blank'
+      }))
     },
   },
   {

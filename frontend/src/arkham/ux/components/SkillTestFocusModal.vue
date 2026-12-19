@@ -2193,15 +2193,16 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   align-items: center;
   gap: 2px;
   margin: 0 auto;
-  animation: st-verdict-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 .st-result-stamp--success {
   color: var(--usable);
+  animation: st-verdict-rise 450ms ease-out;
 }
 
 .st-result-stamp--failure {
-  color: var(--threat);
+  color: color-mix(in srgb, var(--threat) 60%, var(--hovered));
+  animation: st-verdict-fall 400ms ease-out;
 }
 
 .st-result-stamp__word {
@@ -2222,9 +2223,14 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   opacity: 0.8;
 }
 
-@keyframes st-verdict-in {
-  from { opacity: 0; transform: scale(1.35); letter-spacing: 0.5em; }
+@keyframes st-verdict-rise {
+  from { opacity: 0; transform: translateY(8px) scale(.88); }
   to { opacity: 1; transform: none; }
+}
+@keyframes st-verdict-fall {
+  from { opacity: 0; transform: translateY(-10px); }
+  54% { opacity: 1; transform: translateY(2px); }
+  to { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
