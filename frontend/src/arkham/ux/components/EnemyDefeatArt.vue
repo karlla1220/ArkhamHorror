@@ -7,7 +7,7 @@ import FinisherFirearmFx from '@/arkham/ux/components/fx/FinisherFirearmFx.vue'
 import FinisherSpellFx from '@/arkham/ux/components/fx/FinisherSpellFx.vue'
 import { playCleaves } from '@/arkham/ux/components/fx/cleave'
 import { playPunches } from '@/arkham/ux/components/fx/punch'
-import { strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
+import { GUN_AIM_MS, GUN_TRAVEL_MS, strikeGapMs } from '@/arkham/ux/components/fx/fxTiming'
 
 /* Reusable defeated-enemy card art with a cause-specific restrained defeat finisher (no
  * rubber stamp on the card; the surrounding panel's heading carries the label). Each
@@ -76,6 +76,8 @@ onBeforeUnmount(() => {
 const FINISHERS = { blade: FinisherBladeFx, firearm: FinisherFirearmFx, spell: FinisherSpellFx, blunt: FinisherBluntFx }
 const rootStyle = computed(() => ({
   '--defeat-at': `${Math.max(0, props.delayMs)}ms`,
+  // A gun's first shot lands after its aim and the tracer's flight (gunShots), from the strikes' start.
+  '--pre-jolt-at': `${Math.max(0, props.strikeAtMs) + GUN_AIM_MS + GUN_TRAVEL_MS}ms`,
 }))
 </script>
 
@@ -84,7 +86,8 @@ const rootStyle = computed(() => ({
     class="enemy-defeat-art"
     :class="[
       `enemy-defeat-art--${cause}`,
-      { 'enemy-defeat-art--pre': hasPreShots },
+      // Only a gun's: a blade's and a blow's strikes move the art themselves (cleave, punch).
+      { 'enemy-defeat-art--pre': hasPreShots && cause === 'firearm' },
     ]"
     :style="rootStyle"
   >
@@ -116,10 +119,11 @@ const rootStyle = computed(() => ({
   perspective: 520px;
 }
 
-/* Subtle jolt on the outer host when pre-finisher PlaybackFx strikes land (N-1 > 0).
+/* Subtle jolt on the outer host as a gun's first pre-finisher shot lands (N-1 > 0), not before:
+   a jolt off its shot reads as the picture shaking by itself.
    Uses `translate` so it never collides with `.enemy-defeat-art__body`'s transform. */
 .enemy-defeat-art--pre {
-  animation: ed-pre-jolt 360ms 240ms linear;
+  animation: ed-pre-jolt 360ms var(--pre-jolt-at, 240ms) linear;
 }
 
 .enemy-defeat-art__body {
