@@ -4,6 +4,7 @@ import { onMounted, onBeforeUnmount, computed, ref, nextTick, watch, useId } fro
 import type {Game} from '@/arkham/types/Game'
 import { createLaserBeam, COSMIC_EMISSARY_STOPS, type LaserBeamInstance } from '@/arkham/laserBeam'
 import { StrandLayer, type StrandRoute } from '@/arkham/connectionStrands'
+import { useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import type { InterpretedChoice } from '@/arkham/interpreter'
 import { useSettings } from '@/stores/settings'
@@ -38,6 +39,19 @@ const mapZoom = computed(() => {
   return z && z > 0 ? z : 1
 })
 
+/* Every box the lines are measured from, in the px they are drawn in. An attack cut-in's camera
+ * enlarges the scroller the cards and the lines both stand in, so a box on the screen is larger than
+ * it is in there: lines redrawn meanwhile from screen px were enlarged twice and left their cards.
+ * It also wakes no redraw now: seen from inside, the camera moves nothing. */
+const { camera: attackCamera } = useAttackCutin()
+function rectOf(el: Element): DOMRect {
+  const r = el.getBoundingClientRect()
+  const scroller = attackCamera.value ? svgEl?.closest('.location-cards-scroller') : null
+  if (!scroller) return r
+  const k = new DOMMatrixReadOnly(getComputedStyle(scroller).transform).a || 1
+  return new DOMRect(r.left / k, r.top / k, r.width / k, r.height / k)
+}
+
 /* While the map zooms (a pinch, or the buttons' ease), nothing here is measured or redrawn: the
  * lines, beams and cards between were drawn at the zoom it started from (zoomHeldAt), every px in
  * them is scaled by that zoom, and the cards only scale about the grid's origin -- so scaling the
@@ -55,8 +69,8 @@ function gridOrigin(): { x: number, y: number } | null {
   const grid = document.querySelector('.location-cards')
   const stage = svgHoldRef.value?.parentElement
   if (!grid || !stage) return null
-  const g = grid.getBoundingClientRect()
-  const b = stage.getBoundingClientRect()
+  const g = rectOf(grid)
+  const b = rectOf(stage)
   return { x: g.left - b.left, y: g.top - b.top }
 }
 function holdZoom() {
@@ -78,7 +92,7 @@ function holdZoom() {
   // layer resized is rasterised again whole: they keep the size they had until the end. (On the svg
   // itself a held size did not stop it; on the div around it, it does.)
   for (const el of zoomLayers()) {
-    const r = el.getBoundingClientRect()
+    const r = rectOf(el)
     el.style.width = `${r.width}px`
     el.style.height = `${r.height}px`
   }
@@ -242,11 +256,11 @@ const groupFramesByKey = new Map<string, SVGRectElement>()
 function drawGroupFrames(): Set<string> {
   const live = new Set<string>()
   if (!svgEl) return live
-  const svgRect = svgEl.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
   for (const box of document.querySelectorAll<HTMLElement>('.location-group[data-id]')) {
     const key = box.dataset.id
     if (!key) continue
-    const rect = box.getBoundingClientRect()
+    const rect = rectOf(box)
     if (rect.width === 0 || rect.height === 0) continue
     live.add(key)
     let frame = groupFramesByKey.get(key)
@@ -400,9 +414,9 @@ type ConnectionCandidate = {
 
 function connectionPoints(div1: HTMLElement, div2: HTMLElement) {
   if (!svgEl) return null
-  const svgRect = svgEl.getBoundingClientRect()
-  const lRect = div1.getBoundingClientRect()
-  const rRect = div2.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
+  const lRect = rectOf(div1)
+  const rRect = rectOf(div2)
   const lCenterX = (lRect.left - svgRect.left) + (lRect.width / 2)
   const lCenterY = (lRect.top - svgRect.top) + (lRect.height / 2)
   const rCenterX = (rRect.left - svgRect.left) + (rRect.width / 2)
@@ -495,11 +509,11 @@ function curveOffsets(candidates: ConnectionCandidate[]): Map<string, number> {
   }
 
   if (!svgEl) return result
-  const svgRect = svgEl.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
   const locationRects = locations.value.flatMap(location => {
     const element = document.querySelector<HTMLElement>(`[data-id="${location.id}"]`)
     if (!element) return []
-    const rect = element.getBoundingClientRect()
+    const rect = rectOf(element)
     return [{
       id: location.id,
       x: rect.left - svgRect.left - scaled(6),
@@ -585,12 +599,12 @@ const previousChevronOffsets = new Map<string, number>()
 function stableChevronCurve(candidate: ConnectionCandidate, proposed: number): number {
   if (!svgEl) return proposed
   const previous = previousChevronOffsets.get(candidate.connection)
-  const svgRect = svgEl.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
   const endpointIds = new Set([candidate.start.dataset.id, candidate.end.dataset.id])
   const rects = locations.value.flatMap(location => {
     if (endpointIds.has(location.id)) return []
     const element = elementFor(location.id)
-    return element ? [element.getBoundingClientRect()] : []
+    return element ? [rectOf(element)] : []
   })
   const intersections = (offset: number) => {
     const dx = candidate.x2 - candidate.x1
@@ -621,13 +635,13 @@ function obstructedChevronCurve(candidate: ConnectionCandidate): number | null {
   // Shifting an endpoint can add or remove an obstruction, so base this on the
   // current layout rather than particular cards or original grid positions.
   if (!svgEl) return null
-  const svgRect = svgEl.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
   const endpointIds = new Set([candidate.start.dataset.id, candidate.end.dataset.id])
   const obstructed = locations.value.some(location => {
     if (endpointIds.has(location.id)) return false
     const element = document.querySelector<HTMLElement>(`[data-id="${location.id}"]`)
     if (!element) return false
-    const rect = element.getBoundingClientRect()
+    const rect = rectOf(element)
     const left = rect.left - svgRect.left - 6
     const right = rect.right - svgRect.left + 6
     const top = rect.top - svgRect.top - 6
@@ -740,8 +754,8 @@ function overlappingRouteCurve(candidate: ConnectionCandidate, others: Connectio
  *  outside the edge, as a group box's clipped endpoint is. */
 function exitAlong(el: HTMLElement, x: number, y: number, ux: number, uy: number): number {
   if (!svgEl) return 0
-  const svgRect = svgEl.getBoundingClientRect()
-  const r = el.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
+  const r = rectOf(el)
   const left = r.left - svgRect.left
   const top = r.top - svgRect.top
   const tx = ux > 1e-6 ? (left + r.width - x) / ux : ux < -1e-6 ? (left - x) / ux : Infinity
@@ -829,9 +843,9 @@ function makeOrUpdateLine(div1: HTMLElement, div2: HTMLElement, className?: stri
   if (!leftDivId || !rightDivId || !svgEl || !lineProto) return
 
   const connection = `${leftDivId}:${rightDivId}`
-  const svgRect = svgEl.getBoundingClientRect()
-  const lRect = leftDiv.getBoundingClientRect()
-  const rRect = rightDiv.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
+  const lRect = rectOf(leftDiv)
+  const rRect = rectOf(rightDiv)
 
   const lCenterX = (lRect.left - svgRect.left) + (lRect.width / 2)
   const lCenterY = (lRect.top - svgRect.top) + (lRect.height / 2)
@@ -905,8 +919,8 @@ function makeOrUpdateMineCartInvalidLine(locationDiv: HTMLElement, direction: Gr
   const locationId = locationDiv.dataset.id
   if (!locationId) return []
 
-  const svgRect = svgEl.getBoundingClientRect()
-  const rect = locationDiv.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
+  const rect = rectOf(locationDiv)
   const { x: dx, y: dy } = directionVector(direction)
   const vertical = direction === 'North' || direction === 'South'
   const x1 = (rect.left - svgRect.left) + (vertical ? rect.width * 0.78 : rect.width / 2)
@@ -1143,9 +1157,9 @@ function updateFateOfTheValeEnemyLineGradient(line: SVGLineElement, connection: 
  * the arrows it replaces; the strands start where it leaves each card. */
 function oneWayRoute(srcDiv: HTMLElement, dstDiv: HTMLElement, connection: string, curveOffset = 0): StrandRoute | null {
   if (!svgEl) return null
-  const svgRect = svgEl.getBoundingClientRect()
-  const sRect = srcDiv.getBoundingClientRect()
-  const dRect = dstDiv.getBoundingClientRect()
+  const svgRect = rectOf(svgEl)
+  const sRect = rectOf(srcDiv)
+  const dRect = rectOf(dstDiv)
   const x1 = (sRect.left - svgRect.left) + (sRect.width / 2)
   const y1 = (sRect.top - svgRect.top) + (sRect.height / 2)
   const x2 = (dRect.left - svgRect.left) + (dRect.width / 2)
@@ -1367,10 +1381,10 @@ function locationGeometrySignature(): string {
   const cards = document.querySelector('.location-cards')
   if (!cards) return ''
   // Relative to the svg: a frame that only scrolled the map moved nothing the lines care about.
-  const o = svgEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
+  const o = svgEl ? rectOf(svgEl) : { left: 0, top: 0 }
   let sig = ''
   for (const el of cards.querySelectorAll<HTMLElement>('[data-id]')) {
-    const r = el.getBoundingClientRect()
+    const r = rectOf(el)
     sig += `${el.dataset.id}:${(r.left - o.left).toFixed(2)},${(r.top - o.top).toFixed(2)},${r.width.toFixed(2)},${r.height.toFixed(2)};`
   }
   return sig
