@@ -1,7 +1,8 @@
 /*
  * The YouTube side of the background music (scenarioMusic.ts says what to play): one
- * embedded player, through the IFrame Player API, that plays a chapter of a video,
- * loops it, and fades between chapters. Nothing is downloaded or stored.
+ * embedded player, through the IFrame Player API, that plays a chapter of a video and loops
+ * it, or a whole video and then asks for the next, with a fade between. Nothing is
+ * downloaded or stored.
  *
  * The player lives in MapMusicPlayer.vue, on the map's corner, shown 16:9 at 200px high
  * (YouTube's embed rules want it seen, at least 200x200). The iframe is made inside that
@@ -10,7 +11,7 @@
  * are kept in this browser, so a reload or a new map picks the chapter up where it was.
  */
 import { reactive } from 'vue'
-import type { YoutubeCue } from '@/arkham/scenarioMusic'
+import { sameCue, type YoutubeCue } from '@/arkham/scenarioMusic'
 
 interface YTPlayer {
   loadVideoById(o: { videoId: string; startSeconds: number }): void
@@ -26,7 +27,9 @@ type YTNamespace = { Player: new (el: HTMLElement, o: object) => YTPlayer }
 type WindowWithYT = Window & { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void }
 
 const FADE_MS = 1500
+const ENDED = 0
 const PLAYING = 1
+const HTML5_ERROR = 5
 const PAUSED_KEY = 'arkhamMusicPaused'
 const VOLUME_KEY = 'arkhamMusicVolume'
 const AT_KEY = 'arkhamMusicAt'
@@ -64,8 +67,9 @@ let target = 0
 let fader: ReturnType<typeof setInterval> | null = null
 let ticker: ReturnType<typeof setInterval> | null = null
 
-// One chapter whatever object carries it (music.ts makes a new one on every board change).
-const same = (a: YoutubeCue | null, b: YoutubeCue | null) => !!a && !!b && a.video === b.video && a.start === b.start
+let loaded: YoutubeCue | null = null // what the player holds: nowPlaying.cue once the fade to it is over
+let trackEnd: (cue: YoutubeCue) => void = () => {}
+let cannotPlay: (video: string) => void = () => {}
 const audible = () => Math.round((level * nowPlaying.volume) / 100)
 
 function loadApi(): Promise<YTNamespace> {
@@ -80,15 +84,17 @@ function loadApi(): Promise<YTNamespace> {
   return api
 }
 
-// Where the chapter was last heard in this browser, if it is this chapter.
-function resumeAt(cue: YoutubeCue): number {
+/** What was last heard in this browser, and where in it: a reload picks it up. */
+export function lastHeard(): { video: string; start: number; t: number } | null {
   try {
-    const at = JSON.parse(read(AT_KEY) ?? 'null') as { video: string; start: number; t: number } | null
-    if (at && at.video === cue.video && at.start === cue.start && at.t >= cue.start && at.t < cue.end - 2) return at.t
+    return JSON.parse(read(AT_KEY) ?? 'null')
   } catch {
-    /* unreadable: from the chapter's start */
+    return null // unreadable: from the start
   }
-  return cue.start
+}
+function resumeAt(cue: YoutubeCue): number {
+  const at = lastHeard()
+  return at && sameCue(at, cue) && at.t >= cue.start && at.t < (cue.end ?? Infinity) - 2 ? at.t : cue.start
 }
 
 function getPlayer(first: YoutubeCue): Promise<YTPlayer> {
@@ -114,6 +120,7 @@ function getPlayer(first: YoutubeCue): Promise<YTPlayer> {
         frame.allow = 'autoplay; encrypted-media; picture-in-picture; compute-pressure'
         frame.title = 'YouTube'
         host!.replaceChildren(frame)
+        loaded = first
         const p = new YT.Player(frame, {
           events: {
             onReady: () => {
@@ -124,6 +131,9 @@ function getPlayer(first: YoutubeCue): Promise<YTPlayer> {
               wakeOnGesture()
               resolve(p)
             },
+            onStateChange: (e: { data: number }) => e.data === ENDED && ended(),
+            // The player's own hiccup passes, so the track only counts as over; any other code is the video's.
+            onError: (e: { data: number }) => (e.data === HTML5_ERROR ? ended() : loaded && cannotPlay(loaded.video)),
           },
         })
       }),
@@ -147,14 +157,22 @@ function fadeTo(p: YTPlayer, to: number, then?: () => void) {
   }, 50)
 }
 
+// The video ran out: a track hands over to the next, a mix's last chapter starts again.
+function ended() {
+  if (!ready || !loaded || !sameCue(loaded, nowPlaying.cue)) return
+  if (loaded.end !== null) return ready.seekTo(loaded.start, true)
+  write(AT_KEY, 'null') // the next time it plays, from its start
+  trackEnd(loaded)
+}
+
 // Twice a second: loop the chapter at its end, and note where it is for a reload.
 function tick() {
   const cue = nowPlaying.cue
-  if (!cue || !ready || ready.getPlayerState() !== PLAYING) return
+  if (!cue || !ready || !sameCue(loaded, cue) || ready.getPlayerState() !== PLAYING) return
   // YouTube can take the volume back when a video starts: hold it to ours once no fade runs.
   if (!fader) ready.setVolume(Math.round(volume))
   const t = ready.getCurrentTime()
-  if (t >= cue.end - 0.5) ready.seekTo(cue.start, true)
+  if (cue.end !== null && t >= cue.end - 0.5) ready.seekTo(cue.start, true)
   else write(AT_KEY, JSON.stringify({ video: cue.video, start: cue.start, t }))
 }
 
@@ -176,6 +194,7 @@ function teardown() {
   host?.replaceChildren()
   player = null
   ready = null
+  loaded = null
   volume = 0
 }
 
@@ -198,11 +217,19 @@ export function setHost(el: HTMLElement | null) {
   host = el
 }
 
+/** Who says what plays after a track that has no chapter to loop. */
+export function onTrackEnd(next: typeof trackEnd) {
+  trackEnd = next
+}
+/** Who passes over a video YouTube refuses to play. */
+export function onUnplayable(skip: typeof cannotPlay) {
+  cannotPlay = skip
+}
+
 export const hasHost = () => host !== null
 
 /** Plays `next` at `to` (0-100, before the viewer's own volume), fading from what plays now; null fades out and stops. */
 export async function playCue(next: YoutubeCue | null, to: number) {
-  const before = nowPlaying.cue
   nowPlaying.cue = next
   level = to
   if (!next || !host) {
@@ -214,16 +241,15 @@ export async function playCue(next: YoutubeCue | null, to: number) {
   }
   const fresh = !player
   const p = await getPlayer(next)
-  if (!same(nowPlaying.cue, next)) return
+  if (!sameCue(nowPlaying.cue, next)) return
   if (fresh) return play(p)
-  if (same(before, next)) {
-    if (!nowPlaying.paused) fadeTo(p, audible())
-    return
-  }
+  // By what is loaded, not by the last cue asked for: that one may still be waiting out its fade.
+  if (sameCue(loaded, next)) return play(p)
   fadeTo(p, 0, () => {
-    if (!same(nowPlaying.cue, next)) return
-    if (before?.video === next.video) p.seekTo(resumeAt(next), true)
+    if (!sameCue(nowPlaying.cue, next)) return
+    if (loaded?.video === next.video) p.seekTo(resumeAt(next), true)
     else p.loadVideoById({ videoId: next.video, startSeconds: resumeAt(next) })
+    loaded = next
     play(p)
   })
 }
