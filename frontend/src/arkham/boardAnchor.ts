@@ -65,6 +65,39 @@ export function mapEntityElement(entityId: string | null | undefined): HTMLEleme
   return null
 }
 
+/* Smooth-scrolls the map and resolves once it has stopped, not after a guessed time. With no room
+ * left to scroll there is no scrollend to wait for. Capped, so a scroll the browser never ends
+ * cannot hold a row. */
+const MAP_SCROLL_MAX_MS = 1000
+function scrollMapBy(scroller: HTMLElement, dx: number, dy: number): Promise<void> {
+  const room = (at: number, by: number, max: number) => Math.abs(Math.min(Math.max(at + by, 0), max) - at)
+  if (
+    room(scroller.scrollLeft, dx, scroller.scrollWidth - scroller.clientWidth) < 1 &&
+    room(scroller.scrollTop, dy, scroller.scrollHeight - scroller.clientHeight) < 1
+  ) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(cap)
+      scroller.removeEventListener('scrollend', done)
+      resolve()
+    }
+    const cap = setTimeout(done, MAP_SCROLL_MAX_MS)
+    scroller.addEventListener('scrollend', done)
+    scroller.scrollBy({ left: dx, top: dy, behavior: 'smooth' })
+  })
+}
+
+/* Resolves once the attack camera's move (the scroller's transform transition) is over. Read off
+ * the transition itself: on a busy page it starts late, and a timer started beside it runs out
+ * first. Capped as the scroll is. */
+export function mapCameraSettled(): Promise<void> {
+  const moves = (document.querySelector('.location-cards-scroller')?.getAnimations() ?? [])
+    .filter((a) => a instanceof CSSTransition && a.transitionProperty === 'transform')
+  if (moves.length === 0) return Promise.resolve()
+  const cap = new Promise<void>((resolve) => setTimeout(resolve, MAP_SCROLL_MAX_MS))
+  return Promise.race([Promise.allSettled(moves.map((a) => a.finished)).then(() => {}), cap])
+}
+
 /* Scroll .location-cards-scroller so the union of `els` lies comfortably inside the visible
  * map viewport before applying the attack camera zoom. Leaves panning maps alone; capped. */
 export function revealMapElements(els: readonly Element[]): Promise<void> {
@@ -100,20 +133,7 @@ export function revealMapElements(els: readonly Element[]): Promise<void> {
   }
   const midX = (left + right) / 2
   const midY = (top + bottom) / 2
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(cap)
-      scroller.removeEventListener('scrollend', done)
-      resolve()
-    }
-    const cap = setTimeout(done, 520)
-    scroller.addEventListener('scrollend', done)
-    scroller.scrollBy({
-      left: midX - (viewLeft + viewW / 2),
-      top: midY - (viewTop + viewH / 2),
-      behavior: 'smooth',
-    })
-  })
+  return scrollMapBy(scroller, midX - (viewLeft + viewW / 2), midY - (viewTop + viewH / 2))
 }
 
 /* The map before the HUD: the map is the same on every seat, the HUD shows only the
@@ -132,9 +152,7 @@ export function mapFirst<T extends Element>(els: T[]): T[] {
  *
  * Resolves once the map is there, so the caller shows the modal only then: a modal laid out
  * while its place is still off the view takes the middle, and Chrome keeps a position that
- * still fits (the middle always does) after the place scrolls in. Capped, so a scroll the
- * browser never ends cannot hold the row. */
-const REVEAL_SCROLL_MAX_MS = 1000
+ * still fits (the middle always does) after the place scrolls in. */
 export function revealPlaybackAnchor(): Promise<void> {
   const anchor = document.querySelector('.location-cards-container .playback-anchor')
   const scroller = anchor?.closest<HTMLElement>('.location-cards-scroller')
@@ -147,18 +165,5 @@ export function revealPlaybackAnchor(): Promise<void> {
   const h = scroller.clientHeight
   // Shown whole already: the map stays where the player left it.
   if (a.left >= left && a.right <= left + w && a.top >= top && a.bottom <= top + h) return Promise.resolve()
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(cap)
-      scroller.removeEventListener('scrollend', done)
-      resolve()
-    }
-    const cap = setTimeout(done, REVEAL_SCROLL_MAX_MS)
-    scroller.addEventListener('scrollend', done)
-    scroller.scrollBy({
-      left: (a.left + a.right) / 2 - (left + w / 2),
-      top: (a.top + a.bottom) / 2 - (top + h / 2),
-      behavior: 'smooth',
-    })
-  })
+  return scrollMapBy(scroller, (a.left + a.right) / 2 - (left + w / 2), (a.top + a.bottom) / 2 - (top + h / 2))
 }
