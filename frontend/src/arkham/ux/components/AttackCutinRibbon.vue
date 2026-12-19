@@ -4,8 +4,9 @@ import { mapEntityElement } from '@/arkham/boardAnchor'
 import { POOL_CLEAR, spotlightPools, useAttackCutin } from '@/arkham/composables/useAttackCutin'
 import AttackShotFx from '@/arkham/ux/components/fx/AttackShotFx.vue'
 
-/* E + D-1 overlay mounted directly inside `.location-cards-container` (outside
- * `.location-cards-scroller`, so it never scales while the board camera zooms):
+/* E + D-1 overlay mounted directly inside `.location-cards-container`, outside
+ * `.location-cards-scroller`: the ribbon stays put while the board camera zooms, the spotlight
+ * wears the same camera.
  * - Spotlight vignette dims the rest of the board around the zoomed attacker+target box.
  * - D-1 ink ribbon sits at whichever edge (`top` | `bottom`) leaves the attacker and target
  *   cards least occluded, tinted crimson for enemy attacks and gold for investigator attacks. */
@@ -17,26 +18,29 @@ const camera = computed(() => cutin.camera.value)
 /* The spotlight: round pools of light on the attacker and the targets, the rest of the board in the
  * dark. Cards whose pools would touch share one pool round them all. A pool's middle is clear over
  * its cards (a hit's FX, the horror's blue above all, must not be dimmed or tinted), its edge fades.
- * Placed every frame, so it goes with the camera's move and with a swarm card coming out of its pill;
- * nothing redraws while it holds still (the same string). A shared pool stands still while its cards
- * lunge inside it; an attacker alone in its pool takes it along. With no card on the map, the
- * camera's one ellipse. The spotlight is outside the camera's layer, so no z-index could lift a card
- * over it. */
+ * It is a thing on the map: its layer wears the map's own camera, so the two zoom and pan as one and
+ * the pools, placed in the map's coordinates, do not change while they do. (Placed on the screen and
+ * moved after the cards every frame, it trailed the zoom, which the compositor runs ahead.) The
+ * frame loop is for what moves on the map: an attacker alone in its pool takes it along as it lunges,
+ * a swarm card comes out of its pill; a shared pool stands still while its cards lunge inside it.
+ * The next pair's light comes up as the last one's goes down (the key). */
+const pairKey = computed(() => [activeEd.value?.attackerId, ...(activeEd.value?.targets ?? []).map((t) => t.id)].join('|'))
 const vignette = ref<HTMLElement | null>(null)
 const poolMask = ref('')
 let frame = 0
 function measurePools() {
   const a = activeEd.value
   const box = vignette.value?.getBoundingClientRect()
-  if (!a || !box) return ''
+  if (!a || !box?.width) return ''
+  const zoom = box.width / vignette.value!.offsetWidth
   const attacker = cardOf(a.attackerId, a.attackerCardId)
   const els = [attacker, ...a.targets.map((t) => cardOf(t.id, t.cardId))].filter((el): el is HTMLElement => el !== null)
   return spotlightPools(els.map(restRect))
     .map(({ x, y, r, cards }) => {
       const alone = cards.length === 1 && els[cards[0]] === attacker ? attacker.getBoundingClientRect() : null
-      const cx = (alone ? alone.left + alone.width / 2 : x) - box.left
-      const cy = (alone ? alone.top + alone.height / 2 : y) - box.top
-      return `radial-gradient(circle ${r.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent ${POOL_CLEAR * 100}%, #000 100%)`
+      const cx = ((alone ? alone.left + alone.width / 2 : x) - box.left) / zoom
+      const cy = ((alone ? alone.top + alone.height / 2 : y) - box.top) / zoom
+      return `radial-gradient(circle ${(r / zoom).toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent ${POOL_CLEAR * 100}%, #000 100%)`
     })
     .join(', ')
 }
@@ -57,27 +61,12 @@ function followCards() {
   poolMask.value = measurePools()
   frame = requestAnimationFrame(followCards)
 }
-const vignetteStyle = computed(() => {
-  const cam = camera.value
-  if (!cam) return undefined
-  // The dark everywhere, a pool cut out of it at each spot: kept where every layer is opaque.
-  const pools = poolMask.value
-    ? {
-        background: 'rgba(4, 6, 11, 0.78)',
-        maskImage: poolMask.value,
-        maskRepeat: 'no-repeat',
-        maskComposite: 'intersect',
-      }
-    : {}
-  return {
-    ...pools,
-    '--spot-x': `${cam.spotX}px`,
-    '--spot-y': `${cam.spotY}px`,
-    '--spot-rx': `${cam.spotRx}px`,
-    '--spot-ry': `${cam.spotRy}px`,
-    '--cam-ms': `${cam.transitionMs}ms`,
-  }
-})
+// The dark everywhere, a pool cut out of it at each spot: kept where every layer is opaque.
+const vignetteStyle = computed(() =>
+  poolMask.value
+    ? { background: 'rgba(4, 6, 11, 0.78)', maskImage: poolMask.value, maskRepeat: 'no-repeat', maskComposite: 'intersect' }
+    : undefined,
+)
 
 /* The board's cards in the cut-in wear data-attack-cutin: attacker / target, then `lit` (the
  * light rises) or `dims` (the wind-up: it burns down before the blow), and in the strike lunge or
@@ -136,16 +125,11 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <transition name="cutin-vig">
-    <div
-      v-if="activeEd && camera"
-      ref="vignette"
-      class="attack-cutin-vignette"
-      :class="`attack-cutin-vignette--${activeEd.direction}`"
-      :style="vignetteStyle"
-      aria-hidden="true"
-    />
-  </transition>
+  <div class="attack-cutin-light" :style="cutin.cameraStyle.value" aria-hidden="true">
+    <transition name="cutin-vig">
+      <div v-if="activeEd && camera" :key="pairKey" ref="vignette" class="attack-cutin-vignette" :style="vignetteStyle" />
+    </transition>
+  </div>
 
   <AttackShotFx
     v-if="activeEd?.shot"
@@ -206,18 +190,26 @@ const subtitle = computed(() => {
 </template>
 
 <style scoped>
-.attack-cutin-vignette {
+/* The same box as the scroller beside it (the container's padding on a phone), so the one camera
+ * turns both about the same corner. */
+.attack-cutin-light {
   position: absolute;
   inset: 0;
   z-index: 28;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse var(--spot-rx, 160px) var(--spot-ry, 140px) at var(--spot-x, 50%) var(--spot-y, 48%),
-    transparent 45%,
-    rgba(6, 8, 14, 0.56) 78%,
-    rgba(4, 6, 11, 0.82) 100%
-  );
-  transition: opacity 280ms ease;
+}
+
+@media (max-width: 1100px) and (orientation: portrait) {
+  .attack-cutin-light {
+    inset: 5px 0;
+  }
+}
+
+/* Past the map's edges: the camera may bring those into view. No card on the map: one ellipse. */
+.attack-cutin-vignette {
+  position: absolute;
+  inset: -60%;
+  background: radial-gradient(ellipse 20% 20% at center, transparent 45%, rgba(6, 8, 14, 0.56) 78%, rgba(4, 6, 11, 0.82) 100%);
 }
 
 .attack-cutin-ribbon {
