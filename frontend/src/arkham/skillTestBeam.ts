@@ -15,7 +15,7 @@
  * halfway. Each tuft lights at the inverse of that easing for its place on the path.
  * Only opacity and transform (with the motion-path offset) animate.
  *
- * A + or 0 is gold dust. A decrease sheds embers on a shallow arc, whether the
+ * A + or 0 is gold dust. A decrease sheds embers along the same path, whether the
  * test ultimately passes or fails.
  *
  * Sound follows the same phases in this window (sfx.ts): the stream's light sounds as it
@@ -97,7 +97,7 @@ export interface BeamShot {
 
 export interface BeamOptions {
   palette: TuftPalette
-  /** The source row always curves. A token curves only on a decrease. */
+  /** Only sources on the row below curve. A token always travels straight. */
   curved: boolean
   /** Grey the source once it has fired (not a token: its face stays readable). */
   spend: boolean
@@ -138,7 +138,7 @@ export function createBeamLayer() {
 
   function stream(from: Pt, to: Pt, { palette, curved }: BeamOptions) {
     const falling = palette === 'red'
-    const path = beamPath(from, to, curved || falling)
+    const path = beamPath(from, to, curved)
     // Tufts rotate with their path. On a leftward flight their local y points up.
     const drift = falling ? 18 * Math.sign(to[0] - from[0]) : 3
     const head = part(`st-beam-head st-beam-head--${palette}`)
