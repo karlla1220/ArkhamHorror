@@ -25,10 +25,12 @@ test('a choice is about the things a panel or strip holds, and opens it only whe
   assert.equal(choiceIsAbout(otherKey, about), false, 'another key is not this one')
   assert.equal(choiceIsAbout(elsewhere, about), false)
 
+  const board = (allChoices) => ({ surface: 'triggers', allChoices })
   const isAbout = (c) => choiceIsAbout(c, about)
   // Opens by itself only when every choice that does something is in there; read-only rows don't count.
-  assert.equal(onlyChoicesAbout([ability, sealed, info], isAbout), true)
-  assert.equal(onlyChoicesAbout([ability, elsewhere], isAbout), false)
-  assert.equal(onlyChoicesAbout([info], isAbout), false, 'nothing to do is not a reason to open')
-  assert.equal(onlyChoicesAbout([], isAbout), false)
+  assert.equal(onlyChoicesAbout(board([ability, sealed, info]), isAbout), true)
+  assert.equal(onlyChoicesAbout(board([ability, elsewhere]), isAbout), false)
+  assert.equal(onlyChoicesAbout(board([info]), isAbout), false, 'nothing to do is not a reason to open')
+  assert.equal(onlyChoicesAbout(board([]), isAbout), false)
+  assert.equal(onlyChoicesAbout({ surface: 'forcedTriggers', allChoices: [ability] }, isAbout), false, 'a screen of its own asks: nothing opens over it')
 })

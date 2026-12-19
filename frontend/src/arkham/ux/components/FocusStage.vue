@@ -12,11 +12,12 @@
  *    to show the board and brings it back; nothing is answered by it.
  * A minimised stage opens again when `question` changes (the backend question it
  * answers) or when it is hidden, since then its state goes with it. */
-import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MinimizedPill from '@/arkham/ux/components/MinimizedPill.vue'
 import CardSheet from '@/arkham/ux/components/CardSheet.vue'
 import LineIcon from '@/arkham/ux/components/LineIcon.vue'
+import { useFitLine } from '@/arkham/composables/useFitLine'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import type { Game } from '@/arkham/types/Game'
 
@@ -80,31 +81,7 @@ watch(questionKey, () => {
 
 // A long title shrinks to stay on one line (down to 60% of its size), and wraps only past that.
 const titleEl = ref<HTMLElement | null>(null)
-function fitTitle() {
-  const el = titleEl.value
-  if (!el) return
-  el.style.fontSize = ''
-  el.style.whiteSpace = 'nowrap'
-  if (el.scrollWidth <= el.clientWidth) return
-  const full = parseFloat(getComputedStyle(el).fontSize)
-  el.style.fontSize = `${Math.max(full * 0.6, Math.floor((full * el.clientWidth) / el.scrollWidth))}px`
-  if (el.scrollWidth > el.clientWidth) el.style.whiteSpace = ''
-}
-// Made on mount: SSR (the unit tests) has no ResizeObserver or document.
-let titleObserver: ResizeObserver | null = null
-watch(titleEl, (el, old) => {
-  if (old) titleObserver?.unobserve(old)
-  if (el) titleObserver?.observe(el)
-})
-watch(() => props.title, fitTitle, { flush: 'post' })
-onMounted(() => {
-  // In a frame of its own: the fit changes the title's height, which would otherwise re-enter the observer.
-  titleObserver = new ResizeObserver(() => requestAnimationFrame(fitTitle))
-  if (titleEl.value) titleObserver.observe(titleEl.value)
-  // The serif loads late and is wider than its fallback.
-  void document.fonts?.ready.then(fitTitle)
-})
-onBeforeUnmount(() => titleObserver?.disconnect())
+useFitLine(titleEl, () => props.title, (full) => full * 0.6)
 
 // The eye: the board for a look, the choice back on the next press. A new question shows the choice again.
 const peeking = ref(false)
@@ -315,6 +292,9 @@ watch(questionKey, () => {
 }
 
 .fs-heading {
+  /* Never squeezed by a long body: with a min-height set (the skill test's) it shrank to that and
+     its last line lay over the body. */
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -527,7 +507,6 @@ watch(questionKey, () => {
   display: none;
 }
 .fs--full .fs-heading {
-  flex: none;
   align-items: center;
   padding: 11px 12px 10px 16px;
   border-bottom: 2px solid var(--fs-panel-rule);

@@ -3,7 +3,7 @@
 // from the enemy phase, and at its end both "Forced - At the end of the round: discard"
 // fire together: first one tile each, picked in the order they resolve, then the one left
 // as its card, text and 계속. Both end up discarded.
-import { id } from '../steps.mjs'
+import { closeReveals, id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 const VOICES = [id(971), id(972)]
@@ -14,18 +14,6 @@ export async function setup({ engine, debug }) {
 const modal = (p) => p.locator('.fs', { has: p.locator('.fs-eyebrow', { hasText: '강제 격발' }) })
 const voicesInPlay = async (c) =>
   Object.values((await c.engine.get()).treacheries).filter((t) => t.cardCode === 'c01165').length
-
-// Upkeep's draws show as reveals or draw spotlights that wait for a press: close them as they come.
-function closeReveals(c) {
-  let on = true
-  const done = (async () => {
-    while (on) {
-      for (const n of c.names) await c.page(n).locator('.crf-backdrop .crf-continue-btn, .spotlight .spotlight__ok').first().click({ timeout: 200 }).catch(() => {})
-      await c.sleep(200)
-    }
-  })()
-  return async () => { on = false; await done }
-}
 
 export const steps = [
   {

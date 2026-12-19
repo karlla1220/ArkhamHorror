@@ -20,6 +20,7 @@ import { type Card, toCardContents } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { keyToId } from '@/arkham/types/Key'
+import { isBoardSurface } from '@/arkham/interpreter'
 import type { InterpretedChoice } from '@/arkham/interpreter/types'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -28,7 +29,7 @@ import { useDbCardStore } from '@/stores/dbCards'
  * only says the thing is there; clicking it opens the real cards (Treachery, Story, Asset …) in a
  * popover, where their abilities, debug windows and drags work as they do anywhere else. A strip
  * rings (`--can-interact`) while a question names something in it, and its popover opens by itself
- * when everything the seat can do is in there. */
+ * when everything the seat can do is in there; a screen of the question's own closes it. */
 const props = defineProps<{
   game: Game
   playerId: string
@@ -110,10 +111,9 @@ function groupHasChoice(group: HangGroup): boolean {
 
 const open = ref<Record<string, boolean>>({})
 
-/* Every choice the seat has left is on something in these groups: open them (a forced story
- * ability next to the act is the case that matters). */
+/* Every choice the seat has left is on something in these groups: open them. */
 function onlyChoicesIn(groups: HangGroup[]): boolean {
-  return onlyChoicesAbout(hubChoices.value, (c) => groups.some((g) => choiceInGroup(c, g)))
+  return onlyChoicesAbout(actionHub.hub.value, (c) => groups.some((g) => choiceInGroup(c, g)))
 }
 
 function autoOpen() {
@@ -121,7 +121,11 @@ function autoOpen() {
   if (folded.value.some(groupHasChoice) && onlyChoicesIn(folded.value)) open.value.__more = true
 }
 onMounted(() => nextTick(autoOpen))
-watch(hubChoices, () => nextTick(autoOpen))
+watch([hubChoices, () => isBoardSurface(actionHub.hub.value.surface)], ([, board]) => {
+  // The popover is drawn over every screen: left open, it would cover the one that asks.
+  if (!board) open.value = {}
+  void nextTick(autoOpen)
+})
 
 function choose(index: number) {
   open.value = {}
