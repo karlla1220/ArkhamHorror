@@ -1047,6 +1047,15 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
+    <!-- A face-off or our defeat covers the board and the hand: nothing under it answers a pointer
+         (a hand card lifting under it), as under the other scenes. A plain layer of its own: the
+         stages are named for the board's view transition, and a named element is not hit while one
+         runs (the first half second of a kill's face-off). -->
+    <div
+      v-if="current && visible && ((current.cutin?.mode === 'faceoff' && current.cutin.defeat) || (ourDefeatSubject && !current.cutin))"
+      class="action-announcer__blocker"
+      aria-hidden="true"
+    />
     <transition name="our-defeat">
       <AttackFaceoffStage
         v-if="current && visible && current.cutin?.mode === 'faceoff' && current.cutin.defeat"
@@ -1304,6 +1313,12 @@ onBeforeUnmount(() => {
 
 /* A scene: the card big in the middle over a dimmed board. An act or agenda is a
    landscape card, an enemy a portrait one: fit either. */
+.action-announcer__blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 1099;
+}
+
 .action-announcer__dim {
   position: fixed;
   inset: 0;

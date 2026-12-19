@@ -105,7 +105,12 @@ export const steps = [
       const minion = Object.values(g.enemies).find((e) => e.cardId === MINION_2)
       const p = c.page('roland')
       const parted = p.waitForSelector('.attack-faceoff .enemy-defeat-art--blade', { timeout: 30000 }).then(async () => {
-        await p.waitForTimeout(300) // its halves mounted
+        // The finisher's halves with their parting on them: before that (a loaded machine) the halves
+        // there are the pre-strike's, which cleave and close, and read mid-motion.
+        await p.waitForFunction(() => {
+          const halves = [...document.querySelectorAll('.attack-faceoff .enemy-defeat-art__half')]
+          return halves.length === 2 && halves.every((h) => h.getAnimations().some((an) => an.animationName === 'ed-blade-part'))
+        }, null, { timeout: 10000 })
         // Parted along the cut (translate), not turned (rotate), still whole: the fall comes after.
         // Read in the hold, 40% into the parting (18-55%), whatever the machine's load: the part
         // animation paused there, counted from its own delay.
