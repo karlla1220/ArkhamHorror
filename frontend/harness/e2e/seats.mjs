@@ -14,7 +14,11 @@ const creds = (name) => ({
   password: 'harness-e2e-pw-12345',
 })
 
-export async function loginSeat(name) {
+// One login per seat per run: each costs ~0.7 s, and a run imports a game per scenario.
+const tokens = {}
+export const loginSeat = (name) => (tokens[name] ??= login(name))
+
+async function login(name) {
   const c = creds(name)
   try {
     return (await api.authenticate(c)).token

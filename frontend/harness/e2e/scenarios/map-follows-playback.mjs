@@ -72,7 +72,8 @@ export const steps = [
       const before = await state(p)
       await c.answer('roland', '[data-dock-category="resource"]')
       const samples = []
-      for (let i = 0; i < 20; i++) { samples.push(await state(p)); await c.sleep(150) }
+      // 3 s at least; on a loaded machine the row can start later, so up to 9 s until it plays.
+      for (let i = 0; i < 60 && (i < 20 || !samples.some((s) => s.playing)); i++) { samples.push(await state(p)); await c.sleep(150) }
       await p.screenshot({ path: `${c.outDir}/held.png` })
       await p.mouse.up()
       await c.sleep(1500)

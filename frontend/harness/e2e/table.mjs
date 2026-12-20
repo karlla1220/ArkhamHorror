@@ -203,11 +203,16 @@ export async function openTable({ base, gameId, seats, headed = false, onError, 
     // The narration voice is a GPU box on the LAN: answered empty here so a run doesn't hang on
     // its state. A scenario that checks what is read routes /tts on its page, which wins.
     await ctx.route('**/tts', (r) => r.fulfill({ status: 200, body: '' }))
+    // No scenario hears the music: without YouTube's API the player never loads, so a run
+    // neither waits on YouTube's network nor fails on its embed's console errors.
+    await ctx.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
     const page = await ctx.newPage()
     // CPU_THROTTLE=<n>: each window's main thread n times slower, as on a busy machine.
     if (process.env.CPU_THROTTLE) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) })
     page.on('console', (m) => m.type() === 'error' && onError?.(s.name, `console.error: ${m.text()}`))
     page.on('pageerror', (e) => onError?.(s.name, `pageerror: ${e.message}`))
+    // A failed load's console error names no URL: this line does (not the loads a reload cancels).
+    page.on('requestfailed', (r) => r.url().startsWith(base) && r.failure()?.errorText !== 'net::ERR_ABORTED' && onError?.(s.name, `request failed: ${r.failure()?.errorText} ${r.url()}`))
     // The recorder: every 200 ms (the reviewers' logger pace) note the screen
     // when it changed. Read back with `trace()`.
     await page.addInitScript(
