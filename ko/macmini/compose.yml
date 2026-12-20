@@ -10,6 +10,9 @@ services:
       # settings.yml falls back to a public constant without it.
       - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET in .env}
       - ASSET_HOST=
+    # The TTS server nginx/server/tts.conf relays to. Unset -> nothing answers, narration is silent.
+    extra_hosts:
+      - "tts:${TTS_HOST:-127.0.0.1}"
     volumes:
       # English images, plus custom card art and reports written by the app.
       - ${IMG_DIR:?set IMG_DIR in .env}:/opt/arkham/src/frontend/dist/img
@@ -25,7 +28,7 @@ services:
       # Card thumbnails (scripts/card-thumbs.mjs, not committed). Without them the frontend
       # finds no thumbs/index.json and draws the full images.
       - ${THUMBS_DIR:-./frontend/public/img/arkham/thumbs}:/opt/arkham/src/frontend/dist/img/arkham/thumbs:ro
-      # The narration voice's relay to the TTS server on the LAN (prod.nginxconf includes
+      # The narration voice's relay to the TTS server (prod.nginxconf includes
       # these), and its cache, kept across rebuilds: each phrase is generated once.
       - ./ko/macmini/nginx:/opt/arkham/nginx:ro
       - ${TTS_CACHE_DIR:-../tts-cache}:/var/lib/nginx/tts

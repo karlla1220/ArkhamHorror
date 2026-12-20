@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -176,8 +176,9 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/advisor/, ""),
       },
       // The narration voice (src/arkham/narration.ts); deployed, ko/macmini/nginx relays it.
+      // TTS_URL: from the shell or .env.development.local (never committed).
       "^/tts$": {
-        target: process.env.TTS_URL || "http://192.168.50.192:8120",
+        target: loadEnv("development", import.meta.dirname, "TTS_").TTS_URL || "http://127.0.0.1:8120",
         changeOrigin: true,
         rewrite: () => "/v1/audio/speech"
       },

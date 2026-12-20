@@ -12,10 +12,10 @@
 | | TTS | AI 추천 (advisor) |
 |---|---|---|
 | 브라우저가 부르는 주소 | `/tts` (POST) | `/advisor/...` |
-| 실제 서버 | spark의 Qwen3-TTS, 포트 8120 (인증 없음). LAN `192.168.50.192`, Tailscale `100.84.34.99` | 저장소 `advisor/` (Node), 모델은 외부 API |
+| 실제 서버 | Qwen3-TTS, 포트 8120. 주소는 커밋하지 않는 설정에만 둠(배포 `TTS_HOST`, 개발 `TTS_URL`) | 저장소 `advisor/` (Node), 모델은 외부 API |
 | 배포에서 | web의 nginx가 중계 (`ko/macmini/nginx/server/tts.conf`) | compose 서비스 `advisor`, 프로필로만 켬 |
 | 개발(vite)에서 | vite 프록시가 바로 넘김 (`TTS_URL`) | vite 프록시 → `127.0.0.1:8790` (직접 띄움) |
-| 비밀값 | 없음 (LAN 전용) | 모델 제공자 API 키, `JWT_SECRET` |
+| 비밀값 | 없음 | 모델 제공자 API 키, `JWT_SECRET` |
 | 로그인 확인 | nginx가 `/api/v1/whoami`로 | advisor가 로그인 토큰 서명을 `JWT_SECRET`으로 |
 
 ## 비밀값 원칙
@@ -119,19 +119,19 @@ vite 개발 서버는 `/advisor/`를 `127.0.0.1:8790`으로 넘깁니다(`fronte
 
 ## TTS — 배포
 
-- spark의 Qwen3-TTS(포트 8120, 인증 없음)를 web의 nginx가 `/tts`로 중계합니다. 설정은 `ko/macmini/nginx/server/tts.conf`, 캐시 영역은 `ko/macmini/nginx/http/tts.conf`.
-- 배포 nginx는 spark의 **Tailscale 주소**(`100.84.34.99`)로 닿습니다. colima VM에서는 LAN 주소 `192.168.50.192`가 막히기 때문입니다(macOS 로컬 네트워크 권한).
+- Qwen3-TTS 서버(포트 8120)를 web의 nginx가 `/tts`로 중계합니다. 설정은 `ko/macmini/nginx/server/tts.conf`, 캐시 영역은 `ko/macmini/nginx/http/tts.conf`.
+- 서버 주소는 `~/arkham-deploy/src/.env`의 `TTS_HOST`(IP)입니다. colima VM에서 닿는 주소여야 합니다. 없으면 소리만 안 납니다.
 - 로그인한 사람만 통과합니다(nginx가 `/api/v1/whoami`로 확인).
 - 같은 문장은 한 번만 만들어 `TTS_CACHE_DIR`(기본 `~/arkham-deploy/tts-cache`)에 저장하고 모든 좌석이 그 파일을 받습니다. 캐시를 지우면 다시 만듭니다.
-- 비밀값은 없습니다. 대신 TTS 서버는 LAN 밖에 열면 안 됩니다. 밖에서는 이 nginx만 거치게 둡니다.
-- 서버 주소가 바뀌면 `nginx/server/tts.conf`의 `proxy_pass`를 고치고 `docker compose up -d`로 web을 다시 띄웁니다(이 폴더는 이미지가 아니라 마운트라 빌드는 필요 없음).
+- 비밀값은 없습니다. 플레이어는 TTS 서버에 직접이 아니라 이 nginx를 거쳐서만 닿습니다.
+- 서버 주소가 바뀌면 `.env`의 `TTS_HOST`를 고치고 `docker compose up -d`로 web을 다시 띄웁니다(빌드는 필요 없음).
 - 목소리·말투는 프론트에 있습니다(`frontend/src/arkham/narration.ts`의 `VOICE`). 바꾸면 요청 본문이 달라지므로 캐시도 새로 쌓입니다.
 
 ## TTS — 개발 (vite)
 
-- vite가 `/tts`를 `TTS_URL`(기본 `http://192.168.50.192:8120`)의 `/v1/audio/speech`로 바로 넘깁니다. 인증과 캐시는 없습니다.
-- 다른 TTS 서버를 쓰려면 `TTS_URL=http://<주소>:<포트> npm run dev`. OpenAI 호환 `/v1/audio/speech`에 `response_format: pcm`, 스트리밍을 지원해야 합니다.
-- LAN 밖(예: 노트북을 밖에서)에서는 spark에 닿지 않아 소리만 안 납니다.
+- vite가 `/tts`를 `TTS_URL`의 `/v1/audio/speech`로 캐시 없이 바로 넘깁니다. `frontend/.env.development.local`(커밋 안 함)에 `TTS_URL=http://<주소>:8120`으로 적습니다.
+- 잠깐 다른 TTS 서버를 쓰려면 `TTS_URL=http://<주소>:<포트> npm run dev`. OpenAI 호환 `/v1/audio/speech`에 `response_format: pcm`, 스트리밍을 지원해야 합니다.
+- 서버에 닿지 않으면 소리만 안 납니다.
 
 ## 문제가 생기면
 
@@ -141,4 +141,4 @@ vite 개발 서버는 `/advisor/`를 `127.0.0.1:8790`으로 넘깁니다(`fronte
 | AI 오류 401 | 백엔드와 advisor의 `JWT_SECRET`이 다름 |
 | AI 오류 429 | `ADVISOR_MAX_CALLS`에 걸림. 같은 창에서 다시 시도를 너무 많이 누름 |
 | advisor가 바로 죽음 | `ADVISOR_MODEL` 형식(`제공자:모델`) 또는 키 누락. 로그 첫 줄에 이유가 나옴 |
-| 나레이션이 조용함 | spark TTS에 닿는지 `curl -s -o /dev/null -w '%{http_code}' -X POST http://100.84.34.99:8120/v1/audio/speech` (배포 nginx가 쓰는 주소) |
+| 나레이션이 조용함 | TTS 서버에 닿는지 `curl -s -o /dev/null -w '%{http_code}' -X POST http://<TTS_HOST>:8120/v1/audio/speech` |

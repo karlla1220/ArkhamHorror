@@ -6,8 +6,8 @@
 ## 폴더
 
 ```
-~/arkham-deploy/src        private(Forgejo)의 배포 전용 클론. 개발 체크아웃(~/ArkhamHorror)과 별개
-~/arkham-deploy/src/.env   COMPOSE_FILE, IMG_DIR, KO_IMG_DIR, JWT_SECRET, FORGEJO_TOKEN (gitignore, 600). AI를 켜면 COMPOSE_PROFILES와 API 키도(../tts-and-ai.md)
+~/arkham-deploy/src        private 저장소의 배포 전용 클론. 개발 체크아웃(~/ArkhamHorror)과 별개
+~/arkham-deploy/src/.env   COMPOSE_FILE, IMG_DIR, KO_IMG_DIR, JWT_SECRET, TTS_HOST, FORGEJO_TOKEN (gitignore, 600). AI를 켜면 COMPOSE_PROFILES와 API 키도(../tts-and-ai.md)
 ~/arkham-deploy/src/config/postgres_password.txt   DB 비밀번호 (gitignore)
 ~/arkham-deploy/img        영어 카드 이미지 + 커스텀 카드 아트/리포트 (web이 씀)
 ~/arkham-ko-cards/out_nwm/ko   한국어 카드 이미지. 읽기 전용으로 dist/img/arkham/ko 에 마운트
@@ -25,6 +25,7 @@ IMG_DIR=/Users/karlla/arkham-deploy/img
 KO_IMG_DIR=/Users/karlla/arkham-ko-cards/out_nwm/ko
 THUMBS_DIR=/Users/karlla/arkham-deploy/thumbs
 JWT_SECRET=<openssl rand -hex 32>
+TTS_HOST=<TTS 서버 IP>
 FORGEJO_TOKEN=<pull용 토큰>
 ```
 
@@ -34,7 +35,7 @@ FORGEJO_TOKEN=<pull용 토큰>
    `brew install docker-buildx docker-compose` 후 `~/.docker/config.json`에 `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]`를 넣고,
    `colima stop && colima start --cpu 8 --memory 16 --disk 120`.
    buildx가 필요한 이유: Dockerfile의 `RUN --mount=type=cache`와 `TARGETARCH`는 BuildKit에서만 동작합니다(없으면 x86_64 ghcup을 받아 실패).
-2. 클론: `git -c http.extraHeader="Authorization: token $FORGEJO_TOKEN" clone -b frontend-ux-redesign https://forge.duckd.uk/karlla/ArkhamHorror.git ~/arkham-deploy/src`
+2. 클론: `git -c http.extraHeader="Authorization: token $FORGEJO_TOKEN" clone -b frontend-ux-redesign <private 저장소 주소> ~/arkham-deploy/src`
 3. 영어 이미지: `cp -cR ~/ArkhamHorror/frontend/public/img ~/arkham-deploy/img` (APFS 복제라 디스크를 더 쓰지 않습니다) 후 `img/arkham/ko`는 지웁니다(마운트가 대신합니다).
 4. `config/postgres_password.txt`와 `.env`를 만듭니다.
 5. `docker compose build web` (처음은 오래 걸립니다), `docker compose up -d`.
@@ -79,9 +80,9 @@ docker compose up -d     # 덤프 이후의 migration은 migrate가 채웁니다
 ## 접속
 
 - LAN: `3000`번 포트가 모든 인터페이스에 열립니다. 내부 리버스 프록시는 `<맥미니 LAN IP>:3000`으로 연결합니다(WebSocket 업그레이드 헤더를 넘겨야 합니다).
-- 외부: `tailscale funnel --bg 3000` → `https://duckhyun-macmini.<tailnet>.ts.net`. 끄려면 `tailscale funnel --https=443 off`.
+- 외부: `tailscale funnel --bg 3000` → `https://<기기 이름>.<tailnet>.ts.net`. 끄려면 `tailscale funnel --https=443 off`.
 - 지금 서빙 중인 커밋: `git -C ~/arkham-deploy/src log -1`.
 
 ## 나레이션 음성(TTS) 중계
 
-LAN의 spark Qwen3-TTS를 web의 nginx가 `/tts`로 중계합니다(`nginx/server/tts.conf`, 캐시 `TTS_CACHE_DIR`). 주소 바꾸기, 캐시, 개발에서 쓰기는 [`../tts-and-ai.md`](../tts-and-ai.md)에 있습니다.
+Qwen3-TTS 서버를 web의 nginx가 `/tts`로 중계합니다(`nginx/server/tts.conf`, 캐시 `TTS_CACHE_DIR`). 주소 바꾸기, 캐시, 개발에서 쓰기는 [`../tts-and-ai.md`](../tts-and-ai.md)에 있습니다.
