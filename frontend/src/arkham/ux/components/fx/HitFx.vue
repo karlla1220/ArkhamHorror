@@ -1,16 +1,18 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
+import ExplosionBurst from '@/arkham/ux/components/fx/ExplosionBurst.vue'
 import SplitTokens from '@/arkham/ux/components/fx/SplitTokens.vue'
 import { makeSplits } from '@/arkham/ux/components/fx/splitTokens'
 
 /* 피격 FX: one of ours (an investigator, an asset) taking damage and/or horror on its card.
  * - damage (판화 타격): 45 ms hit-stop, razor-tapered polygon slash wipe + arterial
  *   spatter + diagonal recoil, then damage tokens split irregularly near centre (max 5).
+ *   From an explosion (`blast`): the fireball in the slash's and spatter's place.
  * - horror (이중 노출 잔상): translucent indigo double-exposure ghost drift + cold
  *   sapphire inner edge surge + shudder, then horror tokens split irregularly near centre.
  * - both: damage lands at 0 ms, then the full horror wave follows after --horror-delay
  *   (300 ms, PlaybackFx's root). */
-const props = defineProps<{ damage: number; horror: number; ghostImage: string | null; showTokens: boolean }>()
+const props = defineProps<{ damage: number; horror: number; ghostImage: string | null; showTokens: boolean; blast?: boolean }>()
 
 const both = computed(() => props.damage > 0 && props.horror > 0)
 const ghostStyle = computed(() => (props.ghostImage ? { backgroundImage: `url(${JSON.stringify(props.ghostImage)})` } : undefined))
@@ -34,7 +36,9 @@ const tokens = computed(() =>
   <div v-if="horror > 0" class="playback-fx__edge playback-fx__edge--horror" />
 
   <!-- Damage (방향 1): razor-tapered polygon claw gouges + arterial ink spatter -->
-  <template v-if="damage > 0">
+  <!-- wider than on an enemy: a portrait is narrow, and the fire takes in more than it -->
+  <ExplosionBurst v-if="blast && damage > 0" :size="260" />
+  <template v-else-if="damage > 0">
     <div class="playback-fx__slash-wrap">
       <svg class="playback-fx__svg" viewBox="0 0 100 100" preserveAspectRatio="none">
         <path fill="#ff8f73" opacity="0.88" d="M88,8 C66,28 38,52 10,84 C39,58 67,35 92,14 Z" />

@@ -16,6 +16,7 @@ import {
   firstAssignments,
   investigatorDefeatCause,
   isAttackFx,
+  isHitFx,
   killingShot,
   logBoardEffect,
   logDamageAmount,
@@ -151,8 +152,8 @@ function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
   return {
     key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
     parts: null, cause: null, image: null, ids: [ask.investigatorId], primary: ask.investigatorId,
-    effect: 'hit', amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
-    sound: ask.damage > 0 ? 'claw' : 'horror', scene: false, phase: null, defeat: null, defeatSubject: null,
+    effect: ask.fx, amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
+    sound: ask.damage === 0 ? 'horror' : ask.fx === 'blast' ? 'explosion' : 'claw', scene: false, phase: null, defeat: null, defeatSubject: null,
     defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
     cutin: null, cutinDefeatSound: null, consumedDefeatSeq: null,
   }
@@ -531,13 +532,13 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
     parts: entry.body,
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
-    image: out ? cardImage(out.cardCode) : offMap && effect === 'hit' ? cardImage(offMap.cardCode) : art ? cardImage(art) : null,
+    image: out ? cardImage(out.cardCode) : offMap && isHitFx(effect) ? cardImage(offMap.cardCode) : art ? cardImage(art) : null,
     ids: Object.values(vars).flatMap((part) => logRefIds(part)),
     primary: logPrimaryId(vars),
     effect,
     amount: damage,
     horror,
-    hitArtFx: effect === 'hit' && (targetKind === 'RefAsset' || !!offMap) && (damage > 0 || horror > 0),
+    hitArtFx: isHitFx(effect) && (targetKind === 'RefAsset' || !!offMap) && (damage > 0 || horror > 0),
     sound: logSound(entry, lookupTraits),
     defeat,
     defeatSubject: subject,
@@ -735,6 +736,8 @@ function soundAttack(fx: AttackFx, damage: number, defeat?: EnemyDefeatTiming, s
     }
   })
 }
+
+const hitSound = (a: Announcement) => playHit(a.amount, a.horror, a.effect === 'blast' ? 'blast' : 'hit')
 
 async function playEdCutin(
   next: Announcement,
@@ -979,7 +982,7 @@ async function pump() {
         // The hit on the asked investigator alone: no row to tell, so no 재생 모달.
         highlight.setPlaying(next)
         await nextTick()
-        playHit(next.amount, next.horror)
+        hitSound(next)
         await revealPlaybackAnchor()
         await wait(HIT_MS)
         highlight.clearPlaying()
@@ -989,11 +992,11 @@ async function pump() {
       highlight.setPlaying(next)
       // The card is struck as the highlight mounts, even if the map has to scroll.
       if (isAttackFx(next.effect)) soundAttack(next.effect, next.amount)
-      const boardHit = next.effect === 'hit' && !next.hitArtFx
+      const boardHit = isHitFx(next.effect) && !next.hitArtFx
       // Its place off the map's view: the map scrolls to it first, then the 재생 모달 shows
       // beside it (laid out with its place off the view, it would stay in the middle).
       await nextTick()
-      if (alive && boardHit) playHit(next.amount, next.horror)
+      if (alive && boardHit) hitSound(next)
       await revealPlaybackAnchor()
       if (!alive) break
       visible.value = true
@@ -1002,7 +1005,7 @@ async function pump() {
         soundAttack(next.enemyDefeatCause, damage, enemyDefeatTiming(damage, next.enemyDefeatCause, 'scene'), next.sound)
       } else if (next.hitArtFx) {
         await nextTick()
-        if (alive) playHit(next.amount, next.horror)
+        if (alive) hitSound(next)
       } else if (!boardHit && !isAttackFx(next.effect)) {
         playSfx(next.sound)
       }
@@ -1201,9 +1204,9 @@ onBeforeUnmount(() => {
         >
           <img :src="thumbOf(current.image, 240)" alt="" class="action-announcer__art" />
           <PlaybackFx
-            v-if="current.hitArtFx"
+            v-if="current.hitArtFx && isHitFx(current.effect)"
             :key="current.seq"
-            kind="hit"
+            :kind="current.effect"
             :damage="current.amount"
             :horror="current.horror"
             :ghost-image="thumbOf(current.image, 240)"

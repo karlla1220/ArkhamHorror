@@ -11,7 +11,8 @@ withDefaults(defineProps<{ size?: number; delay?: string }>(), { size: 150, dela
 </script>
 
 <template>
-  <span class="explosion-burst" aria-hidden="true" :style="{ width: `${size}%`, '--burst-ms': `${BURST_MS}ms`, '--burst-at': delay }" />
+  <!-- not a span: the portrait it can go off on gives every span in it a height -->
+  <i class="explosion-burst" aria-hidden="true" :style="{ width: `${size}%`, '--burst-ms': `${BURST_MS}ms`, '--burst-at': delay }" />
 </template>
 
 <style scoped>

@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
+import { BURST_MS } from '@/arkham/ux/components/fx/fxTiming'
 import SplitTokens from '@/arkham/ux/components/fx/SplitTokens.vue'
 import { pileToken } from '@/arkham/ux/components/fx/splitTokens'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
@@ -20,6 +21,7 @@ import {
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
 import { choicesOf } from '@/arkham/interpreter'
+import { hitFxOf } from '@/arkham/interpreter/logPlayback'
 import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
 import { logHead, logRef } from '@/arkham/logNews'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -311,6 +313,9 @@ const sourceCardCode = computed(() =>
   resolving.value ? resolving.value.cardCode : (effectiveSourceRef.value?.cardCode ?? null),
 )
 
+// An explosion's points each go off on the card they are put on.
+const hitKind = computed(() => hitFxOf(sourceCardCode.value))
+
 const modalHeading = computed(() => {
   if (resolving.value) return resolving.value.heading
   if (sourceName.value) {
@@ -364,7 +369,7 @@ function strike(key: string, damage: number, horror: number) {
     if (landed.value[key]?.n !== hit.n) return
     hits.value = { ...hits.value, [key]: hit }
     void nextTick(() => {
-      if (hits.value[key]?.n === hit.n) playHit(damage, horror)
+      if (hits.value[key]?.n === hit.n) playHit(damage, horror, hitKind.value)
     })
   }
   if (hits.value[key]) {
@@ -375,7 +380,7 @@ function strike(key: string, damage: number, horror: number) {
     if (landed.value[key]?.n !== hit.n) return
     landed.value = without(landed.value, key)
     hits.value = without(hits.value, key)
-  }, HIT_MS))
+  }, hitKind.value === 'blast' ? BURST_MS : HIT_MS))
 }
 
 // What `next` holds on this card more than `rec` shows; null once the card has left play.
@@ -557,7 +562,7 @@ function pick(index: number) {
             <PlaybackFx
               v-if="hits[rec.key]"
               :key="hits[rec.key].n"
-              kind="hit"
+              :kind="hitKind"
               :damage="hits[rec.key].damage"
               :horror="hits[rec.key].horror"
               :show-tokens="false"
@@ -830,6 +835,11 @@ function pick(index: number) {
   display: flex;
   border-radius: 5px;
   overflow: hidden;
+}
+/* An explosion's fire runs out over the card beside it. */
+.recipient-card__art:has(> .playback-fx--blast) {
+  z-index: 8;
+  overflow: visible;
 }
 /* Across the card's lower part, as on the HUD tile; out of the flow, so nothing moves. */
 .recipient-card__falls {

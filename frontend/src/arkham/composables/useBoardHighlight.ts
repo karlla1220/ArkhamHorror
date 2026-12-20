@@ -1,6 +1,6 @@
 import { inject, provide, readonly, ref, type InjectionKey, type Ref } from 'vue'
 import type { ActionCategory } from '@/arkham/interpreter'
-import type { AttackFx, LogBoardEffect } from '@/arkham/interpreter/logPlayback'
+import type { AttackFx, HitFx, LogBoardEffect } from '@/arkham/interpreter/logPlayback'
 import { damageLandsMs } from '@/arkham/ux/components/fx/fxTiming'
 
 export interface BoardAttack {
@@ -11,6 +11,7 @@ export interface BoardAttack {
 }
 
 export interface BoardHit {
+  fx: HitFx
   damage: number
   horror: number
   // false: the kinds only (an attack before its assignment); the tokens come with the assignment.
@@ -165,10 +166,11 @@ export function createBoardHighlightStore(): BoardHighlightStore {
         }
         return
       case 'hit':
+      case 'blast':
         // The one hit plays its card FX (damage slash / horror ghost); the source still rings.
         if (primary && (amount > 0 || horror > 0)) {
           playingIds.value = new Set(ids)
-          playingHit.value = { id: primary, damage: amount, horror, tokens }
+          playingHit.value = { id: primary, fx: effect, damage: amount, horror, tokens }
         } else {
           playingThreatIds.value = new Set(ids)
         }
@@ -236,7 +238,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
   /** The damage/horror a hit row deals to the place known by any of these ids; null if none. */
   const hitOf = (...ids: (string | null | undefined)[]): BoardHit | null =>
     playingHit.value && ids.includes(playingHit.value.id)
-      ? { damage: playingHit.value.damage, horror: playingHit.value.horror, tokens: playingHit.value.tokens }
+      ? { fx: playingHit.value.fx, damage: playingHit.value.damage, horror: playingHit.value.horror, tokens: playingHit.value.tokens }
       : null
 
   // Hover (and playback): an action's targets keep the usable look and only the one

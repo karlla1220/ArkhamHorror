@@ -499,7 +499,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
           <PlaybackFx
             v-if="assetHit"
-            kind="hit"
+            :kind="assetHit.fx"
             :damage="assetHit.damage"
             :horror="assetHit.horror"
             :ghost-image="displayedImage"

@@ -175,8 +175,9 @@ test('log playback: enemy damage classifies by traits or by its card into Attack
   for (const code of ['c01024', 'c01524', 'c50002', 'c60129', 'c08616']) assert.equal(from(code), 'explosion', code)
   // Makeshift Trap: Explosive Device's 3 damage, not Poisonous's 1 from the same source.
   assert.deepEqual([from('c09100', 3), from('c09100', 1)], ['explosion', 'blunt'])
-  // An explosion on one of ours is a hit like any other.
-  assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefInvestigator', 'i1'), source: ref('RefEvent', 'x', 'c01024'), count: num(3) })), 'hit')
+  // On one of ours the same cards blow up too (Makeshift Trap: whatever the points of one row).
+  assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefInvestigator', 'i1'), source: ref('RefEvent', 'x', 'c01024'), count: num(3) })), 'blast')
+  assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefAsset', 'a1'), source: ref('RefEvent', 'x', 'c09100'), count: num(1) })), 'blast')
   // The amounts are the row's own: `count` for single kind, `damage`/`horror` beside each other.
   assert.equal(logDamageAmount(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), count: num(2) })), 2)
   assert.equal(logDamageAmount(row('log.takesDamageAndHorror', { target: ref('RefEnemy', 'e1'), damage: num(3), horror: num(1) })), 3)
@@ -364,7 +365,7 @@ test('board highlight: enemy attack and ally hit rows expose attackOf, shotOf, h
   assert.equal(s.attackOf('enemy-1'), null)
   // Ally hit exposes damage + horror via hitOf.
   s.setPlaying({ ids: ['roland', 'enemy-1'], effect: 'hit', primary: 'roland', amount: 1, horror: 2 })
-  assert.deepEqual(s.hitOf('roland'), { damage: 1, horror: 2, tokens: true })
+  assert.deepEqual(s.hitOf('roland'), { fx: 'hit', damage: 1, horror: 2, tokens: true })
   // An attack before its assignment: the kinds only, no tokens.
   s.setPlaying({ ids: ['roland'], effect: 'hit', primary: 'roland', amount: 1, horror: 2, tokens: false })
   assert.equal(s.hitOf('roland').tokens, false)
@@ -455,7 +456,7 @@ test('할당 전 재생: a damage assignment asked for the first time, once', as
     assets: {}, enemies: {}, locations: {}, question, enemyAttackTargets: [],
   })
   const first = game({ p1: ask(2) })
-  assert.deepEqual(firstAssignments(first, {}), [{ investigatorId: 'inv-1', damage: 2, horror: 1, attackerId: 'enemy-1' }])
+  assert.deepEqual(firstAssignments(first, {}), [{ investigatorId: 'inv-1', damage: 2, horror: 1, attackerId: 'enemy-1', fx: 'hit' }])
   // The same question again (another update while it waits): not asked anew.
   assert.deepEqual(firstAssignments(first, first.question), [])
   // The next question of the same assignment: a pick is counted.

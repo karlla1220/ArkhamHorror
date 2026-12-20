@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import type { AttackFx, HitFx as HitKind } from '@/arkham/interpreter/logPlayback'
+import { isHitFx, type AttackFx, type HitFx as HitKind } from '@/arkham/interpreter/logPlayback'
 import AttackBladeFx from '@/arkham/ux/components/fx/AttackBladeFx.vue'
 import AttackBluntFx from '@/arkham/ux/components/fx/AttackBluntFx.vue'
 import AttackFirearmFx from '@/arkham/ux/components/fx/AttackFirearmFx.vue'
@@ -17,7 +17,7 @@ import { strikesFor } from '@/arkham/ux/components/fx/fxTiming'
  * AttackBladeFx, AttackBluntFx, AttackSpellFx; 피격 FX: HitFx), and how many strikes an
  * attack plays is fxTiming's strikesFor: one per point of damage, a spell or an explosion one big one.
  *
- * - kind: AttackFx ('firearm' | 'blade' | 'spell' | 'explosion' | 'blunt') or HitFx ('hit').
+ * - kind: AttackFx ('firearm' | 'blade' | 'spell' | 'explosion' | 'blunt') or HitFx ('hit' | 'blast').
  * - amount: total damage an attack deals (its strikes and its number / tokens).
  * - shots: the strikes to play instead (a defeat scene's N-1 before its finisher).
  * - showTokens: hide damage/horror tokens when the scene omits them.
@@ -45,9 +45,10 @@ const props = withDefaults(
   },
 )
 
-const strikes = computed(() => (props.kind === 'hit' ? 0 : strikesFor(props.kind, props.shots ?? props.amount)))
-const hitDamage = computed(() => (props.kind === 'hit' ? props.damage : 0))
-const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
+const isHit = (kind: AttackFx | HitKind): kind is HitKind => isHitFx(kind)
+const strikes = computed(() => (isHit(props.kind) ? 0 : strikesFor(props.kind, props.shots ?? props.amount)))
+const hitDamage = computed(() => (isHit(props.kind) ? props.damage : 0))
+const hitHorror = computed(() => (isHit(props.kind) ? props.horror : 0))
 </script>
 
 <template>
@@ -56,6 +57,7 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
     :class="[
       `playback-fx--${kind}`,
       {
+        'playback-fx--hit': isHit(kind),
         'playback-fx--hit-damage': hitDamage > 0,
         'playback-fx--hit-horror': hitHorror > 0,
         'playback-fx--hit-both': hitDamage > 0 && hitHorror > 0,
@@ -82,7 +84,7 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
       :seed="seed"
     />
     <AttackBluntFx v-else-if="kind === 'blunt' || kind === 'explosion'" :blast="kind === 'explosion'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" :seed="seed" />
-    <HitFx v-else :damage="hitDamage" :horror="hitHorror" :ghost-image="ghostImage" :show-tokens="showTokens" />
+    <HitFx v-else :blast="kind === 'blast'" :damage="hitDamage" :horror="hitHorror" :ghost-image="ghostImage" :show-tokens="showTokens" />
   </div>
 </template>
 
@@ -103,7 +105,8 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
    it strikes (PunchRing), an explosion's fire and sparks past it. */
 .playback-fx--blade,
 .playback-fx--blunt,
-.playback-fx--explosion {
+.playback-fx--explosion,
+.playback-fx--blast {
   overflow: visible;
 }
 

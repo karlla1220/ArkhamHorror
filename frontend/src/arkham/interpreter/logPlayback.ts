@@ -181,7 +181,8 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * - firearm / blade / spell / explosion / blunt (AttackFx): an enemy hit on its own card (PlaybackFx),
  *   classified once here from the source card's English traits (real_traits) and shared by
  *   both the hit FX and the enemy defeat scene.
- * - hit (HitFx): one of ours (an investigator or asset) taking damage or horror on its card.
+ * - hit / blast (HitFx): one of ours (an investigator or asset) taking damage or horror on its
+ *   card, blast from an explosion.
  *
  * Where the effect depends on what the row is about, the entry is keyed by the row's
  * target kind (`other` for the rest): the engine writes every defeat with one key, and an
@@ -193,7 +194,7 @@ export type LogBoardEffect = 'ring' | 'threat' | AttackFx | HitFx
 /** What hitting or defeating an enemy plays, classified once from source traits. */
 export type AttackFx = 'firearm' | 'blade' | 'spell' | 'explosion' | 'blunt'
 /** What hitting one of ours (an investigator or asset) plays on its card (PlaybackFx). */
-export type HitFx = 'hit'
+export type HitFx = 'hit' | 'blast'
 export type TraitsLookup = (cardCode: string) => string | null | undefined
 
 type Resolve =
@@ -202,6 +203,7 @@ type Resolve =
 type ByTarget = { readonly [kind in LogRefKind]?: Resolve } & { readonly other: Resolve }
 
 const ATTACK_FX_SET: ReadonlySet<string> = new Set<AttackFx>(['firearm', 'blade', 'spell', 'explosion', 'blunt'])
+export const isHitFx = (effect: LogBoardEffect): effect is HitFx => effect === 'hit' || effect === 'blast'
 export const isAttackFx = (effect: LogBoardEffect): effect is AttackFx => ATTACK_FX_SET.has(effect)
 
 /* Per-card-code overrides on top of the trait rule (e.g. a blunt Melee weapon whose card
@@ -253,9 +255,17 @@ export function attackFx(
 }
 
 /* What one of ours (an investigator, an asset) being hit plays on its card: PlaybackFx's
- * `hit` (damage slash + horror double-exposure + split tokens), played on the map portrait,
+ * `hit` (damage slash + horror double-exposure + split tokens), or `blast` (an explosion in the
+ * slash's place), played on the map portrait,
  * on a board/off-map asset, and on DamageSoakModal's resolution beat. */
-export const hitFx = (): HitFx => 'hit'
+export const hitFx = (vars: Readonly<Record<string, LogPart>>): HitFx =>
+  hitFxOf(vars.source?.tag === 'LogRefPart' ? vars.source.contents.cardCode : null)
+/** The same by the card the damage comes from (an assignment's question names it). */
+export function hitFxOf(cardCode: string | null | undefined): HitFx {
+  const code = cardCode?.replace(/^c/, '') ?? ''
+  // Makeshift Trap hits ours with its Explosive Device alone (Poisonous: enemies only).
+  return ATTACK_FX_BY_SOURCE[code] === 'explosion' || code === '09100' ? 'blast' : 'hit'
+}
 
 export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarget>> = {
   'log.round': 'ring',
@@ -463,6 +473,7 @@ export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = 
 export function logSound(entry: LogEntry, lookupTraits?: TraitsLookup): Sfx | null {
   const effect = logBoardEffect(entry, lookupTraits)
   if (isAttackFx(effect)) return ATTACK_SOUNDS[effect]
+  if (effect === 'blast') return ATTACK_SOUNDS.explosion
   const head = entry.body.find((p) => p.tag === 'LogI18n')
   if (head?.tag !== 'LogI18n') return null
   const [key, vars] = head.contents
@@ -804,6 +815,7 @@ export interface FirstAssignment {
   horror: number
   // The enemy whose attack it resolves (its EnemyAttackSource); null for other damage.
   attackerId: string | null
+  fx: HitFx
 }
 
 /* The damage assignments this update asks for the first time. The engine counts each pick on
@@ -821,9 +833,9 @@ export function firstAssignments(
   if (recipients.some((r) => r.assignedHealthDamage > 0 || r.assignedSanityDamage > 0)) return []
   return Object.entries(game.question ?? {}).flatMap(([pid, question]) => {
     if (previous && JSON.stringify(previous[pid]) === JSON.stringify(question)) return []
-    const asked = interpretSeatOf(game, pid).damageAssignment
+    const { damageAssignment: asked, promptSourceRef } = interpretSeatOf(game, pid)
     const investigator = Object.values(game.investigators ?? {}).find((i) => i.playerId === pid)
     if (!asked || !investigator || asked.damage + asked.horror === 0) return []
-    return [{ investigatorId: investigator.id, damage: asked.damage, horror: asked.horror, attackerId: asked.attackerId }]
+    return [{ investigatorId: investigator.id, damage: asked.damage, horror: asked.horror, attackerId: asked.attackerId, fx: hitFxOf(promptSourceRef?.cardCode) }]
   })
 }

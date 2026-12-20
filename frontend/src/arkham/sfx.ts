@@ -11,6 +11,8 @@
  * follows what is on screen; nothing waits on it.
  */
 
+import type { HitFx } from '@/arkham/interpreter/logPlayback'
+
 /** Each effect and how many variants it has (name.m4a, name-2.m4a, ...). */
 const VARIANTS = {
   select: 3,
@@ -264,8 +266,8 @@ export function playSfx(name: Sfx | null | undefined, { signal, delay = 0, gain 
 }
 
 // HitFx shows one wave per kind, even when it puts down several points.
-export function playHit(damage: number, horror: number) {
+export function playHit(damage: number, horror: number, fx: HitFx = 'hit') {
   // Each claw recording opens with a brief tear lead-in into the main slash, matching HitFx's 35 ms wipe.
-  if (damage > 0) playSfx('claw')
+  if (damage > 0) playSfx(fx === 'blast' ? 'explosion' : 'claw')
   if (horror > 0) playSfx('horror', { delay: damage > 0 ? 0.3 : 0 })
 }
