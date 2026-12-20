@@ -531,39 +531,39 @@
   "keyword": {
     "Hunter": {
       "name": "Hunter",
-      "rule": "Moves toward the nearest investigator each enemy phase"
+      "rule": "Moves to the nearest investigator"
     },
     "Patrol": {
       "name": "Patrol",
-      "rule": "Moves toward its named location each enemy phase"
+      "rule": "Moves toward its named location"
     },
     "Retaliate": {
       "name": "Retaliate",
-      "rule": "Attacks back when an attack on it fails (if ready)"
+      "rule": "If ready, hits back on a miss"
     },
     "Alert": {
       "name": "Alert",
-      "rule": "Attacks when an evasion fails, engaged or not"
+      "rule": "Attacks when you fail to evade it"
     },
     "Elusive": {
       "name": "Elusive",
-      "rule": "After an attack, flees to a connecting location and exhausts"
+      "rule": "After an attack, flees, exhausts"
     },
     "Aloof": {
       "name": "Aloof",
-      "rule": "Never engages by itself; cannot be attacked until engaged"
+      "rule": "Engage it first to attack it"
     },
     "Massive": {
       "name": "Massive",
-      "rule": "Engaged with every investigator at its location"
+      "rule": "Engages everyone at its location"
     },
     "Swarming": {
       "name": "Swarming",
-      "rule": "Each swarm card acts as a separate enemy"
+      "rule": "Each swarm card is its own enemy"
     },
     "Relentless": {
       "name": "Relentless",
-      "rule": "Attacks a second time in the enemy phase"
+      "rule": "Attacks twice in the enemy phase"
     },
     "added": "added",
     "removed": "removed"
