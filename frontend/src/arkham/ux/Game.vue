@@ -95,7 +95,7 @@ import { cardFaceImages, cardHasDistinctBack } from '@/arkham/cardImages'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import { getGameLocalStorageItem, setGameLocalStorageItem } from '@/arkham/localStorage'
 import { interpretSeatOf, muteCardCode, mutedCardCodes, mutedSkip, skillTestResolving } from '@/arkham/interpreter'
-import { isHeld, passNotice } from '@/arkham/muteCard'
+import { answerHeld, isHeld, passNotice, releaseHeld } from '@/arkham/muteCard'
 import MutedSkipToast from '@/arkham/ux/components/MutedSkipToast.vue'
 import { toasts } from '@/toasts'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
@@ -1864,6 +1864,7 @@ async function resyncGame() {
 // change if answering ever needs to do more than flip `processing`.
 function sendAnswer(payload: string, sound: Sfx = 'select') {
   passNotice.undoable = false // a pass's 되돌리기 no longer takes back just the pass
+  if (game.value) answerHeld(game.value.scenarioSteps)
   if (hudFixtureMode) {
     // Kept for the reachability probe: which choice a click on the board answered.
     ;((window as unknown as { __hudFixtureAnswers?: string[] }).__hudFixtureAnswers ??= []).push(payload)
@@ -2620,6 +2621,7 @@ watch(
   () => [game.value?.scenarioSteps, game.value?.question, game.value?.investigators, processing.value, canRedo.value, undoLock.value] as const,
   () => {
     const g = game.value
+    if (g) releaseHeld(g)
     // A pass is said once the screen after it is in: inline if that screen is the test's,
     // else a toast (a pass can end the test, so the moment of the pass cannot tell).
     if (g && !processing.value && pendingPass.length > 0) {
@@ -2633,7 +2635,7 @@ watch(
       if (!g.question?.[pid]) continue
       const hub = interpretSeatOf(g, pid)
       const skip = mutedSkip(hub, mutedCardCodes(g, pid))
-      if (!skip || isHeld(pid, g.question[pid])) continue
+      if (!skip || isHeld(pid)) continue
       const names = [...new Set(hub.allChoices.map(muteCardCode).filter((c): c is string => c !== null))]
         .map((code) => lookupCardName(dbCards, code, code))
       sendSkipFor(pid, skip.index)

@@ -24,20 +24,29 @@ export const mutedCodesOf = (game: Game, investigatorId: string): string[] => [
  * and a window taken away by the click that set an option reads as a misclick. Held by the
  * seat's question as it stands, until that question changes (an answer, or a new window).
  * Screen state only, like a menu being open: a reload forgets it and the window then passes. */
-const heldWindows = reactive(new Map<string, string>())
+const heldWindows = reactive(new Map<string, { question: string; answeredAt?: number }>())
+
+/** An answer went out from here at this step: the held windows go once the game has moved past it. */
+export function answerHeld(step: number): void {
+  for (const held of heldWindows.values()) held.answeredAt = step
+}
+
+/** Lets go of the held windows that are over, on every update. A card's windows read the same each
+ *  time (Mind over Matter's in every test), even back to back, so the question's text alone cannot
+ *  tell the next window from the held one: the step an answer moved the game past does. */
+export function releaseHeld(game: Pick<Game, 'question' | 'scenarioSteps'>): void {
+  for (const [playerId, { question, answeredAt }] of heldWindows) {
+    const answered = answeredAt !== undefined && answeredAt !== game.scenarioSteps
+    if (answered || question !== JSON.stringify(game.question?.[playerId])) heldWindows.delete(playerId)
+  }
+}
 
 /** Whether the passing waits on this seat's question (it was on screen when a mute was set). */
-export function isHeld(playerId: string, question: unknown): boolean {
-  const held = heldWindows.get(playerId)
-  if (held === undefined) return false
-  if (held === JSON.stringify(question)) return true
-  heldWindows.delete(playerId)
-  return false
-}
+export const isHeld = (playerId: string): boolean => heldWindows.has(playerId)
 
 export async function setMuted(game: Game, investigatorId: string, cardCode: string, muted: boolean): Promise<void> {
   const playerId = playerOf(game, investigatorId)
-  if (muted && game.question?.[playerId]) heldWindows.set(playerId, JSON.stringify(game.question[playerId]))
+  if (muted && game.question?.[playerId]) heldWindows.set(playerId, { question: JSON.stringify(game.question[playerId]) })
   await Api.setCardOption(game.id, investigatorId, cardCode, MUTE_OPTION, muted)
   // A card muted the older way (the engine's cardSilenced) is let go of as well.
   if (!muted && game.investigators[investigatorId]?.settings?.perCardSettings?.[cardCode]?.cardSilenced) {
