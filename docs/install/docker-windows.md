@@ -5,7 +5,7 @@
 - In Docker Desktop, go to `Settings > Resources > WSL Integration` and enable integration with Ubuntu Linux distro that you installed in the previous step. This allows us to access Docker from inside Ubuntu.
 - Start the Ubuntu terminal and run:
   ```
-  curl -fsSL https://raw.githubusercontent.com/karlla1220/ArkhamHorror/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/install.sh | bash
   ```
 - The app should start being served at http://localhost:3000, if nothing went wrong.
 - Every time you want to start the app, you can use `docker compose up`

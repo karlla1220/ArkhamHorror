@@ -5,17 +5,16 @@ If you prefer not to use the install script, you'll need four files:
 ```
 mkdir -p arkham-horror/config arkham-horror/scripts arkham-horror/frontend/public/img
 cd arkham-horror
-curl -fsSL https://assets.arkhamhorror.app/bootstrap/main/docker-compose.yml -o docker-compose.yml
-curl -fsSL https://assets.arkhamhorror.app/bootstrap/main/setup.sql -o setup.sql
-curl -fsSL https://assets.arkhamhorror.app/bootstrap/main/scripts/fetch-assets.sh -o scripts/fetch-assets.sh
+curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/setup.sql -o setup.sql
+curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/scripts/fetch-assets.sh -o scripts/fetch-assets.sh
 # Generate a strong password
 openssl rand -base64 32 > config/postgres_password.txt
 docker compose up -d
 ```
 
-Until images are on this machine, the published app loads them from upstream's
-server. Set `ASSET_HOST=` (empty) for `web`, as below, to stop that; cards then show
-without art until you fetch them with the `fetch-images` Docker service.
+The app serves images from this machine, so cards show without art until you
+fetch them with the `fetch-images` Docker service.
 
 ```
 # English only (~1.3 GB) — portraits, tokens, icons, card images

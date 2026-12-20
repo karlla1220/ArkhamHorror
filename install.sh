@@ -3,24 +3,18 @@
 # Arkham Horror LCG — one-shot installer
 #
 # Usage (no git required):
-#   curl -fsSL https://raw.githubusercontent.com/karlla1220/ArkhamHorror/main/install.sh | bash
-#
-# Card art comes from this machine. To load it from upstream's server (their
-# bandwidth) while no images are downloaded, run with ARKHAM_IMAGE_CDN=1:
-#   curl -fsSL .../install.sh | ARKHAM_IMAGE_CDN=1 bash
+#   curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/install.sh | bash
 #
 # What this does:
 #   1. Creates an arkham-horror/ directory
-#   2. Downloads docker-compose.yml and setup.sql from upstream's server
+#   2. Downloads docker-compose.yml and setup.sql from GitHub
 #   3. Generates a random Postgres password
 #   4. Optionally fetches all game images (~2.9 GB) via Docker
 #   5. Starts the app with docker compose up -d
 #
 set -euo pipefail
 
-# Upstream's files, as the image compose pulls is upstream's: the two must match.
-REPO_RAW="https://assets.arkhamhorror.app/bootstrap/main"
-IMAGE_CDN="${ARKHAM_IMAGE_CDN:-0}"
+REPO_RAW="https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main"
 INSTALL_DIR="${ARKHAM_INSTALL_DIR:-arkham-horror}"
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -47,18 +41,6 @@ cd "$INSTALL_DIR"
 
 info "Downloading docker-compose.yml"
 curl -fsSL "$REPO_RAW/docker-compose.yml" -o docker-compose.yml
-
-# Upstream's image loads art from its CDN while no local image exists; an empty
-# ASSET_HOST stops that. In an override file, as upgrade.sh rewrites the main one.
-override=docker-compose.override.yml
-override_mark="# Written by install.sh (ARKHAM_IMAGE_CDN)"
-if [ -e "$override" ] && ! grep -qxF "$override_mark" "$override"; then
-  warn "$override is your own: left as it is. Set ASSET_HOST for web there (empty: this machine's images only)."
-elif [ "$IMAGE_CDN" = 1 ]; then
-  rm -f "$override"
-else
-  printf '%s\nservices:\n  web:\n    environment:\n      ASSET_HOST: ""\n' "$override_mark" > "$override"
-fi
 
 info "Downloading setup.sql"
 curl -fsSL "$REPO_RAW/setup.sql" -o setup.sql
@@ -109,15 +91,10 @@ fi
 # ── Optionally fetch images ───────────────────────────────────────────────────
 
 fetch_target=""
-if [ "$IMAGE_CDN" = 1 ]; then
-  no_images="Without a download, card images load from upstream's server."
-else
-  no_images="Without a download, cards show no art (ARKHAM_IMAGE_CDN=1 loads them from upstream's server)."
-fi
 
 if is_interactive; then
   echo ""
-  echo "$no_images"
+  echo "Card images are served from this machine: without a download, cards show no art."
   echo ""
   echo "  en       English only (~1.3 GB)  ← recommended"
   echo "  en+fr    English + French"
@@ -131,7 +108,7 @@ if is_interactive; then
   read -r fetch_target </dev/tty
 else
   warn "Non-interactive mode (curl | bash): skipping image download."
-  warn "$no_images"
+  warn "Cards will show without art until you fetch the images."
   warn "To fetch English images:"
   warn "  cd $INSTALL_DIR && docker compose --profile fetch-images run --rm fetch-images && docker compose restart web"
   warn "To fetch English + a language (e.g. French):"
@@ -161,7 +138,7 @@ echo "  Restart: cd $INSTALL_DIR && docker compose restart web"
 echo "  Upgrade: cd $INSTALL_DIR && ./upgrade.sh   # pulls images, runs migrations, re-syncs local images"
 echo ""
 if [ -z "$fetch_target" ]; then
-  echo "$no_images"
+  echo "No images were downloaded, so cards show without art."
   echo ""
   echo "To fetch them (English only, ~1.3 GB):"
   echo "  cd $INSTALL_DIR && docker compose --profile fetch-images run --rm fetch-images && docker compose restart web"
