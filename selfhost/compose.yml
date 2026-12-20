@@ -1,0 +1,16 @@
+# Self-hosting this fork: layered on the repo-root docker-compose.yml, which builds
+# everything (frontend, backend, nginx) from this checkout. install.sh names both
+# files in .env, so a plain `docker compose up -d` uses them. Only what differs is here.
+services:
+  db:
+    # Reached over the compose network only; no host port to collide with.
+    ports: !reset []
+  web:
+    # Our own build; never tag it as the upstream image.
+    image: arkham-fork:local
+    restart: unless-stopped
+    environment:
+      # settings.yml falls back to a public constant without it.
+      - JWT_SECRET=${JWT_SECRET:?run selfhost/install.sh}
+    ports: !override
+      - "${WEB_PORT:-3000}:3000"
