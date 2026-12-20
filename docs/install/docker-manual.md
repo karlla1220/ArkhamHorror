@@ -13,12 +13,8 @@ openssl rand -base64 32 > config/postgres_password.txt
 docker compose up -d
 ```
 
-The app automatically detects whether local images are present:
-- **No local images** (default after install) → images load from the CDN automatically
-- **Local images present** (after running the fetch service) → images served locally
-
-To fetch images locally, use the `fetch-images` Docker service.
-Once fetched, restart with `docker compose restart web` and the app will switch to local images.
+The app serves images from this machine, so cards show without art until you
+fetch them with the `fetch-images` Docker service.
 
 ```
 # English only (~1.3 GB) — portraits, tokens, icons, card images
@@ -31,7 +27,7 @@ docker compose --profile fetch-images run --rm fetch-images en+ita  # Italian
 docker compose --profile fetch-images run --rm fetch-images en+ko   # Korean
 docker compose --profile fetch-images run --rm fetch-images en+zh   # Chinese
 
-# A single language's card translations only (English assets still load from CDN)
+# A single language's card translations only (needs the English set too)
 docker compose --profile fetch-images run --rm fetch-images fr
 
 # Everything (~2.9 GB)
@@ -41,11 +37,11 @@ docker compose --profile fetch-images run --rm fetch-images all
 Images are stored in `frontend/public/img/` and mounted into the container.
 After fetching, run `docker compose restart web` to pick them up.
 
-To switch back to CDN at any time, add this to the `web` service environment in `docker-compose.yml`:
+To load images from another host, add this to the `web` service environment in `docker-compose.yml`:
 
 ```yaml
     environment:
-      - ASSET_HOST=https://assets.arkhamhorror.app
+      - ASSET_HOST=https://images.example.com
 ```
 
 The [README](../../README.md#i-just-want-to-try-this-out-on-my-computer)

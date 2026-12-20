@@ -10,7 +10,7 @@ ARG ASSET_HOST=""
 ARG AUTH_COOKIE_DOMAIN=""
 # Where the hashed bundles are fetched from. Empty means same-origin, which is
 # what self-hosting and docker-compose want. Set to the CDN
-# ("https://assets.arkhamhorror.app/", with the trailing slash) the app pulls
+# (its URL, with the trailing slash) the app pulls
 # them from CloudFront, which speaks HTTP/2 where the origin LB does not -- see
 # the `base` comment in frontend/vite.config.js, and note that it makes
 # publish-frontend-assets.sh's upload load-bearing rather than a fallback.
@@ -48,7 +48,7 @@ RUN npm run build
 # Both frontends' content-hashed bundles and nothing else, exported by
 # scripts/publish-frontend-assets.sh so a deploy can upload them to the CDN
 # bucket -- which is what lets a pod answer for a bundle from a build it was not
-# made from (prod.nginxconf, @cdn_assets).
+# made from, where the server falls back to that bucket (prod.nginxconf here does not).
 #
 # `FROM scratch` and the narrow COPYs are both the point: `--target
 # frontend-dist --output type=local` writes the whole filesystem of the target

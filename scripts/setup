@@ -407,7 +407,7 @@ fi
 if [ "$DO_IMAGES" = 1 ]; then
   step "image assets"
   note "this is ~2.9GB and needs the aws CLI"
-  make fetch-images || warn "fetch-images failed; the app still runs off the CDN"
+  make fetch-images || warn "fetch-images failed; cards show without art until it succeeds"
 fi
 
 # --- the backend build --------------------------------------------------------
@@ -430,5 +430,5 @@ printf '\n'
 step "ready"
 printf '   start everything with %s./scripts/boot%s (or %smake boot%s)\n' "$BOLD" "$RESET" "$BOLD" "$RESET"
 if [ -z "$(find "$ROOT/frontend/public/img/arkham/cards" -type f -print -quit 2>/dev/null)" ]; then
-  note "no local images, so boot serves them from the CDN; 'make fetch-images' (~2.9GB) puts them on disk"
+  note "no local images, so cards show without art; 'make fetch-images' (~2.9GB) puts them on disk"
 fi

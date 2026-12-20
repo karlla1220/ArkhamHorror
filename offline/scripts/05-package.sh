@@ -887,42 +887,11 @@ find_available_pg_port() {
     die 1010 "All ports $base-$((base + max_attempts - 1)) (PostgreSQL) are occupied or foreign; cannot start"
 }
 
-# Detect system DNS resolvers for nginx.
-# Prefers non-loopback entries from /etc/resolv.conf (Linux/WSL),
-# falls back to scutil --dns (macOS), then to public DNS as last resort.
-detect_resolvers() {
-    local resolvers=""
-    if [ -r /etc/resolv.conf ]; then
-        resolvers=$(grep -E '^nameserver' /etc/resolv.conf \
-            | awk '{print $2}' \
-            | grep -vE '^(127\.|::1$)' \
-            | head -3 \
-            | sed -E '/:/ s/.*/[&]/' \
-            | tr '\n' ' ')
-    fi
-    if [ -z "$resolvers" ] && [ "$(uname -s)" = "Darwin" ]; then
-        resolvers=$(scutil --dns 2>/dev/null \
-            | grep 'nameserver\[' \
-            | awk '{print $3}' \
-            | grep -vE '^(127\.|::1$)' \
-            | sort -u \
-            | head -3 \
-            | sed -E '/:/ s/.*/[&]/' \
-            | tr '\n' ' ')
-    fi
-    if [ -z "$resolvers" ]; then
-        resolvers="223.5.5.5 8.8.8.8"
-    fi
-    echo "$resolvers"
-}
-
 generate_nginx_conf() {
     local conf="$SCRIPT_DIR/config/nginx.conf"
     local mime="$SCRIPT_DIR/config/mime.types"
     local frontend_root="$SCRIPT_DIR/frontend/dist"
     local pkg_root="$SCRIPT_DIR/.."
-    local dns_resolvers
-    dns_resolvers="$(detect_resolvers)"
     cat > "$conf" << NGINX_EOF
 worker_processes auto;
 pid "$NGINX_PID";
@@ -950,14 +919,13 @@ http {
     # 2. user cards_en/
     # 3. built-in frontend/dist/img/arkham/{lang}/cards/
     # 4. built-in frontend/dist/img/arkham/cards/
-    # 5. CDN fallback
     location ~ ^/img/arkham/(?<request_lang>zh|fr|es|ko)/cards/(?<card_path>.+)$ {
       root "$pkg_root";
       try_files /cards/\$card_path
                 /cards_en/\$card_path
                 /game/frontend/dist/img/arkham/\$request_lang/cards/\$card_path
                 /game/frontend/dist/img/arkham/cards/\$card_path
-                @img_cdn;
+                =404;
     }
     location ~ ^/img/arkham/ita/cards/(?<card_path>.+)$ {
       root "$pkg_root";
@@ -965,49 +933,38 @@ http {
                 /cards_en/\$card_path
                 /game/frontend/dist/img/arkham/ita/cards/\$card_path
                 /game/frontend/dist/img/arkham/cards/\$card_path
-                @img_cdn;
+                =404;
     }
     location ~ ^/img/arkham/cards/(?<card_path>.+)$ {
       root "$pkg_root";
       try_files /cards/\$card_path
                 /cards_en/\$card_path
                 /game/frontend/dist/img/arkham/cards/\$card_path
-                @img_cdn;
+                =404;
     }
     # Localized non-card arkham images (e.g. /img/arkham/fr/tarot/tarot-0.jpg):
-    # Priority: user cards/{path} > cards_en/{path} > dist/{lang}/{path} > dist/{path} > CDN
+    # Priority: user cards/{path} > cards_en/{path} > dist/{lang}/{path} > dist/{path}
     location ~ ^/img/arkham/(?<request_lang>zh|fr|es|ko|ita)/(?<img_path>.+)$ {
       root "$pkg_root";
       try_files /cards/\$img_path
                 /cards_en/\$img_path
                 /game/frontend/dist/img/arkham/\$request_lang/\$img_path
                 /game/frontend/dist/img/arkham/\$img_path
-                @img_cdn;
+                =404;
     }
     # All other arkham images (portraits, boxes, sets, tarot, encounter-sets, root-level, etc.):
-    # Priority: user cards/{path} > cards_en/{path} > dist/{path} > CDN
+    # Priority: user cards/{path} > cards_en/{path} > dist/{path}
     location ~ ^/img/arkham/(?<img_path>.+)$ {
       root "$pkg_root";
       try_files /cards/\$img_path
                 /cards_en/\$img_path
                 /game/frontend/dist/img/arkham/\$img_path
-                @img_cdn;
+                =404;
     }
     # Non-arkham images (e.g. /img/icons/favicon.ico)
     location /img/ {
       root "$frontend_root";
-      try_files \$uri @img_cdn;
-    }
-    location @img_cdn {
-      # Use a variable so nginx resolves the hostname at request time, not at startup.
-      # This prevents nginx from failing to start when DNS is unavailable (e.g. offline WSL).
-      set \$cdn_upstream "http://assets.arkhamhorror.app";
-      resolver $dns_resolvers valid=300s ipv6=off;
-      resolver_timeout 5s;
-      expires 10m;
-      add_header Server-Timing "cdn" always;
-      proxy_pass \$cdn_upstream\$request_uri;
-      proxy_set_header Host assets.arkhamhorror.app;
+      try_files \$uri =404;
     }
     location /api {
       proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
@@ -1352,14 +1309,8 @@ do_start() {
     export DATABASE_URL="postgres://${PG_USER}@127.0.0.1:${PG_PORT}/${PG_DB}"
     export PORT="$API_PORT"
     export PGHOST="127.0.0.1" PGPORT="$PG_PORT" PGSSLMODE="disable"
-    # Auto-detect: use local relative paths when local images exist; fall back to the CDN otherwise (same behavior as web-entrypoint.sh)
-    if [ -z "${ASSET_HOST+x}" ]; then
-      if [ -n "$(ls -A "$SCRIPT_DIR/frontend/dist/img" 2>/dev/null)" ]; then
-        export ASSET_HOST=""
-      else
-        export ASSET_HOST="https://assets.arkhamhorror.app"
-      fi
-    fi
+    # Images come from this package unless ASSET_HOST names another host (as web-entrypoint.sh)
+    export ASSET_HOST="${ASSET_HOST:-}"
     # nohup prevents SIGHUP; redirect stdout/stderr to log files so SIGPIPE cannot kill the process when the pipe closes
     ( cd "$SCRIPT_DIR"; nohup "$SCRIPT_DIR/bin/arkham-api" >> "$DATA_DIR/arkham-api.log" 2>&1 & echo $! > "$API_PID_FILE" )
 

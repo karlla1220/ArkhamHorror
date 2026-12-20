@@ -134,7 +134,7 @@ know where that app is served and the home page hides the only link to it
 variable yourself to point somewhere else.
 
 `scripts/boot` always runs the frontends with an empty `VITE_ASSET_HOST`, so
-images come from `frontend/public` instead of the CDN.
+images come from `frontend/public`.
 
 Either half still runs on its own, if you would rather keep two shells:
 
@@ -165,11 +165,9 @@ files in `migrations/deploy` and nothing else.
 
 ### Images
 
-Image assets (~2.9 GB) are **not stored in the git repository**. They are hosted
-on CloudFront and the app loads them from the CDN by default — no extra setup
-needed. `scripts/boot` is the exception: it runs the frontends with
-`VITE_ASSET_HOST` empty, which serves them out of `frontend/public`, so fetch
-them if you boot that way and want to see art.
+Image assets (~2.9 GB) are **not stored in the git repository**. The app serves
+them from its own `/img` (`frontend/public/img` in a checkout), so cards show
+without art until you fetch them.
 
 Fetching needs the `aws` CLI and `curl`:
 
@@ -201,14 +199,8 @@ docker compose --profile fetch-images run --rm fetch-images en+fr
 docker compose --profile fetch-images run --rm fetch-images fr
 ```
 
-Running vite yourself, without `scripts/boot`, loads images from the CDN. To
-point it at local copies anyway, create `frontend/.env.development.local`:
-```
-VITE_ASSET_HOST=
-```
-
-To go back to the CDN, remove the file or set
-`VITE_ASSET_HOST=https://assets.arkhamhorror.app`.
+To load images from another host instead, set `VITE_ASSET_HOST` (a build or
+`frontend/.env.development.local`) or `ASSET_HOST` (the server) to its URL.
 
 If you add new images, sync them to S3 and regenerate the manifest:
 ```

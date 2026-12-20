@@ -20,13 +20,13 @@ Dockerfile도 자체 이미지도 쓰지 않습니다. `docker-compose.yml` 하�
 이미지는 `fetch-images`가 알아서 받고, 커스텀 카드 아트용 `img/custom` 권한(uid 1000)도 알아서 맞춥니다.
 
 - 첫 실행 때 `en` 기준 약 2.3GB(파일 약 2만 1천 개)를 받습니다. 측정해 보니 약 30분이 걸렸습니다.
-  사이트는 그동안에도 먼저 뜨지만, 3000번 포트의 nginx는 `/img`를 CDN으로 넘겨 주지 않습니다. 그래서 아직 받지 못한 카드 그림은 다운로드가 끝날 때까지 깨져 보입니다.
+  사이트는 그동안에도 먼저 뜨지만, 아직 받지 못한 카드 그림은 다운로드가 끝날 때까지 깨져 보입니다.
   (TrueNAS는 앱 시작에 20분 제한이 있어서, `web`이 다운로드를 기다리게 하면 설치가 실패합니다.)
 - 이후 실행에서는 S3 목록과 대조해 새로 생긴 파일만 받습니다.
 - 몇 개가 실패해도 사이트는 뜹니다. 실패한 파일은 다음 실행 때 다시 받습니다.
 - WSL에 이미 받아 둔 이미지가 있으면 먼저 rsync로 넣어 둬도 됩니다. 그러면 남은 차이만 받습니다.
   `rsync -a ~/arkham-horror/frontend/public/img/ root@NAS:/mnt/pool/apps/arkham/img/`
-- 이미지를 NAS에 두지 않고 CDN을 쓰려면 `FETCH_IMAGES`를 `none`으로, `VITE_ASSET_HOST`를 `https://assets.arkhamhorror.app`으로 바꿉니다.
+- 이미지를 다른 서버에 두려면 `FETCH_IMAGES`를 `none`으로, `VITE_ASSET_HOST`를 그 서버 주소로 바꿉니다.
 
 ## 2. 설치 (Apps → Discover Apps → ⋮ → Install via YAML)
 

@@ -83,9 +83,8 @@ function formatEntry(t: ComposerTranslation, entry: FlavorTextEntry, classes: { 
     // `setImgPath` points at the core encounter-set icons; homebrew campaigns keep
     // their icons under their own directory (see vite.config.js), so they build the
     // path from `imgPath` instead: {imgPath}/homebrew/<campaign>/sets/<set>.png
-    // Same host as card images (`imgsrc`): the site's configured asset host, not
-    // helpers' `baseUrl`, which is '' in dev and so pointed at a local
-    // /img/arkham/encounter-sets that a dev checkout usually doesn't have.
+    // Same host as card images (`imgsrc`): the site's configured asset host, which the
+    // server may name at run time, not the build's `baseUrl`.
     case 'I18nEntry': {
       const assetHost = useSiteSettingsStore().assetHost
       return h('div', { innerHTML: formatContent(t(entry.key, {...entry.variables, imgPath: `${assetHost}/img/arkham`, setImgPath: `${assetHost}/img/arkham/encounter-sets` })) })

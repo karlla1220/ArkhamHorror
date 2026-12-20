@@ -94,7 +94,7 @@ fetch_target=""
 
 if is_interactive; then
   echo ""
-  echo "Images are served from the CDN by default — local download is optional."
+  echo "Card images are served from this machine: without a download, cards show no art."
   echo ""
   echo "  en       English only (~1.3 GB)  ← recommended"
   echo "  en+fr    English + French"
@@ -108,8 +108,8 @@ if is_interactive; then
   read -r fetch_target </dev/tty
 else
   warn "Non-interactive mode (curl | bash): skipping image download."
-  warn "Images will load from the CDN automatically until you fetch them locally."
-  warn "To fetch English images and switch to local serving:"
+  warn "Cards will show without art until you fetch the images."
+  warn "To fetch English images:"
   warn "  cd $INSTALL_DIR && docker compose --profile fetch-images run --rm fetch-images && docker compose restart web"
   warn "To fetch English + a language (e.g. French):"
   warn "  cd $INSTALL_DIR && docker compose --profile fetch-images run --rm fetch-images en+fr && docker compose restart web"
@@ -138,9 +138,9 @@ echo "  Restart: cd $INSTALL_DIR && docker compose restart web"
 echo "  Upgrade: cd $INSTALL_DIR && ./upgrade.sh   # pulls images, runs migrations, re-syncs local images"
 echo ""
 if [ -z "$fetch_target" ]; then
-  echo "Images are currently loading from the CDN."
+  echo "No images were downloaded, so cards show without art."
   echo ""
-  echo "To fetch images locally (English only, ~1.3 GB) and switch to local serving:"
+  echo "To fetch them (English only, ~1.3 GB):"
   echo "  cd $INSTALL_DIR && docker compose --profile fetch-images run --rm fetch-images && docker compose restart web"
   echo ""
   echo "To include a language (e.g. French):"

@@ -164,7 +164,7 @@ apply_migrations() {
 
 resync_images() {
   local img_dir="frontend/public/img"
-  [ -n "$(ls -A "$img_dir" 2>/dev/null)" ] || { info "No local images — serving from CDN, nothing to sync."; return 0; }
+  [ -n "$(ls -A "$img_dir" 2>/dev/null)" ] || { info "No local images, nothing to sync."; return 0; }
 
   # Pick a fetch target matching what's already on disk, override with env.
   local target="${ARKHAM_IMAGE_TARGET:-}"

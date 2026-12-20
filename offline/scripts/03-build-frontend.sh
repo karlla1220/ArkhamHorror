@@ -98,9 +98,7 @@ build_frontend() {
         info "node_modules → ${NM_REAL} (symlink created)"
     fi
 
-    # Register cleanup on exit: remove the symlink and restore helpers.ts
-    _HELPERS_TS="${FRONTEND_DIR}/src/arkham/helpers.ts"
-    _HELPERS_BAK="${FRONTEND_DIR}/src/arkham/helpers.ts.bak_$$"
+    # Register cleanup on exit: remove the symlink
     cleanup_nm_symlink() {
         if [ -L "$NM_LINK" ]; then
             rm -f "$NM_LINK"
@@ -108,7 +106,6 @@ build_frontend() {
             warn "The original node_modules/ was moved to ${NM_REAL} and will not be restored automatically"
             fi
         fi
-        [ -f "$_HELPERS_BAK" ] && mv -f "$_HELPERS_BAK" "$_HELPERS_TS" 2>/dev/null || true
     }
     trap cleanup_nm_symlink EXIT
 
@@ -136,12 +133,6 @@ build_frontend() {
             echo "    $line"
         done
     fi
-
-    # ── Temporary patch: helpers.ts hard-codes a CDN URL in production ───────
-    # The offline package needs relative paths; prefer VITE_ASSET_HOST first and fall back to the CDN when unset
-    cp "$_HELPERS_TS" "$_HELPERS_BAK"
-    substep "Patching helpers.ts: use VITE_ASSET_HOST in production (fall back to the CDN if unset)"
-    sed -i.bak "s|export const baseUrl = import.meta.env.PROD ? \"https://assets.arkhamhorror.app\" : ''|export const baseUrl = import.meta.env.PROD ? (import.meta.env.VITE_ASSET_HOST ?? \"https://assets.arkhamhorror.app\") : ''|" "$_HELPERS_TS" && rm -f "${_HELPERS_TS}.bak"
 
     # 2. Build and output to offline/_dist/frontend/
     substep "npm run build (output to ${FRONTEND_OUTPUT}) ..."

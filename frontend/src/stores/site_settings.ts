@@ -24,8 +24,8 @@ export interface SiteSettings {
   thirdEditionUrl: string | null
 }
 
-const cdnUrl = "https://assets.arkhamhorror.app"
-export const baseUrl = import.meta.env.VITE_ASSET_HOST !== undefined ? import.meta.env.VITE_ASSET_HOST : cdnUrl
+// '' is this server's own /img: another host's images are only used when it is named.
+export const baseUrl: string = import.meta.env.VITE_ASSET_HOST ?? ''
 
 export const useSiteSettingsStore = defineStore("site_settings", {
   state: () => ({

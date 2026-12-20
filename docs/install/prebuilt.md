@@ -42,8 +42,8 @@ them:
 A normal shutdown also writes a dump to the package's own `backup/`, which is
 what a later install restores from if it finds no live database.
 
-Images come from the CDN, and nginx falls back to it file by file, so you can
-drop as much or as little local art as you like into `game/frontend/dist/img/`.
+Images are served from `game/frontend/dist/img/`; a card with no file there shows
+without art.
 Your own card images go in `cards/` (or `cards_en/`), which are checked first.
 
 To upgrade, download the new archive into the same folder as the old one and
@@ -60,7 +60,7 @@ Everything the launcher knows is in
   `start.bat` does at each step, and which error code belongs to which step.
 * [Error codes](../../offline/README.md#error-code-quick-reference) — every
   code `start.sh` exits with and the log file that explains it.
-* [FAQ](../../offline/README.md#faq) — card images and the CDN fallback, WSL
+* [FAQ](../../offline/README.md#faq) — card images, WSL
   and `sudo`, `initdb` permissions, why the cmd window stays open.
 
 The logs themselves are in the package's own `data/` directory —

@@ -79,7 +79,7 @@ services:
       FORK_REPO: ${FORK_REPO:-https://github.com/karlla1220/ArkhamHorror.git}
       # The serving branch. Another branch here previews it as-is.
       FORK_REF: ${FORK_REF:-main}
-      # Empty = images from this server (IMG_DIR). https://assets.arkhamhorror.app = CDN.
+      # Empty = images from this server (IMG_DIR). Or another host's URL.
       VITE_ASSET_HOST: ${VITE_ASSET_HOST:-}
       VITE_AUTH_COOKIE_DOMAIN: ""
       VITE_ASSET_BASE: ""

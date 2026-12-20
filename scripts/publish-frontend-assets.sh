@@ -8,7 +8,7 @@
 # deploy goes on importing the chunks of the build it was loaded with. The CDN
 # bucket is the one place that can hold the union of every build that has
 # shipped, and prod.nginxconf's @cdn_assets falls back to it for any /assets/
-# name a pod does not have.
+# name a pod does not have (removed in this fork: a missing bundle is a 404).
 #
 # The sync therefore NEVER deletes. Old bundle names going stale is exactly what
 # this is here to survive; pruning them would reintroduce the bug on a slower

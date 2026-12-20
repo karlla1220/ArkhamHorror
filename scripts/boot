@@ -56,10 +56,8 @@
 # targets poll instead and do rebuild. The .log suffix tees the build into
 # .claude/build.log so agents can read compile errors; it costs nothing.
 #
-# VITE_ASSET_HOST is exported *empty* rather than left alone, because
-# frontend/src/stores/site_settings.ts only falls back to the CDN when it is
-# undefined -- defined-but-empty is what makes the frontend load images out of
-# frontend/public. The process environment beats frontend/.env*, so this works
+# VITE_ASSET_HOST is exported *empty*, which makes the frontend load images out of
+# frontend/public whatever an .env file says. The process environment beats frontend/.env*, so this works
 # whether or not you keep a .env.development.local around.
 #
 set -uo pipefail

@@ -338,7 +338,7 @@ Docker installs, so every way of running the game converges on the same schema.
 
 **Q: Where are image assets loaded from?**
 
-A: nginx implements a hybrid strategy: local-first with CDN fallback. Requests under `/img/` are served from disk if the file exists locally; otherwise nginx transparently proxies the request to the CDN. Local images live under `frontend/dist/img/` inside the distribution package, and user-supplied card overrides live under `cards/` and `cards_en/`.
+A: from disk: nginx answers `/img/` with the local file, or a 404 when there is none. Images live under `frontend/dist/img/` inside the distribution package, and user-supplied card overrides live under `cards/` and `cards_en/`.
 
 ```text
 cards/
@@ -368,7 +368,6 @@ The offline package keeps nginx minimal, but now leaves the regex-related suppor
 2. `cards_en/`
 3. `frontend/dist/img/arkham/<language>/cards/`
 4. `frontend/dist/img/arkham/cards/`
-5. CDN fallback
 
 The current frontend generates these card image request forms:
 

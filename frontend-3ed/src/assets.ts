@@ -1,8 +1,7 @@
 import { reactive, ref } from 'vue'
 
-const cdnUrl = 'https://assets.arkhamhorror.app'
-const envHost = import.meta.env.VITE_ASSET_HOST
-export const assetHost = ref<string>(envHost !== undefined ? envHost : cdnUrl)
+// '' is this server's own /img
+export const assetHost = ref<string>(import.meta.env.VITE_ASSET_HOST ?? '')
 
 // the API's site settings name the asset host the main app uses; a null keeps ours
 export async function loadAssetHost() {
