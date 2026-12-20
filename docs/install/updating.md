@@ -11,7 +11,7 @@ them.
 Run it from anywhere:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/upgrade.sh | bash
+curl -fsSL https://assets.arkhamhorror.app/upgrade.sh | bash
 ```
 
 Or, from inside your install directory (or a git checkout):
@@ -29,7 +29,7 @@ Options (environment variables):
 
 ```
 # Upgrade an install in a custom directory
-ARKHAM_INSTALL_DIR=~/games/arkham curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/upgrade.sh | bash
+ARKHAM_INSTALL_DIR=~/games/arkham curl -fsSL https://assets.arkhamhorror.app/upgrade.sh | bash
 
 # Force re-syncing English + French images
 ARKHAM_IMAGE_TARGET=en+fr ./upgrade.sh

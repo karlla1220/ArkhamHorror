@@ -4,7 +4,7 @@
 #
 # Usage:
 #   # Docker self-host (the install.sh layout) — from anywhere:
-#   curl -fsSL https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main/upgrade.sh | bash
+#   curl -fsSL https://assets.arkhamhorror.app/upgrade.sh | bash
 #   # ...or from inside the install dir / a git checkout:
 #   ./upgrade.sh
 #
@@ -23,7 +23,7 @@
 #
 set -euo pipefail
 
-REPO_RAW="https://raw.githubusercontent.com/halogenandtoast/ArkhamHorror/main"
+REPO_RAW="https://assets.arkhamhorror.app/bootstrap/main"
 INSTALL_DIR="${ARKHAM_INSTALL_DIR:-arkham-horror}"
 
 info() { printf '\033[0;32m==> %s\033[0m\n' "$*"; }
@@ -215,7 +215,7 @@ else
   command -v docker >/dev/null 2>&1 || die "Docker is not installed."
   docker info >/dev/null 2>&1      || die "Docker daemon is not running."
 
-  info "Refreshing control files from GitHub..."
+  info "Refreshing control files from upstream's server..."
   [ -f docker-compose.yml ] && cp docker-compose.yml docker-compose.yml.bak
   curl -fsSL "$REPO_RAW/docker-compose.yml" -o docker-compose.yml
   curl -fsSL "$REPO_RAW/setup.sql"          -o setup.sql
