@@ -2474,7 +2474,8 @@ h2 {
   @media (max-width: 1100px) and (orientation: portrait)  {
     :deep(.card) {
       width: 10.71vw ;
-      height: 14.994vw;
+      /* The face's own ratio: a fixed height squashed every card whose min-width is wider (a card pool's). */
+      height: auto;
       max-width: 10.71vw;
     }
   }
