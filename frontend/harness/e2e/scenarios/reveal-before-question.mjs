@@ -76,8 +76,12 @@ export const steps = [
       const after = await c.settled('roland')
       const kinds = after.surfaces.map((s) => s.kind)
       if (kinds.join() !== 'genericChoice') throw new Error(`after the reload: ${JSON.stringify(after.surfaces)}`)
-      const tail = await logTail(c, 'roland', after)
-      if (!tail.some((l) => l.includes('예견'))) throw new Error(`log tail: ${JSON.stringify(tail)}`)
+      // The Korean card names load after the page: on a busy machine the row reads Foresight first.
+      let tail
+      await c.until('the log tail to name the play in Korean', async () => {
+        tail = await logTail(c, 'roland', await c.settled('roland'))
+        return tail.some((l) => l.includes('예견')) || JSON.stringify(tail)
+      }, 10000)
       return `after reload: ${kinds}; log tail ${JSON.stringify(tail.slice(-2))}`
     },
   },
