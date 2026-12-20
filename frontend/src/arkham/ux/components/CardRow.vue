@@ -6,7 +6,8 @@ import * as CardT from '@/arkham/types/Card';
 import Card from '@/arkham/ux/components/Card.vue';
 import FocusStage from '@/arkham/ux/components/FocusStage.vue';
 import CardSheet from '@/arkham/ux/components/CardSheet.vue';
-import { useFinePointer } from '@/arkham/composables/useLayout';
+import { useActionHub } from '@/arkham/composables/useActionHub';
+import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useDebug } from '@/arkham/debug'
 import * as DebugMove from '@/arkham/debugCardMove';
 import { computed, ref } from 'vue';
@@ -66,14 +67,27 @@ const emit = defineEmits<{
   close: []
 }>()
 
-// A finger has no hover: a tap on a card that answers nothing (Card emits -1) opens its
-// card view, unless the card is face down here. It holds no buttons: a card with a choice
-// answers on the tap itself.
-const fine = useFinePointer()
+// A press opens the card's view (AGENTS.md, Screen rules: one press), unless the card is face
+// down here: one to choose paged through the others the question lets be chosen, with its button;
+// one that answers nothing (Card emits -1) alone, to read.
+const { hub } = useActionHub(() => props.game, () => props.playerId)
 const viewing = ref<CardContents | null>(null)
+const canRead = (card: ArkhamCard | CardContents) => props.revealed || card === props.pinned || !CardT.cardFacedown(card)
+const choosable = computed(() =>
+  (props.pinned ? [props.pinned, ...props.cards] : props.cards).flatMap((card) => {
+    const { id, cardCode } = CardT.toCardContents(card)
+    const choice = hub.value.allChoices.find((c) => !c.ability && (c.targetRef?.cardId === id || c.targetRef?.id === id))
+    return choice && canRead(card) ? [{ code: cardCode, choice }] : []
+  }))
+const cardPages = useCardPages(() => choosable.value, (p) => p.code)
 function onChoose(card: ArkhamCard | CardContents, idx: number) {
-  if (idx !== -1) return emit('choose', idx)
-  if (!fine.value && (props.revealed || !CardT.cardFacedown(card))) viewing.value = CardT.toCardContents(card)
+  if (idx === -1) {
+    if (canRead(card)) viewing.value = CardT.toCardContents(card)
+    return
+  }
+  const at = choosable.value.findIndex((p) => p.choice.index === idx)
+  if (at === -1) emit('choose', idx)
+  else cardPages.open(at)
 }
 
 function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
@@ -125,6 +139,19 @@ function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {
     </template>
   </FocusStage>
   <CardSheet v-if="viewing" :game="game" :code="viewing.cardCode" @close="viewing = null" />
+  <CardSheet
+    v-if="cardPages.sheet.value && cardPages.current.value"
+    :game="game"
+    :code="cardPages.sheet.value.code"
+    :choices="[cardPages.current.value.choice]"
+    :pos="cardPages.sheet.value.pos"
+    :prev-code="cardPages.sheet.value.prevCode"
+    :next-code="cardPages.sheet.value.nextCode"
+    @prev="cardPages.page(-1)"
+    @next="cardPages.page(1)"
+    @choose="emit('choose', $event)"
+    @close="cardPages.close()"
+  />
 </template>
 
 <style scoped>

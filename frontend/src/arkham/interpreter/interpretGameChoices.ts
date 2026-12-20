@@ -1191,7 +1191,7 @@ function hasCollectionWrapper(rawQuestion: unknown): boolean {
  * and TargetPromptBar.vue so generic choice prompts are rendered by exactly one
  * surface while specialized legacy modals (story spotlight, deck search, focused
  * cards, chaos bag token choice, collection search, put-back-in-any-order,
- * structured pickers, >10 card choice picker, ghost abilities) remain untouched.
+ * structured pickers, ghost abilities) remain untouched.
  */
 export function isGenericChoiceModalQuestion(
   game: Game,
@@ -1217,7 +1217,6 @@ export function isGenericChoiceModalQuestion(
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
 
-  let cardLabelCount = 0
   for (const item of options) {
     const msg = item.message
     if (msg.tag === MessageType.TOKEN_GROUP_CHOICE || msg.tag === MessageType.CARD_PILE) {
@@ -1228,8 +1227,6 @@ export function isGenericChoiceModalQuestion(
     }
     if (msg.tag === MessageType.CARD_LABEL) {
       if (msg.flippable) return false
-      cardLabelCount++
-      if (cardLabelCount > 10) return false
     }
   }
 

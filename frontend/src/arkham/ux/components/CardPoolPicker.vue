@@ -20,7 +20,8 @@ export interface Props {
 }
 
 const props = defineProps<Props>()
-defineEmits<{ choose: [value: number] }>()
+/** A pressed card: its choice (-1 for none), and the cards its view pages through when it is only read. */
+defineEmits<{ choose: [index: number, card: ArkhamCard, group: ArkhamCard[]] }>()
 const { t } = useI18n()
 
 // Sorted, never in pool order: these decks are shuffled as they are built, so
@@ -60,6 +61,7 @@ const candidatesLabel = computed(() => formatContent(t(props.candidatesKey)))
             :playerId="playerId"
             :allowInteractions="false"
             :allowAbilityButtons="false"
+            @choose="$emit('choose', -1, card, inPool)"
           />
           <span v-else class="pool-slot__empty" :style="emptySlot"></span>
         </li>
@@ -71,7 +73,7 @@ const candidatesLabel = computed(() => formatContent(t(props.candidatesKey)))
 
       <div class="pool-candidates">
         <div v-for="card in cards" :key="toCardContents(card).id" class="pool-candidate">
-          <Card :card="card" :game="game" :playerId="playerId" @choose="$emit('choose', $event)" />
+          <Card :card="card" :game="game" :playerId="playerId" @choose="$emit('choose', $event, card, cards)" />
         </div>
       </div>
     </section>

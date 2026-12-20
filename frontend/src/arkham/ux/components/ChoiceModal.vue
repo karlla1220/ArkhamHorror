@@ -235,7 +235,7 @@ const requiresModal = computed(() => {
   if (hub.value.surface === 'agendaAct' || hub.value.surface === 'damageAssignment') {
     return false
   }
-  // Standard generic choices (Label / SkillLabel / CardLabel<=10 / PortraitLabel / Done / etc.)
+  // Standard generic choices (Label / SkillLabel / CardLabel / PortraitLabel / Done / etc.)
   // are owned by GenericChoiceModal; keep ChoiceModal closed using the exact same predicate.
   if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) {
     return false

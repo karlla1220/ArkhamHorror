@@ -318,7 +318,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
       </div>
     </div>
 
-    <!-- Compact CardLabel grid (<= 10 non-flippable cards) -->
+    <!-- CardLabel grid (non-flippable cards, however many) -->
     <div v-if="cardChoices.length > 0" class="gc-card-grid">
       <HybridCard
         v-for="(item, i) in cardChoices"

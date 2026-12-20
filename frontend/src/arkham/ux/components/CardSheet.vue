@@ -23,6 +23,7 @@ import { modifierRows } from '@/arkham/modifierDisplay'
 import CardBadges from '@/arkham/ux/components/CardBadges.vue'
 import ModifierPanel from '@/arkham/ux/components/ModifierPanel.vue'
 import type { Game } from '@/arkham/types/Game'
+import { MessageType } from '@/arkham/types/Message'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = withDefaults(
@@ -65,7 +66,11 @@ const keywordGuide = computed(() => {
 })
 // The same words as the action menu's rows (choiceRowTitle, `동사 · 대상`): a press on the card
 // and a press on its menu row read alike (AGENTS.md, Screen rules).
-const labelOf = (c: InterpretedChoice) => (props.game ? choiceRowTitle(c, props.game, dbCards, t, te) : '')
+// A pick of this very card has no verb, and its name alone would only repeat the heading: 선택.
+const labelOf = (c: InterpretedChoice) => {
+  const title = props.game ? choiceRowTitle(c, props.game, dbCards, t, te) : ''
+  return c.message.tag === MessageType.CARD_LABEL || title === text.title.value ? t('Choose') : title
+}
 // Beside the title, as the action list's row: its cost and tags (limit, uses left).
 // Under it, a basic test's numbers, else what the ability does (engine tooltip, else its line
 // of the card text above): the line shows which line of the card this button is.

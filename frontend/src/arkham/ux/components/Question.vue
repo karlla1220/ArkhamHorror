@@ -19,7 +19,7 @@ import Card from '@/arkham/ux/components/Card.vue';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { pendingDraws } from '@/arkham/pendingDraws';
 import { tarotCardImage } from '@/arkham/types/TarotCard';
-import { cardImage, toCardContents, type Card as ArkhamCard, type CardContents } from '@/arkham/types/Card';
+import { cardImage, toCardContents, cardFacedown, type Card as ArkhamCard, type CardContents } from '@/arkham/types/Card';
 import DropDown from '@/components/DropDown.vue';
 import Token from '@/arkham/ux/components/Token.vue';
 import type { Game } from '@/arkham/types/Game';
@@ -32,6 +32,7 @@ import CardPoolPicker from '@/arkham/ux/components/CardPoolPicker.vue';
 import CardSheet from '@/arkham/ux/components/CardSheet.vue';
 import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useActionHub } from '@/arkham/composables/useActionHub';
+import type { InterpretedChoice } from '@/arkham/interpreter';
 import CardChoicePicker from '@/arkham/ux/components/CardChoicePicker.vue';
 import { cardPoolForLabelKey } from '@/arkham/cardPools';
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
@@ -921,29 +922,41 @@ const isCollectionQuestion = computed(() => {
   }
   return false
 })
-const useCardPicker = computed(() => cardLabels.value.every(({ choice }) => !choice.flippable) && (cardLabels.value.length > 10 || isCollectionQuestion.value))
+// Search and filters only for the whole collection (hundreds of cards); any other number is a plain grid.
+const useCardPicker = computed(() => isCollectionQuestion.value && cardLabels.value.every(({ choice }) => !choice.flippable))
 
 /* A searched or shown card to choose is pressed twice, as every target (AGENTS.md, Screen
  * rules: one press): its card view, paged through the other cards this question lets be
  * chosen, then its button. A card that answers nothing is not paged to. */
 const { hub } = useActionHub(() => props.game, () => props.playerId)
-const choosableCards = computed(() =>
-  [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards).flatMap((card) => {
-    const id = toCardContents(card).id
-    const choice = hub.value.allChoices.find((c) => c.targetRef?.cardId === id || c.targetRef?.id === id)
-    return choice ? [{ code: toCardContents(card).cardCode, choice }] : []
-  }).concat(
+type ShownCard = { id: string; code: string; choice: InterpretedChoice | null }
+// A card face down here has no view: it would show what its back hides.
+const shownPages = (cards: readonly ArkhamCard[]): ShownCard[] =>
+  cards.filter((card) => isSummitDeckView.value || !cardFacedown(card)).map((card) => {
+    const { id, cardCode } = toCardContents(card)
+    return { id, code: cardCode, choice: hub.value.allChoices.find((c) => c.targetRef?.cardId === id || c.targetRef?.id === id) ?? null }
+  })
+const choosableCards = computed<ShownCard[]>(() =>
+  shownPages(cardPoolActive.value ? cardPoolCandidates.value : [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards))
+  .filter((p) => p.choice).concat(
     // The cards the question names as its choices (CardLabel), when drawn as faces here.
     useCardPicker.value ? [] : cardLabels.value.flatMap(({ choice, index }) => {
       const c = choice.flippable ? undefined : hub.value.allChoices.find((x) => x.index === index)
-      return c ? [{ code: choice.cardCode, choice: c }] : []
+      return c ? [{ id: choice.cardCode, code: choice.cardCode, choice: c }] : []
     }),
   ),
 )
-const cardPages = useCardPages(() => choosableCards.value, (p) => p.code)
-function pressShownCard(index: number) {
-  if (index === -1) return
-  const at = choosableCards.value.findIndex((p) => p.choice.index === index)
+// The group a card that answers nothing was pressed in: its view is only to read, paged through that group.
+const readGroup = ref<readonly ArkhamCard[] | null>(null)
+const cardPages = useCardPages(() => (readGroup.value ? shownPages(readGroup.value) : choosableCards.value), (p) => p.code)
+function pressShownCard(index: number, card?: ArkhamCard, group: readonly ArkhamCard[] = []) {
+  readGroup.value = index === -1 ? group : null
+  if (index === -1) {
+    const at = card ? shownPages(group).findIndex((p) => p.id === toCardContents(card).id) : -1
+    if (at !== -1) cardPages.open(at)
+    return
+  }
+  const at = choosableCards.value.findIndex((p) => p.choice?.index === index)
   if (at === -1) return emit('choose', index)
   cardPages.open(at)
 }
@@ -1094,7 +1107,7 @@ function chooseFromSheet(index: number) {
             :titleKey="cardPoolPick.pool.titleKey"
             :candidatesKey="cardPoolPick.pool.candidatesKey"
             :accent="cardPoolPick.pool.accent"
-            @choose="$emit('choose', $event)"
+            @choose="pressShownCard"
           />
           <PutBackInAnyOrder
             v-else-if="putBackActive"
@@ -1116,7 +1129,7 @@ function chooseFromSheet(index: number) {
                       :game="game"
                       :playerId="playerId"
                       :revealed="isSummitDeckView"
-                      @choose="pressShownCard($event)"
+                      @choose="pressShownCard($event, card, group.cards)"
                     />
                   </div>
                 </div>
@@ -1142,7 +1155,7 @@ function chooseFromSheet(index: number) {
                       :card="card"
                       :game="game"
                       :playerId="playerId"
-                      @choose="pressShownCard($event)"
+                      @choose="pressShownCard($event, card, group.cards)"
                     />
                   </div>
                 </div>
@@ -1205,7 +1218,7 @@ function chooseFromSheet(index: number) {
                       :card="card"
                       :game="game"
                       :playerId="playerId"
-                      @choose="pressShownCard($event)"
+                      @choose="pressShownCard($event, card, group.cards)"
                     />
                   </div>
                 </div>
@@ -1288,7 +1301,7 @@ function chooseFromSheet(index: number) {
       v-if="cardPages.sheet.value && cardPages.current.value"
       :game="game"
       :code="cardPages.sheet.value.code"
-      :choices="[cardPages.current.value.choice]"
+      :choices="cardPages.current.value.choice ? [cardPages.current.value.choice] : []"
       :pos="cardPages.sheet.value.pos"
       :prev-code="cardPages.sheet.value.prevCode"
       :next-code="cardPages.sheet.value.nextCode"
