@@ -10,6 +10,7 @@ function router() {
   const zoom = { value: 1 }
   const obstacle = { left: 90, top: -10.01, width: 20, height: 20 }
   const context = vm.createContext({
+    rectOf: el => el.getBoundingClientRect(),
     mapZoom: zoom, scaled: px => px * zoom.value, segmentsConflict: () => false, routesNeedSeparation: () => false,
     svgEl: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     locations: { value: [{ id: 'obstacle' }] },
@@ -53,6 +54,7 @@ test('one-way arrow keeps its lane until another lane avoids more cards', () => 
   const zoom = { value: 1 }
   const rect = { left: 90, right: 110, top: -10, bottom: 10 }
   const context = vm.createContext({
+    rectOf: el => el.getBoundingClientRect(),
     mapZoom: zoom, scaled: px => px * zoom.value,
     svgEl: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     locations: { value: [{ id: 'obstacle' }] },
@@ -87,6 +89,7 @@ test('returns a previously curved connection to straight after an obstruction mo
 
 test('returns a one-way arrow to straight when routing no longer needs a bend', () => {
   const context = vm.createContext({
+    rectOf: el => el.getBoundingClientRect(),
     mapZoom: { value: 1 }, scaled: px => px,
     svgEl: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     locations: { value: [] }, elementFor: () => null,
@@ -104,6 +107,7 @@ test('returns a one-way arrow to straight when routing no longer needs a bend', 
 
 test('keeps steep-angle crossings straight and separates shallow crossings and shared lanes', () => {
   const context = vm.createContext({
+    rectOf: el => el.getBoundingClientRect(),
     scaled: px => px, mapZoom: { value: 1 }, svgEl: null,
   })
   const conflicts = source.slice(source.indexOf('function segmentsConflict'), source.indexOf('const previousCurveOffsets'))
