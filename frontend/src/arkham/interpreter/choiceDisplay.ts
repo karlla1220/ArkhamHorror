@@ -471,26 +471,37 @@ export function formatChoiceDescriptionHtml(
     // A two-sided card seen from its back reads its back alone, as the card view does (useCardText).
     : choice.sourceRef?.face === 'back' ? (card?.double_sided ? card.back_text : card?.back_text ?? card?.text)
     : card?.text
-  return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
+  return text ? replaceArkhamDbText(abilityParagraphs(text, choice, Boolean(granted), t).join(' · ')) : null
 }
 
 /** What an ability's paragraph opens with on a card, by its kind; a constant ability has no mark. */
 const ABILITY_MARKS: Readonly<Record<string, RegExp>> = {
   action: /^\[action\]/,
-  fast: /^\[free\]/,
+  fast: /^\[(?:free|fast)\]/, // newer cards print [fast]
   reaction: /^\[reaction\]/,
   forced: /^(?:\([^)]*\)\s*)?<b>\s*(?:강제|Forced)\s*<\/b>/,
 }
 
-/** The paragraphs of a card's text (ArkhamDB markup) that open with this ability's mark,
- *  or all of them when none does or the kind has no mark.
- *  shortcut: a card with two abilities of one kind shows both; pick by ability.index if that misleads. */
-function abilityParagraphs(text: string, choice: InterpretedChoice): string[] {
+/** The paragraph of a card's text (ArkhamDB markup) this ability is: of those that open with its
+ *  mark, the one its number names (the backend numbers abilities as printed). Every paragraph of
+ *  its kind when the number does not settle it, all of them when none has its mark. */
+function abilityParagraphs(text: string, choice: InterpretedChoice, granted: boolean, t: TranslateFn): string[] {
   const paragraphs = text.split(/\n+/)
   const kind = choice.kind === 'action' ? 'action' : choice.triggerKind
   const marked = (p: string) => Object.keys(ABILITY_MARKS).find((k) => ABILITY_MARKS[k].test(p.trim())) ?? 'constant'
   const own = paragraphs.filter((p) => marked(p) === kind)
-  return own.length > 0 ? own : paragraphs
+  if (own.length === 0) return paragraphs
+  // A place's resign is always number 99 (locationResignAction), and the others may be numbered
+  // with or without it (탐사대 야영지's second is 2, 입구's is 1): it is told by its word instead.
+  const resigns = (p: string) => p.includes(`<b>${t('Resign')}`)
+  const isResign = choice.actions?.includes('Resign') ?? false
+  const same = own.filter((p) => kind !== 'action' || resigns(p) === isResign)
+  if (same.length === 1) return same
+  // Forced abilities are not always numbered as printed (버티 머스그레이브), and a granting card's
+  // text is both its faces: neither is picked by number.
+  if (kind === 'forced' || granted) return own
+  const numbered = paragraphs.filter((p) => marked(p) !== 'constant')[(choice.ability?.index ?? 0) - 1]
+  return same.includes(numbered) ? [numbered] : own
 }
 
 function faceCard(dbCards: CardLookup | null | undefined, ref: EntityRef | null | undefined): ArkhamDBCard | null {

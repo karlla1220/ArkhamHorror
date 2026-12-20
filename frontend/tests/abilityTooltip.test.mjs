@@ -70,3 +70,31 @@ test("an ability without a tooltip reads its own paragraph; a basic action reads
   // A basic investigate is the location's, not its card's ability.
   assert.equal(formatChoiceDescriptionHtml({ ...base, kind: 'action', isBasic: true }, tr, dbCards), null)
 })
+
+test('two abilities of one kind on a card each read their own paragraph', async t => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
+  t.after(() => server.close())
+  const { formatChoiceDescriptionHtml } = await server.ssrLoadModule('/src/arkham/interpreter/choiceDisplay.ts')
+  const tr = (key) => (key === 'Resign' ? '후퇴' : key)
+  const read = (text, index, { kind = 'action', triggerKind = null, actions = [] } = {}) => formatChoiceDescriptionHtml(
+    { message: { tag: 'AbilityLabel' }, ability: { tooltip: null, index }, actions, kind, triggerKind, sourceRef: { kind: 'location', id: 'l1', cardCode: 'c1' }, isFallback: false, isBasic: false },
+    tr, { getDbCard: () => ({ text }) },
+  )
+  // 탐사대 야영지 (04050) numbers its second ability 2, 입구 (04060) 1; resign is 99 on both.
+  const camp = '[action]: <b>후퇴.</b> 위험합니다!\n[action]: 탐험 물자를 확인합니다.'
+  for (const index of [1, 2]) {
+    assert.match(read(camp, index), /물자/)
+    assert.doesNotMatch(read(camp, index), /위험/)
+  }
+  assert.match(read(camp, 99, { actions: ['Resign'] }), /위험/)
+  assert.doesNotMatch(read(camp, 99, { actions: ['Resign'] }), /물자/)
+
+  // Neither is a resign: the number, counted over every marked paragraph, tells them apart.
+  const maze = '지속.\n[free] 하나.\n[action] 둘.\n[action] 셋.'
+  assert.doesNotMatch(read(maze, 2), /셋|하나/)
+  assert.doesNotMatch(read(maze, 3), /둘|하나/)
+  // A number that names no paragraph of its kind guesses nothing: both are shown.
+  assert.match(read(maze, 1), /둘.*셋/)
+  // Forced abilities are not always numbered as printed: both are shown.
+  assert.match(read('<b>강제</b> - 하나.\n<b>강제</b> - 둘.', 1, { kind: 'trigger', triggerKind: 'forced' }), /하나.*둘/)
+})
