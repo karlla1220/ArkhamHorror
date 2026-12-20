@@ -836,10 +836,13 @@ function pick(index: number) {
   border-radius: 5px;
   overflow: hidden;
 }
-/* An explosion's fire runs out over the card beside it. */
+/* An explosion stays on the portrait (the size is set inline for the map's): each point is one more,
+   and the name and health beside it are read while they come. */
 .recipient-card__art:has(> .playback-fx--blast) {
-  z-index: 8;
   overflow: visible;
+}
+.recipient-card__art :deep(.explosion-burst) {
+  width: 150% !important;
 }
 /* Across the card's lower part, as on the HUD tile; out of the flow, so nothing moves. */
 .recipient-card__falls {
