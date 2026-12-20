@@ -1,7 +1,8 @@
 // The deck's revealed top card (Norman Withers, Montmartre 209: here a debug effect gives Roland
 // "the top card of your deck is revealed" and "you may play it"). Its original is the deck: the
 // deck rings and carries no Play or ability button; a press lists the deck with the top card
-// pinned at its head (the rest sorted, read only, without it), and a press on that card plays it.
+// pinned at its head (the rest sorted, read only, without it), and a press on that card
+// plays it (a click at once; a tap opens its card view, whose 플레이 does).
 import { id } from '../steps.mjs'
 import { debug } from '../engine.mjs'
 
@@ -53,9 +54,17 @@ export const steps = [
     },
   },
   {
-    name: 'A press on the pinned card plays Flashlight from the top of the deck',
+    name: 'A press on the pinned card plays Flashlight from the top of the deck (a finger through its card view: 플레이)',
     run: async (c) => {
-      await c.answer('roland', pinned)
+      if (c.touch) {
+        const p = c.page('roland')
+        await c.press(pinned(p))
+        const action = p.locator('[data-card-sheet] .card-sheet__action')
+        await action.first().waitFor({ timeout: 5000 })
+        const buttons = (await action.allInnerTexts()).map((b) => b.trim())
+        if (buttons.length !== 1 || !buttons[0].startsWith('플레이')) throw new Error(`the card view offers ${JSON.stringify(buttons)}`)
+        await c.answer('roland', () => action.first())
+      } else await c.answer('roland', pinned)
       await c.until('Flashlight in play', async () => {
         const a = Object.values((await c.engine.get()).assets).find((x) => x.cardId === FLASH)
         return (a && a.placement.tag === 'InPlayArea') || JSON.stringify(a?.placement ?? 'not in play')

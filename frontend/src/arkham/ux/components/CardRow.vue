@@ -8,6 +8,7 @@ import FocusStage from '@/arkham/ux/components/FocusStage.vue';
 import CardSheet from '@/arkham/ux/components/CardSheet.vue';
 import { useActionHub } from '@/arkham/composables/useActionHub';
 import { useCardPages } from '@/arkham/composables/useCardPages';
+import { useFinePointer } from '@/arkham/composables/useLayout';
 import { useDebug } from '@/arkham/debug'
 import * as DebugMove from '@/arkham/debugCardMove';
 import { computed, ref } from 'vue';
@@ -67,9 +68,10 @@ const emit = defineEmits<{
   close: []
 }>()
 
-// A press opens the card's view (AGENTS.md, Screen rules: one press), unless the card is face
-// down here: one to choose paged through the others the question lets be chosen, with its button;
-// one that answers nothing (Card emits -1) alone, to read.
+// A click chooses a card; a tap opens its view (AGENTS.md, Screen rules: one press), paged through
+// the others the question lets be chosen. A card that answers nothing (Card emits -1) opens alone,
+// to read, for a finger only: a mouse reads it by hovering. Never one face down here.
+const finePointer = useFinePointer()
 const { hub } = useActionHub(() => props.game, () => props.playerId)
 const viewing = ref<CardContents | null>(null)
 const canRead = (card: ArkhamCard | CardContents) => props.revealed || card === props.pinned || !CardT.cardFacedown(card)
@@ -79,15 +81,15 @@ const choosable = computed(() =>
     const choice = hub.value.allChoices.find((c) => !c.ability && (c.targetRef?.cardId === id || c.targetRef?.id === id))
     return choice && canRead(card) ? [{ code: cardCode, choice }] : []
   }))
-const cardPages = useCardPages(() => choosable.value, (p) => p.code)
+const cardPages = useCardPages(() => choosable.value, (p) => p.code, (p) => emit('choose', p.choice.index))
 function onChoose(card: ArkhamCard | CardContents, idx: number) {
   if (idx === -1) {
-    if (canRead(card)) viewing.value = CardT.toCardContents(card)
+    if (!finePointer.value && canRead(card)) viewing.value = CardT.toCardContents(card)
     return
   }
   const at = choosable.value.findIndex((p) => p.choice.index === idx)
   if (at === -1) emit('choose', idx)
-  else cardPages.open(at)
+  else cardPages.press(at)
 }
 
 function startDrag(event: DragEvent, card: (CardContents | CardT.Card)) {

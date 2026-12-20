@@ -45,12 +45,11 @@ export const steps = [
     },
   },
   {
-    name: 'Roland presses a card (its view opens, paged through the cards to pick) and picks it there → asked again with one fewer (최대 2개 남음); the picked card has left the list',
+    name: 'Roland picks a card (a click; a finger through its view) → asked again with one fewer (최대 2개 남음); the picked card has left the list',
     run: async (c) => {
       const before = await picks(c).count()
-      // A press opens the card's view (paged through the cards to pick); its button picks it.
-      await c.press(c.page('roland').locator('.choice-modal-stage .searched-card .card').first())
-      await c.answer('roland', (p) => p.locator('[data-card-sheet] .card-sheet__action').first())
+      // A click picks it; a tap opens the card's view (paged through the cards to pick), whose button does.
+      await answerCard(c, 'roland', (p) => p.locator('.choice-modal-stage .searched-card .card--can-interact').first())
       await c.until('the next pick', async () => {
         const h = await heading(c)
         const n = await picks(c).count()

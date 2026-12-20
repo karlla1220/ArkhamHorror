@@ -255,11 +255,11 @@ function selectIndex(index: number) {
   emit('choose', index)
 }
 
-/* A card to choose is pressed twice, as every target (AGENTS.md, Screen rules: one press):
- * its card view, read whole and paged through the other cards to choose, then its button. */
+/* A click chooses a card, a tap opens its card view, paged through the other cards to choose
+ * (AGENTS.md, Screen rules: one press). */
 const cardFilter = useCardFilter(() => cardChoices.value.map((c) => c.message.cardCode))
 const shownCardChoices = computed(() => cardChoices.value.filter((c) => cardFilter.matches(c.message.cardCode)))
-const cardPages = useCardPages(() => shownCardChoices.value, (c) => c.message.cardCode)
+const cardPages = useCardPages(() => shownCardChoices.value, (c) => c.message.cardCode, (c) => selectIndex(c.index))
 function chooseFromSheet(index: number) {
   cardPages.close()
   selectIndex(index)
@@ -331,7 +331,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         :key="item.index"
         :code="item.message.cardCode"
         :name="cardChoiceName(item.message.cardCode)"
-        @click="cardPages.open(i)"
+        @click="cardPages.press(i)"
       />
       <CardSheet
         v-if="cardPages.sheet.value && cardPages.current.value"

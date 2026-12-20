@@ -347,6 +347,7 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
         :data-chained="topOfDeckCard?.chained || undefined"
         :class="{ 'card': topOfDeckRevealed, 'deck--can-interact': deckTopCardActions }"
         width="150px"
+        :title="t('hud.investigatorHud.deckTitle')"
         @click="viewingDeck = true"
       />
       <span class="deck-size">{{investigator.deckSize}}</span>
@@ -486,6 +487,11 @@ const discardSkip = computed(() => (discardOwns.value ? choices.value.findIndex(
   @media (max-width: 1100px) and (orientation: portrait)  {
     max-width: calc(var(--pool-token-width)*1.2);
   }
+}
+
+/* A press opens the deck's list, as the discard's does: the cursor says so. */
+img.deck {
+  cursor: pointer;
 }
 
 .card-container {

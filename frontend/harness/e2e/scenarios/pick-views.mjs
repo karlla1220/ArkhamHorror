@@ -1,5 +1,6 @@
-// Every card to choose is pressed twice (AGENTS.md, Screen rules: one press): its card view, then
-// 선택 there -- in a question's own card choices (13 of them: a grid under one line of filter), in a
+// A card to choose (AGENTS.md, Screen rules: one press): a tap opens its card view, then 선택
+// there; a click, the mouse having read it by hovering, chooses at once, and does nothing on a card
+// that cannot be chosen -- in a question's own card choices (13 of them: a grid under one line of filter), in a
 // card pool (Joe Diamond's hunch deck) and in a discard pile. A searched card that cannot be chosen
 // opens its view too, to read, with 닫기 alone; the ones that can stand first, and the rest fold
 // when all are more than one screen (12). The questions are the engine's own shapes, asked
@@ -37,10 +38,26 @@ const ask = async (c, label, question) => {
 }
 const pick = (cardId) => ({ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: cardId }, messages: [] })
 
-// Press a card: its view opens with exactly these buttons. Left open, or closed with 닫기.
+let picked = null // the card the last view() was about: a mouse's choose clicks it
+
+// Press a card: its view opens with exactly these buttons. Left open, or closed with 닫기. A mouse
+// has no view: hovering shows the card whole, and clicking one that cannot be chosen does nothing.
 async function view(c, name, selector, buttons, { close = true } = {}) {
   const p = c.page('roland')
   await p.locator(selector).first().waitFor({ timeout: 20000 })
+  if (!c.touch) {
+    await p.locator(selector).first().hover()
+    await p.locator('.card-overlay').first().waitFor({ timeout: 5000 })
+    await c.shot(`${name}-hover`, ['roland'])
+    if (!buttons.includes('선택')) {
+      const before = (await c.engine.get()).scenarioSteps
+      await c.press(p.locator(selector).first())
+      await c.sleep(600)
+      if ((await p.locator('[data-card-sheet]').count()) || (await c.engine.get()).scenarioSteps !== before) throw new Error(`${name}: a click did something`)
+    }
+    picked = (q) => q.locator(selector).first()
+    return `${name}: the hover overlay`
+  }
   await c.press(p.locator(selector).first())
   await c.until(`${name}: the card view`, async () => (await p.locator('[data-card-sheet]').count()) === 1 || 'no view', 5000)
   const seen = await p.evaluate(() => [...document.querySelectorAll('[data-card-sheet] .card-sheet__actions button')].map((b) => b.innerText.trim()))
@@ -50,7 +67,7 @@ async function view(c, name, selector, buttons, { close = true } = {}) {
   if (close) await c.press(p.locator('[data-card-sheet] .card-sheet__close'))
   return `${name}: ${seen.join(' / ')} ${pos}`
 }
-const choose = (c) => c.answer('roland', (p) => p.locator('[data-card-sheet] .card-sheet__action').first())
+const choose = (c) => c.answer('roland', c.touch ? (p) => p.locator('[data-card-sheet] .card-sheet__action').first() : picked)
 
 export const steps = [
   {
@@ -164,6 +181,17 @@ export const steps = [
       await choose(c)
       await c.until('the question answered', async () => (await c.page('roland').locator('.card-row .card--can-interact').count()) === 0 || 'still asked')
       return notes
+    },
+  },
+  {
+    name: 'Cards in the hand asked for (the grid a mulligan is drawn in): a click chooses, a tap opens the view',
+    run: async (c) => {
+      const hand = (await roland(c)).hand.map((d) => d.contents?.id ?? d.id)
+      await ask(c, '$label.chooseCard', { tag: 'ChooseOne', choices: hand.slice(0, 3).map(pick) })
+      const note = await view(c, 'hand', '.target-card-grid .hybrid-card', ['선택', '닫기'], { close: false })
+      await choose(c)
+      await c.until('the question answered', async () => (await c.page('roland').locator('.target-card-grid').count()) === 0 || 'still asked')
+      return note
     },
   },
 ]

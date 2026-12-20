@@ -30,6 +30,7 @@ import CardImage from '@/arkham/components/CardImage.vue';
 import CardPoolPicker from '@/arkham/ux/components/CardPoolPicker.vue';
 import CardSheet from '@/arkham/ux/components/CardSheet.vue';
 import CardGroups from '@/arkham/ux/components/CardGroups.vue';
+import { useFinePointer } from '@/arkham/composables/useLayout';
 import { useCardFilter } from '@/arkham/composables/useCardFilter';
 import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useActionHub } from '@/arkham/composables/useActionHub';
@@ -926,9 +927,9 @@ const isCollectionQuestion = computed(() => {
 // Search and filters only for the whole collection (hundreds of cards); any other number is a grid, one line of filter over more than a screen (useCardFilter).
 const useCardPicker = computed(() => isCollectionQuestion.value && cardLabels.value.every(({ choice }) => !choice.flippable))
 
-/* A searched or shown card to choose is pressed twice, as every target (AGENTS.md, Screen
- * rules: one press): its card view, paged through the other cards this question lets be
- * chosen, then its button. A card that answers nothing is not paged to. */
+/* A click chooses a searched or shown card, a tap opens its card view, paged through the other
+ * cards this question lets be chosen (AGENTS.md, Screen rules: one press). A card that answers
+ * nothing opens for a finger only, to read; a mouse reads it by hovering. */
 const { hub } = useActionHub(() => props.game, () => props.playerId)
 type ShownCard = { id: string; code: string; choice: InterpretedChoice | null }
 // A card face down here has no view: it would show what its back hides.
@@ -956,8 +957,10 @@ const choosableCards = computed<ShownCard[]>(() =>
 )
 // The group a card that answers nothing was pressed in: its view is only to read, paged through that group.
 const readGroup = ref<readonly ArkhamCard[] | null>(null)
-const cardPages = useCardPages(() => (readGroup.value ? shownPages(readGroup.value) : choosableCards.value), (p) => p.code)
+const cardPages = useCardPages(() => (readGroup.value ? shownPages(readGroup.value) : choosableCards.value), (p) => p.code, (p) => p.choice && emit('choose', p.choice.index))
+const finePointer = useFinePointer()
 function pressShownCard(index: number, card?: ArkhamCard, group: readonly ArkhamCard[] = []) {
+  if (index === -1 && finePointer.value) return
   readGroup.value = index === -1 ? group : null
   if (index === -1) {
     const at = card ? shownPages(group).findIndex((p) => p.id === toCardContents(card).id) : -1
@@ -966,7 +969,7 @@ function pressShownCard(index: number, card?: ArkhamCard, group: readonly Arkham
   }
   const at = choosableCards.value.findIndex((p) => p.choice?.index === index)
   if (at === -1) return emit('choose', index)
-  cardPages.open(at)
+  cardPages.press(at)
 }
 function chooseFromSheet(index: number) {
   cardPages.close()

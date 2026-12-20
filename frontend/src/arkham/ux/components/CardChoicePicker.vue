@@ -113,12 +113,9 @@ const listCards = computed<CardDef[]>(() =>
         }
   }),
 )
-/* A card is pressed twice, as every card to choose (AGENTS.md, Screen rules: one press): its
- * card view, paged through the cards the filters leave, then its button. */
-const cardPages = useCardPages(() => filtered.value, (c) => c.code)
-function chooseListCard(index: number) {
-  cardPages.open(index)
-}
+/* A click chooses a card, a tap opens its card view, paged through the cards the filters leave
+ * (AGENTS.md, Screen rules: one press). */
+const cardPages = useCardPages(() => filtered.value, (c) => c.code, (c) => emit('choose', c.index))
 function chooseFromSheet() {
   const card = cardPages.current.value
   cardPages.close()
@@ -264,7 +261,7 @@ function reset() {
         :cards="listCards"
         :show-counts="false"
         selectable
-        @choose="chooseListCard"
+        @choose="cardPages.press($event)"
       />
       <template v-else>
         <HybridCard
@@ -273,7 +270,7 @@ function reset() {
           :code="card.code"
           :name="card.name"
           :image="cardImage(card.code)"
-          @click="cardPages.open(i)"
+          @click="cardPages.press(i)"
         />
       </template>
     </div>
