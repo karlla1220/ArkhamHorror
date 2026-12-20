@@ -363,7 +363,7 @@
     "clue": "단서 1개 소비 | 단서 {count}개 소비",
     "clueX": "단서 X개 소비",
     "concealedX": "은신 X",
-    "costToEnterUnrevealed": "{inner} (미공개 장소에 진입하기 위해)",
+    "costToEnterUnrevealed": "진입 비용: {inner}",
     "damage": "피해 {count}",
     "directDamage": "직접적인 피해 {count}",
     "directDamageAndHorror": "직접적인 피해 {damage}와(과) 직접적인 공포 {horror} 받기",

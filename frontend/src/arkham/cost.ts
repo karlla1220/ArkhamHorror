@@ -338,7 +338,8 @@ export function formatCost(cost: Cost, t: Translate): string {
       return t('label.cost.increaseCostOfThis', { count: intAt(cost, 1) })
     case 'CostToEnterUnrevealed': {
       const inner = get<Cost>(cost, 'contents')
-      return inner ? t('label.cost.costToEnterUnrevealed', { inner: formatCost(inner, t) }) : ''
+      // Every unrevealed place's move carries this, Free when entering costs nothing: say nothing then.
+      return inner && inner.tag !== 'Free' ? t('label.cost.costToEnterUnrevealed', { inner: formatCost(inner, t) }) : ''
     }
     case 'ClueCost': {
       const gv = get(cost, 'contents')

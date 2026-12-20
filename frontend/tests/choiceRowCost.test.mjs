@@ -25,6 +25,11 @@ test('a choice row reads its cost, limit and granting card from the backend', as
   assert.doesNotMatch(useTokenTagHtml('Offering', 2, tr), /<svg/)
   assert.match(useTokenTagHtml('Supply', 3, tr), /<\/svg>3$/)
 
+  // Every unrevealed place's move carries CostToEnterUnrevealed: said only when entering costs something.
+  const enter = (cost) => choiceCostHtml({ tag: 'NonBlankedCost', contents: { tag: 'CostToEnterUnrevealed', contents: cost } }, tr)
+  assert.equal(enter({ tag: 'Free' }), null)
+  assert.match(enter({ tag: 'ClueCost', contents: { tag: 'Static', contents: 1 } }), /costToEnterUnrevealed/)
+
   // A limit is said only for the periods this locale names.
   assert.equal(choiceLimitText({ scope: 'PlayerLimit', per: 'PerTurn', count: 1 }, tr, te), 'per turn 1')
   assert.equal(choiceLimitText({ scope: 'PlayerLimit', per: 'PerWindow', count: 1 }, tr, te), null)
