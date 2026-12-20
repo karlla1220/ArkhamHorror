@@ -47,8 +47,10 @@ export const steps = [
     shot: 'deck-list',
     run: async (c) => {
       const before = await roland(c)
-      await c.press(await deck(c))
       const p = c.page('roland')
+      const cursor = await (await deck(c)).evaluate((el) => getComputedStyle(el).cursor)
+      if (cursor !== 'pointer') throw new Error(`the deck's cursor is ${cursor}: nothing says it can be pressed`)
+      await c.press(await deck(c))
       await c.until('the deck list', async () => {
         const n = await p.locator('.card-row .card-row-card').count()
         return n === before.deck.length || `${n} of ${before.deck.length} cards`
