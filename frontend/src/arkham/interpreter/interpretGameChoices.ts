@@ -3,12 +3,13 @@ import { toRaw } from 'vue'
 import { abilityNeedsGhostModal } from '@/arkham/ghostAbility'
 import { isCollectionSearch } from '@/arkham/collectionSearch'
 import { pendingDraws } from '@/arkham/pendingDraws'
+import { deckTopOwnsChoices, discardOwnsChoices } from '@/arkham/pileChoice'
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder'
 import { storyCardChoiceRead as findStoryCardChoiceRead, storyCardRead as findStoryCardRead } from '@/arkham/storyCardRead'
 import type { Ability, AbilityType } from '@/arkham/types/Ability'
 import { actionsToList, type Action } from '@/arkham/types/Action'
 import { toCardContents } from '@/arkham/types/Card'
-import { damageAssignmentTokens, type Game } from '@/arkham/types/Game'
+import { choices as gameChoices, damageAssignmentTokens, type Game } from '@/arkham/types/Game'
 import { MessageType, type AbilityLabel, type Component, type TargetLabel } from '@/arkham/types/Message'
 import { QuestionType } from '@/arkham/types/Question'
 import { proxyOriginId, type Source } from '@/arkham/types/Source'
@@ -846,7 +847,8 @@ function decideSurface(game: Game, envelope: QuestionEnvelope | null, choices: I
   // The last mulligan step (no card left to redraw) stays on the same target bar.
   if (choices.length === 1 && choices[0].finishesMulligan) return 'targetPrompt'
   if (menu || has('target')) return 'genericChoice'
-  return 'triggers'
+  // What is left is a window's skip, or the test's own buttons asked with no test to draw them.
+  return has('skip') ? 'triggers' : 'genericChoice'
 }
 
 /** A seat's line in `seatQuestions`, read off that seat's own interpretation. */
@@ -1260,6 +1262,73 @@ export function isTargetPromptHandledByHud(
     return hasDone || choicesOf(hub, 'target', 'fallback', 'action').length > 0
   }
   return hub.surface === 'targetPrompt' && (hasDone || choicesOf(hub, 'target').length > 0)
+}
+
+/** What lies face up on the table while this seat is asked: chaos tokens just revealed (or a bag
+ *  still being resolved), or cards shown or searched. A question about it is asked beside it, on one
+ *  screen: what happened first, what may answer it under it. */
+export function faceUp(game: Game, playerId: string): 'tokens' | 'cards' | null {
+  if ((game.focusedChaosTokens?.length ?? 0) > 0 || (game.scenario?.chaosBag?.choice ?? null) !== null) return 'tokens'
+  return hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId) ? 'cards' : null
+}
+
+/** The one screen that draws a seat's question. */
+export type QuestionScreen =
+  | 'none' // nothing to answer
+  | 'board' // the board itself and its docks (an action window)
+  | 'skillTest' // SkillTestFocusModal
+  | 'damageAssignment' // DamageSoakModal
+  | 'dedicatedScreen' // deck and campaign setup
+  | 'agendaAct' // AgendaActAdvanceSpotlight
+  | 'genericChoice' // GenericChoiceModal
+  | 'targetPrompt' // TargetPromptBar
+  | 'triggers' // TriggerFocusModal, with what lies face up in it
+  | 'pile' // the discard pile's or the deck's own list (Draw.vue)
+  | 'choiceWindow' // ChoiceModal
+
+/** Which screen draws a seat's question: asked here by every one of them, so that two never draw
+ *  the same question and none is left undrawn. */
+export function questionScreen(
+  game: Game,
+  playerId: string,
+  hub: SeatInterpretation = interpretSeatOf(game, playerId),
+): QuestionScreen {
+  if (!game.question?.[playerId]) return 'none'
+  switch (hub.surface) {
+    case 'idle':
+      return 'none'
+    case 'skillTest':
+    case 'damageAssignment':
+    case 'dedicatedScreen':
+    case 'agendaAct':
+      return hub.surface
+    case 'triggers':
+      return pileOwnsTriggers(game, playerId) ? 'pile' : 'triggers'
+    case 'forcedTriggers':
+      return 'triggers'
+    case 'genericChoice':
+      return isGenericChoiceModalQuestion(game, playerId, hub) ? 'genericChoice' : 'choiceWindow'
+    case 'targetPrompt':
+      return isTargetPromptHandledByHud(game, playerId, hub) ? 'targetPrompt' : 'choiceWindow'
+    case 'actions':
+      if (!isTriggeredActionPrompt(hub)) return 'board'
+      return isTargetPromptHandledByHud(game, playerId, hub) ? 'targetPrompt' : 'choiceWindow'
+    case 'cardReveal':
+    case 'structuredPicker':
+      return 'choiceWindow'
+    default: {
+      const _exhaustive: never = hub.surface
+      return _exhaustive
+    }
+  }
+}
+
+/** A pile every choice is about opens its own list, skip included (pileChoice.ts). */
+function pileOwnsTriggers(game: Game, playerId: string): boolean {
+  const investigator = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
+  if (!investigator) return false
+  const choices = gameChoices(game, playerId)
+  return discardOwnsChoices(game, investigator, choices) || deckTopOwnsChoices(investigator, choices)
 }
 
 /**

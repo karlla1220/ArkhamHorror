@@ -44,6 +44,8 @@ export interface Props {
   game: Game
   playerId: string
   isSkillTest?: boolean
+  // Only what lies face up (tokens, cards): the choices about it are drawn by the screen around (TriggerFocusModal).
+  faceUpOnly?: boolean
 }
 
 const grunge = `url(${imgsrc('grunge.png')})`
@@ -52,7 +54,7 @@ const checkpoint_fleur = `url(${imgsrc('fleurs/checkpoint_fleur.png')})`
 const resolution_fleur = `url(${imgsrc('fleurs/resolution_fleur.png')})`
 // The choice window's foot (ChoiceModal), when this question stands in one.
 const choiceFoot = inject<string | null>('choiceFoot', null)
-const props = withDefaults(defineProps<Props>(), { isSkillTest: false })
+const props = withDefaults(defineProps<Props>(), { isSkillTest: false, faceUpOnly: false })
 const emit = defineEmits(['choose'])
 const { t } = useI18n()
 const choose = (idx: number) => emit('choose', idx)
@@ -73,6 +75,7 @@ const ownedBySkillTest = computed(() => !!props.game.skillTest && interpretSeatO
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const toChoiceEntry = (c: Message, idx: number): [Message, number] => [c, idx]
 const questionChoices = computed(() => {
+  if (props.faceUpOnly) return []
   if (props.game.question[props.playerId]?.tag === QuestionType.CHOOSE_ONE_WIZARD) return []
 
   const withoutDone = choices.value.map(toChoiceEntry).filter(([choice, _]) => {
@@ -712,6 +715,7 @@ const setInitialAmounts = () => {
 }
 
 const doneLabel = computed(() => {
+  if (props.faceUpOnly) return null
   const doneIndex = choices.value.findIndex((c) => c.tag === MessageType.DONE)
 
   if (doneIndex !== -1) {

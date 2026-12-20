@@ -6,11 +6,14 @@
  *  - 'forcedTriggers': only forced abilities. By the rules there is nothing to decide but, with
  *    several, which resolves first; the backend still asks (one button for one), so the centre
  *    shows what is about to happen. One: its card, its text and 계속. Several: one tile each,
- *    picked in the order they resolve. */
-import { deckTopOwnsChoices, discardOwnsChoices } from '@/arkham/pileChoice'
+ *    picked in the order they resolve.
+ *  With something face up (a token revealed outside a test, cards shown) the reveal is what
+ *  happened and the triggers may answer it: it stands on the 전체 선택 화면 as the 선택 창 does,
+ *  under its own name, the triggers below it, as in the skill test screen. */
 import { ForwardIcon } from '@heroicons/vue/20/solid'
 import MuteSkipButton from '@/arkham/ux/components/MuteSkipButton.vue'
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
+import Question from '@/arkham/ux/components/Question.vue'
 import WideCardTile from '@/arkham/ux/components/WideCardTile.vue'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -23,9 +26,8 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
-import { choicesOf, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice } from '@/arkham/interpreter'
+import { choicesOf, faceUp, questionScreen, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
-import * as ArkhamGame from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
@@ -49,16 +51,8 @@ const skipAllAvailable = inject<Ref<boolean>>('skipAllAvailable')
 const skipAllInProgress = inject<Ref<boolean>>('skipAllInProgress')
 
 const isWindow = computed(() => hub.value.surface === 'triggers')
-// A pile every choice is about opens its own list, skip included (pileChoice.ts).
-const pileOwns = computed(() => {
-  const investigator = hub.value.investigatorId ? props.game.investigators[hub.value.investigatorId] : null
-  if (!isWindow.value || !investigator) return false
-  const choices = ArkhamGame.choices(props.game, props.playerId)
-  return discardOwnsChoices(props.game, investigator, choices) || deckTopOwnsChoices(investigator, choices)
-})
-const visible = computed(
-  () => !uiLock.value && !pileOwns.value && (isWindow.value || hub.value.surface === 'forcedTriggers'),
-)
+const visible = computed(() => !uiLock.value && questionScreen(props.game, props.playerId, hub.value) === 'triggers')
+const revealed = computed(() => (visible.value ? faceUp(props.game, props.playerId) : null))
 // Every choice of the window, a muted card's too: it is the only screen that answers it.
 const stack = computed(() => reactionStackOf(hub.value))
 const items = computed(() => {
@@ -66,8 +60,12 @@ const items = computed(() => {
   return visible.value ? [...choicesOf(hub.value, 'action'), ...forced, ...objectives, ...reactions, ...fasts, ...other] : []
 })
 const skip = computed(() => (isWindow.value ? stack.value.skipChoice : null))
-const single = computed(() => (!isWindow.value && items.value.length === 1 ? items.value[0] : null))
+const single = computed(() => (!isWindow.value && !revealed.value && items.value.length === 1 ? items.value[0] : null))
 const header = computed(() => t(stackHeaderKey(stack.value)))
+const heading = computed(() => {
+  if (revealed.value) return t(revealed.value === 'tokens' ? 'hud.windows.RevealChaosToken' : 'hud.dock.cardsFaceUp')
+  return single.value ? title(single.value) : header.value
+})
 
 function title(item: InterpretedChoice): string {
   return choiceRowTitle(item, props.game, dbCards, t, te)
@@ -102,11 +100,12 @@ function choose(index: number) {
     v-if="visible && (items.length > 0 || skip)"
     v-model:minimized="minimized"
     :class="isWindow ? 'trigger-window-stage' : 'forced-trigger-stage'"
-    :variant="isWindow ? 'modal' : single ? 'scene' : 'full'"
+    :variant="revealed ? 'full' : isWindow ? 'modal' : single ? 'scene' : 'full'"
     :tone="isWindow ? 'default' : 'threat'"
-    :label="header"
-    :eyebrow="isWindow ? undefined : t('hud.dock.forcedBadge')"
-    :title="single ? title(single) : header"
+    :style="revealed ? { '--fs-full-width': '980px' } : undefined"
+    :label="heading"
+    :eyebrow="isWindow || revealed ? undefined : t('hud.dock.forcedBadge')"
+    :title="heading"
     :question="hub.envelope?.rawQuestion"
   >
     <!-- One forced trigger is the scenario acting on you, as a reveal is: drawn the same way
@@ -131,7 +130,11 @@ function choose(index: number) {
       <div v-if="descHtml(single)" class="ftf-rules" v-html="descHtml(single)" />
     </template>
     <template v-else>
-      <p v-if="!isWindow" class="ftf-desc">{{ t('hud.dock.forcedOrder') }}</p>
+      <template v-if="revealed">
+        <Question :game="game" :playerId="playerId" faceUpOnly @choose="choose" />
+        <h3 class="ftf-subhead">{{ header }}</h3>
+      </template>
+      <p v-if="!isWindow && items.length > 1" class="ftf-desc">{{ t('hud.dock.forcedOrder') }}</p>
       <div v-if="items.length > 0" class="ftf-list">
         <WideCardTile
           v-for="item in items"
@@ -216,6 +219,11 @@ function choose(index: number) {
 }
 .ftf-continue-btn {
   min-width: 170px;
+}
+.ftf-subhead {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--gothic-gold-bright);
 }
 .ftf-skip-all {
   padding-inline: 12px;

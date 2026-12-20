@@ -1799,6 +1799,52 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok(tabsHtml.includes('tab--lead-player'), 'PlayerTabs must keep lead-investigator token')
     })
 
+    await t.test('One screen draws a question, with nothing, tokens or cards face up', async () => {
+      // A trigger asked while a token lay revealed stood under a second window that had only the token (속임수, The House Always Wins).
+      const samples = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/protocol/samples.json'), 'utf8'))
+      const { questionDecoder } = await server.ssrLoadModule('/src/arkham/types/Question.ts')
+      const { fixtureEntries, rebindFixture } = await server.ssrLoadModule('/src/arkham/ux/components/debug/hudFixtures.ts')
+      const { interpretSeatOf, questionScreen } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/ux/components/ChoiceModal.vue')
+      const SCREENS = { triggers: /(trigger-window|forced-trigger)-stage/g, genericChoice: /gc-backdrop/g, targetPrompt: /(?:target-prompt-(?:bar|stage)|encounter-draw-stage)(?=["\s])/g, choiceWindow: /choice-modal-stage/g }
+      const token = { chaosTokenId: 'tk-1', chaosTokenFace: 'MinusOne', chaosTokenSealed: false, chaosTokenCancelled: false, chaosTokenRevealedBy: null }
+      const FACE_UP = {
+        nothing: {},
+        tokens: { focusedChaosTokens: [{ ...token, id: 'tk-1', face: 'MinusOne' }] },
+        cards: { focusedCards: [{ tag: 'PlayerCard', contents: { id: 'shown-1', cardCode: 'c01088' } }] },
+      }
+      const ability = samples.ui.samples.find((ui) => ui.tag === 'AbilityLabel')
+      const typed = (tag) => ({ ...ability, ability: { ...ability.ability, type: samples.abilityType.samples[samples.abilityType.tags.indexOf(tag)] } })
+      const entries = [
+        ...fixtureEntries(samples),
+        { name: 'a reaction to pass', question: { tag: 'WindowChooseOne', choices: [typed('ReactionAbility'), { tag: 'SkipTriggersButton', investigatorId: 'c01001' }] } },
+        { name: 'a reaction of a card that has left play', question: { tag: 'WindowChooseOne', choices: [{ ...typed('ReactionAbility'), ability: { ...typed('ReactionAbility').ability, source: { tag: 'AssetSource', contents: '00000000-0000-4000-8000-00000000dead' } } }, { tag: 'SkipTriggersButton', investigatorId: 'c01001' }] } },
+        { name: 'two forced', question: { tag: 'ChooseOneAtATime', choices: [typed('ForcedAbility'), typed('ForcedAbility')] } },
+      ]
+      const failures = []
+      const drawn = new Set()
+      for (const entry of entries) {
+        for (const [what, state] of Object.entries(FACE_UP)) {
+          const question = await questionDecoder.decodePromise(rebindFixture(entry.question, makeRichGame(), PLAYER_1))
+          const game = makeRichGame({ question: { [PLAYER_1]: question }, ...structuredClone(state) })
+          game.removedFromPlay ??= []
+          for (const i of Object.values(game.investigators)) { i.discard ??= []; i.cardsUnderneath ??= [] }
+          for (const group of [game.assets, game.events, game.locations, game.acts]) for (const e of Object.values(group ?? {})) e.cardsUnderneath ??= []
+          for (const k of ['discard', 'victoryDisplay', 'setAsideCards', 'cardsUnderScenarioReference', 'cardsUnderAgendaDeck', 'cardsUnderActDeck', 'cardsNextToAgendaDeck', 'cardsNextToActDeck', 'deckDiscards']) game.scenario[k] ??= []
+          const owner = questionScreen(game, PLAYER_1, interpretSeatOf(game, PLAYER_1))
+          let html, teleports
+          try { ({ html, teleports } = await mountAndRender(game, PLAYER_1, { extra: () => h(ChoiceModal, { game, playerId: PLAYER_1 }) })) } catch (e) { failures.push(`${entry.name} (${what}): ${String(e?.message ?? e).split('\n')[0]}`); continue }
+          const all = html + Object.values(teleports).join('')
+          const up = Object.keys(SCREENS).filter((k) => SCREENS[k].test(all) && ((SCREENS[k].lastIndex = 0), true))
+          up.forEach((k) => drawn.add(`${k} + ${what}`))
+          const want = owner in SCREENS ? [owner] : []
+          if (JSON.stringify(up) !== JSON.stringify(want)) failures.push(`${entry.name} (${what}): owner ${owner}, drawn ${up.join(' + ') || 'none'}`)
+        }
+      }
+      assert.deepEqual(failures, [])
+      for (const k of ['triggers + tokens', 'triggers + cards', 'triggers + nothing', 'choiceWindow + tokens']) assert.ok(drawn.has(k), `${k} was never drawn: the test checks nothing there`)
+    })
+
     await t.test('Every backend protocol fixture renders through the HUD without errors', async () => {
       const samples = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/protocol/samples.json'), 'utf8'))
       const { questionDecoder } = await server.ssrLoadModule('/src/arkham/types/Question.ts')

@@ -5,7 +5,6 @@ import type { Game } from '@/arkham/types/Game';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { pendingDraws } from '@/arkham/pendingDraws';
 import { isCollectionSearch } from '@/arkham/collectionSearch';
-import { choiceRequiresModal } from '@/arkham/types/Message';
 import { formatContent, imgsrc } from '@/arkham/helpers';
 import { cardImage } from '@/arkham/cardImages';
 import { toCardContents } from '@/arkham/types/Card';
@@ -14,14 +13,9 @@ import { QuestionType } from '@/arkham/types/Question';
 import FocusStage from '@/arkham/ux/components/FocusStage.vue';
 import Question from '@/arkham/ux/components/Question.vue';
 import DrawSpotlight from '@/arkham/ux/components/DrawSpotlight.vue';
-import { abilityNeedsGhostModal } from '@/arkham/ghostAbility';
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
-import { investigatorPortraitChoices } from '@/arkham/investigatorChoices';
 import { storyCardRead as findStoryCardRead, storyCardChoiceRead as findStoryCardChoiceRead } from '@/arkham/storyCardRead';
-import {
-  isGenericChoiceModalQuestion,
-  isTargetPromptHandledByHud,
-} from '@/arkham/interpreter';
+import { questionScreen } from '@/arkham/interpreter';
 import { useActionHub } from '@/arkham/composables/useActionHub';
 import { promptSourceName, resolvePromptHeader } from '@/arkham/interpreter/promptHeader';
 import { useDbCardStore } from '@/stores/dbCards';
@@ -208,68 +202,13 @@ onBeforeUnmount(() => {
   if (cthulhuResizeFrame !== null) cancelAnimationFrame(cthulhuResizeFrame)
 })
 
-const paymentAmountsLabel = computed(() => {
-  if (question.value?.tag === QuestionType.CHOOSE_PAYMENT_AMOUNTS) {
-    return question.value.label
-  }
-
-  return null
-})
-
-// The skill test screen's own buttons; ChoiceModal is their fallback when that screen does not own them.
-const isSkillTestButton = (c: { tag: string }) => c.tag === 'StartSkillTestButton' || c.tag === 'SkillTestApplyResultsButton'
-const choicesRequireModal = computed(() =>
-  choices.value.some((c) => choiceRequiresModal(c) || abilityNeedsGhostModal(props.game, c) || isSkillTestButton(c))
-)
-
-const tokenChoices = computed(() => props.game.scenario?.chaosBag.choice)
-
+// Nothing inside the window renders without a question, and undo/step transitions clear the
+// question while focused cards, tokens and search results still hold the old state: no question,
+// no screen (questionScreen).
 const requiresModal = computed(() => {
-  // Nothing inside the modal renders without a question, and undo/step transitions
-  // clear the question while focused cards, tokens and search results still hold
-  // the old state -- without this the modal stays up completely empty.
-  if (!question.value) {
-    return false
-  }
-  // Agenda/Act spotlight and damage/horror assignment (DamageSoakModal) own their questions.
-  if (hub.value.surface === 'agendaAct' || hub.value.surface === 'damageAssignment') {
-    return false
-  }
-  // Standard generic choices (Label / SkillLabel / CardLabel / PortraitLabel / Done / etc.)
-  // are owned by GenericChoiceModal; keep ChoiceModal closed using the exact same predicate.
-  if (isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)) {
-    return false
-  }
-  // Non-blocking target prompts (including Mulligan and investigator target selection)
-  // are owned by TargetPromptBar; keep ChoiceModal closed to prevent backdrop overlap.
-  if (isTargetPromptHandledByHud(props.game, props.playerId, hub.value)) {
-    return false
-  }
-  if (props.noStory && question.value?.tag === QuestionType.READ) {
-    return false
-  }
-  if (question.value?.tag === QuestionType.READ) {
-    return true
-  }
-  if (collectionSearch.value) return true
-  // The skill test screen owns only its own questions; for any other (Eureka!'s search
-  // after the test succeeds) it folds to a pill, so this modal must show it.
-  if (hub.value.surface === 'skillTest') {
-    return false
-  }
-
-  // A prompt that only offers investigators drew nothing at all: the choices
-  // carry no label, and the investigator cards they point at sit in their own
-  // player tabs. Render it as portraits instead. #6085
-  // (TargetPromptBar-owned prompts already returned above.)
-  if (investigatorPortraits.value.length > 0) {
-    return true
-  }
-
-  return ((props.game.focusedChaosTokens.length > 0 || tokenChoices.value !== null)) || focusedCards.value.length > 0 || searchedCards.value.length > 0 || paymentAmountsLabel.value || amountsLabel.value || choicesRequireModal.value || ['QuestionLabel', 'DropDown', 'ChooseExchangeAmounts', 'PayCostQuestion'].includes(question.value?.tag)
+  if (props.noStory && question.value?.tag === QuestionType.READ) return false
+  return questionScreen(props.game, props.playerId, hub.value) === 'choiceWindow'
 })
-
-const investigatorPortraits = computed(() => investigatorPortraitChoices(props.game, props.playerId))
 
 const question = computed(() => props.game.question[props.playerId])
 
