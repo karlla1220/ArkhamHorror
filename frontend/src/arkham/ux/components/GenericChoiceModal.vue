@@ -19,7 +19,7 @@ import { sharedLeadChoice } from '@/arkham/leadChoice'
 import {
   choicesOf,
   interpretGameChoices,
-  isGenericChoiceModalQuestion,
+  questionScreen,
   resolvePromptHeader,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
@@ -67,7 +67,7 @@ const leadName = computed(() => {
 // An agenda's or act's own choice is on its spotlight: the hub's surface is then 'agendaAct'.
 const visible = computed(() =>
   !uiLock.value &&
-  (readOnly.value || isGenericChoiceModalQuestion(props.game, props.playerId, hub.value)),
+  (readOnly.value || questionScreen(props.game, props.playerId, hub.value) === 'genericChoice'),
 )
 
 // The question's own buttons, with any targets or fallbacks asked beside them.

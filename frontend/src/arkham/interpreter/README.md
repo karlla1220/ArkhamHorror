@@ -96,15 +96,31 @@ type Surface =
 | 11 | a target, no fallback, no option but Done | targetPrompt |
 | 12 | the only choice finishes the mulligan | targetPrompt |
 | 13 | an option, fallback or target | genericChoice |
-| 14 | only skips | triggers |
+| 14 | a skip is all there is | triggers |
+| 15 | anything else (the test's own buttons with no test open) | genericChoice |
 
 Then, per viewer: an agenda/act being resolved (`agendaActSpotlight`) makes it `agendaAct`.
+
+## Screen (surface → the one component that draws it)
+
+`questionScreen(game, playerId)` names it, and every screen that draws questions asks it whether the
+question is its own (the smoke test mounts them all and counts one). What lies face up (`faceUp`:
+tokens revealed outside a test, cards shown or searched) changes the screen, never adds one:
+
+| surface | nothing face up | tokens or cards face up |
+|---|---|---|
+| triggers, forcedTriggers | TriggerFocusModal: its sheet or scene | TriggerFocusModal as the reveal: what lies face up, the triggers under it, the skip at its foot |
+| genericChoice | GenericChoiceModal (ChoiceModal for what it defers) | ChoiceModal |
+| targetPrompt, a triggered action | TargetPromptBar | ChoiceModal |
+| cardReveal, structuredPicker | ChoiceModal | ChoiceModal |
+
+A discard pile or a revealed deck top that every trigger is about opens its own list instead (`pile`).
 
 Within `targetPrompt`, `targetsOnMap` says where it is picked: every choice a target the
 map draws (a location, or an enemy at one) or the done/skip → on the map (its other cards
 dim, the list stands in the board's top-right stack); anything else → the list in front.
 
-Rows 8–14 read which kinds a question holds, not only its own tag: the backend asks a
+Rows 8–15 read which kinds a question holds, not only its own tag: the backend asks a
 triggered action, a target pick and a menu all as `ChooseOne`, so the kinds (each read
 off a message tag) are what tells them apart. No row counts choices except row 12.
 

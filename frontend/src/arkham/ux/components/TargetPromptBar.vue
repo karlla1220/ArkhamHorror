@@ -22,7 +22,7 @@ import {
 } from '@/arkham/interpreter/choiceDisplay'
 import {
   choicesOf,
-  isTargetPromptHandledByHud,
+  questionScreen,
   isTriggeredActionPrompt,
   resolvePromptHeader,
   targetsOnMap,
@@ -131,7 +131,7 @@ const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 // Board-focus modes are this bar's own pickers; any question it shows is the one the
 // interpreter gives it (ChoiceModal steps aside on the same predicate).
 const visible = computed(
-  () => !uiLock.value && (focusMode.value !== null || isTargetPromptHandledByHud(props.game, props.playerId, hub.value)),
+  () => !uiLock.value && (focusMode.value !== null || questionScreen(props.game, props.playerId, hub.value) === 'targetPrompt'),
 )
 
 /* Targets all drawn on the map (targetsOnMap): the map is where they are picked, so the
