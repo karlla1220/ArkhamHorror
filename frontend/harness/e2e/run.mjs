@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Runs scenarios against a running frontend, one after another:
+// Runs scenarios against a running frontend, --jobs at once (half the cores by default):
 //   node harness/e2e/run.mjs <scenario> [<scenario> …] --base http://localhost:8301 [--device desktop|phone|fold|both|all, or a comma list] [--jobs <n>] [--keep] [--headed] [--until <n>]
-//   node harness/e2e/run.mjs all --base …            (every file in scenarios/)
+//   node harness/e2e/run.mjs all --base …            (every file in scenarios/: ~5 min for one device on 12 cores)
 // Exit 0 when every step of every scenario passed. Each scenario writes its
 // report and screenshots to harness/e2e/out/<scenario>-<time>/; a run of more
 // than one also writes out/run-<time>.md, one line per scenario.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpus } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { importFixture } from './fixture.mjs'
@@ -347,8 +348,12 @@ async function runScenario(name, device) {
 
 // --jobs n: run n scenario × device pairs at once. Each has its own game and browser, so they
 // share nothing but the engine; the log lines of runs at once interleave, the summary does not.
-const jobs = Math.max(1, Number(opt('jobs', 1)) || 1)
+// By default half the cores: three windows a job keep about 1.5 cores busy.
+const jobs = Math.max(1, Number(opt('jobs', Math.floor(cpus().length / 2))) || 1)
+// Longest first (by step count), so the last job to finish is a short one.
+const stepCount = Object.fromEntries(await Promise.all(scenarioNames.map(async (n) => [n, (await import(`./scenarios/${n}.mjs`)).steps.length])))
 const queue = devices.flatMap((device) => scenarioNames.map((name) => ({ name, device })))
+  .sort((a, b) => stepCount[b.name] - stepCount[a.name])
 const runs = []
 async function worker() {
   for (let next = queue.shift(); next; next = queue.shift()) {

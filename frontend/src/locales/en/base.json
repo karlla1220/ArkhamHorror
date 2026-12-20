@@ -1011,6 +1011,9 @@
     }
   },
   "questionFilter": {
+    "pickable": "Can be chosen",
+    "rest": "The rest",
+    "all": "All",
     "filter": "Filter",
     "title": "Choose a card",
     "view": "Card view",

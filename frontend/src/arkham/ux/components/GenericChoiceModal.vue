@@ -3,6 +3,8 @@ import FocusStage from '@/arkham/ux/components/FocusStage.vue'
 import HybridCard from '@/arkham/ux/components/HybridCard.vue'
 import CardSheet from '@/arkham/ux/components/CardSheet.vue'
 import { useCardPages } from '@/arkham/composables/useCardPages'
+import { useCardFilter } from '@/arkham/composables/useCardFilter'
+import CardFilterBar from '@/arkham/ux/components/CardFilterBar.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WideCardTile from '@/arkham/ux/components/WideCardTile.vue'
@@ -255,7 +257,9 @@ function selectIndex(index: number) {
 
 /* A card to choose is pressed twice, as every target (AGENTS.md, Screen rules: one press):
  * its card view, read whole and paged through the other cards to choose, then its button. */
-const cardPages = useCardPages(() => cardChoices.value, (c) => c.message.cardCode)
+const cardFilter = useCardFilter(() => cardChoices.value.map((c) => c.message.cardCode))
+const shownCardChoices = computed(() => cardChoices.value.filter((c) => cardFilter.matches(c.message.cardCode)))
+const cardPages = useCardPages(() => shownCardChoices.value, (c) => c.message.cardCode)
 function chooseFromSheet(index: number) {
   cardPages.close()
   selectIndex(index)
@@ -319,9 +323,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     </div>
 
     <!-- CardLabel grid (non-flippable cards, however many) -->
-    <div v-if="cardChoices.length > 0" class="gc-card-grid">
+    <CardFilterBar v-if="cardFilter.active && !readOnly" :filter="cardFilter" />
+    <p v-if="cardChoices.length > 0 && shownCardChoices.length === 0" class="gc-no-match">{{ t('questionFilter.noResults') }}</p>
+    <div v-if="shownCardChoices.length > 0" class="gc-card-grid">
       <HybridCard
-        v-for="(item, i) in cardChoices"
+        v-for="(item, i) in shownCardChoices"
         :key="item.index"
         :code="item.message.cardCode"
         :name="cardChoiceName(item.message.cardCode)"
@@ -506,6 +512,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   border: 1px solid rgba(196, 169, 118, 0.22);
   font-size: 0.88rem;
   line-height: 1.45;
+}
+
+.gc-no-match {
+  margin: 0;
+  color: rgba(234, 223, 198, 0.65);
 }
 
 .gc-card-grid {

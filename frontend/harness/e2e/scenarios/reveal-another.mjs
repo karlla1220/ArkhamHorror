@@ -62,6 +62,8 @@ export const steps = [
       await c.engine.raw({ tag: 'CreateCard', contents: [GLIMPSE, '11010'] })
       await c.engine.raw({ tag: 'DebugPlaceCard', contents: ['c01001', GLIMPSE] })
       await c.engine.raw({ tag: 'ChaosBagMessage', contents: { tag: 'DebugSetForcedChaosTokenDraws_', contents: ['Skull', 'Tablet'] } })
+      // Those updates arriving after the dock's 조사 would reset its pick: let the window take them.
+      await c.settled('roland')
       const seen = await drawAndWatch(c)
       if (!seen.includes('2/2') || seen.includes('1/1')) throw new Error(`reels went ${seen.join(' → ')}`)
       return seen.join(' → ')

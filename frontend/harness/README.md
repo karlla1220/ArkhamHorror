@@ -155,7 +155,7 @@ npm install --no-save --prefix harness playwright@1.65.2
 (cd <checkout>/frontend && npx vite --config <this checkout>/frontend/harness/e2e/vite.config.mjs --port 8301)
 
 node harness/e2e/run.mjs gathering-regression --base http://127.0.0.1:8301 [--headed] [--until <n>]
-node harness/e2e/run.mjs all --base http://127.0.0.1:8301          # every scenario, one after another
+node harness/e2e/run.mjs all --base http://127.0.0.1:8301          # every scenario, ~5 min on 12 cores
 node harness/e2e/run.mjs act-advance card-commit --base …           # a list
 ```
 
@@ -238,6 +238,10 @@ already there) and open `out/ui-catalog/index.html`.
 - **Not fixed:** when websocket updates arrive and how long log playback holds
   a question. Steps never sleep for these: they poll until the engine and every
   window agree, or fail after a timeout with what they last saw.
+- **Parallel by default:** `--jobs` (half the cores) scenarios run at once, longest
+  first (by step count). A run is CPU-bound (three windows a job), so more jobs
+  than that bring timing flakes, not speed. Run `all` against a checkout nobody is
+  editing: vite's hot reload in mid-run fails scenarios at random.
 - `CPU_THROTTLE=8 node harness/e2e/run.mjs …` slows each window's main thread
   8x (Chrome's CPU throttling), as on a busy machine: timing flakes that only
   show under load reproduce this way.
