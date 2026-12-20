@@ -130,7 +130,9 @@ export type ActionCategory =
   | 'cardAbility'
   | 'endTurn'
 
-export type TriggerKind = 'forced' | 'reaction' | 'fast' | 'objective' | 'other'
+/** `constant`: an ability printed with no icon that the engine still offers as a choice, at a
+ *  reaction's window (isConstantAbilityType): asked and muted as a reaction is, never called one. */
+export type TriggerKind = 'forced' | 'reaction' | 'constant' | 'fast' | 'objective' | 'other'
 
 export interface InterpretedChoice {
   index: number

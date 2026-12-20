@@ -60,6 +60,13 @@ test("an ability without a tooltip reads its own paragraph; a basic action reads
   assert.match(grantedForced, /나간 후/)
   assert.doesNotMatch(grantedForced, /자원/)
 
+  // A constant ability (no icon) beside a reaction on one card: each reads its own (방벽 (2), 어스름 은신 (2)).
+  const both = { getDbCard: () => ({ text: '봉인(0). 토큰을 봉인해도 됩니다.\n[reaction] 교전할 때: 소진합니다.' }) }
+  const constant = formatChoiceDescriptionHtml({ ...base, kind: 'trigger', triggerKind: 'constant' }, tr, both)
+  assert.match(constant, /봉인해도/)
+  assert.doesNotMatch(constant, /소진합니다/)
+  assert.doesNotMatch(formatChoiceDescriptionHtml({ ...base, kind: 'trigger', triggerKind: 'reaction' }, tr, both), /봉인/)
+
   // A basic investigate is the location's, not its card's ability.
   assert.equal(formatChoiceDescriptionHtml({ ...base, kind: 'action', isBasic: true }, tr, dbCards), null)
 })

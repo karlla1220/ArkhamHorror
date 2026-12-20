@@ -214,6 +214,7 @@ const TRIGGER_BADGES: Partial<Record<TriggerKind, Omit<CardActionBadge, 'index' 
   forced: { kind: 'forced', iconClass: null, label: 'hud.dock.forcedBadge' },
   fast: { kind: 'fast', iconClass: 'free-icon', label: 'hud.dock.fastBadge' },
   reaction: { kind: 'reaction', iconClass: 'reaction-icon', label: 'hud.dock.reactionBadge' },
+  constant: { kind: 'reaction', iconClass: null, label: 'hud.dock.constantBadge' },
 }
 
 function extractCardActions(entityId: string, hasAdvanceCost: boolean): CardActionBadge[] {

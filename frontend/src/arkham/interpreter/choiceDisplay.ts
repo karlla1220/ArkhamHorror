@@ -474,18 +474,22 @@ export function formatChoiceDescriptionHtml(
   return text ? replaceArkhamDbText(abilityParagraphs(text, choice).join(' · ')) : null
 }
 
+/** What an ability's paragraph opens with on a card, by its kind; a constant ability has no mark. */
+const ABILITY_MARKS: Readonly<Record<string, RegExp>> = {
+  action: /^\[action\]/,
+  fast: /^\[free\]/,
+  reaction: /^\[reaction\]/,
+  forced: /^(?:\([^)]*\)\s*)?<b>\s*(?:강제|Forced)\s*<\/b>/,
+}
+
 /** The paragraphs of a card's text (ArkhamDB markup) that open with this ability's mark,
  *  or all of them when none does or the kind has no mark.
  *  shortcut: a card with two abilities of one kind shows both; pick by ability.index if that misleads. */
 function abilityParagraphs(text: string, choice: InterpretedChoice): string[] {
   const paragraphs = text.split(/\n+/)
-  const lead =
-    choice.kind === 'action' ? /^\[action\]/
-    : choice.triggerKind === 'fast' ? /^\[free\]/
-    : choice.triggerKind === 'reaction' ? /^\[reaction\]/
-    : choice.triggerKind === 'forced' ? /^(?:\([^)]*\)\s*)?<b>\s*(?:강제|Forced)\s*<\/b>/
-    : null
-  const own = lead ? paragraphs.filter((p) => lead.test(p.trim())) : []
+  const kind = choice.kind === 'action' ? 'action' : choice.triggerKind
+  const marked = (p: string) => Object.keys(ABILITY_MARKS).find((k) => ABILITY_MARKS[k].test(p.trim())) ?? 'constant'
+  const own = paragraphs.filter((p) => marked(p) === kind)
   return own.length > 0 ? own : paragraphs
 }
 

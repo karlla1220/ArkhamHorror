@@ -312,7 +312,7 @@ function classifyAbilityLabel(
         ...base,
         kind: 'trigger',
         actionCategory: null,
-        triggerKind: 'reaction',
+        triggerKind: leafType.tag === 'ConstantReaction' ? 'constant' : 'reaction',
         labelHint:
           labelHint ??
           ('label' in leafType && typeof leafType.label === 'string' ? leafType.label : null),
@@ -860,7 +860,7 @@ function summarizeSeat(seat: SeatInterpretation, activePlayerId: string): SeatQu
     // index, yet the table waits on it all the same.
     choiceCount: seat.allChoices.length || (seat.surface === 'structuredPicker' ? 1 : 0),
     hasForced: hasTrigger('forced'),
-    hasReaction: hasTrigger('reaction'),
+    hasReaction: hasTrigger('reaction') || hasTrigger('constant'),
     hasFast: hasTrigger('fast'),
     isSkippable: seat.allChoices.some((c) => c.message.tag === MessageType.SKIP_TRIGGERS_BUTTON),
     isCurrentPlayer: seat.playerId === activePlayerId,
@@ -1057,7 +1057,7 @@ export function reactionStackOf(hub: { allChoices: InterpretedChoice[] }, muted:
   const byTrigger = (kind: TriggerKind) => triggers.filter((c) => c.triggerKind === kind)
   return {
     forced: byTrigger('forced'),
-    reactions: byTrigger('reaction'),
+    reactions: [...byTrigger('reaction'), ...byTrigger('constant')],
     fasts: byTrigger('fast'),
     objectives: byTrigger('objective'),
     other: [...triggers.filter((c) => c.triggerKind === 'other' || c.triggerKind === null), ...otherSkips],
@@ -1092,7 +1092,7 @@ export function answerFirstKey(hub: SeatInterpretation): string | null {
     case 'dedicatedScreen':
       return null
     case 'triggers':
-      return hub.allChoices.some((c) => c.triggerKind === 'reaction') ? 'hud.answerFirst.reaction' : 'hud.answerFirst.trigger'
+      return hub.allChoices.some((c) => c.triggerKind === 'reaction' || c.triggerKind === 'constant') ? 'hud.answerFirst.reaction' : 'hud.answerFirst.trigger'
     case 'forcedTriggers':
       return 'hud.answerFirst.forced'
     case 'actions':
@@ -1138,7 +1138,7 @@ export function mutedCardCodes(game: Game, playerId: string): Set<string> {
  *  down. Forced abilities and objectives are never optional, so they have none. */
 export function muteCardCode(choice: InterpretedChoice): string | null {
   if (choice.kind !== 'trigger') return null
-  if (choice.triggerKind !== 'reaction' && choice.triggerKind !== 'fast') return null
+  if (choice.triggerKind !== 'reaction' && choice.triggerKind !== 'constant' && choice.triggerKind !== 'fast') return null
   return (choice.ability ? choice.sourceRef : choice.targetRef)?.cardCode ?? null
 }
 

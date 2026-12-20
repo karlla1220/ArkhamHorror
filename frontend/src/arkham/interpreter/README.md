@@ -61,7 +61,8 @@ type Surface =
 | Objective | trigger (objective) |
 | ActionAbility, ServitorAbility | action (category from its actions) |
 | Forced*, SilentForced, Haunted, Cosmos, CustomKeywordAbility | trigger (forced) |
-| ReactionAbility, CustomizationReaction, ConstantReaction | trigger (reaction) |
+| ReactionAbility, CustomizationReaction | trigger (reaction) |
+| ConstantReaction (no printed icon) | trigger (constant), in the reactions' bucket |
 | FastAbility | trigger (fast) |
 | AbilityEffect | action (cardAbility) in a player window, else trigger (other) |
 | ConstantAbility | trigger (other) |
