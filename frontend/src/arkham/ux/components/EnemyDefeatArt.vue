@@ -1,8 +1,9 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { type Component, computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { AttackFx } from '@/arkham/interpreter/logPlayback'
 import FinisherBladeFx from '@/arkham/ux/components/fx/FinisherBladeFx.vue'
 import FinisherBluntFx from '@/arkham/ux/components/fx/FinisherBluntFx.vue'
+import FinisherExplosionFx from '@/arkham/ux/components/fx/FinisherExplosionFx.vue'
 import FinisherFirearmFx from '@/arkham/ux/components/fx/FinisherFirearmFx.vue'
 import FinisherSpellFx from '@/arkham/ux/components/fx/FinisherSpellFx.vue'
 import { playCleaves } from '@/arkham/ux/components/fx/cleave'
@@ -11,7 +12,7 @@ import { GUN_AIM_MS, GUN_TRAVEL_MS, strikeGapMs } from '@/arkham/ux/components/f
 
 /* Reusable defeated-enemy card art with a cause-specific restrained defeat finisher (no
  * rubber stamp on the card; the surrounding panel's heading carries the label). Each
- * finisher is its own file under fx/ (FinisherBladeFx, FinisherFirearmFx, FinisherSpellFx,
+ * finisher is its own file under fx/ (FinisherBladeFx, FinisherFirearmFx, FinisherSpellFx, FinisherExplosionFx,
  * FinisherBluntFx, the last also the neutral fallback).
  *
  * Reusable in ActionAnnouncer (standalone/effect defeat or N-1 + finisher) and in the
@@ -76,7 +77,7 @@ onBeforeUnmount(() => {
   cleaves.forEach((c) => c.cancel())
 })
 
-const FINISHERS = { blade: FinisherBladeFx, firearm: FinisherFirearmFx, spell: FinisherSpellFx, blunt: FinisherBluntFx }
+const FINISHERS: Readonly<Record<AttackFx, Component>> = { blade: FinisherBladeFx, firearm: FinisherFirearmFx, spell: FinisherSpellFx, explosion: FinisherExplosionFx, blunt: FinisherBluntFx }
 const rootStyle = computed(() => ({
   '--defeat-at': `${Math.max(0, props.delayMs)}ms`,
   // A gun's first shot lands after its aim and the tracer's flight (gunShots), from the strikes' start.
@@ -96,7 +97,7 @@ const rootStyle = computed(() => ({
   >
     <div ref="body" class="enemy-defeat-art__body">
       <component
-        :is="FINISHERS[cause] ?? FinisherBluntFx"
+        :is="FINISHERS[cause]"
         :src="src"
         :alt="alt"
         v-bind="

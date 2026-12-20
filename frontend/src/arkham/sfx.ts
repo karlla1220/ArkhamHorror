@@ -58,6 +58,7 @@ const VARIANTS = {
   claw: 3,
   cut: 2,
   spellHit: 1,
+  explosion: 1,
   pass: 1,
   glow: 1,
   fail: 1,

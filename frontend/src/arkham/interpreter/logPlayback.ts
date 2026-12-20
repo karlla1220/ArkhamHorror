@@ -178,7 +178,7 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * - threat: the scenario acting on an investigator, or the clock running down (doom, the
  *   agenda advancing): the threat ring, louder than an attacking enemy's steady one. A
  *   scene with it takes the threat tone too.
- * - firearm / blade / spell / blunt (AttackFx): an enemy hit on its own card (PlaybackFx),
+ * - firearm / blade / spell / explosion / blunt (AttackFx): an enemy hit on its own card (PlaybackFx),
  *   classified once here from the source card's English traits (real_traits) and shared by
  *   both the hit FX and the enemy defeat scene.
  * - hit (HitFx): one of ours (an investigator or asset) taking damage or horror on its card.
@@ -191,7 +191,7 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
  * is missing. Removing doom is good news, so it stays a ring. */
 export type LogBoardEffect = 'ring' | 'threat' | AttackFx | HitFx
 /** What hitting or defeating an enemy plays, classified once from source traits. */
-export type AttackFx = 'firearm' | 'blade' | 'spell' | 'blunt'
+export type AttackFx = 'firearm' | 'blade' | 'spell' | 'explosion' | 'blunt'
 /** What hitting one of ours (an investigator or asset) plays on its card (PlaybackFx). */
 export type HitFx = 'hit'
 export type TraitsLookup = (cardCode: string) => string | null | undefined
@@ -201,14 +201,14 @@ type Resolve =
   | ((vars: Readonly<Record<string, LogPart>>, lookupTraits?: TraitsLookup) => LogBoardEffect)
 type ByTarget = { readonly [kind in LogRefKind]?: Resolve } & { readonly other: Resolve }
 
-const ATTACK_FX_SET: ReadonlySet<string> = new Set<AttackFx>(['firearm', 'blade', 'spell', 'blunt'])
+const ATTACK_FX_SET: ReadonlySet<string> = new Set<AttackFx>(['firearm', 'blade', 'spell', 'explosion', 'blunt'])
 export const isAttackFx = (effect: LogBoardEffect): effect is AttackFx => ATTACK_FX_SET.has(effect)
 
 /* Per-card-code overrides on top of the trait rule (e.g. a blunt Melee weapon whose card
  * code shouldn't play a blade cut). Accepts normalized codes ('01074') or engine 'c'-prefixed
  * codes ('c01074'). */
-export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = Object.fromEntries(
-  [
+export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = {
+  ...Object.fromEntries([
     '01074', '01574', '09113', // Baseball Bat
     '02016', '51002', // Blackjack
     '02114', '08080', // Fire Extinguisher
@@ -219,10 +219,15 @@ export const ATTACK_FX_BY_SOURCE: Readonly<Record<string, AttackFx>> = Object.fr
     '08093', // Cyclopean Hammer
     '08094', '08096', // Sledgehammer
     '11021', // Crowbar
-  ].map((code) => [code, 'blunt']),
-)
+  ].map((code) => [code, 'blunt'])),
+  // The cards whose effect the engine marks with UIModifier Explosion (Makeshift Trap: attackFx).
+  ...Object.fromEntries([
+    '01024', '01524', '50002', '60129', // Dynamite Blast
+    '08616', // Dynamite
+  ].map((code) => [code, 'explosion'])),
+}
 
-/** Classify an English real_traits string into one of the four AttackFx causes. */
+/** Classify an English real_traits string into the AttackFx cause its traits tell (an explosion has none). */
 export function attackFxFromTraits(traits: string | null | undefined): AttackFx {
   if (!traits) return 'blunt'
   const words = new Set(traits.split(/[^A-Za-z]+/).filter(Boolean))
@@ -242,6 +247,8 @@ export function attackFx(
   const norm = source.replace(/^c/, '')
   const override = ATTACK_FX_BY_SOURCE[source] ?? ATTACK_FX_BY_SOURCE[norm]
   if (override) return override
+  // Makeshift Trap's two damaging upgrades share its one source: Explosive Device deals 3, Poisonous 1.
+  if (norm === '09100' && vars.count?.tag === 'LogNumber' && vars.count.contents >= 3) return 'explosion'
   return attackFxFromTraits(lookupTraits?.(norm))
 }
 
@@ -361,6 +368,7 @@ export const ATTACK_SOUNDS: Readonly<Record<AttackFx, Sfx>> = {
   firearm: 'gunshot',
   blade: 'cut',
   spell: 'spellHit',
+  explosion: 'explosion',
   blunt: 'hit',
 }
 

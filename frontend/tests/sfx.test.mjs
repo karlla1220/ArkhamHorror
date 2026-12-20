@@ -20,7 +20,7 @@ test('attack audio follows visible strikes, including the last shot but no healt
   assert.deepEqual(times('spell', 1), [644])
   assert.deepEqual(times('spell', 5), [600])
   for (const frame of ['scene', 'faceoff']) {
-    for (const fx of ['blade', 'blunt', 'firearm', 'spell']) {
+    for (const fx of ['blade', 'blunt', 'firearm', 'spell', 'explosion']) {
       for (let n = 0; n <= 8; n++) {
         const timing = enemyDefeatTiming(n, fx, frame)
         const cues = times(fx, n, timing)

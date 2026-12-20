@@ -155,6 +155,7 @@ export function createBoardHighlightStore(): BoardHighlightStore {
       case 'firearm':
       case 'blade':
       case 'spell':
+      case 'explosion':
       case 'blunt':
         // The one hit takes the attack FX; the rest of the row (the attacker) rings.
         playingIds.value = new Set(ids)

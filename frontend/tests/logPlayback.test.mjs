@@ -139,7 +139,7 @@ test('log playback: threat rows are the scenario acting on an investigator or th
   assert.equal(logBoardEffect(row('log.defeatedBy', { target: ref('RefEnemy', 'e1') })), 'ring')
 })
 
-test('log playback: enemy damage classifies by traits into 4 AttackFx kinds; ally damage/horror is hit', async (t) => {
+test('log playback: enemy damage classifies by traits or by its card into AttackFx kinds; ally damage/horror is hit', async (t) => {
   const { logBoardEffect, logDamageAmount, logHorrorAmount, attackFxFromTraits } = await load(t)
   const ref = (kind, entityId, cardCode = null) => ({ tag: 'LogRefPart', contents: { kind, entityId, cardCode, cardId: null, faceDown: false } })
   const num = (n) => ({ tag: 'LogNumber', contents: n })
@@ -170,6 +170,13 @@ test('log playback: enemy damage classifies by traits into 4 AttackFx kinds; all
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a5', 'c01074') }), () => 'Item. Weapon. Melee.'), 'blunt')
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a3', 'c01060') }), traits), 'spell')
   assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefAsset', 'a4', 'c01021') }), traits), 'blunt')
+  // The cards the engine marks with UIModifier Explosion blow up, whatever their traits say.
+  const from = (code, n = 3) => logBoardEffect(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), source: ref('RefEvent', 'x', code), count: num(n) }), () => 'Tactic.')
+  for (const code of ['c01024', 'c01524', 'c50002', 'c60129', 'c08616']) assert.equal(from(code), 'explosion', code)
+  // Makeshift Trap: Explosive Device's 3 damage, not Poisonous's 1 from the same source.
+  assert.deepEqual([from('c09100', 3), from('c09100', 1)], ['explosion', 'blunt'])
+  // An explosion on one of ours is a hit like any other.
+  assert.equal(logBoardEffect(row('log.takesDamageFrom', { target: ref('RefInvestigator', 'i1'), source: ref('RefEvent', 'x', 'c01024'), count: num(3) })), 'hit')
   // The amounts are the row's own: `count` for single kind, `damage`/`horror` beside each other.
   assert.equal(logDamageAmount(row('log.takesDamageFrom', { target: ref('RefEnemy', 'e1'), count: num(2) })), 2)
   assert.equal(logDamageAmount(row('log.takesDamageAndHorror', { target: ref('RefEnemy', 'e1'), damage: num(3), horror: num(1) })), 3)
@@ -247,6 +254,8 @@ test('fx timing: a strike per point of damage, a spell one big one, the defeat i
 
   assert.deepEqual([0, 1, 3, 9].map((n) => strikesFor('blade', n)), [0, 1, 3, 5])
   assert.deepEqual([0, 1, 4].map((n) => strikesFor('spell', n)), [0, 1, 1])
+  assert.deepEqual([0, 1, 4].map((n) => strikesFor('explosion', n)), [0, 1, 1])
+  assert.equal(enemyDefeatTiming(3, 'explosion', 'faceoff').preShots, 0)
   assert.equal(strikeSpanMs('blunt', 0), 0)
   assert.ok(strikeSpanMs('blade', 3) > strikeSpanMs('blade', 1))
 

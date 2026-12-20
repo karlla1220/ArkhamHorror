@@ -4,7 +4,7 @@ import { TENTACLE_END_MS, TENTACLE_HIT_MS, spellHitMotion } from '@/arkham/ux/co
 /* How many strikes an attack plays and when, the one place both frames read it: the
  * board cut-in (E, the enemy survives) and the head-to-head (A, the killing attack) or
  * the defeat scene. Each strike is one point of damage, up to MAX_STRIKES; a spell is one
- * big spell whatever the damage. The FX components draw a strike; this says how many and
+ * big spell whatever the damage, an explosion one blast. The FX components draw a strike; this says how many and
  * how far apart. */
 export const MAX_STRIKES = 5
 
@@ -27,10 +27,17 @@ export function shotTimesMs(strikes: number): number[] {
   return Array.from({ length: strikes }, (_, i) => GUN_AIM_MS + i * gap)
 }
 
-/** The strikes an attack of `damage` plays: one per point (capped), a spell one big one. */
+/** An explosion from its flash to the last of its smoke (ExplosionBurst). */
+export const BURST_MS = 1000
+
+/** A place blown up plays before its update's rows: they start this long after it, the fireball
+ * burning down (ActionAnnouncer). */
+export const BLAST_LEAD_MS = 700
+
+/** The strikes an attack of `damage` plays: one per point (capped), a spell or an explosion one big one. */
 export function strikesFor(fx: AttackFx, damage: number): number {
   const n = Math.max(0, Math.floor(damage))
-  if (fx === 'spell') return n > 0 ? 1 : 0
+  if (fx === 'spell' || fx === 'explosion') return n > 0 ? 1 : 0
   return Math.min(MAX_STRIKES, n)
 }
 
@@ -44,6 +51,7 @@ export function strikeGapMs(fx: AttackFx, strikes: number): number {
     case 'blunt':
       return 260
     case 'spell':
+    case 'explosion':
       return 0
     default: {
       const never: never = fx
@@ -70,7 +78,7 @@ export function damageLandsMs(fx: AttackFx, damage: number): number[] {
 }
 
 // One strike, from its start until it has settled (a gun first aims, 250 ms).
-const STRIKE_MS: Readonly<Record<AttackFx, number>> = { firearm: 550, blade: 600, blunt: 540, spell: 900 }
+const STRIKE_MS: Readonly<Record<AttackFx, number>> = { firearm: 550, blade: 600, blunt: 540, spell: 900, explosion: BURST_MS }
 
 /** From the first strike's start to the last one settled; 0 for no strike. */
 export function strikeSpanMs(fx: AttackFx, strikes: number): number {
@@ -102,7 +110,7 @@ export interface EnemyDefeatTiming {
  * come in. Effect defeats (no damage) play the finisher alone. */
 export function enemyDefeatTiming(damage: number, cause: AttackFx, frame: 'scene' | 'faceoff'): EnemyDefeatTiming {
   const n = Math.max(0, Math.floor(damage))
-  const preShots = cause === 'spell' ? 0 : Math.max(0, Math.min(MAX_STRIKES, n) - 1)
+  const preShots = cause === 'spell' || cause === 'explosion' ? 0 : Math.max(0, Math.min(MAX_STRIKES, n) - 1)
   const strikeAtMs = frame === 'faceoff' ? 480 : 160
   const finisherAtMs = strikeAtMs + strikeSpanMs(cause, preShots)
   // The face-off holds for the blade's halves to part, hang and fall (FinisherBladeFx); a spell's

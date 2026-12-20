@@ -93,9 +93,9 @@ function playCleave(strikes: number, seed: number) {
 watch(cleaving, (n) => {
   if (n > 0) void nextTick(() => playCleave(n, props.attack?.seq ?? 0))
 }, { immediate: true })
-/* A blow (fx/punch) moves the card itself the same way: its art and frame squash where it lands
+/* A blow (fx/punch), an explosion's too, moves the card itself the same way: its art and frame squash where it lands
  * and are knocked along it, its plates follow a beat behind, its diamonds stay put. */
-const punching = computed(() => (props.attack?.fx === 'blunt' ? strikesFor('blunt', props.attack.amount) : 0))
+const punching = computed(() => (props.attack?.fx === 'blunt' || props.attack?.fx === 'explosion' ? strikesFor(props.attack.fx, props.attack.amount) : 0))
 // Keyed on the row too: two blows of the same damage in a row each play.
 watch([punching, () => props.attack?.seq], ([n]) => {
   if (n <= 0) return

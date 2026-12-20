@@ -25,6 +25,8 @@ import { locationShroudReading, presentableModifiers, toWireModifiers, wireModif
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 import { actionsToList } from '@/arkham/types/Action'
 import ConcealedCard from '@/arkham/ux/components/ConcealedCard.vue'
+import ExplosionBurst from '@/arkham/ux/components/fx/ExplosionBurst.vue'
+import { explosionOf } from '@/arkham/ux/components/fx/explosion'
 import FlameWrap from '@/arkham/components/FlameWrap.vue'
 import KeyToken from '@/arkham/ux/components/Key.vue'
 import Seal from '@/arkham/ux/components/Seal.vue'
@@ -58,7 +60,6 @@ export interface Props {
 }
 
 const { t } = useI18n()
-const explosionPNG = `url(${imgsrc('explosion.png')})`
 const frame = ref(null)
 const innerFrame = ref<HTMLElement | null>(null)
 const debugging = ref(false)
@@ -393,12 +394,8 @@ const darkTraitRemoved = computed(() =>
   modifiers.value?.some((m) => m.type.tag === 'RemoveTrait' && m.type.contents === 'Dark') ?? false
 )
 
-const explosion = computed(() => {
-  return (
-    modifiers.value?.some((m) => m.type.tag === 'UIModifier' && m.type.contents === 'Explosion') ??
-    false
-  )
-})
+// The effect blowing this place up: a new one is a new burst.
+const explosion = computed(() => explosionOf(props.location))
 
 // Driven by UIModifier OnFire rather than by card code, so any card can set a
 // location alight without the frontend knowing anything about it. Both Fire!
@@ -711,13 +708,14 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
       <div class="location-column">
         <div
           class="card-frame"
-          :class="{ explosion, 'location--objective': hasObjective, 'objective-ring': hasObjective, 'card-frame--massive': closingInIds.length > 0 }"
+          :class="{ explosion: !!explosion, 'location--objective': hasObjective, 'objective-ring': hasObjective, 'card-frame--massive': closingInIds.length > 0 }"
           ref="frame"
           @click="clicked"
           @drop="onDrop"
           @dragover.prevent="dragover"
           @dragenter.prevent
         >
+          <ExplosionBurst v-if="explosion" :key="explosion" class="location-burst" :size="170" />
           <Locus v-if="locus" class="locus" />
           <span v-if="blocked" class="status-icon" v-tooltip="'Blocked'">
             <font-awesome-icon :icon="['fab', 'expeditedssl']" />
@@ -1516,29 +1514,13 @@ img.card.source-highlight {
   }
 }
 
-@keyframes explosion {
-  from {
-    background-position-x: 0px;
-  }
-  to {
-    background-position-x: -3072px;
-  }
+/* Over the enemies and investigators beside the place, not only over its card. */
+.card-frame.explosion {
+  z-index: var(--z-index-explosion);
 }
 
-.explosion::before {
-  animation: explosion 0.5s steps(48, end) forwards;
+.location-burst {
   z-index: var(--z-index-explosion);
-  content: ' ';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 64px;
-  height: 62px;
-  background-image: v-bind(explosionPNG);
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  background-size: 3072px;
-  pointer-events: none;
 }
 
 .abilities {

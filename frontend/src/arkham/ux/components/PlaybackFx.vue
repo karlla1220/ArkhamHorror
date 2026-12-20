@@ -15,9 +15,9 @@ import { strikesFor } from '@/arkham/ux/components/fx/fxTiming'
  *
  * This picks the FX; each one is its own file under fx/ (공격 FX: AttackFirearmFx,
  * AttackBladeFx, AttackBluntFx, AttackSpellFx; 피격 FX: HitFx), and how many strikes an
- * attack plays is fxTiming's strikesFor: one per point of damage, a spell one big spell.
+ * attack plays is fxTiming's strikesFor: one per point of damage, a spell or an explosion one big one.
  *
- * - kind: AttackFx ('firearm' | 'blade' | 'spell' | 'blunt') or HitFx ('hit').
+ * - kind: AttackFx ('firearm' | 'blade' | 'spell' | 'explosion' | 'blunt') or HitFx ('hit').
  * - amount: total damage an attack deals (its strikes and its number / tokens).
  * - shots: the strikes to play instead (a defeat scene's N-1 before its finisher).
  * - showTokens: hide damage/horror tokens when the scene omits them.
@@ -81,7 +81,7 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
       :ghost-image="ghostImage"
       :seed="seed"
     />
-    <AttackBluntFx v-else-if="kind === 'blunt'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" :seed="seed" />
+    <AttackBluntFx v-else-if="kind === 'blunt' || kind === 'explosion'" :blast="kind === 'explosion'" :strikes="strikes" :amount="amount" :show-tokens="showTokens" :seed="seed" />
     <HitFx v-else :damage="hitDamage" :horror="hitHorror" :ghost-image="ghostImage" :show-tokens="showTokens" />
   </div>
 </template>
@@ -100,15 +100,17 @@ const hitHorror = computed(() => (props.kind === 'hit' ? props.horror : 0))
 }
 
 /* A blade's swing runs past the card it cuts (bladeCuts' cutStroke), a blow's ring past the card
-   it strikes (PunchRing). */
+   it strikes (PunchRing), an explosion's fire and sparks past it. */
 .playback-fx--blade,
-.playback-fx--blunt {
+.playback-fx--blunt,
+.playback-fx--explosion {
   overflow: visible;
 }
 
 .playback-fx--hit,
 .playback-fx--blade,
 .playback-fx--blunt,
+.playback-fx--explosion,
 .playback-fx--spell {
   container-type: inline-size;
 }

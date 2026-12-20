@@ -14,6 +14,8 @@ OpenGameArt.org, CC0:
   evade      "Swishes Sound Pack" by artisticdude                  opengameart.org/content/swishes-sound-pack
   spawn, treachery, phase  "Dark Ambiences" by Ogrebane             opengameart.org/content/dark-ambiences
 
+  explosion  "Chunky Explosion" by Joth (its first 2.2 s)           opengameart.org/content/chunky-explosion
+
 Freesound.org, CC0 (HQ previews):
   select     "Tapping and handling paper" by IENBA (three taps, cut to the attack)          freesound.org/s/834340
   pen        "Writing with Fountain Pen Nib" by black_trillium           freesound.org/s/397282

@@ -104,6 +104,7 @@ onBeforeUnmount(() => {
     :class="{
       'attack-faceoff--firearm': isFirearm,
       'attack-faceoff--spell': defeat.cause === 'spell',
+      'attack-faceoff--explosion': defeat.cause === 'explosion',
     }"
     :style="{
       '--faceoff-enter': `${FACEOFF_ENTER_MS}ms`,
@@ -335,6 +336,11 @@ onBeforeUnmount(() => {
   mask-composite: intersect;
 }
 
+/* An explosion's fire is not cut by its cell: the art alone melts at its edges (below). */
+.attack-faceoff--explosion :is(.attack-faceoff__enemy, .attack-faceoff__cell) {
+  mask-image: none;
+}
+
 .attack-faceoff__enemy--triangle {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -364,7 +370,7 @@ onBeforeUnmount(() => {
    blow, parted by a blade or crushed, its cut-off edge came out of the side's mask as a straight
    line, plain on a bright picture. On the piece, over its tones as one, not on each copy. (A gun's
    holes are the picture's mask, and it only sinks.) */
-.attack-faceoff__enemy-art :deep(:is(.enemy-defeat-art__half, .enemy-defeat-art__blunt-art)),
+.attack-faceoff__enemy-art :deep(:is(.enemy-defeat-art__half, .enemy-defeat-art__blunt-art, .enemy-defeat-art__blast-art)),
 .attack-faceoff__enemy-art.enemy-defeat-art--spell :deep(.enemy-defeat-art__img) {
   mask-image:
     linear-gradient(90deg, transparent, #000 22%, #000 86%, transparent),

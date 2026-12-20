@@ -96,7 +96,7 @@ watch(
     if (a) {
       const strike = a.phase === 'strike'
       const light = a.phase === 'enter' ? ' lit' : a.phase === 'ready' ? ' dims' : ''
-      const motion = a.phase === 'ready' ? ' ready' : !strike ? '' : a.fromReady ? ' strike' : a.fx === 'firearm' ? ' recoil' : ' lunge'
+      const motion = a.phase === 'ready' ? ' ready' : !strike ? '' : a.fromReady ? ' strike' : a.fx === 'firearm' || a.fx === 'explosion' ? ' recoil' : ' lunge'
       const brace = strike && a.damage === 0 && a.horror === 0 ? ' brace' : ''
       for (const t of a.targets) {
         const el = cardOf(t.id, t.cardId)

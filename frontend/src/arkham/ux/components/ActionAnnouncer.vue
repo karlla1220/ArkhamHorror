@@ -50,7 +50,8 @@ import {
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { type HeldHit, useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { useLockQueue } from '@/arkham/lockQueue'
-import { attackSoundTimesMs, type EnemyDefeatTiming, enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
+import { explosionOf, preloadExplosion } from '@/arkham/ux/components/fx/explosion'
+import { BLAST_LEAD_MS, attackSoundTimesMs, type EnemyDefeatTiming, enemyDefeatTiming, shotTimesMs, spellHoldExtraMs, strikeSpanMs, strikesFor } from '@/arkham/ux/components/fx/fxTiming'
 import { exitSpray, gunHole, shotLine } from '@/arkham/ux/components/fx/gunShots'
 
 /* New log rows, played big in the middle of the board, one row at a time in log
@@ -96,8 +97,23 @@ let lastQuestions: Readonly<Record<string, unknown>> | null = props.game.questio
 let firstAsks: FirstAssignment[] = []
 // The update its rows arrive with: who it leaves off the map (props.game is still the one before).
 let arriving: Game | null = null
+/* A place blown up (UIModifier Explosion, drawn on it by Location): it goes off as its update
+ * arrives, on the lit board, and the rows the update brings start once it has burnt. */
+let blastUntil = 0
+function onBlast(next: Game) {
+  const places = Object.values(next.locations).filter((l) => {
+    const blast = explosionOf(l)
+    return blast && blast !== explosionOf(props.game.locations[l.id])
+  })
+  if (places.length === 0) return
+  playSfx('explosion')
+  if (reducedMotion()) return
+  blastUntil = performance.now() + BLAST_LEAD_MS
+  void revealMapElements(places.map((l) => mapEntityElement(l.id)).filter((el) => el !== null))
+}
 function onArrive(next: Game) {
   arriving = next
+  onBlast(next)
   // An undo back to the assignment's start asks nothing new.
   const asks = next.scenarioSteps < props.game.scenarioSteps ? [] : firstAssignments(next, lastQuestions)
   const rows = bringsRows(next)
@@ -691,6 +707,7 @@ function targetElement(tgt: { id: string; cardId: string | null }): HTMLElement 
 const cameraArrives = () => nextTick().then(mapCameraSettled)
 
 onMounted(() => {
+  preloadExplosion()
   // A press can reveal a card or echo an action before its row reaches the queue.
   preloadSfx(...Object.values(ATTACK_SOUNDS), 'claw', 'swing', 'horror', 'stamp', 'cardFlip', 'step', 'coins', 'cardDraw', 'cardPlay')
 })
@@ -921,6 +938,10 @@ async function pump() {
   try {
     while (alive && queue.length > 0) {
       hold()
+      const blast = blastUntil - performance.now()
+      if (blast > 0) await wait(blast)
+      // An undo can empty the queue meanwhile.
+      if (!alive || queue.length === 0) break
       const next = queue.shift()!.a
       // Once a backlog has built up, keep moving fast until it is cleared.
       if (queue.length + 1 >= FAST_AT) burst = true
