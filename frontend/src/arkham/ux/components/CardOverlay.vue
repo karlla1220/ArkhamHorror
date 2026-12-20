@@ -11,6 +11,7 @@ import {
   type VNodeRef,
   nextTick,
 } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import { fullOf } from '@/arkham/thumbs'
 import { ARKHAMDB_TOKEN_MAP, arkhamDbTokenRE, cardImg, formatContent, imgsrc, isLocalized, replaceArkhamDbText, toCamelCase, withoutLanguageRoot } from '@/arkham/helpers'
@@ -40,6 +41,8 @@ import KeywordGuide from '@/arkham/ux/components/KeywordGuide.vue'
 import { takenUpgradeLines, upgradeChoiceText } from '@/arkham/upgrades'
 import type { Customization } from '@/arkham/types/Customization'
 import { translateTrait } from '@/arkham/cardDetails'
+import { cardErrataHtml } from '@/arkham/cardErrata'
+import CardNote from '@/arkham/ux/components/CardNote.vue'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 import { useSettings, CARD_OVERLAY_SIZES } from '@/stores/settings'
 import { cardState } from '@/arkham/cardState'
@@ -59,6 +62,8 @@ const CARD_RATIO = 0.705        // width / height (portrait)
 const GUIDE_CHROME_PX = 24
 const GUIDE_ROW_PER_W = (16 * 0.9 * 0.9 * 1.4) / CARD_OVERLAY_SIZES.normal
 const GUIDE_ROW_GAP_PX = 3
+/* Room for the errata under the card, five lines at the normal width: its text does not grow. */
+const ERRATA_ROOM_PX = 130
 /* Must match `.card-modifiers` in this file's styles. The panel is a flex
    sibling of the card, so its width is part of the overlay's real width. */
 const MODIFIER_PANEL_W = 236
@@ -153,6 +158,7 @@ const playabilityData = ref<PlayabilityResponse | null>(null)
 let playabilityTimer: number | null = null
 const cardDefCache = new Map<string, CardDef | null>()
 const overlayCardDef = ref<CardDef | null>(null)
+const { t, te } = useI18n()
 let cosmicEmissaryTimer: number | null = null
 type CosmicEmissaryTimerContext = {
   gameId: string
@@ -233,7 +239,8 @@ const overlayW = computed(() => {
   // The keyword guide under the card grows with it: both have to fit the window's height.
   const guide = guideUnderCard.value ? guideHeight(0) : 0
   const guidePerW = guideUnderCard.value ? guideHeight(1) - guide : 0
-  const fitH = (viewportH.value - 20 - guide) / ((sideways.value ? 1 : 1 / CARD_RATIO) + guidePerW)
+  const errata = cardErrata.value ? ERRATA_ROOM_PX : 0
+  const fitH = (viewportH.value - 20 - guide - errata) / ((sideways.value ? 1 : 1 / CARD_RATIO) + guidePerW)
   const fitW = (viewportW.value - 40) / (sideways.value ? 1 / CARD_RATIO + 1 : 2)
   return Math.round(Math.max(CARD_OVERLAY_SIZES.normal, Math.min(CARD_OVERLAY_SIZES[settings.cardOverlaySize], fitH, fitW)))
 })
@@ -638,7 +645,12 @@ const overlayCardCode = computed<string | null>(() => {
  * for just that side; it wins over the card def's own errata. */
 const cardErrata = computed<string | null>(() => {
   void hoveredVersion.value
-  return hoveredElement.value?.dataset.errata ?? overlayCardDef.value?.errata ?? null
+  const shown = hoveredElement.value?.dataset.errata
+  if (shown !== undefined) return formatContent(shown)
+  // The list's def is at hand at once (the fetch below would grow the overlay after it is placed);
+  // a code the list lacks (a side b) waits for it.
+  const listed = cardDefs.cards.find((d) => d.cardCode === `c${overlayCardCode.value}`)
+  return cardErrataHtml(listed ?? overlayCardDef.value, t, te)
 })
 
 watch(overlayCardCode, async (code) => {
@@ -845,6 +857,10 @@ function clampToViewport(el: HTMLElement) {
   if (!overlay || hoveredElement.value !== el || isMobile.value) return
   const pad = 10
   const width = overlay.offsetWidth
+  // The errata under the card stays on screen with it; its height is the text's, so measured.
+  const column = cardErrata.value ? overlay.querySelector<HTMLElement>('.card-image') : null
+  const over = column ? overlayPosition.value.top + column.offsetHeight + pad - window.scrollY - window.innerHeight : 0
+  if (over > 0) overlayPosition.value = { ...overlayPosition.value, top: Math.max(window.scrollY, overlayPosition.value.top - over) }
   const maxLeft = window.scrollX + window.innerWidth - width - pad
   if (overlayPosition.value.left <= maxLeft) return
   const flipped = el.getBoundingClientRect().left + window.scrollX - width - 10
@@ -1765,7 +1781,7 @@ watchEffect(() => {
 
       <div v-for="entry in crossedOff" :key="entry" class="crossed-off" :class="{ [toCamelCase(entry)]: true }"></div>
 
-      <p v-if="cardErrata" class="card-errata" v-html="`Errata: ${formatContent(cardErrata)}`"></p>
+      <CardNote v-if="cardErrata" :head="t('hud.errata.title')" :html="cardErrata" class="card-errata" />
 
       <div v-if="guideUnderCard" class="card-data card-data--guide-only card-data--under-card">
         <div class="card-data-body">
@@ -2165,13 +2181,6 @@ watchEffect(() => {
 .card-errata {
   width: var(--overlay-w, 300px);
   margin: 8px 0 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #111827;
-  color: #fff7d6;
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.3;
   box-shadow: 0 3px 10px #000;
 }
 

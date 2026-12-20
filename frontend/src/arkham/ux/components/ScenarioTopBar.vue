@@ -145,6 +145,10 @@ function pick(index: number) {
 const finePointer = useFinePointer()
 const sheet = ref<{ id: string; code: string } | null>(null)
 const sheetChoices = computed(() => (sheet.value ? choicesForEntity(actionHub.hub.value, sheet.value.id) : []))
+const sheetErrata = computed(() => {
+  const key = agendaEntries.value.find((e) => e.agenda.id === sheet.value?.id)?.errataKey
+  return key ? t(key) : null
+})
 function tapBanner(id: string, code: string, index: number) {
   if (finePointer.value) pick(index)
   else sheet.value = { id, code }
@@ -691,6 +695,7 @@ const actEntries = computed(() =>
       :code="sheet.code"
       sideways
       :choices="sheetChoices"
+      :errata="sheetErrata"
       @choose="(idx) => { sheet = null; pick(idx) }"
       @close="sheet = null"
     />

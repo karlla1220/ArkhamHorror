@@ -10,7 +10,10 @@
  * (choicesForEntity), so pressing one is the same answer as pressing the card. */
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { cardErrataHtml } from '@/arkham/cardErrata'
 import { cardImage } from '@/arkham/cardImages'
+import { formatContent } from '@/arkham/helpers'
+import CardNote from '@/arkham/ux/components/CardNote.vue'
 import { useCardText } from '@/arkham/composables/useCardText'
 import { usePointerSwipe } from '@/arkham/composables/usePointerSwipe'
 import { basicTestHint, choiceRowCostHtml, choiceRowTagsHtml, choiceRowTitle, formatChoiceDescriptionHtml } from '@/arkham/interpreter/choiceDisplay'
@@ -42,8 +45,10 @@ const props = withDefaults(
     pos?: string
     prevCode?: string | null
     nextCode?: string | null
+    /** Errata of the face shown, where it is not the card's own (an agenda's back). */
+    errata?: string | null
   }>(),
-  { game: null, entityId: null, eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null },
+  { game: null, entityId: null, eyebrow: '', choices: () => [], flipped: false, pos: '', prevCode: null, nextCode: null, errata: null },
 )
 const emit = defineEmits<{ choose: [index: number]; close: []; prev: []; next: [] }>()
 
@@ -57,10 +62,14 @@ const meta = computed(() => [text.typeLabel.value, text.traits.value].filter(Boo
 const inPlay = computed(() => (props.game && props.entityId ? cardState(props.game, props.entityId) : null))
 const inPlayModifiers = computed(() => (props.game && inPlay.value ? modifierRows(inPlay.value.modifiers, props.game) : []))
 
-// What each of an enemy's keywords does, as the hover overlay tells a mouse.
 const cardStore = useCardStore()
+const def = computed(() => cardStore.cards.find((d) => d.cardCode === `c${props.code.replace(/^c/, '')}`))
+// The card's errata quotes its front, so a card seen from its other side keeps it back.
+const errataHtml = computed(() => (props.errata ? formatContent(props.errata) : props.flipped ? null : cardErrataHtml(def.value, t, te)))
+
+// What each of an enemy's keywords does, as the hover overlay tells a mouse.
 const keywordGuide = computed(() => {
-  const printed = cardStore.cards.find((d) => d.cardCode === `c${props.code.replace(/^c/, '')}`)?.keywords ?? []
+  const printed = def.value?.keywords ?? []
   const enemy = props.entityId ? props.game?.enemies?.[props.entityId] : null
   return guidedKeywords(printed, enemy?.modifiers ?? [])
 })
@@ -163,6 +172,7 @@ function choose(index: number) {
           <span v-if="text.subname.value" class="card-sheet__subname">{{ text.subname.value }}</span>
           <span v-if="meta" class="card-sheet__meta">{{ meta }}</span>
           <div v-if="text.textHtml.value" class="card-sheet__rules" v-html="text.textHtml.value" />
+          <CardNote v-if="errataHtml" :head="t('hud.errata.title')" :html="errataHtml" />
           <KeywordGuide v-if="keywordGuide.length > 0" :rows="keywordGuide" class="card-sheet__keywords" />
           <ModifierPanel v-if="inPlayModifiers.length > 0" :rows="inPlayModifiers" />
           <blockquote v-if="text.flavor.value" class="card-sheet__flavor" v-html="text.flavor.value" />
