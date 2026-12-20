@@ -69,6 +69,10 @@ export function collectMessageTags(messages: unknown[] | undefined, maxDepth = 5
   return tags
 }
 
+export function playsCard(tags: string[]): boolean {
+  return tags.some((tag) => tag.startsWith('InitiatePlayCard') || tag === 'PlayCard')
+}
+
 /**
  * Unwraps nested wrapper questions (`QuestionLabel`, `PayCostQuestion`, `QuestionWithSource`)
  * in any order, preserving every piece of wrapper metadata alongside the leaf question.

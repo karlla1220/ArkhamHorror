@@ -1,11 +1,15 @@
 import { computed, ref, watch } from 'vue'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 
 /* The card view's paging (AGENTS.md, Screen rules: one press): a card view opened from a
  * choice pages left and right through the other cards the same question lets be chosen,
  * and no others; one opened only to read a card pages through the group it was read in.
  * Round, as a hand is. `pages` is the list to page through, read when it changes: a card
- * chosen (and gone) moves the view to the card that took its place, the last one shuts it. */
-export function useCardPages<T>(pages: () => readonly T[], codeOf: (page: T) => string | null) {
+ * chosen (and gone) moves the view to the card that took its place, the last one shuts it.
+ * A press on a card to choose is `press`: a finger, which has no hover, opens the view and chooses
+ * there; a mouse has read the card by hovering, so its click chooses (`pick`; undo takes it back). */
+export function useCardPages<T>(pages: () => readonly T[], codeOf: (page: T) => string | null, pick?: (page: T) => void) {
+  const finePointer = useFinePointer()
   const index = ref<number | null>(null)
   const count = computed(() => pages().length)
   const current = computed(() => (index.value === null ? null : pages()[index.value] ?? null))
@@ -36,6 +40,11 @@ export function useCardPages<T>(pages: () => readonly T[], codeOf: (page: T) => 
     sheet,
     open: (i: number) => {
       index.value = i
+    },
+    press: (i: number) => {
+      const page = pages()[i]
+      if (finePointer.value && pick && page !== undefined) pick(page)
+      else index.value = i
     },
     close: () => {
       index.value = null

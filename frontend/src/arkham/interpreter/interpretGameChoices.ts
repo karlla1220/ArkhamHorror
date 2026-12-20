@@ -21,6 +21,7 @@ import {
   resolveSourceEntity,
   resolveTargetEntity,
   unwrapQuestion,
+  playsCard,
 } from './protocolEnvelope'
 import type {
   AgendaActSpotlight,
@@ -110,10 +111,6 @@ function resolveComponentEntity(game: Game, component: Component): EntityRef {
 /** Tags of the messages a choice resolves (top level only), as `collectMessageTags` names them. */
 function resolvedTags(message: { messages?: unknown[] }): string[] {
   return collectMessageTags(message.messages, 1)
-}
-
-function playsCard(tags: string[]): boolean {
-  return tags.some((tag) => tag.startsWith('InitiatePlayCard') || tag === 'PlayCard')
 }
 
 /* The engine's timing points that belong to a skill test: committing, the chaos token,

@@ -292,14 +292,12 @@ function selectItem(item: InterpretedChoice) {
   emit('choose', item.index)
 }
 
-/* A hand card asked for (the mulligan, a card to discard) is pressed twice, as every target
- * is (AGENTS.md, Screen rules: one press): the press opens its card view, read whole, and
- * the choice is the view's button. A pick here is not undone by pressing again -- the card
- * leaves the hand -- and the game has no clock to hurry it. Paged through the grid's cards. */
-const cardPages = useCardPages(() => displayChoices.value, (c) => c.targetRef?.cardCode ?? null)
-function openCard(i: number) {
+/* A hand card asked for (the mulligan, a card to discard): a click chooses it, a tap opens its
+ * card view, paged through the grid's cards (AGENTS.md, Screen rules: one press). */
+const cardPages = useCardPages(() => displayChoices.value, (c) => c.targetRef?.cardCode ?? null, selectItem)
+function pressCard(i: number) {
   highlight.clearHover()
-  cardPages.open(i)
+  cardPages.press(i)
 }
 function chooseFromSheet(index: number) {
   cardPages.close()
@@ -425,7 +423,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
         :name="chipTitle(item)"
         @mouseenter="highlight.setHoverIds(item.highlightIds)"
         @mouseleave="highlight.clearHover()"
-        @click="openCard(i)"
+        @click="pressCard(i)"
       />
       <CardSheet
         v-if="cardPages.sheet.value && cardPages.current.value"
