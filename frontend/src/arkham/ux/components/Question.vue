@@ -15,7 +15,6 @@ import { useNarration } from '@/arkham/composables/useNarration';
 import { imgsrc, formatContent } from '@/arkham/helpers';
 import { cardArt, cardImage as cardCodeImage, investigatorPortrait } from '@/arkham/cardImages';
 import { AmountChoice, QuestionType, amountTargetUnmet } from '@/arkham/types/Question';
-import Card from '@/arkham/ux/components/Card.vue';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { pendingDraws } from '@/arkham/pendingDraws';
 import { tarotCardImage } from '@/arkham/types/TarotCard';
@@ -30,6 +29,8 @@ import QuestionChoices from '@/arkham/ux/components/QuestionChoices.vue';
 import CardImage from '@/arkham/components/CardImage.vue';
 import CardPoolPicker from '@/arkham/ux/components/CardPoolPicker.vue';
 import CardSheet from '@/arkham/ux/components/CardSheet.vue';
+import CardGroups from '@/arkham/ux/components/CardGroups.vue';
+import { useCardFilter } from '@/arkham/composables/useCardFilter';
 import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useActionHub } from '@/arkham/composables/useActionHub';
 import type { InterpretedChoice } from '@/arkham/interpreter';
@@ -922,7 +923,7 @@ const isCollectionQuestion = computed(() => {
   }
   return false
 })
-// Search and filters only for the whole collection (hundreds of cards); any other number is a plain grid.
+// Search and filters only for the whole collection (hundreds of cards); any other number is a grid, one line of filter over more than a screen (useCardFilter).
 const useCardPicker = computed(() => isCollectionQuestion.value && cardLabels.value.every(({ choice }) => !choice.flippable))
 
 /* A searched or shown card to choose is pressed twice, as every target (AGENTS.md, Screen
@@ -936,8 +937,15 @@ const shownPages = (cards: readonly ArkhamCard[]): ShownCard[] =>
     const { id, cardCode } = toCardContents(card)
     return { id, code: cardCode, choice: hub.value.allChoices.find((c) => c.targetRef?.cardId === id || c.targetRef?.id === id) ?? null }
   })
+// Every card a choice is about, an ability on it included: CardGroups puts these first.
+const choosableIds = computed(() => new Set(
+  hub.value.allChoices.flatMap((c) => [c.targetRef, c.sourceRef]).flatMap((ref) => (ref ? [ref.id, ref.cardId] : [])),
+))
+const isChoosable = (card: ArkhamCard) => choosableIds.value.has(toCardContents(card).id)
+const groupedCards = computed(() => [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards))
+const cardFilter = useCardFilter(() => (isSummitDeckView.value ? [] : groupedCards.value.filter(isChoosable).map((c) => toCardContents(c).cardCode)))
 const choosableCards = computed<ShownCard[]>(() =>
-  shownPages(cardPoolActive.value ? cardPoolCandidates.value : [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards))
+  shownPages(cardPoolActive.value ? cardPoolCandidates.value : groupedCards.value.filter((c) => cardFilter.matches(toCardContents(c).cardCode)))
   .filter((p) => p.choice).concat(
     // The cards the question names as its choices (CardLabel), when drawn as faces here.
     useCardPicker.value ? [] : cardLabels.value.flatMap(({ choice, index }) => {
@@ -1115,52 +1123,29 @@ function chooseFromSheet(index: number) {
             :playerId="playerId"
           />
           <div v-else-if="focusedCardGroups.length > 0 && choices.length > 0" class="modal">
-            <div class="modal-contents searched-cards focused-cards">
-              <div v-for="group in focusedCardGroups" :key="group.key" class="group">
-                <h2 class="group-chip">{{ group.label }}<span v-if="group.cards?.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
-                <div class="group-cards">
-                  <div
-                    v-for="card in group.cards"
-                    :key="`${group.key}-${toCardContents(card).id}`"
-                    class="searched-card"
-                  >
-                    <Card
-                      :card="card"
-                      :game="game"
-                      :playerId="playerId"
-                      :revealed="isSummitDeckView"
-                      @choose="pressShownCard($event, card, group.cards)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
+            <CardGroups
+              class="modal-contents focused-cards"
+              :game="game"
+              :playerId="playerId"
+              :groups="focusedCardGroups"
+              :choosable="isChoosable"
+              :filter="cardFilter"
+              :ordered="isSummitDeckView"
+              @press="pressShownCard"
+              @extend="choose"
+            />
           </div>
           <div v-if="searchedCards.length > 0 && choices.length > 0 && !cardPoolActive && !putBackActive" class="modal">
-            <div class="modal-contents searched-cards">
-              <div v-for="group in searchedCards" :key="group.key" class="group">
-                <h2 class="group-chip">{{ group.label }}<span v-if="group.cards?.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
-                <div v-if="group.extendIndex !== undefined" class="group-cards">
-                  <button class="extend-search" @click="choose(group.extendIndex)">
-                    {{ t('searchThisDeck') }}
-                  </button>
-                </div>
-                <div v-else class="group-cards">
-                  <div
-                    v-for="card in group.cards"
-                    :key="`${group.key}-${toCardContents(card).id}`"
-                    class="searched-card"
-                  >
-                    <Card
-                      :card="card"
-                      :game="game"
-                      :playerId="playerId"
-                      @choose="pressShownCard($event, card, group.cards)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
+            <CardGroups
+              class="modal-contents"
+              :game="game"
+              :playerId="playerId"
+              :groups="searchedCards"
+              :choosable="isChoosable"
+              :filter="cardFilter"
+              @press="pressShownCard"
+              @extend="choose"
+            />
           </div>
           <div v-if="paymentAmountsLabel" class="modal amount-modal">
             <div class="modal-contents amount-contents">
@@ -1205,25 +1190,17 @@ function chooseFromSheet(index: number) {
             </div>
           </div>
           <div v-if="amountsLabel" class="modal amount-modal">
-            <div v-if="searchedCards.length > 0" class="modal-contents searched-cards">
-              <div v-for="group in searchedCards" :key="group.key" class="group">
-                <h2 class="group-chip">{{ group.label }}<span v-if="group.cards?.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
-                <div class="group-cards">
-                  <div
-                    v-for="card in group.cards"
-                    :key="`${group.key}-${toCardContents(card).id}`"
-                    class="searched-card"
-                  >
-                    <Card
-                      :card="card"
-                      :game="game"
-                      :playerId="playerId"
-                      @choose="pressShownCard($event, card, group.cards)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
+            <CardGroups
+              v-if="searchedCards.length > 0"
+              class="modal-contents"
+              :game="game"
+              :playerId="playerId"
+              :groups="searchedCards"
+              :choosable="isChoosable"
+              :filter="cardFilter"
+              @press="pressShownCard"
+              @extend="choose"
+            />
             <div class="modal-contents amount-contents">
               <form id="amounts-form" class="amount-form" @submit.prevent="submitAmounts" :disabled="unmetAmountRequirements">
                 <legend v-html="amountsLabel"></legend>
@@ -2026,88 +2003,6 @@ h2 {
   overflow-x: auto;
 }
 
-.group {
-  display: flex;
-  align-items: stretch;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* A group's name as a small chip with its count, left above its cards: no box of its own,
-   the cards stand on the screen as every card choice does (AGENTS.md, Screen rules). */
-.group h2.group-chip {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 3px 10px;
-  border: 1px solid rgba(233, 199, 123, 0.35);
-  border-radius: 999px;
-  background: rgba(233, 199, 123, 0.1);
-  color: var(--title);
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.3;
-  text-transform: none;
-}
-.group-chip__count {
-  font-variant-numeric: tabular-nums;
-  color: rgba(234, 223, 198, 0.65);
-  font-weight: 500;
-}
-
-.group .group-cards {
-  /* Cards are chosen as cards (AGENTS.md, Screen rules): their faces in a grid, as the
-     mulligan and the commit are, whole rows that wrap rather than a strip that scrolls. */
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
-  padding-top: 2px;
-}
-
-.searched-card {
-  display: flex;
-  min-width: 0;
-}
-/* The card fills its cell: the question's portrait rule (10.71vw, 42px on a phone) left a
-   searched card too small to tell apart. Classes enough to outrank it wherever it stands. */
-.question-content .searched-cards .searched-card :deep(.card),
-.searched-cards .searched-card :deep(.card) {
-  width: 100%;
-  max-width: none;
-  height: auto;
-}
-@media (max-width: 1100px) {
-  .group .group-cards {
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  }
-}
-
-/* Placeholder group for a deck the search can be extended into */
-.extend-search {
-  flex: 1;
-  min-height: 64px;
-  padding: 10px 14px;
-  border: 1px dashed rgba(214, 205, 174, 0.4);
-  border-radius: 8px;
-  background: rgba(214, 205, 174, 0.06);
-  color: var(--title);
-  font-weight: bold;
-  letter-spacing: 0.03em;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.extend-search:hover {
-  background: rgba(214, 205, 174, 0.14);
-  border-color: rgba(214, 205, 174, 0.7);
-}
-
 /* Keep focus rings inside clipped panels without changing button spacing. */
 .done:focus-visible,
 :deep(.question-choices button:focus-visible),
@@ -2169,8 +2064,7 @@ h2 {
 /* A phone: three cards a row, whatever the cards' own minimum, so a search shows more at once. */
 @media (max-width: 600px) {
   .cardLabels,
-  .tarotLabels,
-  .group .group-cards {
+  .tarotLabels {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
