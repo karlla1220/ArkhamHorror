@@ -196,6 +196,19 @@ export const steps = [
       await c.until("the result order on Roland's choice screen", async () => (await option(c.page('roland')).count()) === 1 || 'not offered')
       const shown = await c.read('roland')
       if (surface(shown, 'skillTest')) throw new Error('the test screen is still up while its results apply')
+      // The screen says what it asks: the test and its outcome, the title, the results left, and
+      // Perception as Roland's commit with its art; the same after a reload (state, not playback).
+      const head = async () => c.page('roland').evaluate(() => {
+        const fs = document.querySelector('.gc-option-row')?.closest('.fs')
+        const row = [...(fs?.querySelectorAll('.gc-option-row') ?? [])].find((r) => r.textContent.includes('통찰력'))
+        return `${fs?.querySelector('.fs-eyebrow')?.textContent} | ${fs?.querySelector('.fs-title')?.textContent} | ${row?.textContent.trim()} | ${row?.querySelector('img')?.getAttribute('src')?.match(/\d{5}/)?.[0]}`
+      })
+      const expected = '지식 테스트 성공 · 서재 조사 | 먼저 적용할 결과남은 결과 2개 | 통찰력로랜드 뱅크스 소모 | 01090'
+      await c.until('the result order screen to say what it asks', async () => (await head()) === expected || await head())
+      await c.sleep(1500) // the screen's entrance done, for the picture
+      await c.shot('order', ['roland'])
+      await c.reloadSame('roland')
+      await c.until('the same after a reload', async () => (await head()) === expected || await head())
       await c.answer('roland', option)
       return `Roland's hand before: ${hand}`
     },

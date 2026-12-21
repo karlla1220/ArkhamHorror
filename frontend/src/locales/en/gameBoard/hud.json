@@ -159,6 +159,7 @@
     "failure": "FAILURE",
     "succeededBy": "Succeeded by {margin}",
     "failedBy": "Failed by {margin}",
+    "resultOrder": { "title": "Result to resolve first", "left": "{count} left", "committed": "committed by {name}" },
     "commit": "Commit",
     "uncommit": "Uncommit",
     "commitFromHand": "Commit cards from your hand",

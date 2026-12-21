@@ -21,6 +21,9 @@ import {
   interpretGameChoices,
   questionScreen,
   resolvePromptHeader,
+  resolveTargetEntity,
+  resultSource,
+  resultsLeft,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import {
@@ -35,7 +38,7 @@ import {
   type ChoiceForm,
 } from '@/arkham/interpreter/choiceDisplay'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
-import { chaosTokenImage } from '@/arkham/types/ChaosToken'
+import { chaosTokenImage, chaosTokenImageName } from '@/arkham/types/ChaosToken'
 import type { Game } from '@/arkham/types/Game'
 import { tarotCardImage } from '@/arkham/types/TarotCard'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -128,7 +131,22 @@ const promotePromptToTitle = computed<boolean>(() => {
   return text.length <= 90 && !text.includes('\n')
 })
 
+// A test's results to put in order (resultsLeft): the test and its outcome above, what is
+// chosen as the title, and how many results are left beside it.
+const leftToResolve = computed(() => resultsLeft(props.game, allModalChoices.value))
+const resultOrderEyebrow = computed(() => {
+  const st = props.game.skillTest
+  if (leftToResolve.value === null || !st) return undefined
+  const skills = st.skills.map((s) => t(`log.icon.${s.replace(/^Skill/, '').toLowerCase()}`)).join(' / ')
+  const outcome = props.game.skillTestResults?.skillTestResultsSuccess ? t('hud.skillTest.success') : t('hud.skillTest.failure')
+  // What the test was made on and for: "서재 조사", "구울 전투".
+  const on = [resolveEntityDisplayName(props.game, dbCards, resolveTargetEntity(props.game, st.target), t), st.action && t(`hud.skillTest.actionName.${st.action}`, st.action)]
+    .filter(Boolean).join(' ')
+  return [`${skills ? t('hud.skillTest.testTitle', { skills }) : t('skillTestTitle')} ${outcome}`, on].filter(Boolean).join(' · ')
+})
+
 const modalTitle = computed(() => {
+  if (leftToResolve.value !== null) return t('hud.skillTest.resultOrder.title')
   if (siblingTitleKey.value) {
     return handleEmbeddedI18n(siblingTitleKey.value, t)
   }
@@ -215,13 +233,29 @@ function entityOverlayId(item: InterpretedChoice): string | undefined {
 
 // Each text choice as one row (WideCardTile): its words as rich text where the label carries
 // icons, a glyph in the art slot where there is no card.
-type Row = { title: string; titleHtml: string | null; icon: string | null; image: string | null; overlayId?: string; desc: string | null; dashed: boolean; disabled: boolean; note: string | null; tooltip?: string; highlight: boolean }
+type Row = { title: string; meta?: string | null; kind?: string | null; titleHtml: string | null; icon: string | null; image: string | null; overlayId?: string; desc: string | null; dashed: boolean; disabled: boolean; note: string | null; tooltip?: string; highlight: boolean }
 const TOKEN_LABELS: Record<string, string> = { 'Choose {skull}': 'iconSkull', 'Choose {cultist}': 'iconCultist', 'Choose {tablet}': 'iconTablet', 'Choose {elderThing}': 'iconElderThing' }
 function rowOf(item: ShownChoice): Row {
   const base = { image: null, desc: null, dashed: false, disabled: false, note: null, highlight: false, icon: null, titleHtml: null } as const
   switch (item.form) {
     case 'label':
     case 'tooltip': {
+      // A test's result to order: what it comes from in the art slot (resultSource); a committed
+      // card by its name, who committed it on the line under it.
+      const from = leftToResolve.value !== null ? resultSource(props.game, item) : null
+      if (from?.kind === 'card') {
+        const who = from.committedBy && props.game.investigators[from.committedBy]
+        return who
+          ? { ...base, title: lookupCardName(dbCards, from.code, from.code), meta: t('hud.skillTest.resultOrder.committed', { name: localizedInvestigatorName(who.name.title) }), image: cardImage(from.code), overlayId: cardArt(from.code) }
+          : { ...base, title: handleEmbeddedI18n(item.message.label, t), image: cardImage(from.code), overlayId: cardArt(from.code) }
+      }
+      if (from?.kind === 'token') {
+        return { ...base, title: t(`log.token.${chaosTokenImageName(from.face)}`), image: chaosTokenImage(from.face) }
+      }
+      if (from?.kind === 'target') {
+        const ref = resolveTargetEntity(props.game, from.target)
+        return { ...base, title: handleEmbeddedI18n(item.message.label, t), kind: ref?.kind, image: resolveEntityThumbnailUrl(props.game, ref), overlayId: resolveEntityOverlayImageId(props.game, ref) }
+      }
       const token = TOKEN_LABELS[item.message.label]
       const html = token ? `${t('gameUi.choose')} <i class="${token}"></i>` : formatRichLabel(item.message.label)
       return { ...base, title: item.message.label, titleHtml: html, tooltip: item.form === 'tooltip' ? item.message.tooltip : undefined }
@@ -239,6 +273,8 @@ function rowOf(item: ShownChoice): Row {
       return {
         ...base,
         title: choiceRowTitle(item, props.game, dbCards, t, te),
+        // The art's crop goes by the card's kind (an enemy's picture sits elsewhere), as every list's rows.
+        kind: (item.targetRef ?? item.sourceRef)?.kind,
         image: entityThumb(item),
         overlayId: entityOverlayId(item),
         desc: formatChoiceDescriptionHtml(item, t, dbCards),
@@ -290,9 +326,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     :card-code="spotlightCardCode ?? hub.promptSourceRef?.cardCode ?? null"
     :game="game"
     :title="modalTitle"
-    :eyebrow="selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined"
+    :eyebrow="resultOrderEyebrow ?? (selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined)"
     :question="hub.envelope?.rawQuestion"
   >
+    <template v-if="leftToResolve !== null" #title-after>
+      <span class="gc-results-left">{{ t('hud.skillTest.resultOrder.left', { count: leftToResolve }) }}</span>
+    </template>
     <template v-if="spotlightImage" #card>
       <img
         :src="spotlightImage"
@@ -428,6 +467,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           :image="row.image"
           :icon="row.icon"
           :overlay-id="row.overlayId"
+          :kind="row.kind"
+          :meta="row.meta"
           :desc-html="row.desc"
           :note="row.note"
           :dashed="row.dashed"
@@ -606,6 +647,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.gc-results-left {
+  margin-left: 0.5em;
+  font-size: 0.7em;
+  font-weight: 400;
+  opacity: 0.72;
 }
 
 .gc-option-row:disabled {

@@ -128,6 +128,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     targetsOnMap,
     parseScenarioReferenceLines,
     questionConcernsSkillTest,
+    resultsLeft,
+    resultSource,
     resolvePromptHeader,
     unwrapQuestion,
     mutedCardCodes,
@@ -1178,7 +1180,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
               tag: 'Label',
               label: 'Damage Ravenous Ghoul',
               messages: [
-                { tag: 'Successful', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] },
+                { tag: 'SkillTestMessage', contents: { tag: 'Successful_', contents: [['Fight', { tag: 'EnemyTarget', contents: 'enemy-ghoul' }]] } },
                 { tag: 'SkillTestMessage', contents: { tag: 'SkillTestResultOptions_', contents: [] } },
               ],
             },
@@ -1199,6 +1201,16 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     // screen's question; it is asked as any other choice would be.
     assert.notEqual(stOrderHub.surface, 'skillTest')
     assert.equal(questionConcernsSkillTest(stOrderGame, unwrapQuestion(stOrderGame.question[PLAYER_1])), false)
+    // Every choice ends in SkillTestResultOptions [the rest]: a result order, two results left
+    // (each choice offered counts, whatever its rest says); the card a result names, by its label.
+    assert.equal(resultsLeft(stOrderGame, stOrderHub.allChoices), 2)
+    // Where each result comes from: the fight's own result names the enemy (its Successful
+    // message), Overpower by its label; a token's label is its face.
+    const [fightResult, overpower] = stOrderHub.allChoices
+    assert.deepEqual(resultSource(stOrderGame, fightResult), { kind: 'target', target: { tag: 'EnemyTarget', contents: 'enemy-ghoul' } })
+    assert.deepEqual(resultSource(stOrderGame, overpower), { kind: 'card', code: '01091', committedBy: null })
+    assert.deepEqual(resultSource(stOrderGame, { ...overpower, message: { tag: 'Label', label: '{elderThing}', messages: [] } }), { kind: 'token', face: 'ElderThing' })
+    assert.equal(resultsLeft({ ...stOrderGame, skillTest: null }, stOrderHub.allChoices), null)
     // A seat with nothing to answer is not watching a test that is applying its results.
     assert.equal(interpretGameChoices({ ...stOrderGame, question: {} }, PLAYER_1).surface, 'idle')
     // Still being decided (ST.6): the same seat with nothing to answer watches the test.
