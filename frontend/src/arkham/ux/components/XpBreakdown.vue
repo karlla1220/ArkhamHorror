@@ -274,6 +274,7 @@ h2.title {
   color: rgba(255,255,255,0.75);
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  word-break: keep-all;
   margin: 0;
 }
 
@@ -282,6 +283,14 @@ h2.title {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
+}
+
+/* On a phone the portraits took the row and squeezed the title to one
+   character a line ("과/외/활/동"): there they get a line of their own,
+   under the title and the chevron. */
+@media (max-width: 800px) and (orientation: portrait) {
+  .breakdown-header { flex-wrap: wrap; }
+  .amounts { order: 1; flex-basis: 100%; }
 }
 
 .chevron {
