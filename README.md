@@ -2,9 +2,9 @@
 
 **English** · [한국어](./README.ko.md)
 
-An unofficial fork of halogenandtoast's web version of *Arkham Horror: The Card
-Game*. The rules engine and the cards are the original author's work; this fork
-mainly redesigns the screen you play on, and corrects the Korean translation.
+An unofficial fork of a web version of *Arkham Horror: The Card Game*. The rules
+engine and the cards are the original author's work; this fork mainly redesigns the
+screen you play on.
 
 This repository is no longer updated (December 2026). You can still build it and
 play it on your own machine, as described below.
@@ -22,8 +22,6 @@ play it on your own machine, as described below.
 * Upgrade decks inside the app, with the experience cost worked out for you.
 * Mute a card whose trigger you are tired of being asked about.
 * See what the other players are pointing at.
-* Korean card text with 3,972 cards corrected or newly translated
-  ([`ko.json`](./frontend/translation-overrides/ko.json)).
 
 Deck-upgrade advice from an AI model and spoken narration are optional and need
 your own API keys or speech server: see [`ko/tts-and-ai.md`](./ko/tts-and-ai.md)
@@ -78,7 +76,7 @@ The script never asks anything when it has no terminal, or with `--yes`.
 
 ```
 ./selfhost/install.sh --check                  # what is missing; changes nothing
-./selfhost/install.sh --yes --images en        # or --images none
+./selfhost/install.sh --yes                    # card images too; --images none skips them
 ```
 
 * Run it in the background: the first build outlasts most command time limits.
