@@ -159,7 +159,7 @@
     "failure": "실패",
     "succeededBy": "{margin} 차이로 성공",
     "failedBy": "{margin} 차이로 실패",
-    "resultOrder": { "title": "먼저 적용할 결과", "left": "남은 결과 {count}개", "committed": "{card} - {name} 소모" },
+    "resultOrder": { "title": "먼저 적용할 결과", "left": "남은 결과 {count}개", "committed": "{name} 소모" },
     "commit": "소모",
     "uncommit": "소모 취소",
     "commitFromHand": "손에서 소모할 카드 선택",
