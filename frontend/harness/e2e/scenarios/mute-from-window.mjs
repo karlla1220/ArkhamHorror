@@ -62,7 +62,8 @@ export const steps = [
       const row = p.locator('.mute-list .mute-row', { hasText: '요행' })
       await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
       await p.screenshot({ path: `${c.outDir}/list.png` })
-      await c.press(row.locator('.mute-row__check'))
+      // Muted from a window in a test, it is muted there: the list's 테스트 중 bell turns it back on.
+      await c.press(row.locator('.mute-scope[data-situation="test"]'))
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
       // The engine's "skip unrelated triggers" (on by default) is the list's first row, the same bell:
       // lit while on, and a press flips it; the chip's number counts cards only (none muted now: no number).
@@ -73,10 +74,10 @@ export const steps = [
         !/\d/.test(await chip.innerText())
       if (!(await skips()) || !(await shows(true))) throw new Error('unrelated triggers not shown as on')
       await p.screenshot({ path: `${c.outDir}/list-unrelated.png` })
-      await c.press(unrelated.locator('.mute-row__check'))
+      await c.press(unrelated.locator('.mute-scope'))
       await c.until('unrelated triggers asked again, on screen', async () =>
         !(await skips()) && (await shows(false)) ? true : 'not yet', 8000)
-      await c.press(unrelated.locator('.mute-row__check'))
+      await c.press(unrelated.locator('.mute-scope'))
       await c.until('and skipped again', async () => ((await skips()) && (await shows(true)) ? true : 'not yet'), 8000)
       return 'unmuted; unrelated triggers flipped off and on from the same list'
     },

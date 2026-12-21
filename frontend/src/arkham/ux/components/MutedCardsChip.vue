@@ -13,7 +13,7 @@ import MuteCardList from '@/arkham/ux/components/MuteCardList.vue'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
-import { isTestsOnly, mutedCodesOf, setMuted, setSkipsUnrelated, setTestsOnly, skipsUnrelated } from '@/arkham/muteCard'
+import { mutedCodesOf, scopesOf, setMutedIn, setSkipsUnrelated, skipsUnrelated } from '@/arkham/muteCard'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -33,17 +33,17 @@ const owner = computed(() => props.game.investigators[props.investigatorId]?.pla
 const opened = ref<string[]>([])
 watch(open, (o) => (opened.value = o ? [...codes.value] : []))
 const rows = computed(() => [
-  { code: UNRELATED, name: t('hud.mute.unrelated'), image: null, muted: unrelated.value },
+  { code: UNRELATED, name: t('hud.mute.unrelated'), image: null, muted: unrelated.value, scopes: { test: unrelated.value, outside: null } },
   ...[...new Set([...opened.value, ...codes.value])].map((code) => ({
     code,
     name: lookupCardName(dbCards, code, code),
     image: thumbOf(cardImage(code), 80),
     muted: codes.value.includes(code),
-    testsOnly: isTestsOnly(props.game, props.investigatorId, code),
+    scopes: scopesOf(props.game, props.investigatorId, code),
   })),
 ])
-const toggle = (code: string, on: boolean) =>
-  code === UNRELATED ? setSkipsUnrelated(props.game, props.investigatorId, on) : setMuted(props.game, props.investigatorId, code, on)
+const scope = (code: string, situation: 'test' | 'outside', on: boolean) =>
+  code === UNRELATED ? setSkipsUnrelated(props.game, props.investigatorId, on) : setMutedIn(props.game, props.investigatorId, code, situation, on)
 </script>
 
 <template>
@@ -57,8 +57,7 @@ const toggle = (code: string, on: boolean) =>
         :title="t('hud.mute.listTitle')"
         :cards="rows"
         :readonly="!owner"
-        @toggle="toggle"
-        @tests-only="(code: string, on: boolean) => setTestsOnly(game, investigatorId, code, on)"
+        @scope="scope"
       />
     </template>
   </Dropdown>

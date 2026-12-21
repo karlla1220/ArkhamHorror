@@ -2,49 +2,68 @@
 /* Rows of cards, each with its bell as its checkbox: 🔕 lit, the card is not asked about; a dim
  * 🔔, it is. The one look for muting, so the window's 🔕▾ and the 🔕 list read the same without
  * words. A row with no image (a setting, not a card) keeps the thumbnail's slot empty.
- * A card's row ends in "only during skill tests" (testsOnly: null for a row that has none): the
- * bell says whether the card is asked, this says when it is passed. Off while the bell is, never
- * hidden, so marking a row moves nothing. */
+ * The window's 🔕▾ asks about the situation it is in, so its rows have the one bell. The 🔕 list
+ * keeps both situations: its rows (with `scopes`) end in a bell each, named as the 🔕▾'s title
+ * names it ("테스트 중", "테스트 밖"), both lit being "always". A setting with one situation
+ * (`outside: null`) has the one. */
 import { useI18n } from 'vue-i18n'
 import { BellIcon, BellSlashIcon } from '@heroicons/vue/20/solid'
-import { imgsrc } from '@/arkham/helpers'
 
-defineProps<{ title: string; cards: { code: string; name: string; image: string | null; muted: boolean; testsOnly?: boolean | null }[]; readonly?: boolean }>()
-const emit = defineEmits<{ toggle: [code: string, muted: boolean]; testsOnly: [code: string, on: boolean] }>()
-const token = imgsrc('chaos-tokens/ct-eldersign.png')
+type Situation = 'test' | 'outside'
+defineProps<{
+  title: string
+  cards: { code: string; name: string; image: string | null; muted: boolean; scopes?: { test: boolean; outside: boolean | null } }[]
+  readonly?: boolean
+}>()
+const emit = defineEmits<{ toggle: [code: string, muted: boolean]; scope: [code: string, situation: Situation, on: boolean] }>()
+const SITUATIONS: Situation[] = ['test', 'outside']
 const { t } = useI18n()
 </script>
 
 <template>
   <div class="mute-list">
     <div class="mute-list__title"><BellSlashIcon class="mute-list__title-icon" aria-hidden="true" />{{ title }}</div>
-    <label v-for="c in cards" :key="c.code" class="mute-row" :class="{ 'mute-row--on': c.muted }">
-      <input
-        type="checkbox"
-        class="mute-row__input"
-        :checked="c.muted"
-        :disabled="readonly"
-        :aria-label="t('hud.mute.badge')"
-        @change="emit('toggle', c.code, ($event.target as HTMLInputElement).checked)"
-      />
-      <span class="mute-row__check" aria-hidden="true">
-        <BellSlashIcon v-if="c.muted" class="mute-row__bell" />
-        <BellIcon v-else class="mute-row__bell" />
-      </span>
-      <img v-if="c.image" :src="c.image" alt="" class="mute-row__thumb" draggable="false" />
-      <span v-else class="mute-row__thumb" />
-      <span class="mute-row__name">{{ c.name }}</span>
-      <button
-        v-if="c.testsOnly !== undefined && c.testsOnly !== null"
-        type="button"
-        class="mute-row__tests"
-        :class="{ 'mute-row__tests--on': c.testsOnly }"
-        :disabled="readonly || !c.muted"
-        :aria-pressed="c.testsOnly"
-        :title="t('hud.mute.testsOnlyHint')"
-        @click.prevent.stop="emit('testsOnly', c.code, !c.testsOnly)"
-      ><img :src="token" alt="" class="mute-row__token" draggable="false" />{{ t('hud.mute.testsOnly') }}</button>
-    </label>
+    <template v-for="c in cards" :key="c.code">
+      <div v-if="c.scopes" class="mute-row mute-row--scoped" :class="{ 'mute-row--on': c.muted }">
+        <img v-if="c.image" :src="c.image" alt="" class="mute-row__thumb" draggable="false" />
+        <span v-else class="mute-row__thumb" />
+        <span class="mute-row__name">{{ c.name }}</span>
+        <span class="mute-row__scopes">
+          <template v-for="s in SITUATIONS" :key="s">
+            <button
+              v-if="c.scopes[s] !== null"
+              type="button"
+              class="mute-scope"
+              :class="{ 'mute-scope--on': c.scopes[s] }"
+              :data-situation="s"
+              :disabled="readonly"
+              :aria-pressed="!!c.scopes[s]"
+              @click="emit('scope', c.code, s, !c.scopes[s])"
+            >
+              <BellSlashIcon v-if="c.scopes[s]" class="mute-scope__bell" aria-hidden="true" />
+              <BellIcon v-else class="mute-scope__bell" aria-hidden="true" />{{ t(`hud.mute.scope.${s}`) }}
+            </button>
+          </template>
+        </span>
+      </div>
+      <label v-else class="mute-row" :class="{ 'mute-row--on': c.muted }">
+        <input
+          type="checkbox"
+          class="mute-row__input"
+          :checked="c.muted"
+          :disabled="readonly"
+          :aria-label="t('hud.mute.badge')"
+          @change="emit('toggle', c.code, ($event.target as HTMLInputElement).checked)"
+        />
+        <span class="mute-row__check" aria-hidden="true">
+          <BellSlashIcon v-if="c.muted" class="mute-row__bell" />
+          <BellIcon v-else class="mute-row__bell" />
+        </span>
+        <img v-if="c.image" :src="c.image" alt="" class="mute-row__thumb" draggable="false" />
+        <span v-else class="mute-row__thumb" />
+        <span class="mute-row__name">{{ c.name }}</span>
+      </label>
+    </template>
   </div>
 </template>
 
@@ -54,7 +73,7 @@ const { t } = useI18n()
   flex-direction: column;
   gap: 4px;
   padding: 10px;
-  max-width: min(320px, 90vw);
+  max-width: min(400px, 92vw);
   /* Solid: the popover's theme lets the board show through, which a list of names cannot afford. */
   background: rgb(18, 21, 28);
   border-radius: 8px;
@@ -76,7 +95,7 @@ const { t } = useI18n()
 .mute-row {
   position: relative;
   display: grid;
-  grid-template-columns: auto 30px 1fr auto;
+  grid-template-columns: auto 30px 1fr;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
@@ -128,7 +147,16 @@ const { t } = useI18n()
   width: 30px;
   border-radius: 3px;
 }
-.mute-row__tests {
+.mute-row--scoped {
+  grid-template-columns: 30px 1fr auto;
+  cursor: default;
+}
+.mute-row__scopes {
+  display: inline-flex;
+  gap: 6px;
+}
+/* One situation's bell, with its name: lit (🔕) while the card is not asked in it. */
+.mute-scope {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -136,25 +164,27 @@ const { t } = useI18n()
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: none;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.62);
   font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
-.mute-row__tests--on {
+.mute-scope--on {
   border-color: var(--usable);
   background: var(--usable);
   color: rgb(18, 21, 28);
 }
-/* The bell is off: when to pass means nothing yet. A press there is the row's, which mutes. */
-.mute-row__tests:disabled {
-  opacity: 0.35;
-  pointer-events: none;
+.mute-scope:disabled {
+  cursor: default;
 }
-.mute-row__token {
-  width: 15px;
-  height: 15px;
+.mute-scope:focus-visible {
+  outline: 2px solid var(--usable);
+  outline-offset: 2px;
+}
+.mute-scope__bell {
+  width: 13px;
+  height: 13px;
 }
 .mute-row__name {
   font-size: 0.85rem;

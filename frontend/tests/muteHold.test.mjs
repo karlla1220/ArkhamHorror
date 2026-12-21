@@ -30,17 +30,23 @@ test('a window held when its card was muted is let go once answered, though the 
   assert.equal(isHeld('p'), false, 'and so is one after another question')
 })
 
-test('a card muted only during skill tests is passed in a test and asked outside one', async (t) => {
+test('a card is passed in the situations it is muted in: a skill test, outside one, or both', async (t) => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { mutedCardCodes, passedCardCodes } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
+  const { mutedCardCodes, passedCardCodes, muteScopes } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const perCardSettings = {
-    c01080: { cardOptions: { uiMuted: true, uiMutedInTestsOnly: true } },
-    c01036: { cardOptions: { uiMuted: true } },
-    c02020: { cardOptions: { uiMutedInTestsOnly: true } },
+    c01080: { cardOptions: { uiMuted: true, uiMuteScope: 'test' } },
+    c02020: { cardOptions: { uiMuted: true, uiMuteScope: 'outside' } },
+    c01036: { cardOptions: { uiMuted: true } }, // muted before there was a choice: both
+    c01030: { cardOptions: { uiMuted: true, uiMuteScope: '', uiMutedInTestsOnly: true } }, // both, written after the old switch
+    c01021: { cardOptions: { uiMuted: true, uiMutedInTestsOnly: true } }, // the old switch alone: in tests
+    c01088: { cardOptions: { uiMuteScope: 'test' } }, // unmuted: a scope left behind means nothing
   }
   const game = (skillTest) => ({ skillTest, investigators: { c01001: { playerId: 'p', settings: { perCardSettings } } } })
-  assert.deepEqual([...mutedCardCodes(game(null), 'p')].sort(), ['c01036', 'c01080'], 'the bell reads muted either way')
-  assert.deepEqual([...passedCardCodes(game(null), 'p')], ['c01036'], 'outside a test only the always-muted card passes')
-  assert.deepEqual([...passedCardCodes(game({ id: 'st' }), 'p')].sort(), ['c01036', 'c01080'], 'in a test both pass')
+  const sorted = (set) => [...set].sort()
+  assert.deepEqual(sorted(mutedCardCodes(game(null), 'p')), ['c01021', 'c01030', 'c01036', 'c01080', 'c02020'])
+  assert.deepEqual(sorted(passedCardCodes(game({ id: 'st' }), 'p')), ['c01021', 'c01030', 'c01036', 'c01080'], 'in a test')
+  assert.deepEqual(sorted(passedCardCodes(game(null), 'p')), ['c01030', 'c01036', 'c02020'], 'outside one')
+  assert.deepEqual(muteScopes(game(null), 'p', 'c02020'), { test: false, outside: true })
+  assert.deepEqual(muteScopes(game(null), 'p', 'c01088'), { test: false, outside: false })
 })

@@ -68,9 +68,14 @@
     "unrelated": "Triggers unrelated to the test",
     "badge": "Muted",
     "menu": "Don't ask again menu",
-    "menuTitle": "Don't ask again",
-    "testsOnly": "Only in tests",
-    "testsOnlyHint": "Pass it only during a skill test; ask as usual otherwise"
+    "menuTitle": {
+      "test": "Don't ask during tests",
+      "outside": "Don't ask outside tests"
+    },
+    "scope": {
+      "test": "In tests",
+      "outside": "Outside tests"
+    }
   },
   "answerFirst": {
     "reaction": "Choose a reaction first",

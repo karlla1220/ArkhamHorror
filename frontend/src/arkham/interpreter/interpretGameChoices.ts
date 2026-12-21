@@ -1126,8 +1126,25 @@ export function answerFirstKey(hub: SeatInterpretation): string | null {
  * muted, for games muted before this; it is not written any more, since a window it drops is
  * one no undo can bring back.) */
 export const MUTE_OPTION = 'uiMuted'
-/** A muted card's "only during skill tests": outside a test it is asked as usual. */
-export const MUTE_TESTS_ONLY_OPTION = 'uiMutedInTestsOnly'
+/** The one situation a muted card is passed in, when it is muted in only one: 'test' (a skill
+ *  test is open, game.skillTest) or 'outside'. Unset: both, as every mute set before there was a
+ *  choice. (`uiMutedInTestsOnly`, written for a day before this, reads as 'test'.) */
+export const MUTE_SCOPE_OPTION = 'uiMuteScope'
+export type MuteSituation = 'test' | 'outside'
+export type MuteScopes = Record<MuteSituation, boolean>
+
+/** The situation a seat's windows are asked in now. */
+export const muteSituation = (game: Pick<Game, 'skillTest'>): MuteSituation => (game.skillTest ? 'test' : 'outside')
+
+/** Where one card of this seat is muted. */
+export function muteScopes(game: Game, playerId: string, cardCode: string): MuteScopes {
+  const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
+  const s = inv?.settings?.perCardSettings?.[cardCode]
+  const options = s?.cardOptions ?? {}
+  const muted = options[MUTE_OPTION] === true || !!s?.cardSilenced
+  const only = MUTE_SCOPE_OPTION in options ? options[MUTE_SCOPE_OPTION] : options.uiMutedInTestsOnly === true ? 'test' : ''
+  return { test: muted && only !== 'outside', outside: muted && only !== 'test' }
+}
 
 /** The card codes this seat has muted. */
 export function mutedCardCodes(game: Game, playerId: string): Set<string> {
@@ -1138,12 +1155,10 @@ export function mutedCardCodes(game: Game, playerId: string): Set<string> {
   )
 }
 
-/** The muted cards this seat's windows pass right now: a card muted only during skill tests
- *  counts while one is open (game.skillTest), as the engine's own SkipDuringSkillTests reads it. */
+/** The muted cards this seat's windows pass right now: those muted in the situation it is in. */
 export function passedCardCodes(game: Game, playerId: string): Set<string> {
-  const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
-  const settings = inv?.settings?.perCardSettings ?? {}
-  return new Set([...mutedCardCodes(game, playerId)].filter((code) => game.skillTest || settings[code]?.cardOptions?.[MUTE_TESTS_ONLY_OPTION] !== true))
+  const now = muteSituation(game)
+  return new Set([...mutedCardCodes(game, playerId)].filter((code) => muteScopes(game, playerId, code)[now]))
 }
 
 /** The card a trigger can be muted by: an ability's own card, or the hand card a fast play puts

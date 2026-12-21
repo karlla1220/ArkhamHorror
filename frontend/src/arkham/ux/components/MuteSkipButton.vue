@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 /* ▾ beside a window's skip: "don't ask me about this card again", one checkbox per card of the
- * window's optional triggers. It only sets the mute, from the next window on: the one on screen
+ * window's optional triggers, in the situation the window is in (a skill test or not), as its title
+ * says; the 🔕 list keeps both. It only sets the mute, from the next window on: the one on screen
  * stays for the player to answer (muteCard.ts holds it), so nothing moves under the click.
  * Unchecking turns the card back on. */
 import { computed, ref } from 'vue'
@@ -11,7 +12,8 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import MuteCardList from '@/arkham/ux/components/MuteCardList.vue'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
-import { isMuted, isTestsOnly, muteCodesOf, setMuted, setTestsOnly } from '@/arkham/muteCard'
+import { isMutedNow, muteCodesOf, setMutedIn } from '@/arkham/muteCard'
+import { muteSituation } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -31,19 +33,14 @@ const cards = computed(() => {
     code,
     name: lookupCardName(dbCards, code, code),
     image: thumbOf(cardImage(code), 60),
-    muted: isMuted(props.game, iid, code),
-    testsOnly: isTestsOnly(props.game, iid, code),
+    muted: isMutedNow(props.game, iid, code),
   }))
 })
 const anyMuted = computed(() => cards.value.some((c) => c.muted))
 
-function testsOnly(code: string, on: boolean) {
-  const iid = investigatorId.value
-  if (iid) setTestsOnly(props.game, iid, code, on)
-}
 function toggle(code: string, muted: boolean) {
   const iid = investigatorId.value
-  if (iid) setMuted(props.game, iid, code, muted)
+  if (iid) setMutedIn(props.game, iid, code, muteSituation(props.game), muted)
 }
 </script>
 
@@ -60,7 +57,7 @@ function toggle(code: string, muted: boolean) {
       <ChevronDownIcon class="mute-skip-btn__caret" aria-hidden="true" />
     </button>
     <template #popper>
-      <MuteCardList :title="t('hud.mute.menuTitle')" :cards="cards" @toggle="toggle" @tests-only="testsOnly" />
+      <MuteCardList :title="t(`hud.mute.menuTitle.${muteSituation(game)}`)" :cards="cards" @toggle="toggle" />
     </template>
   </Dropdown>
 </template>

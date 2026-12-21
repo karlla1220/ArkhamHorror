@@ -40,7 +40,10 @@ export const steps = [
       const row = p.locator('.mute-list .mute-row', { hasText: '요행' })
       await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
       await p.screenshot({ path: `${c.outDir}/list.png` })
-      await c.press(row.locator('.mute-row__check'))
+      // Muted the old way (uiMuted alone) it is muted in both situations: both bells turn it back on.
+      await c.press(row.locator('.mute-scope[data-situation="test"]'))
+      await c.until('one bell off', async () => ((await row.locator('.mute-scope[aria-pressed="true"]').count()) === 1 ? true : 'not yet'), 5000)
+      await c.press(row.locator('.mute-scope[data-situation="outside"]'))
       if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
       await c.until('the mark gone', async () => ((await luckyInHand(p).locator('.hand-card-muted').count()) === 0 ? true : 'still marked'), 5000)

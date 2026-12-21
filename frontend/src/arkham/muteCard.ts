@@ -4,7 +4,7 @@
  * window is the interpreter's (mutedSkip) and Game.vue's. */
 import { reactive } from 'vue'
 import * as Api from '@/arkham/api'
-import { MUTE_OPTION, MUTE_TESTS_ONLY_OPTION, muteCardCode, mutedCardCodes, type InterpretedChoice } from '@/arkham/interpreter'
+import { MUTE_OPTION, MUTE_SCOPE_OPTION, muteCardCode, muteScopes, muteSituation, type MuteScopes, type MuteSituation, mutedCardCodes, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 
 const playerOf = (game: Game, investigatorId: string) => game.investigators[investigatorId]?.playerId ?? ''
@@ -12,12 +12,21 @@ const playerOf = (game: Game, investigatorId: string) => game.investigators[inve
 export const isMuted = (game: Game, investigatorId: string, cardCode: string): boolean =>
   mutedCardCodes(game, playerOf(game, investigatorId)).has(cardCode)
 
-/** A muted card passed only during skill tests, and asked as usual outside them. */
-export const isTestsOnly = (game: Game, investigatorId: string, cardCode: string): boolean =>
-  game.investigators[investigatorId]?.settings?.perCardSettings?.[cardCode]?.cardOptions?.[MUTE_TESTS_ONLY_OPTION] === true
+/** Where a card is muted: in a skill test, outside one, or both. */
+export const scopesOf = (game: Game, investigatorId: string, cardCode: string): MuteScopes =>
+  muteScopes(game, playerOf(game, investigatorId), cardCode)
 
-export const setTestsOnly = (game: Game, investigatorId: string, cardCode: string, on: boolean): Promise<void> =>
-  Api.setCardOption(game.id, investigatorId, cardCode, MUTE_TESTS_ONLY_OPTION, on)
+/** Whether a card is muted in the situation the game is in now (the window's 🔕▾ says only that). */
+export const isMutedNow = (game: Game, investigatorId: string, cardCode: string): boolean =>
+  scopesOf(game, investigatorId, cardCode)[muteSituation(game)]
+
+/** Mute or unmute a card in one situation; the other keeps what it had. */
+export async function setMutedIn(game: Game, investigatorId: string, cardCode: string, situation: MuteSituation, on: boolean): Promise<void> {
+  const scopes = { ...scopesOf(game, investigatorId, cardCode), [situation]: on }
+  const any = scopes.test || scopes.outside
+  if (any) await Api.setCardOption(game.id, investigatorId, cardCode, MUTE_SCOPE_OPTION, scopes.test && scopes.outside ? '' : scopes.test ? 'test' : 'outside')
+  await setMuted(game, investigatorId, cardCode, any)
+}
 
 export const mutedCodesOf = (game: Game, investigatorId: string): string[] => [
   ...mutedCardCodes(game, playerOf(game, investigatorId)),
