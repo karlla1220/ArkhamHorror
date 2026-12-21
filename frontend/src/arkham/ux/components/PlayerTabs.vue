@@ -851,6 +851,10 @@ ul.tabs__header > li > img.tab-portrait {
     object-fit: cover;
     opacity: 0.85;
   }
+  /* The busy light runs round the round portrait, over its 2px ring. */
+  ul.tabs__header > li > .tab-busy {
+    border-radius: 50%;
+  }
   ul.tabs__header > li > span,
   ul.tabs__header > li > .switch-investigators,
   ul.tabs__header > li:not(.inactive)::before,
