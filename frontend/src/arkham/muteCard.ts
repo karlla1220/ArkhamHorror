@@ -7,10 +7,6 @@ import * as Api from '@/arkham/api'
 import { MUTE_OPTION, muteCardCode, mutedCardCodes, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 
-/** A card worth a mute toggle, by its English text: a reaction, a fast ability, or played fast. */
-export const mutableText = (text: string | null | undefined): boolean =>
-  !!text && (/\[(reaction|free)\]/.test(text) || /(^|\n)Fast\./.test(text))
-
 const playerOf = (game: Game, investigatorId: string) => game.investigators[investigatorId]?.playerId ?? ''
 
 export const isMuted = (game: Game, investigatorId: string, cardCode: string): boolean =>
