@@ -1104,6 +1104,15 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
       'hud.prompts.chooseSkill',
     )
 
+    // 3b. A question that names nothing (the Cardroom's 결과 적용, a bare Label) is headed by what lies
+    // face up when something does (state), and by the plain default when nothing does.
+    const bare = { [PLAYER_1]: { tag: 'ChooseOne', choices: [{ tag: 'Label', label: '$label.applyResults', messages: [] }] } }
+    const token = { chaosTokenId: 'tk', chaosTokenFace: 'MinusOne', chaosTokenSealed: false, chaosTokenCancelled: false, id: 'tk', face: 'MinusOne' }
+    const headerOf = (g) => resolvePromptHeader(interpretGameChoices(g, PLAYER_1), g, fakeDb, fakeT, { defaultStyle: 'choice' })
+    assert.equal(headerOf(makeBaseGame({ question: bare })), 'hud.prompts.defaultChoice')
+    assert.equal(headerOf(makeBaseGame({ question: bare, focusedChaosTokens: [token] })), 'hud.windows.RevealChaosToken')
+    assert.equal(headerOf(makeBaseGame({ question: bare, focusedCards: [{ tag: 'PlayerCard', contents: { id: 'shown', cardCode: 'c01088' } }] })), 'hud.dock.cardsFaceUp')
+
     // 4. findAgendaActAdvance detects single TargetLabel(AgendaTarget, [AdvanceAgendaBy]) and ActTarget([AdvanceAct])
     const agendaAdvGame = makeBaseGame({
       agendas: {

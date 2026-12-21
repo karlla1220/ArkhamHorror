@@ -68,4 +68,21 @@ export const steps = [
       return 'passed'
     },
   },
+  {
+    name: 'a question that names nothing, asked while a token lies revealed, is headed by the reveal',
+    run: async (c) => {
+      // The Cardroom asks 결과 적용 after its token with no title and no source: the token face up is all that says what it is about.
+      const g = await c.engine.get()
+      const token = { chaosTokenId: '00000000-0000-4000-8000-000000000777', chaosTokenFace: 'MinusOne', chaosTokenSealed: false, chaosTokenCancelled: false, chaosTokenRevealedBy: WENDY }
+      await c.engine.raw({ tag: 'FocusChaosTokens', contents: [token] })
+      await c.engine.raw({ tag: 'Ask', contents: [g.investigators[WENDY].playerId, { tag: 'ChooseOne', choices: [{ tag: 'Label', label: '$label.applyResults', messages: [] }] }] })
+      await c.until('the choice window', async () => {
+        const kinds = (await c.read('wendy')).surfaces
+        return (kinds.length === 1 && kinds[0].kind === 'choiceWindow') || `on screen: ${JSON.stringify(kinds)}`
+      }, 10000)
+      const label = surface(await c.read('wendy'), 'choiceWindow').label
+      if (label !== '혼돈 토큰 공개') throw new Error(`titled ${label}`)
+      return label
+    },
+  },
 ]

@@ -7,6 +7,7 @@ import { QuestionType } from '@/arkham/types/Question'
 import type { useDbCardStore } from '@/stores/dbCards'
 import { collectMessageTags } from './protocolEnvelope'
 import { resolveEntityDisplayName } from './choiceDisplay'
+import { faceUp } from './interpretGameChoices'
 import type { ActionHubViewModel, EntityRef, InterpretedChoice } from './types'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -195,6 +196,10 @@ function inferPromptKeyFromQuestionType(leafTag: QuestionType | undefined): stri
   }
 }
 
+/** The heading of a screen asked about what lies face up (faceUp): the reveal, by its kind. */
+export const faceUpTitleKey = (kind: 'tokens' | 'cards'): string =>
+  kind === 'tokens' ? 'hud.windows.RevealChaosToken' : 'hud.dock.cardsFaceUp'
+
 function formatRawLabel(raw: string, t: TranslateFn): string {
   if (raw.startsWith('$')) {
     return handleEmbeddedI18n(raw, t as (key: string, params?: Record<string, unknown>) => string)
@@ -226,6 +231,11 @@ export function promptSourceName(
   const name = ref ? resolveEntityDisplayName(game, dbCards, ref, t) : ''
   // A name not found reads back as the bare id: no name is better than that.
   return name === ref?.id ? '' : name
+}
+
+function faceUpKey(game: Game, playerId: string): string | null {
+  const kind = faceUp(game, playerId)
+  return kind ? faceUpTitleKey(kind) : null
 }
 
 export function resolvePromptHeader(
@@ -272,6 +282,9 @@ export function resolvePromptHeader(
     (isEnemyPhaseAttackOrder ? 'hud.prompts.enemyAttackOrder' : null) ??
     inferPromptKeyFromChoices(choices) ??
     inferPromptKeyFromQuestionType(envelope?.leafTag) ??
+    // Nothing in the question says what it is about, but the table does: what lies face up
+    // (the Cardroom's 결과 적용 after its token). Only state, never a guess at the cause.
+    faceUpKey(game, hub.playerId) ??
     (options.defaultStyle === 'choice' ? 'hud.prompts.defaultChoice' : 'hud.prompts.defaultTarget')
 
   let basePrompt = t(inferredKey)

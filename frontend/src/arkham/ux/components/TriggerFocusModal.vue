@@ -26,6 +26,7 @@ import {
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
 } from '@/arkham/interpreter/choiceDisplay'
+import { faceUpTitleKey } from '@/arkham/interpreter/promptHeader'
 import { choicesOf, faceUp, questionScreen, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -63,7 +64,7 @@ const skip = computed(() => (isWindow.value ? stack.value.skipChoice : null))
 const single = computed(() => (!isWindow.value && !revealed.value && items.value.length === 1 ? items.value[0] : null))
 const header = computed(() => t(stackHeaderKey(stack.value)))
 const heading = computed(() => {
-  if (revealed.value) return t(revealed.value === 'tokens' ? 'hud.windows.RevealChaosToken' : 'hud.dock.cardsFaceUp')
+  if (revealed.value) return t(faceUpTitleKey(revealed.value))
   return single.value ? title(single.value) : header.value
 })
 
