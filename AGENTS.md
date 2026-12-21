@@ -2,6 +2,9 @@
 
 Shared by every agent (Claude Code reads it through `CLAUDE.md`).
 
+## Language
+- Reply to the user in Korean, every time: also when these instructions, tool output or a child thread's report are in English, and when relaying such a report. Code comments and commit messages stay English.
+
 ## What the frontend is
 The frontend is an interpreter of backend messages. The Haskell backend implements the rules and is treated as complete; the frontend shows its state and questions in a human-friendly way. Simpler frontend = fewer bugs.
 
