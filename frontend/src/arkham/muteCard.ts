@@ -4,13 +4,20 @@
  * window is the interpreter's (mutedSkip) and Game.vue's. */
 import { reactive } from 'vue'
 import * as Api from '@/arkham/api'
-import { MUTE_OPTION, muteCardCode, mutedCardCodes, type InterpretedChoice } from '@/arkham/interpreter'
+import { MUTE_OPTION, MUTE_TESTS_ONLY_OPTION, muteCardCode, mutedCardCodes, type InterpretedChoice } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
 
 const playerOf = (game: Game, investigatorId: string) => game.investigators[investigatorId]?.playerId ?? ''
 
 export const isMuted = (game: Game, investigatorId: string, cardCode: string): boolean =>
   mutedCardCodes(game, playerOf(game, investigatorId)).has(cardCode)
+
+/** A muted card passed only during skill tests, and asked as usual outside them. */
+export const isTestsOnly = (game: Game, investigatorId: string, cardCode: string): boolean =>
+  game.investigators[investigatorId]?.settings?.perCardSettings?.[cardCode]?.cardOptions?.[MUTE_TESTS_ONLY_OPTION] === true
+
+export const setTestsOnly = (game: Game, investigatorId: string, cardCode: string, on: boolean): Promise<void> =>
+  Api.setCardOption(game.id, investigatorId, cardCode, MUTE_TESTS_ONLY_OPTION, on)
 
 export const mutedCodesOf = (game: Game, investigatorId: string): string[] => [
   ...mutedCardCodes(game, playerOf(game, investigatorId)),

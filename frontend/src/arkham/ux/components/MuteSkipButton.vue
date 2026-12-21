@@ -11,7 +11,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import MuteCardList from '@/arkham/ux/components/MuteCardList.vue'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
-import { isMuted, muteCodesOf, setMuted } from '@/arkham/muteCard'
+import { isMuted, isTestsOnly, muteCodesOf, setMuted, setTestsOnly } from '@/arkham/muteCard'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -32,10 +32,15 @@ const cards = computed(() => {
     name: lookupCardName(dbCards, code, code),
     image: thumbOf(cardImage(code), 60),
     muted: isMuted(props.game, iid, code),
+    testsOnly: isTestsOnly(props.game, iid, code),
   }))
 })
 const anyMuted = computed(() => cards.value.some((c) => c.muted))
 
+function testsOnly(code: string, on: boolean) {
+  const iid = investigatorId.value
+  if (iid) setTestsOnly(props.game, iid, code, on)
+}
 function toggle(code: string, muted: boolean) {
   const iid = investigatorId.value
   if (iid) setMuted(props.game, iid, code, muted)
@@ -55,7 +60,7 @@ function toggle(code: string, muted: boolean) {
       <ChevronDownIcon class="mute-skip-btn__caret" aria-hidden="true" />
     </button>
     <template #popper>
-      <MuteCardList :title="t('hud.mute.menuTitle')" :cards="cards" @toggle="toggle" />
+      <MuteCardList :title="t('hud.mute.menuTitle')" :cards="cards" @toggle="toggle" @tests-only="testsOnly" />
     </template>
   </Dropdown>
 </template>

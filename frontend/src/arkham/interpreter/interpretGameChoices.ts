@@ -1126,6 +1126,8 @@ export function answerFirstKey(hub: SeatInterpretation): string | null {
  * muted, for games muted before this; it is not written any more, since a window it drops is
  * one no undo can bring back.) */
 export const MUTE_OPTION = 'uiMuted'
+/** A muted card's "only during skill tests": outside a test it is asked as usual. */
+export const MUTE_TESTS_ONLY_OPTION = 'uiMutedInTestsOnly'
 
 /** The card codes this seat has muted. */
 export function mutedCardCodes(game: Game, playerId: string): Set<string> {
@@ -1134,6 +1136,14 @@ export function mutedCardCodes(game: Game, playerId: string): Set<string> {
   return new Set(
     Object.keys(settings).filter((code) => settings[code]?.cardOptions?.[MUTE_OPTION] === true || settings[code]?.cardSilenced),
   )
+}
+
+/** The muted cards this seat's windows pass right now: a card muted only during skill tests
+ *  counts while one is open (game.skillTest), as the engine's own SkipDuringSkillTests reads it. */
+export function passedCardCodes(game: Game, playerId: string): Set<string> {
+  const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
+  const settings = inv?.settings?.perCardSettings ?? {}
+  return new Set([...mutedCardCodes(game, playerId)].filter((code) => game.skillTest || settings[code]?.cardOptions?.[MUTE_TESTS_ONLY_OPTION] !== true))
 }
 
 /** The card a trigger can be muted by: an ability's own card, or the hand card a fast play puts

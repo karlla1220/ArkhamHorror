@@ -68,7 +68,9 @@
     "unrelated": "테스트와 관련 없는 격발",
     "badge": "묻지 않음",
     "menu": "다음부터 묻지 않기 메뉴",
-    "menuTitle": "다음부터 묻지 않기"
+    "menuTitle": "다음부터 묻지 않기",
+    "testsOnly": "테스트 중에만",
+    "testsOnlyHint": "능력 테스트 중에만 넘기고, 그 밖에는 물어봅니다"
   },
   "answerFirst": {
     "reaction": "먼저 반응 격발을 선택하세요",

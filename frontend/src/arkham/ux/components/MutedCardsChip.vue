@@ -13,7 +13,7 @@ import MuteCardList from '@/arkham/ux/components/MuteCardList.vue'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { cardImage, thumbOf } from '@/arkham/cardImages'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
-import { mutedCodesOf, setMuted, setSkipsUnrelated, skipsUnrelated } from '@/arkham/muteCard'
+import { isTestsOnly, mutedCodesOf, setMuted, setSkipsUnrelated, setTestsOnly, skipsUnrelated } from '@/arkham/muteCard'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 
@@ -39,6 +39,7 @@ const rows = computed(() => [
     name: lookupCardName(dbCards, code, code),
     image: thumbOf(cardImage(code), 80),
     muted: codes.value.includes(code),
+    testsOnly: isTestsOnly(props.game, props.investigatorId, code),
   })),
 ])
 const toggle = (code: string, on: boolean) =>
@@ -57,6 +58,7 @@ const toggle = (code: string, on: boolean) =>
         :cards="rows"
         :readonly="!owner"
         @toggle="toggle"
+        @tests-only="(code: string, on: boolean) => setTestsOnly(game, investigatorId, code, on)"
       />
     </template>
   </Dropdown>

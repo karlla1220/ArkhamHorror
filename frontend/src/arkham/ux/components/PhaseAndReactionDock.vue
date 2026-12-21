@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { ForwardIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import { mutedCardCodes, reactionStackOf, stackHeaderKey, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { passedCardCodes, reactionStackOf, stackHeaderKey, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -53,7 +53,7 @@ const ownedElsewhere = computed(() => {
 const phase = computed(() => props.game.phase)
 const phaseStep = computed(() => props.game.phaseStep)
 
-const stack = computed(() => reactionStackOf(hub.value, mutedCardCodes(props.game, props.playerId)))
+const stack = computed(() => reactionStackOf(hub.value, passedCardCodes(props.game, props.playerId)))
 
 const triggerGroups = computed(() => {
   const { forced, objectives, reactions, fasts, other } = stack.value
