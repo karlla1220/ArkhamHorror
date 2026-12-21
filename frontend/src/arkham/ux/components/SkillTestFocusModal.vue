@@ -13,6 +13,7 @@ import { passNotice } from '@/arkham/muteCard'
 import { BellSlashIcon } from '@heroicons/vue/20/solid'
 import { useFinePointer } from '@/arkham/composables/useLayout'
 import WideCardTile from '@/arkham/ux/components/WideCardTile.vue'
+import TriggerRow from '@/arkham/ux/components/TriggerRow.vue'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AbilityButton from '@/arkham/ux/components/AbilityButton.vue'
@@ -40,12 +41,10 @@ import {
   choicesForEntity,
   reactionStackOf,
   stackHeaderKey,
-  triggerBadgeKey,
   type InterpretedChoice,
   type Surface,
 } from '@/arkham/interpreter'
 import {
-  formatChoiceDescriptionHtml,
   formatChoiceTitle,
   resolveEntityOverlayImageId,
   resolveEntityThumbnailUrl,
@@ -1295,19 +1294,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           </span>
         </div>
         <div class="st-reaction-list">
-          <WideCardTile
-            v-for="item in midTestReactions"
-            :key="item.index"
-            :title="formatChoiceTitle(item, game, dbCards, t)"
-            :image="resolveEntityThumbnailUrl(game, item.sourceRef ?? item.targetRef, 130)"
-            :overlay-id="resolveEntityOverlayImageId(game, item.sourceRef ?? item.targetRef)"
-            :badge="t(triggerBadgeKey(item))"
-            :tone="item.triggerKind"
-            :desc-html="formatChoiceDescriptionHtml(item, t, dbCards)"
-            @mouseenter="highlight.setHoverIds(item.highlightIds)"
-            @mouseleave="highlight.clearHover()"
-            @click="choose(item.index)"
-          />
+          <TriggerRow v-for="item in midTestReactions" :key="item.index" :game="game" :item="item" @choose="choose" />
         </div>
       </div>
 
@@ -2599,7 +2586,9 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 
 .st-reaction-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  /* auto-fit: a lone row takes the box's width, not one 240px column beside empty ones (its
+     name was cut once the row read 동사 · 대상). */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 6px;
 }
 

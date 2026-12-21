@@ -14,22 +14,15 @@ import { ForwardIcon } from '@heroicons/vue/20/solid'
 import MuteSkipButton from '@/arkham/ux/components/MuteSkipButton.vue'
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
 import Question from '@/arkham/ux/components/Question.vue'
-import WideCardTile from '@/arkham/ux/components/WideCardTile.vue'
+import TriggerRow from '@/arkham/ux/components/TriggerRow.vue'
+import { useTriggerRow } from '@/arkham/composables/useTriggerRow'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import {
-  forcedParagraphsHtml,
-  formatChoiceDescriptionHtml,
-  choiceRowTitle,
-  resolveEntityOverlayImageId,
-  resolveEntityThumbnailUrl,
-} from '@/arkham/interpreter/choiceDisplay'
 import { faceUpTitleKey } from '@/arkham/interpreter/promptHeader'
-import { choicesOf, faceUp, questionScreen, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice } from '@/arkham/interpreter'
+import { choicesOf, faceUp, questionScreen, reactionStackOf, stackHeaderKey } from '@/arkham/interpreter'
 import type { Game } from '@/arkham/types/Game'
-import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
   game: Game
@@ -40,8 +33,7 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t, te } = useI18n()
-const dbCards = useDbCardStore()
+const { t } = useI18n()
 const highlight = useBoardHighlight()
 const minimized = ref(false)
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
@@ -68,27 +60,7 @@ const heading = computed(() => {
   return single.value ? title(single.value) : header.value
 })
 
-function title(item: InterpretedChoice): string {
-  return choiceRowTitle(item, props.game, dbCards, t, te)
-}
-// Most forced abilities come with no engine tooltip, so the description is the source card's
-// whole text, its paragraphs joined by ' · ' (spawn, forced, ...). Here it is the forced
-// ability that fires: keep what follows the forced keyword ('강제 -', which the eyebrow
-// already says) in the paragraphs that open with it, or all of the text when none do.
-function descHtml(item: InterpretedChoice): string | null {
-  const html = formatChoiceDescriptionHtml(item, t, dbCards)
-  if (!html || item.ability?.tooltip) return html
-  return forcedParagraphsHtml(html, [t('Forced'), 'Forced'])
-}
-function image(item: InterpretedChoice, width?: number): string | null {
-  return (
-    resolveEntityThumbnailUrl(props.game, item.sourceRef, width) ??
-    resolveEntityThumbnailUrl(props.game, item.targetRef, width)
-  )
-}
-function overlayId(item: InterpretedChoice): string | undefined {
-  return resolveEntityOverlayImageId(props.game, item.sourceRef) ?? resolveEntityOverlayImageId(props.game, item.targetRef)
-}
+const { title, descHtml, image, overlayId } = useTriggerRow(() => props.game)
 
 function choose(index: number) {
   highlight.clearHover()
@@ -137,21 +109,7 @@ function choose(index: number) {
       </template>
       <p v-if="!isWindow && items.length > 1" class="ftf-desc">{{ t('hud.dock.forcedOrder') }}</p>
       <div v-if="items.length > 0" class="ftf-list">
-        <WideCardTile
-          v-for="item in items"
-          :key="item.index"
-          :title="title(item)"
-          :image="image(item, 130)"
-          :overlay-id="overlayId(item)"
-          :badge="item.kind === 'trigger' ? t(triggerBadgeKey(item)) : null"
-          :tone="item.triggerKind"
-          :kind="(item.sourceRef ?? item.targetRef)?.kind"
-          :note="item.sourceRef?.isGhost ? t('hud.dock.resolving') : null"
-          :desc-html="descHtml(item)"
-          @mouseenter="highlight.setHoverIds(item.highlightIds)"
-          @mouseleave="highlight.clearHover()"
-          @click="choose(item.index)"
-        />
+        <TriggerRow v-for="item in items" :key="item.index" :game="game" :item="item" @choose="choose" />
       </div>
     </template>
 

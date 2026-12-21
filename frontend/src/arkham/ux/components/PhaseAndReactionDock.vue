@@ -1,23 +1,17 @@
 <script lang="ts" setup>
 import { deckTopOwnsChoices, discardOwnsChoices } from '@/arkham/pileChoice'
-import WideCardTile from '@/arkham/ux/components/WideCardTile.vue'
+import TriggerRow from '@/arkham/ux/components/TriggerRow.vue'
+import { useTriggerRow } from '@/arkham/composables/useTriggerRow'
 import MuteSkipButton from '@/arkham/ux/components/MuteSkipButton.vue'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ForwardIcon } from '@heroicons/vue/20/solid'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
-import {
-  formatChoiceDescriptionHtml,
-  choiceRowTitle,
-  resolveEntityOverlayImageId,
-  resolveEntityThumbnailUrl,
-} from '@/arkham/interpreter/choiceDisplay'
-import { mutedCardCodes, reactionStackOf, stackHeaderKey, triggerBadgeKey, type InterpretedChoice, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { mutedCardCodes, reactionStackOf, stackHeaderKey, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import type { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
-import { useDbCardStore } from '@/stores/dbCards'
 
 const props = defineProps<{
   game: Game
@@ -28,13 +22,13 @@ const emit = defineEmits<{
   choose: [index: number]
 }>()
 
-const { t, te } = useI18n()
-const dbCards = useDbCardStore()
+const { t } = useI18n()
 const { hub } = useActionHub(
   () => props.game,
   () => props.playerId,
 )
 const highlight = useBoardHighlight()
+const row = useTriggerRow(() => props.game)
 
 const solo = inject<Ref<boolean>>('solo')
 const switchInvestigator = inject<((playerId: string) => void)>('switchInvestigator')
@@ -114,36 +108,6 @@ function onSelectSeat(seat: SeatQuestionSummary) {
   }
 }
 
-function itemThumbnail(item: InterpretedChoice): string | null {
-  return (
-    resolveEntityThumbnailUrl(props.game, item.sourceRef, 130) ??
-    resolveEntityThumbnailUrl(props.game, item.targetRef, 130)
-  )
-}
-
-function itemOverlayId(item: InterpretedChoice): string | undefined {
-  return (
-    resolveEntityOverlayImageId(props.game, item.sourceRef) ??
-    resolveEntityOverlayImageId(props.game, item.targetRef)
-  )
-}
-
-function itemTitle(item: InterpretedChoice): string {
-  return choiceRowTitle(item, props.game, dbCards, t, te)
-}
-
-function itemDescHtml(item: InterpretedChoice): string | null {
-  return formatChoiceDescriptionHtml(item, t, dbCards)
-}
-
-function onHoverItem(item: InterpretedChoice) {
-  highlight.setHoverIds(item.highlightIds)
-}
-
-function onLeaveItem() {
-  highlight.clearHover()
-}
-
 function triggerChoice(index: number) {
   highlight.clearHover()
   emit('choose', index)
@@ -161,20 +125,7 @@ function triggerChoice(index: number) {
       </div>
 
       <div v-for="group in triggerGroups" :key="group.kind" class="trigger-group">
-        <WideCardTile
-          v-for="item in group.items"
-          :key="item.index"
-          :title="itemTitle(item)"
-          :image="itemThumbnail(item)"
-          :overlay-id="itemOverlayId(item)"
-          :badge="t(triggerBadgeKey(item))"
-          :tone="group.kind"
-          :note="item.sourceRef?.isGhost ? t('hud.dock.resolving') : null"
-          :desc-html="itemDescHtml(item)"
-          @mouseenter="onHoverItem(item)"
-          @mouseleave="onLeaveItem"
-          @click="triggerChoice(item.index)"
-        />
+        <TriggerRow v-for="item in group.items" :key="item.index" :game="game" :item="item" @choose="triggerChoice" />
       </div>
 
       <!-- With no skip (an action window) the row keeps only 🔕▾, the one way to mute a card. -->
@@ -189,7 +140,7 @@ function triggerChoice(index: number) {
           {{
             stack.skipChoice.message.tag === 'SkipTriggersButton'
               ? t('investigator.skipTriggers')
-              : itemTitle(stack.skipChoice)
+              : row.title(stack.skipChoice)
           }}
         </button>
         <button
