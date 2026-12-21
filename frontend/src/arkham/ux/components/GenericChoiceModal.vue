@@ -21,6 +21,8 @@ import {
   interpretGameChoices,
   questionScreen,
   resolvePromptHeader,
+  resultCard,
+  resultsLeft,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
 import {
@@ -128,7 +130,19 @@ const promotePromptToTitle = computed<boolean>(() => {
   return text.length <= 90 && !text.includes('\n')
 })
 
+// A test's results to put in order (resultsLeft): the test and its outcome above, what is
+// chosen as the title, and how many results are left beside it.
+const leftToResolve = computed(() => resultsLeft(props.game, allModalChoices.value))
+const resultOrderEyebrow = computed(() => {
+  const st = props.game.skillTest
+  if (leftToResolve.value === null || !st) return undefined
+  const skills = st.skills.map((s) => t(`log.icon.${s.replace(/^Skill/, '').toLowerCase()}`)).join(' / ')
+  const outcome = props.game.skillTestResults?.skillTestResultsSuccess ? t('hud.skillTest.success') : t('hud.skillTest.failure')
+  return `${skills ? t('hud.skillTest.testTitle', { skills }) : t('skillTestTitle')} ${outcome}`
+})
+
 const modalTitle = computed(() => {
+  if (leftToResolve.value !== null) return t('hud.skillTest.resultOrder.title')
   if (siblingTitleKey.value) {
     return handleEmbeddedI18n(siblingTitleKey.value, t)
   }
@@ -222,6 +236,15 @@ function rowOf(item: ShownChoice): Row {
   switch (item.form) {
     case 'label':
     case 'tooltip': {
+      const card = leftToResolve.value !== null ? resultCard(props.game, item.message.label) : null
+      if (card) {
+        // The card the result comes from, in the art slot, and who committed it in the title.
+        const who = card.committedBy && props.game.investigators[card.committedBy]
+        const title = who
+          ? t('hud.skillTest.resultOrder.committed', { card: lookupCardName(dbCards, card.code, card.code), name: localizedInvestigatorName(who.name.title) })
+          : handleEmbeddedI18n(item.message.label, t)
+        return { ...base, title, image: cardImage(card.code), overlayId: cardArt(card.code) }
+      }
       const token = TOKEN_LABELS[item.message.label]
       const html = token ? `${t('gameUi.choose')} <i class="${token}"></i>` : formatRichLabel(item.message.label)
       return { ...base, title: item.message.label, titleHtml: html, tooltip: item.form === 'tooltip' ? item.message.tooltip : undefined }
@@ -290,9 +313,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
     :card-code="spotlightCardCode ?? hub.promptSourceRef?.cardCode ?? null"
     :game="game"
     :title="modalTitle"
-    :eyebrow="selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined"
+    :eyebrow="resultOrderEyebrow ?? (selectionAmount ? t('hud.genericChoice.selectCount', { count: selectionAmount }) : undefined)"
     :question="hub.envelope?.rawQuestion"
   >
+    <template v-if="leftToResolve !== null" #title-after>
+      <span class="gc-results-left">{{ t('hud.skillTest.resultOrder.left', { count: leftToResolve }) }}</span>
+    </template>
     <template v-if="spotlightImage" #card>
       <img
         :src="spotlightImage"
@@ -606,6 +632,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.gc-results-left {
+  margin-left: 0.5em;
+  font-size: 0.7em;
+  font-weight: 400;
+  opacity: 0.72;
 }
 
 .gc-option-row:disabled {

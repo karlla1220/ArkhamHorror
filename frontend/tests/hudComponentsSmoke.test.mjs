@@ -1034,8 +1034,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       })
       const leadRes = await mountAndRender(leadGame, PLAYER_1)
       assert.ok(
-        leadRes.teleportHtml.includes('fs-title') &&
-          leadRes.teleportHtml.includes('>대표 조사자를 선택하세요</h2>'),
+        /class="fs-title"[^>]*>(<!--[^>]*-->)*대표 조사자를 선택하세요(<!--[^>]*-->)*<\/h2>/.test(leadRes.teleportHtml),
         'GenericChoiceModal should promote prompt label directly into the modal heading',
       )
       assert.equal(

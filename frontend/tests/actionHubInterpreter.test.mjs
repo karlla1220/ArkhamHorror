@@ -128,6 +128,8 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     targetsOnMap,
     parseScenarioReferenceLines,
     questionConcernsSkillTest,
+    resultsLeft,
+    resultCard,
     resolvePromptHeader,
     unwrapQuestion,
     mutedCardCodes,
@@ -1199,6 +1201,12 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     // screen's question; it is asked as any other choice would be.
     assert.notEqual(stOrderHub.surface, 'skillTest')
     assert.equal(questionConcernsSkillTest(stOrderGame, unwrapQuestion(stOrderGame.question[PLAYER_1])), false)
+    // Every choice ends in SkillTestResultOptions [the rest]: a result order, two results left
+    // (each choice offered counts, whatever its rest says); the card a result names, by its label.
+    assert.equal(resultsLeft(stOrderGame, stOrderHub.allChoices), 2)
+    assert.deepEqual(resultCard(stOrderGame, '$name __name=s:"01091" name=s:"Overpower"'), { code: '01091', committedBy: null })
+    assert.equal(resultCard(stOrderGame, 'Damage Ravenous Ghoul'), null)
+    assert.equal(resultsLeft({ ...stOrderGame, skillTest: null }, stOrderHub.allChoices), null)
     // A seat with nothing to answer is not watching a test that is applying its results.
     assert.equal(interpretGameChoices({ ...stOrderGame, question: {} }, PLAYER_1).surface, 'idle')
     // Still being decided (ST.6): the same seat with nothing to answer watches the test.
