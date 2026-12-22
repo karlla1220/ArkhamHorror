@@ -82,7 +82,8 @@ One set of rules for every screen, phone and PC alike (decided 2026-12-15; a car
 - Frontend-only unless the user asks for a backend change.
 - Game-board UI lives in `frontend/src/arkham/ux/` (leave `frontend/src/arkham/components/` and `frontend/src/arkham/views/Game.vue` untouched for upstream merges). Backend additions go in `backend/arkham-api/library/FrontendUx.hs` with minimal hooks. See `docs/upstream-sync.md` when syncing `official/main`.
 - Keep existing CSS class names (many files are shared with upstream; the harness selects on `--can-interact`). Use the tokens in `frontend/src/styles/tokens.css` (`--usable`, `--hovered`, `--threat`) instead of colour literals.
-- Commit verified chunks without asking; never push.
+- Settle how before building: say what is wrong and how you would fix it (the rule in plain words, and the alternatives), then wait for the user's decision. Until then change no code and commit nothing, bug fixes included. A question about an approach ("isn't this too complex?") is a discussion, not a go-ahead.
+- Once the approach is decided, commit verified chunks without asking; never push.
 
 ## Delegating to another thread
 - When you open a thread or worktree for a task, tell it in the first message to **send its final result back to your thread** (give your threadId and environmentId), and to say "don't merge; the parent merges". A launched thread does not report back by itself, so without this the parent never hears it finished.
