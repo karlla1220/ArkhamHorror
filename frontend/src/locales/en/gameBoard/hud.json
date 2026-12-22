@@ -127,6 +127,7 @@
     "mulliganSelectedCount": "{count} selected to redraw",
     "mulliganRedraw": "Redraw",
     "controlledBy": "{name}'s",
+    "controlledByYou": "Yours",
     "enemyFightStat": "Fight {value}",
     "enemyEvadeStat": "Evade {value}",
     "enemyHpStat": "HP {current}/{max}"

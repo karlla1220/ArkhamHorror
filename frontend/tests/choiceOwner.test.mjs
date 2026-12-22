@@ -15,11 +15,11 @@ test("an asset target names its controller when the pick holds assets of more th
   }
   const pick = (kind, id) => ({ targetRef: { kind, id } })
   const mixed = [pick('asset', 'a1'), pick('asset', 'a2'), pick('enemy', 'a2')]
-  // Mixed owners: every asset row is named, the asker's own too.
-  assert.equal(choiceOwnerName(mixed[0], mixed, game, tr), 'hud.target.controlledBy:Roland Banks')
-  assert.equal(choiceOwnerName(mixed[1], mixed, game, tr), 'hud.target.controlledBy:Daisy Walker')
-  assert.equal(choiceOwnerName(mixed[2], mixed, game, tr), null)
+  // Mixed owners: every asset row is named, the asker's own as 내 카드.
+  assert.equal(choiceOwnerName(mixed[0], mixed, game, 'roland', tr), 'hud.target.controlledByYou:undefined')
+  assert.equal(choiceOwnerName(mixed[1], mixed, game, 'roland', tr), 'hud.target.controlledBy:Daisy Walker')
+  assert.equal(choiceOwnerName(mixed[2], mixed, game, 'roland', tr), null)
   // One owner only: nothing to tell apart.
   const own = [pick('asset', 'a1'), pick('asset', 'a1')]
-  assert.equal(choiceOwnerName(own[0], own, game, tr), null)
+  assert.equal(choiceOwnerName(own[0], own, game, 'roland', tr), null)
 })

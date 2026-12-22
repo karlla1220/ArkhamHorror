@@ -426,13 +426,15 @@ const ownerOf = (a: { controller: string | null; owner: string | null } | undefi
 
 /** An asset target's controller, when the pick holds assets of more than one investigator (Reality
  * Acid reaches everyone's at the location): then every asset row says whose it is, the asker's own
- * too. Null when all the assets are one investigator's, and for any other target. An asset left at a
+ * too, as 내 카드. Null when all the assets are one investigator's, and for any other target. An asset left at a
  * location with no controller (Dexter Drake's elder sign reaches those) goes by its owner. */
-export function choiceOwnerName(c: InterpretedChoice, choices: InterpretedChoice[], game: Game, t: TranslateFn): string | null {
+export function choiceOwnerName(c: InterpretedChoice, choices: InterpretedChoice[], game: Game, investigatorId: string | null, t: TranslateFn): string | null {
   const controllerOf = (x: InterpretedChoice) => (x.targetRef?.kind === 'asset' ? ownerOf(game.assets?.[x.targetRef.id]) : null)
   const controller = controllerOf(c)
   const owners = new Set(choices.map(controllerOf).filter((o) => o !== null))
-  const inv = controller && owners.size > 1 ? game.investigators?.[controller] : null
+  if (!controller || owners.size < 2) return null
+  if (controller === investigatorId) return t('hud.target.controlledByYou')
+  const inv = game.investigators?.[controller]
   return inv ? t('hud.target.controlledBy', { name: localizedInvestigatorName(inv.name.title) }) : null
 }
 
