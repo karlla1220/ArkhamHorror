@@ -43,7 +43,6 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.testOpensAgainst': 'testScreen',
   'log.testOpensVs': 'testScreen',
   'log.commits': 'testScreen',
-  'log.drawsChaosTokens': 'testScreen',
   'log.chaosTokenCancelled': 'testScreen',
   'log.chaosTokenCancelledBy': 'testScreen',
   'log.testBreakdown': 'testScreen',
@@ -109,6 +108,8 @@ export const LOG_PLAY_KINDS: Readonly<Record<string, LogPlayKind>> = {
   'log.triggersAbility': 'shown',
   'log.triggersForcedAbility': 'shown',
   'log.triggersHauntedAbility': 'shown',
+  // Tokens revealed outside a test; one in a test being decided is its screen's (inTestDecision).
+  'log.drawsChaosTokens': 'shown',
   // Cards.
   'log.playsCard': 'shown',
   'log.drawsCard': 'shown',
@@ -328,6 +329,7 @@ export const LOG_BOARD_EFFECTS: Readonly<Record<string, LogBoardEffect | ByTarge
   'log.drawsCard': 'ring',
   'log.drawsCardFrom': 'ring',
   'log.drawsHiddenCard': 'ring',
+  'log.drawsChaosTokens': 'ring',
   'log.drawsEncounter': 'threat',
   'log.drawsTreachery': 'threat',
   'log.drawsPeril': 'threat',
@@ -443,6 +445,7 @@ export const LOG_SOUNDS: Readonly<Record<string, Sfx | null | SoundByTarget>> = 
   'log.drawsCard': 'cardDraw',
   'log.drawsCardFrom': 'cardDraw',
   'log.drawsHiddenCard': 'cardDraw',
+  'log.drawsChaosTokens': 'token',
   'log.drawsEncounter': 'encounter',
   'log.drawsTreachery': 'treachery',
   'log.drawsPeril': 'treachery',

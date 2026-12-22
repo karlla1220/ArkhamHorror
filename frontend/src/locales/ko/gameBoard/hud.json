@@ -461,6 +461,7 @@
       "damage": "피해·공포",
       "drawsCard": "카드 뽑기",
       "drawsTreachery": "음모 카드",
+      "drawsChaosTokens": "혼돈 토큰 공개",
       "defeated": "쓰러짐",
       "defeatedBy": "쓰러짐",
       "actAdvances": "주요목적 진행",

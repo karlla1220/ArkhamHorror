@@ -461,6 +461,7 @@
       "damage": "Damage & horror",
       "drawsCard": "Draw",
       "drawsTreachery": "Draws treachery",
+      "drawsChaosTokens": "Reveals chaos tokens",
       "defeated": "Defeated",
       "defeatedBy": "Defeated",
       "actAdvances": "Act advances",
