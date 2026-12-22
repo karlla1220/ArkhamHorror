@@ -671,8 +671,9 @@ img[src*="/web/portraits/"] {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
   background: #0b0e15;
   color: var(--gothic-gold-bright);
+  font-family: Arkham, Georgia, serif;
   font-size: 1.3rem;
-  font-weight: 800;
+  font-weight: 400;
   line-height: 1;
   pointer-events: none;
 }
