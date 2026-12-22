@@ -349,7 +349,22 @@ function defaultMapZoom(): number {
   probe.remove()
   return height > 0 ? Math.min(1, parseFloat((width / height).toFixed(3))) : 1
 }
-const locationsZoom = ref(parseFloat(getGameLocalStorageItem(props.game.id, 'locationsZoom') ?? String(defaultMapZoom())))
+const startZoom = defaultMapZoom()
+const locationsZoom = ref(parseFloat(getGameLocalStorageItem(props.game.id, 'locationsZoom') ?? String(startZoom)))
+/* Until the player zooms by hand (a zoom is saved), a small map on a phone is drawn as large as the
+ * view holds, up to a wide screen's size: one place at 0.5 was a stamp in an empty screen. Never
+ * smaller than the start zoom. It follows the grid's size, so a reload gives the same zoom. */
+let fittedZoom = startZoom
+function fitMapZoom() {
+  const s = scrollerRef.value
+  const grid = mapGrid()
+  if (!s || !grid?.offsetWidth || zoomBusy() || getGameLocalStorageItem(props.game.id, 'locationsZoom') !== null) return
+  // Room each side for one card: an enemy engaged at an edge place hangs out of the grid.
+  const room = 2 * parseFloat(getComputedStyle(grid).getPropertyValue('--scene-enemy-width'))
+  const fit = Math.min(s.clientWidth / (grid.offsetWidth + room), s.clientHeight / (grid.offsetHeight + room))
+  fittedZoom = parseFloat(Math.min(1, Math.max(startZoom, fit)).toFixed(3))
+  locationsZoom.value = fittedZoom
+}
 // Persisted alongside locationsZoom: a remount with the zoom restored but the toggle reset
 // would make the next double-tap zoom "in" again instead of back out.
 const doubleZoomActive = ref(getGameLocalStorageItem(props.game.id, 'doubleZoomActive') === 'true')
@@ -368,7 +383,7 @@ function setDoubleZoomActive(active: boolean) {
 watch(locationsZoom, async (value) => {
   // A pinch or an ease places the map itself on every frame and saves once at its end (settleZoom).
   if (zoomBusy()) return
-  setGameLocalStorageItem(props.game.id, 'locationsZoom', String(value))
+  if (value !== fittedZoom) setGameLocalStorageItem(props.game.id, 'locationsZoom', String(value))
   await updateScrollMargins()
 })
 
@@ -935,16 +950,19 @@ function proxyClippedLocationClick(event: MouseEvent) {
  * let a short map in a wide view barely move up or down). Scrollbars hidden; panning, wheel
  * scrolling and every scroll-based helper keep working as before.
  * When the map or the view changes size, the map's centre keeps its offset from the view's centre
- * (0 at first = centred), as the flex centring used to keep it centred. The offset is read from
+ * (0 at first = centred), as the flex centring used to keep it centred. The centre is the grid's,
+ * not the stage's: the stage's side rooms differ (the music player's at the right), and centring
+ * it left the places far to the left of the view. The offset is read from
  * the sizes cached at the last placement and the scroll position now, so a scroll itself costs
  * nothing here (no scroll listener, no layout read per frame). */
-let mapPlaced: { sw: number, sh: number, cw: number, ch: number } | null = null
+let mapPlaced: { x: number, y: number, cw: number, ch: number } | null = null
 let mapSlack = { x: 0, y: 0 }
 function keepMapPlace() {
   const s = scrollerRef.value
-  if (!s) return
+  const grid = mapGrid()
+  if (!s || !grid) return
   const offset = mapPlaced
-    ? { x: mapPlaced.sw / 2 - s.scrollLeft - mapPlaced.cw / 2, y: mapPlaced.sh / 2 - s.scrollTop - mapPlaced.ch / 2 }
+    ? { x: mapPlaced.x - s.scrollLeft - mapPlaced.cw / 2, y: mapPlaced.y - s.scrollTop - mapPlaced.ch / 2 }
     : { x: 0, y: 0 }
   const slack = { x: Math.round((s.clientWidth * 2) / 3), y: Math.round((s.clientHeight * 2) / 3) }
   if (slack.x !== mapSlack.x || slack.y !== mapSlack.y) {
@@ -954,11 +972,16 @@ function keepMapPlace() {
   }
   // Only when the place moved: setting the scroll cancels a smooth scroll under way (a playback
   // bringing its row into view), and a size change that keeps the place needs nothing.
-  const left = s.scrollWidth / 2 - s.clientWidth / 2 - offset.x
-  const top = s.scrollHeight / 2 - s.clientHeight / 2 - offset.y
+  const view = s.getBoundingClientRect()
+  const map = grid.getBoundingClientRect()
+  // The grid's centre in the scroller's own coordinates.
+  const x = map.left + map.width / 2 - view.left + s.scrollLeft
+  const y = map.top + map.height / 2 - view.top + s.scrollTop
+  const left = x - s.clientWidth / 2 - offset.x
+  const top = y - s.clientHeight / 2 - offset.y
   if (Math.abs(left - s.scrollLeft) > 1) s.scrollLeft = left
   if (Math.abs(top - s.scrollTop) > 1) s.scrollTop = top
-  mapPlaced = { sw: s.scrollWidth, sh: s.scrollHeight, cw: s.clientWidth, ch: s.clientHeight }
+  mapPlaced = { x, y, cw: s.clientWidth, ch: s.clientHeight }
 }
 /* The grid's size changes whenever a cell comes or goes -- a location revealed mid-game is drawn
  * only once its playback reaches it, after the `locations` watch has run -- so its zoom margins
@@ -970,7 +993,10 @@ watch(locationMap, (m) => {
   gridSizeObserver?.disconnect()
   const grid = (m as { $el?: Element } | null)?.$el ?? m
   if (!(grid instanceof Element)) return
-  gridSizeObserver ??= new ResizeObserver(() => void updateScrollMargins())
+  gridSizeObserver ??= new ResizeObserver(() => {
+    fitMapZoom()
+    void updateScrollMargins()
+  })
   gridSizeObserver.observe(grid)
 }, { flush: 'post' })
 onBeforeUnmount(() => gridSizeObserver?.disconnect())
