@@ -422,6 +422,15 @@ export function basicTestHint(c: InterpretedChoice, game: Game, investigatorId: 
   return null
 }
 
+/** An asset target's controller, when it is not the asking investigator's own: a pick that reaches
+ * other seats' assets (Reality Acid) says whose each one is. Null for the asker's own and for any other target. */
+export function choiceOwnerName(c: InterpretedChoice, game: Game, investigatorId: string | null | undefined, t: TranslateFn): string | null {
+  if (c.targetRef?.kind !== 'asset') return null
+  const controller = game.assets?.[c.targetRef.id]?.controller
+  const inv = controller && controller !== investigatorId ? game.investigators?.[controller] : null
+  return inv ? t('hud.target.controlledBy', { name: localizedInvestigatorName(inv.name.title) }) : null
+}
+
 /** A choice row's title, `동사 · 대상`: the same words on the action menu, the card sheet,
  * the generic choice screen and the trigger lists. */
 export function choiceRowTitle(

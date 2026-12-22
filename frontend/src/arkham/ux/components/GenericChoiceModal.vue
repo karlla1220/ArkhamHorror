@@ -28,6 +28,7 @@ import {
 } from '@/arkham/interpreter'
 import {
   choiceForm,
+  choiceOwnerName,
   choiceRowTitle,
   formatChoiceDescriptionHtml,
   formatChoiceTitle,
@@ -273,6 +274,7 @@ function rowOf(item: ShownChoice): Row {
       return {
         ...base,
         title: choiceRowTitle(item, props.game, dbCards, t, te),
+        meta: choiceOwnerName(item, props.game, hub.value.investigatorId, t),
         // The art's crop goes by the card's kind (an enemy's picture sits elsewhere), as every list's rows.
         kind: (item.targetRef ?? item.sourceRef)?.kind,
         image: entityThumb(item),

@@ -126,6 +126,7 @@
     "mulliganHeader": "Mulligan — Choose cards from your hand to redraw",
     "mulliganSelectedCount": "{count} selected to redraw",
     "mulliganRedraw": "Redraw",
+    "controlledBy": "{name}'s",
     "enemyFightStat": "Fight {value}",
     "enemyEvadeStat": "Evade {value}",
     "enemyHpStat": "HP {current}/{max}"

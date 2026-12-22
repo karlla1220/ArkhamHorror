@@ -15,6 +15,7 @@ import { useActionHub } from '@/arkham/composables/useActionHub'
 import { useBoardHighlight } from '@/arkham/composables/useBoardHighlight'
 import { handleEmbeddedI18n } from '@/arkham/i18n'
 import {
+  choiceOwnerName,
   formatChoiceTitle,
   resolveEntityDisplayName,
   resolveEntityOverlayImageId,
@@ -239,6 +240,8 @@ function chipTitle(item: InterpretedChoice): string {
 }
 
 function chipMeta(item: InterpretedChoice): string | null {
+  const owner = choiceOwnerName(item, props.game, hub.value.investigatorId, t)
+  if (owner) return owner
   if (item.actionCategory === 'investigate' && item.sourceRef?.kind === 'location') {
     const loc = props.game.locations?.[item.sourceRef.id]
     if (!loc) return null
