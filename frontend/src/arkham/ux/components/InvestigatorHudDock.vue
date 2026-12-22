@@ -43,6 +43,7 @@ import {
 import { usePendingDraws } from '@/arkham/pendingDraws'
 import { isCthulhuBoardEnemy } from '@/arkham/components/TheDrownedCity/cthulhuBoard'
 import type { Asset } from '@/arkham/types/Asset'
+import { scarletKeyFace } from '@/arkham/types/ScarletKey'
 import type { Treachery } from '@/arkham/types/Treachery'
 import { asCardCode, cardId, cardImage as cardModelImage, toCardContents, type Card, type CardContents } from '@/arkham/types/Card'
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
@@ -512,7 +513,7 @@ function setTucked(entity: Tuckable, tucked: boolean) {
 }
 
 function attachmentsOf(
-  ids: { treacheries?: string[]; events?: string[]; enemies?: string[]; assets?: string[]; skills?: string[]; scarletKeys?: string[] },
+  ids: { treacheries?: string[]; events?: string[]; enemies?: string[]; assets?: string[]; skills?: string[]; scarletKeys?: string[]; stories?: string[] },
   sealedTokens: ChaosToken[] = [],
   keys: ArkhamKey[] = [],
   piles: HudPile[] = [],
@@ -535,7 +536,11 @@ function attachmentsOf(
     ),
     ...(ids.scarletKeys ?? []).map((id) => {
       const code = scarletKeyCode(id)
-      return tile({ id, cardCode: code }, '', { name: nameOf(code, t('hud.investigatorHud.scarletKeyTag')) })
+      return tile({ id, cardCode: code }, '', { name: nameOf(code, t('hud.investigatorHud.scarletKeyTag')), tokens: props.game.scarletKeys?.[id]?.tokens })
+    }),
+    ...(ids.stories ?? []).flatMap((id) => {
+      const story = props.game.stories?.[id]
+      return story ? [tile({ id, cardCode: story.flipped ? story.flippedArt : story.art }, '', { tokens: story.tokens })] : []
     }),
   ]
   const shownPiles = piles.filter((p) => p.cards.length > 0)
@@ -933,7 +938,7 @@ function enemyTile(enemy: Enemy): HudTile {
         ? { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
         : null,
     attachments: attachmentsOf(
-      { treacheries: enemy.treacheries, events: enemy.events, assets: enemy.assets, skills: enemy.skills, scarletKeys: enemy.scarletKeys },
+      { treacheries: enemy.treacheries, events: enemy.events, assets: enemy.assets, skills: enemy.skills, scarletKeys: enemy.scarletKeys, stories: enemy.stories },
       enemy.sealedChaosTokens ?? [], enemy.keys ?? []),
   })
 }
@@ -1050,11 +1055,10 @@ function onIdentityPress() {
   else phoneOpen.value = !phoneOpen.value
 }
 
+// The side it shows, as on the board.
 function scarletKeyCode(skId: string): string {
   const sk = props.game.scarletKeys?.[skId]
-  const card = sk ? props.game.cards?.[sk.cardId] : null
-  if (card) return asCardCode(card)
-  return skId
+  return sk ? scarletKeyFace(sk) : skId
 }
 
 function keyLabel(key: ArkhamKey): string {

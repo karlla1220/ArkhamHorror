@@ -1,8 +1,9 @@
-// A card attached to a place or an enemy (a treachery, an event, an asset) is a strip of its art with its name, as wide as what
+// A card attached to a place or an enemy (a treachery, an event, an asset, a scarlet key, a story) is a strip of its art with its name, as wide as what
 // it is on, in every window and after a reload; under an engaged enemy too, where the map drew
 // nothing. A finger opens its card view on the strip and just beside it (the map is at half size).
 // Its own tokens lie on the strip. Obscuring Fog and Barricade on the Study; Mask of Umôrdhoth and
-// Handcuffs on an Agent of the King (a Cultist with no spawn of its own) engaged with Roland.
+// Handcuffs on an Agent of the King (a Cultist with no spawn of its own) engaged with Roland, and
+// The Eye of Ravens and Package Delivery (a story's back, 88024b: named by the back) on it too.
 import { debug } from '../engine.mjs'
 import { id } from '../steps.mjs'
 
@@ -24,7 +25,7 @@ const strips = (p) => p.evaluate(() => {
   })
 })
 
-const allRight = (s) => ['engaged', 'place'].every((on) => s.filter((x) => x.on === on).length === 2) && s.every((x) => x.name && x.off <= 1 && x.art <= 1 && !x.cut && x.tokens.every(Boolean)) && s.flatMap((x) => x.tokens).length === 1
+const allRight = (s) => [['engaged', 4], ['place', 2]].every(([on, n]) => s.filter((x) => x.on === on).length === n) && s.some((x) => x.name === '소포 배달') && s.every((x) => x.name && x.off <= 1 && x.art <= 1 && !x.cut && x.tokens.every(Boolean)) && s.flatMap((x) => x.tokens).length === 1
 
 export const steps = [
   {
@@ -40,8 +41,14 @@ export const steps = [
       const playerCard = (cardId, code) => ({ ...template, contents: { ...template.contents, id: cardId, cardCode: `c${code}`, originalCardCode: `c${code}`, owner: 'c01001' } })
       const agent = Object.values(g.enemies).find((e) => e.cardCode === 'c03099')
       const fog = Object.values(g.treacheries).find((x) => x.cardCode === 'c01168')
+      const encounter = Object.values(g.cards).find((x) => x.tag === 'EncounterCard')
+      const encounterCard = (cardId, code) => ({ ...encounter, contents: { ...encounter.contents, id: cardId, cardCode: `c${code}`, originalCardCode: `c${code}` } })
+      const onAgent = { tag: 'AttachedToEnemy', contents: agent.id }
       for (const m of [
-        { tag: 'CreateAssetAt', contents: [id(915), playerCard(CUFFS, '04265'), { tag: 'AttachedToEnemy', contents: agent.id }] },
+        { tag: 'CreateScarletKeyAt', contents: [encounterCard(id(917), '09519'), onAgent] },
+        debug.createCard(id(918), '88024b'),
+        { tag: 'PlaceStory', contents: [encounterCard(id(918), '88024b'), onAgent] },
+        { tag: 'CreateAssetAt', contents: [id(915), playerCard(CUFFS, '04265'), onAgent] },
         { tag: 'CreateEventAt', contents: ['c01001', playerCard(id(916), '01038'), { tag: 'AttachedToLocation', contents: fog.placement.contents }] },
         { tag: 'TokenMessage', contents: { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, { tag: 'TreacheryTarget', contents: fog.id }, 'Doom', 1] } },
       ]) await c.engine.raw(m)
@@ -57,7 +64,7 @@ export const steps = [
     run: async (c) => {
       if (!c.touch) return 'desktop: no fingers, skipped'
       const p = c.page('roland')
-      // The treachery's middle, and just under the asset's: the last strip there.
+      // The key's middle, and just under the story's: the last strip there.
       for (const below of [false, true]) {
         const strip = p.locator('.character-threat-cluster .attachment')[below ? 'last' : 'first']()
         const name = (await strip.locator('.attachment-name').innerText()).trim()

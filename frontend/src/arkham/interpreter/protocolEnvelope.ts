@@ -4,6 +4,7 @@ import type { Cost } from '@/arkham/types/Cost'
 import { questionChoices, type Game } from '@/arkham/types/Game'
 import type { AbilityLabelWindow } from '@/arkham/types/Message'
 import { QuestionType, type Question } from '@/arkham/types/Question'
+import { scarletKeyFace } from '@/arkham/types/ScarletKey'
 import type { Source } from '@/arkham/types/Source'
 import type { Target } from '@/arkham/types/Target'
 import type { EntityKind, EntityRef, QuestionEnvelope } from './types'
@@ -387,7 +388,7 @@ function resolveEntity(
   if (normalized === 'ScarletKey') {
     const sk = game.scarletKeys?.[id]
     return entityRef('scarletKey', id, {
-      cardCode: sk ? sk.id : fallbackCardCode,
+      cardCode: sk ? scarletKeyFace(sk) : fallbackCardCode,
       cardId: sk?.cardId ?? null,
       inPlay: Boolean(sk),
       isGhost: !sk,

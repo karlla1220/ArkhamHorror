@@ -45,6 +45,10 @@ export function normalizeCardCode(code: string | null | undefined): string | nul
   return code.replace(/^c/, '')
 }
 
+/** A back with no record of its own borrows its front's (buildCardIndex): what the back prints is under `back_*`. */
+export const isBorrowedBack = (code: string, record: ArkhamDBCard) =>
+  code.endsWith('b') && record.code !== code
+
 export function lookupCardName(
   dbCards: CardLookup | null | undefined,
   cardCode: string | null | undefined,
@@ -56,7 +60,7 @@ export function lookupCardName(
       dbCards.getDbCard?.(norm) ??
       dbCards.dbCardsIndex?.get(norm) ??
       dbCards.dbCardsIndex?.get(norm.replace(/b$/, ''))
-    if (rec?.name) return rec.name
+    if (rec?.name) return (isBorrowedBack(norm, rec) && rec.back_name) || rec.name
   }
   return fallback ?? norm ?? ''
 }

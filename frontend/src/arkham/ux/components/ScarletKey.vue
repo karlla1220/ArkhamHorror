@@ -4,7 +4,9 @@ import { Game } from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 import { cardImage } from '@/arkham/cardImages'
-import { useOpenChoices } from '@/arkham/composables/useCardView'
+import { useCardView, useOpenChoices } from '@/arkham/composables/useCardView'
+import { useFinePointer } from '@/arkham/composables/useLayout'
+import AttachmentName from '@/arkham/ux/components/AttachmentName.vue'
 import * as Arkham from '@/arkham/types/ScarletKey'
 import TokenPool from '@/arkham/ux/components/TokenPool.vue';
 
@@ -21,10 +23,8 @@ const emit = defineEmits<{
   choose: [value: number]
 }>()
 
-const image = computed(() => {
-  const { id, stability } = props.scarletKey
-  return cardImage(id, stability === 'Unstable' ? 'b' : '')
-})
+const code = computed(() => Arkham.scarletKeyFace(props.scarletKey))
+const image = computed(() => cardImage(code.value))
 
 const id = computed(() => props.scarletKey.id)
 
@@ -66,8 +66,13 @@ function isAbility(v: Message): v is AbilityLabel {
 
 // Its abilities are rows of its choices (useOpenChoices), not buttons under it.
 const openChoices = useOpenChoices(() => props.game, () => props.playerId)
+// A finger has no hover overlay to read a card by: a tap that answers nothing opens its card view.
+const cardView = useCardView()
+const finePointer = useFinePointer()
 function press() {
-  if (!openChoices(id.value, id.value, abilities.value.length > 0, cardAction.value)) choose(cardAction.value)
+  if (openChoices(id.value, code.value, abilities.value.length > 0, cardAction.value)) return
+  if (cardAction.value !== -1) choose(cardAction.value)
+  else if (!finePointer.value) cardView.open({ entityId: id.value, code: code.value })
 }
 
 const abilities = computed(() => {
@@ -85,17 +90,19 @@ const abilities = computed(() => {
 </script>
 
 <template>
-  <div class="scarletKey" :class="{attached}">
+  <div class="scarletKey" :class="{ attached, attachment: attached }">
     <div class="scarletKey-card">
-      <div class="image-container">
+      <!-- .self: a press on the margin round an attached strip, which a finger gets (AttachmentName.vue) -->
+      <div class="image-container" :class="{ 'attachment-face': attached }" @click.self="attached && press()">
         <img :src="image"
           :data-id="scarletKey.id"
-          :class="{'scarletKey--can-interact': cardAction !== -1 }"
+          :class="{ 'scarletKey--can-interact': cardAction !== -1, 'attachment-strip': attached }"
           :data-crossed-off="crossedOff"
           class="card scarletKey"
           @click="press"
         />
-        <div class="pool">
+        <AttachmentName v-if="attached" :card-code="code" />
+        <div class="pool" :class="{ 'attachment-pool': attached }">
           <TokenPool :tokens="scarletKey.tokens" :target="{ tag: 'ScarletKeyTarget', contents: scarletKey.id }" />
         </div>
       </div>
@@ -143,6 +150,10 @@ const abilities = computed(() => {
   flex-direction: column;
 }
 
+.attached .scarletKey-card {
+  width: 100%;
+}
+
 .button{
   margin-top: 2px;
   border: 0;
@@ -182,10 +193,5 @@ const abilities = computed(() => {
   &:not(:has(.key--can-interact)) {
     pointer-events: none;
   }
-}
-
-.attached .pool {
-  top: auto;
-  bottom: 5%;
 }
 </style>

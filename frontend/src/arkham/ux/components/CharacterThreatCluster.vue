@@ -65,7 +65,7 @@ function enemyTokens(enemy: Enemy) {
 }
 
 function hasAttached(enemy: Enemy) {
-  return [enemy.treacheries, enemy.assets, enemy.events, enemy.skills].some((ids) => ids.length > 0)
+  return [enemy.scarletKeys, enemy.treacheries, enemy.assets, enemy.events, enemy.stories, enemy.skills].some((ids) => ids.length > 0)
 }
 
 function enemyTooltip(enemy: Enemy): string {

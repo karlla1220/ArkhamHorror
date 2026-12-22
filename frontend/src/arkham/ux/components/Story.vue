@@ -10,6 +10,7 @@ import * as ArkhamGame from '@/arkham/types/Game'
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message'
 import { cardImage } from '@/arkham/cardImages'
 import { useCardFlip } from '@/arkham/composables/useCardFlip'
+import AttachmentName from '@/arkham/ux/components/AttachmentName.vue'
 import Token from '@/arkham/ux/components/Token.vue'
 import { readTokenBag } from '@/arkham/types/TokenBag'
 import * as Arkham from '@/arkham/types/Story'
@@ -21,17 +22,16 @@ export interface Props {
   story: Arkham.Story
   playerId: string
   atLocation?: boolean
+  attached?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { atLocation: false })
+const props = withDefaults(defineProps<Props>(), { atLocation: false, attached: false })
 const emit = defineEmits<{
   choose: [value: number]
 }>()
 
-const image = computed(() => {
-  const { art, flippedArt, flipped } = props.story
-  return cardImage(flipped ? flippedArt : art)
-})
+const code = computed(() => (props.story.flipped ? props.story.flippedArt : props.story.art))
+const image = computed(() => cardImage(code.value))
 
 const { displayedImage, flipping } = useCardFlip(image)
 
@@ -42,11 +42,11 @@ const finePointer = useFinePointer()
 const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 // The board's one card view (CardViewHost) shows this card when asked.
 const cardView = useCardView()
-const openView = () => cardView.open({ entityId: id.value, code: props.story.flipped ? props.story.flippedArt : props.story.art })
+const openView = () => cardView.open({ entityId: id.value, code: code.value })
 // Its abilities are rows of its choices (useOpenChoices), not buttons under it.
 const openChoices = useOpenChoices(() => props.game, () => props.playerId)
 function onCardClick() {
-  if (openChoices(id.value, props.story.flipped ? props.story.flippedArt : props.story.art, abilities.value.length > 0, cardAction.value)) return
+  if (openChoices(id.value, code.value, abilities.value.length > 0, cardAction.value)) return
   if (directAction.value !== -1) emit('choose', directAction.value)
   else if (!finePointer.value) openView()
 }
@@ -133,18 +133,20 @@ const sealedChaosTokens = computed(() => props.story.sealedChaosTokens ?? [])
 </script>
 
 <template>
-  <div class="story">
+  <div class="story" :class="{ attachment: attached }">
     <div class="story-card">
-      <div class="image-container">
+      <!-- .self: a press on the margin round an attached strip, which a finger gets (AttachmentName.vue) -->
+      <div class="image-container" :class="{ 'attachment-face': attached }" @click.self="attached && onCardClick()">
         <img :src="displayedImage"
           :data-id="story.id"
-          :class="{'story--can-interact': directAction !== -1, 'card--flipping': flipping }"
+          :class="{'story--can-interact': directAction !== -1, 'card--flipping': flipping, 'attachment-strip': attached }"
           :data-crossed-off="crossedOff"
           :data-checkmarks="JSON.stringify(checkmarks)"
           class="card story"
           @click="onCardClick"
         />
-        <div class="pool" v-if="hasPool">
+        <AttachmentName v-if="attached" :card-code="code" />
+        <div class="pool" :class="{ 'attachment-pool': attached }" v-if="hasPool">
           <TokenPool :tokens="storyTokens" :target="{ tag: 'StoryTarget', contents: story.id }" />
         </div>
         <div class="sealed-tokens" v-if="sealedChaosTokens.length > 0">
@@ -208,6 +210,14 @@ const sealedChaosTokens = computed(() => props.story.sealedChaosTokens ?? [])
 .story-card {
   display: flex;
   flex-direction: column;
+}
+
+.attachment .story-card {
+  width: 100%;
+}
+
+.attachment .image-container {
+  place-content: stretch;
 }
 
 .button{

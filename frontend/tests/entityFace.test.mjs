@@ -44,7 +44,7 @@ test('entityFace: each row of the rule, and what follows it', async (t) => {
   // The Stranger 2b: its name, text and art all come from its back.
   const db = {
     dbCardsIndex: new Map([
-      ['03047b', { name: '이방인', back_name: '길은 내 것이다', text: '<b>목표</b> - 진행합니다.', back_text: '“<b>강제</b> - 나간 후: 테스트.”' }],
+      ['03047b', { code: '03047b', name: '이방인', back_name: '길은 내 것이다', text: '<b>목표</b> - 진행합니다.', back_text: '“<b>강제</b> - 나간 후: 테스트.”' }],
     ]),
   }
   const ref = { kind: 'act', id: 'c03047b', cardCode: 'c03047b', isGhost: true, face: 'back' }
@@ -56,6 +56,9 @@ test('entityFace: each row of the rule, and what follows it', async (t) => {
 
   // The skill test draws physical cards by the same rule: a completed act on its back, an
   // unrevealed location as the board draws it, anything else untouched.
+  // A story coded by its back has its front's record: named by the back.
+  const story = { code: '88024', name: '앞면', back_name: '소포 배달' }
+  assert.equal(cd.lookupCardName({ dbCardsIndex: new Map([['88024', story], ['88024b', story]]) }, 'c88024b'), '소포 배달')
   assert.equal(cardOnFace(game, card('cardAct2', 'c03047b')).contents.cardCode, 'c03047bb')
   assert.equal(cardOnFace(game, card('cardL1', 'c03052')).contents.cardCode, 'c03052b')
   assert.equal(cardOnFace(game, card('cardL2', 'c03049')).contents.cardCode, 'c03049')

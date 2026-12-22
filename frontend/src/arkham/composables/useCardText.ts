@@ -1,17 +1,20 @@
 import { computed, type Ref } from 'vue'
 import { replaceArkhamDbText } from '@/arkham/helpers'
-import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { isBorrowedBack, lookupCardName } from '@/arkham/interpreter/choiceDisplay'
 import { useDbCardStore } from '@/stores/dbCards'
 
 /* A card's printed face, read from the card database: what the reveal screen and
  * the card view print beside the art. The code may carry the `c` prefix of a
- * backend CardCode; `flipped` reads the back side when the database has one. */
-export function useCardText(code: Ref<string>, flipped: Ref<boolean>, fallbackTitle: Ref<string> = computed(() => '')) {
+ * backend CardCode; `asked` reads the back side when the database has one. */
+export function useCardText(code: Ref<string>, asked: Ref<boolean>, fallbackTitle: Ref<string> = computed(() => '')) {
   const dbCards = useDbCardStore()
   const cleanCode = computed(() => code.value.replace(/^c/, ''))
   const dbCard = computed(
-    () => dbCards.getDbCard(flipped.value ? `${cleanCode.value}b` : cleanCode.value) ?? dbCards.getDbCard(cleanCode.value) ?? null,
+    () => dbCards.getDbCard(asked.value ? `${cleanCode.value}b` : cleanCode.value) ?? dbCards.getDbCard(cleanCode.value) ?? null,
   )
+
+  // The back by its own code too (a story's `88024b`): its record is the front's.
+  const flipped = computed(() => asked.value || (dbCard.value !== null && isBorrowedBack(cleanCode.value, dbCard.value)))
 
   const title = computed(() => {
     if (flipped.value && dbCard.value?.back_name) return dbCard.value.back_name

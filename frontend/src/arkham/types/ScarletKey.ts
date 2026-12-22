@@ -16,6 +16,8 @@ export type ScarletKey = {
   meta?: Record<string, unknown>
 }
 
+/** The code of the side it shows: the back of the card is its Unstable side, always the one up on an enemy. */
+export const scarletKeyFace = ({ id, stability }: Pick<ScarletKey, 'id' | 'stability'>) => (stability === 'Unstable' ? `${id}b` : id)
 
 export const scarletKeyDecoder = JsonDecoder.object<ScarletKey>({
   id: JsonDecoder.string(),

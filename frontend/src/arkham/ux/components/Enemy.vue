@@ -33,7 +33,6 @@ import Story from '@/arkham/ux/components/Story.vue'
 import { useActionHub } from '@/arkham/composables/useActionHub'
 import SwarmPile from '@/arkham/ux/components/SwarmPile.vue'
 import { useFinePointer } from '@/arkham/composables/useLayout'
-import ScarletKey from '@/arkham/ux/components/ScarletKey.vue';
 import * as Arkham from '@/arkham/types/Enemy'
 import { Source } from '@/arkham/types/Source'
 import { isManifestedSpiritEnemy } from '@/arkham/spiritVisuals';
@@ -598,30 +597,8 @@ function onDrop(event: DragEvent) {
         </div>
 
       </template>
-      <!-- Keys come first: they are pulled up over whatever precedes them (see
-           the negative margin below), so they must overlap the enemy card
-           itself rather than hiding an attached treachery/asset/event. -->
-      <ScarletKey
-        v-for="(skId, idx) in enemy.scarletKeys"
-        :scarletKey="game.scarletKeys[skId]"
-        :game="game"
-        :playerId="playerId"
-        :key="skId"
-        @choose="choose"
-        :attached="true"
-        :style="{ 'z-index': enemy.scarletKeys.length - idx }"
-      />
       <img v-for="card in referenceCards" :src="cardImage(card)" :key="card" class="attached card" />
       <EnemyAttachments :enemy="enemy" :game="game" :playerId="playerId" @choose="$emit('choose', $event)" />
-      <Story
-        v-for="storyId in enemy.stories"
-        :key="storyId"
-        :story="game.stories[storyId]"
-        :game="game"
-        :playerId="playerId"
-        :atLocation="true"
-        @choose="choose"
-      />
 
       <template v-if="debug.active">
         <button class="debug-open" @click="debugging = true">{{ $t('enemy.debug') }}</button>
@@ -640,10 +617,6 @@ function onDrop(event: DragEvent) {
   object-position: bottom;
   height: calc(var(--card-width) * 0.6);
   margin-top: 2px;
-}
-
-:deep(.scarletKey) {
-  margin-top: calc(var(--card-width) * -0.4);
 }
 
 .enemy--can-interact {
