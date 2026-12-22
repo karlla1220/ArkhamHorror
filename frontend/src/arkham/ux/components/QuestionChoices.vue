@@ -487,12 +487,14 @@ i.iconSkillAgility:before {
    lit on the dark panel (AGENTS.md, Screen rules: text choices, dark candlelit). */
 .fs .question-choices button,
 .fs .question-choices a.button {
-  display: grid;
-  grid-template-columns: 2.6rem minmax(0, 1fr);
-  align-items: center;
+  /* A block, its icon set in the left padding: as a grid or a flex row each icon inside the words
+     ("{skull} 선택") was a cell of its own, and the words after it fell to the next line. */
+  position: relative;
+  display: block;
+  align-content: center;
   /* The old bar's height and type: the paper changed the colour, not how much it reads. */
   min-height: 3.25rem;
-  padding: 6px 14px 6px 0;
+  padding: 6px 14px 6px 2.6rem;
   border: 1px solid rgba(60, 32, 10, 0.6);
   border-radius: 5px;
   background:
@@ -509,12 +511,14 @@ i.iconSkillAgility:before {
   text-transform: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.fs .question-choices button::before,
+.fs .question-choices button:not(.connection-choice)::before,
 .fs .question-choices a.button::before {
-  align-self: stretch;
+  position: absolute;
+  inset: 6px auto 6px 0;
+  width: calc(2.6rem - 12px);
   display: grid;
   place-items: center;
-  margin: 0 12px 0 0;
+  margin: 0;
   border-right: 1px solid rgba(60, 32, 10, 0.28);
   color: #3c200a;
   font-size: 1.1em;
