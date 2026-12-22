@@ -422,6 +422,22 @@ export function basicTestHint(c: InterpretedChoice, game: Game, investigatorId: 
   return null
 }
 
+const ownerOf = (a: { controller: string | null; owner: string | null } | undefined) => a?.controller ?? a?.owner ?? null
+
+/** An asset target's controller, when the pick holds assets of more than one investigator (Reality
+ * Acid reaches everyone's at the location): then every asset row says whose it is, the asker's own
+ * too, as 내 카드. Null when all the assets are one investigator's, and for any other target. An asset left at a
+ * location with no controller (Dexter Drake's elder sign reaches those) goes by its owner. */
+export function choiceOwnerName(c: InterpretedChoice, choices: InterpretedChoice[], game: Game, investigatorId: string | null, t: TranslateFn): string | null {
+  const controllerOf = (x: InterpretedChoice) => (x.targetRef?.kind === 'asset' ? ownerOf(game.assets?.[x.targetRef.id]) : null)
+  const controller = controllerOf(c)
+  const owners = new Set(choices.map(controllerOf).filter((o) => o !== null))
+  if (!controller || owners.size < 2) return null
+  if (controller === investigatorId) return t('hud.target.controlledByYou')
+  const inv = game.investigators?.[controller]
+  return inv ? t('hud.target.controlledBy', { name: localizedInvestigatorName(inv.name.title) }) : null
+}
+
 /** A choice row's title, `동사 · 대상`: the same words on the action menu, the card sheet,
  * the generic choice screen and the trigger lists. */
 export function choiceRowTitle(
