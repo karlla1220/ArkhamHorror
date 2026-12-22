@@ -110,15 +110,17 @@ tokens revealed outside a test, cards shown or searched) changes the screen, nev
 | surface | nothing face up | tokens or cards face up |
 |---|---|---|
 | triggers, forcedTriggers | TriggerFocusModal: its sheet or scene | TriggerFocusModal as the reveal: what lies face up, the triggers under it, the skip at its foot |
-| genericChoice | GenericChoiceModal (ChoiceModal for what it defers) | ChoiceModal |
+| genericChoice | GenericChoiceModal (TargetPromptBar when `targetsOnMap`; ChoiceModal for what it defers) | ChoiceModal |
 | targetPrompt, a triggered action | TargetPromptBar | ChoiceModal |
 | cardReveal, structuredPicker | ChoiceModal | ChoiceModal |
 
 A discard pile or a revealed deck top that every trigger is about opens its own list instead (`pile`).
 
-Within `targetPrompt`, `targetsOnMap` says where it is picked: every choice a target the
-map draws (a location, or an enemy at one) or the done/skip → on the map (its other cards
-dim, the list stands in the board's top-right stack); anything else → the list in front.
+Within `targetPrompt` and `genericChoice`, `targetsOnMap` says where it is picked: every choice
+a target the map draws (a location, or an enemy at one), a plain button or the done/skip → on the
+map (its other cards dim, the asking card stays lit, a bar across the map's top asks and holds the
+buttons; when the map cannot show every target at once, or a button stands beside them, the bar
+lists the targets, numbered as on the map); anything else → the list in front.
 
 Rows 8–15 read which kinds a question holds, not only its own tag: the backend asks a
 triggered action, a target pick and a menu all as `ChooseOne`, so the kinds (each read

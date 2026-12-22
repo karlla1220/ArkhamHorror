@@ -455,6 +455,7 @@ function onDrop(event: DragEvent) {
 
 <template>
   <div class="enemy--outer" :class="{oversized, 'focus-target': boardHighlight.isFocusedTarget(enemy.id)}" :data-enemy-id="enemy.id" v-bind="cardDrop">
+    <span v-if="boardHighlight.targetNumber(enemy.id) !== null" class="target-number" aria-hidden="true">{{ boardHighlight.targetNumber(enemy.id) }}</span>
     <div class="enemy">
       <Story v-if="enemyStory && !flipping" :story="enemyStory" :game="game" :playerId="playerId" @choose="choose"/>
       <template v-else>

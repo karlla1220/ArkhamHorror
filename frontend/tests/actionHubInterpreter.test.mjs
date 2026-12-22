@@ -126,6 +126,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     isGenericChoiceModalQuestion,
     isTargetPromptHandledByHud,
     targetsOnMap,
+    questionScreen,
     parseScenarioReferenceLines,
     questionConcernsSkillTest,
     resultsLeft,
@@ -923,7 +924,10 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(mapOf([['LocationTarget', 'loc-1'], ['EnemyTarget', 'enemy-unengaged']]), true, 'an enemy at a location')
     assert.equal(mapOf([['LocationTarget', 'loc-1'], ['EnemyTarget', 'enemy-on-teammate']]), false, 'an engaged enemy is in the HUD')
     const labelled = onMapGame([['LocationTarget', 'loc-1']], [{ tag: 'Label', label: '$some.option', messages: [] }])
-    assert.equal(targetsOnMap(labelled, interpretGameChoices(labelled, PLAYER_1)), false, 'a labelled option keeps the list in front')
+    assert.equal(targetsOnMap(labelled, interpretGameChoices(labelled, PLAYER_1)), true, 'a plain button stands beside them on the bar')
+    assert.equal(questionScreen(labelled, PLAYER_1), 'targetPrompt')
+    const inHud = onMapGame([['InvestigatorTarget', 'inv-1']], [{ tag: 'Label', label: '$some.option', messages: [] }])
+    assert.equal(questionScreen(inHud, PLAYER_1), 'genericChoice', 'a target off the map keeps the list in front')
 
     // 5. Mulligan (doneWithMulligan + in-hand TargetLabels) -> non-blocking TargetPromptBar (NOT blocking modal)
     const mulliganGame = makeBaseGame({

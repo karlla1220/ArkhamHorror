@@ -592,7 +592,9 @@ function triggerChoice(index: number) {
     position: fixed;
     top: auto;
     bottom: calc(var(--foot-hand) + var(--foot-strip) + var(--foot-row) + 8px);
+    /* As wide as the screen: a trigger's name and cost are read whole. */
     right: 6px;
+    left: 6px;
     width: auto;
     height: auto;
     background: none;
@@ -607,7 +609,10 @@ function triggerChoice(index: number) {
     top: auto;
     bottom: 0;
     right: 0;
-    width: 220px;
+    left: 0;
+    width: auto;
+    max-width: 460px;
+    margin-left: auto;
     max-height: 45dvh;
   }
 }

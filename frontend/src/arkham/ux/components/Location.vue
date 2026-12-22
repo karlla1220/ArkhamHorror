@@ -749,6 +749,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :data-rotation="uiRotation || undefined"
             :[CARD_FLIGHT_ATTR]="location.cardId"
           >
+            <span v-if="boardHighlight.targetNumber(location.id) !== null" class="target-number" aria-hidden="true">{{ boardHighlight.targetNumber(location.id) }}</span>
             <Story
               v-if="locationStory"
               :story="locationStory"

@@ -99,16 +99,17 @@ export function mapCameraSettled(): Promise<void> {
 }
 
 /* Scroll .location-cards-scroller so the union of `els` lies comfortably inside the visible
- * map viewport before applying the attack camera zoom. Leaves panning maps alone; capped. */
-export function revealMapElements(els: readonly Element[]): Promise<void> {
+ * map viewport before applying the attack camera zoom. Leaves panning maps alone; capped.
+ * `topInset`: what covers the view's top (the target bar). */
+export function revealMapElements(els: readonly Element[], topInset = 0): Promise<void> {
   if (els.length === 0) return Promise.resolve()
   const scroller = els[0].closest<HTMLElement>('.location-cards-scroller')
   if (!scroller || scroller.dataset.panning !== undefined) return Promise.resolve()
   const s = scroller.getBoundingClientRect()
   const viewLeft = s.left + scroller.clientLeft
-  const viewTop = s.top + scroller.clientTop
+  const viewTop = s.top + scroller.clientTop + topInset
   const viewW = scroller.clientWidth
-  const viewH = scroller.clientHeight
+  const viewH = scroller.clientHeight - topInset
   let left = Infinity
   let top = Infinity
   let right = -Infinity

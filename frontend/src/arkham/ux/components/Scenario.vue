@@ -3938,7 +3938,8 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
   position: absolute;
   grid-row: 2;
   grid-column: -2;
-  top: 10px;
+  /* Under the target bar while one spans the board's top (TargetPromptBar sets its height). */
+  top: calc(10px + var(--target-bar-height, 0px));
   right: 12px;
   width: min(340px, calc(100% - 24px));
   z-index: 50;
@@ -3955,10 +3956,10 @@ const referenceAutoOpen = computed<boolean>(() => onlyChoicesAbout(actionHub.hub
    open): the pills go under the chip's head, over the mirror, which folds away. */
 @container scenario-body (max-width: 720px) {
   .focus-pill-stack {
-    top: 68px;
+    top: calc(68px + var(--target-bar-height, 0px));
   }
 }
-/* Phone: a narrow column on the right, so a list of map targets leaves the map to tap. */
+/* Phone: a narrow column on the right, leaving the map to tap. */
 @media (max-width: 1100px) {
   .focus-pill-stack {
     width: min(170px, 46vw);

@@ -17,6 +17,7 @@ import GameLogEntry from '@/arkham/ux/components/GameLogEntry.vue'
 import LogGroupBlock from '@/arkham/ux/components/LogGroupBlock.vue'
 import { groupLogEntries, type LogEntry } from '@/arkham/types/GameLog'
 import { forSeat } from '@/arkham/logNews'
+import type { Treachery } from '@/arkham/types/Treachery'
 
 const props = withDefaults(
   defineProps<{
@@ -33,6 +34,8 @@ const props = withDefaults(
        presentation choice -- "this line is about your hand, not the table's" --
        and not a confidentiality boundary. Treat it as such. */
     playerId?: string | null
+    /* The Peril cards hidden from this seat: a row names one 위험 카드 until it resolves. */
+    perils?: readonly Treachery[]
     /* The first game step of the scenario being played. An entry below it is
        from an earlier scenario, so it offers no undo -- undoing to one rewinds
        the campaign out of the scenario it is in (#6079). Null means the log has
@@ -40,7 +43,7 @@ const props = withDefaults(
        stays, and the server is the one that refuses. */
     scenarioFirstStep?: number | null
   }>(),
-  { canUndo: false, canChat: false, playerId: null, scenarioFirstStep: null },
+  { canUndo: false, canChat: false, playerId: null, perils: () => [], scenarioFirstStep: null },
 )
 
 const emit = defineEmits<{
@@ -61,7 +64,7 @@ function send() {
 }
 
 /* An entry addressed to one seat is hidden from the others (a draw reads with no card, seatEntry). */
-const forThisSeat = computed(() => forSeat(props.entries, props.playerId))
+const forThisSeat = computed(() => forSeat(props.entries, props.playerId, props.perils))
 
 /* Everything loaded, not a fixed window. The server already bounds the opening
    payload to its tail; once a reader has deliberately paged further back, the

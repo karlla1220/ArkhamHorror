@@ -25,6 +25,9 @@ export interface BoardHighlightStore {
   setHoverIds: (ids: Iterable<string>) => void
   clearHover: () => void
   setFocusedTargets: (category: ActionCategory | null, ids: Iterable<string>) => void
+  /** The numbers the target bar's rows and their cards on the map share (null: no list, none). */
+  setTargetNumbers: (ids: readonly string[] | null) => void
+  targetNumber: (id: string | null | undefined) => number | null
   clearFocusedTargets: () => void
   isHovered: (id: string | null | undefined) => boolean
   isFocusedTarget: (id: string | null | undefined) => boolean
@@ -129,6 +132,12 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     activeCategory.value = category
     focusedTargetIds.value = new Set(ids)
   }
+
+  const targetNumbers = ref<ReadonlyMap<string, number>>(new Map())
+  const setTargetNumbers = (ids: readonly string[] | null) => {
+    targetNumbers.value = new Map((ids ?? []).map((id, i) => [id, i + 1]))
+  }
+  const targetNumber = (id: string | null | undefined) => (id ? targetNumbers.value.get(id) ?? null : null)
 
   const clearFocusedTargets = () => {
     activeCategory.value = null
@@ -257,6 +266,8 @@ export function createBoardHighlightStore(): BoardHighlightStore {
     clearHover,
     setFocusedTargets,
     clearFocusedTargets,
+    setTargetNumbers,
+    targetNumber,
     isHovered,
     isFocusedTarget,
     isHighlighted,

@@ -1,3 +1,4 @@
+import { encounterBack } from '@/arkham/cardArt'
 import { cardArt, cardImage } from '@/arkham/cardImages'
 import { lookupCardName, resolveEntityArtId } from '@/arkham/interpreter/choiceDisplay'
 import { resolveSourceEntity } from '@/arkham/interpreter/protocolEnvelope'
@@ -7,6 +8,7 @@ import { asCardCode } from '@/arkham/types/Card'
 import { sourceDecoder } from '@/arkham/types/Source'
 import type { Game } from '@/arkham/types/Game'
 import type { SkillTest } from '@/arkham/types/SkillTest'
+import type { Treachery } from '@/arkham/types/Treachery'
 
 /* Why a skill test is happening, said before the test screen opens and kept as
  * its header: a test that just appears is the single biggest "what happened?"
@@ -62,12 +64,17 @@ function kindOf(ref: EntityRef | null, game: Game, test: SkillTest): CauseKind {
   }
 }
 
-export function skillTestCause(game: Game, test: SkillTest, dbCards: CardLookup | null | undefined): SkillTestCause {
+/** `perils`: the Peril cards hidden from this viewer (hiddenPerils); a test one of them asks for
+ *  is caused by an encounter back, named `perilName`. */
+export function skillTestCause(game: Game, test: SkillTest, dbCards: CardLookup | null | undefined, perils: Treachery[], perilName: string): SkillTestCause {
   // The skill test keeps its source as raw JSON; decode it like every other source.
   const decoded = sourceDecoder.decode(test.source)
   const ref = 'value' in decoded ? resolveSourceEntity(game, decoded.value) : null
   const kind = kindOf(ref, game, test)
   const sourceCard = test.sourceCard ? game.cards[test.sourceCard] : undefined
+  if (perils.some((t) => t.id === ref?.id || t.cardId === test.sourceCard)) {
+    return { kind, art: null, image: encounterBack(), name: perilName, sideways: false, investigatorId: test.investigator, entityId: null }
+  }
   const art = resolveEntityArtId(game, ref) ?? (sourceCard ? cardArt(asCardCode(sourceCard)) : null)
   return {
     kind,
