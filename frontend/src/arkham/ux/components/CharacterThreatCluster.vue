@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/ux/components/TokenPool.vue'
 import SceneEnemyFace from '@/arkham/ux/components/SceneEnemyFace.vue'
+import Treachery from '@/arkham/ux/components/Treachery.vue'
 import SwarmPile from '@/arkham/ux/components/SwarmPile.vue'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { cardArt, cardImage } from '@/arkham/cardImages'
@@ -61,6 +62,10 @@ function canEngage(enemy: Enemy): boolean {
 function enemyTokens(enemy: Enemy) {
   const { Damage: _damage, ...rest } = enemy.tokens ?? {}
   return rest
+}
+
+function attachedTo(enemy: Enemy) {
+  return enemy.treacheries.map((id) => props.game.treacheries[id]).filter(Boolean)
 }
 
 function enemyTooltip(enemy: Enemy): string {
@@ -145,6 +150,18 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
       />
     </button>
     <SwarmPile :host="enemy" :game="game" :playerId="playerId" side="left" @choose="emit('choose', $event)" />
+    <!-- What is attached to it, as under an enemy on the map. After the pile, which measures the element before it. -->
+    <div v-if="attachedTo(enemy).length > 0" class="engaged-enemy-attachments">
+      <Treachery
+        v-for="treachery in attachedTo(enemy)"
+        :key="treachery.id"
+        :treachery="treachery"
+        :game="game"
+        :playerId="playerId"
+        :attached="true"
+        @choose="emit('choose', $event)"
+      />
+    </div>
     </template>
   </div>
 </template>
@@ -217,6 +234,17 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
    stands clear of that region instead of riding up over it: where the swarm ends shows. */
 .swarm-pile--fanned + .engaged-enemy-thumb {
   margin-top: calc(var(--scene-enemy-width) * 0.217 + 8px);
+}
+
+/* Under its enemy's discs; the next card stands clear of it (no riding up), so its name shows. */
+.engaged-enemy-attachments {
+  width: var(--scene-enemy-width);
+  position: relative;
+  z-index: 1;
+}
+
+.engaged-enemy-attachments + .engaged-enemy-thumb {
+  margin-top: calc(var(--scene-enemy-width) * 0.217 + 2px);
 }
 
 /* Hovered (here or anywhere that hovers this enemy): on top of its neighbours, whole. */

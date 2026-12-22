@@ -1245,7 +1245,7 @@ img.card.source-highlight {
      foot and its name and art stay in view. A hover changes nothing (it spread a tucked column, and
      the longer column moved the whole map). */
   flex-direction: column;
-  max-height: calc(var(--card-width) * 0.8 / var(--card-aspect) * 3 + 20px);
+  max-height: calc(var(--card-width) * 0.8 / var(--card-aspect) * 3 + 20px + var(--strips-room, 0px));
   min-width: calc(var(--card-width) * 0.8);
   height: fit-content;
   > * {
@@ -1262,6 +1262,10 @@ img.card.source-highlight {
   /* an enemy's small scene card is wide: it keeps its own width (Enemy.vue) */
   &:deep(.card.card--scene) {
     width: var(--scene-enemy-width) !important;
+  }
+  /* a treachery attached to an enemy is as wide as the enemy (Treachery.vue) */
+  &:deep(.card.attached.treachery-strip) {
+    width: 100% !important;
   }
   &:deep(.pool) {
     height: fit-content;
@@ -1334,6 +1338,11 @@ img.card.source-highlight {
 
 .location-asset-column {
   grid-area: assetsAndEnemies;
+}
+
+/* Room for the strips attached to its enemies before they tuck: their names are at the foot, which a tuck covers. */
+.location-asset-column:has(.treachery-strip) {
+  --strips-room: calc(var(--attachment-strip-height) * 2);
 }
 
 /* A massive enemy is half as large again; its tokens keep their size (--scene-enemy-token is set on :root). */
@@ -1537,9 +1546,9 @@ img.card.source-highlight {
   z-index: var(--z-index-10);
 }
 
-/* Centred under the card. An attached treachery's strip is as wide as the card and tucks under the
-   discs hanging off a scene tile's bottom corners (nothing is printed under them); the location
-   column is lifted over this one so the discs stay on top. */
+/* Centred under the card. An attached treachery's strip (Treachery.vue) is as wide as the card and tucks
+   under the discs hanging off a scene tile's bottom corners; the location column is lifted over this one
+   so the discs stay on top. */
 .attachments {
   grid-area: attachments;
   display: flex;
@@ -1547,22 +1556,6 @@ img.card.source-highlight {
   align-items: center;
   /* takes the card's width, never gives it one (a strip at 100% would size the column by its image) */
   contain: inline-size;
-
-  & :deep(.treachery.attached) {
-    align-self: stretch;
-    width: auto;
-  }
-  & :deep(.treachery.attached > .treachery-face) {
-    width: 100%;
-  }
-  & :deep(.treachery-face > .card.attached) {
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    height: auto;
-    /* the strip's shape as it was at the card's width (--card-width x 0.6) */
-    aspect-ratio: 5 / 3;
-  }
 
   &:deep(.exhausted) {
     padding: 0;

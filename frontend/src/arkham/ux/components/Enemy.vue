@@ -621,7 +621,6 @@ function onDrop(event: DragEvent) {
         :game="game"
         :playerId="playerId"
         :attached="true"
-        :class="{ 'small-treachery': atLocation }"
         @choose="$emit('choose', $event)"
       />
       <Asset
@@ -673,10 +672,6 @@ function onDrop(event: DragEvent) {
 </template>
 
 <style scoped>
-.small-treachery :deep(.card) {
-  height: calc(var(--card-width) * 0.35);
-}
-
 :deep(.event) img {
   object-fit: cover;
   object-position: bottom;
