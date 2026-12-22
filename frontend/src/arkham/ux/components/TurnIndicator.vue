@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import LineIcon from '@/arkham/ux/components/LineIcon.vue'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
 import { hiddenPerils, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { portraitThumb } from '@/arkham/cardImages'
 import { sharedLeadChoice } from '@/arkham/leadChoice'
@@ -74,7 +75,10 @@ const name = computed(() => (subject.value ? localizedInvestigatorName(subject.v
 
 // What they are looking at. Not their whole action turn, not a test (its own screen
 // is shared), not an agenda or act being resolved (the spotlight shows it).
+const playback = useLogPlayback()
 const mirror = computed(() => {
+  // What it asks tells the tokens still on their reel.
+  if (playback.unrevealed.value.size > 0) return []
   const seat = waitingOn.value
   if (!seat || seat.surface === 'actions' || onTestStep(seat)) return []
   // Shown in full by the agenda/act spotlight or the lead's shared choice modal.

@@ -1004,7 +1004,7 @@ function chooseFromSheet(index: number) {
         @choose="chooseWizard"
       />
     </template>
-    <ChaosBagChoice v-if="chaosBagChoice" :choice="chaosBagChoice" :game="game" :playerId="playerId" @choose="choose" />
+    <ChaosBagChoice v-if="chaosBagChoice" still :choice="chaosBagChoice" :game="game" :playerId="playerId" @choose="choose" />
     <div v-if="cardPiles.length > 0" class="cardPiles">
       <div v-for="{pile, index} in cardPiles" :key="index" class="card-pile" @click="choose(index)">
         <div v-for="card in pile" :key="`${card.cardId}-${card.cardOwner ?? ''}`" class="pile-card">
@@ -1107,6 +1107,7 @@ function chooseFromSheet(index: number) {
         :playerId="playerId"
         :game="game"
         :scrutinized="focusedToken.id === scrutinizedChaosTokenId"
+        still
         @choose="choose"
       />
     </div>

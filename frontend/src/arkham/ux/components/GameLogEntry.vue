@@ -39,13 +39,14 @@ const emit = defineEmits<{
 
 // The row the board is playing now lights up; the rest of that playback stays marked.
 const playback = useLogPlayback()
-const playClass = computed(() =>
+const playClass = computed(() => [
   playback.playing.value === props.entry.seq
     ? 'log-entry--playing'
     : playback.fresh.value.has(props.entry.seq)
       ? 'log-entry--fresh'
       : null,
-)
+  { 'log-entry--unrevealed': playback.unrevealed.value.has(props.entry.seq) },
+])
 
 /* Phase banners reuse the tints from the phase rail in Scenario.vue, so the log
  * and the board agree on what "mythos" looks like. The phase is read off the
@@ -756,6 +757,11 @@ button.log-headline:focus-visible {
   .log-undo {
     transition: none;
   }
+}
+/* A token still on its reel: covered, its place kept. */
+.log-entry--unrevealed :deep(.log-token) {
+  filter: brightness(0);
+  opacity: 0.6;
 }
 /* The row the board is playing now, and the rest of that playback. */
 .log-entry--playing {

@@ -36,6 +36,13 @@ export interface BagFace {
   count: number
 }
 
+/** The bag as it stands, a count per face. */
+export function bagFaces(tokens: readonly { face: TokenFace }[]): BagFace[] {
+  const counts = new Map<TokenFace, number>()
+  for (const { face } of tokens) counts.set(face, (counts.get(face) ?? 0) + 1)
+  return [...counts].map(([face, count]) => ({ face, count }))
+}
+
 /** The faces a reel scrolls past and then stops on: `passing` cells drawn from the
  * bag in proportion to their counts, then `target`. No two neighbours share a face,
  * and the cell just before the target is not the target's face, so the stop reads as

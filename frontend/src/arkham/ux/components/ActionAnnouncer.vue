@@ -40,6 +40,9 @@ import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import { mapCameraSettled, mapEntityElement, revealMapElements, revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
+import { openDrawTokens } from '@/arkham/interpreter/chaosTokenReveal'
+import { bagFaces } from '@/arkham/skillTestPlayback'
+import TokenReelRow from '@/arkham/ux/components/fx/TokenReelRow.vue'
 import { chaosTokenImage, type TokenFace } from '@/arkham/types/ChaosToken'
 import LogPartView from '@/arkham/ux/components/LogPart.vue'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -99,6 +102,31 @@ const lockQueue = useLockQueue()
 const beforeApply = inject<Set<(next: Game) => void>>('beforeApply', new Set())
 let lastQuestions: Readonly<Record<string, unknown>> | null = props.game.question
 let firstAsks: FirstAssignment[] = []
+/* A "reveal N, choose M" outside a test: its tokens come by the reel before the seat is asked to
+ * choose, on every seat, read off the bag's open draw (the log names the kept ones only after the
+ * choice). A hidden Peril's question stays hidden, its tokens too. */
+const openDraw = (g: Game) =>
+  g.skillTest || hiddenPerils(g, props.playerId, solo.value).length > 0 ? [] : openDrawTokens(g.scenario?.chaosBag.choice)
+let lastDraw = new Set(openDraw(props.game).map((tk) => tk.id))
+let drawnRow: Row | null = null
+function openDrawRow(next: Game): Row | null {
+  const faces = openDraw(next).filter((tk) => !lastDraw.has(tk.id)).map((tk) => tk.face)
+  if (faces.length === 0) return null
+  const asked = Object.keys(next.question)
+  const inv = asked.length === 1 ? Object.values(next.investigators).find((i) => i.playerId === asked[0]) : undefined
+  const seq = (next.log.at(-1)?.contents as { seq?: number } | undefined)?.seq ?? lastSeq()
+  return {
+    a: {
+      ...bareAnnouncement('openDraw', seq + 0.5),
+      actor: inv ? localizedInvestigatorName(inv.name.title) : null,
+      portrait: inv ? portraitThumb(inv.cardCode, '', 54) : null,
+      verb: t('hud.announce.verb.drawsChaosTokens'),
+      faces, reel: true, scene: true, ids: inv ? [inv.id] : [],
+    },
+    header: false,
+    seq: seq + 0.5,
+  }
+}
 // The update its rows arrive with: who it leaves off the map (props.game is still the one before).
 let arriving: Game | null = null
 /* A place blown up (UIModifier Explosion, drawn on it by Location): it goes off as its update
@@ -119,18 +147,24 @@ function onArrive(next: Game) {
   arriving = next
   onBlast(next)
   // An undo back to the assignment's start asks nothing new.
-  const asks = next.scenarioSteps < props.game.scenarioSteps ? [] : firstAssignments(next, lastQuestions)
+  const undone = next.scenarioSteps < props.game.scenarioSteps
+  const asks = undone ? [] : firstAssignments(next, lastQuestions)
+  const drawn = undone ? null : openDrawRow(next)
   const rows = bringsRows(next)
   // Behind another screen's lock (a reveal) with no rows of its own: Game.vue queues this
   // update and replays it once the lock frees, so its asks are left to that replay.
-  if (asks.length > 0 && !rows && uiLock.value && !holding) return
+  if ((asks.length > 0 || drawn) && !rows && uiLock.value && !holding) return
   firstAsks = asks
+  drawnRow = drawn
   lastQuestions = next.question
-  if (firstAsks.length === 0 || rows) return
+  lastDraw = new Set(openDraw(next).map((tk) => tk.id))
+  if ((firstAsks.length === 0 && !drawn) || rows) return
   // No new rows, so the log watch won't run: play them here, taking the lock now so the
   // question waits for them (Game.vue reads uiLock right after the log).
   firstAsks = []
-  play(asks.map((ask) => askRow(ask, lastSeq() + 0.5)))
+  drawnRow = null
+  play([...(drawn ? [drawn] : []), ...asks.map((ask) => askRow(ask, lastSeq() + 0.5))])
+  markUnrevealed()
 }
 beforeApply.add(onArrive)
 const lastSeq = () => gameLog.value[gameLog.value.length - 1]?.seq ?? 0
@@ -151,14 +185,22 @@ const STRIKE_CONTACT_MS = 90
 const ATTACK_READY_MS = 700
 // The attacker whose wind-up the camera still holds, for its assignment's strike to go on from.
 let readyFor: string | null = null
-function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
+// What is played off the state, with no log row of its own.
+function bareAnnouncement(key: string, seq: number): Announcement {
   return {
-    key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
-    parts: null, cause: null, image: null, faces: [], ids: [ask.investigatorId], primary: ask.investigatorId,
-    effect: ask.fx, amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
-    sound: ask.damage === 0 ? 'horror' : ask.fx === 'blast' ? 'explosion' : 'claw', scene: false, phase: null, defeat: null, defeatSubject: null,
+    key, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
+    parts: null, cause: null, image: null, faces: [], reel: false, ids: [], primary: null,
+    effect: 'ring', amount: 0, horror: 0, hitArtFx: false,
+    sound: null, scene: false, phase: null, defeat: null, defeatSubject: null,
     defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
     cutin: null, cutinDefeatSound: null, consumedDefeatSeq: null,
+  }
+}
+function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
+  return {
+    ...bareAnnouncement(ASSIGN_KEY, seq), ids: [ask.investigatorId], primary: ask.investigatorId,
+    effect: ask.fx, amount: ask.damage, horror: ask.horror, tokens: false,
+    sound: ask.damage === 0 ? 'horror' : ask.fx === 'blast' ? 'explosion' : 'claw',
   }
 }
 function askRow(ask: FirstAssignment, seq: number): Row {
@@ -178,6 +220,8 @@ const SCENE_MS = 1800
 const ASSET_DEFEAT_MS = 1550
 const INVESTIGATOR_DEFEAT_MS = 2500
 const FAST_AT = 3
+// The landed tokens and their line, before what they set off.
+const REEL_HOLD_MS = 1000
 const FADE_MS = 220
 
 // The draw keys read as one verb. The drawer's row names the card and shows its art; another
@@ -209,6 +253,9 @@ interface Announcement {
   image: string | null
   // The chaos tokens it reveals, in the card's place.
   faces: TokenFace[]
+  // They come by the slot reel, big in the middle (TokenReelRow). Not the ones kept of an open
+  // draw: its reel has shown them already.
+  reel: boolean
   // The entities the row names, ringed on the board while it plays.
   ids: string[]
   // The one the 재생 모달 sits beside (logPrimaryId).
@@ -527,10 +574,13 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
   const targetInv = targetKind === 'RefInvestigator' ? (arriving ?? props.game).investigators[logRef(vars.target)?.entityId ?? ''] : undefined
   const offMap = targetInv?.eliminated ? targetInv : undefined
   const cutinBundle = buildAttackCutin(entry, key, vars, effect, damage, log, fresh)
+  const faces = key === 'log.drawsChaosTokens' && vars.tokens?.tag === 'LogList' ? vars.tokens.contents.flatMap((p) => (p.tag === 'LogToken' ? [p.contents as TokenFace] : [])) : []
+  const shownFaces = new Set(openDraw(props.game).map((tk) => tk.face))
+  const reel = faces.length > 0 && !faces.every((face) => shownFaces.has(face))
   return {
     key,
     marker: kind === 'marker',
-    scene: kind === 'scene' || cutinBundle?.cutin.mode === 'faceoff',
+    scene: kind === 'scene' || reel || cutinBundle?.cutin.mode === 'faceoff',
     phase: kind === 'scene' && key.startsWith('log.phase.') ? key.slice('log.phase.'.length) : null,
     seq: entry.seq,
     groupId: entry.group?.id ?? null,
@@ -542,14 +592,16 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : offMap && isHitFx(effect) ? cardImage(offMap.cardCode) : art ? cardImage(art) : null,
-    faces: key === 'log.drawsChaosTokens' && vars.tokens?.tag === 'LogList' ? vars.tokens.contents.flatMap((p) => (p.tag === 'LogToken' ? [p.contents as TokenFace] : [])) : [],
+    faces,
+    reel,
     ids: Object.values(vars).flatMap((part) => logRefIds(part)),
     primary: logPrimaryId(vars),
     effect,
     amount: damage,
     horror,
     hitArtFx: isHitFx(effect) && (targetKind === 'RefAsset' || !!offMap) && (damage > 0 || horror > 0),
-    sound: logSound(entry, lookupTraits),
+    // A reel sounds itself.
+    sound: reel ? null : logSound(entry, lookupTraits),
     defeat,
     defeatSubject: subject,
     defeatedInvestigatorId,
@@ -690,6 +742,17 @@ function heldHits(a: Announcement): HeldHit[] {
 const liveHeld = () =>
   new Set([...(current.value ? [current.value] : []), ...[...queue, ...[...waitingTurns].flat()].map((r) => r.a)].flatMap((a) => heldHits(a).map((h) => h.seq)))
 
+// The rows whose tokens no reel has landed yet: the one playing (until it lands), queued or waiting.
+const reelLanded = ref(false)
+function markUnrevealed() {
+  const rows = [...(current.value && !reelLanded.value ? [current.value] : []), ...[...queue, ...[...waitingTurns].flat()].map((r) => r.a)]
+  playback.unrevealed.value = new Set(rows.filter((a) => a.reel).map((a) => a.seq))
+}
+let onReelLanded = () => {}
+const reelBag = computed(() => bagFaces(props.game.scenario?.chaosBag.chaosTokens ?? []))
+// A reveal right after another's spins briefly, as a test's later tokens do.
+const reelAgain = ref(false)
+
 /* Their turn: the lock is free, or already the playback's. */
 function play(rows: Row[]) {
   waitingTurns.delete(rows)
@@ -719,6 +782,7 @@ const cameraArrives = () => nextTick().then(mapCameraSettled)
 
 onMounted(() => {
   preloadExplosion()
+  preloadSfx('reelTick', 'reelStop')
   // A press can reveal a card or echo an action before its row reaches the queue.
   preloadSfx(...Object.values(ATTACK_SOUNDS), 'claw', 'swing', 'horror', 'stamp', 'cardFlip', 'step', 'coins', 'cardDraw', 'cardPlay')
 })
@@ -956,6 +1020,8 @@ async function pump() {
       // An undo can empty the queue meanwhile.
       if (!alive || queue.length === 0) break
       const next = queue.shift()!.a
+      reelAgain.value = current.value?.reel ?? false
+      reelLanded.value = false
       // Once a backlog has built up, keep moving fast until it is cleared.
       if (queue.length + 1 >= FAST_AT) burst = true
       fast.value = burst
@@ -1028,7 +1094,13 @@ async function pump() {
       const span = isAttackFx(next.effect) && !reducedMotion()
         ? strikeSpanMs(next.effect, strikesFor(next.effect, next.amount))
         : 0
-      await wait(next.scene ? sceneMs : Math.max(span, fast.value ? FAST_MS : NORMAL_MS))
+      if (next.reel) {
+        await new Promise<void>((landed) => (onReelLanded = landed))
+        if (!alive) break
+        reelLanded.value = true
+        markUnrevealed()
+        await wait(REEL_HOLD_MS)
+      } else await wait(next.scene ? sceneMs : Math.max(span, fast.value ? FAST_MS : NORMAL_MS))
       visible.value = false
       // The fading modal is still anchored to the ring: clearing first sends it to the centre mid-fade.
       await wait(fast.value ? FADE_MS / 2 : FADE_MS)
@@ -1040,6 +1112,7 @@ async function pump() {
     current.value = null
     playback.playing.value = null
     highlight.pruneHeld(liveHeld())
+    markUnrevealed()
     pumping = false
     burst = false
     release()
@@ -1096,6 +1169,8 @@ watch(
     }
     // 할당 전 재생: after the rows, in front of the question that asks it.
     const after = (fresh[fresh.length - 1]?.seq ?? kept) + 0.5
+    if (drawnRow) rows.push(drawnRow)
+    drawnRow = null
     for (const ask of firstAsks) rows.push(askRow(ask, after))
     firstAsks = []
     for (const { a } of rows) {
@@ -1106,6 +1181,7 @@ watch(
     // Behind a reveal (or anything else queued first), these rows wait their turn.
     const cards = fresh.map((e) => ({ seq: e.seq, cards: logCardIds(e) }))
     for (const wait of lockQueue.turn(holding && uiLock.value, cards, rows, play)) waitingTurns.add(wait)
+    markUnrevealed()
   },
   { flush: 'sync' },
 )
@@ -1124,12 +1200,12 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <!-- A face-off or our defeat covers the board and the hand: nothing under it answers a pointer
+    <!-- A face-off, our defeat or a token reel covers the board and the hand: nothing under it answers a pointer
          (a hand card lifting under it), as under the other scenes. A plain layer of its own: the
          stages are named for the board's view transition, and a named element is not hit while one
          runs (the first half second of a kill's face-off). -->
     <div
-      v-if="current && visible && ((current.cutin?.mode === 'faceoff' && current.cutin.defeat) || (ourDefeatSubject && !current.cutin))"
+      v-if="current && visible && ((current.cutin?.mode === 'faceoff' && current.cutin.defeat) || (ourDefeatSubject && !current.cutin) || current.reel)"
       class="action-announcer__blocker"
       aria-hidden="true"
     />
@@ -1182,6 +1258,7 @@ onBeforeUnmount(() => {
           'action-announcer--threat': current.scene && current.effect === 'threat',
           'action-announcer--title': current.scene && !current.image,
           'action-announcer--phase': current.phase,
+          'action-announcer--reel': current.reel,
         }"
         :style="announcerStyle"
         role="status"
@@ -1223,12 +1300,24 @@ onBeforeUnmount(() => {
           />
           <span v-if="shownDefeat === 'ours'" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>
+        <!-- Tokens revealed outside a test: the reel is the centrepiece; what they are is told once
+             the last has stopped, its line's place kept meanwhile. -->
+        <div v-else-if="current.reel" class="action-announcer__reel">
+          <div v-if="current.actor" class="action-announcer__who">
+            <img v-if="current.portrait" :src="current.portrait" alt="" class="action-announcer__portrait" />
+            <span>{{ current.actor }}</span>
+          </div>
+          <h2 class="fs-title">{{ shownVerb }}</h2>
+          <TokenReelRow :key="current.seq" :faces="current.faces" :bag="reelBag" :again="reelAgain" @landed="onReelLanded()" />
+          <div class="action-announcer__sentence" :class="{ 'action-announcer__sentence--untold': !reelLanded }"><LogPartView v-for="(part, i) in current.parts ?? []" :key="i" :part="part" /></div>
+          <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
+        </div>
         <div v-else-if="current.faces.length > 0" class="action-announcer__tokens">
           <img v-for="(face, i) in current.faces" :key="i" :src="chaosTokenImage(face)" alt="" />
         </div>
         <!-- A scene with no card (a phase starting): its heading is the centrepiece, in the
              agenda/act screen's heading type (FocusStage's fs-eyebrow / fs-title). -->
-        <div v-if="current.scene && !current.image" class="action-announcer__text">
+        <div v-if="current.scene && !current.image && !current.reel" class="action-announcer__text">
           <span v-if="shownVerb" class="fs-eyebrow">{{ shownVerb }}</span>
           <!-- A phase is typed out, a letter at a time, over a thin ink rule. -->
           <template v-if="current.phase">
@@ -1238,7 +1327,7 @@ onBeforeUnmount(() => {
           <h2 v-else class="fs-title"><LogPartView v-for="(part, i) in current.parts ?? []" :key="i" :part="part" /><template v-if="!current.parts">{{ current.sentence }}</template></h2>
           <div v-if="current.cause" class="action-announcer__cause">{{ current.cause }}</div>
         </div>
-        <div v-else class="action-announcer__text">
+        <div v-else-if="!current.reel" class="action-announcer__text">
           <div v-if="current.actor" class="action-announcer__who">
             <img v-if="current.portrait" :src="current.portrait" alt="" class="action-announcer__portrait" />
             <span>{{ current.actor }}</span>
@@ -1403,6 +1492,30 @@ onBeforeUnmount(() => {
 .action-announcer__tokens img {
   width: 84px;
   height: 84px;
+}
+
+/* Tokens on their reel. */
+.action-announcer.action-announcer--reel {
+  max-width: 96vw;
+  padding: 0;
+}
+.action-announcer__reel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.action-announcer.action-announcer--reel .fs-title {
+  font-size: 2.2rem;
+}
+.action-announcer__reel .token-reels {
+  margin: 8px 0;
+}
+.action-announcer__reel .action-announcer__sentence {
+  min-height: 1.6em;
+}
+.action-announcer__sentence--untold {
+  visibility: hidden;
 }
 
 /* A scene: the card big in the middle over a dimmed board. An act or agenda is a

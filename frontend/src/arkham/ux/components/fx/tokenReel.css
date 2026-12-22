@@ -1,0 +1,32 @@
+/* A chaos token's slot reel (tokenReel.ts): the strip of faces in the token's round, the ring
+   its landing spreads and the sparks. `--d` is the token's size. */
+.st-disc__reel {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.st-disc__strip { position: absolute; left: 0; top: 0; width: 100%; }
+.st-disc__strip img { width: var(--d); height: var(--d); display: block; }
+
+.st-disc__ring {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 3px solid var(--hovered);
+  box-shadow: 0 0 22px 4px color-mix(in srgb, var(--usable) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The sparks fly over the whole page. */
+.st-fx-spark {
+  position: fixed;
+  z-index: 2000;
+  pointer-events: none;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--usable);
+}

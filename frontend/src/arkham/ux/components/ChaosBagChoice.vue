@@ -9,6 +9,8 @@ const props = defineProps<{
   game: Game
   playerId: string
   choice: ChaosBagStep | ChaosBagStepState
+  // The tokens arrived by the playback's reel: no flip of their own.
+  still?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -106,7 +108,7 @@ const allResolved = computed(() => {
       <div v-for="(tokenChoice, idx) in tokenChoices" :key="idx" class="token-choice" :class="{ 'token-choice-multi': tokenChoice.tag === 'Resolved' && tokenChoice.tokens.length > 1 }">
         <span v-if="tokenChoice.tag === 'Resolved' && tokenChoice.tokens.length > 1">{{ $t('chaosBagChoice.grouped') }}</span>
         <template v-if="tokenChoice.tag ==='Resolved'">
-          <Token v-for="(token, idx) in tokenChoice.tokens" :key="idx" :token="token" :game="game" :playerId="playerId" @choose="choose" />
+          <Token v-for="(token, idx) in tokenChoice.tokens" :key="idx" :still="still" :token="token" :game="game" :playerId="playerId" @choose="choose" />
         </template>
         <template v-else-if="'step' in tokenChoice && tokenChoice.step.tag === 'Draw'">
           <img :src="imgsrc('chaos-tokens/ct-blank.png')" class="token" v-if="tokenChoice.tag === 'Decided'" />
@@ -114,7 +116,7 @@ const allResolved = computed(() => {
           <img :src="imgsrc('chaos-tokens/ct-choose.png')" class="token" v-if="tokenChoice.tag === 'Undecided'" />
         </template>
         <template v-else-if="'step' in tokenChoice">
-          <ChaosBagChoice :choice="tokenChoice.step" :game="game" :playerId="playerId" @choose="choose" />
+          <ChaosBagChoice :choice="tokenChoice.step" :still="still" :game="game" :playerId="playerId" @choose="choose" />
         </template>
         <template v-else-if="tokenChoice.tag === 'Draw'">
           <img :src="imgsrc('chaos-tokens/ct-blank.png')" class="token" />
@@ -128,7 +130,7 @@ const allResolved = computed(() => {
       </div>
       <template v-if="allResolved">
         <div v-for="(token, idx) in tokenGroups" :key="idx">
-          <Token :key="idx" :token="token" :game="game" :playerId="playerId" @choose="choose" :cancelled="isCancel || isIgnore" :selected="isResolve" />
+          <Token :key="idx" :still="still" :token="token" :game="game" :playerId="playerId" @choose="choose" :cancelled="isCancel || isIgnore" :selected="isResolve" />
         </div>
       </template>
     </div>

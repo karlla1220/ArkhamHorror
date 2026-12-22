@@ -1,4 +1,6 @@
 import type { RevealStrategy } from '@/arkham/types/SkillTest'
+import type { ChaosBagStep, ChaosBagStepState } from '@/arkham/types/ChaosBag'
+import type { ChaosToken } from '@/arkham/types/ChaosToken'
 
 /* Which of a skill test's tokens came out of the bag together.
  *
@@ -34,4 +36,29 @@ export function revealedTogether(strategy: RevealStrategy | undefined): number {
  * 1, 2, ... each later "reveal another". */
 export function revealBatch(position: number, together: number): number {
   return position < together ? 0 : position - together + 1
+}
+
+/** The faces face up in the bag's open draw (`chaosBag.choice`): what a "reveal N, choose M" has
+ * drawn so far, before the choice. The log names only the ones kept, and only after it. */
+export function openDrawTokens(state: ChaosBagStepState | ChaosBagStep | null | undefined): ChaosToken[] {
+  if (!state) return []
+  switch (state.tag) {
+    case 'Resolved':
+      return state.tokens
+    case 'Decided':
+    case 'Undecided':
+    case 'Deciding':
+      return openDrawTokens(state.step)
+    case 'Choose':
+    case 'ChooseMatch':
+    case 'ChooseMatchChoice':
+      return [...state.steps.flatMap(openDrawTokens), ...state.tokenGroups.flat()]
+    case 'Draw':
+    case 'DrawUntil':
+      return []
+    default: {
+      const never: never = state
+      return never
+    }
+  }
 }

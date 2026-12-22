@@ -33,16 +33,14 @@ import { createRainAudio, type RainAudioInstance } from '@/arkham/rainAudio'
 import type { Game } from '@/arkham/types/Game'
 import type { SkillTest, SkillTestResults } from '@/arkham/types/SkillTest'
 import type { ChaosBag } from '@/arkham/types/ChaosBag'
-import { chaosTokenImage, type ChaosToken, type TokenFace } from '@/arkham/types/ChaosToken'
+import type { ChaosToken, TokenFace } from '@/arkham/types/ChaosToken'
 import {
+  bagFaces,
   duelTotal,
-  motionTokenImage,
   newlyRevealed,
-  reelFaces,
-  reelPosition,
-  REEL_TRAVEL,
   type BagFace,
 } from '@/arkham/skillTestPlayback'
+import { landReel, rollReel } from '@/arkham/ux/components/fx/tokenReel'
 import { createBeamLayer, STEP } from '@/arkham/skillTestBeam'
 import { revealBatch, revealedTogether } from '@/arkham/interpreter/chaosTokenReveal'
 
@@ -119,9 +117,7 @@ const discSize = computed(() => {
 const bag = computed<BagFace[]>(() => {
   const entries = props.skillTest.valueBreakdown?.tokens
   if (entries?.length) return entries.filter((e) => e.count > 0).map((e) => ({ face: e.face, count: e.count }))
-  const counts = new Map<TokenFace, number>()
-  for (const tk of props.chaosBag.chaosTokens) counts.set(tk.face, (counts.get(tk.face) ?? 0) + 1)
-  return [...counts].map(([face, count]) => ({ face, count }))
+  return bagFaces(props.chaosBag.chaosTokens)
 })
 const faceValue = (face: TokenFace) =>
   props.skillTest.valueBreakdown?.tokens.find((e) => e.face === face)?.value ?? 0
@@ -205,109 +201,20 @@ watch(
   },
 )
 
-/* A slot reel: the cells scroll up, smeared while fast, sharp for the last four,
- * slowing on a quadratic curve, overshooting a little and settling back. Several
- * reels start together and stop left to right. */
-const STOP_GAP = 300
 // A beat to see a landed token before the one it made the test reveal next.
 const REVEAL_GAP = 450
 async function spin(id: string, order: number, again: boolean, g: number) {
   const el = discEls.get(id)
   const tk = props.tokens.find((x) => x.id === id)
-  const strip = el?.querySelector<HTMLElement>('.st-disc__strip')
-  if (!el || !tk || !strip) {
+  if (!el || !tk) {
     spinning.delete(id)
     return
   }
-  const passing = again ? 8 : 21 + order * 3
-  const faces = reelFaces(bag.value, passing, tk.face)
-  const after = reelFaces(bag.value, 1, tk.face)[0]
-  const n = faces.length
-  strip.replaceChildren(
-    ...[...faces, after].map((face, j) => {
-      const img = document.createElement('img')
-      const smeared = j < n - 4 ? motionTokenImage(face, j < n - 8 ? 'v' : 'vl') : null
-      img.src = smeared ?? chaosTokenImage(face)
-      img.alt = ''
-      img.draggable = false
-      return img
-    }),
-  )
-  // One extra cell follows the landed face. Percentages stay aligned if the row resizes.
-  const cell = 100 / (n + 1)
-  const dist = (n - 1) * cell
-  const frames: Keyframe[] = []
-  for (let j = 0; j <= 24; j++) {
-    const offset = (j / 24) * REEL_TRAVEL
-    frames.push({ offset, transform: `translateY(${-cell * reelPosition(offset, passing)}%)` })
-  }
-  frames.push(
-    { offset: 0.95, transform: `translateY(${-dist - cell * 0.08}%)` },
-    { offset: 1, transform: `translateY(${-dist}%)` },
-  )
-  const ms = again ? 1000 : 2100 + order * STOP_GAP
-  const roll = strip.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' })
-  // Together the reels share one ratchet. Read the painted strip's timeline:
-  // a dropped frame skips teeth instead of playing a backlog of clicks.
-  let last = 0
-  let frame = 0
-  function tick() {
-    if (g !== gen || !strip?.isConnected) return
-    const tooth = Math.round(reelPosition(Number(roll.currentTime) / ms, passing))
-    if (tooth > last) {
-      last = tooth
-      const progress = tooth / passing
-      playSfx('reelTick', { rate: 1.13 - 0.32 * progress, gain: 0.58 + 0.42 * progress })
-    }
-    if (tooth < passing) frame = requestAnimationFrame(tick)
-  }
-  if (order === 0) frame = requestAnimationFrame(tick)
-  await roll.finished.catch(() => undefined)
-  cancelAnimationFrame(frame)
+  await rollReel(el, { face: tk.face, bag: bag.value, order, again, live: () => g === gen })
   if (g !== gen) return
   spinning.delete(id)
   await nextTick()
-  if (g === gen && el.isConnected) await stopFx(el)
-}
-
-// The reel's stop sparks fly over the page.
-const fxEls = new Set<HTMLElement>()
-function fx(cls: string, x: number, y: number): HTMLElement {
-  const e = document.createElement('div')
-  e.className = cls
-  e.style.left = `${x}px`
-  e.style.top = `${y}px`
-  document.body.appendChild(e)
-  fxEls.add(e)
-  return e
-}
-function drop(e: HTMLElement) {
-  fxEls.delete(e)
-  e.remove()
-}
-
-// The stop: the token lands (1.14 -> 0.96 -> 1), a ring spreads, sparks fly.
-async function stopFx(el: HTMLElement) {
-  playSfx('reelStop')
-  const r = el.getBoundingClientRect()
-  const cx = r.left + r.width / 2
-  const cy = r.top + r.height / 2
-  const rad = r.width / 2
-  anim(el, [{ transform: 'scale(1.14)' }, { transform: 'scale(.96)', offset: 0.55 }, { transform: 'none' }], 240, {
-    easing: 'ease-out',
-    fill: 'none',
-  })
-  const ring = el.querySelector('.st-disc__ring')
-  if (ring) anim(ring, [{ opacity: 1, transform: 'scale(.92)' }, { opacity: 0, transform: 'scale(1.42)' }], 380)
-  for (let j = 0; j < 8; j++) {
-    const a = (j / 8) * Math.PI * 2
-    const d = (34 * rad) / 60
-    const sp = fx('st-fx-spark', cx + Math.cos(a) * (rad + 3), cy + Math.sin(a) * (rad + 3))
-    anim(sp, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(.3)`, opacity: 0 }], 360, {
-      easing: 'ease-out',
-    }).then(() => drop(sp))
-  }
-  await wait(380)
+  if (g === gen && el.isConnected) await landReel(el)
 }
 
 /* ---- the beams ---- */
@@ -555,7 +462,6 @@ onBeforeUnmount(() => {
   stopBed()
   gen++
   beams.clear()
-  for (const e of [...fxEls]) drop(e)
   if (playing.value) emit('playing', false)
   // A reel cut off mid-turn (the screen minimised) still lets go of the question it held.
   if (spinning.size > 0) emit('reeling', false)
@@ -750,25 +656,6 @@ onBeforeUnmount(() => {
 .st-disc--spinning :deep(.token-container) { visibility: hidden; }
 .st-disc--aside { opacity: 0.32; filter: grayscale(0.85); }
 
-.st-disc__reel {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  overflow: hidden;
-}
-.st-disc__strip { position: absolute; left: 0; top: 0; width: 100%; }
-.st-disc__strip :deep(img) { width: var(--d); height: var(--d); display: block; }
-
-.st-disc__ring {
-  position: absolute;
-  inset: -9px;
-  border-radius: 50%;
-  border: 3px solid var(--hovered);
-  box-shadow: 0 0 22px 4px color-mix(in srgb, var(--usable) 45%, transparent);
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* A cancelled token (a redraw) drops back into the bag. */
 .st-disc-leave-active { transition: transform 0.42s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.42s; }
 .st-disc-leave-to { transform: translateY(70px) scale(0.45); opacity: 0; }
@@ -784,17 +671,6 @@ onBeforeUnmount(() => {
 <!-- The beams fly over the whole page and the sources are another component's, so these
      classes are global (skillTestBeam.ts). -->
 <style>
-.st-fx-spark {
-  position: fixed;
-  z-index: 2000;
-  pointer-events: none;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border-radius: 50%;
-  background: var(--usable);
-}
-
 .st-beam-layer {
   position: fixed;
   inset: 0;
