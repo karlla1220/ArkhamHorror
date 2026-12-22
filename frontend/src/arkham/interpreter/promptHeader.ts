@@ -70,6 +70,7 @@ function inferPromptKeyFromTargetMessages(
   }
   if (everyHas('HealDamage', 'HealDamageDelayed')) return 'hud.prompts.healDamage'
   if (everyHas('HealHorror', 'HealHorrorDelayed')) return 'hud.prompts.healHorror'
+  if (everyHas('HunterMove')) return 'hud.prompts.hunterOrder'
   if (everyHas('EnemyMove')) return 'hud.prompts.enemyMove'
   if (everyHas('EnemySpawn', 'SpawnEnemyAt')) return 'hud.prompts.enemySpawn'
   if (everyHas('EnemyEngageInvestigator')) return 'hud.prompts.engageTarget'

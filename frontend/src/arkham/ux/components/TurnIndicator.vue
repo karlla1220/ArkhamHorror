@@ -140,7 +140,7 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
 .turn-indicator {
   position: absolute;
   left: 12px;
-  top: 12px;
+  top: calc(12px + var(--target-bar-height, 0px));
   z-index: 24;
   display: flex;
   align-items: flex-start;

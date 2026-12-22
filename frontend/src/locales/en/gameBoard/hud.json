@@ -395,6 +395,7 @@
     "healDamage": "Choose a target to heal damage",
     "healHorror": "Choose a target to heal horror",
     "moveToLocation": "Choose a location to move to",
+    "hunterOrder": "Choose which hunter enemy moves next",
     "enemyMove": "Choose a location to move the enemy to",
     "enemySpawn": "Choose a location to spawn the enemy at",
     "enemyAttackOrder": "Choose enemy attacks to resolve in order",

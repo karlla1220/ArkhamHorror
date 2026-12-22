@@ -1229,6 +1229,8 @@ export function isGenericChoiceModalQuestion(
   if (!hub.envelope) return false
   const options = choicesOf(hub, 'option')
   if (options.length === 0 && choicesOf(hub, 'fallback').length === 0) return false
+  // Targets on the map with a button or two beside them: the map is where they are picked.
+  if (targetsOnMap(game, hub)) return false
 
   // Skill test, damage, dedicated screens, pickers and reads have their own surfaces;
   // what is left here defers to the specialized legacy modals.
@@ -1286,6 +1288,7 @@ export function isTargetPromptHandledByHud(
   if (isTriggeredActionPrompt(hub)) {
     return hasDone || choicesOf(hub, 'target', 'fallback', 'action').length > 0
   }
+  if (targetsOnMap(game, hub)) return true
   return hub.surface === 'targetPrompt' && (hasDone || choicesOf(hub, 'target').length > 0)
 }
 
@@ -1332,7 +1335,8 @@ export function questionScreen(
     case 'forcedTriggers':
       return 'triggers'
     case 'genericChoice':
-      return isGenericChoiceModalQuestion(game, playerId, hub) ? 'genericChoice' : 'choiceWindow'
+      if (isGenericChoiceModalQuestion(game, playerId, hub)) return 'genericChoice'
+      return isTargetPromptHandledByHud(game, playerId, hub) ? 'targetPrompt' : 'choiceWindow'
     case 'targetPrompt':
       return isTargetPromptHandledByHud(game, playerId, hub) ? 'targetPrompt' : 'choiceWindow'
     case 'actions':
@@ -1357,17 +1361,19 @@ function pileOwnsTriggers(game: Game, playerId: string): boolean {
 }
 
 /**
- * Whether a target prompt is picked on the map: every choice is a target the map draws
- * (a location, or an enemy at one) or the done/skip. Then the map is where the player
- * picks, so its other cards dim and the list stands aside in the board's top-right stack,
- * only naming the targets; a target drawn anywhere else (the HUD, a deck) keeps the list
- * in front. Read off state alone, so a reload gives the same screen.
+ * Whether a question's targets are picked on the map: every target is one the map draws
+ * (a location, or an enemy at one), with at most the done/skip or plain labelled buttons
+ * beside them (the hunters' order comes with "handle all automatically"). Then the map is
+ * where the player picks: its other cards dim and the bar at its top asks and holds the
+ * buttons. A target drawn anywhere else (the HUD, a deck) or a card the question shows
+ * keeps the list in front. Read off state alone, so a reload gives the same screen.
  */
 export function targetsOnMap(game: Game, hub: SeatInterpretation): boolean {
-  if (hub.surface !== 'targetPrompt') return false
+  if (hub.surface !== 'targetPrompt' && hub.surface !== 'genericChoice') return false
   const targets = choicesOf(hub, 'target')
   if (targets.length === 0) return false
-  if (hub.allChoices.some((c) => c.kind !== 'target' && !(c.kind === 'option' && c.isSkipOrDone))) return false
+  if ((hub.envelope?.promptCards ?? []).length > 0) return false
+  if (hub.allChoices.some((c) => c.kind !== 'target' && !(c.kind === 'option' && (c.isSkipOrDone || c.message.tag === MessageType.LABEL)))) return false
   return targets.every((c) => c.targetRef !== null && drawnOnMap(game, c.targetRef))
 }
 

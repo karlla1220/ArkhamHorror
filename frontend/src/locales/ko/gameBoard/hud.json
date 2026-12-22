@@ -395,6 +395,7 @@
     "healDamage": "피해를 회복할 대상을 선택하세요",
     "healHorror": "공포를 회복할 대상을 선택하세요",
     "moveToLocation": "이동할 장소를 선택하세요",
+    "hunterOrder": "먼저 움직일 사냥꾼 적을 선택하세요",
     "enemyMove": "적이 이동할 장소를 선택하세요",
     "enemySpawn": "적이 출현할 장소를 선택하세요",
     "enemyAttackOrder": "공격을 해결할 적을 순서대로 선택하세요",

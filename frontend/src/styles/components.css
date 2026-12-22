@@ -655,3 +655,35 @@ img[src*="/web/portraits/"] {
 .seal-ref:not(:disabled):hover .seal-ref__name {
   text-decoration-color: var(--usable);
 }
+
+/* The number a target bar's row shares with its card on the map (TargetPromptBar). The map's
+   cards shrink with its zoom; the number keeps its size. */
+.target-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gothic-gold-bright);
+  background: #0b0e15;
+  color: var(--gothic-gold-bright);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+.location-cards .target-number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  translate: -85% -60%; /* clear of a blocked place's lock, inside the same corner */
+  scale: calc(1 / var(--map-music-zoom, 1));
+}
+
+/* An enemy's corner holds its fight value: the number takes the free one below it. */
+.location-cards .enemy--outer > .target-number {
+  top: auto;
+  bottom: 0;
+  translate: -45% -45%;
+}

@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import { encounterBack } from '@/arkham/cardArt'
 import { rememberEncounterDraw } from '@/arkham/cardFlight'
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { mapEntityElement, revealMapElements } from '@/arkham/boardAnchor'
+import { formatContent } from '@/arkham/helpers'
 import { useI18n } from 'vue-i18n'
 import LineIcon from '@/arkham/ux/components/LineIcon.vue'
 import MinimizedPill from '@/arkham/ux/components/MinimizedPill.vue'
@@ -29,6 +31,7 @@ import {
   targetsOnMap,
   type InterpretedChoice,
 } from '@/arkham/interpreter'
+import { resolveEntityByTagAndId } from '@/arkham/interpreter/protocolEnvelope'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
@@ -92,6 +95,8 @@ const displayChoices = computed<InterpretedChoice[]>(() => {
   if (isTriggeredActionMode.value) return triggeredActionChoices.value
   return choicesOf(hub.value, 'target', 'fallback')
 })
+// Plain buttons asked beside targets on the map (targetsOnMap lets labels through).
+const optionChoices = computed(() => choicesOf(hub.value, 'option').filter((c) => !c.isSkipOrDone))
 
 const doneChoice = computed(() => {
   if (isMoveFocusMode.value) return null
@@ -135,22 +140,29 @@ const visible = computed(
   () => !uiLock.value && (focusMode.value !== null || questionScreen(props.game, props.playerId, hub.value) === 'targetPrompt'),
 )
 
-/* Targets all drawn on the map (targetsOnMap): the map is where they are picked, so the
- * list stands aside in the board's top-right stack and the map's other cards dim (the
- * board-focus look, through the same focused-target set). Elsewhere the list stays in front. */
+/* Targets all drawn on the map (targetsOnMap): the map is where they are picked, so a bar
+ * across the map's top asks and the map's other cards dim (the board-focus look, through the
+ * same focused-target set). What asks -- the enemy to be moved -- stays lit with them.
+ * Elsewhere the list stays in front. */
 const onMap = computed(
   () => focusMode.value === null && !isTriggeredActionMode.value && targetsOnMap(props.game, hub.value),
 )
 const onMapIds = computed(() =>
   visible.value && onMap.value ? displayChoices.value.flatMap((c) => (c.targetRef ? [c.targetRef.id] : [])) : [],
 )
+// The card asking, when the map draws it too (the hunter about to move).
+const sourceOnMap = computed(() => {
+  const ref = hub.value.promptSourceRef
+  return ref && (ref.kind === 'enemy' || ref.kind === 'location') && !onMapIds.value.includes(ref.id) ? ref.id : null
+})
+const litIds = computed(() => (sourceOnMap.value ? [...onMapIds.value, sourceOnMap.value] : onMapIds.value))
 // Only what this bar focused is cleared by it: a move or fight focus is the dock's.
 let focusedHere = false
 watch(
   () => onMapIds.value.join(','),
   () => {
     if (onMapIds.value.length > 0) {
-      highlight.setFocusedTargets(null, onMapIds.value)
+      highlight.setFocusedTargets(null, litIds.value)
       focusedHere = true
     } else if (focusedHere) {
       highlight.clearFocusedTargets()
@@ -161,6 +173,73 @@ watch(
 )
 onBeforeUnmount(() => {
   if (focusedHere) highlight.clearFocusedTargets()
+})
+
+/* The bar names its targets only when the map cannot show them all at once (a wide map, zoomed
+ * in), or when a button beside them is an answer of its own and the targets would pass
+ * unnoticed. Then each row and its card on the map wear the same number, so two of one name
+ * read apart. Otherwise the map, scrolled to show them, is the list. Settled as the question
+ * comes; a zoom that pushes one out of view brings the list, none takes it away (no flicker). */
+const bar = ref<HTMLElement | null>(null)
+const listed = ref(false)
+const MAP_PAD = 16 // the targets' glow, both sides
+const answersBesideTargets = computed(() =>
+  optionChoices.value.some((c) => !JSON.stringify(c.message).includes('"HandleGroupTargets"')),
+)
+function fitsMap(): boolean {
+  const scroller = document.querySelector<HTMLElement>('.location-cards-container .location-cards-scroller')
+  const rects = litIds.value.map((id) => mapEntityElement(id)?.getBoundingClientRect())
+  if (!scroller || rects.some((r) => !r)) return false
+  const span = (lo: 'left' | 'top', hi: 'right' | 'bottom') =>
+    Math.max(...rects.map((r) => r![hi])) - Math.min(...rects.map((r) => r![lo]))
+  return (
+    span('left', 'right') <= scroller.clientWidth - MAP_PAD &&
+    span('top', 'bottom') <= scroller.clientHeight - (bar.value?.offsetHeight ?? 0) - MAP_PAD
+  )
+}
+// ResizeObserver calls back once as it starts, so observing also places the map the first time.
+let mapSize: ResizeObserver | null = null
+async function settleList() {
+  mapSize?.disconnect()
+  listed.value = answersBesideTargets.value
+  if (onMapIds.value.length === 0) return
+  await nextTick()
+  // A reload lays the map out after the question comes: the targets are brought into view again
+  // as it settles, until the player touches the map.
+  let untouched = true
+  for (const input of ['pointerdown', 'wheel']) window.addEventListener(input, () => { untouched = false }, { once: true, capture: true, passive: true })
+  const place = () => {
+    if (onMapIds.value.length === 0 || listed.value) return
+    if (!fitsMap()) listed.value = true
+    else if (untouched) void revealMapElements(litIds.value.flatMap((id) => mapEntityElement(id) ?? []), bar.value?.offsetHeight ?? 0)
+  }
+  mapSize = new ResizeObserver(place)
+  for (const e of document.querySelectorAll('.location-cards-scroller, .location-cards-stage')) mapSize.observe(e, { box: 'border-box' })
+}
+onMounted(settleList)
+watch(() => onMapIds.value.join(','), settleList, { flush: 'post' })
+watch(
+  () => (listed.value ? onMapIds.value.join(',') : ''),
+  (ids) => highlight.setTargetNumbers(ids ? onMapIds.value : null),
+  { immediate: true },
+)
+
+// What else stands at the board's top (turn indicator, pills) goes under the bar.
+let board: HTMLElement | null = null
+let barSize: ResizeObserver | null = null
+watch(bar, (el) => {
+  barSize?.disconnect()
+  board?.style.removeProperty('--target-bar-height')
+  board = el?.closest<HTMLElement>('.scenario-body') ?? null
+  if (!el) return
+  barSize ??= new ResizeObserver(() => board?.style.setProperty('--target-bar-height', `${bar.value?.offsetHeight ?? 0}px`))
+  barSize.observe(el)
+})
+onBeforeUnmount(() => {
+  mapSize?.disconnect()
+  barSize?.disconnect()
+  board?.style.removeProperty('--target-bar-height')
+  highlight.setTargetNumbers(null)
 })
 
 // Minimised to look at the board, as a focus stage is; a new question opens it again.
@@ -270,6 +349,12 @@ function chipMeta(item: InterpretedChoice): string | null {
     parts.push(t('hud.target.enemyHpStat', { current: health.left, max: health.max }))
   }
   return parts.length > 0 ? parts.join(' · ') : null
+}
+
+// Where an enemy on the map stands: tells two of one name apart.
+function placeName(item: InterpretedChoice): string | null {
+  const at = item.targetRef?.kind === 'enemy' ? props.game.enemies?.[item.targetRef.id]?.placement : null
+  return at?.tag === 'AtLocation' ? resolveEntityDisplayName(props.game, dbCards, resolveEntityByTagAndId(props.game, 'Location', at.contents), t) : null
 }
 
 function doneLabel(item: InterpretedChoice): string {
@@ -475,10 +560,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
     :order="1000"
     @expand="minimized = false"
   />
-  <Teleport v-else defer to="#focus-pill-stack" :disabled="!onMap">
+  <!-- Picked on the map: the bar asks from the map's top edge (Screen rules: 바). -->
   <div
+    v-else
+    ref="bar"
     class="target-prompt-bar"
-    :class="{ 'target-prompt-bar--stacked': onMap }"
     data-game-actionable="true"
     role="region"
     :aria-label="headerText"
@@ -487,17 +573,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   >
     <div class="target-prompt-bar__header">
       <span class="target-prompt-bar__title">{{ headerText }}</span>
-      <span v-if="isMulliganPrompt && mulliganRedrawCount > 0" class="target-prompt-bar__badge">
-        {{ t('hud.target.mulliganSelectedCount', { count: mulliganRedrawCount }) }}
-      </span>
-      <button
-        v-if="isMoveFocusMode"
-        type="button"
-        class="target-prompt-bar__cancel"
-        @click="cancelMoveMode"
-      >
-        {{ t('cancel') }}
-      </button>
+      <div v-if="optionChoices.length > 0 || doneChoice" class="target-prompt-bar__options">
+        <button v-for="item in optionChoices" :key="item.index" type="button" class="target-chip" @click="selectItem(item)">
+          <span v-html="formatContent(doneLabel(item))" />
+        </button>
+        <button v-if="doneChoice" type="button" class="target-chip target-chip--done" @click="selectItem(doneChoice)">
+          {{ doneLabel(doneChoice) }}
+        </button>
+      </div>
       <button
         type="button"
         class="target-prompt-bar__minimize"
@@ -509,35 +592,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       </button>
     </div>
 
-    <div class="target-prompt-bar__chips">
-      <WideCardTile
-        v-for="item in displayChoices"
-        :key="item.index"
-        :title="chipTitle(item)"
-        :meta="chipMeta(item)"
-        :image="chipThumb(item)"
-        :kind="(item.targetRef ?? item.sourceRef)?.kind"
-        :overlay-id="chipOverlayId(item)"
-        :sideways="chipIsSideways(item)"
-        :dashed="item.isFallback"
-        :zoom="viewPage(item) !== null"
-        @zoom="viewItem(item)"
-        @mouseenter="highlight.setHoverIds(item.highlightIds)"
-        @mouseleave="highlight.clearHover()"
-        @click="selectItem(item)"
-      />
-
-      <button
-        v-if="doneChoice"
-        type="button"
-        class="target-chip target-chip--done"
-        @click="selectItem(doneChoice)"
-      >
-        {{ doneLabel(doneChoice) }}
-      </button>
+    <div v-if="listed" class="target-prompt-bar__chips">
+      <div v-for="(item, i) in displayChoices" :key="item.index" class="target-prompt-bar__row">
+        <span class="target-number" aria-hidden="true">{{ i + 1 }}</span>
+        <WideCardTile
+          :title="chipTitle(item)"
+          :meta="[placeName(item), chipMeta(item)].filter(Boolean).join(' · ') || null"
+          :image="chipThumb(item)"
+          :kind="(item.targetRef ?? item.sourceRef)?.kind"
+          :overlay-id="chipOverlayId(item)"
+          :zoom="viewPage(item) !== null"
+          @zoom="viewItem(item)"
+          @mouseenter="highlight.setHoverIds(item.highlightIds)"
+          @mouseleave="highlight.clearHover()"
+          @click="selectItem(item)"
+        />
+      </div>
     </div>
   </div>
-  </Teleport>
   </template>
 </template>
 
@@ -652,65 +724,37 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 
 .target-prompt-bar {
   position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0 0 auto;
   z-index: 950;
-  max-width: min(740px, calc(100% - 24px));
+  max-height: 45%;
+  box-sizing: border-box;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 16px;
-  border-radius: 9px;
-  border: 1.5px solid var(--gothic-brass-strong);
+  padding: 8px 16px;
+  border-bottom: 1.5px solid var(--gothic-brass-strong);
   background: linear-gradient(
     180deg,
     var(--gothic-obsidian-top),
     var(--gothic-obsidian-bottom)
   );
-  box-shadow: var(--gothic-frame-shadow);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
-.target-prompt-bar--stacked {
-  position: static;
-  transform: none;
-  order: 1000;
-  width: 100%;
-  max-width: none;
-  max-height: min(60vh, 440px);
-  box-sizing: border-box;
-  overflow-y: auto;
-  padding: 8px 10px;
-  pointer-events: auto;
+.target-prompt-bar__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
 }
-
-.target-prompt-bar--stacked .target-prompt-bar__chips {
-  grid-template-columns: 1fr;
-  gap: 5px;
-}
-
 /* One line a target: the list only names what the map shows. */
-.target-prompt-bar--stacked :deep(.wide-tile) {
-  grid-template-columns: 64px 1fr;
+.target-prompt-bar__row :deep(.wide-tile) {
+  height: 3.25rem;
+  grid-template-columns: 84px 1fr;
 }
-
-.target-prompt-bar--stacked :deep(.wide-tile__art) {
-  min-height: 34px;
-}
-
-/* Phone: the narrow column keeps the art as an enemy pick does, for its magnifier: a place is
-   read from its art before it is picked. */
-@media (max-width: 1100px) {
-  .target-prompt-bar--stacked {
-    max-height: 40vh;
-    padding: 6px;
-  }
-  /* A finger's size: the glyph alone was 25×16. */
-  .target-prompt-bar__minimize {
-    min-width: 40px;
-    min-height: 36px;
-  }
+.target-prompt-bar__row :deep(.wide-tile__art) {
+  min-height: 0;
 }
 
 .target-prompt-bar__minimize {
@@ -729,11 +773,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
 .target-prompt-bar__header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+/* The buttons beside the title keep to their side: a long title wraps, never the minimise. */
+.target-prompt-bar__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 60%;
+}
+.target-prompt-bar__options .target-chip {
+  word-break: keep-all;
 }
 
 .target-prompt-bar__title {
+  flex: 0 1 auto;
+  word-break: keep-all;
   font-family: var(--gothic-serif);
   font-size: 0.92rem;
   font-weight: 800;
@@ -741,16 +797,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   color: var(--gothic-gold-bright);
 }
 
-.target-prompt-bar__badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: color-mix(in oklch, var(--usable) 22%, transparent);
-  border: 1px solid color-mix(in oklch, var(--usable) 55%, transparent);
-  color: #fff2b8;
-  flex-shrink: 0;
-}
 
 .target-prompt-bar__cancel {
   padding: 3px 10px;
@@ -795,4 +841,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
   background: linear-gradient(180deg, #24384e, #182736);
 }
 
+@media (max-width: 1100px) {
+  .target-prompt-bar {
+    padding: 6px 10px;
+  }
+  .target-prompt-bar__row :deep(.wide-tile) {
+    grid-template-columns: 62px 1fr;
+  }
+  .target-prompt-bar__row :deep(.wide-tile__body) {
+    padding-left: 10px;
+  }
+  .target-prompt-bar__chips {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+  .target-chip {
+    min-height: 36px;
+  }
+  /* A finger's size: the glyph alone was 25×16. */
+  .target-prompt-bar__minimize {
+    min-width: 40px;
+    min-height: 36px;
+  }
+}
 </style>
