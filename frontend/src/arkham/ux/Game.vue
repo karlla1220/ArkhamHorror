@@ -373,7 +373,9 @@ const focusLightX = ref(-1000)
 const focusLightY = ref(-1000)
 
 store.fetchCards()
-store.fetchCustomCards(props.gameId)
+// Which reveals are the drawer's alone is read off the card defs (isDrawersOnly).
+let cardDefsReady = false
+const cardDefsLoaded = store.fetchCustomCards(props.gameId).then(() => { cardDefsReady = store.loaded })
 
 interface PlayabilityInfo {
   cardId: string
@@ -2069,7 +2071,14 @@ const handleResult = (result: ServerResult) => {
     case 'GameCard':
     case 'GameCardOnly':
       if (props.spectate) return
-      if (result.tag === 'GameCardOnly' && !solo.value && result.player !== playerId.value && isDrawersOnly(result.card, result.player)) return
+      if (result.tag === 'GameCardOnly' && !solo.value && result.player !== playerId.value) {
+        // Another seat's reveal that beats the defs waits for them; without them it is not shown.
+        if (!cardDefsReady) {
+          void cardDefsLoaded.then(() => { if (cardDefsReady) handleResult(result) })
+          return
+        }
+        if (isDrawersOnly(result.card, result.player)) return
+      }
       // Waits for the rows that drew it, to play after them (lockQueue.ts).
       if (holdForRows(result, [result.card])) return
       if (uiLock.value) {

@@ -82,7 +82,18 @@ export const steps = [
     shot: 'reveal',
     run: async (c) => {
       await c.decides('roland')
+      // Daisy's page is still loading the card defs, which say what Peril is.
+      const p = c.page('daisy')
+      const DEFS = /\/arkham\/cards(\?|$)/
+      let late = 0
+      await p.route(DEFS, async (r) => { late++; await c.sleep(9000); await r.continue().catch(() => {}) })
+      await p.reload()
+      await p.locator('.location-cards').first().waitFor({ timeout: 20000 })
       await draw(c, SHADOW)
+      if (!late) c.flag('the card defs were not held back: the race is not tested')
+      if (surface(await c.read('daisy'), 'cardReveal')) c.flag("daisy's window reveals the card before its defs are in")
+      await c.sleep(9000)
+      await p.unroute(DEFS)
       await onlyRolandReveals(c)
       await noTrace(c, SHADOW, 'revealed')
       await indicatorsHide(c, 'revealed')
