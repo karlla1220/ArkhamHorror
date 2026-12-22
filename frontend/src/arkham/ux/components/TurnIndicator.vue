@@ -139,6 +139,10 @@ watch(() => waitingOn.value?.playerId ?? null, () => {
 </template>
 
 <style scoped>
+/* This seat's own pick on the map: the bar asks already, and the indicator lay over the places' numbers. */
+:global(.scenario-body:has(.target-prompt-bar) .turn-indicator--mine) {
+  display: none;
+}
 .turn-indicator {
   position: absolute;
   left: 12px;

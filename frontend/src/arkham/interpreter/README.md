@@ -119,8 +119,7 @@ A discard pile or a revealed deck top that every trigger is about opens its own 
 Within `targetPrompt` and `genericChoice`, `targetsOnMap` says where it is picked: every choice
 a target the map draws (a location, or an enemy at one), a plain button or the done/skip → on the
 map (its other cards dim, the asking card stays lit, a bar across the map's top asks and holds the
-buttons; when the map cannot show every target at once, or a button stands beside them, the bar
-lists the targets, numbered as on the map); anything else → the list in front.
+buttons, over the targets listed and numbered as on the map); anything else → the list in front.
 
 Rows 8–15 read which kinds a question holds, not only its own tag: the backend asks a
 triggered action, a target pick and a menu all as `ChooseOne`, so the kinds (each read
