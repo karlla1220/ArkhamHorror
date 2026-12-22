@@ -31,7 +31,7 @@ test('a skill test names its cause from its own source', async t => {
     cards: {},
   }
   const base = { investigator: 'inv-1', action: null, sourceCard: null }
-  const cause = (source, extra = {}) => skillTestCause(game, { ...base, ...extra, source }, null)
+  const cause = (source, extra = {}) => skillTestCause(game, { ...base, ...extra, source }, null, [], '')
   const kind = (source, extra) => cause(source, extra).kind
   assert.equal(kind(ability(loc)), 'location')
   assert.equal(kind({ tag: 'ProxySource', source: ability(loc, 2), originalSource: { tag: 'GameSource' } }), 'location')

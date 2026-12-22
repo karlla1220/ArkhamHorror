@@ -4,8 +4,12 @@ import { entityElements } from '@/arkham/boardAnchor'
  * its own tab as a low HUD tile (the HUD's own component, called compact), so several can
  * be shown at once and each always in the same place; the tab's colour and a small
  * portrait say whose. When the thing is on this screen too, a ring in their class colour
- * says where. Both fade in and out. My own hover dims the tiles meanwhile. */
-import { onBeforeUnmount, ref, watch } from 'vue'
+ * says where. Both fade in and out. My own hover dims the tiles meanwhile. Whatever a seat
+ * looks at while it resolves a Peril card is an encounter back here, with no ring. */
+import { inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { encounterBack } from '@/arkham/cardArt'
+import { hiddenPerils, resolvesHiddenPeril } from '@/arkham/interpreter'
 import { useSharedFocus } from '@/arkham/composables/useSharedFocus'
 import { portraitThumb } from '@/arkham/cardImages'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
@@ -16,6 +20,8 @@ import type { Game } from '@/arkham/types/Game'
 const props = defineProps<{ game: Game; playerId: string }>()
 const focus = useSharedFocus()
 const dbCards = useDbCardStore()
+const { t } = useI18n()
+const solo = inject<Ref<boolean>>('solo', ref(false))
 
 // scale: how much the element is drawn larger than it is laid out (the board's zoom).
 type Box = { left: number; top: number; width: number; height: number; scale: number }
@@ -54,18 +60,20 @@ function onScreen(entityId: string | null): Box | null {
 
 function measure() {
   const peers = focus?.peers.value ?? {}
+  const perils = hiddenPerils(props.game, props.playerId, solo.value)
   const next: Mark[] = Object.entries(peers).flatMap(([playerId, target]) => {
     const inv = Object.values(props.game.investigators).find((i) => i.playerId === playerId)
     if (!inv) return []
     const tab = document.querySelector(`.tabs__header li[data-player-id="${CSS.escape(playerId)}"]`)
+    const hidden = resolvesHiddenPeril(perils, props.game, playerId)
     return [{
       playerId,
       color: `var(--${inv.class.toLowerCase()})`,
       portrait: portraitThumb(inv.cardCode, '', 37),
-      image: target.image,
-      art: target.art ?? target.code,
-      name: target.code ? lookupCardName(dbCards, target.code) : '',
-      ring: onScreen(target.entityId),
+      image: hidden ? encounterBack() : target.image,
+      art: hidden ? null : target.art ?? target.code,
+      name: hidden ? t('hud.peril.card') : target.code ? lookupCardName(dbCards, target.code) : '',
+      ring: hidden ? null : onScreen(target.entityId),
       tab: tab ? box(tab) : null,
     }]
   })

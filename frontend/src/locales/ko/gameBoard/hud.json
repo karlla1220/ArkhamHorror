@@ -510,6 +510,9 @@
     "shroud": "장막값 {value}",
     "clues": "단서 {value}"
   },
+  "peril": {
+    "card": "위험 카드"
+  },
   "turn": {
     "mine": "내 차례",
     "actionsLeft": "행동 {count} 남음",
@@ -518,6 +521,7 @@
     "more": "외 {count}개",
     "mirrorNote": "{name} 님이 고르는 중입니다",
     "doing": {
+      "peril": "위험 카드를 해결하는 중",
       "forced": "강제 효과 해결 중",
       "reaction": "반응 격발을 고르는 중",
       "damage": "피해·공포 할당 중",

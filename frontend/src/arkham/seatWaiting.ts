@@ -1,4 +1,4 @@
-import { interpretSeatOf, pointsAtHidden, type SeatQuestionSummary } from '@/arkham/interpreter'
+import { interpretSeatOf, pointsAtHidden, resolvesHiddenPeril, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { resolveEntityByTagAndId } from '@/arkham/interpreter/protocolEnvelope'
 import { localizeEngineText } from '@/arkham/engineText'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -6,6 +6,7 @@ import { QuestionType, type Question } from '@/arkham/types/Question'
 import { formatChoiceTitle, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
 import type { CardLookup } from '@/arkham/interpreter/choiceDisplay'
 import type { Game } from '@/arkham/types/Game'
+import type { Treachery } from '@/arkham/types/Treachery'
 
 type T = (key: string, ...args: any[]) => string
 
@@ -17,7 +18,9 @@ type T = (key: string, ...args: any[]) => string
 export const onTestStep = (seat: SeatQuestionSummary) =>
   seat.surface === 'skillTest' && !(seat.hasForced || seat.hasReaction || seat.hasFast)
 
-export function seatDoing(seat: SeatQuestionSummary, t: T): string {
+/** `perils`: the Peril cards hidden from this viewer (hiddenPerils); of a seat resolving one, only that is said. */
+export function seatDoing(game: Game, seat: SeatQuestionSummary, perils: Treachery[], t: T): string {
+  if (resolvesHiddenPeril(perils, game, seat.playerId)) return t('hud.turn.doing.peril')
   if (seat.hasForced) return t('hud.turn.doing.forced')
   if (seat.hasReaction) return t('hud.turn.doing.reaction')
   if (seat.surface === 'damageAssignment') return t('hud.turn.doing.damage')
@@ -37,10 +40,11 @@ export interface MirrorRow {
   ids: string[]
 }
 
-/** The seat's options, or [] when any of them points at something hidden. A skip or a
+/** The seat's options, or [] when it resolves a Peril card hidden from this viewer or any of them points at something hidden. A skip or a
  *  done says nothing about what is being decided, so it is left out. */
 /*  `px`: the long side its row images are drawn at (resolveEntityThumbnailUrl). */
-export function seatMirrorRows(game: Game, playerId: string, t: T, dbCards: CardLookup | null, px: number): MirrorRow[] {
+export function seatMirrorRows(game: Game, playerId: string, perils: Treachery[], t: T, dbCards: CardLookup | null, px: number): MirrorRow[] {
+  if (resolvesHiddenPeril(perils, game, playerId)) return []
   const seat = interpretSeatOf(game, playerId)
   const choices = seat.allChoices
   if (choices.length === 0 && seat.envelope) return amountRows(game, seat.envelope.leaf, px)

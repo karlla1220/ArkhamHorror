@@ -510,6 +510,9 @@
     "shroud": "Shroud {value}",
     "clues": "Clues {value}"
   },
+  "peril": {
+    "card": "Peril card"
+  },
   "turn": {
     "mine": "Your turn",
     "actionsLeft": "{count} actions left",
@@ -518,6 +521,7 @@
     "more": "{count} more",
     "mirrorNote": "{name} is choosing",
     "doing": {
+      "peril": "resolving a Peril card",
       "forced": "resolving a forced effect",
       "reaction": "choosing a reaction",
       "damage": "assigning damage and horror",

@@ -18,6 +18,7 @@ import CardSheet from '@/arkham/ux/components/CardSheet.vue'
 import MutedCardsChip from '@/arkham/ux/components/MutedCardsChip.vue'
 import { isMuted } from '@/arkham/muteCard'
 import { choicesForEntity as choicesOnCard } from '@/arkham/interpreter/interpretGameChoices'
+import { hiddenPerils } from '@/arkham/interpreter/peril'
 import ModifierPip from '@/arkham/ux/components/ModifierPip.vue'
 import HudActionPips from '@/arkham/ux/components/HudActionPips.vue'
 import PendingDamageTokens from '@/arkham/components/PendingDamageTokens.vue'
@@ -863,11 +864,12 @@ const revelationAssets = computed(() => {
 const currentTreacheries = computed(() => {
   const inv = investigator.value
   if (!inv) return []
+  const perils = hiddenPerils(props.game, props.playerId, solo.value)
   return Object.values(props.game.treacheries ?? {}).filter(
     (tr) =>
       tr.placement?.tag === 'Limbo' &&
       tr.drawnBy === inv.id &&
-      (props.playerId === inv.playerId || !tr.peril),
+      !perils.includes(tr),
   )
 })
 

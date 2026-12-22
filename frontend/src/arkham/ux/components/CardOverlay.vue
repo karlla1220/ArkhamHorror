@@ -594,8 +594,8 @@ const card = computed<string | null>(() => {
   return src && imgBroken.has(src) ? null : src
 })
 /* What this seat is looking at, for the others at the table (useSharedFocus): the card
- * this overlay shows, and the entity it belongs to. A Hidden card in hand is its holder's
- * secret, so it is not passed on. */
+ * this overlay shows, and the entity it belongs to. A Hidden card in hand, or on the reveal its
+ * drawer alone is shown, is its holder's secret, so it is not passed on. */
 const sharedFocus = useSharedFocus()
 function focusEntityId(el: HTMLElement): string | null {
   const holder = el.closest<HTMLElement>('[data-entity-id], [data-enemy-id], [data-engaged-enemy-id], .card-container[data-index]')
@@ -606,7 +606,7 @@ watch(card, (image) => {
   const el = hoveredElement.value
   if (!image || !el) return sharedFocus.report(null)
   const code = overlayCardCode.value
-  const hiddenInHand = !!el.closest('.card-container') && !!code && /\bHidden\./.test(store.getDbCard(code)?.real_text ?? '')
+  const hiddenInHand = !!el.closest('.card-container, .crf-backdrop') && !!code && /\bHidden\./.test(store.getDbCard(code)?.real_text ?? '')
   sharedFocus.report(hiddenInHand ? null : (() => {
     // An <img> hands back its src made absolute against this page's own address, which
     // another seat that opened the game elsewhere cannot reach: sent as a path, resolved

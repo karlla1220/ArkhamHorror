@@ -6,11 +6,11 @@
  * board that merely stopped. The question map holds every seat's question, so the
  * copy needs nothing from the server. Agenda and act resolutions are not copied:
  * AgendaActAdvanceSpotlight already shows those to the whole table. */
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LineIcon from '@/arkham/ux/components/LineIcon.vue'
 import { useTableStatus } from '@/arkham/composables/useActionHub'
-import type { SeatQuestionSummary } from '@/arkham/interpreter'
+import { hiddenPerils, type SeatQuestionSummary } from '@/arkham/interpreter'
 import { onTestStep, seatDoing, seatMirrorRows } from '@/arkham/seatWaiting'
 import { portraitThumb } from '@/arkham/cardImages'
 import { sharedLeadChoice } from '@/arkham/leadChoice'
@@ -27,6 +27,8 @@ const dbCards = useDbCardStore()
 const hub = useTableStatus(() => props.game, () => props.playerId)
 
 const MIRROR_ROWS = 5
+const solo = inject<Ref<boolean>>('solo', ref(false))
+const perils = computed(() => hiddenPerils(props.game, props.playerId, solo.value))
 
 const multi = computed(() => Object.keys(props.game.investigators).length > 1)
 
@@ -63,7 +65,7 @@ const mine = computed(() => subject.value?.playerId === props.playerId)
 
 const line = computed(() => {
   const seat = activeSeat.value
-  if (seat && seat.surface !== 'actions') return seatDoing(seat, t)
+  if (seat && seat.surface !== 'actions') return seatDoing(props.game, seat, perils.value, t)
   const inv = subject.value
   return inv ? t('hud.turn.actionsLeft', { count: inv.remainingActions }) : ''
 })
@@ -77,7 +79,7 @@ const mirror = computed(() => {
   if (!seat || seat.surface === 'actions' || onTestStep(seat)) return []
   // Shown in full by the agenda/act spotlight or the lead's shared choice modal.
   if (hub.value.agendaAct?.resolver === seat.playerId || sharedLeadChoice(props.game, props.playerId) === seat.playerId) return []
-  return seatMirrorRows(props.game, seat.playerId, t, dbCards, 140)
+  return seatMirrorRows(props.game, seat.playerId, perils.value, t, dbCards, 140)
 })
 
 /* The row whose card the chooser is looking at (shared focus) is marked; the card itself

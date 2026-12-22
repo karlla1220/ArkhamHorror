@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { playerBack } from '@/arkham/cardArt'
+import { encounterBack, playerBack } from '@/arkham/cardArt'
 // The face each card shows (an unrevealed location, a completed act's resolved side): entityFace's rule.
 import { cardOnFace } from '@/arkham/interpreter/entityFace'
 import FocusStage from '@/arkham/ux/components/FocusStage.vue'
@@ -35,6 +35,7 @@ import { signedValue } from '@/arkham/skillTestPlayback'
 import { chanceOfSuccess } from '@/arkham/chaosBagOdds'
 import {
   buildScenarioSymbolTokenReference,
+  hiddenPerils,
   resolvePromptHeader,
   skillTestResolving,
   choicesOf,
@@ -43,6 +44,7 @@ import {
   stackHeaderKey,
   interpretSeatOf,
   pointsAtHidden,
+  resolvesHiddenPeril,
   type InterpretedChoice,
   type Surface,
 } from '@/arkham/interpreter'
@@ -106,6 +108,8 @@ const { hub } = useActionHub(
 const highlight = useBoardHighlight()
 
 const solo = inject<Ref<boolean>>('solo')
+// A Peril card another seat resolves: its test is everyone's to see, the card is not (a back).
+const perils = computed(() => hiddenPerils(props.game, props.playerId, solo?.value))
 const switchInvestigator = inject<((playerId: string) => void)>('switchInvestigator')
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 // uiLock taken by this screen's own playback of a draw (below): it holds the question, not this screen.
@@ -383,15 +387,15 @@ const waitingSeats = computed(() =>
       const inv = s.investigatorId ? props.game.investigators[s.investigatorId] : null
       if (!inv) return []
       const choices = interpretSeatOf(props.game, s.playerId).allChoices
-      const triggers = pointsAtHidden(choices) ? [] : choices.filter((c) => c.kind === 'trigger')
+      const triggers = pointsAtHidden(choices) || resolvesHiddenPeril(perils.value, props.game, s.playerId) ? [] : choices.filter((c) => c.kind === 'trigger')
       return [{
         playerId: s.playerId,
         name: localizedInvestigatorName(inv.name.title),
         portrait: portraitThumb(inv.cardCode, '', 44),
-        doing: seatDoing(s, t),
+        doing: seatDoing(props.game, s, perils.value, t),
         committing: choices.some((c) => c.kind === 'commit' || c.kind === 'uncommit'),
         triggers,
-        rows: triggers.length > 0 ? [] : seatMirrorRows(props.game, s.playerId, t, dbCards, 42).slice(0, 5),
+        rows: triggers.length > 0 ? [] : seatMirrorRows(props.game, s.playerId, perils.value, t, dbCards, 42).slice(0, 5),
       }]
     }),
 )
@@ -528,9 +532,12 @@ const isConcealed = computed(() => {
   )
 })
 
-const targetCardId = computed(
-  () => props.skillTest.targetCard ?? (isConcealed.value ? null : props.skillTest.sourceCard),
-)
+const perilCard = (cardId: string | null | undefined) => perils.value.some((p) => p.cardId === cardId)
+const targetCardId = computed(() => {
+  const id = props.skillTest.targetCard ?? (isConcealed.value ? null : props.skillTest.sourceCard)
+  return perilCard(id) ? null : id
+})
+const perilTest = computed(() => perilCard(props.skillTest.targetCard) || perilCard(props.skillTest.sourceCard))
 const targetCard = computed(() => (targetCardId.value ? props.game.cards[targetCardId.value] : null))
 
 type SwarmEnemy = Omit<Enemy, 'placement'> & {
@@ -572,7 +579,7 @@ const deckCardEnemyCard = computed<Cards.Card | null>(() => {
 
 const sourceCard = computed(() => {
   if (!props.skillTest.sourceCard) return null
-  if (props.skillTest.sourceCard === props.skillTest.targetCard) return null
+  if (props.skillTest.sourceCard === props.skillTest.targetCard || perilCard(props.skillTest.sourceCard)) return null
   const card = props.game.cards[props.skillTest.sourceCard]
   if (targetCard.value === card) return null
   return card
@@ -595,7 +602,7 @@ const targetKeywords = computed(() => {
 
 // Why this test is happening: the header line the intro flies the cause into.
 const introState = useSkillTestIntro()
-const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards))
+const cause = computed(() => skillTestCause(props.game, props.skillTest, dbCards, perils.value, t('hud.peril.card')))
 const causeTargetName = computed(() => {
   if (!targetCard.value) return ''
   const name = lookupCardName(dbCards, asCardCode(targetCard.value))
@@ -860,6 +867,12 @@ const modifiers = computed(() => [
   ),
 ])
 
+// The card a modifier comes from; a Peril card hidden from this seat is not named.
+const modifierCode = (mod: Modifier) => {
+  const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
+  return perils.value.some((p) => cardArt(p.cardCode) === cardArt(code ?? '')) ? null : code
+}
+
 /* The modifiers that add a number to the tested skill. They stand at the head of the
  * commit row as sources -- their card and their value -- like the committed cards, and
  * leave the chip row. Each states its own value; nothing is worked out here. */
@@ -874,7 +887,7 @@ const skillMods = computed(() => {
       : ty.tag === 'ActionSkillModifier' && ty.action === props.skillTest.action && tested.has(ty.skillType) ? ty.value
       : null
     if (!value) return []
-    const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
+    const code = modifierCode(mod)
     if (!code) return []
     return [{ key: `mod-${i}`, code, value, mod }]
   })
@@ -894,7 +907,7 @@ const damageRows = computed(() =>
     ? []
     : modifiers.value.flatMap((mod) => {
         if (mod.type.tag !== 'DamageDealt') return []
-        const code = mod.card ? Cards.toCardContents(mod.card).cardCode : sourceCardCode(mod.source, props.game)
+        const code = modifierCode(mod)
         const seal = code
           ? { code, name: lookupCardName(dbCards, code), image: thumbOf(cardImage(code), 150), crop: sealArtCrop(dbCards.getDbCard(code.replace(/^c/, ''))?.type_code, code) }
           : null
@@ -923,8 +936,8 @@ const printedSkill = computed<number | null>(() => {
 })
 
 function modifierSource(mod: Modifier) {
-  if (mod.card) return cardArt(Cards.toCardContents(mod.card).cardCode)
-  return sourceCardCode(mod.source, props.game)
+  const code = modifierCode(mod)
+  return code && mod.card ? cardArt(code) : code
 }
 
 function isSkillTestAbility(v: Message): v is AbilityLabel {
@@ -990,7 +1003,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
       :pill-title="`${testTitle} (${skillValue} vs ${skillTest.modifiedDifficulty})`"
       :question="game.question?.[playerId]"
     >
-      <template v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard" #card>
+      <template v-if="swarmEnemy || deckCardEnemy || targetCard || isConcealed || sourceCard || perilTest" #card>
         <div class="st-card-pane" @click="!finePointer && targetCard && openSheet(Cards.toCardContents(targetCard).cardCode, [targetCardId])">
           <div v-if="swarmEnemy || deckCardEnemy" class="st-target-card st-target-card--swarm">
             <img :src="playerBack()" class="card" />
@@ -1016,6 +1029,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             :data-image="imgsrc('mini-cards/concealed-card.jpg')"
             class="st-target-card st-target-card--concealed"
           />
+          <img v-else-if="perilTest" :src="encounterBack()" alt="" class="st-target-card st-target-card--concealed" />
           <div v-if="sourceCard" class="st-source-subcard">
             <Card :game="game" :card="cardOnFace(game, sourceCard)" :revealed="true" playerId="" />
           </div>

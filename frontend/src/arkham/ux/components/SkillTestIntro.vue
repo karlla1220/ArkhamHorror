@@ -5,6 +5,7 @@ import { useSkillTestIntro } from '@/arkham/composables/useSkillTestIntro'
 import { useLogPlayback } from '@/arkham/composables/useLogPlayback'
 import { entityRects } from '@/arkham/boardAnchor'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
+import { hiddenPerils } from '@/arkham/interpreter'
 import { skillTestCause, type SkillTestCause } from '@/arkham/skillTestCause'
 import type { Game } from '@/arkham/types/Game'
 import { useDbCardStore } from '@/stores/dbCards'
@@ -24,6 +25,7 @@ const dbCards = useDbCardStore()
 const intro = useSkillTestIntro()
 const playback = useLogPlayback()
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
+const solo = inject<Ref<boolean>>('solo', ref(false))
 
 const CAUSE_MS = 900
 const FLY_MS = 450
@@ -91,7 +93,7 @@ async function introduce(mine: number) {
   if (!test) return
   intro.pending.value = true
   try {
-    const cause = skillTestCause(props.game, test, dbCards)
+    const cause = skillTestCause(props.game, test, dbCards, hiddenPerils(props.game, props.playerId, solo.value), t('hud.peril.card'))
     // Behind a reveal the cause was on screen already; behind the log's playback it was not.
     const afterReveal = uiLock.value && !playback.holding.value
     while (uiLock.value) {

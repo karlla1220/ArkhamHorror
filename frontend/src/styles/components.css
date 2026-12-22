@@ -626,6 +626,9 @@ img[src*="/web/portraits/"] {
 .seal-ref:disabled {
   cursor: default;
 }
+.seal-ref:disabled .seal-ref__name {
+  text-decoration-line: none;
+}
 .seal-ref__seal {
   position: relative;
   display: inline-block;

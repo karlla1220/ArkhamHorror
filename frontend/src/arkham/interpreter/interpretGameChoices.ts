@@ -14,6 +14,7 @@ import { MessageType, type AbilityLabel, type Component, type TargetLabel } from
 import { QuestionType } from '@/arkham/types/Question'
 import { proxyOriginId, type Source } from '@/arkham/types/Source'
 import { findAgendaActAdvance, findResolvingAgendaAct } from './agendaActAdvance'
+import { hiddenPerils, resolvesHiddenPeril } from './peril'
 import {
   collectMessageTags,
   extractWindowTags,
@@ -990,7 +991,7 @@ function agendaActSpotlight(
   if (!lead || !leadSeat) return null
   if (viewerId !== lead && viewerAsked) return null
   if (!isGenericChoiceModalQuestion(game, lead, leadSeat)) return null
-  if (pointsAtHidden(leadSeat.allChoices)) return null
+  if (pointsAtHidden(leadSeat.allChoices) || resolvesHiddenPeril(hiddenPerils(game, viewerId, solo), game, lead)) return null
   // While a resolution runs, every question it asks (a card to add to a deck, a record, a
   // choice) is the scenario's, not the act's: the act that pushed the resolution (The Gathering's
   // act 3, Spreading Flames' Blaze of Glory) stays on its back side in the state until the end.

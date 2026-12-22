@@ -31,7 +31,7 @@ test('a portrait choice mirrors as the investigator it shows', async t => {
     },
   }
   setActivePinia(createPinia())
-  const rows = seatMirrorRows(game, 'p-daisy', (k) => k, null, 140)
+  const rows = seatMirrorRows(game, 'p-daisy', [], (k) => k, null, 140)
   assert.deepEqual(rows.map((r) => r.title), ['Daisy Walker', 'Wendy Adams'])
   assert.deepEqual(rows.map((r) => r.image), [investigatorPortrait(game, 'c01002', '', 140), investigatorPortrait(game, 'c01005', '', 140)])
 })
@@ -68,7 +68,7 @@ test('a group clue payment mirrors one row per payer and counts as asked', async
     },
   }
   setActivePinia(createPinia())
-  const rows = seatMirrorRows(game, 'p-daisy', (k) => k, null, 140)
+  const rows = seatMirrorRows(game, 'p-daisy', [], (k) => k, null, 140)
   assert.deepEqual(rows.map((r) => r.title), ['Daisy Walker · Clues · 0–2', 'Wendy Adams · Clues · 0–2'])
   assert.deepEqual(rows.map((r) => r.ids), [['c01002'], ['c01005']])
   const seat = interpretGameChoices(game, 'p-wendy').seatQuestions.find((s) => s.playerId === 'p-daisy')
@@ -96,6 +96,6 @@ test('a skill pick and a chaos token pick mirror in words, not engine tags', asy
     },
   }
   setActivePinia(createPinia())
-  const rows = seatMirrorRows(game, 'p1', (k) => `«${k}»`, null, 140)
+  const rows = seatMirrorRows(game, 'p1', [], (k) => `«${k}»`, null, 140)
   assert.deepEqual(rows.map((r) => r.title), ['«gameUi.use» · «log.icon.combat»', '«gameUi.chooseTokensToCancel»', '«gameUi.choose»'])
 })
