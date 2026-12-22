@@ -41,6 +41,8 @@ import {
   choicesForEntity,
   reactionStackOf,
   stackHeaderKey,
+  interpretSeatOf,
+  pointsAtHidden,
   type InterpretedChoice,
   type Surface,
 } from '@/arkham/interpreter'
@@ -366,7 +368,8 @@ const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index))
 /* Whom this test waits on (B): another seat -- the tester included -- deciding a
  * reaction, a forced or a fast trigger within it, or anything other than the commit
  * window every seat has during a test. Who, what, and the options in front of them,
- * read-only; nothing that points at a hand or a deck. */
+ * read-only; nothing that points at a hand or a deck. Its triggers are the very rows the
+ * chooser sees (TriggerRow), all of them, in the box's own place: the screens match. */
 const tableStatus = useTableStatus(() => props.game, () => props.playerId)
 const waitingSeats = computed(() =>
   tableStatus.value.seatQuestions
@@ -379,12 +382,16 @@ const waitingSeats = computed(() =>
     .flatMap((s) => {
       const inv = s.investigatorId ? props.game.investigators[s.investigatorId] : null
       if (!inv) return []
+      const choices = interpretSeatOf(props.game, s.playerId).allChoices
+      const triggers = pointsAtHidden(choices) ? [] : choices.filter((c) => c.kind === 'trigger')
       return [{
         playerId: s.playerId,
         name: localizedInvestigatorName(inv.name.title),
         portrait: portraitThumb(inv.cardCode, '', 44),
         doing: seatDoing(s, t),
-        rows: seatMirrorRows(props.game, s.playerId, t, dbCards, 42).slice(0, 5),
+        committing: choices.some((c) => c.kind === 'commit' || c.kind === 'uncommit'),
+        triggers,
+        rows: triggers.length > 0 ? [] : seatMirrorRows(props.game, s.playerId, t, dbCards, 42).slice(0, 5),
       }]
     }),
 )
@@ -412,6 +419,38 @@ const midTestTargetHeader = computed(() =>
     defaultStyle: 'target',
   }),
 )
+
+/* While a seat -- this one or another -- answers something within the test, what went into it
+ * steps back: small cards on one line, and the choice has the room. The same on every seat, as
+ * it is read from every seat's question. Never while cards can still go in or come out here. */
+const committedSmall = computed(
+  () =>
+    availableCommitChoices.value.length === 0 &&
+    uncommitChoices.value.length === 0 &&
+    (midTestReactions.value.length > 0 || midTestTargetChoices.value.length > 0 || waitingSeats.value.some((w) => !w.committing)),
+)
+// The cards shrink (and grow back) from where they stood: measured before and after, then played.
+watch(committedSmall, async () => {
+  const box = committedBoxEl.value
+  if (!box || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const parts = [...box.querySelectorAll<HTMLElement>('.st-commit-slot, .st-source-mod')]
+  const from = parts.map((el) => el.getBoundingClientRect())
+  const height = box.offsetHeight
+  await nextTick()
+  const timing = { duration: 320, easing: 'cubic-bezier(0.3, 0.8, 0.3, 1)' }
+  box.animate([{ height: `${height}px` }, { height: `${box.offsetHeight}px` }], timing)
+  parts.forEach((el, i) => {
+    const to = el.getBoundingClientRect()
+    if (!to.width) return
+    el.animate(
+      [
+        { transformOrigin: '0 0', translate: `${from[i].left - to.left}px ${from[i].top - to.top}px`, scale: String(from[i].width / to.width) },
+        { transformOrigin: '0 0', translate: '0px 0px', scale: '1' },
+      ],
+      timing,
+    )
+  })
+})
 
 // Track chaos tokens canceled mid-test (e.g. Wendy Adams cancel & redraw) within the same skillTest.id
 const seenTokensInTest = ref<Map<string, { id: string; face: TokenFace }>>(new Map())
@@ -1150,7 +1189,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
            a round chip of its card's art, not a card, so it can't be read as a card committed from
            the hand when the same card is also in a hand. The duel fires a shot from each source:
            a .st-source-mod with its value, then each committed .card-row-card. -->
-      <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box">
+      <div v-if="commitSlots.length > 0 || skillMods.length > 0" ref="committedBoxEl" class="st-committed-box" :class="{ 'st-committed-box--small': committedSmall }">
         <div class="st-commit-hand-list">
           <div v-if="skillMods.length > 0" key="mods" class="st-source-mods">
             <div
@@ -1276,6 +1315,11 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
           <span class="st-waitbox__ring"><img :src="w.portrait" alt="" /></span>
           <b>{{ w.name }}</b>
           <span class="st-waitbox__doing">{{ w.doing }}</span>
+          <span v-if="w.triggers.length > 1" class="st-reaction-box__count">{{ w.triggers.length }}</span>
+        </div>
+        <!-- inert: theirs to answer. -->
+        <div v-if="w.triggers.length > 0" class="st-reaction-list st-waitbox__triggers" inert>
+          <TriggerRow v-for="item in w.triggers" :key="item.index" :game="game" :item="item" />
         </div>
         <div v-if="w.rows.length > 0" class="st-waitbox__rows">
           <div v-for="row in w.rows" :key="row.key" class="st-waitbox__row">
@@ -1565,6 +1609,17 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
 .st-waitbox__doing {
   font-size: 0.74rem;
   color: #b9c8e2;
+}
+.st-waitbox .st-reaction-box__count {
+  margin-left: auto;
+}
+/* The chooser's own rows, seen and not pressed (as the lead's shared choice). */
+.st-waitbox__triggers {
+  margin-top: 8px;
+}
+.st-waitbox__triggers :deep(.wide-tile) {
+  filter: grayscale(0.4) brightness(0.8);
+  border-style: dashed;
 }
 .st-waitbox__rows {
   display: flex;
@@ -2425,6 +2480,62 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   transform: none;
   box-shadow: none;
   border-color: rgba(196, 169, 118, 0.35);
+}
+
+/* Small (committedSmall): one line of thumbnails, whose cards they are still told. */
+.st-committed-box--small {
+  padding: 6px 10px;
+}
+.st-committed-box--small .st-commit-hand-list,
+.st-committed-box--small .st-commit-hand-list:has(.st-commit-slot) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+.st-committed-box--small .st-source-mods {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+.st-committed-box--small .st-source-mod {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 8px;
+}
+.st-committed-box--small .st-source-mod__value {
+  right: 50%;
+  bottom: -9px;
+  translate: 50% 0;
+  height: 17px;
+  font-size: 0.72rem;
+}
+.st-committed-box--small .st-commit-slot {
+  width: 40px;
+  transform: none;
+}
+.st-committed-box--small .st-commit-slot__by {
+  top: -4px;
+  left: -4px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-width: 1px;
+}
+.st-committed-box--small :deep(.hybrid-card) {
+  border-radius: 5px;
+}
+.st-committed-box--small :deep(.hybrid-card__ribbon) {
+  display: none;
+}
+.st-committed-box--small :deep(.hybrid-card__check) {
+  top: 3px;
+  right: 3px;
+  width: 15px;
+  height: 15px;
+  font-size: 0.6rem;
 }
 
 /* The chips that are not sources: big enough to read, each on a quiet plate, without the
