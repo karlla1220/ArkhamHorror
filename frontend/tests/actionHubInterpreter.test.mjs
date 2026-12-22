@@ -1347,7 +1347,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
   await t.test('a search still open asks about its found cards only when the question names one', () => {
     const searching = (choices) => {
       const g = makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices } } })
-      g.investigators['inv-1'] = { ...g.investigators['inv-1'], foundCards: { FromDeck: [{ tag: 'PlayerCard', contents: { id: 'deck-card-1', cardCode: 'c01030' } }] } }
+      g.investigators['inv-1'] = { ...g.investigators['inv-1'], searchSource: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' }, foundCards: { FromDeck: [{ tag: 'PlayerCard', contents: { id: 'deck-card-1', cardCode: 'c01030' } }] } }
       return g
     }
     const pick = (id) => ({ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: id }, messages: [] })
@@ -1355,9 +1355,13 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     const handAsked = searching([pick('hand-card-1'), pick('hand-card-2')])
     assert.equal(hasSearchedCards(handAsked, PLAYER_1), false)
     assert.notEqual(questionScreen(handAsked, PLAYER_1), 'choiceWindow')
+    assert.equal(interpretGameChoices(handAsked, PLAYER_1).promptSourceRef, null, 'nor is it headed with what is searching')
     const foundAsked = searching([pick('deck-card-1')])
     assert.equal(hasSearchedCards(foundAsked, PLAYER_1), true)
     assert.equal(questionScreen(foundAsked, PLAYER_1), 'choiceWindow')
+    assert.equal(interpretGameChoices(foundAsked, PLAYER_1).promptSourceRef?.id, 'asset-bat')
+    const extended = searching([{ tag: 'TargetLabel', target: { tag: 'LabeledTarget', label: 'extendSearchDeck', innerTag: 'InvestigatorTarget', contents: 'inv-2' }, messages: [] }])
+    assert.equal(hasSearchedCards(extended, PLAYER_1), true, 'a deck to extend the search into is the search asking')
     const nothingToPick = searching([{ tag: 'Done', label: 'Done', messages: [] }])
     assert.equal(hasSearchedCards(nothingToPick, PLAYER_1), true, 'a search with only its 완료 still shows what it found')
   })
