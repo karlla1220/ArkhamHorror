@@ -73,4 +73,30 @@ export const steps = [
       return 'opened on it and under it'
     },
   },
+  {
+    name: 'on an asset in the HUD: a thin strip under it, named, with its tokens; a tap opens its card view',
+    run: async (c) => {
+      const template = Object.values((await c.engine.get()).cards).find((x) => x.tag === 'PlayerCard')
+      const card = (cardId, code) => ({ ...template, contents: { ...template.contents, id: cardId, cardCode: `c${code}`, originalCardCode: `c${code}`, owner: 'c01001' } })
+      const inPlay = { tag: 'InPlayArea', contents: 'c01001' }
+      const [HOLSTER, GUN] = [id(921), id(922)]
+      await c.engine.raw({ tag: 'CreateAssetAt', contents: [HOLSTER, card(id(923), '08089'), inPlay] })
+      await c.engine.raw({ tag: 'CreateAssetAt', contents: [GUN, card(id(924), '01016'), { tag: 'AttachedToAsset', contents: [HOLSTER, inPlay] }] })
+      const p = c.page('roland')
+      const strip = p.locator(`.hud-attach-card[data-id="${GUN}"]`)
+      // The gun comes with its ammo. A new question closes the phone's sheet, so it is opened once the gun is there.
+      await c.until('the gun loaded', async () => (await strip.locator('.poolItem').allTextContents()).map((x) => x.trim()).join() === '4', 15000)
+      if (await p.locator('.hud-phone-toggle').isVisible()) await c.press(p.locator('.hud-phone-toggle'))
+      const name = (await strip.locator('.hud-attach-card__name').innerText()).trim()
+      const seen = await c.until('a strip as wide as its tile', () => strip.evaluate((el) => {
+        const [w, host] = [el, el.closest('.hud-tile')].map((x) => x.getBoundingClientRect().width)
+        return (w > 0 && host - w < 12 && el.getBoundingClientRect().height) || JSON.stringify({ w, host })
+      }), 15000)
+      await c.shot('hud')
+      if (!c.touch) return `${name}, ${seen}px`
+      await strip.tap()
+      await c.until(`the card view of ${name}`, async () => (await p.locator('.card-sheet__title').allInnerTexts()).some((x) => x.includes(name)), 4000)
+      return `${name}, ${seen}px, opened`
+    },
+  },
 ]

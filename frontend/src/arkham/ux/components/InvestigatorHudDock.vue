@@ -53,7 +53,7 @@ import { emptySlots, type Investigator, type Slot } from '@/arkham/types/Investi
 import type { ArkhamKey } from '@/arkham/types/Key'
 import type { Message } from '@/arkham/types/Message'
 import { tarotCardImage, type TarotCard } from '@/arkham/types/TarotCard'
-import { TokenType, type Token } from '@/arkham/types/Token'
+import { TokenType, type Token, type Tokens } from '@/arkham/types/Token'
 import useEmitter from '@/composable/useEmitter'
 import { useMenu } from '@/composable/menu'
 import { useCardStore } from '@/stores/cards'
@@ -517,24 +517,26 @@ function attachmentsOf(
   keys: ArkhamKey[] = [],
   piles: HudPile[] = [],
 ): HudAttachments | undefined {
-  const chip = (id: string, code: string, fallback = code) => ({
-    key: id,
-    entityId: id,
-    name: nameOf(code, fallback),
-    artId: cardArt(code),
-    thumbUrl: cardImage(code),
-    clickable: hasChoices(id),
-  })
-  const tables: Array<[string[] | undefined, Record<string, { cardCode: string }> | undefined]> = [
-    [ids.treacheries, props.game.treacheries],
+  type Attached = { id: string; cardId: string; cardCode: string; tokens?: Tokens; exhausted?: boolean }
+  const tables: Array<[string[] | undefined, Record<string, Attached> | undefined, HudTile['kind']?]> = [
+    [ids.treacheries, props.game.treacheries, 'treachery'],
     [ids.events, props.game.events],
-    [ids.enemies, props.game.enemies],
+    [ids.enemies, props.game.enemies, 'enemy'],
     [ids.assets, props.game.assets],
     [ids.skills, props.game.skills],
   ]
   const cards = [
-    ...tables.flatMap(([xs, table]) => (xs ?? []).flatMap((id) => (table?.[id] ? [chip(id, table[id].cardCode)] : []))),
-    ...(ids.scarletKeys ?? []).map((id) => chip(id, scarletKeyCode(id), t('hud.investigatorHud.scarletKeyTag'))),
+    ...tables.flatMap(([xs, table, kind]) =>
+      (xs ?? []).flatMap((id) => {
+        const card = table?.[id]
+        if (!card) return []
+        return [tile(card, '', { kind, tokens: card.tokens, tokenOverrides: usesOverride(card.cardCode), exhausted: card.exhausted })]
+      }),
+    ),
+    ...(ids.scarletKeys ?? []).map((id) => {
+      const code = scarletKeyCode(id)
+      return tile({ id, cardCode: code }, '', { name: nameOf(code, t('hud.investigatorHud.scarletKeyTag')) })
+    }),
   ]
   const shownPiles = piles.filter((p) => p.cards.length > 0)
   if (!cards.length && !sealedTokens.length && !keys.length && !shownPiles.length) return undefined
@@ -601,6 +603,12 @@ function assetMeters(asset: Asset): HudMeter[] {
 const printedUseType = (code: string): Token | undefined =>
   cardStore.cards.find((def) => def.cardCode === code)?.uses?.type as Token | undefined
 
+// A spent "uses" card (e.g. ammo 0) still shows its pool at 0.
+function usesOverride(code: string): HudTile['tokenOverrides'] {
+  const type = printedUseType(code)
+  return type ? { [type]: { force: true } } : undefined
+}
+
 function assetTile(
   asset: Asset,
   slot: { label: string; icon: string | null; isDoubleIcon: boolean },
@@ -628,8 +636,7 @@ function assetTile(
     customizations: asset.customizations ? JSON.stringify(asset.customizations) : undefined,
     chained: asset.chained ?? undefined,
     tokens,
-    // A spent "uses" card (e.g. ammo 0) still shows its pool at 0.
-    tokenOverrides: printedUseType(asset.cardCode) ? { [printedUseType(asset.cardCode)!]: { force: true } } : undefined,
+    tokenOverrides: usesOverride(asset.cardCode),
     tokenTarget: assetTarget(asset.id),
     meters: assetMeters(asset),
     attachments: attachmentsOf(
@@ -2928,7 +2935,7 @@ const tileViewChoices = computed(() =>
   .hud-threats-section :deep(.hud-slot-cell__chip) {
     display: inline;
   }
-  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__pip, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-strip)) {
+  .hud-threats-section :deep(:is(.hud-slot-cell__art, .hud-slot-cell__pip, .hud-slot-cell__side, .hud-slot-cell__hover, .hud-slot-cell__skill, .hud-slot-cell__meter, .hud-slot-cell__attack, .hud-attach-cards, .hud-attach-strip)) {
     display: none;
   }
   .hud-threats-section :deep(.hud-slot-cell__status) {

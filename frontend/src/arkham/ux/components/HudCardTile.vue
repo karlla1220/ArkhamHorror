@@ -27,7 +27,7 @@ export interface HudPile {
 }
 
 export interface HudAttachments {
-  cards: Array<{ key: string; entityId: string; name: string; artId: string; thumbUrl: string; clickable: boolean }>
+  cards: HudTile[]
   sealedTokens: ChaosToken[]
   keys: string[]
   piles: HudPile[]
@@ -114,9 +114,11 @@ const { t } = useI18n()
 const highlight = useBoardHighlight()
 const flightStyle = useCardFlight(() => props.tile.cardId)
 const tagTone = computed(() => (props.tile.resolving ? 'resolving' : props.tile.kind))
-const hasTokens = computed(
-  () => Object.values(props.tile.tokens ?? {}).some(Boolean) || Object.keys(props.tile.tokenOverrides ?? {}).length > 0,
-)
+const showsTokens = (tile: HudTile) => Object.values(tile.tokens ?? {}).some(Boolean) || Object.keys(tile.tokenOverrides ?? {}).length > 0
+const attachedExtras = computed(() => {
+  const a = props.tile.attachments
+  return a && a.keys.length + a.piles.length + a.sealedTokens.length > 0 ? a : null
+})
 const meterIcon = { health: imgsrc('tokens/damage-token.png'), sanity: imgsrc('tokens/horror-token.png') }
 
 // A finger has no hover overlay to read the card by: a tap opens the card view, whose
@@ -125,6 +127,11 @@ const finePointer = useFinePointer()
 function activate() {
   if (!finePointer.value && props.tile.artId) return // the tile's own click opens the card view
   if (props.tile.id && props.tile.actionable) emit('activate', props.tile.id)
+}
+// A card attached to this one: its card view for a finger, its choices for a mouse, as the tile's own.
+function pressAttached(card: HudTile) {
+  if (!finePointer.value) emit('view', card)
+  else if (card.id && card.actionable) emit('activate', card.id)
 }
 </script>
 
@@ -218,7 +225,7 @@ function activate() {
         <span v-for="stat in tile.stats" :key="stat.icon" class="hud-slot-cell__skill" :title="stat.label">
           <i :class="stat.icon" role="img" :aria-label="stat.label" />{{ stat.value }}
         </span>
-        <div v-if="hasTokens" class="hud-slot-cell__tokens">
+        <div v-if="showsTokens(tile)" class="hud-slot-cell__tokens">
           <TokenPool :tokens="tile.tokens ?? {}" :overrides="tile.tokenOverrides" :target="tile.tokenTarget" />
         </div>
         <template v-if="tile.span2">
@@ -253,29 +260,34 @@ function activate() {
       <button v-if="debug.active && tile.id && !compact" type="button" class="hud-slot-cell__debug" @click.stop="emit('debug', tile)">DBG</button>
     </div>
 
-    <div v-if="tile.attachments" class="hud-attach-strip">
+    <!-- The cards attached to it, each a thin strip of its art with its name, as they hang on the map (AttachmentName.vue). -->
+    <div v-if="tile.attachments?.cards.length" class="hud-attach-cards">
       <button
-        v-for="att in tile.attachments.cards"
-        :key="att.key"
+        v-for="card in tile.attachments.cards"
+        :key="card.key"
         type="button"
-        class="hud-attach-chip"
-        :class="{ 'hud-attach-chip--clickable': att.clickable }"
-        :disabled="!att.clickable"
-        :data-id="att.entityId"
-        :data-image-id="att.artId"
+        class="hud-attach-card"
+        :class="{ 'hud-attach-card--usable': card.actionable, 'hud-attach-card--exhausted': card.exhausted }"
+        :data-id="card.id"
+        :data-image-id="card.artId"
         data-card-overlay-above="true"
-        @mouseenter="highlight.setHoverIds([att.entityId])"
+        @mouseenter="card.id && highlight.setHoverIds([card.id])"
         @mouseleave="highlight.clearHover()"
-        @click.stop="emit('activate', att.entityId)"
+        @click.stop="pressAttached(card)"
       >
-        <span class="card-chip-thumb"><img :src="thumbOf(att.thumbUrl, 44)" alt="" class="card-token-art" draggable="false" /></span>
-        <span>{{ att.name }}</span>
+        <img :src="thumbOf(card.image, 300)" alt="" :style="{ objectPosition: artCrop(card.kind, card.image) }" draggable="false" />
+        <span class="hud-attach-card__name">{{ card.name }}</span>
+        <span v-if="showsTokens(card)" class="hud-slot-cell__tokens">
+          <TokenPool :tokens="card.tokens ?? {}" :overrides="card.tokenOverrides" />
+        </span>
       </button>
-      <span v-for="(k, i) in tile.attachments.keys" :key="`key-${i}`" class="hud-attach-chip hud-attach-chip--key">
+    </div>
+    <div v-if="attachedExtras" class="hud-attach-strip">
+      <span v-for="(k, i) in attachedExtras.keys" :key="`key-${i}`" class="hud-attach-chip hud-attach-chip--key">
         🔑 {{ k }}
       </span>
       <button
-        v-for="pile in tile.attachments.piles"
+        v-for="pile in attachedExtras.piles"
         :key="pile.key"
         type="button"
         class="hud-attach-chip hud-attach-chip--clickable"
@@ -284,8 +296,8 @@ function activate() {
         {{ pile.label }}
       </button>
       <SealedChaosTokens
-        v-if="tile.attachments.sealedTokens.length > 0"
-        :tokens="tile.attachments.sealedTokens"
+        v-if="attachedExtras.sealedTokens.length > 0"
+        :tokens="attachedExtras.sealedTokens"
         :game="game"
         :playerId="playerId"
         @choose="(idx) => emit('choose', idx)"
@@ -752,6 +764,86 @@ function activate() {
   opacity: 1;
 }
 
+/* Flush under the tile, a little narrower: hanging from it, not a tile of its own. */
+.hud-attach-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: -3px 3px 0;
+}
+
+.hud-attach-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--gothic-brass);
+  border-radius: 0 0 5px 5px;
+  background: #0c1018;
+  color: #f3e6c6;
+  text-align: left;
+  cursor: default;
+}
+
+/* A finger's press lands on the strip itself: nothing here is scaled down, as the map is. */
+@media (pointer: coarse) {
+  .hud-attach-card {
+    height: 36px;
+  }
+}
+
+.hud-attach-card > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Dark under the name, the art clear at the right. */
+.hud-attach-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(8, 6, 5, 0.88), rgba(8, 6, 5, 0.55) 55%, transparent);
+}
+
+.hud-attach-card__name {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 0.7rem / 1.25 'GyeonggiBatang', var(--gothic-serif);
+  text-shadow: 0 0 2px #000, 0 1px 1px #000;
+}
+
+.hud-attach-card .hud-slot-cell__tokens {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  pointer-events: none;
+}
+
+.hud-attach-card--usable {
+  border-color: var(--usable);
+  cursor: pointer;
+}
+
+.hud-attach-card--usable:hover::before {
+  background: linear-gradient(90deg, rgba(58, 48, 22, 0.88), rgba(58, 48, 22, 0.45) 55%, transparent);
+}
+
+.hud-attach-card--exhausted > img {
+  filter: grayscale(1) brightness(0.85);
+}
+
 .hud-attach-strip {
   display: flex;
   flex-wrap: wrap;
@@ -793,12 +885,6 @@ function activate() {
 
 .hud-attach-chip--clickable:hover {
   background: rgba(58, 48, 22, 0.9);
-}
-
-.hud-attach-chip .card-chip-thumb {
-  width: 14px;
-  height: 18px;
-  margin-right: 0;
 }
 
 .hud-attach-chip--key {
