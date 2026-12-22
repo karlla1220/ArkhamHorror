@@ -1011,8 +1011,8 @@
     }
   },
   "questionFilter": {
-    "pickable": "Can be chosen",
-    "rest": "The rest",
+    "inPlay": "In Play",
+    "rest": "{place} · the rest",
     "all": "All",
     "filter": "Filter",
     "title": "Choose a card",

@@ -1,8 +1,9 @@
 // A search that picks several cards one at a time: Roland plays Backpack and its reaction
 // searches the top 6 of his deck for up to 3 Items / Supplies. The engine asks again after each
-// pick with one fewer, and the choice window says so in its heading, with what is searching:
-// 배낭 on its source line above … (최대 3개 남음), then (최대 2개 남음). The picked card leaves the list (it is under
-// Backpack now); the window's way out (완료) stands in its fixed foot.
+// pick with one fewer, and the choice window says so in its heading: … (최대 3개 남음), then (최대 2개
+// 남음). What is searching is named on the found cards that cannot be chosen (배낭 · 덱에서 나머지 3), not
+// in the heading. The picked card leaves the list (it is under Backpack now); the window's way out
+// (완료) stands in its fixed foot.
 import { id, answerCard } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
@@ -22,6 +23,7 @@ export async function setup({ engine, debug }) {
 }
 
 const heading = (c) => c.page('roland').evaluate(() => [...document.querySelectorAll('.choice-modal-stage .fs-eyebrow, .choice-modal-stage .fs-title')].map((e) => e.textContent.trim()).join(' · '))
+const groups = (c) => c.page('roland').evaluate(() => [...document.querySelectorAll('.choice-modal-stage .group-chip')].map((e) => e.textContent.trim()))
 const picks = (c) => c.page('roland').locator('.choice-modal-stage .searched-card')
 
 export const steps = [
@@ -30,14 +32,15 @@ export const steps = [
     run: (c) => c.decides('roland'),
   },
   {
-    name: 'Roland plays Backpack and uses its reaction → the search, headed with Backpack and how many are left (최대 3개 남음)',
+    name: 'Roland plays Backpack and uses its reaction → the search, headed with how many are left (최대 3개 남음), its cards by where they are, 배낭 on those it cannot take',
     shot: 'search',
     run: async (c) => {
       await answerCard(c, 'roland', (p) => p.locator('.hand .card[src*="04037"], .hand img[src*="04037"]').first())
       await c.answer('roland', (p) => p.locator('.trigger-window-stage .wide-tile', { hasText: '배낭' }).first())
       await c.until('the search heading', async () => {
         const h = await heading(c)
-        return (h.includes('배낭') && h.includes('최대 3개 남음')) || `heading: ${h || '(none)'}`
+        const g = await groups(c)
+        return (!h.includes('배낭') && h.includes('최대 3개 남음') && g.length === 2 && g[0].startsWith('덱에서') && g[1].includes('배낭') && g[1].includes('덱에서 나머지')) || `heading: ${h || '(none)'}; groups: ${g.join(' | ')}`
       }, 20000)
       const done = await c.page('roland').locator('.choice-modal-stage .fs-actions .choice-modal-foot button').count()
       if (done !== 1) throw new Error(`${done} buttons in the foot`)

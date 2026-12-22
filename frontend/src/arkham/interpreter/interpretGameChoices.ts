@@ -1027,13 +1027,9 @@ function interpretSeat(game: Game, playerId: string): SeatInterpretation {
   // The source the question names; failing that, the enemy whose attack is being resolved.
   const namedSource = envelope?.sources[0] ? resolveSourceEntity(game, envelope.sources[0]) : null
   const attacker = game.enemyAttackTargets?.[0]?.enemy
-  // A search's picks name no source; the searching investigator's open search does (Backpack).
-  const searchSource = investigatorId && hasSearchedCards(game, playerId, allChoices) ? game.investigators?.[investigatorId]?.searchSource : null
-  const searching = searchSource ? resolveSourceEntity(game, searchSource, null) : null
   const promptSourceRef =
     (namedSource?.kind !== 'unknown' ? namedSource : null) ??
     (attacker && game.enemies?.[attacker] ? resolveEntityByTagAndId(game, 'EnemyTarget', attacker) : null) ??
-    (searching?.kind !== 'unknown' ? searching : null) ??
     namedSource
 
   return {
@@ -1185,22 +1181,19 @@ export function mutedSkip(hub: { allChoices: InterpretedChoice[] }, muted: Set<s
     : null
 }
 
-/** Whether the question is the open search's. The engine keeps a search open (its found cards too)
- *  until what it played has resolved, so another question can come before its EndSearch (Dexter
- *  Drake's reaction to what "For my next trick..." played): one that points only at other things. */
-export function hasSearchedCards(game: Game, playerId: string, allChoices = interpretSeatOf(game, playerId).allChoices): boolean {
+/** The ids of every card a search has found and still holds. Only state: the engine keeps them until
+ *  what the search played has resolved, so a question asked meanwhile (Dexter Drake's reaction) is
+ *  not taken for the search's, nor told apart from it. What can be chosen is the question's own. */
+function foundCardIds(game: Game, playerId: string): Set<string> {
   const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
-  const found = [inv, game.scenario, game].flatMap((o) => Object.values(o?.foundCards ?? {}).flat()).map((card) => toCardContents(card).id)
-  if (found.length === 0) return false
-  const pointedAt = choicesOf({ allChoices }, 'target', 'trigger', 'action', 'fallback').flatMap((c) => c.highlightIds)
-  return pointedAt.length === 0 || pointedAt.some((id) => found.includes(id))
+  return new Set([inv, game.scenario, game].flatMap((o) => Object.values(o?.foundCards ?? {}).flat()).map((card) => toCardContents(card).id))
 }
 
 function hasNonPendingFocusedCards(game: Game, playerId: string): boolean {
   if (!game.focusedCards || game.focusedCards.length === 0) return false
-  if (hasSearchedCards(game, playerId)) return false
-  const drawnIds = new Set(pendingDraws(game, playerId).map(({ card }) => toCardContents(card).id))
-  return game.focusedCards.some((card) => !drawnIds.has(toCardContents(card).id))
+  const drawnElsewhere = foundCardIds(game, playerId)
+  for (const { card } of pendingDraws(game, playerId)) drawnElsewhere.add(toCardContents(card).id)
+  return game.focusedCards.some((card) => !drawnElsewhere.has(toCardContents(card).id))
 }
 
 function hasCollectionWrapper(rawQuestion: unknown): boolean {
@@ -1242,7 +1235,7 @@ export function isGenericChoiceModalQuestion(
   if (hasCollectionWrapper(rawQuestion)) return false
   if (findStoryCardRead(game, playerId) || findStoryCardChoiceRead(game, playerId)) return false
   if (putBackInAnyOrderPicks(game, playerId) !== null) return false
-  if (hasSearchedCards(game, playerId)) return false
+  if (foundCardIds(game, playerId).size > 0) return false
   if (hasNonPendingFocusedCards(game, playerId)) return false
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
@@ -1276,7 +1269,8 @@ export function isTriggeredActionPrompt(hub: SeatInterpretation): boolean {
 /**
  * Whether TargetPromptBar owns this seat's question: a target prompt, or a triggered action
  * (see isTriggeredActionPrompt). ChoiceModal steps aside exactly when this holds, so the two
- * never show the same question. Focused/searched cards and chaos-token picks stay ChoiceModal's.
+ * never show the same question. Focused/searched cards and chaos-token picks stay ChoiceModal's,
+ * a pick on the map excepted while a search holds cards.
  */
 export function isTargetPromptHandledByHud(
   game: Game,
@@ -1285,23 +1279,25 @@ export function isTargetPromptHandledByHud(
 ): boolean {
   if (!game.question?.[playerId]) return false
   const hub = existingHub ?? interpretSeatOf(game, playerId)
-  if (hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId)) return false
+  if (hasNonPendingFocusedCards(game, playerId)) return false
   if ((game.focusedChaosTokens?.length ?? 0) > 0) return false
   if ((game.scenario?.chaosBag?.choice ?? null) !== null) return false
+  if (targetsOnMap(game, hub)) return true
+  // Any other pick while a search holds cards: the choice window, which shows them under it.
+  if (foundCardIds(game, playerId).size > 0) return false
   const hasDone = hub.allChoices.some((c) => c.kind === 'option' && c.isSkipOrDone)
   if (isTriggeredActionPrompt(hub)) {
     return hasDone || choicesOf(hub, 'target', 'fallback', 'action').length > 0
   }
-  if (targetsOnMap(game, hub)) return true
   return hub.surface === 'targetPrompt' && (hasDone || choicesOf(hub, 'target').length > 0)
 }
 
 /** What lies face up on the table while this seat is asked: chaos tokens just revealed (or a bag
- *  still being resolved), or cards shown or searched. A question about it is asked beside it, on one
- *  screen: what happened first, what may answer it under it. */
+ *  still being resolved), or cards shown. A question about it is asked beside it, on one screen: what
+ *  happened first, what may answer it under it. The cards a search holds are not: foundCardIds. */
 export function faceUp(game: Game, playerId: string): 'tokens' | 'cards' | null {
   if ((game.focusedChaosTokens?.length ?? 0) > 0 || (game.scenario?.chaosBag?.choice ?? null) !== null) return 'tokens'
-  return hasSearchedCards(game, playerId) || hasNonPendingFocusedCards(game, playerId) ? 'cards' : null
+  return hasNonPendingFocusedCards(game, playerId) ? 'cards' : null
 }
 
 /** The one screen that draws a seat's question. */

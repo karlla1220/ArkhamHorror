@@ -136,7 +136,9 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     mutedCardCodes,
     mutedSkip,
     answerFirstKey,
-    hasSearchedCards,
+    cardPlace,
+    faceUp,
+    resolveTargetEntity,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
   const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
@@ -1344,25 +1346,41 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     assert.equal(asked.allChoices[0].kind, 'option')
     assert.equal(asked.surface, 'genericChoice')
   })
-  await t.test('a search still open asks about its found cards only when the question names one', () => {
-    const searching = (choices) => {
-      const g = makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices } } })
+  await t.test("what a search still holds is state, never read as what the question is about", () => {
+    const searching = (question) => {
+      const g = makeBaseGame({ question: { [PLAYER_1]: question } })
       g.investigators['inv-1'] = { ...g.investigators['inv-1'], searchSource: { sourceTag: 'OtherSource', tag: 'AssetSource', contents: 'asset-bat' }, foundCards: { FromDeck: [{ tag: 'PlayerCard', contents: { id: 'deck-card-1', cardCode: 'c01030' } }] } }
       return g
     }
-    const pick = (id) => ({ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: id }, messages: [] })
-    // For my next trick... plays the found card; Dexter Drake's reaction then asks a card in hand, the search still open.
-    const handAsked = searching([pick('hand-card-1'), pick('hand-card-2')])
-    assert.equal(hasSearchedCards(handAsked, PLAYER_1), false)
-    assert.notEqual(questionScreen(handAsked, PLAYER_1), 'choiceWindow')
-    assert.equal(interpretGameChoices(handAsked, PLAYER_1).promptSourceRef, null, 'nor is it headed with what is searching')
-    const foundAsked = searching([pick('deck-card-1')])
-    assert.equal(hasSearchedCards(foundAsked, PLAYER_1), true)
-    assert.equal(questionScreen(foundAsked, PLAYER_1), 'choiceWindow')
-    assert.equal(interpretGameChoices(foundAsked, PLAYER_1).promptSourceRef?.id, 'asset-bat')
-    const extended = searching([{ tag: 'TargetLabel', target: { tag: 'LabeledTarget', label: 'extendSearchDeck', innerTag: 'InvestigatorTarget', contents: 'inv-2' }, messages: [] }])
-    assert.equal(hasSearchedCards(extended, PLAYER_1), true, 'a deck to extend the search into is the search asking')
-    const nothingToPick = searching([{ tag: 'Done', label: 'Done', messages: [] }])
-    assert.equal(hasSearchedCards(nothingToPick, PLAYER_1), true, 'a search with only its 완료 still shows what it found')
+    const pick = (tag, id) => ({ tag: 'TargetLabel', target: { tag, contents: id }, messages: [] })
+    const asks = (...choices) => searching({ tag: 'ChooseOne', choices })
+    for (const [what, g] of [
+      ['a found card', asks(pick('CardIdTarget', 'deck-card-1'))],
+      // For my next trick... plays the found card; Dexter Drake's reaction then asks a card in hand, the search still open.
+      ['cards in hand', asks(pick('CardIdTarget', 'hand-card-1'), pick('CardIdTarget', 'hand-card-2'))],
+      ['a card in play and one in hand', asks(pick('AssetTarget', 'asset-bat'), pick('CardIdTarget', 'hand-card-1'))],
+      ['only its 완료', asks({ tag: 'Done', label: 'Done', messages: [] })],
+    ]) {
+      assert.equal(questionScreen(g, PLAYER_1), 'choiceWindow', what)
+      assert.equal(faceUp(g, PLAYER_1), null, `${what}: the found cards are not a reveal`)
+      assert.equal(interpretGameChoices(g, PLAYER_1).promptSourceRef, null, `${what}: not headed with what is searching`)
+    }
+    const onMap = asks(pick('LocationTarget', 'loc-1'), pick('LocationTarget', 'loc-2'))
+    assert.equal(questionScreen(onMap, PLAYER_1), 'targetPrompt', 'a place is picked on the map, a search open or not')
+  })
+  await t.test('cardPlace: a card a choice points at is found where it is now', () => {
+    const g = makeBaseGame({ cards: { 'set-aside-1': { tag: 'PlayerCard', contents: { id: 'set-aside-1', cardCode: 'c01030' } } } })
+    g.investigators['inv-2'] = { ...g.investigators['inv-2'], discard: [{ tag: 'CardContents', id: 'discarded-1', cardCode: 'c01030' }] }
+    g.assets['asset-in-hand'] = { ...g.assets['asset-bat'], id: 'asset-in-hand', cardId: 'hand-card-1', placement: { tag: 'StillInHand', contents: 'inv-1' } }
+    const placeOf = (tag, contents) => cardPlace(g, resolveTargetEntity(g, { tag, contents }))
+    assert.deepEqual(placeOf('CardIdTarget', 'hand-card-1'), { zone: 'hand', owner: 'inv-1' })
+    assert.deepEqual(placeOf('AssetTarget', 'asset-in-hand'), { zone: 'hand', owner: 'inv-1' }, 'an asset still in a hand')
+    assert.deepEqual(placeOf('CardIdTarget', 'hand-card-3'), { zone: 'hand', owner: 'inv-2' })
+    assert.deepEqual(placeOf('CardIdTarget', 'discarded-1'), { zone: 'discard', owner: 'inv-2' })
+    assert.deepEqual(placeOf('AssetTarget', 'asset-bat'), { zone: 'inPlay' })
+    assert.deepEqual(placeOf('LocationTarget', 'loc-1'), { zone: 'inPlay' })
+    assert.deepEqual(placeOf('CardIdTarget', 'set-aside-1'), { zone: 'other' })
+    assert.equal(placeOf('CardIdTarget', 'nowhere'), null)
+    assert.equal(placeOf('InvestigatorTarget', 'inv-1'), null, 'no card to draw')
   })
 })

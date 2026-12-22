@@ -105,7 +105,7 @@ Then, per viewer: an agenda/act being resolved (`agendaActSpotlight`) makes it `
 
 `questionScreen(game, playerId)` names it, and every screen that draws questions asks it whether the
 question is its own (the smoke test mounts them all and counts one). What lies face up (`faceUp`:
-tokens revealed outside a test, cards shown or searched) changes the screen, never adds one:
+tokens revealed outside a test, cards shown) changes the screen, never adds one:
 
 | surface | nothing face up | tokens or cards face up |
 |---|---|---|
@@ -115,6 +115,12 @@ tokens revealed outside a test, cards shown or searched) changes the screen, nev
 | cardReveal, structuredPicker | ChoiceModal | ChoiceModal |
 
 A discard pile or a revealed deck top that every trigger is about opens its own list instead (`pile`).
+
+A search's found cards (`foundCards`) are state of their own: the engine holds them until what the
+search played has resolved, so a question asked meanwhile may be about anything. Nothing asks whether
+a question is the search's. While they are there a pick that is not on the map is ChoiceModal's: the
+cards the question points at to choose, grouped by where they are (`cardPlace`), the found ones it does
+not point at under them. The trigger window and the map's bar do not show them.
 
 Within `targetPrompt` and `genericChoice`, `targetsOnMap` says where it is picked: every choice
 a target the map draws (a location, or an enemy at one), a plain button or the done/skip → on the

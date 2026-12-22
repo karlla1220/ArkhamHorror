@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { useDbCardStore } from '@/stores/dbCards'
-import { hasSearchedCards, interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
+import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
+import { cardPlace, resolveSourceEntity } from '@/arkham/interpreter'
+import { resolveEntityDisplayName, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } from '@/arkham/interpreter/choiceDisplay'
 import { chaosTokenImage, type ChaosToken } from '@/arkham/types/ChaosToken';
 import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -59,6 +61,8 @@ const emit = defineEmits(['choose'])
 const { t } = useI18n()
 const choose = (idx: number) => emit('choose', idx)
 const investigator = computed(() => Object.values(props.game.investigators).find(i => i.playerId === props.playerId))
+const { hub } = useActionHub(() => props.game, () => props.playerId)
+const store = useDbCardStore()
 function zoneToLabel(s: string) {
   switch(s) {
     case "FromDeck": return t("fromDeck")
@@ -78,10 +82,10 @@ const questionChoices = computed(() => {
   if (props.faceUpOnly) return []
   if (props.game.question[props.playerId]?.tag === QuestionType.CHOOSE_ONE_WIZARD) return []
 
-  const withoutDone = choices.value.map(toChoiceEntry).filter(([choice, _]) => {
+  const withoutDone = choices.value.map(toChoiceEntry).filter(([choice, index]) => {
     const { tag } = choice
-    if (tag === MessageType.ABILITY_LABEL) return !abilityLabelHandledElsewhere(choice)
-    if (tag === MessageType.TARGET_LABEL) return !targetLabelHandledElsewhere(choice)
+    if (tag === MessageType.ABILITY_LABEL) return !abilityDrawnOnCard(choice)
+    if (tag === MessageType.TARGET_LABEL) return !targetLabelHandledElsewhere(choice, index)
     if (tag === MessageType.TOOLTIP_LABEL) return true
     if (tag === MessageType.LABEL) return true
     if (tag === MessageType.INFO) return true
@@ -165,6 +169,9 @@ const scrutinizedChaosTokenId = computed(() => {
   return null
 })
 
+const ZONE_ORDER = ['FromHand', 'FromDiscard', 'FromDeck']
+
+type InPlayCard = { index: number; id: string; code: string; src: string; overlayId?: string }
 type SearchedCardGroup = {
   key: string
   zone: string
@@ -173,6 +180,8 @@ type SearchedCardGroup = {
   // Placeholder group for a deck the search can be extended into: no cards,
   // just a button that submits the choice at this index.
   extendIndex?: number
+  // Cards in play, drawn by what they are (their face as the state shows it), not from a pile.
+  inPlay?: InPlayCard[]
 }
 
 function searchedZoneLabel(zone: string, source: 'player' | 'encounter') {
@@ -203,10 +212,13 @@ function ownerZoneLabel(owner: string, zone: string): string {
   }
 }
 
+/* What a search has found and still holds, by where it was found. Only state: whatever this question
+ * is about, the cards stand here, the ones it points at to choose and the rest under them. */
 const searchedCards = computed<SearchedCardGroup[]>(() => {
-  if (!hasSearchedCards(props.game, props.playerId)) return []
+  if (props.faceUpOnly) return []
   const foundEntries = Object.entries(investigator.value?.foundCards ?? {})
     .filter(([, cards]) => cards.length > 0)
+    .sort(([a], [b]) => ZONE_ORDER.indexOf(a) - ZONE_ORDER.indexOf(b))
 
   // When a search spans other investigators' zones (e.g. Leah Atwood Codex 2),
   // each card carries its owner id. Split each zone by owner when any card
@@ -236,7 +248,6 @@ const searchedCards = computed<SearchedCardGroup[]>(() => {
     // Groups are ordered: yours first, then other investigators by name,
     // zone-ordered Hand / Discard / Deck within each owner (a deck — real or
     // placeholder — closes out its owner's cluster).
-    const zoneOrder = ['FromHand', 'FromDiscard', 'FromDeck']
     const ownerRank = (o: string | null) => (o === activeId ? 0 : o === null ? 2 : 1)
     const split: { owner: string | null; zone: string; cards: ArkhamCard[]; extendIndex?: number }[] = []
     for (const [zone, cards] of foundEntries) {
@@ -253,7 +264,7 @@ const searchedCards = computed<SearchedCardGroup[]>(() => {
     split.sort((a, b) =>
       ownerRank(a.owner) - ownerRank(b.owner)
       || (a.owner && b.owner ? ownerName(a.owner).localeCompare(ownerName(b.owner)) : 0)
-      || zoneOrder.indexOf(a.zone) - zoneOrder.indexOf(b.zone))
+      || ZONE_ORDER.indexOf(a.zone) - ZONE_ORDER.indexOf(b.zone))
     playerCards = split.map(({ owner, zone, cards, extendIndex }) => ({
       key: `player-${owner ?? 'unowned'}-${zone}`,
       zone,
@@ -436,8 +447,6 @@ const focusedCardGroups = computed<SearchedCardGroup[]>(() => {
   }))
 })
 
-const cardIds = (cards: ArkhamCard[]) => cards.map((card) => toCardContents(card).id)
-
 /* The dream zones, every seat's: `DreamZone.vue` renders each one inside its
  * investigator's play area, and a click there answers the choice. Collected
  * separately because `DreamingCardTarget` is routed by it on its own. */
@@ -447,110 +456,76 @@ const dreamingCardIds = computed(() => new Set(
     .map((dreamingCard) => dreamingCard.cardId)
 ))
 
-const cardChoiceHandledElsewhereIds = computed(() => {
-  const scenario = props.game.scenario
-
-  return new Set([
-    ...dreamingCardIds.value,
-    ...(investigator.value?.hand ?? []).map((card) => toCardContents(card).id),
-    ...Object.values(props.game.investigators).flatMap((i) => [
-      ...i.discard.map((card) => card.id),
-      ...cardIds(i.cardsUnderneath),
-    ]),
-    ...focusedCards.value.map((card) => toCardContents(card).id),
-    // A card mid-draw left the focused list above, but it is still rendered --
-    // and still clickable, through Card.vue -- in the play area.
-    ...pendingDraws(props.game, props.playerId).map(({ card }) => toCardContents(card).id),
-    ...searchedCards.value.flatMap((group) => cardIds(group.cards)),
-    ...cardIds(props.game.removedFromPlay),
-    ...Object.values(props.game.assets).flatMap((asset) => cardIds(asset.cardsUnderneath)),
-    ...Object.values(props.game.events).flatMap((event) => cardIds(event.cardsUnderneath)),
-    ...Object.values(props.game.locations).flatMap((location) => cardIds(location.cardsUnderneath)),
-    ...Object.values(props.game.acts).flatMap((act) => cardIds(act.cardsUnderneath)),
-    ...(scenario ? [
-      ...scenario.discard.map((card) => card.id),
-      ...cardIds(scenario.victoryDisplay),
-      ...cardIds(scenario.setAsideCards),
-      ...cardIds(scenario.cardsUnderScenarioReference),
-      ...cardIds(scenario.cardsUnderAgendaDeck),
-      ...cardIds(scenario.cardsUnderActDeck),
-      ...cardIds(scenario.cardsNextToAgendaDeck),
-      ...cardIds(scenario.cardsNextToActDeck),
-      ...scenario.deckDiscards.flatMap(([, cards]) => cardIds(cards)),
-    ] : []),
-    // Committed cards are drawn by the skill test screen, but only while it owns the question.
-    ...(ownedBySkillTest.value ? (props.game.skillTest?.committedCards ?? []).map((card) => toCardContents(card).id) : []),
-  ])
+/* The other cards the question points at, by where they are now (a hand, a discard pile, in play):
+ * this window is the one screen that draws the question, so a card it offers is never left to the
+ * board behind. A card already drawn here (found, shown) or still being drawn in the play area is not
+ * drawn twice. */
+const pendingDrawIds = computed(() => new Set(pendingDraws(props.game, props.playerId).map(({ card }) => toCardContents(card).id)))
+const shownIds = computed(() => new Set(
+  [...focusedCards.value, ...searchedCards.value.flatMap((g) => g.cards)].map((card) => toCardContents(card).id),
+))
+const askedCards = computed<SearchedCardGroup[]>(() => {
+  if (props.faceUpOnly) return []
+  const groups = new Map<string, SearchedCardGroup & { order: number }>()
+  const seen = new Set([...shownIds.value, ...pendingDrawIds.value])
+  const groupOf = (label: string, order: number) => {
+    const group = groups.get(label) ?? { key: `asked-${label}`, zone: label, label, cards: [], inPlay: [], order }
+    groups.set(label, group)
+    return group
+  }
+  for (const { index, message, targetRef } of hub.value.allChoices) {
+    if (message.tag !== MessageType.TARGET_LABEL || !targetRef) continue
+    const id = targetRef.cardId ?? targetRef.id
+    const place = cardPlace(props.game, targetRef)
+    if (!place || seen.has(id)) continue
+    if (place.zone === 'inPlay') {
+      const src = resolveEntityThumbnailUrl(props.game, targetRef)
+      if (src && targetRef.cardCode) {
+        groupOf(t('questionFilter.inPlay'), 0).inPlay!.push({ index, id, code: targetRef.cardCode, src, overlayId: resolveEntityOverlayImageId(props.game, targetRef) })
+      }
+      continue
+    }
+    const card = props.game.cards[id]
+    if (!card) continue
+    seen.add(id)
+    if (place.zone === 'other') {
+      groupOf(focusedCardSourceLabel(id) ?? t('gameUi.cards'), 3).cards.push(card)
+    } else {
+      const zone = place.zone === 'hand' ? 'FromHand' : 'FromDiscard'
+      const label = place.owner === investigator.value?.id ? zoneToLabel(zone) : ownerZoneLabel(place.owner, zone)
+      groupOf(label, place.zone === 'hand' ? 1 : 2).cards.push(card)
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.order - b.order)
 })
-
-// Scarlet keys draw their own ability buttons next to the key art. Collect the
-// keys that are actually on screen, so a key with no anchor still falls through
-// to the generic button list instead of losing its ability entirely.
-const renderedScarletKeyIds = computed(() => {
-  const ids = new Set<string>()
-  const add = (keys?: string[]) => keys?.forEach((id) => ids.add(id))
-
-  Object.values(props.game.investigators).forEach((i) => add(i.scarletKeys))
-  Object.values(props.game.enemies).forEach((e) => add(e.scarletKeys))
-  Object.values(props.game.assets).forEach((a) => add(a.scarletKeys))
-  Object.values(props.game.locations).forEach((l) =>
-    l.scarletKeys?.forEach((id) => {
-      if (props.game.scarletKeys[id]?.placement.tag === 'AttachedToLocation') ids.add(id)
-    })
-  )
-  Object.values(props.game.scarletKeys).forEach((k) => {
-    if (k.placement.tag === 'NextToAct') ids.add(k.id)
+// The found cards and the others, one group a place: a card of the hand the search did not find joins those it did.
+const placedCards = computed<SearchedCardGroup[]>(() => {
+  const found = searchedCards.value.map((g) => {
+    const asked = g.extendIndex === undefined ? askedCards.value.find((a) => a.label === g.label) : undefined
+    return asked ? { ...g, cards: [...asked.cards, ...g.cards] } : g
   })
-
-  return ids
+  return [...askedCards.value.filter((a) => !found.some((g) => g.extendIndex === undefined && g.label === a.label)), ...found]
+})
+const inPlayCards = computed(() => askedCards.value.flatMap((g) => g.inPlay ?? []))
+const drawnCardIds = computed(() => new Set([
+  ...shownIds.value,
+  ...askedCards.value.flatMap((g) => [...g.cards.map((card) => toCardContents(card).id), ...(g.inPlay ?? []).map((c) => c.id)]),
+]))
+// What is searching: named on the found cards themselves, never as this question's source.
+const searchSourceName = computed(() => {
+  const ref = resolveSourceEntity(props.game, investigator.value?.searchSource)
+  const name = resolveEntityDisplayName(props.game, store, ref, t)
+  return name === ref?.id ? '' : name
 })
 
-// Skills draw their own ability buttons on the skill card, wherever it is shown:
-// a player's play area, an enemy it is attached to, or the committed-cards row
-// of the skill test (matched there by card id).
-const renderedSkillIds = computed(() => {
-  const ids = new Set<string>()
-  Object.values(props.game.investigators).forEach((i) => i.skills.forEach((id) => ids.add(id)))
-  Object.values(props.game.enemies).forEach((e) => e.skills.forEach((id) => ids.add(id)))
-
-  const committed = new Set((props.game.skillTest?.committedCards ?? []).map((c) => toCardContents(c).id))
-  Object.values(props.game.skills).forEach((s) => {
-    if (committed.has(s.cardId)) ids.add(s.id)
-  })
-
-  return ids
-})
-
-function abilityLabelHandledElsewhere(choice: Message) {
+// An ability a card drawn here carries (Card.vue: its own card, or an asset's still in a hand or a discard pile).
+function abilityDrawnOnCard(choice: Message) {
   if (choice.tag !== MessageType.ABILITY_LABEL) return false
-
-  const source = choice.ability.source
-  if (source.sourceTag === 'ProxySource') {
-    return source.source.tag === 'CardCodeSource'
-      ? abilitySourceHandledElsewhere(source.originalSource)
-      : abilitySourceHandledElsewhere(source.source)
-  }
-
-  return abilitySourceHandledElsewhere(source)
-}
-
-function abilitySourceHandledElsewhere(source: any) {
-  if (typeof source.contents !== 'string') return false
-
-  switch (source.tag) {
-    case 'AssetSource': return source.contents in props.game.assets
-    case 'LocationSource': return source.contents in props.game.locations
-    case 'EnemySource': return source.contents in props.game.enemies
-    case 'TreacherySource': return source.contents in props.game.treacheries
-    case 'ActSource': return source.contents in props.game.acts
-    case 'AgendaSource': return source.contents in props.game.agendas
-    case 'EventSource': return source.contents in props.game.events || cardChoiceHandledElsewhereIds.value.has(source.contents)
-    case 'StorySource': return source.contents in props.game.stories
-    case 'InvestigatorSource': return source.contents in props.game.investigators || source.contents in props.game.otherInvestigators
-    case 'ScarletKeySource': return renderedScarletKeyIds.value.has(source.contents)
-    case 'SkillSource': return renderedSkillIds.value.has(source.contents)
-    default: return false
-  }
+  const source = choice.ability.source.sourceTag === 'ProxySource' ? choice.ability.source.source : choice.ability.source
+  if (!('contents' in source) || typeof source.contents !== 'string') return false
+  if (shownIds.value.has(source.contents)) return true
+  const asset = source.tag === 'AssetSource' ? props.game.assets[source.contents] : undefined
+  return !!asset && (asset.placement.tag === 'StillInHand' || asset.placement.tag === 'StillInDiscard') && shownIds.value.has(asset.cardId)
 }
 
 // Chaos tokens that already have a clickable representation on the board: everything
@@ -571,30 +546,25 @@ const boardChaosTokenIds = computed(() => {
   return ids
 })
 
-function targetLabelHandledElsewhere(choice: TargetLabel) {
+function targetLabelHandledElsewhere(choice: TargetLabel, index: number) {
   const target = choice.target
   const contents = target.contents
 
   // Rendered as placeholder deck groups inside the searched-cards modal.
   if (target.tag === 'LabeledTarget' && target.label === 'extendSearchDeck') return true
 
+  // Drawn here as a card.
+  const ref = hub.value.allChoices[index]?.targetRef
+  if (ref && drawnCardIds.value.has(ref.cardId ?? ref.id)) return true
+
   if (typeof contents === 'string') {
     switch (target.tag) {
-      case 'AssetTarget': return contents in props.game.assets
-      case 'LocationTarget': return contents in props.game.locations
-      case 'EnemyTarget': return contents in props.game.enemies
-      case 'TreacheryTarget': return contents in props.game.treacheries
-      case 'ActTarget': return contents in props.game.acts
-      case 'AgendaTarget': return contents in props.game.agendas
-      case 'EventTarget': return contents in props.game.events
-      case 'StoryTarget': return contents in props.game.stories
-      case 'SkillTarget': return contents in props.game.skills
       case 'InvestigatorTarget': return contents in props.game.investigators || contents in props.game.otherInvestigators
-      case 'ScarletKeyTarget': return contents in props.game.scarletKeys
       case 'ConcealedCardTarget':
       case 'ConcealedTarget': return contents in props.game.concealed
       case 'DreamingCardTarget': return dreamingCardIds.value.has(contents)
-      case 'CardIdTarget': return cardChoiceHandledElsewhereIds.value.has(contents)
+      // A card mid-draw is drawn, and clickable, in the play area.
+      case 'CardIdTarget': return pendingDrawIds.value.has(contents) || dreamingCardIds.value.has(contents)
       case 'ChaosTokenFaceTarget': return props.game.focusedChaosTokens.some((token) => token.face === contents)
       default: return false
     }
@@ -632,7 +602,7 @@ const showChoices = computed(() => {
   if (investigatorPortraits.value.length > 0) {
     return true
   }
-  return props.game.focusedChaosTokens.length > 0 || focusedCards.value.length > 0 || searchedCards.value.length > 0 || paymentAmountsLabel.value || amountsLabel.value
+  return props.game.focusedChaosTokens.length > 0 || focusedCards.value.length > 0 || placedCards.value.length > 0 || paymentAmountsLabel.value || amountsLabel.value
 })
 
 const label = function(body: string) {
@@ -762,10 +732,13 @@ const traumaIcon = (text: string) => {
   }
 }
 
+// The cards by their place, the question's plain answers between those to choose and the rest.
+const placedCardsShown = computed(() => placedCards.value.length > 0 && choices.value.length > 0 && !cardPoolActive.value && !putBackActive.value)
+
 const hasInnerContent = computed(() => {
   return hasQuestionImage.value
     || (focusedCardGroups.value.length > 0 && choices.value.length > 0)
-    || (searchedCards.value.length > 0 && choices.value.length > 0)
+    || (placedCards.value.length > 0 && choices.value.length > 0)
     || paymentAmountsLabel.value
     || amountsLabel.value
     || (portraits.value.length > 0)
@@ -922,7 +895,6 @@ const flippableCard = (cardCode: string) => {
   }
 }
 
-const store = useDbCardStore()
 const isCollectionQuestion = computed(() => {
   let q: typeof question.value | undefined = question.value
   while (q) {
@@ -937,7 +909,6 @@ const useCardPicker = computed(() => isCollectionQuestion.value && cardLabels.va
 /* A click chooses a searched or shown card, a tap opens its card view, paged through the other
  * cards this question lets be chosen (AGENTS.md, Screen rules: one press). A card that answers
  * nothing opens for a finger only, to read; a mouse reads it by hovering. */
-const { hub } = useActionHub(() => props.game, () => props.playerId)
 type ShownCard = { id: string; code: string; choice: InterpretedChoice | null }
 // A card face down here has no view: it would show what its back hides.
 const shownPages = (cards: readonly ArkhamCard[]): ShownCard[] =>
@@ -950,10 +921,13 @@ const choosableIds = computed(() => new Set(
   hub.value.allChoices.flatMap((c) => [c.targetRef, c.sourceRef]).flatMap((ref) => (ref ? [ref.id, ref.cardId] : [])),
 ))
 const isChoosable = (card: ArkhamCard) => choosableIds.value.has(toCardContents(card).id)
-const groupedCards = computed(() => [...focusedCardGroups.value, ...searchedCards.value].flatMap((g) => g.cards))
-const cardFilter = useCardFilter(() => (isSummitDeckView.value ? [] : groupedCards.value.filter(isChoosable).map((c) => toCardContents(c).cardCode)))
+const groupedCards = computed(() => [...focusedCardGroups.value, ...placedCards.value].flatMap((g) => g.cards))
+const cardFilter = useCardFilter(() => (isSummitDeckView.value ? [] : [...groupedCards.value.filter(isChoosable).map((c) => toCardContents(c).cardCode), ...inPlayCards.value.map((c) => c.code)]))
 const choosableCards = computed<ShownCard[]>(() =>
-  shownPages(cardPoolActive.value ? cardPoolCandidates.value : groupedCards.value.filter((c) => cardFilter.matches(toCardContents(c).cardCode)))
+  (cardPoolActive.value ? shownPages(cardPoolCandidates.value) : [...focusedCardGroups.value, ...placedCards.value].flatMap((g) => [
+    ...(g.inPlay ?? []).map(({ index, id, code }) => ({ id, code, choice: hub.value.allChoices.find((c) => c.index === index) ?? null })),
+    ...shownPages(g.cards),
+  ]).filter((p) => cardFilter.matches(p.code)))
   .filter((p) => p.choice).concat(
     // The cards the question names as its choices (CardLabel), when drawn as faces here.
     useCardPicker.value ? [] : cardLabels.value.flatMap(({ choice, index }) => {
@@ -1150,17 +1124,21 @@ function chooseFromSheet(index: number) {
               @extend="choose"
             />
           </div>
-          <div v-if="searchedCards.length > 0 && choices.length > 0 && !cardPoolActive && !putBackActive" class="modal">
+          <div v-if="placedCardsShown" class="modal">
             <CardGroups
               class="modal-contents"
               :game="game"
               :playerId="playerId"
-              :groups="searchedCards"
+              :groups="placedCards"
               :choosable="isChoosable"
               :filter="cardFilter"
+              :source="searchSourceName"
+              found
               @press="pressShownCard"
               @extend="choose"
-            />
+            >
+              <QuestionChoices v-if="questionChoices.length > 0" :choices="questionChoices" :game="game" :playerId="playerId" @choose="choose" />
+            </CardGroups>
           </div>
           <div v-if="paymentAmountsLabel" class="modal amount-modal">
             <div class="modal-contents amount-contents">
@@ -1206,13 +1184,15 @@ function chooseFromSheet(index: number) {
           </div>
           <div v-if="amountsLabel" class="modal amount-modal">
             <CardGroups
-              v-if="searchedCards.length > 0"
+              v-if="placedCards.length > 0"
               class="modal-contents"
               :game="game"
               :playerId="playerId"
-              :groups="searchedCards"
+              :groups="placedCards"
               :choosable="isChoosable"
               :filter="cardFilter"
+              :source="searchSourceName"
+              found
               @press="pressShownCard"
               @extend="choose"
             />
@@ -1272,12 +1252,12 @@ function chooseFromSheet(index: number) {
             </div>
           </div>
 
-          <div v-if="hasQuestionImage && questionChoices.length > 0" class="choices-wrapper">
+          <div v-if="hasQuestionImage && questionChoices.length > 0 && !placedCardsShown" class="choices-wrapper">
             <QuestionChoices :choices="questionChoices" :game="game" :playerId="playerId" @choose="choose" />
           </div>
         </div>
       </div>
-      <QuestionChoices v-if="!hasQuestionImage" :choices="questionChoices" :game="game" :playerId="playerId" @choose="choose" />
+      <QuestionChoices v-if="!hasQuestionImage && !placedCardsShown" :choices="questionChoices" :game="game" :playerId="playerId" @choose="choose" />
     </div>
     <template v-else-if="question && question.tag === 'QuestionLabel' && question.question.tag !== 'DropDown'">
       <div v-if="hasQuestionImage" class="question-image" :style="{ '--question-card-count': questionCards.length }">

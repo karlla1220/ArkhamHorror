@@ -1476,6 +1476,39 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       assert.ok((html + Object.values(teleports).join('')).includes('searched-cards'), 'The found cards are offered; no surface left them undrawn')
     })
 
+    await t.test('Every card a question points at is drawn by where it is, what a search still holds under it', async () => {
+      const card = (id, cardCode = 'c01088') => ({ tag: 'PlayerCard', contents: { id, cardCode } })
+      const pick = (tag, contents) => ({ tag: 'TargetLabel', target: { tag, contents }, messages: [] })
+      const { default: ChoiceModal } = await server.ssrLoadModule('/src/arkham/ux/components/ChoiceModal.vue')
+      const deck = Array.from({ length: 20 }, (_, i) => card(`deck-${i}`))
+      const draw = async (choices, found = deck) => {
+        const game = makeRichGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices } } })
+        const roland = game.investigators['c01001']
+        roland.foundCards = { FromDeck: found }
+        roland.hand = [card('hand-a'), card('hand-b')]
+        for (const c of [...roland.hand, ...deck]) game.cards[c.contents.id] = c
+        const { html, teleports } = await mountAndRender(game, PLAYER_1, { extra: () => h(ChoiceModal, { game, playerId: PLAYER_1 }) })
+        const all = html + Object.values(teleports).join('')
+        const text = all.slice(all.indexOf('choice-modal-stage')).replace(/<!--.*?-->/g, '')
+        return {
+          text,
+          chips: [...text.matchAll(/<h2 class="group-chip"[^>]*>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()),
+          fold: (text.match(/<button[^>]*class="rest-fold"[^>]*>(.*?)<svg/s)?.[1] ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
+        }
+      }
+      const asset = Object.keys(makeRichGame().assets)[0]
+      const mixed = await draw([pick('AssetTarget', asset), pick('CardIdTarget', 'hand-a'), pick('CardIdTarget', 'deck-3')])
+      assert.deepEqual(mixed.chips, ['플레이 중 1', '손에서 1', '덱에서 1'])
+      assert.equal(mixed.fold, '덱에서 나머지 19')
+      assert.ok(!mixed.text.includes('계속'), 'no choice is left to a nameless button')
+      const none = await draw([{ tag: 'Label', label: '$label.noCardsFound', messages: [] }])
+      assert.deepEqual(none.chips, [])
+      assert.equal(none.fold, '덱에서 나머지 20')
+      assert.ok(none.text.indexOf('question-choices') < none.text.indexOf('rest-fold'), 'the answer stands before the cards it is not about')
+      const few = await draw([pick('CardIdTarget', 'deck-0')], deck.slice(0, 6))
+      assert.deepEqual(few.chips, ['덱에서 1', '덱에서 나머지 5'], 'one screen of cards stays unfolded')
+    })
+
     await t.test('BottomDeckDock renders chaos bag medallion, symbol reference strip, and 4-slot gothic deck/encounter tray', async () => {
       const dockGame = makeRichGame({
         question: {
@@ -1811,6 +1844,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         nothing: {},
         tokens: { focusedChaosTokens: [{ ...token, id: 'tk-1', face: 'MinusOne' }] },
         cards: { focusedCards: [{ tag: 'PlayerCard', contents: { id: 'shown-1', cardCode: 'c01088' } }] },
+        'a search open': { foundCards: { FromEncounterDeck: [{ tag: 'EncounterCard', contents: { id: 'found-1', cardCode: 'c01159' } }] } },
       }
       const ability = samples.ui.samples.find((ui) => ui.tag === 'AbilityLabel')
       const typed = (tag) => ({ ...ability, ability: { ...ability.ability, type: samples.abilityType.samples[samples.abilityType.tags.indexOf(tag)] } })
@@ -1841,7 +1875,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
         }
       }
       assert.deepEqual(failures, [])
-      for (const k of ['triggers + tokens', 'triggers + cards', 'triggers + nothing', 'choiceWindow + tokens']) assert.ok(drawn.has(k), `${k} was never drawn: the test checks nothing there`)
+      for (const k of ['triggers + tokens', 'triggers + cards', 'triggers + nothing', 'choiceWindow + tokens', 'triggers + a search open', 'choiceWindow + a search open']) assert.ok(drawn.has(k), `${k} was never drawn: the test checks nothing there`)
     })
 
     await t.test('Every backend protocol fixture renders through the HUD without errors', async () => {

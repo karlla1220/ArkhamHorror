@@ -1,9 +1,12 @@
 <script lang="ts" setup>
-/* Found and focused cards: the ones this question can choose stand first, the rest under them --
- * folded when all of them are more than one screen, so a whole deck's two books need no looking
- * for. What can be chosen is the question's own choices, so a reload gives the same screen; only
- * the fold is screen state. With nothing to choose, or an order to keep (`ordered`), the groups
- * stand as they came. */
+/* Cards by where they are: the ones this question can choose stand first, a group a place (손에서,
+ * 덱에서, 플레이 중), the rest under them. What can be chosen is the question's own choices, so a
+ * reload gives the same screen; only the fold is screen state.
+ * `found`: a search's cards, state of their own whatever is asked. Those that cannot be chosen stand
+ * under everything the question offers (its plain answers in the slot too), named by what is searching,
+ * and folded into one row when all of them are more than one screen.
+ * Cards shown to look at (no `found`), with nothing to choose or an order to keep (`ordered`), stand
+ * as they came. */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Card from '@/arkham/ux/components/Card.vue'
@@ -12,7 +15,8 @@ import { ONE_SCREEN, type CardFilter } from '@/arkham/composables/useCardFilter'
 import { toCardContents, type Card as ArkhamCard } from '@/arkham/types/Card'
 import type { Game } from '@/arkham/types/Game'
 
-type Group = { key: string; label: string; cards: ArkhamCard[]; extendIndex?: number }
+type InPlayCard = { index: number; id: string; code: string; src: string; overlayId?: string }
+type Group = { key: string; label: string; cards: ArkhamCard[]; extendIndex?: number; inPlay?: InPlayCard[] }
 
 const props = withDefaults(defineProps<{
   game: Game
@@ -21,44 +25,39 @@ const props = withDefaults(defineProps<{
   choosable: (card: ArkhamCard) => boolean
   filter: CardFilter
   ordered?: boolean
-}>(), { ordered: false })
+  found?: boolean
+  source?: string
+}>(), { ordered: false, found: false, source: '' })
 /** A pressed card: its choice (-1 for none), and the group it stands in. */
-defineEmits<{ press: [index: number, card: ArkhamCard, group: ArkhamCard[]]; extend: [index: number] }>()
+defineEmits<{ press: [index: number, card?: ArkhamCard, group?: ArkhamCard[]]; extend: [index: number] }>()
 
 const { t } = useI18n()
 const unfolded = ref(false)
 
-const part = (keep: (card: ArkhamCard) => boolean) =>
-  props.groups.map((g) => ({ ...g, cards: g.cards.filter(keep) }))
-const rest = computed(() => (props.ordered ? [] : part((c) => !props.choosable(c)).filter((g) => g.cards.length > 0)))
-const toChoose = computed(() => part(props.choosable).filter((g) => g.cards.length > 0))
-const split = computed(() => rest.value.length > 0 && toChoose.value.length > 0)
-const count = (groups: Group[]) => groups.reduce((n, g) => n + g.cards.length, 0)
+const size = (g: Group) => g.cards.length + (g.inPlay?.length ?? 0)
+const count = (groups: Group[]) => groups.reduce((n, g) => n + size(g), 0)
+const toChoose = computed(() => props.groups
+  .map((g) => ({ ...g, cards: g.cards.filter(props.choosable) }))
+  .filter((g) => g.extendIndex !== undefined || size(g) > 0))
+const rest = computed(() => props.groups
+  .map((g) => ({ ...g, inPlay: [], cards: g.cards.filter((card) => !props.choosable(card)) }))
+  .filter((g) => g.cards.length > 0))
 const folds = computed(() => count(props.groups) > ONE_SCREEN)
+const restLabel = (g: Group) => t('questionFilter.rest', { place: g.label })
 
 const sections = computed(() => {
-  // One group needs no name beside what its cards are; several keep theirs (덱에서, 버린 더미에서).
-  const name = (what: string, g: Group) => (props.groups.length > 1 ? `${what} · ${g.label}` : what)
-  if (!split.value) return [{ key: 'all', foldable: false, groups: shown(props.groups) }]
+  if (props.ordered || (!props.found && count(toChoose.value) === 0)) return [{ key: 'choose', foldable: false, groups: props.groups }]
   return [
-    {
-      key: 'choose',
-      foldable: false,
-      groups: shown(props.groups.filter((g) => g.extendIndex !== undefined || g.cards.some(props.choosable))
-        .map((g) => ({ ...g, label: g.extendIndex === undefined ? name(t('questionFilter.pickable'), g) : g.label, cards: g.cards.filter(props.choosable) }))),
-    },
-    {
-      key: 'rest',
-      foldable: folds.value,
-      groups: rest.value.map((g) => ({ ...g, label: folds.value ? g.label : name(t('questionFilter.rest'), g) })),
-    },
+    // The filter narrows only the cards to choose.
+    { key: 'choose', foldable: false, groups: toChoose.value.map((g) => ({
+      ...g,
+      cards: g.cards.filter((card) => props.filter.matches(toCardContents(card).cardCode)),
+      inPlay: g.inPlay?.filter((c) => props.filter.matches(c.code)),
+    })) },
+    { key: 'rest', foldable: folds.value && rest.value.length > 0, groups: rest.value },
   ]
 })
-// The filter narrows only the cards to choose.
-function shown(groups: Group[]): Group[] {
-  return groups.map((g) => ({ ...g, cards: g.cards.filter((c) => !props.choosable(c) || props.filter.matches(toCardContents(c).cardCode)) }))
-}
-const noMatch = computed(() => props.filter.active && !toChoose.value.some((g) => g.cards.some((c) => props.filter.matches(toCardContents(c).cardCode))))
+const noMatch = computed(() => props.filter.active && count(toChoose.value) > 0 && count(sections.value[0].groups) === 0)
 </script>
 
 <template>
@@ -67,22 +66,26 @@ const noMatch = computed(() => props.filter.active && !toChoose.value.some((g) =
     <p v-if="noMatch" class="no-match">{{ t('questionFilter.noResults') }}</p>
     <template v-for="section in sections" :key="section.key">
       <button v-if="section.foldable" type="button" class="rest-fold" :aria-expanded="unfolded" @click="unfolded = !unfolded">
-        <span>{{ t('questionFilter.rest') }}<span class="group-chip__count">{{ count(section.groups) }}</span></span>
+        <span class="rest-fold__line"><span v-if="source" class="rest-source">{{ source }}</span><span v-for="g in section.groups" :key="g.key" class="rest-fold__place">{{ restLabel(g) }}<span class="group-chip__count">{{ size(g) }}</span></span></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       <template v-if="!section.foldable || unfolded">
-        <div v-for="group in section.groups" :key="group.key" class="group" :class="`group--${section.key}`">
-          <h2 v-if="!section.foldable || section.groups.length > 1" class="group-chip">{{ group.label }}<span v-if="group.cards.length" class="group-chip__count">{{ group.cards.length }}</span></h2>
+        <div v-for="(group, i) in section.groups" :key="group.key" class="group" :class="`group--${section.key}`">
+          <h2 v-if="!section.foldable || section.groups.length > 1" class="group-chip"><span v-if="section.key === 'rest' && !section.foldable && source && i === 0" class="rest-source">{{ source }}</span>{{ section.key === 'rest' ? restLabel(group) : group.label }}<span v-if="size(group)" class="group-chip__count">{{ size(group) }}</span></h2>
           <div v-if="group.extendIndex !== undefined" class="group-cards">
             <button type="button" class="extend-search" @click="$emit('extend', group.extendIndex)">{{ t('searchThisDeck') }}</button>
           </div>
           <div v-else class="group-cards">
+            <div v-for="card in group.inPlay ?? []" :key="card.index" class="searched-card">
+              <img class="card card--can-interact" :src="card.src" :data-image-id="card.overlayId" alt="" draggable="false" @click="$emit('press', card.index)" />
+            </div>
             <div v-for="card in group.cards" :key="`${group.key}-${toCardContents(card).id}`" class="searched-card">
               <Card :card="card" :game="game" :playerId="playerId" :revealed="ordered" @choose="$emit('press', $event, card, group.cards)" />
             </div>
           </div>
         </div>
       </template>
+      <slot v-if="section.key === 'choose'" />
     </template>
   </div>
 </template>
@@ -143,6 +146,15 @@ const noMatch = computed(() => props.filter.active && !toChoose.value.some((g) =
   max-width: none;
   height: auto;
 }
+/* A card in play, ringed as Card.vue rings one to choose. */
+.searched-card > .card {
+  flex: none;
+  border: var(--ring) solid var(--select);
+  border-radius: 6px;
+  margin: 2px;
+  box-shadow: var(--select-glow);
+  cursor: pointer;
+}
 @media (max-width: 1100px) {
   .group .group-cards {
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -199,6 +211,24 @@ const noMatch = computed(() => props.filter.active && !toChoose.value.some((g) =
 }
 .rest-fold .group-chip__count {
   margin-left: 6px;
+}
+.rest-fold__line {
+  text-align: left;
+  word-break: keep-all;
+}
+/* What is searching, dimmer than the places its cards are from. */
+.rest-source {
+  color: rgba(234, 223, 198, 0.65);
+  font-weight: 500;
+}
+.rest-source::after,
+.rest-fold__place:not(:last-child)::after {
+  content: ' · ';
+  white-space: pre;
+}
+/* The chip's own gap stands on the dot's right. */
+.group-chip .rest-source::after {
+  content: ' ·';
 }
 .rest-fold svg {
   width: 20px;
