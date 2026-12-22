@@ -12,6 +12,7 @@ import { Card } from '@/arkham/types/Card';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message';
 import { cardImage } from '@/arkham/cardImages';
+import AttachmentName from '@/arkham/ux/components/AttachmentName.vue';
 import TokenPool from '@/arkham/ux/components/TokenPool.vue';
 import Token from '@/arkham/ux/components/Token.vue';
 import * as Arkham from '@/arkham/types/Event';
@@ -142,19 +143,21 @@ const choose = (index: number) => emits('choose', index)
 </script>
 
 <template>
-  <div class="event" :class="{ attached }">
+  <!-- .self: a press on the margin round an attached strip, which a finger gets (AttachmentName.vue) -->
+  <div class="event" :class="{ attachment: attached, 'attachment-face': attached }" @click.self="attached && onCardClick()">
     <MissingCardBadge :card-code="cardCode" />
     <img
       :src="image"
       :data-id="event.id"
-      :class="{ 'event--can-interact': cardAction !== -1, exhausted, attached }"
+      :class="{ 'event--can-interact': cardAction !== -1, exhausted, 'attachment-strip': attached }"
       class="card event"
       :draggable="debug.active"
       @dragstart="startDrag"
       @click="onCardClick"
       :data-customizations="JSON.stringify(event.customizations)"
     />
-    <div v-if="hasPool" class="pool">
+    <AttachmentName v-if="attached" :card-code="cardCode" />
+    <div v-if="hasPool" class="pool" :class="{ 'attachment-pool': attached }">
       <TokenPool :tokens="event.tokens" :target="{ tag: 'EventTarget', contents: event.id }" />
       <Token
         v-for="(sealedToken, index) in event.sealedChaosTokens"
@@ -235,12 +238,6 @@ const choose = (index: number) => emits('choose', index)
   }
   z-index: var(--z-index-1);
   pointer-events: none;
-}
-
-.attached .card {
-  object-fit: cover;
-  object-position: left bottom;
-  height: calc(var(--card-width)*0.6);
 }
 
 .exhausted {

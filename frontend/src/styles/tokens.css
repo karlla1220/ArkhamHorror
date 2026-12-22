@@ -233,7 +233,7 @@
   /* An enemy's small scene card on the board and in an engagement: wide (the baked card is 800x656),
      at the width its attack numbers still read. */
   --scene-enemy-width: 64px;
-  /* A treachery attached to a place or an enemy (Treachery.vue): tall enough to press on a phone's map */
+  /* A card attached to a place, an enemy or an asset (AttachmentName.vue): tall enough to press on a phone's map */
   --attachment-strip-height: 40px;
   /* A massive enemy (Massive keyword): half as large again. */
   --scene-enemy-width-massive: 96px;

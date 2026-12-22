@@ -26,6 +26,7 @@ import Investigator from '@/arkham/ux/components/Investigator.vue';
 import Event from '@/arkham/ux/components/Event.vue';
 import Enemy from '@/arkham/ux/components/Enemy.vue';
 import Treachery from '@/arkham/ux/components/Treachery.vue';
+import AttachmentName from '@/arkham/ux/components/AttachmentName.vue';
 import TokenPool, { type TokenPoolItem } from '@/arkham/ux/components/TokenPool.vue';
 import CardsUnderIndicator from '@/arkham/ux/components/CardsUnderIndicator.vue';
 import ModifierPip from '@/arkham/ux/components/ModifierPip.vue'
@@ -51,11 +52,12 @@ const props = withDefaults(defineProps<{
   asset: Arkham.Asset
   playerId: string
   atLocation?: boolean
+  attached?: boolean
   // Played, but held out of play until a slot frees up
   pending?: boolean
   // A target label on this asset means discarding it to free that slot
   discardToMakeRoom?: boolean
-}>(), { atLocation: false, pending: false, discardToMakeRoom: false })
+}>(), { atLocation: false, attached: false, pending: false, discardToMakeRoom: false })
 
 // Where a revealed asset lands when the revelation overlay hands it over.
 const cardFlightStyle = useCardFlight(() => props.asset.cardId)
@@ -398,7 +400,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 </script>
 
 <template>
-  <div class="asset--outer" v-bind="cardDrop">
+  <div class="asset--outer" :class="{ attachment: attached }" v-bind="cardDrop">
     <Story v-if="assetStory && !flipping" :story="assetStory" :game="game" :playerId="playerId" @choose="choose"/>
     <div
       v-else
@@ -463,7 +465,8 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           />
           <span class="deck-size">{{asset.spiritDeck.length}}</span>
         </div>
-        <div class="card-wrapper" :class="{ 'asset--can-interact': canInteract, 'asset--pending': pending, 'asset--doomed': doomed }">
+        <!-- .self: a press on the margin round an attached strip, which a finger gets (AttachmentName.vue) -->
+        <div class="card-wrapper" @click.self="attached && clicked()" :class="{ 'attachment-face': attached, 'asset--can-interact': canInteract, 'asset--pending': pending, 'asset--doomed': doomed }">
           <MissingCardBadge :card-code="cardCode" />
           <span v-if="doomed && !showDiscardMark" class="doomed-mark" v-tooltip="$t('gameUi.willBeDefeated')">
             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -488,7 +491,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :data-is-spirit="isSpirit || undefined"
             :src="displayedImage"
             class="card"
-            :class="{ exhausted, 'ability-target': isHighlighted || isAttackTarget, 'source-highlight': highlighter.sourceHighlighted.value === asset.id, 'playback-anchor': boardHighlight.isPlayingPrimary(asset.id, asset.cardId), 'card--flipping': flipping }"
+            :class="{ exhausted, 'attachment-strip': attached, 'ability-target': isHighlighted || isAttackTarget, 'source-highlight': highlighter.sourceHighlighted.value === asset.id, 'playback-anchor': boardHighlight.isPlayingPrimary(asset.id, asset.cardId), 'card--flipping': flipping }"
             :style="{ '--ui-rotation': `${uiRotation}deg` }"
             :data-rotation="uiRotation || undefined"
             :draggable="debug.active || canTuck"
@@ -497,6 +500,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             :data-customizations="JSON.stringify(asset.customizations)"
             :data-chained="asset.chained || undefined"
           />
+          <AttachmentName v-if="attached" :card-code="cardCode" />
           <PlaybackFx
             v-if="assetHit"
             :kind="assetHit.fx"
@@ -525,7 +529,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
             </div>
           </div>
         </div>
-        <div v-if="hasPool" class="pool">
+        <div v-if="hasPool" class="pool" :class="{ 'attachment-pool': attached }">
           <div class="keys" v-if="keys.length > 0">
             <KeyToken v-for="k in keys" :key="keyToId(k)" :keyToken="k" :game="game" :playerId="playerId" @choose="choose" />
           </div>
@@ -611,6 +615,7 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :game="game"
           :playerId="playerId"
           :key="assetId"
+          attached
           @choose="$emit('choose', $event)"
         />
         <Enemy
@@ -789,17 +794,6 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
 :deep(.token) {
   width: 30px;
   height: 30px;
-}
-
-:deep(.event img) {
-  object-fit: cover;
-  object-position: bottom;
-  height: 36px;
-  margin-top: 2px;
-}
-
-:deep(.event .exhausted) {
-  padding: 0px;
 }
 
 .card-frame {

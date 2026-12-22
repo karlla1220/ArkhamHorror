@@ -327,6 +327,7 @@ const treacheries = computed(() => {
 const hasAttachments = computed(() => {
   return (
     treacheries.value.length > 0 ||
+    attachedAssetIds.value.length > 0 ||
     props.location.events.length > 0 ||
     attachedEnemies.value.length > 0 ||
     attachedKeys.value.length > 0
@@ -640,7 +641,8 @@ function isVehicleAsset(assetId: string): boolean {
 }
 
 const vehicleAssetIds = computed(() => props.location.assets.filter(isVehicleAsset))
-const nonVehicleAssetIds = computed(() => props.location.assets.filter((assetId) => !isVehicleAsset(assetId)))
+const attachedAssetIds = computed(() => props.location.assets.filter((assetId) => props.game.assets[assetId]?.placement.tag === 'AttachedToLocation'))
+const nonVehicleAssetIds = computed(() => props.location.assets.filter((assetId) => !isVehicleAsset(assetId) && !attachedAssetIds.value.includes(assetId)))
 const hasAnyLocationVehicleAssets = computed(() =>
   Object.values(props.game.locations).some((location) => location.assets.some(isVehicleAsset))
 )
@@ -895,6 +897,15 @@ const wireStats = computed(() => (statRows.value.length ? JSON.stringify(statRow
           :game="game"
           :attached="true"
           :playerId="playerId"
+          @choose="choose"
+        />
+        <Asset
+          v-for="assetId in attachedAssetIds"
+          :key="assetId"
+          :asset="game.assets[assetId]"
+          :game="game"
+          :playerId="playerId"
+          :attached="true"
           @choose="choose"
         />
         <Event
@@ -1264,10 +1275,6 @@ img.card.source-highlight {
   &:deep(.card.card--scene) {
     width: var(--scene-enemy-width) !important;
   }
-  /* a treachery attached to an enemy is as wide as the enemy (Treachery.vue) */
-  &:deep(.card.attached.treachery-strip) {
-    width: 100% !important;
-  }
   &:deep(.pool) {
     height: fit-content;
     top: 1em;
@@ -1342,7 +1349,7 @@ img.card.source-highlight {
 }
 
 /* Room for the strips attached to its enemies before they tuck: their names are at the foot, which a tuck covers. */
-.location-asset-column:has(.treachery-strip) {
+.location-asset-column:has(.attachment-strip) {
   --strips-room: calc(var(--attachment-strip-height) * 2);
 }
 
@@ -1547,7 +1554,7 @@ img.card.source-highlight {
   z-index: var(--z-index-10);
 }
 
-/* Centred under the card. An attached treachery's strip (Treachery.vue) is as wide as the card and tucks
+/* Centred under the card. An attached card's strip (AttachmentName.vue) is as wide as the card and tucks
    under the discs hanging off a scene tile's bottom corners; the location column is lifted over this one
    so the discs stay on top. */
 .attachments {

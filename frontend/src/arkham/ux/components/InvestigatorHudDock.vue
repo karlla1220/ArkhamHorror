@@ -512,7 +512,7 @@ function setTucked(entity: Tuckable, tucked: boolean) {
 }
 
 function attachmentsOf(
-  ids: { treacheries?: string[]; events?: string[]; enemies?: string[]; assets?: string[]; scarletKeys?: string[] },
+  ids: { treacheries?: string[]; events?: string[]; enemies?: string[]; assets?: string[]; skills?: string[]; scarletKeys?: string[] },
   sealedTokens: ChaosToken[] = [],
   keys: ArkhamKey[] = [],
   piles: HudPile[] = [],
@@ -530,6 +530,7 @@ function attachmentsOf(
     [ids.events, props.game.events],
     [ids.enemies, props.game.enemies],
     [ids.assets, props.game.assets],
+    [ids.skills, props.game.skills],
   ]
   const cards = [
     ...tables.flatMap(([xs, table]) => (xs ?? []).flatMap((id) => (table?.[id] ? [chip(id, table[id].cardCode)] : []))),
@@ -925,7 +926,7 @@ function enemyTile(enemy: Enemy): HudTile {
         ? { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
         : null,
     attachments: attachmentsOf(
-      { treacheries: enemy.treacheries, assets: enemy.assets, scarletKeys: enemy.scarletKeys },
+      { treacheries: enemy.treacheries, events: enemy.events, assets: enemy.assets, skills: enemy.skills, scarletKeys: enemy.scarletKeys },
       enemy.sealedChaosTokens ?? [], enemy.keys ?? []),
   })
 }

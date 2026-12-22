@@ -5,6 +5,7 @@ import * as DebugInPlay from '@/arkham/debugInPlay';
 import CardDebugWindow from '@/arkham/components/debug/CardDebugWindow.vue';
 import MissingCardBadge from '@/arkham/components/MissingCardBadge.vue';
 import { Game } from '@/arkham/types/Game';
+import AttachmentName from '@/arkham/ux/components/AttachmentName.vue'
 import Token from '@/arkham/ux/components/Token.vue';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { AbilityLabel, AbilityMessage, Message, MessageType } from '@/arkham/types/Message';
@@ -115,19 +116,21 @@ function press() {
 </script>
 
 <template>
-  <div class="skill" :class="{ attached }">
+  <!-- .self: a press on the margin round an attached strip, which a finger gets (AttachmentName.vue) -->
+  <div class="skill" :class="{ attachment: attached, 'attachment-face': attached }" @click.self="attached && press()">
     <MissingCardBadge :card-code="cardCode" />
     <img
       :src="image"
       :data-id="skill.id"
-      :class="{ 'skill--can-interact': cardAction !== -1 }"
+      :class="{ 'skill--can-interact': cardAction !== -1, 'attachment-strip': attached }"
       class="card skill"
       :draggable="debug.active"
       @dragstart="startDrag"
       @click="press"
       :data-customizations="JSON.stringify(skill.customizations)"
     />
-    <div v-if="hasPool" class="pool">
+    <AttachmentName v-if="attached" :card-code="cardCode" />
+    <div v-if="hasPool" class="pool" :class="{ 'attachment-pool': attached }">
       <Token v-for="(sealedToken, index) in skill.sealedChaosTokens" :key="index" :token="sealedToken" :playerId="playerId" :game="game" @choose="choose" />
     </div>
     <template v-if="debug.active">
@@ -198,12 +201,6 @@ function press() {
     width: var(--card-token-width);
     height: auto;
   }
-}
-
-.attached .card {
-  object-fit: cover;
-  object-position: left bottom;
-  height: calc(var(--card-width)*0.6);
 }
 
 </style>

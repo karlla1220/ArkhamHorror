@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import TokenPool from '@/arkham/ux/components/TokenPool.vue'
 import SceneEnemyFace from '@/arkham/ux/components/SceneEnemyFace.vue'
-import Treachery from '@/arkham/ux/components/Treachery.vue'
+import EnemyAttachments from '@/arkham/ux/components/EnemyAttachments.vue'
 import SwarmPile from '@/arkham/ux/components/SwarmPile.vue'
 import { CARD_FLIGHT_ATTR, cardFlightStyle, useCardFlightState } from '@/arkham/cardFlight'
 import { cardArt, cardImage } from '@/arkham/cardImages'
@@ -64,8 +64,8 @@ function enemyTokens(enemy: Enemy) {
   return rest
 }
 
-function attachedTo(enemy: Enemy) {
-  return enemy.treacheries.map((id) => props.game.treacheries[id]).filter(Boolean)
+function hasAttached(enemy: Enemy) {
+  return [enemy.treacheries, enemy.assets, enemy.events, enemy.skills].some((ids) => ids.length > 0)
 }
 
 function enemyTooltip(enemy: Enemy): string {
@@ -151,16 +151,8 @@ function onClickEnemy(enemy: Enemy, event: MouseEvent) {
     </button>
     <SwarmPile :host="enemy" :game="game" :playerId="playerId" side="left" @choose="emit('choose', $event)" />
     <!-- What is attached to it, as under an enemy on the map. After the pile, which measures the element before it. -->
-    <div v-if="attachedTo(enemy).length > 0" class="engaged-enemy-attachments">
-      <Treachery
-        v-for="treachery in attachedTo(enemy)"
-        :key="treachery.id"
-        :treachery="treachery"
-        :game="game"
-        :playerId="playerId"
-        :attached="true"
-        @choose="emit('choose', $event)"
-      />
+    <div v-if="hasAttached(enemy)" class="engaged-enemy-attachments">
+      <EnemyAttachments :enemy="enemy" :game="game" :playerId="playerId" @choose="emit('choose', $event)" />
     </div>
     </template>
   </div>

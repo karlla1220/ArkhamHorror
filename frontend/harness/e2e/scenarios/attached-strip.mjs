@@ -1,38 +1,50 @@
-// A treachery attached to a place or an enemy is a strip of its art with its name, as wide as what
+// A card attached to a place or an enemy (a treachery, an event, an asset) is a strip of its art with its name, as wide as what
 // it is on, in every window and after a reload; under an engaged enemy too, where the map drew
 // nothing. A finger opens its card view on the strip and just beside it (the map is at half size).
-// Obscuring Fog on the Study, Mask of Umôrdhoth on an Agent of the King (a Cultist with no spawn of its own) engaged with Roland.
+// Its own tokens lie on the strip. Obscuring Fog and Barricade on the Study; Mask of Umôrdhoth and
+// Handcuffs on an Agent of the King (a Cultist with no spawn of its own) engaged with Roland.
 import { debug } from '../engine.mjs'
 import { id } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
-const [AGENT, FOG, MASK] = [id(911), id(912), id(913)]
+const [AGENT, FOG, MASK, CUFFS] = [id(911), id(912), id(913), id(914)]
 
 export async function setup({ engine }) {
   for (const m of [debug.createCard(AGENT, '03099'), debug.placeCard('c01001', AGENT)]) await engine.raw(m)
 }
 
 const strips = (p) => p.evaluate(() => {
+  const inside = (a, b) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom
   const width = (el) => Math.round(el.getBoundingClientRect().width)
-  return [...document.querySelectorAll('.location-container .treachery.attached')].map((el) => {
+  return [...document.querySelectorAll('.location-container .attachment')].map((el) => {
     const cluster = el.closest('.character-threat-cluster')
     const host = cluster ? cluster.querySelector('.scene-face') : el.closest('.location-container').querySelector('.card--locations')
-    const name = el.querySelector('.treachery-name > span')
-    return { name: name.textContent.trim(), on: cluster ? 'engaged' : 'place', off: Math.abs(width(el) - width(host)), art: Math.abs(width(el.querySelector('img.card')) - width(el)), cut: name.scrollWidth > name.clientWidth }
+    const name = el.querySelector('.attachment-name > span')
+    return { name: name.textContent.trim(), on: cluster ? 'engaged' : 'place', off: Math.abs(width(el) - width(host)), art: Math.abs(width(el.querySelector('.attachment-strip')) - width(el)), cut: name.scrollWidth > name.clientWidth, tokens: [...el.querySelectorAll('.poolItem')].map((x) => inside(x.getBoundingClientRect(), el.getBoundingClientRect())) }
   })
 })
 
-const allRight = (s) => s.length === 2 && ['engaged', 'place'].every((on) => s.some((x) => x.on === on)) && s.every((x) => x.name && x.off <= 1 && x.art <= 1 && !x.cut)
+const allRight = (s) => ['engaged', 'place'].every((on) => s.filter((x) => x.on === on).length === 2) && s.every((x) => x.name && x.off <= 1 && x.art <= 1 && !x.cut && x.tokens.every(Boolean)) && s.flatMap((x) => x.tokens).length === 1
 
 export const steps = [
   {
-    name: 'both are strips as wide as their hosts, named, in every window and after a reload',
+    name: 'they are strips as wide as their hosts, named, in every window and after a reload',
     run: async (c) => {
       for (const [card, code] of [[FOG, '01168'], [MASK, '50043']]) {
         for (const m of [debug.createCard(card, code), debug.toEncounterTop(card), debug.drawEncounter('c01001')]) await c.engine.raw(m)
         // Every window shows the card drawn, and closes its own.
         await Promise.all(c.names.map((n) => c.page(n).locator('.crf-backdrop .crf-continue-btn').click({ timeout: 25000 })))
       }
+      const g = await c.engine.get()
+      const template = Object.values(g.cards).find((x) => x.tag === 'PlayerCard')
+      const playerCard = (cardId, code) => ({ ...template, contents: { ...template.contents, id: cardId, cardCode: `c${code}`, originalCardCode: `c${code}`, owner: 'c01001' } })
+      const agent = Object.values(g.enemies).find((e) => e.cardCode === 'c03099')
+      const fog = Object.values(g.treacheries).find((x) => x.cardCode === 'c01168')
+      for (const m of [
+        { tag: 'CreateAssetAt', contents: [id(915), playerCard(CUFFS, '04265'), { tag: 'AttachedToEnemy', contents: agent.id }] },
+        { tag: 'CreateEventAt', contents: ['c01001', playerCard(id(916), '01038'), { tag: 'AttachedToLocation', contents: fog.placement.contents }] },
+        { tag: 'TokenMessage', contents: { tag: 'PlaceTokens_', contents: [{ tag: 'GameSource' }, { tag: 'TreacheryTarget', contents: fog.id }, 'Doom', 1] } },
+      ]) await c.engine.raw(m)
       const shown = async (n) => c.until(`${n}'s strips`, async () => { const s = await strips(c.page(n)); return allRight(s) ? s : JSON.stringify(s) }, 20000)
       for (const n of c.names) await shown(n)
       await c.shot('strips')
@@ -45,9 +57,10 @@ export const steps = [
     run: async (c) => {
       if (!c.touch) return 'desktop: no fingers, skipped'
       const p = c.page('roland')
+      // The treachery's middle, and just under the asset's: the last strip there.
       for (const below of [false, true]) {
-        const strip = p.locator('.character-threat-cluster .treachery.attached')
-        const name = (await strip.locator('.treachery-name').innerText()).trim()
+        const strip = p.locator('.character-threat-cluster .attachment')[below ? 'last' : 'first']()
+        const name = (await strip.locator('.attachment-name').innerText()).trim()
         const b = await strip.boundingBox()
         await p.touchscreen.tap(b.x + b.width / 2, below ? b.y + b.height + 2 : b.y + b.height / 2)
         await c.until(`the card view of ${name}`, async () => {

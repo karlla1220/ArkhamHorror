@@ -22,10 +22,7 @@ import DebugEnemy from '@/arkham/ux/components/debug/Enemy.vue'
 import PoolItem from '@/arkham/ux/components/PoolItem.vue'
 import TokenPool from '@/arkham/ux/components/TokenPool.vue'
 import KeyToken from '@/arkham/ux/components/Key.vue'
-import Treachery from '@/arkham/ux/components/Treachery.vue'
-import Asset from '@/arkham/ux/components/Asset.vue'
-import Event from '@/arkham/ux/components/Event.vue'
-import Skill from '@/arkham/ux/components/Skill.vue'
+import EnemyAttachments from '@/arkham/ux/components/EnemyAttachments.vue'
 import SealedChaosTokens from '@/arkham/ux/components/SealedChaosTokens.vue'
 import EnemyHealthBar from '@/arkham/ux/components/EnemyHealthBar.vue'
 import { enemyHealthReading, withHeld } from '@/arkham/enemyHealth'
@@ -615,42 +612,7 @@ function onDrop(event: DragEvent) {
         :style="{ 'z-index': enemy.scarletKeys.length - idx }"
       />
       <img v-for="card in referenceCards" :src="cardImage(card)" :key="card" class="attached card" />
-      <Treachery
-        v-for="treacheryId in enemy.treacheries"
-        :key="treacheryId"
-        :treachery="game.treacheries[treacheryId]"
-        :game="game"
-        :playerId="playerId"
-        :attached="true"
-        @choose="$emit('choose', $event)"
-      />
-      <Asset
-        v-for="assetId in enemy.assets"
-        :key="assetId"
-        :asset="game.assets[assetId]"
-        :game="game"
-        :playerId="playerId"
-        :attached="true"
-        @choose="$emit('choose', $event)"
-      />
-      <Event
-        v-for="eventId in enemy.events"
-        :key="eventId"
-        :event="game.events[eventId]"
-        :game="game"
-        :playerId="playerId"
-        :attached="true"
-        @choose="$emit('choose', $event)"
-      />
-      <Skill
-        v-for="skillId in enemy.skills"
-        :key="skillId"
-        :skill="game.skills[skillId]"
-        :game="game"
-        :playerId="playerId"
-        :attached="true"
-        @choose="$emit('choose', $event)"
-      />
+      <EnemyAttachments :enemy="enemy" :game="game" :playerId="playerId" @choose="$emit('choose', $event)" />
       <Story
         v-for="storyId in enemy.stories"
         :key="storyId"
