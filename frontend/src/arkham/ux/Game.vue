@@ -99,6 +99,7 @@ import { answerHeld, isHeld, passNotice, releaseHeld } from '@/arkham/muteCard'
 import MutedSkipToast from '@/arkham/ux/components/MutedSkipToast.vue'
 import { toasts } from '@/toasts'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { hiddenPerils } from '@/arkham/interpreter/peril'
 import { pressSound } from '@/arkham/interpreter/logPlayback'
 import * as Arkham from '@/arkham/types/Game'
 import * as ArkhamGame from '@/arkham/types/Game'
@@ -4023,6 +4024,7 @@ onUnmounted(() => {
             :scenario-first-step="scenarioFirstStep"
             :can-chat="!spectate && !!chatInvestigatorId"
             :player-id="playerId"
+            :perils="hiddenPerils(game, playerId, solo)"
             @undo="requestUndoToStep"
             @say="say"
             @load-older="loadOlderLog"

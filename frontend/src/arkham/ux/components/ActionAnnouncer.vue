@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { artCrop, cardImage, portraitImage, portraitThumb, sealArtCrop, thumbOf } from '@/arkham/cardImages'
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
 import { lookupCardName } from '@/arkham/interpreter/choiceDisplay'
+import { hiddenPerils } from '@/arkham/interpreter/peril'
 import { renderLogPart } from '@/arkham/logTranscript'
 import { logArt, logCardIds, logHead, logNews, logOwner, logPrimaryId, logRef, logRefIds, seatEntry } from '@/arkham/logNews'
 import {
@@ -82,6 +83,7 @@ const dbCards = useDbCardStore()
 const gameLog = inject<Ref<readonly LogEntry[]>>('gameLog', ref([]))
 const uiLock = inject<Ref<boolean>>('uiLock', ref(false))
 const spectate = inject<Ref<boolean>>('spectate', ref(false))
+const solo = inject<Ref<boolean>>('solo', ref(false))
 const playback = useLogPlayback()
 const highlight = useBoardHighlight()
 const attackCutin = useAttackCutin()
@@ -410,7 +412,7 @@ function buildAttackCutin(
   if (pairedDefeat) {
     const cause = enemyDefeatCause(pairedDefeat, fresh, lookupTraits)
     const { preShots, strikeAtMs, finisherAtMs, sceneMs } = enemyDefeatTiming(damage, cause, 'faceoff')
-    const sentence = pairedDefeat.body.map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
+    const sentence = (asRead(pairedDefeat)?.body ?? []).map((part) => renderLogPart(part, { t, dbCards, playerId: props.playerId })).join('')
     return {
       cutin: {
         seq: entry.seq,
@@ -471,9 +473,13 @@ function buildAttackCutin(
   }
 }
 
+// A row as this seat reads it, in the state its update brings: a Peril card drawn with it is hidden already.
+const asRead = (row: LogEntry) =>
+  seatEntry(row, props.playerId, hiddenPerils(arriving ?? props.game, props.playerId, solo.value))
+
 function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly LogEntry[]): Announcement | null {
   // Another seat's draw reads with no card; any other row of theirs isn't this seat's to read.
-  const entry = seatEntry(row, props.playerId)
+  const entry = asRead(row)
   if (!entry) return null
   const kind = logPlayback(entry, log)
   if (!kind) return null

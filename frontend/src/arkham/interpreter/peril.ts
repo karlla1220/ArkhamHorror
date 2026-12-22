@@ -2,8 +2,7 @@ import type { Game } from '@/arkham/types/Game'
 import type { Treachery } from '@/arkham/types/Treachery'
 
 /* Peril: whoever drew the card resolves it without conferring, so the other seats are shown
- * neither the card nor what it asks until it has resolved (the engine's log tells them only
- * that a Peril card was drawn). Read off state, so a reload or an undo hides the same.
+ * neither the card nor what it asks until it has resolved (in the log too: seatEntry). Read off state, so a reload or an undo hides the same.
  * A treachery is in Limbo from its draw until it resolves; then it is in a threat area, a
  * discard pile or a hand, and open to all (a Hidden one stays its holder's: isDrawersOnly). */
 

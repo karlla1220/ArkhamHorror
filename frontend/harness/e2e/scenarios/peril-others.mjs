@@ -25,13 +25,12 @@ export async function setup({ engine }) {
   }
 }
 
-// Where a window shows the card, by face or by name: the log and its playback aside, whose rows
-// the engine words itself.
+// Where a window shows the card, by face or by name, its log included.
 const traces = (c, seat, card) =>
   c.page(seat).evaluate(({ code, name }) => {
     const out = []
     for (const el of document.querySelectorAll('body *')) {
-      if (el.closest('.game-log, .action-announcer, script, style')) continue
+      if (el.closest('script, style')) continue
       const attrs = [...el.attributes].filter((a) => a.name !== 'data-entity-id' && a.value.includes(code)).map((a) => `${a.name}=${a.value.slice(0, 80)}`)
       const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.includes(name))
       if (attrs.length || text) out.push(`${el.tagName.toLowerCase()}.${[...el.classList].join('.')} ${attrs.join(' ')}${text ? ' (name)' : ''}`)
@@ -161,9 +160,12 @@ export const steps = [
       for (const n of OTHERS)
         await c.page(n).evaluate(() => {
           const seen = (window.__cause = [])
+          const rows = (window.__rows = [])
           const tick = () => {
             const el = document.querySelector('.st-cause-card')
             if (el && !seen.includes(el.innerHTML)) seen.push(el.innerHTML)
+            const row = document.querySelector('.action-announcer')?.innerHTML
+            if (row && !rows.includes(row)) rows.push(row)
             requestAnimationFrame(tick)
           }
           tick()
@@ -177,6 +179,10 @@ export const steps = [
       for (const n of OTHERS) {
         const seen = await c.page(n).evaluate(() => window.__cause)
         if (!seen.length || seen.some((h) => h.includes(SIGN.code) || h.includes(SIGN.name) || !h.includes('위험 카드'))) c.flag(`${n}'s cause card before the test: ${JSON.stringify(seen).slice(0, 400)}`)
+        const played = await c.page(n).evaluate(() => window.__rows)
+        if (played.some((h) => h.includes(SIGN.code) || h.includes(SIGN.name))) c.flag(`${n}'s playback of the test names the card`)
+        const line = c.page(n).locator('.game-log__list', { hasText: '위험 카드 상대' })
+        if (!c.touch && !(await line.count())) c.flag(`${n}'s log has no "위험 카드 상대 … 테스트" row`)
       }
       await noTrace(c, SIGN, 'testing')
       const head = async (n) => (await c.page(n).locator('.skill-test-focus-wrapper .st-cause-line').innerText()).replace(/\s+/g, ' ').trim()

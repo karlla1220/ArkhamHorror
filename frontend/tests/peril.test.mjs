@@ -11,6 +11,7 @@ test('a Peril card is hidden from the other seats while it resolves, with what i
   t.after(() => server.close())
   const { hiddenPerils, resolvesHiddenPeril } = await server.ssrLoadModule('/src/arkham/interpreter/peril.ts')
   const { seatDoing, seatMirrorRows } = await server.ssrLoadModule('/src/arkham/seatWaiting.ts')
+  const { forSeat } = await server.ssrLoadModule('/src/arkham/logNews.ts')
   const { skillTestCause } = await server.ssrLoadModule('/src/arkham/skillTestCause.ts')
 
   setActivePinia(createPinia())
@@ -51,4 +52,16 @@ test('a Peril card is hidden from the other seats while it resolves, with what i
   assert.deepEqual([cause.name, cause.art, cause.entityId], ['Peril card', null, null])
   assert.match(cause.image, /back/)
   assert.notEqual(skillTestCause(game, skillTest, null, [], 'Peril card').art, null)
+
+  // The log: a row that names it reads 위험 카드, at any depth; the others stay the same object.
+  const ref = (contents) => ({ tag: 'LogRefPart', contents: { cardId: null, entityId: null, ...contents } })
+  const row = (vars, source = null) => ({ seq: 1, body: [{ tag: 'LogI18n', contents: ['log.testOpensVs', vars] }], source, children: [], audience: { tag: 'Everyone' } })
+  const who = ref({ kind: 'RefInvestigator', entityId: 'c01001' })
+  const opens = row({ investigator: who, target: { tag: 'LogList', contents: [ref({ kind: 'RefTreachery', entityId: 't1' })] } }, { kind: 'RefCard', cardId: 'card-1', entityId: null })
+  const other = row({ investigator: who })
+  const [seen, same] = forSeat([opens, other], 'p-daisy', perils)
+  assert.deepEqual(seen.body[0].contents[1], { investigator: who, target: { tag: 'LogList', contents: [{ tag: 'LogI18n', contents: ['hud.peril.card', {}] }] } })
+  assert.equal(seen.source, null)
+  assert.equal(same, other)
+  assert.equal(forSeat([opens], 'p-roland', [])[0], opens)
 })

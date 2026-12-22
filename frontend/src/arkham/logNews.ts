@@ -1,5 +1,6 @@
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
+import type { Treachery } from '@/arkham/types/Treachery'
 
 /** A row's i18n head: its key and its named parts. */
 export const logHead = (e: LogEntry) =>
@@ -58,18 +59,35 @@ export const logArt = (vars: Record<string, LogPart>): string | null =>
 /* The rows a seat reads. A row addressed to another seat is hidden, except a card drawn into
  * hand: the table may know a card was drawn, only not which, so that row reads as
  * log.drawsHiddenCard with the card (and its source) left out. With no seat (a spectator)
- * every draw reads that way. */
+ * every draw reads that way. A Peril card hidden from the seat (`perils`, interpreter/peril.ts)
+ * reads 위험 카드 in every row that names it, until it resolves. */
 const HIDDEN_DRAWS = new Set(['log.drawsCard', 'log.drawsCardFrom'])
-export function seatEntry(e: LogEntry, playerId: string | null | undefined): LogEntry | null {
-  if (e.audience.tag === 'Everyone' || e.audience.contents === playerId) return e
+export function seatEntry(e: LogEntry, playerId: string | null | undefined, perils: readonly Treachery[] = []): LogEntry | null {
+  if (e.audience.tag === 'Everyone' || e.audience.contents === playerId) return withoutPerils(e, perils)
   const head = logHead(e)
   if (!head || !HIDDEN_DRAWS.has(head.contents[0])) return null
   const { investigator } = head.contents[1]
   const vars: Record<string, LogPart> = investigator ? { investigator } : {}
   return { ...e, body: [{ tag: 'LogI18n', contents: ['log.drawsHiddenCard', vars] }], audience: { tag: 'Everyone' }, children: [] }
 }
-export const forSeat = (entries: readonly LogEntry[], playerId: string | null | undefined) =>
-  entries.flatMap((e) => seatEntry(e, playerId) ?? [])
+export const forSeat = (entries: readonly LogEntry[], playerId: string | null | undefined, perils: readonly Treachery[] = []) =>
+  entries.flatMap((e) => seatEntry(e, playerId, perils) ?? [])
+
+const PERIL_CARD: LogPart = { tag: 'LogI18n', contents: ['hud.peril.card', {}] }
+// A row that names none of them stays the same object, so the log does not draw it again.
+function withoutPerils(e: LogEntry, perils: readonly Treachery[]): LogEntry {
+  if (perils.length === 0) return e
+  const names = (ref: LogRef | null) => !!ref && perils.some((t) => ref.entityId === t.id || ref.cardId === t.cardId)
+  let named = false
+  const seen = JSON.parse(JSON.stringify(e), (key, value) => {
+    const part = value?.tag === 'LogRefPart' && names(value.contents)
+    // The row's own cause is a bare ref, not a part.
+    if (!part && !(key === 'source' && names(value))) return value
+    named = true
+    return part ? PERIL_CARD : null
+  }) as LogEntry
+  return named ? seen : e
+}
 
 export const logRowSig = (e: LogEntry) => `${e.step}|${JSON.stringify(e.body)}`
 
