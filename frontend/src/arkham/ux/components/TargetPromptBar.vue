@@ -240,7 +240,7 @@ function chipTitle(item: InterpretedChoice): string {
 }
 
 function chipMeta(item: InterpretedChoice): string | null {
-  const owner = choiceOwnerName(item, props.game, hub.value.investigatorId, t)
+  const owner = choiceOwnerName(item, hub.value.allChoices, props.game, t)
   if (owner) return owner
   if (item.actionCategory === 'investigate' && item.sourceRef?.kind === 'location') {
     const loc = props.game.locations?.[item.sourceRef.id]

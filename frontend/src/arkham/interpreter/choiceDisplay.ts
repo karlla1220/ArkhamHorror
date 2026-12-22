@@ -422,12 +422,17 @@ export function basicTestHint(c: InterpretedChoice, game: Game, investigatorId: 
   return null
 }
 
-/** An asset target's controller, when it is not the asking investigator's own: a pick that reaches
- * other seats' assets (Reality Acid) says whose each one is. Null for the asker's own and for any other target. */
-export function choiceOwnerName(c: InterpretedChoice, game: Game, investigatorId: string | null | undefined, t: TranslateFn): string | null {
-  if (c.targetRef?.kind !== 'asset') return null
-  const controller = game.assets?.[c.targetRef.id]?.controller
-  const inv = controller && controller !== investigatorId ? game.investigators?.[controller] : null
+const ownerOf = (a: { controller: string | null; owner: string | null } | undefined) => a?.controller ?? a?.owner ?? null
+
+/** An asset target's controller, when the pick holds assets of more than one investigator (Reality
+ * Acid reaches everyone's at the location): then every asset row says whose it is, the asker's own
+ * too. Null when all the assets are one investigator's, and for any other target. An asset left at a
+ * location with no controller (Dexter Drake's elder sign reaches those) goes by its owner. */
+export function choiceOwnerName(c: InterpretedChoice, choices: InterpretedChoice[], game: Game, t: TranslateFn): string | null {
+  const controllerOf = (x: InterpretedChoice) => (x.targetRef?.kind === 'asset' ? ownerOf(game.assets?.[x.targetRef.id]) : null)
+  const controller = controllerOf(c)
+  const owners = new Set(choices.map(controllerOf).filter((o) => o !== null))
+  const inv = controller && owners.size > 1 ? game.investigators?.[controller] : null
   return inv ? t('hud.target.controlledBy', { name: localizedInvestigatorName(inv.name.title) }) : null
 }
 
