@@ -664,13 +664,14 @@ img[src*="/web/portraits/"] {
 .target-number {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 1.5px solid var(--gothic-gold-bright);
+  border: 2px solid var(--gothic-gold-bright);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
   background: #0b0e15;
   color: var(--gothic-gold-bright);
-  font-size: 0.85rem;
+  font-size: 1.3rem;
   font-weight: 800;
   line-height: 1;
   pointer-events: none;
@@ -680,13 +681,11 @@ img[src*="/web/portraits/"] {
   top: 0;
   left: 0;
   z-index: 30;
-  translate: -85% -60%; /* clear of a blocked place's lock, inside the same corner */
+  translate: -75% -60%; /* clear of an enemy's fight value and a blocked place's lock */
   scale: calc(1 / var(--map-music-zoom, 1));
 }
-
-/* An enemy's corner holds its fight value: the number takes the free one below it. */
-.location-cards .enemy--outer > .target-number {
-  top: auto;
-  bottom: 0;
-  translate: -45% -45%;
+/* An enemy stands beside its location, whose card is drawn over that column: the number would go under it. */
+.location-cards .location-asset-column:has(.target-number) {
+  position: relative;
+  z-index: 6;
 }

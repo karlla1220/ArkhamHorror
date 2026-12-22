@@ -55,6 +55,7 @@ test('log playback: a test is decided on its screen, its result and what follows
     row(32, 'log.actAdvances', 'GroupMember'),
     row(33, 'log.turn'),
     row(34, 'log.eliminated'),
+    row(35, 'log.drawsChaosTokens'), // revealed outside a test
   ]
   const played = log.map((e) => [e.seq, logPlayback(e, log)]).filter(([, k]) => k)
   assert.deepEqual(played, [
@@ -66,6 +67,7 @@ test('log playback: a test is decided on its screen, its result and what follows
     [32, 'scene'],
     [33, 'marker'],
     [34, 'scene'],
+    [35, 'shown'],
   ])
   // Still being decided: no result row yet, so the fast card's move stays on the test screen.
   assert.equal(logPlayback(log[2], log.slice(0, 5)), null)

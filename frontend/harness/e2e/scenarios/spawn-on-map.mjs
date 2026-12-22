@@ -1,8 +1,7 @@
 // A target prompt picked on the map (targetsOnMap): after the act opens the house,
 // Roland draws an Acolyte (Spawn – Empty location). Its spawn question offers only
 // locations, so Roland's window dims the map's other cards, lights the three empty
-// places, and asks from a bar across the map's top. The map shows all three, so no list; zoomed
-// in until it cannot, the bar lists them, each row numbered as its place on the map is. Hovering
+// places, and asks from a bar across the map's top, each row numbered as its place on the map is. Hovering
 // a row lights its place; the bar minimises to a pill and opens again; the pick is made on the map.
 import { steps as actAdvance } from './act-advance.mjs'
 
@@ -23,18 +22,13 @@ const view = (c, seat) =>
     rows: [...document.querySelectorAll(`${bar} .wide-tile__title`)].map((e) => e.textContent.trim()),
     pill: [...document.querySelectorAll('#focus-pill-stack .minimized-pill__title')].map((e) => e.textContent.trim()),
     hovered: document.querySelectorAll('.location-cards .card-frame-inner.highlighted').length,
-    // Every lit place whole in the map's view, under the bar.
-    shown: [...document.querySelectorAll(lit)].every((e) => {
-      const r = e.getBoundingClientRect(), v = document.querySelector('.location-cards-scroller').getBoundingClientRect()
-      return r.left >= v.left && r.right <= v.right && r.bottom <= v.bottom && r.top >= (document.querySelector(bar)?.getBoundingClientRect().bottom ?? v.top)
-    }),
     numbers: [...document.querySelectorAll(`${lit} .target-number`)].map((e) => e.textContent.trim()).sort().join(),
   }), [bar, lit])
 
 export const steps = [
   ...actAdvance,
   {
-    name: 'Roland draws an Acolyte, every seat closes its reveal → its spawn question is picked on the map: a bar over the map, no list, the map dims, the 3 empty places lit and in view; reload keeps it',
+    name: 'Roland draws an Acolyte, every seat closes its reveal → its spawn question is picked on the map: a bar over the map lists the 3 empty places, numbered as on the map, where they are lit; the map dims; reload keeps it',
     shot: 'spawn',
     run: async (c) => {
       await c.engine.raw({ tag: 'CreateCard', contents: [ACOLYTE, '01169'] })
@@ -48,7 +42,7 @@ export const steps = [
       }
       const v = await c.until("Roland's spawn bar", async () => {
         const v = await view(c, 'roland')
-        return (v.bar && v.dim && v.lit === 3 && v.rows.length === 0 && v.numbers === '' && v.shown) || JSON.stringify(v)
+        return (v.bar && v.dim && v.lit === 3 && v.rows.length === 3 && v.numbers === '1,2,3') || JSON.stringify(v)
       })
       for (const n of ['daisy', 'wendy']) {
         const o = await view(c, n)
@@ -57,12 +51,12 @@ export const steps = [
       await c.reloadSame('roland')
       await c.until('the same after the reload', async () => {
         const v = await view(c, 'roland')
-        return (v.bar && v.lit === 3 && v.rows.length === 0 && v.shown) || JSON.stringify(v)
+        return (v.bar && v.lit === 3 && v.rows.length === 3 && v.numbers === '1,2,3') || JSON.stringify(v)
       })
     },
   },
   {
-    name: 'Zoomed in until the map cannot show all three, the bar lists them, numbered as the places are; hovering a row lights its place; the bar minimises to a pill and opens again',
+    name: 'Zoomed in, the numbered list stays; hovering a row lights its place; the bar minimises to a pill and opens again',
     shot: 'hover',
     run: async (c) => {
       const p = c.page('roland')
@@ -137,7 +131,7 @@ export const steps = [
     shot: 'spawned',
     run: async (c) => {
       const parlorId = Object.values((await c.engine.get()).locations).find((l) => l.cardCode === `c${PARLOR}`)?.id
-      // Back out until it is whole again: the list, once there, stays (no flicker).
+      // Back out until it is whole again.
       const slider = c.page('roland').locator('.zoom-slider')
       if (await slider.isVisible()) await slider.fill('1')
       else {

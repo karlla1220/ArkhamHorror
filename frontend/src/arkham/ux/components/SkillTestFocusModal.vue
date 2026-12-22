@@ -373,7 +373,10 @@ const pumpIndexes = computed(() => new Set(pumps.value.map((p) => p.item.index))
  * reaction, a forced or a fast trigger within it, or anything other than the commit
  * window every seat has during a test. Who, what, and the options in front of them,
  * read-only; nothing that points at a hand or a deck. Its triggers are the very rows the
- * chooser sees (TriggerRow), all of them, in the box's own place: the screens match. */
+ * chooser sees (TriggerRow), all of them, in the box's own place: the screens match. The engine
+ * asks several seats at once, though: with something of its own to answer, that comes first and
+ * the others' follow in short rows, so this seat's choice is never pushed off the screen. */
+const answersHere = computed(() => midTestReactions.value.length > 0 || midTestTargetChoices.value.length > 0)
 const tableStatus = useTableStatus(() => props.game, () => props.playerId)
 const waitingSeats = computed(() =>
   tableStatus.value.seatQuestions
@@ -387,7 +390,7 @@ const waitingSeats = computed(() =>
       const inv = s.investigatorId ? props.game.investigators[s.investigatorId] : null
       if (!inv) return []
       const choices = interpretSeatOf(props.game, s.playerId).allChoices
-      const triggers = pointsAtHidden(choices) || resolvesHiddenPeril(perils.value, props.game, s.playerId) ? [] : choices.filter((c) => c.kind === 'trigger')
+      const triggers = answersHere.value || pointsAtHidden(choices) || resolvesHiddenPeril(perils.value, props.game, s.playerId) ? [] : choices.filter((c) => c.kind === 'trigger')
       return [{
         playerId: s.playerId,
         name: localizedInvestigatorName(inv.name.title),
@@ -431,7 +434,7 @@ const committedSmall = computed(
   () =>
     availableCommitChoices.value.length === 0 &&
     uncommitChoices.value.length === 0 &&
-    (midTestReactions.value.length > 0 || midTestTargetChoices.value.length > 0 || waitingSeats.value.some((w) => !w.committing)),
+    (answersHere.value || waitingSeats.value.some((w) => !w.committing)),
 )
 // The cards shrink (and grow back) from where they stood: measured before and after, then played.
 watch(committedSmall, async () => {
@@ -1323,26 +1326,6 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
         />
       </div>
 
-      <!-- B: another seat deciding something within this test -->
-      <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
-        <div class="st-waitbox__head">
-          <span class="st-waitbox__ring"><img :src="w.portrait" alt="" /></span>
-          <b>{{ w.name }}</b>
-          <span class="st-waitbox__doing">{{ w.doing }}</span>
-          <span v-if="w.triggers.length > 1" class="st-reaction-box__count">{{ w.triggers.length }}</span>
-        </div>
-        <!-- inert: theirs to answer. -->
-        <div v-if="w.triggers.length > 0" class="st-reaction-list st-waitbox__triggers" inert>
-          <TriggerRow v-for="item in w.triggers" :key="item.index" :game="game" :item="item" />
-        </div>
-        <div v-if="w.rows.length > 0" class="st-waitbox__rows">
-          <div v-for="row in w.rows" :key="row.key" class="st-waitbox__row">
-            <img v-if="row.image" :src="row.image" alt="" />
-            <span v-html="row.title" />
-          </div>
-        </div>
-      </div>
-
       <!-- Mid-test Reaction / Forced / Fast Triggers & Skip (e.g. Wendy Adams ST.3 re-draw) -->
       <div v-if="hasMidTestReactionPanel" class="st-reaction-box">
         <div class="st-reaction-box__head">
@@ -1371,6 +1354,26 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
             @mouseleave="highlight.clearHover()"
             @click="choose(item.index)"
           />
+        </div>
+      </div>
+
+      <!-- B: another seat deciding something within this test -->
+      <div v-for="w in waitingSeats" :key="`wait-${w.playerId}`" class="st-waitbox">
+        <div class="st-waitbox__head">
+          <span class="st-waitbox__ring"><img :src="w.portrait" alt="" /></span>
+          <b>{{ w.name }}</b>
+          <span class="st-waitbox__doing">{{ w.doing }}</span>
+          <span v-if="w.triggers.length > 1" class="st-reaction-box__count">{{ w.triggers.length }}</span>
+        </div>
+        <!-- inert: theirs to answer. -->
+        <div v-if="w.triggers.length > 0" class="st-reaction-list st-waitbox__triggers" inert>
+          <TriggerRow v-for="item in w.triggers" :key="item.index" :game="game" :item="item" />
+        </div>
+        <div v-if="w.rows.length > 0" class="st-waitbox__rows">
+          <div v-for="row in w.rows" :key="row.key" class="st-waitbox__row">
+            <img v-if="row.image" :src="row.image" alt="" />
+            <span v-html="row.title" />
+          </div>
         </div>
       </div>
 

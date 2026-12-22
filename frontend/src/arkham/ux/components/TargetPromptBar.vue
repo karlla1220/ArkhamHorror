@@ -175,54 +175,27 @@ onBeforeUnmount(() => {
   if (focusedHere) highlight.clearFocusedTargets()
 })
 
-/* The bar names its targets only when the map cannot show them all at once (a wide map, zoomed
- * in), or when a button beside them is an answer of its own and the targets would pass
- * unnoticed. Then each row and its card on the map wear the same number, so two of one name
- * read apart. Otherwise the map, scrolled to show them, is the list. Settled as the question
- * comes; a zoom that pushes one out of view brings the list, none takes it away (no flicker). */
+/* The bar lists its targets, each row and its card on the map wearing the same number, so two of
+ * one name read apart and one out of the map's view is still offered. The map scrolls to show
+ * them. A reload lays the map out after the question comes, so they are brought into view again
+ * as it settles, until the player touches the map. */
 const bar = ref<HTMLElement | null>(null)
-const listed = ref(false)
-const MAP_PAD = 16 // the targets' glow, both sides
-const answersBesideTargets = computed(() =>
-  optionChoices.value.some((c) => !JSON.stringify(c.message).includes('"HandleGroupTargets"')),
-)
-function fitsMap(): boolean {
-  const scroller = document.querySelector<HTMLElement>('.location-cards-container .location-cards-scroller')
-  const rects = litIds.value.map((id) => mapEntityElement(id)?.getBoundingClientRect())
-  if (!scroller || rects.some((r) => !r)) return false
-  const span = (lo: 'left' | 'top', hi: 'right' | 'bottom') =>
-    Math.max(...rects.map((r) => r![hi])) - Math.min(...rects.map((r) => r![lo]))
-  return (
-    span('left', 'right') <= scroller.clientWidth - MAP_PAD &&
-    span('top', 'bottom') <= scroller.clientHeight - (bar.value?.offsetHeight ?? 0) - MAP_PAD
-  )
-}
 // ResizeObserver calls back once as it starts, so observing also places the map the first time.
 let mapSize: ResizeObserver | null = null
-async function settleList() {
+async function showTargets() {
   mapSize?.disconnect()
-  listed.value = answersBesideTargets.value
   if (onMapIds.value.length === 0) return
   await nextTick()
-  // A reload lays the map out after the question comes: the targets are brought into view again
-  // as it settles, until the player touches the map.
   let untouched = true
   for (const input of ['pointerdown', 'wheel']) window.addEventListener(input, () => { untouched = false }, { once: true, capture: true, passive: true })
-  const place = () => {
-    if (onMapIds.value.length === 0 || listed.value) return
-    if (!fitsMap()) listed.value = true
-    else if (untouched) void revealMapElements(litIds.value.flatMap((id) => mapEntityElement(id) ?? []), bar.value?.offsetHeight ?? 0)
-  }
-  mapSize = new ResizeObserver(place)
+  mapSize = new ResizeObserver(() => {
+    if (untouched) void revealMapElements(litIds.value.flatMap((id) => mapEntityElement(id) ?? []), bar.value?.offsetHeight ?? 0)
+  })
   for (const e of document.querySelectorAll('.location-cards-scroller, .location-cards-stage')) mapSize.observe(e, { box: 'border-box' })
 }
-onMounted(settleList)
-watch(() => onMapIds.value.join(','), settleList, { flush: 'post' })
-watch(
-  () => (listed.value ? onMapIds.value.join(',') : ''),
-  (ids) => highlight.setTargetNumbers(ids ? onMapIds.value : null),
-  { immediate: true },
-)
+onMounted(showTargets)
+watch(() => onMapIds.value.join(','), showTargets, { flush: 'post' })
+watch(() => onMapIds.value.join(','), () => highlight.setTargetNumbers(onMapIds.value), { immediate: true })
 
 // What else stands at the board's top (turn indicator, pills) goes under the bar.
 let board: HTMLElement | null = null
@@ -592,7 +565,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onMoveKey))
       </button>
     </div>
 
-    <div v-if="listed" class="target-prompt-bar__chips">
+    <div class="target-prompt-bar__chips">
       <div v-for="(item, i) in displayChoices" :key="item.index" class="target-prompt-bar__row">
         <span class="target-number" aria-hidden="true">{{ i + 1 }}</span>
         <WideCardTile

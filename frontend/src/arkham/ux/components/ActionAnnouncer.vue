@@ -40,6 +40,7 @@ import PlaybackFx from '@/arkham/ux/components/PlaybackFx.vue'
 import { mapCameraSettled, mapEntityElement, revealMapElements, revealPlaybackAnchor } from '@/arkham/boardAnchor'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry, LogPart, LogRef } from '@/arkham/types/GameLog'
+import { chaosTokenImage, type TokenFace } from '@/arkham/types/ChaosToken'
 import LogPartView from '@/arkham/ux/components/LogPart.vue'
 import { useDbCardStore } from '@/stores/dbCards'
 import {
@@ -153,7 +154,7 @@ let readyFor: string | null = null
 function assignAnnouncement(ask: FirstAssignment, seq: number): Announcement {
   return {
     key: ASSIGN_KEY, marker: false, seq, groupId: null, actor: null, portrait: null, verb: '', sentence: '',
-    parts: null, cause: null, image: null, ids: [ask.investigatorId], primary: ask.investigatorId,
+    parts: null, cause: null, image: null, faces: [], ids: [ask.investigatorId], primary: ask.investigatorId,
     effect: ask.fx, amount: ask.damage, horror: ask.horror, tokens: false, hitArtFx: false,
     sound: ask.damage === 0 ? 'horror' : ask.fx === 'blast' ? 'explosion' : 'claw', scene: false, phase: null, defeat: null, defeatSubject: null,
     defeatedInvestigatorId: null, traumaRows: [], kill: null, enemyDefeatCause: null, outId: null,
@@ -206,6 +207,8 @@ interface Announcement {
   // What set it off, when its block says: the skill test whose results it is.
   cause: string | null
   image: string | null
+  // The chaos tokens it reveals, in the card's place.
+  faces: TokenFace[]
   // The entities the row names, ringed on the board while it plays.
   ids: string[]
   // The one the 재생 모달 sits beside (logPrimaryId).
@@ -539,6 +542,7 @@ function toAnnouncement(row: LogEntry, log: readonly LogEntry[], fresh: readonly
     cause: causeOf(entry, log),
     // An investigator out of the scenario is shown by their own card.
     image: out ? cardImage(out.cardCode) : offMap && isHitFx(effect) ? cardImage(offMap.cardCode) : art ? cardImage(art) : null,
+    faces: key === 'log.drawsChaosTokens' && vars.tokens?.tag === 'LogList' ? vars.tokens.contents.flatMap((p) => (p.tag === 'LogToken' ? [p.contents as TokenFace] : [])) : [],
     ids: Object.values(vars).flatMap((part) => logRefIds(part)),
     primary: logPrimaryId(vars),
     effect,
@@ -1219,6 +1223,9 @@ onBeforeUnmount(() => {
           />
           <span v-if="shownDefeat === 'ours'" class="action-announcer__stamp">{{ shownVerb || current.sentence }}</span>
         </div>
+        <div v-else-if="current.faces.length > 0" class="action-announcer__tokens">
+          <img v-for="(face, i) in current.faces" :key="i" :src="chaosTokenImage(face)" alt="" />
+        </div>
         <!-- A scene with no card (a phase starting): its heading is the centrepiece, in the
              agenda/act screen's heading type (FocusStage's fs-eyebrow / fs-title). -->
         <div v-if="current.scene && !current.image" class="action-announcer__text">
@@ -1382,6 +1389,20 @@ onBeforeUnmount(() => {
 
 .action-announcer__art-wrap .action-announcer__art {
   display: block;
+}
+
+/* Several tokens wrap rather than widen the panel. */
+.action-announcer__tokens {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 180px;
+}
+.action-announcer__tokens img {
+  width: 84px;
+  height: 84px;
 }
 
 /* A scene: the card big in the middle over a dimmed board. An act or agenda is a
