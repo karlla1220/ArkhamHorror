@@ -778,9 +778,11 @@ onMounted(() => {
 
 // Polling while decks are being chosen replaces the decoded question object even
 // when the server-side question has not changed. Reset only when the question
-// version or owner changes so an in-progress amount entry is preserved.
+// version or owner changes so an in-progress amount entry is preserved, or when it asks for
+// other amounts: a choice with no entry drew an empty number between its − and +.
+const amountChoiceIds = () => [...chooseAmountsChoices.value, ...paymentAmountsChoices.value].map((c) => c.choiceId).join()
 watch(
-  [() => props.game.scenarioSteps, () => props.playerId],
+  [() => props.game.scenarioSteps, () => props.playerId, amountChoiceIds],
   () => {
     setInitialAmounts()
     wizardSelectedIndex.value = null
@@ -1013,7 +1015,10 @@ function chooseFromSheet(index: number) {
     </div>
 
     <CardChoicePicker v-if="useCardPicker" :entries="cardLabels" :collection="isCollectionQuestion" @choose="choose" />
-    <div v-else-if="cardLabels.length > 0" class="cardLabels">
+    <!-- The faces a question offers (cards, tokens, tarot cards) share one grid: a question with a
+         few of each fills a row instead of one row a kind. -->
+    <div v-if="(!useCardPicker && cardLabels.length > 0) || chaosTokenLabels.length > 0 || tarotChoices.length > 0" class="choice-faces">
+    <div v-if="!useCardPicker && cardLabels.length > 0" class="cardLabels">
       <template v-for="{choice, index} in cardLabels" :key="index">
         <CardImage v-if="choice.flippable" :card="flippableCard(choice.cardCode)" />
         <img v-else class="card" :src="cardLabelImage(choice.cardCode)" @click="pressShownCard(index)" />
@@ -1037,6 +1042,7 @@ function chooseFromSheet(index: number) {
           <img class="card" :src="imgsrc(`tarot/${tarotCardImage(card)}`)" :class="{ [card.facing]: true}" />
         </a>
       </template>
+    </div>
     </div>
 
     <div ref="readEl" class="intro-text" v-if="question && question.tag === QuestionType.READ && !suppressReadInSkillTest">
@@ -1715,11 +1721,6 @@ button:hover {
   margin-right: 10px;
 }
 
-.choices:has(.portrait) {
-  flex-direction: row;
-  justify-content: center;
-}
-
 p {
   font-family: "ArkhamFlavor";
 }
@@ -2046,11 +2047,17 @@ h2 {
 }
 
 /* The cards a question names as its choices, as faces in the same grid as searched cards. */
-.cardLabels {
+.choice-faces {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   gap: 10px;
   margin: 10px;
+}
+.cardLabels,
+.tarotLabels {
+  display: contents;
+}
+.cardLabels {
   img {
     border: 1px solid var(--select);
     border-radius: 5px;
@@ -2064,14 +2071,13 @@ h2 {
   }
 }
 @media (max-width: 1100px) {
-  .cardLabels {
+  .choice-faces {
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   }
 }
 /* A phone: three cards a row, whatever the cards' own minimum, so a search shows more at once. */
 @media (max-width: 600px) {
-  .cardLabels,
-  .tarotLabels {
+  .choice-faces {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
@@ -2080,8 +2086,13 @@ h2 {
 .chaosTokenLabels {
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   gap: 8px;
-  margin: 10px;
+  /* Two cards wide beside cards; the whole width when tokens are all there is. */
+  grid-column: span 2;
+  &:only-child {
+    grid-column: 1 / -1;
+  }
   img {
     width: 56px;
     max-width: none;
@@ -2092,10 +2103,6 @@ h2 {
 
 /* Tarot cards in the same grid size as the other cards: a whole card at a phone's width was a screen. */
 .tarotLabels {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
-  margin: 10px;
   img {
     width: 100%;
   }

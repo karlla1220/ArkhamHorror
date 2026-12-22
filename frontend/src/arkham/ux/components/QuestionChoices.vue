@@ -450,7 +450,11 @@ i.iconSkillAgility:before {
   flex-direction: column;
 }
 
-.question-choices:has(> .connection-choice) {
+/* Side by side only when symbols are all there is: beside text choices a row squashed those to slivers. */
+.question-choices > .connection-choice {
+  align-self: center;
+}
+.question-choices:has(> .connection-choice):not(:has(> :not(.connection-choice))) {
   align-items: center;
   flex-direction: row;
   gap: 1rem !important;
