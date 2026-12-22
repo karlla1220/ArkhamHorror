@@ -1185,12 +1185,24 @@ export function mutedSkip(hub: { allChoices: InterpretedChoice[] }, muted: Set<s
     : null
 }
 
-function hasSearchedCards(game: Game, playerId: string): boolean {
+/** Cards found by a search lie face up, and the question is about them: it names one of them, or
+ *  extends the search, or names no card at all (a search with nothing to pick, only its 완료).
+ *  A search stays open while what it played resolves (For my next trick... then Dexter Drake's
+ *  reaction, asking a card in hand): a question naming only other cards is not the search's. */
+export function hasSearchedCards(game: Game, playerId: string): boolean {
   const inv = Object.values(game.investigators ?? {}).find((i) => i.playerId === playerId)
-  if (Object.values(inv?.foundCards ?? {}).some((cards) => cards.length > 0)) return true
-  if (Object.values(game.scenario?.foundCards ?? {}).some((cards) => cards.length > 0)) return true
-  if (Object.values(game.foundCards ?? {}).some((cards) => cards.length > 0)) return true
-  return false
+  const found = [
+    ...Object.values(inv?.foundCards ?? {}),
+    ...Object.values(game.scenario?.foundCards ?? {}),
+    ...Object.values(game.foundCards ?? {}),
+  ].flat()
+  if (found.length === 0) return false
+  const choices = interpretSeatOf(game, playerId).allChoices
+  if (choices.some((c) => c.labelHint === 'extendSearchDeck')) return true
+  const named = choices.flatMap((c) => [c.targetRef, c.sourceRef]).flatMap((ref) => (ref ? [ref.id, ref.cardId] : []))
+  if (named.length === 0) return true
+  const foundIds = new Set(found.map((card) => toCardContents(card).id))
+  return named.some((id) => id != null && foundIds.has(id))
 }
 
 function hasNonPendingFocusedCards(game: Game, playerId: string): boolean {

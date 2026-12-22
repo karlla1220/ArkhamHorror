@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useDbCardStore } from '@/stores/dbCards'
-import { interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
+import { hasSearchedCards, interpretSeatOf } from '@/arkham/interpreter/interpretGameChoices'
 import { chaosTokenImage, type ChaosToken } from '@/arkham/types/ChaosToken';
 import { useI18n } from 'vue-i18n';
 import { localizedInvestigatorName } from '@/arkham/investigatorName'
@@ -204,6 +204,7 @@ function ownerZoneLabel(owner: string, zone: string): string {
 }
 
 const searchedCards = computed<SearchedCardGroup[]>(() => {
+  if (!hasSearchedCards(props.game, props.playerId)) return []
   const foundEntries = Object.entries(investigator.value?.foundCards ?? {})
     .filter(([, cards]) => cards.length > 0)
 

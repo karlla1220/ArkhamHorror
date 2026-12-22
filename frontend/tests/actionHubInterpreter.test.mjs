@@ -136,6 +136,7 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     mutedCardCodes,
     mutedSkip,
     answerFirstKey,
+    hasSearchedCards,
   } = await server.ssrLoadModule('/src/arkham/interpreter/index.ts')
   const dock = (vm, category) => choicesOf(vm, 'action').filter((c) => c.actionCategory === category)
   const { choiceForm, resolveEntityOverlayImageId, resolveEntityThumbnailUrl } =
@@ -1342,5 +1343,22 @@ test('ActionHub backend protocol interpreter satisfies Choice Conservation Law a
     const asked = interpretGameChoices(makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices: [effectButton] } } }), PLAYER_1)
     assert.equal(asked.allChoices[0].kind, 'option')
     assert.equal(asked.surface, 'genericChoice')
+  })
+  await t.test('a search still open asks about its found cards only when the question names one', () => {
+    const searching = (choices) => {
+      const g = makeBaseGame({ question: { [PLAYER_1]: { tag: 'ChooseOne', choices } } })
+      g.investigators['inv-1'] = { ...g.investigators['inv-1'], foundCards: { FromDeck: [{ tag: 'PlayerCard', contents: { id: 'deck-card-1', cardCode: 'c01030' } }] } }
+      return g
+    }
+    const pick = (id) => ({ tag: 'TargetLabel', target: { tag: 'CardIdTarget', contents: id }, messages: [] })
+    // For my next trick... plays the found card; Dexter Drake's reaction then asks a card in hand, the search still open.
+    const handAsked = searching([pick('hand-card-1'), pick('hand-card-2')])
+    assert.equal(hasSearchedCards(handAsked, PLAYER_1), false)
+    assert.notEqual(questionScreen(handAsked, PLAYER_1), 'choiceWindow')
+    const foundAsked = searching([pick('deck-card-1')])
+    assert.equal(hasSearchedCards(foundAsked, PLAYER_1), true)
+    assert.equal(questionScreen(foundAsked, PLAYER_1), 'choiceWindow')
+    const nothingToPick = searching([{ tag: 'Done', label: 'Done', messages: [] }])
+    assert.equal(hasSearchedCards(nothingToPick, PLAYER_1), true, 'a search with only its 완료 still shows what it found')
   })
 })

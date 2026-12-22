@@ -5,6 +5,7 @@ import type { Game } from '@/arkham/types/Game';
 import * as ArkhamGame from '@/arkham/types/Game';
 import { pendingDraws } from '@/arkham/pendingDraws';
 import { isCollectionSearch } from '@/arkham/collectionSearch';
+import { hasSearchedCards } from '@/arkham/interpreter/interpretGameChoices';
 import { formatContent, imgsrc } from '@/arkham/helpers';
 import { cardImage } from '@/arkham/cardImages';
 import { toCardContents } from '@/arkham/types/Card';
@@ -87,6 +88,7 @@ const storySpotlight = computed(() => {
   return null
 })
 const searchedCards = computed(() => {
+  if (!hasSearchedCards(props.game, props.playerId)) return []
   const playerCards = Object.entries(investigator.value?.foundCards ?? [])
 
   const playerZones = playerCards.filter(([, c]) => c.length > 0)
