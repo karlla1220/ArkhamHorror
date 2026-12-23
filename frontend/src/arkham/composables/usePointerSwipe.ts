@@ -3,7 +3,7 @@ import { ref } from 'vue'
 /* A sideways drag, for the hand fan (the middle card follows the finger) and the card
  * view (the card leaves like a swiped photo and the next one is underneath). Bind
  * `handlers` with v-on on the element that takes the drag, and give it
- * `touch-action: none` (or pan-y) so the browser does not scroll instead.
+ * `touch-action: pinch-zoom` (or pan-y) so the browser does not scroll instead, but still zooms.
  *
  * No pointer capture: a finger's events already stay with the element it went down
  * on, and capturing on the container would retarget the tap's click away from the
@@ -27,6 +27,8 @@ export function usePointerSwipe(opts: {
   let moved = false
 
   function pointerdown(e: PointerEvent) {
+    // A second finger makes it a pinch, the browser's page zoom: the drag is off, nothing moves.
+    if (!e.isPrimary) return cancel()
     if (opts.enabled && !opts.enabled()) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     startX = e.clientX
@@ -47,6 +49,10 @@ export function usePointerSwipe(opts: {
     dragging.value = false
     opts.onEnd?.(d)
     dx.value = 0
+  }
+  function cancel() {
+    dx.value = 0
+    pointerup()
   }
   function clickCapture(e: MouseEvent) {
     if (!moved) return

@@ -265,7 +265,8 @@ function choose(index: number) {
   position: relative;
 }
 .card-sheet__art--swipe {
-  touch-action: none;
+  /* One finger pages; two still zoom the page. */
+  touch-action: pinch-zoom;
 }
 /* Own compositor layers: a drag only moves them, instead of repainting the sheet's
    shadows, halo and a rotated full-size card on every pointermove. */

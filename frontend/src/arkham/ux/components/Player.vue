@@ -1040,7 +1040,8 @@ function pageHand(step: 1 | -1) {
     width: 100%;
     height: 100%;
     overflow: visible;
-    touch-action: none;
+    /* One finger turns the fan; two still zoom the page. */
+    touch-action: pinch-zoom;
   }
   .player > .hand-area > .hand-fan > :deep(.card-container),
   .player > .hand-area > .hand-fan > .special-hand-card-stack {
