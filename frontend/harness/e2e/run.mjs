@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { importFixture } from './fixture.mjs'
 import { engine as makeEngine, debug } from './engine.mjs'
 import { openTable } from './table.mjs'
-import { DEVICES, isTouch } from './devices.mjs'
+import { DEVICES, isPhone, isTouch } from './devices.mjs'
 import { wentBack } from './recorder.mjs'
 import { SEATS } from './seats.mjs'
 
@@ -98,6 +98,8 @@ async function runScenario(name, device) {
     device,
     // A finger: no hover, a tap. Helpers branch on this; scenarios do not.
     touch: isTouch(device),
+    // The phone layout, whose assets and piles are in the portrait's sheet (.hud-phone-toggle).
+    phone: isPhone(device),
     // Press a target the way this device does.
     press: (locator) => (isTouch(device) ? locator.tap() : locator.click()),
     engine, gameId, names, sleep,

@@ -190,7 +190,8 @@ export async function bringToFanFocus(page, card) {
   for (let i = 0; i < 12; i++) {
     const at = await card.evaluate((el) => {
       const fan = el.closest('.hand-fan')
-      if (!fan) return null
+      // The wide layout's hand (a tablet's too) shows every card where it stands: nothing to drag.
+      if (!fan || innerWidth > 1100) return null
       const r = el.getBoundingClientRect()
       const f = fan.getBoundingClientRect()
       return { dx: f.x + f.width / 2 - (r.x + r.width / 2), y: f.y + f.height / 2, x: f.x + f.width / 2 }

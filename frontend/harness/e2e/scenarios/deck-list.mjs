@@ -12,7 +12,7 @@ const roland = async (c) => Object.values((await c.engine.get()).investigators).
 // The deck as the seat's own window draws it (on a phone, inside the portrait's sheet).
 async function deck(c) {
   const p = c.page('roland')
-  if (c.touch && !(await p.locator('.hud--phone-open').count())) await c.press(p.locator('.hud-phone-toggle').first())
+  if (c.phone && !(await p.locator('.hud--phone-open').count())) await c.press(p.locator('.hud-phone-toggle').first())
   return p.locator('.bdd-player-piles .top-of-deck img.deck').first()
 }
 
@@ -27,7 +27,7 @@ export const steps = [
       const p = c.page('roland')
       const button = await p.locator('.hud-pile-btn--deck').count()
       if (button) throw new Error(`${button} deck buttons in the HUD`)
-      if (!c.touch) return 'no deck button'
+      if (!c.phone) return 'no deck button'
       const strip = await p.evaluate(() => {
         const s = document.querySelector('.left-hud-column .hud-threats-section')
         // --foot-strip is a sum of the strips (a calc), so it is read as the length it resolves to.
@@ -89,7 +89,7 @@ export const steps = [
     run: async (c) => {
       const p = c.page('roland')
       const plus = p.locator('.bdd-player-piles .deck-draw-plus').first()
-      if (c.touch) {
+      if (c.phone) {
         await deck(c)
         if (await plus.isVisible()) throw new Error('a + on the phone')
         return 'no + on the phone'

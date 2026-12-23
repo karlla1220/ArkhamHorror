@@ -165,6 +165,8 @@ function readLayout({ touch }) {
     const top = out.filter((el) => !out.includes(el.parentElement)).slice(0, 3)
     fail.push(`the page scrolls sideways (${doc.scrollWidth}px in ${W}px): ${top.map((el) => `${name(el)} to ${Math.round(el.getBoundingClientRect().right)}px`).join(', ')}`)
   }
+  // The board is as tall as what is seen, on every layout: what scrolls is a region inside it.
+  if (doc.scrollHeight > H + 1) fail.push(`the page scrolls down (${doc.scrollHeight}px in ${H}px)`)
   const playback = [...document.querySelectorAll('.action-announcer')].some(shown)
   const focus = [...document.querySelectorAll('.fs, .target-prompt-bar, .reaction-stack-panel, .spotlight')].filter(shown)
   for (const el of focus.flatMap((box) => [...box.querySelectorAll('button')]).filter(shown)) {

@@ -27,7 +27,7 @@ export const steps = [
       const box = await p.locator(DOCK).boundingBox()
       const row = await p.locator('.hud-phone-toggle').boundingBox()
       const w = p.viewportSize().width
-      if (!c.touch) return 'a desktop: the dock stands beside the phase column'
+      if (!c.phone) return 'a desktop: the dock stands beside the phase column'
       if (box.width < Math.min(w - 16, 455)) throw new Error(`the dock is ${box.width}px of ${w}`)
       if (box.y + box.height > row.y) throw new Error('the dock lies over the investigator row')
       const seen = { trigger: await hits(p, `${DOCK} .wide-tile`), mute: await hits(p, `${DOCK} .mute-skip-btn`), portrait: await hits(p, '.hud-phone-toggle'), seats: await hits(p, '#hud-row-seats button, #hud-row-seats [role=tab], #hud-row-seats li') }
@@ -39,7 +39,7 @@ export const steps = [
     name: "the portrait's sheet opens over the dock and closes back to it",
     shot: 'sheet',
     run: async (c) => {
-      if (!c.touch) return 'phone only'
+      if (!c.phone) return 'phone only'
       const p = c.page('roland')
       await c.press(p.locator('.hud-phone-toggle').first())
       await p.locator('.hud--phone-open .hud-sheet').waitFor()
@@ -56,7 +56,7 @@ export const steps = [
     name: "another seat's portrait shows its row with the dock still there; back to one's own; the trigger is used",
     run: async (c) => {
       const p = c.page('roland')
-      if (c.touch) {
+      if (c.phone) {
         const seats = p.locator('#hud-row-seats button, #hud-row-seats [role=tab], #hud-row-seats li')
         await c.press(seats.filter({ visible: true }).first())
         await c.sleep(500)

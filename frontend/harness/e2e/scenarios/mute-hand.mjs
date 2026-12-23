@@ -23,11 +23,11 @@ export const steps = [
     run: async (c) => {
       const p = c.page('roland')
       await c.until('Lucky! marked in the hand', async () => ((await luckyInHand(p).locator('.hand-card-muted').count()) ? true : 'no mark'), 15000)
-      if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
+      if (c.phone) await c.press(p.locator('.hud-phone-toggle').first())
       const chip = p.locator('.investigator-hud-dock .muted-chip').first()
       await c.until('the HUD 🔕 chip', async () => ((await chip.isVisible()) ? true : 'no chip'), 5000)
       await p.screenshot({ path: `${c.outDir}/hand.png` })
-      if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
+      if (c.phone) await c.press(p.locator('.hud-phone-toggle').first())
       return 'marked and listed'
     },
   },
@@ -35,7 +35,7 @@ export const steps = [
     name: "turned back on from the HUD's 🔕 list (the one way back, on any device)",
     run: async (c) => {
       const p = c.page('roland')
-      if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
+      if (c.phone) await c.press(p.locator('.hud-phone-toggle').first())
       await c.press(p.locator('.investigator-hud-dock .muted-chip').first())
       const row = p.locator('.mute-list .mute-row', { hasText: '요행' })
       await c.until('Lucky! in the list', async () => ((await row.count()) ? true : 'not listed'), 5000)
@@ -44,7 +44,7 @@ export const steps = [
       await c.press(row.locator('.mute-scope[data-situation="test"]'))
       await c.until('one bell off', async () => ((await row.locator('.mute-scope[aria-pressed="true"]').count()) === 1 ? true : 'not yet'), 5000)
       await c.press(row.locator('.mute-scope[data-situation="outside"]'))
-      if (c.touch) await c.press(p.locator('.hud-phone-toggle').first())
+      if (c.phone) await c.press(p.locator('.hud-phone-toggle').first())
       await c.until('Lucky! asked again', async () => (!(await luckyMuted(c)) ? true : 'still muted'), 10000)
       await c.until('the mark gone', async () => ((await luckyInHand(p).locator('.hand-card-muted').count()) === 0 ? true : 'still marked'), 5000)
       return 'unmuted'

@@ -28,7 +28,7 @@ export async function setup({ engine }) {
 // The deck as the seat's own window draws it (on a phone, inside the portrait's sheet).
 async function deck(c) {
   const p = c.page('roland')
-  if (c.touch && !(await p.locator('.hud--phone-open').count())) await c.press(p.locator('.hud-phone-toggle').first())
+  if (c.phone && !(await p.locator('.hud--phone-open').count())) await c.press(p.locator('.hud-phone-toggle').first())
   return p.locator('.bdd-player-piles .top-of-deck img.deck').first()
 }
 const pinned = (p) => p.locator(`.card-row-pinned .card-container[data-index="${FLASH}"] img.card`).first()

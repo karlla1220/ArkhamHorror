@@ -55,8 +55,10 @@ async function read(c, name) {
     await p.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.4)
     await p.waitForSelector('.card-overlay .card-svg')
   } else {
-    if (name === 'cop' || name === 'gun') await c.press(p.locator('.hud-phone-toggle').first())
-    await c.press(target)
+    if (c.phone && (name === 'cop' || name === 'gun')) await c.press(p.locator('.hud-phone-toggle').first())
+    // A tile by its art: a wide one (a tablet's enemy) has a modifier pip in its middle.
+    if (name === 'place') await c.press(target)
+    else await target.tap({ position: { x: 24, y: 12 } })
     // A place with something to do opens its target sheet; its picture there opens the card view.
     await p.waitForSelector('[data-card-sheet], .ctb__thumb')
     if (!(await p.locator('[data-card-sheet]').count())) await c.press(p.locator('.ctb__thumb').first())
@@ -68,7 +70,7 @@ async function read(c, name) {
   if (c.touch) {
     await c.press(p.locator('.card-sheet__close').last())
     if (await p.locator('.cancel-btn').count()) await c.press(p.locator('.cancel-btn').first())
-    if (name === 'cop' || name === 'gun') await c.press(p.locator('.hud-phone-toggle').first())
+    if (c.phone && (name === 'cop' || name === 'gun')) await c.press(p.locator('.hud-phone-toggle').first())
     await c.sleep(400)
   }
   return w

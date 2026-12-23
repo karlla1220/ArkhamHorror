@@ -24,7 +24,7 @@ export const steps = [
       await c.until('Guard Dog tile', async () => ((await tile(p).count()) ? true : 'no tile'), 15000)
       if (c.touch) {
         // A phone keeps the assets in the portrait's sheet.
-        await c.press(p.locator('.hud-phone-toggle').first())
+        if (c.phone) await c.press(p.locator('.hud-phone-toggle').first())
         await c.until('sheet open', async () => ((await tile(p).isVisible()) ? true : 'tile not shown'), 5000)
         await p.screenshot({ path: `${c.outDir}/sheet-open.png` })
         await c.press(tile(p))
@@ -59,7 +59,7 @@ export const steps = [
         (await tile(p).count()) === 0 && (await stack(p).count()) > 0 ? true : 'still a tile', 5000)
       await p.screenshot({ path: `${c.outDir}/hidden.png` })
       await p.reload()
-      if (c.touch) {
+      if (c.phone) {
         await c.press(p.locator('.hud-phone-toggle').first())
         await c.sleep(600)
       }
@@ -73,7 +73,7 @@ export const steps = [
     run: async (c) => {
       const p = c.page('roland')
       // A phone's sheet may have closed again as the reloaded page settled: open it if so.
-      if (c.touch && !(await stack(p).first().isVisible())) await c.press(p.locator('.hud-phone-toggle').first())
+      if (c.phone && !(await stack(p).first().isVisible())) await c.press(p.locator('.hud-phone-toggle').first())
       await c.until('the Hidden stack on screen', async () => ((await stack(p).first().isVisible()) ? true : 'not visible'), 5000)
       await c.press(stack(p).first())
       await c.until('take-out button', async () => ((await p.locator('.hud-untuck-btn').count()) ? true : 'no button'), 3000)
