@@ -103,7 +103,7 @@ watch(() => props.game.id, () => { selected.value = 'chaos' })
 .bag-switcher { padding: 10px; background: rgba(10, 13, 21, 0.96); border-bottom: 1px solid rgba(196, 169, 118, 0.28); }
 .custom-bag { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; padding: 12px; min-height: 70px; background: rgba(8, 11, 18, 0.78); }
 .bag-token { width: 50px; height: 50px; margin-bottom: 6px; border: 1px solid color-mix(in oklch, var(--usable) 45%, transparent); border-radius: 50%; box-shadow: 0 4px 8px rgba(0, 0, 0, .55); transition: transform .18s; }
-.bag-token:hover { transform: scale(1.16); }
+:where(html:not(.finger-input)) .bag-token:hover { transform: scale(1.16); }
 .bag-symbol-reference { padding: 10px 14px; background: linear-gradient(180deg, rgba(16, 20, 30, 0.96), rgba(11, 14, 22, 0.98)); border-top: 1px solid rgba(196, 169, 118, 0.36); display: flex; flex-direction: column; gap: 7px; }
 .bag-symbol-reference h3 { margin: 0 0 2px; font-size: 0.78rem; font-weight: 700; color: var(--usable); letter-spacing: 0.03em; }
 .bag-symbol-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(196, 169, 118, 0.16); background: rgba(20, 26, 38, 0.72); font-size: 0.78rem; line-height: 1.42; color: #ece2cc; }

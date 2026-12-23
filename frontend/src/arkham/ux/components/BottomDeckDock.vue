@@ -350,7 +350,7 @@ function onOpenChaosBag() {
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 
-.bdd-chaos-medallion:hover {
+:where(html:not(.finger-input)) .bdd-chaos-medallion:hover {
   transform: scale(1.07);
   border-color: rgba(164, 238, 186, 0.95);
   box-shadow:

@@ -58,7 +58,7 @@ const textHtml = computed(() => (rec.value?.text ? replaceArkhamDbText(rec.value
   transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.hybrid-card:hover,
+:where(html:not(.finger-input)) .hybrid-card:hover,
 .hybrid-card:focus-visible {
   transform: translateY(-2px);
   border-color: var(--usable);
@@ -126,7 +126,7 @@ const textHtml = computed(() => (rec.value?.text ? replaceArkhamDbText(rec.value
   color: #e8d6a3;
 }
 
-.hybrid-card:hover .hybrid-card__text,
+:where(html:not(.finger-input)) .hybrid-card:hover .hybrid-card__text,
 .hybrid-card:focus-visible .hybrid-card__text {
   opacity: 1;
 }

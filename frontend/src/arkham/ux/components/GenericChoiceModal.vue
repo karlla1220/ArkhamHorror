@@ -582,7 +582,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
-.gc-card-tile:hover {
+:where(html:not(.finger-input)) .gc-card-tile:hover {
   transform: translateY(-2px);
   border-color: var(--usable);
   box-shadow: 0 4px 14px color-mix(in oklch, var(--usable) 25%, transparent);
@@ -614,7 +614,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
   cursor: pointer;
 }
 
-.gc-token-btn:hover {
+:where(html:not(.finger-input)) .gc-token-btn:hover {
   border-color: #ffe28a;
   transform: scale(1.06);
 }

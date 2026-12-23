@@ -6,9 +6,10 @@ import { readonly, ref, type Ref } from 'vue'
  *   `--layout-compact-max` in tokens.css. CSS media queries cannot read a custom
  *   property, so board CSS writes the same number (`@media (max-width: 1100px)`);
  *   this file reads the token so JS and CSS cannot drift.
- * - Input (how the player points) decides how things are reached: a precise
- *   pointer with hover gets hover overlays, anything else (a finger) taps to open
- *   the card view. A tablet is a wide layout with touch input; no third case.
+ * - Input (how the player points) decides how things are reached: a mouse gets
+ *   hover overlays, a finger (or a pen) taps to open the card view. It is what was
+ *   used last, not what the device has: a touch laptop has both, and says "mouse". A
+ *   tablet is a wide layout with touch input; no third case.
  *
  * Neither may change what is asked or shown, only where and how (AGENTS.md:
  * every behaviour is reproducible from backend state). */
@@ -44,7 +45,28 @@ export function useCompactLayout(): Readonly<Ref<boolean>> {
   return compact
 }
 
-/** True for a mouse or trackpad (hover + fine pointer); false for touch. */
+let fine: Ref<boolean> | null = null
+
+/** True while a mouse or trackpad is used, false while a finger is: by the last press or mouse
+ *  move, and until the first by what the device says it has. A press sets it before its click.
+ *  `html.finger-input` says the same to CSS: a browser leaves :hover on what a finger tapped, so
+ *  a hover that lifts a card or covers it asks for `:where(html:not(.finger-input))` first. Not
+ *  every hover: a few controls show only under one, and a finger reaches them by it. */
 export function useFinePointer(): Readonly<Ref<boolean>> {
-  return mediaRef(FINE_POINTER_QUERY)
+  if (!fine) {
+    const f = (fine = ref(typeof window !== 'undefined' && (window.matchMedia?.(FINE_POINTER_QUERY).matches ?? false)))
+    if (typeof document !== 'undefined') {
+      const set = (mouse: boolean) => {
+        f.value = mouse
+        document.documentElement.classList.toggle('finger-input', !mouse)
+      }
+      set(f.value)
+      window.addEventListener('pointerdown', (e) => set(e.pointerType === 'mouse'), { capture: true, passive: true })
+      // A mouse at rest is told of the page moving under it too: only its own move counts.
+      window.addEventListener('pointermove', (e) => {
+        if (!f.value && e.pointerType === 'mouse' && (e.movementX || e.movementY)) set(true)
+      }, { capture: true, passive: true })
+    }
+  }
+  return readonly(fine)
 }

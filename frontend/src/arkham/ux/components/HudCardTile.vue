@@ -544,10 +544,10 @@ function pressAttached(card: HudTile) {
 }
 /* Over the hover text, where it stood: a press on it lists what changed the card. The rest of the
    corner stays under the text. */
-.hud-slot-cell:is(:hover, :focus-visible):has(> .hud-slot-cell__hover) .hud-slot-cell__status {
+:where(html:not(.finger-input)) .hud-slot-cell:is(:hover, :focus-visible):has(> .hud-slot-cell__hover) .hud-slot-cell__status {
   z-index: 5;
 }
-.hud-slot-cell:is(:hover, :focus-visible):has(> .hud-slot-cell__hover) .hud-slot-cell__status > :not(.hud-slot-cell__pip) {
+:where(html:not(.finger-input)) .hud-slot-cell:is(:hover, :focus-visible):has(> .hud-slot-cell__hover) .hud-slot-cell__status > :not(.hud-slot-cell__pip) {
   opacity: 0;
 }
 
@@ -759,7 +759,7 @@ function pressAttached(card: HudTile) {
   font-size: 0.66rem;
 }
 
-.hud-slot-cell:hover .hud-slot-cell__hover,
+:where(html:not(.finger-input)) .hud-slot-cell:hover .hud-slot-cell__hover,
 .hud-slot-cell:focus-visible .hud-slot-cell__hover {
   opacity: 1;
 }

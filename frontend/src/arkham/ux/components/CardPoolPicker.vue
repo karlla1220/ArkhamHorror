@@ -168,7 +168,7 @@ const candidatesLabel = computed(() => formatContent(t(props.candidatesKey)))
   transition: transform 0.15s ease;
 }
 
-.pool-candidate:hover {
+:where(html:not(.finger-input)) .pool-candidate:hover {
   transform: translateY(-4px);
 }
 

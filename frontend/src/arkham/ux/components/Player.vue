@@ -972,7 +972,7 @@ function pageHand(step: 1 | -1) {
   --fan-raise: -7px;
 }
 
-.player--desktop .hand-fan > :deep(.card-container:hover),
+:where(html:not(.finger-input)) .player--desktop .hand-fan > :deep(.card-container:hover),
 .player--desktop .hand-fan > :deep(.card-container:focus-within) {
   /* Stands up and grows a little about the fan's pivot below it (transform-origin: center 125%),
      so its foot barely moves: the card stays under a pointer resting anywhere on it, and so does
@@ -1000,7 +1000,7 @@ function pageHand(step: 1 | -1) {
 
 /* What the foot still rises (a few px, more for a card the fan lifted): its hit area reaches back
    down over it, or a pointer on the very edge would drop it, hover it again, over and over. */
-.player--desktop .hand-fan > :deep(.card-container:hover)::after {
+:where(html:not(.finger-input)) .player--desktop .hand-fan > :deep(.card-container:hover)::after {
   content: '';
   position: absolute;
   left: 0;

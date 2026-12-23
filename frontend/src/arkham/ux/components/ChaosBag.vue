@@ -342,7 +342,7 @@ const choose = (idx: number) => emit('choose', idx)
     width: 30px;
     height: auto;
     transition: transform 0.2s;
-    &:hover {
+    :where(html:not(.finger-input)) &:hover {
       transform: scale(1.2);
     }
     &.token-big {

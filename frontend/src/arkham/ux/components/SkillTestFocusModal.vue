@@ -2538,7 +2538,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   pointer-events: none;
 }
 
-.st-commit-slot:hover .st-commit-slot__mark {
+:where(html:not(.finger-input)) .st-commit-slot:hover .st-commit-slot__mark {
   opacity: 1;
 }
 
@@ -2547,11 +2547,11 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
   color: #fff;
 }
 
-.st-commit-slot--removable:hover :deep(.hybrid-card__check) {
+:where(html:not(.finger-input)) .st-commit-slot--removable:hover :deep(.hybrid-card__check) {
   opacity: 0;
 }
 
-.st-commit-slot--removable :deep(.hybrid-card:hover) {
+:where(html:not(.finger-input)) .st-commit-slot--removable :deep(.hybrid-card:hover) {
   border-color: var(--threat);
   outline-color: var(--threat);
   box-shadow: 0 4px 14px color-mix(in oklch, var(--threat) 30%, transparent);
