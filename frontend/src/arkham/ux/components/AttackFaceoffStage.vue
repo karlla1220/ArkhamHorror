@@ -253,8 +253,9 @@ onBeforeUnmount(() => {
   inset: 0;
   margin: auto;
   width: min(100%, 960px, 70dvh * 16 / 9);
-  aspect-ratio: 16 / 9;
-  height: fit-content;
+  /* The width's three limits at 16:9, written out: Safari 18 gives aspect-ratio with
+     height: fit-content no height here, and both pictures were gone. */
+  height: min(56.25vw, 540px, 70dvh);
   container-type: inline-size;
   z-index: 2;
 }
