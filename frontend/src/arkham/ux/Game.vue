@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useCompactLayout } from '@/arkham/composables/useLayout'
+import { useCompactLayout, useFinePointer } from '@/arkham/composables/useLayout'
 import {
   computed,
   defineAsyncComponent,
@@ -528,8 +528,10 @@ const showShortcuts = ref(false)
 // The phone layout starts with the log closed (it would cover the board); one boundary, useLayout.ts.
 const compactLayout = useCompactLayout()
 const isMobileViewport = () => compactLayout.value
+// So does a tablet, until the player opens it: beside the log the hand's cards are a strip narrower than a finger.
+const finePointer = useFinePointer()
 const showSidebar = ref(
-  isMobileViewport() ? false : JSON.parse(getGameLocalStorageItem(props.gameId, 'showSidebar') ?? 'true'),
+  isMobileViewport() ? false : JSON.parse(getGameLocalStorageItem(props.gameId, 'showSidebar') ?? String(finePointer.value)),
 )
 const socketError = ref(false)
 const error = ref<string | null>(null)
