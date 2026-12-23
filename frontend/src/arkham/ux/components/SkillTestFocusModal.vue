@@ -1793,7 +1793,7 @@ const adjustDebugSkillValue = (event: MouseEvent, direction: 1 | -1) => {
    box, the commit row, nothing); a long body scrolls between them. */
 :global(.skill-test-focus-wrapper .fs-column) {
   width: var(--fs-column-max);
-  height: min(calc(100vh - 132px), 760px);
+  height: min(calc(100dvh - 132px), 760px);
 }
 
 /* Pinned to the top, it stood 8px under the game bar: a breath of room above it, as a

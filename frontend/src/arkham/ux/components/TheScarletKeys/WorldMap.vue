@@ -810,12 +810,12 @@ svg {
 
 /* In embark (StoryQuestion) view, cap height to available space below header */
 .embark-view {
-  max-width: calc((100vh - 80px) * 3000 / 1952);
+  max-width: calc((100dvh - 80px) * 3000 / 1952);
   margin: 0 auto;
 }
 
 .embark-view svg {
-  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
 }
 
 .expand-btn {

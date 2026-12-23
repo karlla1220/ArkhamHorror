@@ -336,6 +336,8 @@ function triggerChoice(index: number) {
     justify-content: center;
     border-radius: 4px;
     font-size: 0.64rem;
+    /* Its least height: the rows stretch where there is room, and on a tablet all still fit. */
+    line-height: 1;
     font-weight: 600;
     color: rgba(196, 204, 214, 0.48);
     background: rgba(255, 255, 255, 0.025);
@@ -411,6 +413,17 @@ function triggerChoice(index: number) {
         z-index: 10;
       }
     }
+  }
+}
+
+/* A low screen (an iPad mini held sideways): the heads give up their air so the last step still shows. */
+@media (max-height: 700px) {
+  .phase-header {
+    padding: 2px 3px 1px;
+  }
+  .phase-numeral {
+    width: 22px;
+    height: 22px;
   }
 }
 

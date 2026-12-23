@@ -13,6 +13,7 @@ body {
   font-family: "Noto Sans", Avenir, Helvetica, Arial, sans-serif;
   color: var(--neutral-extra-dark);
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--background);
   font-size: min(16px, 2vw);
   @media (max-width: 800px) and (orientation: portrait) {
@@ -25,7 +26,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   width: 100%;
+  /* What is seen, not 100vh: on a tablet or a phone that is the height with the browser's bars
+     hidden, taller than the screen, and the whole page slid under a finger. */
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;

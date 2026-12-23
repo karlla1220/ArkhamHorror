@@ -228,7 +228,7 @@ function choose(index: number) {
   grid-template-areas: 'art text' 'art actions';
   gap: 16px 28px;
   max-width: min(760px, 94vw);
-  max-height: 92vh;
+  max-height: 92dvh;
   pointer-events: none;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
 }

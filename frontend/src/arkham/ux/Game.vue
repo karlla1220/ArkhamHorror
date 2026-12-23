@@ -4479,7 +4479,7 @@ onUnmounted(() => {
 
 .game-main {
   width: 100vw;
-  height: calc(100vh - 80px - var(--epic-bar-height, 0px));
+  height: calc(100dvh - 80px - var(--epic-bar-height, 0px));
   display: flex;
   flex: 1;
 }
