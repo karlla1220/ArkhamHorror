@@ -131,6 +131,15 @@ export async function recordShown(c) {
 }
 export const shown = (c, seat) => c.page(seat).evaluate(() => window.__shown ?? [])
 
+/* The question inside the test screen draws only what the screen itself does not: a card of the
+ * commit row or a trigger of its box came twice once, the second under the fold. */
+export async function drawnOnce(c) {
+  for (const n of c.names) {
+    const again = await c.page(n).locator('.skill-test-focus-wrapper .st-embedded-question :is(button, img)').count()
+    if (again) throw new Error(`${n}: ${again} choices of the test drawn again under it`)
+  }
+}
+
 // Investigate: the dock's button lights every location some investigate reaches; the lit
 // location opens its ways to investigate it, and the tile picks one.
 export async function investigate(c, seat, tile = null) {

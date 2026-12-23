@@ -82,6 +82,9 @@ function makeSkillTest(overrides = {}) {
   }
 }
 
+// What the question inside the test screen draws: only what the screen itself does not.
+const askedInsideTest = (html) => html.split('st-embedded-question')[1]?.split('st-footer')[0].match(/<(button|img)\b/g) ?? []
+
 test('HUD & modal components mount and SSR-render without TDZ or runtime errors', async (t) => {
   const server = await createServer({
     root: resolve(process.cwd()),
@@ -503,6 +506,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       )
       assert.ok(teleportHtml.includes('st-reaction-box'), 'SkillTestFocusModal should render Fast play + SkipTriggers inside modal')
       assert.ok(teleportHtml.includes('st-skip-btn'), 'SkipTriggers button should be rendered inside SkillTestFocusModal')
+      assert.deepEqual(askedInsideTest(teleportHtml), [], 'a play the reaction box offers is not drawn again under it')
       assert.equal(
         html.includes('reaction-stack-panel'),
         false,
@@ -531,6 +535,7 @@ test('HUD & modal components mount and SSR-render without TDZ or runtime errors'
       const { teleportHtml } = await mountAndRender(game, PLAYER_1)
       assert.ok(teleportHtml.includes('st-footer'), 'SkillTestFocusModal should render st-footer')
       assert.ok(teleportHtml.includes('st-commit-hand-list'), 'SkillTestFocusModal should render commit tray')
+      assert.deepEqual(askedInsideTest(teleportHtml), [], 'a card of the commit row is not drawn again under it')
       // P2-1 regression: Daisy has no question in game.question, so no dead teammate switch button
       assert.equal(
         teleportHtml.includes('st-support-btn'),

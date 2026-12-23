@@ -36,7 +36,7 @@ import { useFinePointer } from '@/arkham/composables/useLayout';
 import { useCardFilter } from '@/arkham/composables/useCardFilter';
 import { useCardPages } from '@/arkham/composables/useCardPages';
 import { useActionHub } from '@/arkham/composables/useActionHub';
-import type { InterpretedChoice } from '@/arkham/interpreter';
+import type { ChoiceKind, InterpretedChoice } from '@/arkham/interpreter';
 import CardChoicePicker from '@/arkham/ux/components/CardChoicePicker.vue';
 import { cardPoolForLabelKey } from '@/arkham/cardPools';
 import { putBackInAnyOrderPicks } from '@/arkham/putBackInAnyOrder';
@@ -78,12 +78,20 @@ function zoneToLabel(s: string) {
 const ownedBySkillTest = computed(() => !!props.game.skillTest && interpretSeatOf(props.game, props.playerId).surface === 'skillTest')
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 const toChoiceEntry = (c: Message, idx: number): [Message, number] => [c, idx]
+/* What the skill test screen draws itself (SkillTestFocusModal: the commit row, its target and
+ * trigger boxes, its buttons). Inside it this question is only the rest, or each would show twice. */
+const TEST_SCREEN_DRAWS: ReadonlySet<ChoiceKind> = new Set<ChoiceKind>(['commit', 'uncommit', 'target', 'fallback', 'trigger', 'skip', 'startTest', 'applyResults'])
+const drawnByTestScreen = (index: number) => {
+  const kind = props.isSkillTest ? hub.value.allChoices[index]?.kind : undefined
+  return !!kind && TEST_SCREEN_DRAWS.has(kind)
+}
 const questionChoices = computed(() => {
   if (props.faceUpOnly) return []
   if (props.game.question[props.playerId]?.tag === QuestionType.CHOOSE_ONE_WIZARD) return []
 
   const withoutDone = choices.value.map(toChoiceEntry).filter(([choice, index]) => {
     const { tag } = choice
+    if (drawnByTestScreen(index)) return false
     if (tag === MessageType.ABILITY_LABEL) return !abilityDrawnOnCard(choice)
     if (tag === MessageType.TARGET_LABEL) return !targetLabelHandledElsewhere(choice, index)
     if (tag === MessageType.TOOLTIP_LABEL) return true
@@ -94,8 +102,8 @@ const questionChoices = computed(() => {
     if (tag === MessageType.SKILL_LABEL_WITH_LABEL) return true
     if (tag === MessageType.CONNECTION_LABEL) return true
     if (tag === MessageType.COST_LABEL) return true
-    // Inside the test screen these are its own buttons; elsewhere this list is their fallback.
-    if (tag === MessageType.START_SKILL_TEST_BUTTON || tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON) return !props.isSkillTest
+    // Outside the test screen (whose own buttons they are) this list is their fallback.
+    if (tag === MessageType.START_SKILL_TEST_BUTTON || tag === MessageType.SKILL_TEST_APPLY_RESULTS_BUTTON) return true
 
     return false
   })
@@ -474,7 +482,7 @@ const askedCards = computed<SearchedCardGroup[]>(() => {
     return group
   }
   for (const { index, message, targetRef } of hub.value.allChoices) {
-    if (message.tag !== MessageType.TARGET_LABEL || !targetRef) continue
+    if (message.tag !== MessageType.TARGET_LABEL || !targetRef || drawnByTestScreen(index)) continue
     const id = targetRef.cardId ?? targetRef.id
     const place = cardPlace(props.game, targetRef)
     if (!place || seen.has(id)) continue

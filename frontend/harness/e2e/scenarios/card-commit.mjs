@@ -7,7 +7,7 @@
 // choice screen: the test screen steps aside once its results apply).
 // (Perception and Unexpected Courage are "max 1 committed per skill test", so
 // each seat commits a different card.)
-import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere, investigate, answerCard } from '../steps.mjs'
+import { id, surface, tokens, everyWindow, expectEngine, committedEverywhere, agreeEverywhere, investigate, answerCard, drawnOnce } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 
@@ -83,6 +83,7 @@ export const steps = [
         const counts = await Promise.all(c.names.map((n) => commitTile(n)(c.page(n)).count()))
         return counts.every((k) => k === 1) || JSON.stringify(counts)
       })
+      await drawnOnce(c)
     },
   },
   {

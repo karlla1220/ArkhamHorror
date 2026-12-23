@@ -1,6 +1,6 @@
 // Three seats with a reaction to the same token: each has a Jim's Trumpet, and Roland's
 // investigation reveals a skull. The engine asks all three at once.
-import { id, surface, everyWindow, investigate } from '../steps.mjs'
+import { id, surface, everyWindow, investigate, drawnOnce } from '../steps.mjs'
 
 export const fixture = 'gathering-3p.json'
 const SEATS = { c01001: id(63), c01002: id(64), c01005: id(65) }
@@ -39,6 +39,7 @@ export const steps = [
         })
         if (!reachable) throw new Error(`${n}: its own reaction is not whole on the screen`)
       }
+      await drawnOnce(c)
       return JSON.stringify(await view(c.page('daisy')))
     },
   },
