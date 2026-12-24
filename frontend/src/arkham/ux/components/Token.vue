@@ -1,6 +1,8 @@
 <script lang="ts" setup>
-import { ChaosToken, chaosTokenImage } from '@/arkham/types/ChaosToken';
+import { ChaosToken, chaosTokenImage, chaosTokenKey } from '@/arkham/types/ChaosToken';
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useFinePointer } from '@/arkham/composables/useLayout';
 import { imgsrc } from '@/arkham/helpers';
 import { Game } from '@/arkham/types/Game';
 import * as ArkhamGame from '@/arkham/types/Game';
@@ -21,12 +23,17 @@ const image = computed(() => chaosTokenImage(props.token.face))
 const treatedAsFaces = computed(() =>
   (props.token.modifiedFaces ?? []).filter((face) => face !== props.token.face)
 )
-const faceLabel = (face: string) => face
-  .replace(/Token$/, '')
-  .replace(/([a-z])([A-Z])/g, '$1 $2')
-const treatmentLabel = computed(() =>
-  `${faceLabel(props.token.face)} is treated as ${treatedAsFaces.value.map(faceLabel).join(' and ')}`
-)
+const { t, te } = useI18n()
+const faceLabel = (face: ChaosToken['face']) => {
+  const key = `log.token.${chaosTokenKey(face)}`
+  return te(key) ? t(key) : chaosTokenKey(face)
+}
+const treatmentLabel = computed(() => t('gameUi.tokenTreatedAs', {
+  face: faceLabel(props.token.face),
+  as: treatedAsFaces.value.map(faceLabel).join(t('log.listSeparator')),
+}))
+// The badge covers the token's corner: a finger's press on it explains, a mouse has read it by hovering and chooses.
+const finePointer = useFinePointer()
 const choices = computed(() => ArkhamGame.choices(props.game, props.playerId))
 
 const revealedTokenAction = computed(() => {
@@ -84,8 +91,10 @@ const classObject = computed(() => ({
     <div
       v-if="treatedAsFaces.length > 0"
       class="treated-as"
-      :title="treatmentLabel"
+      role="img"
+      v-tooltip="{ content: treatmentLabel, theme: 'mark-tooltip' }"
       :aria-label="treatmentLabel"
+      @click.stop="finePointer && choose(revealedTokenAction)"
     >
       <span class="treated-as-arrow" aria-hidden="true">→</span>
       <img
@@ -187,7 +196,6 @@ const classObject = computed(() => ({
   bottom: -4px;
   display: flex;
   filter: drop-shadow(1px 2px 3px var(--neutral-extra-dark));
-  pointer-events: none;
   position: absolute;
   right: -8px;
   z-index: 2;

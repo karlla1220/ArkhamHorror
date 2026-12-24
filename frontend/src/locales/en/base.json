@@ -662,6 +662,7 @@
     "enableStickyHand": "Enable sticky hand",
     "disableStickyHand": "Disable sticky hand",
     "actionBlocked": "This action cannot be spent while the restriction is active",
+    "tokenTreatedAs": "{face} is treated as {as}",
     "swarmHostWarning": "This host cannot be defeated while it has swarm cards attached.",
     "agenda": "Agenda",
     "willBeDefeated": "Will be defeated",

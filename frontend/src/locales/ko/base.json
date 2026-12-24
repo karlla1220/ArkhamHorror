@@ -654,6 +654,7 @@
     "enableStickyHand": "손 고정하기",
     "disableStickyHand": "손 고정 해제",
     "actionBlocked": "제한이 적용되는 동안에는 이 행동을 소비할 수 없습니다",
+    "tokenTreatedAs": "{face} 토큰은 {as} 토큰으로 취급합니다",
     "swarmHostWarning": "무리 카드가 부착되어 있는 동안 이 숙주는 쓰러지지 않습니다.",
     "agenda": "주요사건",
     "willBeDefeated": "쓰러질 예정",

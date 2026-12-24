@@ -97,6 +97,14 @@ async function bootstrap() {
         'modifier-popover': {
           $extend: 'dropdown',
         },
+        /* A mark that only explains itself (no press of its own): a mouse's hover opens it, and
+         * a press. The plain tooltip closes with the finger, so a tap never shows it. */
+        'mark-tooltip': {
+          $extend: 'tooltip',
+          triggers: ['hover', 'click'],
+          hideTriggers: ['hover'],
+          autoHide: true,
+        },
       },
     }).
     use(vfm).

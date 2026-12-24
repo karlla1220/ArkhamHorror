@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useFinePointer } from '@/arkham/composables/useLayout'
 import { useActionHub } from '@/arkham/composables/useActionHub'
+import { useDbCardStore } from '@/stores/dbCards'
 import { sourceCardCode } from '@/arkham/cardImages'
 import type { AdditionalActionInfo, Investigator } from '@/arkham/types/Investigator'
 import type { Game } from '@/arkham/types/Game'
@@ -14,6 +16,7 @@ import type { Game } from '@/arkham/types/Game'
 const props = defineProps<{ game: Game; playerId: string; investigator: Investigator; blocked: number }>()
 const emit = defineEmits<{ choose: [index: number] }>()
 const { t } = useI18n()
+const cards = useDbCardStore()
 const { choicesForEntity } = useActionHub(() => props.game, () => props.playerId)
 
 const slots = computed(() => Math.max(3, props.investigator.remainingActions ?? 0))
@@ -25,11 +28,18 @@ const title = computed(() => t('hud.investigatorHud.actionsLeft', { n: props.inv
 // Who granted an extra action and whether it is limited (Daisy Walker: Tome abilities only).
 function extraTitle(action: AdditionalActionInfo): string {
   const key = action.tag === 'AnyAdditionalAction' ? 'extraAction' : 'restrictedExtraAction'
-  return t(`hud.investigatorHud.${key}`, { source: action.label })
+  return t(`hud.investigatorHud.${key}`, { source: cards.getCardName(action.label) })
 }
 function extraArt(action: AdditionalActionInfo): string | undefined {
   return action.source ? (sourceCardCode(action.source, props.game) ?? undefined) : undefined
 }
+// A mark that explains itself (theme mark-tooltip): a finger's press stays here, off the card under
+// it; a mouse has read it by hovering. The empty title keeps the row's own from showing beside it.
+const finePointer = useFinePointer()
+const markAttrs = (label: string) => ({
+  role: 'img', 'aria-label': label, title: '', 'data-explains': '',
+  onClick: (e: Event) => { if (!finePointer.value) e.stopPropagation() },
+})
 // The interpreter names the effect an EffectActionButton runs as its source.
 function effectChoice(effectId: string): number {
   return choicesForEntity(effectId)[0]?.index ?? -1
@@ -44,7 +54,8 @@ function effectChoice(effectId: string): number {
       :key="n"
       class="hud-act"
       :class="{ 'hud-act--on': n <= investigator.remainingActions, 'hud-act--blocked': n <= blocked }"
-      :title="n <= blocked ? t('gameUi.actionBlocked') : undefined"
+      v-bind="n <= blocked ? markAttrs(t('gameUi.actionBlocked')) : {}"
+      v-tooltip="n <= blocked ? { content: t('gameUi.actionBlocked'), theme: 'mark-tooltip' } : undefined"
     />
     <template v-for="(action, idx) in extra" :key="`add-${idx}`">
       <button
@@ -59,7 +70,8 @@ function effectChoice(effectId: string): number {
         v-else
         class="hud-act hud-act--extra hud-act--on"
         :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-        :title="extraTitle(action)"
+        v-bind="markAttrs(extraTitle(action))"
+        v-tooltip="{ content: extraTitle(action), theme: 'mark-tooltip' }"
         :data-image-id="extraArt(action)"
         :data-card-overlay-above="extraArt(action) ? 'true' : undefined"
       />
@@ -69,7 +81,8 @@ function effectChoice(effectId: string): number {
       :key="`used-${idx}`"
       class="hud-act hud-act--extra"
       :class="{ 'hud-act--restricted': action.tag !== 'AnyAdditionalAction' }"
-      :title="extraTitle(action)"
+      v-bind="markAttrs(extraTitle(action))"
+      v-tooltip="{ content: extraTitle(action), theme: 'mark-tooltip' }"
     />
     <slot />
   </div>
@@ -94,6 +107,13 @@ function effectChoice(effectId: string): number {
   font-family: 'Arkham';
   content: '\0049';
   font-size: 21px;
+}
+
+/* Taller than its glyph for a finger; the row stays as it was. */
+.hud-act[data-explains] {
+  padding-block: 8px;
+  margin-block: -8px;
+  cursor: help;
 }
 
 .hud-act--on {
