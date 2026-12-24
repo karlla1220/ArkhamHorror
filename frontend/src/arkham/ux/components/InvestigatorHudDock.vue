@@ -60,6 +60,7 @@ import { useMenu } from '@/composable/menu'
 import { useCardStore } from '@/stores/cards'
 import { useDbCardStore } from '@/stores/dbCards'
 import { useSettings } from '@/stores/settings'
+import { assetMeters, meter, meterText, type Meter } from '@/arkham/cardState'
 import { enemyHealthReading } from '@/arkham/enemyHealth'
 import { assetWillBeDefeated } from '@/arkham/assetDefeat'
 import { isUnvaluedCalculation } from '@/arkham/types/Calculation'
@@ -257,12 +258,12 @@ const statItems = computed(() => [
 const damageTotal = computed(() => {
   const inv = investigator.value
   if (!inv) return 0
-  return (inv.tokens?.[TokenType.Damage] ?? 0) + (inv.assignedHealthDamage ?? 0)
+  return (inv.tokens?.[TokenType.Damage] ?? 0) + (inv.assignedHealthDamage ?? 0) - (inv.assignedHealthHeal ?? 0)
 })
 const horrorTotal = computed(() => {
   const inv = investigator.value
   if (!inv) return 0
-  return (inv.tokens?.[TokenType.Horror] ?? 0) + (inv.assignedSanityDamage ?? 0)
+  return (inv.tokens?.[TokenType.Horror] ?? 0) + (inv.assignedSanityDamage ?? 0) - (inv.assignedSanityHeal ?? 0)
 })
 const resourcesCount = computed(() => investigator.value?.tokens?.[TokenType.Resource] ?? 0)
 const cluesCount = computed(() => investigator.value?.tokens?.[TokenType.Clue] ?? 0)
@@ -590,20 +591,10 @@ function tile(
   }
 }
 
-function assetMeters(asset: Asset): HudMeter[] {
-  const meters: HudMeter[] = []
-  const hp = asset.modifiedHealth ?? asset.health
-  if (hp !== null && hp !== undefined) {
-    const dmg = (asset.tokens?.[TokenType.Damage] ?? 0) + (asset.assignedHealthDamage ?? 0)
-    meters.push({ kind: 'health', value: `${Math.max(0, hp - dmg)}/${hp}` })
-  }
-  const san = asset.modifiedSanity ?? asset.sanity
-  if (san !== null && san !== undefined) {
-    const hor = (asset.tokens?.[TokenType.Horror] ?? 0) + (asset.assignedSanityDamage ?? 0)
-    meters.push({ kind: 'sanity', value: `${Math.max(0, san - hor)}/${san}` })
-  }
-  return meters
-}
+// A card with no health or sanity of its own shows none.
+const tileMeters = (health: Meter | null, sanity: Meter | null = null): HudMeter[] =>
+  ([['health', health], ['sanity', sanity]] as const).flatMap(([kind, m]) =>
+    m && m.max !== null ? [{ kind, value: meterText(m, settingsStore.showDamageTaken) }] : [])
 
 const printedUseType = (code: string): Token | undefined =>
   cardStore.cards.find((def) => def.cardCode === code)?.uses?.type as Token | undefined
@@ -623,6 +614,7 @@ function assetTile(
   const xp = dbCards.getDbCard(asset.cardCode.replace(/^c/, ''))?.xp
   const name = xp ? `${nameOf(asset.cardCode)} (${xp})` : nameOf(asset.cardCode)
   const { Damage: _damage, Horror: _horror, ...tokens } = asset.tokens ?? {}
+  const soaks = assetMeters(asset)
   const pile = (key: string, label: string, cards: Card[] | null | undefined): HudPile => ({
     key,
     label: `${label} ${cards?.length ?? 0}`,
@@ -643,7 +635,7 @@ function assetTile(
     tokens,
     tokenOverrides: usesOverride(asset.cardCode),
     tokenTarget: assetTarget(asset.id),
-    meters: assetMeters(asset),
+    meters: tileMeters(soaks.health, soaks.sanity),
     attachments: attachmentsOf(
       asset,
       asset.sealedChaosTokens ?? [],
@@ -932,7 +924,7 @@ function enemyTile(enemy: Enemy): HudTile {
       .flatMap(([icon, key, value]) => (value === null || value === undefined ? [] : [{ icon, label: t(key), value }])),
     tokens,
     tokenTarget: enemyTarget(enemy.id),
-    meters: health.max !== null ? [{ kind: 'health', value: `${health.left}/${health.max}` }] : [],
+    meters: tileMeters(meter(health.max, enemy.printedHealth, health.dealt)),
     attack:
       (enemy.healthDamage ?? 0) > 0 || (enemy.sanityDamage ?? 0) > 0
         ? { damage: enemy.healthDamage ?? 0, horror: enemy.sanityDamage ?? 0 }
@@ -1370,7 +1362,7 @@ const tileViewChoices = computed(() =>
         </div>
       </div>
 
-      <div class="hud-foot">
+      <div class="hud-foot" :class="{ 'hud-foot--taken': settingsStore.showDamageTaken }">
         <button
           type="button"
           class="hud-foot__item hud-foot__item--health"
@@ -1380,7 +1372,7 @@ const tileViewChoices = computed(() =>
           @click.stop="damageChoiceIndex !== -1 && emit('choose', damageChoiceIndex)"
         >
           <img :src="imgsrc('tokens/damage-token.png')" alt="" />
-          <b class="hud-num">{{ Math.max(0, investigator.health - damageTotal) }}</b><small>/{{ investigator.health }}</small>
+          <b class="hud-num">{{ settingsStore.showDamageTaken ? damageTotal : Math.max(0, investigator.health - damageTotal) }}</b><small>/{{ investigator.health }}</small>
         </button>
         <button
           type="button"
@@ -1391,7 +1383,7 @@ const tileViewChoices = computed(() =>
           @click.stop="horrorChoiceIndex !== -1 && emit('choose', horrorChoiceIndex)"
         >
           <img :src="imgsrc('tokens/horror-token.png')" alt="" />
-          <b class="hud-num">{{ Math.max(0, investigator.sanity - horrorTotal) }}</b><small>/{{ investigator.sanity }}</small>
+          <b class="hud-num">{{ settingsStore.showDamageTaken ? horrorTotal : Math.max(0, investigator.sanity - horrorTotal) }}</b><small>/{{ investigator.sanity }}</small>
         </button>
         <button
           type="button"
@@ -2702,7 +2694,8 @@ const tileViewChoices = computed(() =>
     align-items: center;
     gap: 3px;
   }
-  .hud-foot__item small {
+  /* What is left reads alone; what was taken needs its limit beside it. */
+  .hud-foot:not(.hud-foot--taken) .hud-foot__item small {
     display: none;
   }
   /* A read-out nothing asks for lets a press through to the row (a disabled button swallows it,
@@ -2725,6 +2718,23 @@ const tileViewChoices = computed(() =>
   }
   .hud-foot__item--sanity img {
     height: calc(20px * var(--horror-token-height));
+  }
+  /* The limits need the row's slack: closer together, neither token nor number squeezed.
+     shortcut: four seats at 390px leave no room for a two-digit limit (sanity's touches the clue
+     token); stack them as below if that is ever met. */
+  .hud-identity:has(.hud-foot--taken) {
+    column-gap: 4px;
+  }
+  .hud-foot--taken .hud-foot__item--health,
+  .hud-foot--taken .hud-foot__item--sanity {
+    gap: 1px;
+    min-width: max-content;
+    padding: 2px 1px;
+  }
+  .hud-foot--taken .hud-foot__item--health > *,
+  .hud-foot--taken .hud-foot__item--sanity > * {
+    flex: none;
+    max-width: none;
   }
   .hud-foot__item .hud-num {
     font-size: 14px;
@@ -2953,6 +2963,20 @@ const tileViewChoices = computed(() =>
 @media (max-width: 1100px) {
   .hud-sheet .hud-sheet-card__acts :deep(.hud-act::before) {
     font-size: 26px;
+  }
+}
+
+/* A small phone (360px): the two with their limits do not fit side by side. Sanity goes under health,
+   in the name's place (the portrait says who). */
+@media (max-width: 379px) {
+  .hud-identity:has(.hud-foot--taken) .hud-ribbon {
+    display: none;
+  }
+  .hud-foot--taken .hud-foot__item--health {
+    grid-row: 1;
+  }
+  .hud-foot--taken .hud-foot__item--sanity {
+    grid-column: 1;
   }
 }
 </style>

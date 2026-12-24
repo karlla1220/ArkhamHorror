@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 test('cardState reads what is on a card in play', async (t) => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false } })
   t.after(() => server.close())
-  const { cardState } = await server.ssrLoadModule('/src/arkham/cardState.ts')
+  const { cardState, meterText } = await server.ssrLoadModule('/src/arkham/cardState.ts')
 
   const fixed = (n) => ({ tag: 'Fixed', contents: n })
   const modifier = (type) => ({ type, source: { tag: 'GameSource' }, card: null })
@@ -39,6 +39,8 @@ test('cardState reads what is on a card in play', async (t) => {
   const cop = cardState(game, 'cop')
   assert.deepEqual(cop.health, { left: 1, max: 3, taken: 2, changed: true }, 'damage being assigned counts, as on the board')
   assert.deepEqual(cop.sanity, { left: 2, max: 2, taken: 0, changed: false })
+  assert.deepEqual([false, true].map((taken) => meterText(cop.health, taken)), ['1/3', '2/3'], 'what is left, or what it took')
+  assert.equal(meterText({ left: 0, max: null, taken: 2, changed: false }, false), '2', 'no limit: only what is on it')
   assert.deepEqual(cop.tokens, [['Secret', 2]])
   assert.equal(cop.exhausted, true)
   assert.equal(cop.sealed.length, 1)

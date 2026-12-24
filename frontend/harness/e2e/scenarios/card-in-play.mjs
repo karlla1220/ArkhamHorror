@@ -76,14 +76,15 @@ async function read(c, name) {
   return w
 }
 
-async function expectAll(c) {
+// The number a card's meters give: what is left, or (the setting 피해·공포 표시) what it took.
+async function expectAll(c, taken = false) {
   const g = await c.engine.get()
   const place = g.locations[on.place]
   const clues = place.tokens.find(([t]) => t === 'Clue')?.[1] ?? 0
   const want = {
-    cop: { print: ['2/3', '1/2'], stamp: [], cluster: [], inside: true },
+    cop: { print: [taken ? '1/3' : '2/3', '1/2'], stamp: [], cluster: [], inside: true },
     gun: { print: [], stamp: ['소진'], cluster: ['4'], inside: true },
-    priest: { print: [], stamp: [], cluster: ['11/15', '1', '5'], inside: true },
+    priest: { print: [], stamp: [], cluster: [taken ? '4/15' : '11/15', '1', '5'], inside: true },
     place: { print: [`${place.modifiedShroud}`, `${clues}`], stamp: [], cluster: [], inside: true },
   }
   for (const [name, w] of Object.entries(want)) {
@@ -95,7 +96,7 @@ async function expectAll(c) {
 
 export const steps = [
   { name: "Roland's turn", run: (c) => c.decides('roland') },
-  { name: 'Each enlarged card wears what is on it', run: expectAll },
+  { name: 'Each enlarged card wears what is on it', run: (c) => expectAll(c) },
   {
     name: 'The same after a reload',
     run: async (c) => {
@@ -116,6 +117,43 @@ export const steps = [
       await p.waitForSelector('.game-main')
       await c.sleep(1500)
       return expectAll(c)
+    },
+  },
+  {
+    name: 'Set to what was taken (피해·공포 표시): the enlarged cards and the HUD read so, the map does not, and a reload keeps it',
+    run: async (c) => {
+      const p = c.page('roland')
+      const hud = () => p.evaluate((priest) => {
+        const text = (s) => [...document.querySelectorAll(s)].map((e) => e.innerText.replace(/\s/g, ''))
+        return JSON.stringify({
+          roland: text('.hud-foot__item--health, .hud-foot__item--sanity'),
+          priest: text(`.hud-tile[data-entity-id="${priest}"] .hud-slot-cell__meter--health`).slice(0, 1),
+          map: text('.scene-stats__n--health'),
+        })
+      }, on.priest)
+      const before = await hud()
+      await p.locator('button', { hasText: '설정 보기' }).first().evaluate((b) => b.click())
+      await p.locator('label[for="opt-showDamageTaken-on"]').click()
+      await p.screenshot({ path: `${c.outDir}/setting.png` })
+      await p.reload()
+      await p.waitForSelector('.game-main')
+      await c.sleep(1500)
+      const after = await hud()
+      await p.screenshot({ path: `${c.outDir}/taken.png` })
+      const wantBefore = { roland: c.phone ? ['9', '5'] : ['9/9', '5/5'], priest: ['11/15'], map: ['11'] }
+      const want = { roland: ['0/9', '0/5'], priest: ['4/15'], map: ['11'] }
+      if (before !== JSON.stringify(wantBefore)) throw new Error(`the HUD before: ${before}`)
+      if (after !== JSON.stringify(want)) throw new Error(`the HUD after: ${after}`)
+      // A phone's row is narrow: with their limits they still clear the clue token, unsqueezed.
+      const fit = await p.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect()
+        const [health, sanity, clue] = ['health', 'sanity', 'clue'].map((k) => box(`.hud-foot__item--${k}`))
+        const apart = (a, b) => a.right <= b.left || a.bottom <= b.top
+        const token = document.querySelector('.hud-foot__item--health img')
+        return { health: apart(health, sanity), sanity: sanity.right <= clue.left || sanity.left >= clue.right, token: Math.abs(token.width / token.height - token.naturalWidth / token.naturalHeight) < 0.1 }
+      })
+      if (!Object.values(fit).every(Boolean)) throw new Error(`the foot does not fit: ${JSON.stringify(fit)}`)
+      return expectAll(c, true)
     },
   },
 ]

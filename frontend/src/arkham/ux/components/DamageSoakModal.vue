@@ -29,6 +29,7 @@ import { playHit, playSfx } from '@/arkham/sfx'
 import type { Game } from '@/arkham/types/Game'
 import type { LogEntry } from '@/arkham/types/GameLog'
 import { useDbCardStore } from '@/stores/dbCards'
+import { useSettings } from '@/stores/settings'
 
 const props = defineProps<{
   game: Game
@@ -41,6 +42,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const dbCards = useDbCardStore()
+const settings = useSettings()
 const { hub } = useActionHub(
   () => props.game,
   () => props.playerId,
@@ -214,28 +216,29 @@ const shownRecipients = computed<readonly (SoakRecipient | ResolvingRecipient)[]
   resolving.value ? resolving.value.recipients : recipients.value,
 )
 
-/* Health and sanity count what is left, as the HUD does: a token per point left, then an empty
- * slot per point lost. A point this assignment has placed is lost at once, its token on the card;
- * the one landing now breaks. */
-type Slot = 'left' | 'breaking' | 'lost'
+/* Health and sanity count as the HUD does. What is left: a token per point left, then an empty slot
+ * per point lost; the point landing now breaks. What was taken (settings.showDamageTaken): a token
+ * per point taken, then the empty ones; the point landing now fills its slot. A point this
+ * assignment has placed counts at once, its token on the card. */
+type Slot = 'full' | 'breaking' | 'landing' | 'empty'
 interface Meter {
   kind: 'health' | 'sanity'
   max: number
   left: number
+  shown: number
   delta: number
   slots: Slot[]
 }
 function meter(kind: Meter['kind'], max: number | null, taken: number, hit: number): Meter | null {
   if (max === null) return null
   const lost = Math.min(taken, max)
-  const breaking = Math.min(hit, lost)
+  const fresh = Math.min(hit, lost)
   const left = max - lost
-  const slots: Slot[] = [
-    ...Array<Slot>(left).fill('left'),
-    ...Array<Slot>(breaking).fill('breaking'),
-    ...Array<Slot>(lost - breaking).fill('lost'),
-  ]
-  return { kind, max, left, delta: breaking, slots }
+  const run = (n: number, slot: Slot) => Array<Slot>(n).fill(slot)
+  const slots = settings.showDamageTaken
+    ? [...run(lost - fresh, 'full'), ...run(fresh, 'landing'), ...run(left, 'empty')]
+    : [...run(left, 'full'), ...run(fresh, 'breaking'), ...run(lost - fresh, 'empty')]
+  return { kind, max, left, shown: settings.showDamageTaken ? taken : left, delta: fresh, slots }
 }
 
 const meters = (rec: SoakRecipient) => {
@@ -585,12 +588,12 @@ function pick(index: number) {
                 { 'meter__left--zero': m.left === 0 },
                 m.delta > 0 && (m.kind === 'health' ? 'meter__left--tick-dmg' : 'meter__left--tick-hor'),
               ]"
-            >{{ m.left }}<small>/{{ m.max }}</small></span>
+            >{{ m.shown }}<small>/{{ m.max }}</small></span>
             <span
               v-if="m.delta > 0"
               class="meter__delta"
               :class="m.kind === 'health' ? 'meter__delta--dmg' : 'meter__delta--hor'"
-            >-{{ m.delta }}</span>
+            >{{ settings.showDamageTaken ? '+' : '-' }}{{ m.delta }}</span>
           </span>
           <span
             class="meter__track"
@@ -603,6 +606,7 @@ function pick(index: number) {
               :class="[
                 `meter__slot--${slot}`,
                 slot === 'breaking' && (m.kind === 'health' ? 'meter__slot--break-dmg' : 'meter__slot--break-hor'),
+                slot === 'landing' && (m.kind === 'health' ? 'meter__slot--land-dmg' : 'meter__slot--land-hor'),
               ]"
               :style="slot === 'breaking' ? { '--sd': `${70 + i * 55}ms` } : undefined"
             />
@@ -996,11 +1000,13 @@ function pick(index: number) {
   height: var(--slot-h);
   background: center / contain no-repeat;
 }
-.meter--health .meter__slot--left,
+.meter--health .meter__slot--full,
+.meter--health .meter__slot--landing,
 .meter--health .meter__slot--breaking {
   background-image: var(--token-health);
 }
-.meter--sanity .meter__slot--left,
+.meter--sanity .meter__slot--full,
+.meter--sanity .meter__slot--landing,
 .meter--sanity .meter__slot--breaking {
   background-image: var(--token-sanity);
 }
@@ -1009,6 +1015,13 @@ function pick(index: number) {
 }
 .meter__slot--break-hor {
   animation: soak-slot-ghost 440ms calc(var(--sd, 70ms) + var(--horror-delay, 0ms)) ease-out forwards;
+}
+/* Filling a slot is the same blow run backwards: it ends as the token at rest. */
+.meter__slot--land-dmg {
+  animation: soak-slot-shatter 390ms 70ms ease-in reverse backwards;
+}
+.meter__slot--land-hor {
+  animation: soak-slot-ghost 440ms calc(70ms + var(--horror-delay, 0ms)) ease-in reverse backwards;
 }
 @keyframes soak-slot-shatter {
   0% { opacity: 1; transform: scale(1); filter: brightness(1); }
@@ -1022,13 +1035,13 @@ function pick(index: number) {
   100% { opacity: 0; transform: translateX(0) scale(0.5); }
 }
 
-/* Lost: the kind's line drawing, pale on the dark strip. */
-.meter__slot--lost {
+/* Empty: the kind's line drawing, pale on the dark strip. */
+.meter__slot--empty {
   background: #d8c7b0;
   opacity: 0.5;
   mask: var(--line-health) center / contain no-repeat;
 }
-.meter--sanity .meter__slot--lost {
+.meter--sanity .meter__slot--empty {
   background: #c4c1ba;
   mask-image: var(--line-sanity);
 }
@@ -1100,7 +1113,9 @@ function pick(index: number) {
   .meter__delta,
   .meter__track--hor-pulse,
   .meter__slot--break-dmg,
-  .meter__slot--break-hor { animation: none; }
+  .meter__slot--break-hor,
+  .meter__slot--land-dmg,
+  .meter__slot--land-hor { animation: none; }
 }
 
 @media (max-width: 1100px) {

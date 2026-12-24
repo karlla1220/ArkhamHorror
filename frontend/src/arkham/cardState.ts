@@ -3,12 +3,13 @@ import { assetWillBeDefeated } from '@/arkham/assetDefeat'
 import { isUnvaluedCalculation } from '@/arkham/types/Calculation'
 import { describeModifier, enemyStatReadings, locationShroudReading, presentableModifiers, type StatReading } from '@/arkham/modifierDisplay'
 import { asCardCode } from '@/arkham/types/Card'
+import type { Asset } from '@/arkham/types/Asset'
 import type { ChaosToken } from '@/arkham/types/ChaosToken'
 import type { Game } from '@/arkham/types/Game'
 import type { ArkhamKey } from '@/arkham/types/Key'
 import type { Modifier } from '@/arkham/types/Modifier'
 import type { Seal } from '@/arkham/types/Seal'
-import type { Token, Tokens } from '@/arkham/types/Token'
+import type { Token } from '@/arkham/types/Token'
 
 /** Health or sanity left of what the card can take now; `max` null: it has no such value. */
 export type Meter = { left: number; max: number | null; taken: number; changed: boolean }
@@ -44,8 +45,18 @@ export type CardState = {
   modifiers: Modifier[]
 }
 
-const meter = (max: number | null, printed: number | null, taken: number): Meter | null =>
+export const meter = (max: number | null, printed: number | null, taken: number): Meter | null =>
   max === null && taken <= 0 ? null : { left: max === null ? 0 : Math.max(0, max - taken), max, taken, changed: max !== printed }
+
+/** As the seat reads it (settings.showDamageTaken): what it took of its limit, or what is left of it. */
+export const meterText = (m: Meter, showTaken: boolean) =>
+  m.max === null ? `${m.taken}` : `${showTaken ? m.taken : m.left}/${m.max}`
+
+/** An asset's health and sanity: damage and healing being assigned count, as on the board. */
+export const assetMeters = (asset: Asset) => ({
+  health: meter(asset.modifiedHealth ?? asset.health, asset.printedHealth ?? asset.health, (asset.tokens.Damage ?? 0) + asset.assignedHealthDamage - asset.assignedHealthHeal),
+  sanity: meter(asset.modifiedSanity ?? asset.sanity, asset.printedSanity ?? asset.sanity, (asset.tokens.Horror ?? 0) + asset.assignedSanityDamage - asset.assignedSanityHeal),
+})
 
 export function cardState(game: Game, id: string): CardState | null {
   const enemy = game.enemies?.[id]
@@ -76,7 +87,7 @@ export function cardState(game: Game, id: string): CardState | null {
     ...(asset ? ['Horror' as const] : []),
     ...(place ? ['Clue' as const] : []),
   ])
-  const on = (t: Tokens, token: Token) => t[token] ?? 0
+  const soaks = asset ? assetMeters(asset) : null
   return {
     kind: enemy ? 'enemy' : asset ? 'asset' : location ? 'location' : story ? 'story' : 'other',
     code: e.cardCode ?? '',
@@ -84,12 +95,8 @@ export function cardState(game: Game, id: string): CardState | null {
     health: enemyHealth && enemy
       // As its health on the map: damage still to land is not taken off yet.
       ? meter(enemyHealth.max, enemy.printedHealth, enemyHealth.dealt)
-      : asset
-        ? meter(asset.modifiedHealth ?? asset.health, asset.printedHealth ?? asset.health, on(asset.tokens, 'Damage') + asset.assignedHealthDamage - asset.assignedHealthHeal)
-        : null,
-    sanity: asset
-      ? meter(asset.modifiedSanity ?? asset.sanity, asset.printedSanity ?? asset.sanity, on(asset.tokens, 'Horror') + asset.assignedSanityDamage - asset.assignedSanityHeal)
-      : null,
+      : soaks?.health ?? null,
+    sanity: soaks?.sanity ?? null,
     place,
     tokens: tokens.filter(([t]) => !told.has(t)),
     exhausted: !!e.exhausted,

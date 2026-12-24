@@ -144,4 +144,30 @@ export const steps = [
       expect('tokens of the second', (await piles(c)).investigator, [])
     },
   },
+  {
+    name: 'Set to what was taken (피해·공포 표시): a point fills a slot and counts up, and an undo empties it',
+    run: async (c) => {
+      const p = c.page('roland')
+      await p.evaluate(() => localStorage.setItem('arkhamShowDamageTaken', 'true'))
+      await p.reload()
+      await open(c)
+      await c.sleep(800)
+      const health = () => p.evaluate(() => {
+        const m = document.querySelector('.recipient-card--investigator .meter--health')
+        return [...m.querySelector('.meter__left').innerText.split('/').map(Number), m.querySelectorAll('.meter__slot--full').length, m.querySelectorAll('.meter__slot').length]
+      })
+      const [taken, max, full, slots] = await health()
+      expect('the slots', [full, slots], [taken, max])
+      await soak(c, 'roland', [['investigator', 'damage']])
+      await p.waitForSelector('.meter__slot--land-dmg', { timeout: 3000 })
+      await p.screenshot({ path: `${c.outDir}/landing.png` })
+      await c.sleep(1200)
+      expect('after a point', await health(), [taken + 1, max, taken + 1, max])
+      await p.screenshot({ path: `${c.outDir}/taken.png` })
+      await undo(c)
+      await c.until('the point undone', async () => (await health())[0] === taken || 'not yet')
+      expect('after the undo', await health(), [taken, max, taken, max])
+      return `${taken}/${max}`
+    },
+  },
 ]

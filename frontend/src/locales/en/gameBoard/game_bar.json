@@ -60,6 +60,10 @@
             "everyone": "everyone"
         },
         "default": "Default",
+        "showDamageTakenTitle": "Damage And Horror",
+        "showDamageTaken": "Show health and sanity as what is left (7/9) or as the damage and horror taken (2/9). Enemies on the map always show the health left.",
+        "showDamageTakenOff": "Left",
+        "showDamageTakenOn": "Taken",
         "autoScaleCardsTitle": "Scale Cards To The Screen",
         "cardOverlaySizeTitle": "Card Preview Size",
         "cardOverlaySize": "How large a card and its text are shown when you hover it. Never drawn taller than the window.",

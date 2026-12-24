@@ -364,6 +364,20 @@ onBeforeUnmount(() => {
 
           <div class="toggle-row">
             <div class="toggle-text">
+              <div class="toggle-name">{{$t('gameBar.settings.showDamageTakenTitle')}}</div>
+              <div class="toggle-desc">{{$t('gameBar.settings.showDamageTaken')}}</div>
+              <div class="toggle-scope">{{$t('gameBar.settings.scope.browser')}}</div>
+            </div>
+            <div class="segmented toggle-control">
+              <input type="radio" id="opt-showDamageTaken-off" name="opt-showDamageTaken" :checked="!settings.showDamageTaken" @change="settings.setShowDamageTaken(false)" />
+              <label for="opt-showDamageTaken-off">{{ $t('gameBar.settings.showDamageTakenOff') }}</label>
+              <input type="radio" id="opt-showDamageTaken-on" name="opt-showDamageTaken" :checked="settings.showDamageTaken" @change="settings.setShowDamageTaken(true)" />
+              <label for="opt-showDamageTaken-on">{{ $t('gameBar.settings.showDamageTakenOn') }}</label>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-text">
               <div class="toggle-name">{{$t('gameBar.settings.autoScaleCardsTitle')}}</div>
               <div class="toggle-desc">{{$t('gameBar.settings.autoScaleCards')}}</div>
               <div class="toggle-scope">{{$t('gameBar.settings.scope.browser')}}</div>

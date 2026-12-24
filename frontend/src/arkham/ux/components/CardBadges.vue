@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /* What is on a card in play, drawn on its enlarged face (the phone's card view, a mouse's hover
  * preview) where it hides no text. A number the card prints is replaced where it is printed: a
- * place's shroud and clues by the map's discs, an asset's health and sanity by what is left. The
+ * place's shroud and clues by the map's discs, an asset's health and sanity by its meters (meterText). The
  * rest stands together on the picture, which an enemy prints under its text and others above it.
  * Laid over the card by its parent (position: relative); sizes are in card widths (cqw). */
 import { computed } from 'vue'
@@ -19,8 +19,9 @@ import { sceneSeed } from '@/arkham/sceneDisc'
 import { useIconSvg } from '@/arkham/useIcons'
 import { chaosTokenImage } from '@/arkham/types/ChaosToken'
 import type { Token } from '@/arkham/types/Token'
-import type { CardState, Meter } from '@/arkham/cardState'
+import { meterText, type CardState, type Meter } from '@/arkham/cardState'
 import { useCardStore } from '@/stores/cards'
+import { useSettings } from '@/stores/settings'
 
 const props = defineProps<{
   state: CardState
@@ -30,6 +31,7 @@ const props = defineProps<{
 }>()
 const { t, te } = useI18n()
 const cardStore = useCardStore()
+const settings = useSettings()
 
 const onPrint = computed(() => props.state.front && !props.sideways)
 const name = (token: Token) => (te(`token.${token}`) ? t(`token.${token}`) : (tokenConfig(token).tooltip ?? token))
@@ -39,7 +41,7 @@ const meterItem = (key: 'damage' | 'horror', m: Meter): Item => ({
   key,
   label: name(key === 'damage' ? 'Damage' : 'Horror'),
   image: imgsrc(`tokens/${key}-token.png`),
-  text: m.max === null ? `${m.taken}` : `${m.left}/${m.max}`,
+  text: meterText(m, settings.showDamageTaken),
 })
 const meters = computed(() => [
   ...(props.state.health ? [{ item: meterItem('damage', props.state.health), m: props.state.health }] : []),

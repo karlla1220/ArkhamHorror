@@ -23,6 +23,9 @@ const EXTRA_ANIMATIONS_SETTING = 'extraAnimations'
 // Off by default: they are still real cards, and some players want to see them.
 const HIDE_INERT_CARDS_KEY = 'arkhamHideInertCards'
 
+// Health and sanity as the damage and horror taken (2/9) rather than what is left (7/9).
+const SHOW_DAMAGE_TAKEN_KEY = 'arkhamShowDamageTaken'
+
 /* Let a card grow past its default size when the screen has room for it, and
  * never shrink below that default. A class on <html> rather than on a game
  * root: the card tokens are read by overlays and flight placeholders that are
@@ -219,6 +222,14 @@ export const useSettings = defineStore("settings", () => {
   }
 
   // Off unless explicitly turned on.
+  const showDamageTaken = ref(localStorage.getItem(SHOW_DAMAGE_TAKEN_KEY) === 'true')
+
+  function setShowDamageTaken(enabled: boolean) {
+    showDamageTaken.value = enabled
+    localStorage.setItem(SHOW_DAMAGE_TAKEN_KEY, String(enabled))
+  }
+
+  // Off unless explicitly turned on.
   const autoScaleCards = ref(localStorage.getItem(AUTO_SCALE_CARDS_KEY) === 'true')
   applyAutoScaleCards(autoScaleCards.value)
 
@@ -261,6 +272,8 @@ export const useSettings = defineStore("settings", () => {
     setExtraAnimationsOverride,
     hideInertCards,
     setHideInertCards,
+    showDamageTaken,
+    setShowDamageTaken,
     autoScaleCards,
     setAutoScaleCards,
     cardOverlaySize,
