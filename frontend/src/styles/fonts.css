@@ -123,9 +123,13 @@
   font-display: swap;
 }
 
+/* The title face stands for the bold weights too. It has one weight, and most titles ask for 700 or
+ * 800: undeclared, the browser faked a bold over it, which Safari does by drawing each letter twice,
+ * a little apart. */
 @font-face {
   font-family: "Teutonic";
   src: url("../assets/fonts/teutonic.woff2") format("woff2");
+  font-weight: 400 900;
   font-display: swap;
 }
 
@@ -230,8 +234,8 @@
   unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
 }
 
-/* Titles and display faces: 경기천년바탕 Bold, at the families' own normal weight. */
-@font-face { font-family: "Teutonic"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+/* Titles and display faces: 경기천년바탕 Bold, at the families' own weight. */
+@font-face { font-family: "Teutonic"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
 @font-face { font-family: "Albertus"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
 @font-face { font-family: "AboutDead"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
 @font-face { font-family: "Unquiet Spirits"; src: url("../assets/fonts/GyeonggiBatang-700.woff2") format("woff2"); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
