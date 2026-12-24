@@ -29,6 +29,9 @@
      Multiply the damage token's height (or width) by these for the horror token's. */
   --horror-token-height: calc(192 / 229);
   --horror-token-width: calc(236 / 185);
+  /* The box both fit at that scale (the wider by the taller), as an aspect-ratio: with object-fit
+     contain each is centred in it, and what stands beside them lines up. */
+  --damage-horror-box: 236 / 229;
   /* A number set on a token sits on a disc of the token's own ink (SceneEnemyDiscs.vue): the mean
      of each png's saturated pixels. */
   --damage-token-ink: #e0412d;

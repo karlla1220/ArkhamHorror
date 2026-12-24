@@ -94,6 +94,29 @@ async function expectAll(c, taken = false) {
   return `shroud ${place.modifiedShroud}, clues ${clues}`
 }
 
+// The HUD's health and sanity, with either setting: the two tokens in one box each (tokens.css), never
+// squeezed, and on a phone's narrow row, four seats' worth of portraits included, clear of the clue token.
+async function expectFit(p, mode) {
+  for (const seats of [null, '84px']) {
+    const fit = await p.evaluate((seats) => {
+      const column = document.querySelector('.left-hud-column')
+      if (seats) column.style.setProperty('--hud-seats-w', seats)
+      // The clue by its token: its button is a little larger than what is drawn.
+      const [health, sanity, clue] = ['--health', '--sanity', '--clue img'].map((k) => document.querySelector(`.hud-foot__item${k}`).getBoundingClientRect())
+      const [a, b] = ['health', 'sanity'].map((k) => document.querySelector(`.hud-foot__item--${k} img`).getBoundingClientRect())
+      const apart = (x, y) => x.right <= y.left || y.right <= x.left || x.bottom <= y.top
+      const fits = {
+        clear: Math.round((clue.left - sanity.right) * 10) / 10,
+        apart: apart(health, sanity) && apart(sanity, clue) && apart(health, clue),
+        box: Math.abs(a.width - b.width) < 0.1 && Math.abs(a.height - b.height) < 0.1 && Math.abs(a.width / a.height - 236 / 229) < 0.02,
+      }
+      if (seats) column.style.removeProperty('--hud-seats-w')
+      return fits
+    }, seats)
+    if (!fit.apart || !fit.box) throw new Error(`the HUD's health and sanity (${mode}, ${seats ?? 'its own seats'}): ${JSON.stringify(fit)}`)
+  }
+}
+
 export const steps = [
   { name: "Roland's turn", run: (c) => c.decides('roland') },
   { name: 'Each enlarged card wears what is on it', run: (c) => expectAll(c) },
@@ -132,6 +155,7 @@ export const steps = [
         })
       }, on.priest)
       const before = await hud()
+      await expectFit(p, 'left')
       await p.locator('button', { hasText: '설정 보기' }).first().evaluate((b) => b.click())
       await p.locator('label[for="opt-showDamageTaken-on"]').click()
       await p.screenshot({ path: `${c.outDir}/setting.png` })
@@ -144,15 +168,7 @@ export const steps = [
       const want = { roland: ['0/9', '0/5'], priest: ['4/15'], map: ['11'] }
       if (before !== JSON.stringify(wantBefore)) throw new Error(`the HUD before: ${before}`)
       if (after !== JSON.stringify(want)) throw new Error(`the HUD after: ${after}`)
-      // A phone's row is narrow: with their limits they still clear the clue token, unsqueezed.
-      const fit = await p.evaluate(() => {
-        const box = (s) => document.querySelector(s).getBoundingClientRect()
-        const [health, sanity, clue] = ['health', 'sanity', 'clue'].map((k) => box(`.hud-foot__item--${k}`))
-        const apart = (a, b) => a.right <= b.left || a.bottom <= b.top
-        const token = document.querySelector('.hud-foot__item--health img')
-        return { health: apart(health, sanity), sanity: sanity.right <= clue.left || sanity.left >= clue.right, token: Math.abs(token.width / token.height - token.naturalWidth / token.naturalHeight) < 0.1 }
-      })
-      if (!Object.values(fit).every(Boolean)) throw new Error(`the foot does not fit: ${JSON.stringify(fit)}`)
+      await expectFit(p, 'taken')
       return expectAll(c, true)
     },
   },

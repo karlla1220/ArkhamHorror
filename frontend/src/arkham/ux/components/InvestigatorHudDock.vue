@@ -2048,14 +2048,13 @@ const tileViewChoices = computed(() =>
   width: 18px;
 }
 
-/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+/* One scale and one box for the two, each centred in it (tokens.css). */
 .hud-foot__item--health img,
 .hud-foot__item--sanity img {
   width: auto;
   height: 22px;
-}
-.hud-foot__item--sanity img {
-  height: calc(22px * var(--horror-token-height));
+  aspect-ratio: var(--damage-horror-box);
+  object-fit: contain;
 }
 
 .hud-foot__item .hud-num {
@@ -2639,9 +2638,9 @@ const tileViewChoices = computed(() =>
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: center;
-    column-gap: 10px;
+    column-gap: 3px;
     row-gap: 1px;
-    padding: 0 calc(var(--hud-seats-w, 0px) + 168px) 0 58px;
+    padding: 0 calc(var(--hud-seats-w, 0px) + 162px) 0 58px;
     border: 0;
     border-top: 2px solid var(--gothic-brass-strong);
     border-radius: 0;
@@ -2713,26 +2712,20 @@ const tileViewChoices = computed(() =>
   }
   .hud-foot__item--health img,
   .hud-foot__item--sanity img {
-    width: auto;
     height: 20px;
   }
-  .hud-foot__item--sanity img {
-    height: calc(20px * var(--horror-token-height));
-  }
-  /* The limits need the row's slack: closer together, neither token nor number squeezed.
+  /* The row is narrow, more so the more seats there are: close together, and neither token nor
+     number squeezed.
      shortcut: four seats at 390px leave no room for a two-digit limit (sanity's touches the clue
      token); stack them as below if that is ever met. */
-  .hud-identity:has(.hud-foot--taken) {
-    column-gap: 4px;
-  }
-  .hud-foot--taken .hud-foot__item--health,
-  .hud-foot--taken .hud-foot__item--sanity {
+  .hud-foot__item--health,
+  .hud-foot__item--sanity {
     gap: 1px;
     min-width: max-content;
     padding: 2px 1px;
   }
-  .hud-foot--taken .hud-foot__item--health > *,
-  .hud-foot--taken .hud-foot__item--sanity > * {
+  .hud-foot__item--health > *,
+  .hud-foot__item--sanity > * {
     flex: none;
     max-width: none;
   }
@@ -2966,16 +2959,16 @@ const tileViewChoices = computed(() =>
   }
 }
 
-/* A small phone (360px): the two with their limits do not fit side by side. Sanity goes under health,
-   in the name's place (the portrait says who). */
+/* A small phone (360px) has no room for the two side by side once the seats fill. Sanity goes under
+   health, in the name's place (the portrait says who), however many play. */
 @media (max-width: 379px) {
-  .hud-identity:has(.hud-foot--taken) .hud-ribbon {
+  .hud-ribbon {
     display: none;
   }
-  .hud-foot--taken .hud-foot__item--health {
+  .hud-foot__item--health {
     grid-row: 1;
   }
-  .hud-foot--taken .hud-foot__item--sanity {
+  .hud-foot__item--sanity {
     grid-column: 1;
   }
 }
