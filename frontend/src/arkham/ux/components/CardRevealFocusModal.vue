@@ -189,7 +189,7 @@ const isTreacheryCard = computed(
     <div v-if="liveStatsLine !== null" class="crf-stats-pill">
       {{ liveStatsLine }}<template v-if="liveAttack"><template v-if="liveStatsLine"> · </template>{{ t('hud.investigatorHud.attackShort') }}
         <span class="crf-attack"><img :src="tokenArt.damage" alt="" />{{ liveAttack.damage }}</span>
-        <span class="crf-attack crf-attack--horror"><img :src="tokenArt.horror" alt="" />{{ liveAttack.horror }}</span></template>
+        <span class="crf-attack"><img :src="tokenArt.horror" alt="" />{{ liveAttack.horror }}</span></template>
     </div>
 
     <div v-if="cardTextHtml" class="crf-rules" v-html="cardTextHtml" />
@@ -361,20 +361,22 @@ const isTreacheryCard = computed(
 .crf-attack {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   font: 400 0.9rem / 1 Arkham, Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
   vertical-align: -1px;
 }
 
-/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
+.crf-attack + .crf-attack {
+  margin-left: 6px;
+}
+
+/* One scale and one box for damage and horror (tokens.css). */
 .crf-attack img {
   width: auto;
   height: 14px;
-}
-
-.crf-attack--horror img {
-  height: calc(14px * var(--horror-token-height));
+  aspect-ratio: var(--damage-horror-box);
+  object-fit: contain;
 }
 
 .crf-rules {

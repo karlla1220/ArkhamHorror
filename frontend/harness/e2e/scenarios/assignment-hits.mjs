@@ -158,6 +158,13 @@ export const steps = [
       })
       const [taken, max, full, slots] = await health()
       expect('the slots', [full, slots], [taken, max])
+      // Damage and horror in one box each (tokens.css): nine health in one row, the buttons' tokens in line.
+      const looks = await p.evaluate(() => {
+        const sizes = (sel) => new Set([...document.querySelectorAll(`.recipient-card--investigator ${sel}`)].map((e) => `${e.offsetWidth}x${e.offsetHeight}`)).size
+        const rows = new Set([...document.querySelectorAll('.recipient-card--investigator .meter--health .meter__slot')].map((e) => e.offsetTop)).size
+        return { rows, slots: sizes('.meter__slot'), buttons: sizes('.assign-btn img') }
+      })
+      expect('the tokens', looks, { rows: 1, slots: 1, buttons: 1 })
       await soak(c, 'roland', [['investigator', 'damage']])
       await p.waitForSelector('.meter__slot--land-dmg', { timeout: 3000 })
       await p.screenshot({ path: `${c.outDir}/landing.png` })

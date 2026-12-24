@@ -172,18 +172,16 @@ const count = computed(() => items.value.length + props.state.stats.length + pro
   height: 100%;
   object-fit: contain;
 }
-/* The damage token stands the badge's height; the horror token keeps its scale (tokens.css). */
+/* One scale and one box for damage and horror, the badge's height (tokens.css). */
 .card-badge--damage,
 .card-badge--horror {
   width: auto;
 }
-.card-badge--damage > img {
-  width: auto;
-  height: var(--badge);
-}
+.card-badge--damage > img,
 .card-badge--horror > img {
   width: auto;
-  height: calc(var(--badge) * var(--horror-token-height));
+  height: var(--badge);
+  aspect-ratio: var(--damage-horror-box);
 }
 /* A use with no token art of its own: its icon on a dark coin. */
 .card-badge__coin {

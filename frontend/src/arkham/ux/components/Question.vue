@@ -1918,15 +1918,13 @@ h2 {
   background: #e9eef4;
 }
 
+/* One scale and one box for damage and horror (tokens.css). */
 .amount-choice-icon {
   flex-shrink: 0;
   width: auto;
   height: 1.15em;
-}
-
-/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
-.amount-choice--horror .amount-choice-icon {
-  height: calc(1.15em * var(--horror-token-height));
+  aspect-ratio: var(--damage-horror-box);
+  object-fit: contain;
 }
 
 .amount-input {

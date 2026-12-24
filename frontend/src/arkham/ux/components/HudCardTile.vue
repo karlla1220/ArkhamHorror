@@ -635,11 +635,9 @@ function pressAttached(card: HudTile) {
 .hud-slot-cell__meter img {
   width: auto;
   height: var(--meter-token, 12px);
-}
-
-/* The damage token sets the height; the horror token keeps its scale (tokens.css). */
-.hud-slot-cell__meter--sanity img {
-  height: calc(var(--meter-token, 12px) * var(--horror-token-height));
+  /* one scale and one box for damage and horror (tokens.css) */
+  aspect-ratio: var(--damage-horror-box);
+  object-fit: contain;
 }
 
 /* contain: size keeps the text from growing the row past the art box's height. */

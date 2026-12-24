@@ -695,22 +695,18 @@ function pick(index: number) {
 .soak-stack {
   display: inline-flex;
   align-items: center;
-  width: 78px;
+  width: 82px;
 }
-.soak-stack--sanity {
-  width: 94px;
-}
+/* One scale and one box for the two tokens, here and on the buttons (tokens.css). */
 .soak-stack img {
   width: auto;
   height: 26px;
+  aspect-ratio: var(--damage-horror-box);
+  object-fit: contain;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
 }
 .soak-stack img + img {
-  margin-left: -9px;
-}
-/* The horror token keeps the damage token's scale, here and on its button (tokens.css). */
-.soak-stack--sanity img {
-  height: calc(26px * var(--horror-token-height));
+  margin-left: -12px;
 }
 .soak-stack--empty {
   opacity: 0.3;
@@ -913,19 +909,19 @@ function pick(index: number) {
   from { opacity: 0; }
 }
 
-/* A meter: what is left in Arkham, then a slot per point on an obsidian strip. */
+/* A meter: its number in Arkham, then a slot per point on an obsidian strip. One slot for both kinds,
+   in whole pixels (a fractional one rounds differently slot by slot, and the tokens alternated in
+   size), the token centred in it at the one scale (--slot-fit); nine stand in one row. */
 .meter {
-  --slot-w: 16px;
-  --slot-h: 20px;
+  --slot-w: 19px;
+  --slot-h: 18px;
+  --slot-fit: auto 100%;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-/* Whole pixels: a fractional slot (the horror token's scale, 20.6 x 16.8) rounds differently
-   slot by slot and the tokens alternated in size. 21 x 17 is the horror token's 236 x 192. */
 .meter--sanity {
-  --slot-w: 21px;
-  --slot-h: 17px;
+  --slot-fit: auto calc(100% * var(--horror-token-height));
 }
 .meter__head {
   display: flex;
@@ -976,8 +972,8 @@ function pick(index: number) {
   align-self: flex-start;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px 8px;
+  gap: 1px;
+  padding: 4px 6px;
   border-radius: 4px;
   /* a groove cut into the panel, lit from below as by the candle */
   background:
@@ -998,7 +994,7 @@ function pick(index: number) {
 .meter__slot {
   width: var(--slot-w);
   height: var(--slot-h);
-  background: center / contain no-repeat;
+  background: center / var(--slot-fit) no-repeat;
 }
 .meter--health .meter__slot--full,
 .meter--health .meter__slot--landing,
@@ -1039,7 +1035,7 @@ function pick(index: number) {
 .meter__slot--empty {
   background: #d8c7b0;
   opacity: 0.5;
-  mask: var(--line-health) center / contain no-repeat;
+  mask: var(--line-health) center / var(--slot-fit) no-repeat;
 }
 .meter--sanity .meter__slot--empty {
   background: #c4c1ba;
@@ -1072,9 +1068,8 @@ function pick(index: number) {
 .assign-btn img {
   width: auto;
   height: 22px;
-}
-.assign-btn--horror img {
-  height: calc(22px * var(--horror-token-height));
+  aspect-ratio: var(--damage-horror-box);
+  object-fit: contain;
 }
 .assign-btn:disabled {
   opacity: 0.35;
@@ -1127,9 +1122,8 @@ function pick(index: number) {
   .soak-card-pane::before { inset: -20px -24px; }
   .soak-recipients { justify-content: center; }
   .recipient-card { width: calc(50% - 6px); min-width: 158px; padding: 8px; }
-  .meter { --slot-w: 12px; --slot-h: 15px; }
-  .meter--sanity { --slot-w: 15px; --slot-h: 13px; }
-  .meter__track { padding: 3px 5px; gap: 1px; }
+  .meter { --slot-w: 14px; --slot-h: 13px; }
+  .meter__track { padding: 3px; }
   .recipient-card__img { width: 40px; height: 51px; }
   .recipient-card__actions { grid-template-columns: 1fr; }
 }

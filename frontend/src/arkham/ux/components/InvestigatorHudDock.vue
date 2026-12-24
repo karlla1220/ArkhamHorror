@@ -2638,9 +2638,9 @@ const tileViewChoices = computed(() =>
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: center;
-    column-gap: 3px;
+    column-gap: 4px;
     row-gap: 1px;
-    padding: 0 calc(var(--hud-seats-w, 0px) + 162px) 0 58px;
+    padding: 0 calc(var(--hud-seats-w, 0px) + 162px) 0 56px;
     border: 0;
     border-top: 2px solid var(--gothic-brass-strong);
     border-radius: 0;
@@ -2720,9 +2720,13 @@ const tileViewChoices = computed(() =>
      token); stack them as below if that is ever met. */
   .hud-foot__item--health,
   .hud-foot__item--sanity {
-    gap: 1px;
+    gap: 3px;
     min-width: max-content;
-    padding: 2px 1px;
+    padding: 2px 0;
+  }
+  /* The damage token's left edge under the name's. */
+  .hud-foot__item--health {
+    margin-left: -3px;
   }
   .hud-foot__item--health > *,
   .hud-foot__item--sanity > * {
@@ -2970,6 +2974,7 @@ const tileViewChoices = computed(() =>
   }
   .hud-foot__item--sanity {
     grid-column: 1;
+    margin-left: -3px;
   }
 }
 </style>
