@@ -207,6 +207,15 @@ function loadMetadata(localeRoot) {
   return metadata
 }
 
+// Names upstream still has in English: { "packs": { code: name }, ... }, keyed like loadMetadata.
+function applyMetadataOverrides(metadata, root, sourceLocale) {
+  const file = path.join(root, 'translation-overrides', `${sourceLocale}.metadata.json`)
+  if (!fs.existsSync(file)) return
+  for (const [key, names] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) {
+    metadata[key] = new Map([...(metadata[key] ?? []), ...Object.entries(names)])
+  }
+}
+
 function parseArgs(args) {
   const options = { sourceLocale: 'zh-cn', outputLang: 'zh-cn', slim: false }
   const readValue = (option, index) => {
@@ -249,6 +258,7 @@ function main() {
   const outputFile = path.join(root, 'public', `cards_${options.outputLang}.json`)
   const englishCards = JSON.parse(fs.readFileSync(englishFile, 'utf8'))
   const metadata = loadMetadata(localeRoot)
+  applyMetadataOverrides(metadata, root, options.sourceLocale)
   const overrides = loadOverrides(root, options.sourceLocale)
   const translations = loadTranslations(localeRoot, englishCards, overrides)
   const { cards, stats } = buildLocalizedCards(englishCards, translations, metadata, overrides)
