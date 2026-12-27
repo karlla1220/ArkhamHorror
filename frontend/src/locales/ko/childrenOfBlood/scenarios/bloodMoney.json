@@ -11,7 +11,7 @@
     "gatherAdditionalSets": "추가로, 조사자가 3명 또는 4명이라면, 다음 조우 세트의 모든 카드를 모읍니다:<section class='encounter-sets grid'><div><img src='{setImgPath}/afflicted.png' /><span>고통받는 자들</span></div></section>",
     "placeLocations": "24페이지의 배치도에 따라, ‘집무실’, ‘서재’, ‘연회장’, ‘부엌’ 장소를 플레이 영역에 둡니다.",
     "foyer": "‘현관’을 (*지루한 파티*) 면이 보이도록 플레이 영역에 둡니다.",
-    "masterBedroom": "요제프의 침실을 비플레이 상태로 치워 둡니다.",
+    "masterBedroom": "‘안방’을 비플레이 상태로 치워 둡니다.",
     "balcony": "쉬움이나 보통 난이도로 플레이하고 있다면, 발코니도 비플레이 상태로 치워 둡니다. 그렇지 않다면, 그 카드를 게임에서 제거합니다.",
     "startAt": "모든 조사자는 현관에서 시작합니다.",
     "priscillaThomas": "‘프리실라 토머스’ 적을 ‘연회장’에 출현시킵니다.",
