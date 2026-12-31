@@ -156294,7 +156294,7 @@
     "name": "支払うべき代償",
     "real_name": "Pay Your Due",
     "cost": 10,
-    "text": "[rogue] 探索者専用。\n借りを返すをプレイするための追加のコストとして、君は任意の数の追加のアクションを消費しても良い。消費した追加のアクション1 つ毎に、借りを返すのコストを5 減らす。\n<b>強制</b> – 君のターンの終わりに借りを返すが君の手札にある場合: それを見せてダメージを1 点受ける。",
+    "text": "[rogue] 探索者専用。\n支払うべき代償をプレイするための追加のコストとして、君は任意の数の追加のアクションを消費しても良い。消費した追加のアクション1 つ毎に、支払うべき代償のコストを5 減らす。\n<b>強制</b> – 君のターンの終わりに支払うべき代償が君の手札にある場合: それを見せてダメージを1 点受ける。",
     "real_text": "[rogue] investigator only.\nAs an additional cost to play Pay Your Due, you may spend any number of additional actions. Reduce its cost by 5 for each additional action spent.\n<b>Forced</b> - If Pay Your Due is in your hand at the end of your turn: Reveal it and take 1 damage.",
     "quantity": 1,
     "health_per_investigator": false,
