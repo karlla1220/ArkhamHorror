@@ -27109,7 +27109,7 @@
     "name": "머릿속의 속삭임",
     "real_name": "Whispers in Your Head",
     "subname": "경악",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘머릿속의 속삭임’(좌절)을 공개하지 않고 당신의 손에 듭니다.\n당신은 능력 테스트에 능력 카드를 소모할 수 없습니다.\n[action][action]: 당신의 손에서 ‘머릿속의 속삭임’(좌절)을 버립니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘머릿속의 속삭임’(경악)을 공개하지 않고 당신의 손에 듭니다.\n당신은 능력 테스트에 능력 카드를 소모할 수 없습니다.\n[action][action]: 당신의 손에서 ‘머릿속의 속삭임’(경악)을 버립니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Whispers in Your Head (Dismay) to your hand.\nYou cannot commit skill cards to skill tests.\n[action][action]: Discard Whispers in Your Head (Dismay) from your hand.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -27206,7 +27206,7 @@
     "name": "머릿속의 속삭임",
     "real_name": "Whispers in Your Head",
     "subname": "의심",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘머릿속의 속삭임’(의혹)을 공개하지 않고 당신의 손에 듭니다.\n당신은 이벤트를 플레이할 수 없습니다.\n[action][action]: 당신의 손에서 ‘머릿속의 속삭임’(의혹)을 버립니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘머릿속의 속삭임’(의심)을 공개하지 않고 당신의 손에 듭니다.\n당신은 이벤트를 플레이할 수 없습니다.\n[action][action]: 당신의 손에서 ‘머릿속의 속삭임’(의심)을 버립니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Whispers in Your Head (Doubt) to your hand.\nYou cannot play events.\n[action][action]: Discard Whispers in Your Head (Doubt) from your hand.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -31418,7 +31418,7 @@
     "name": "광기의 선물",
     "real_name": "Gift of Madness",
     "subname": "동정",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘광기의 선물’(Pity)을 공개하지 않고 당신의 손에 듭니다.\n당신은 [[홀린]] 적을 공격할 수 없습니다.\n[action]: 치워 두었던 [[괴물]] 적 중에서 무작위로 1장을 선택하여 앞면을 보지 않고 주요목적 덱 밑에 놓습니다. 당신의 손에서 ‘광기의 선물’(Pity)을 버립니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘광기의 선물’(동정)을 공개하지 않고 당신의 손에 듭니다.\n당신은 [[홀린]] 적을 공격할 수 없습니다.\n[action]: 치워 두었던 [[괴물]] 적 중에서 무작위로 1장을 선택하여 앞면을 보지 않고 주요목적 덱 밑에 놓습니다. 당신의 손에서 ‘광기의 선물’(동정)을 버립니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Gift of Madness (Pity) to your hand.\nYou cannot attack [[Possessed]] enemies.\n[action]: Randomly choose 1 enemy from among the set-aside [[Monster]] enemies and place it beneath the act deck without looking at it. Discard Gift of Madness (Pity) from your hand.",
     "errata_date": {
       "date": "2022-08-26 00:00:00.000000",
@@ -31456,7 +31456,7 @@
     "name": "광기의 선물",
     "real_name": "Gift of Madness",
     "subname": "비참함",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘광기의 선물’(Misery)을 공개하지 않고 당신의 손에 듭니다.\n당신은 장소에 있는 [action] 기능을 격발할 수 없습니다.\n[action]: 치워 두었던 [[괴물]] 적 중에서 무작위로 1장을 선택하여 앞면을 보지 않고 주요목적 덱 밑에 놓습니다. 당신의 손에서 ‘광기의 선물’(Misery)을 버립니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘광기의 선물’(비참함)을 공개하지 않고 당신의 손에 듭니다.\n당신은 장소에 있는 [action] 기능을 격발할 수 없습니다.\n[action]: 치워 두었던 [[괴물]] 적 중에서 무작위로 1장을 선택하여 앞면을 보지 않고 주요목적 덱 밑에 놓습니다. 당신의 손에서 ‘광기의 선물’(비참함)을 버립니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Gift of Madness (Misery) to your hand.\nYou cannot trigger [action] abilities on locations.\n[action]: Randomly choose 1 enemy from among the set-aside [[Monster]] enemies and place it beneath the act deck without looking at it. Discard Gift of Madness (Misery) from your hand.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -39446,7 +39446,7 @@
     "name": "꼭두각시로 전락하다",
     "real_name": "Possession",
     "subname": "배반적",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘꼭두각시로 전락하다’(Traitorous)를 공개하지 않고 당신의 손에 듭니다.\n당신이 가진 공포가 당신의 정신력의 두 배보다 많다면, 당신은 즉시 탈락하며 <b>사망합니다</b>.\n당신은 당신이 위치한 장소에서의 능력 테스트에 이 카드를 소모해도 됩니다. 그 테스트는 자동 실패합니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘꼭두각시로 전락하다’(배반적)를 공개하지 않고 당신의 손에 듭니다.\n당신이 가진 공포가 당신의 정신력의 두 배보다 많다면, 당신은 즉시 탈락하며 <b>사망합니다</b>.\n당신은 당신이 위치한 장소에서의 능력 테스트에 이 카드를 소모해도 됩니다. 그 테스트는 자동 실패합니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Possession (Traitorous) to your hand.\nIf you have horror on you greater than twice your sanity, you are immediately eliminated and <b>killed</b>.\nYou may commit this card to a skill test at your location. That test automatically fails.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -39479,7 +39479,7 @@
     "name": "꼭두각시로 전락하다",
     "real_name": "Possession",
     "subname": "고문적",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘꼭두각시로 전락하다’(Torturous)를 공개하지 않고 당신의 손에 듭니다.\n당신이 가진 공포가 당신의 정신력의 두 배보다 많다면, 당신은 즉시 탈락하며 <b>사망합니다</b>.\n[action] 자원을 5개 소비합니다: 당신의 손에서 ‘꼭두각시로 전락하다’(Torturous)를 버립니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘꼭두각시로 전락하다’(고문적)를 공개하지 않고 당신의 손에 듭니다.\n당신이 가진 공포가 당신의 정신력의 두 배보다 많다면, 당신은 즉시 탈락하며 <b>사망합니다</b>.\n[action] 자원을 5개 소비합니다: 당신의 손에서 ‘꼭두각시로 전락하다’(고문적)를 버립니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Possession (Torturous) to your hand.\nIf you have horror on you greater than twice your sanity, you are immediately eliminated and <b>killed</b>.\n[action] Spend 5 resources: Discard Possession (Torturous) from your hand.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -39512,7 +39512,7 @@
     "name": "꼭두각시로 전락하다",
     "real_name": "Possession",
     "subname": "살인적",
-    "text": "위험. 숨김.\n<b>폭로</b> - ‘꼭두각시로 전락하다’(Murderous)를 공개하지 않고 당신의 손에 듭니다.\n당신이 가진 공포가 당신의 정신력의 두 배보다 많다면, 당신은 즉시 탈락하며 <b>사망합니다</b>.\n[action] 당신이 위치한 장소에 있는 조사자 한 명에게 피해를 2 줍니다: 당신의 손에서 ‘꼭두각시로 전락하다’(Murderous)를 버립니다.",
+    "text": "위험. 숨김.\n<b>폭로</b> - ‘꼭두각시로 전락하다’(살인적)를 공개하지 않고 당신의 손에 듭니다.\n당신이 가진 공포가 당신의 정신력의 두 배보다 많다면, 당신은 즉시 탈락하며 <b>사망합니다</b>.\n[action] 당신이 위치한 장소에 있는 조사자 한 명에게 피해를 2 줍니다: 당신의 손에서 ‘꼭두각시로 전락하다’(살인적)를 버립니다.",
     "real_text": "Peril. Hidden.\n<b>Revelation</b> - Secretly add Possession (Murderous) to your hand.\nIf you have horror on you greater than twice your sanity, you are immediately eliminated and <b>killed</b>.\n[action] Deal 2 damage to an investigator at your location: Discard Possession (Murderous) from your hand.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -49561,7 +49561,7 @@
       "imagesrc": "/bundles/cards/70033b.png",
       "spoiler": 1
     },
-    "flavor": "In your chamber, you see a set of arcane runes etched upon the wall. If you can decode them and set them in the correct order, perhaps it will change something…",
+    "flavor": "",
     "back_name": "미궁 깊숙한 곳…"
   },
   {
@@ -49667,7 +49667,7 @@
       "imagesrc": "/bundles/cards/70034b.png",
       "spoiler": 1
     },
-    "flavor": "With a sudden flash of light, a rift begins to open in the wall nearby, energy slowly coalescing into the shape of a portal. It is too small to enter now, but soon it will be large enough for a person to step through…",
+    "flavor": "",
     "back_name": "미궁 깊숙한 곳…"
   },
   {
@@ -49773,7 +49773,7 @@
       "imagesrc": "/bundles/cards/70035b.png",
       "spoiler": 1
     },
-    "flavor": "You find a ventilation shaft through which you can fit one or more important items…",
+    "flavor": "",
     "back_name": "미궁 깊숙한 곳…"
   },
   {
@@ -49879,7 +49879,7 @@
       "imagesrc": "/bundles/cards/70036b.png",
       "spoiler": 1
     },
-    "flavor": "Glowing words appear on your group’s note as though written by an unseen entity. It reads: “Worry not. I shall give your friends a chance to escape. All you have to do is perish at their expense, and they will be given the means to escape. Just write ‘I choose death’ on this note here, and the deed will be done.”",
+    "flavor": "",
     "back_name": "미궁 깊숙한 곳…"
   },
   {
@@ -49985,7 +49985,7 @@
       "imagesrc": "/bundles/cards/70037b.png",
       "spoiler": 1
     },
-    "flavor": "You notice a doorway in your chamber that wasn’t there before. On the other side, the hall is pitch black. Where does it lead?",
+    "flavor": "",
     "back_name": "미궁 깊숙한 곳…"
   },
   {
@@ -50091,7 +50091,7 @@
       "imagesrc": "/bundles/cards/70038b.png",
       "spoiler": 1
     },
-    "flavor": "In your chamber, you see three lines of strange glyphs etched upon the wall. One line seems brighter than the others.",
+    "flavor": "",
     "back_name": "미궁 깊숙한 곳…"
   },
   {
@@ -164605,7 +164605,7 @@
     "name": "공허 키메라",
     "real_name": "Void Chimera",
     "subname": "포악한 부리",
-    "text": "‘순찰’([[험지]] 장소 중 조사자가 가장 많은 곳). 보복.\n‘공허 키메라’ <i>(Fellbeak)</i>는 +1 [per_investigator] 체력을 얻습니다.",
+    "text": "‘순찰’([[험지]] 장소 중 조사자가 가장 많은 곳). 보복.\n‘공허 키메라’ <i>(포악한 부리)</i>는 +1 [per_investigator] 체력을 얻습니다.",
     "real_text": "Patrol ([[Wilderness]] location with the most investigators). Retaliate.\nVoid Chimera <i>(Fellbeak)</i> gets +1 [per_investigator] health.",
     "quantity": 1,
     "health": 2,
@@ -164643,7 +164643,7 @@
     "name": "공허 키메라",
     "real_name": "Void Chimera",
     "subname": "귀청을 찢는 괴물",
-    "text": "경계. 사냥꾼.\n‘공허 키메라’ <i>(Earsplitter)</i>는 +1 [per_investigator] 체력을 얻습니다.",
+    "text": "경계. 사냥꾼.\n‘공허 키메라’ <i>(귀청을 찢는 괴물)</i>는 +1 [per_investigator] 체력을 얻습니다.",
     "real_text": "Alert. Hunter.\nVoid Chimera <i>(Earsplitter)</i> gets +1 [per_investigator] health.",
     "quantity": 1,
     "health": 3,
@@ -164681,7 +164681,7 @@
     "name": "공허 키메라",
     "real_name": "Void Chimera",
     "subname": "선혈포식자",
-    "text": "사냥꾼.\n‘공허 키메라’ <i>(Gorefeaster)</i>는 +1 [per_investigator] 체력을 얻습니다.\n<b>강제</b> - ‘공허 키메라’ <i>(Gorefeaster)</i>가 당신을 공격한 후: 당신의 덱 맨 위 카드를 1장 확인해 봅니다. 그 카드가 약점이 아니라면, 비플레이 상태로 치워 둡니다(현실에서 말소됩니다). 그런 다음 ‘공허 키메라’ <i>(Gorefeaster)</i>에게서 말소된 그 카드의 인쇄된 비용만큼 피해를 회복시킵니다.",
+    "text": "사냥꾼.\n‘공허 키메라’ <i>(선혈포식자)</i>는 +1 [per_investigator] 체력을 얻습니다.\n<b>강제</b> - ‘공허 키메라’ <i>(선혈포식자)</i>가 당신을 공격한 후: 당신의 덱 맨 위 카드를 1장 확인해 봅니다. 그 카드가 약점이 아니라면, 비플레이 상태로 치워 둡니다(현실에서 말소됩니다). 그런 다음 ‘공허 키메라’ <i>(선혈포식자)</i>에게서 말소된 그 카드의 인쇄된 비용만큼 피해를 회복시킵니다.",
     "real_text": "Hunter.\nVoid Chimera <i>(Gorefeaster)</i> gets +1 [per_investigator] health.\n<b>Forced</b> - After Void Chimera <i>(Gorefeaster)</i> attacks you: Look at the top card of your deck. If it is not a weakness, set it aside, out of play, as a hollow, and heal damage from Void Chimera <i>(Gorefeaster)</i> equal to that hollow's printed cost.",
     "quantity": 1,
     "health": 4,
@@ -164719,7 +164719,7 @@
     "name": "공허 키메라",
     "real_name": "Void Chimera",
     "subname": "포악한 사냥개",
-    "text": "사냥꾼.\n‘공허 키메라’ <i>(Fellhound)</i>는 +1 [per_investigator] 체력을 얻습니다.\n당신이 ‘공허 키메라’ <i>(Fellhound)</i>를 공격하거나 회피 시도하는 동안, 당신이 소유한 치워 두었던 현실에서 말소된 카드가 있다면, 그 적은 ‘경계’와 ‘보복’ 키워드를 획득합니다.",
+    "text": "사냥꾼.\n‘공허 키메라’ <i>(포악한 사냥개)</i>는 +1 [per_investigator] 체력을 얻습니다.\n당신이 ‘공허 키메라’ <i>(포악한 사냥개)</i>를 공격하거나 회피 시도하는 동안, 당신이 소유한 치워 두었던 현실에서 말소된 카드가 있다면, 그 적은 ‘경계’와 ‘보복’ 키워드를 획득합니다.",
     "real_text": "Hunter.\nVoid Chimera <i>(Fellhound)</i> gets +1 [per_investigator] health.\nWhile you are attacking or attempting to evade Void Chimera <i>(Fellhound)</i>, if you own any set-aside hollows, it gains alert and retaliate.",
     "quantity": 1,
     "health": 2,
@@ -209661,7 +209661,7 @@
     "name": "흑요석 갈퀴",
     "real_name": "Obsidian Claw",
     "subname": "신속함",
-    "text": "이 카드는 플레이 영역에서 나갈 수 없습니다. <i>(속도)</i> 면이 보이도록 플레이 영역에 들어옵니다.\n[fast] 당신의 차례 동안, 이 카드를 소진하고 최대 2칸까지 떨어진 장소 한 곳을 선택합니다: 선택한 장소로 이동합니다.\n[tdc_rune_a] · [tdc_rune_p] · [tdc_rune_m] · [tdc_rune_e] · [tdc_rune_b] · [tdc_rune_c]\n[fast]: 이 카드를 뒤집습니다. (라운드당 최대 1번.)",
+    "text": "이 카드는 플레이 영역에서 나갈 수 없습니다. <i>(신속함)</i> 면이 보이도록 플레이 영역에 들어옵니다.\n[fast] 당신의 차례 동안, 이 카드를 소진하고 최대 2칸까지 떨어진 장소 한 곳을 선택합니다: 선택한 장소로 이동합니다.\n[tdc_rune_a] · [tdc_rune_p] · [tdc_rune_m] · [tdc_rune_e] · [tdc_rune_b] · [tdc_rune_c]\n[fast]: 이 카드를 뒤집습니다. (라운드당 최대 1번.)",
     "real_text": "Cannot leave play. Enters play <i>(Speed)</i> side faceup.\n[fast] During your turn, exhaust this card and choose a location up to 2 connections away: Move to the chosen location.\n[tdc_rune_a] · [tdc_rune_p] · [tdc_rune_m] · [tdc_rune_e] · [tdc_rune_b] · [tdc_rune_c]\n[fast]: Flip this card. (Max once per round.)",
     "quantity": 1,
     "health_per_investigator": false,
@@ -209764,7 +209764,7 @@
     "name": "흑요석 갈퀴",
     "real_name": "Obsidian Claw",
     "subname": "강력함",
-    "text": "이 카드는 플레이 영역에서 나갈 수 없습니다. <i>(속도)</i> 면이 보이도록 플레이 영역에 들어옵니다.\n[action] ‘흑요석 갈퀴’를 소진합니다: <b>전투.</b> 당신은 이번 공격에서 당신의 [combat] 대신 [agility]을 사용해도 되며, +1 능력값을 얻습니다. 공격받은 적이 소진 상태라면, 이번 공격은 +1 피해를 줍니다.\n[fast]: 이 카드를 뒤집습니다. (라운드당 최대 1번.)",
+    "text": "이 카드는 플레이 영역에서 나갈 수 없습니다. <i>(신속함)</i> 면이 보이도록 플레이 영역에 들어옵니다.\n[action] ‘흑요석 갈퀴’를 소진합니다: <b>전투.</b> 당신은 이번 공격에서 당신의 [combat] 대신 [agility]을 사용해도 되며, +1 능력값을 얻습니다. 공격받은 적이 소진 상태라면, 이번 공격은 +1 피해를 줍니다.\n[fast]: 이 카드를 뒤집습니다. (라운드당 최대 1번.)",
     "real_text": "Cannot leave play. Enters play <i>(Speed)</i> side faceup.\n[action] Exhaust Obsidian Claw: <b>Fight.</b> You may use your [agility] instead of your [combat] and get +1 skill value for this attack. If the attacked enemy is exhausted, this attack deals +1 damage.\n[fast]: Flip this card. (Max once per round.)",
     "quantity": 1,
     "health_per_investigator": false,
@@ -218943,7 +218943,7 @@
     "code": "11660",
     "name": "공중 폭포",
     "real_name": "Aerial Waterfall",
-    "text": "[fast] 당신의 차례 동안, 단서를 1개 소비합니다: 아무 공개된 [[정상]] 장소 한 곳을 선택하여 그곳으로 이동합니다. (라운드당 1번 한정.)\n[action] 단서를 1 [per_investigator] 개 소비합니다: 치워 두었던 ‘흑요석 갈퀴’ 이야기 자산을 <i>(속도)</i> 면이 보이도록 하여 조사자 한 명의 플레이 영역에 두고 그 조사자가 조종합니다.",
+    "text": "[fast] 당신의 차례 동안, 단서를 1개 소비합니다: 아무 공개된 [[정상]] 장소 한 곳을 선택하여 그곳으로 이동합니다. (라운드당 1번 한정.)\n[action] 단서를 1 [per_investigator] 개 소비합니다: 치워 두었던 ‘흑요석 갈퀴’ 이야기 자산을 <i>(신속함)</i> 면이 보이도록 하여 조사자 한 명의 플레이 영역에 두고 그 조사자가 조종합니다.",
     "real_text": "[fast] During your turn, spend 1 clue: Choose any revealed [[Summit]] location and move to it. (Limit once per round.)\n[action] Spend 1 [per_investigator] clues: Put the set-aside Obsidian Claw story asset into play under control of any investigator, <i>(Speed)</i> side faceup.",
     "quantity": 1,
     "shroud": 4,
@@ -240364,7 +240364,7 @@
     "name": "즈부라모아르테의 선택받은 자",
     "real_name": "Chosen of Zburamoarte",
     "subname": "굶주림과 싸우기",
-    "text": "영속. 보상.\n‘즈부라모아르테의 선택받은 자’는 <i>(‘굶주림과 싸우기’)</i> 면이 보이도록 게임을 시작합니다.\n<b>강제</b> - 게임을 시작할 때: 이번 게임 동안 혼돈 주머니에 [blood] 토큰을 5개 추가합니다.\n모든 조사자는 능력 테스트 동안 공개된 각 [blood] 토큰을 “-1. 다른 혼돈 토큰을 하나 더 공개합니다. 이번 테스트를 해결한 후, ‘즈부라모아르테의 선택받은 자’ 자산을 <i>(먹이를 강요받은)</i> 면이 보이도록 뒤집고, 이 토큰을 그 위에 봉인합니다.”로 취급합니다.",
+    "text": "영속. 보상.\n‘즈부라모아르테의 선택받은 자’는 <i>(굶주림과 싸우기)</i> 면이 보이도록 게임을 시작합니다.\n<b>강제</b> - 게임을 시작할 때: 이번 게임 동안 혼돈 주머니에 [blood] 토큰을 5개 추가합니다.\n모든 조사자는 능력 테스트 동안 공개된 각 [blood] 토큰을 “-1. 다른 혼돈 토큰을 하나 더 공개합니다. 이번 테스트를 해결한 후, ‘즈부라모아르테의 선택받은 자’ 자산을 <i>(허기에 사로잡힌 자)</i> 면이 보이도록 뒤집고, 이 토큰을 그 위에 봉인합니다.”로 취급합니다.",
     "real_text": "Permanent. Reward.\nChosen of Zburamoarte begins the game <i>(Fighting the Hunger)</i> side faceup.\n<b>Forced</b> - When the game begins: Add 5 [blood] tokens to the chaos bag for the duration of the game.\nEach investigator treats each [blood] token revealed during a skill test as \"-1. Reveal another token. After this test resolves, flip the Chosen of Zburamoarte asset, <i>(Compelled to Feed)</i> side faceup, and seal this token on it.\"",
     "quantity": 1,
     "xp": 0,
