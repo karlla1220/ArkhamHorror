@@ -62836,6 +62836,7 @@
     "shroud": 4,
     "clues": 1,
     "health_per_investigator": false,
+    "victory": 1,
     "real_slot": "",
     "traits": "Miskatonic.",
     "real_traits": "Miskatonic.",
