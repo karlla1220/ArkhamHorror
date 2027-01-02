@@ -239759,9 +239759,10 @@
     "is_unique": false,
     "permanent": false,
     "double_sided": true,
-    "back_text": "[action]: シナリオリファレンスカードの下に置かれた<ruby>[[民間人]]<rt>Civilian</rt></ruby>属性の敵1 体を、このロケーションに置く。\n[action]: <b>離脱。</b> 君は命からがら脱出する。",
+    "back_text": "[action]: このロケーションに居る<ruby>[[民間人]]<rt>Civilian</rt></ruby>属性の敵1 体を、シナリオリファレンスカードの下に置く。\n[action]: <b>離脱。</b> 君は命からがら脱出する。",
     "url": "https://arkhamdb.com/card/13076",
-    "spoiler": 1
+    "spoiler": 1,
+    "back_subname": "血塗れの夜"
   },
   {
     "pack_code": "cob",

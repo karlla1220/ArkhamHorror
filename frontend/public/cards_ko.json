@@ -239791,7 +239791,7 @@
     "is_unique": false,
     "permanent": false,
     "double_sided": true,
-    "back_text": "[action]: 이 장소에 [[민간인]] 적 1장을 시나리오 참조 카드 밑에 놓습니다.\n[action]: <b>후퇴.</b> 당신은 목숨을 건지고 탈출합니다.",
+    "back_text": "[action]: 이 장소에 있는 [[민간인]] 적 1장을 시나리오 참조 카드 밑에 놓습니다.\n[action]: <b>후퇴.</b> 당신은 목숨을 건지고 탈출합니다.",
     "url": "https://arkhamdb.com/card/13076",
     "spoiler": 1
   },
