@@ -117728,8 +117728,8 @@
     "code": "86024b",
     "name": "중추 차원",
     "real_name": "Hub Dimension",
-    "subname": "파괴로의 관문",
-    "text": "‘중추 차원’은 부착물을 가질 수 없습니다.\n‘중추 차원’은 각 [[의식터]]로 이어져 있으며, 그 반대도 마찬가지입니다.\n[action]: [willpower] (2) 또는 [intellect] (2)를 테스트합니다. 성공하면, 단서를 3개 소비하거나 ‘중추 차원’ 주변에서 단서를 2개 제거하여 [[고대의 존재]] 적 하나에게 피해를 2 줍니다(난이도를 넘어선 차이 3 이상으로 성공하면, 그 대신 피해를 3 줍니다).",
+    "subname": "봉인 해제",
+    "text": "‘중추 차원’ 주변에 단서가 6 [per_investigator]개 이상 있는 동안, 당신의 그룹은 “중추 차원을 봉인 완료”한 상태입니다.",
     "real_text": "Hub Dimension cannot have attachments.\nHub Dimension is connected to each [[Ritual Site]], and vice versa.\n[action]: Test [willpower] (2) or [intellect] (2). If you succeed, spend 3 clues or remove 2 clues from around Hub Dimension to deal 2 damage to an [[Ancient One]] enemy (if you succeed by 3 or more, instead deal 3 damage).",
     "quantity": 1,
     "shroud": 6,
@@ -117745,8 +117745,9 @@
     "url": "https://arkhamdb.com/card/86024b",
     "imagesrc": "/bundles/cards/86024b.png",
     "spoiler": 1,
-    "back_text": "‘중추 차원’ 주변에 단서가 6 [per_investigator]개 이상 있는 동안, 당신의 그룹은 “중추 차원을 봉인 완료”한 상태입니다.",
-    "back_flavor": "중력이 기괴하게 뒤틀린 유체 차원의 거대한 우주 터널망이 거미줄처럼 펼쳐져 있습니다."
+    "back_text": "",
+    "back_flavor": "",
+    "flavor": "중력이 기괴하게 뒤틀린 유체 차원의 거대한 우주 터널망이 거미줄처럼 펼쳐져 있습니다."
   },
   {
     "pack_code": "wog",
