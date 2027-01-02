@@ -239778,6 +239778,7 @@
     "name": "현관",
     "real_name": "Foyer",
     "subname": "지루한 파티",
+    "back_subname": "피의 밤",
     "text": "[action]: <b>승점 X점</b>이 적혀 있지 않은 공개된 각 장소에, <i>(토큰 저장소에서)</i> 단서를 1개씩 단서 한계값에 도달할 때까지 놓습니다.\n[action]: <b>후퇴.</b> 당신은 애초에 파티를 즐기는 사람이 아니었습니다.",
     "real_text": "[action]: Place 1 clue <i>(from the token pool)</i> on each revealed location without <b>victory X</b>, up to its clue threshold.\n[action]: <b>Resign.</b> You never were a party person.",
     "quantity": 1,
