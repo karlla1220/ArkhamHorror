@@ -117705,9 +117705,9 @@
     "code": "86024b",
     "name": "ハブ次元",
     "real_name": "Hub Dimension",
-    "subname": "破壊への門",
-    "text": "ハブ次元はアタッチメントを持つことができない。\n ハブ次元は各<ruby>[[儀式の場]]<rt>Ritual Site</rt></ruby>と接続しており、その逆も同様である。\n [action]: [willpower](2)か[intellect](2)のスキルチェックを行う。成功の場合、クルートークンを3 個消費するか、ハブ次元の周囲からクルートークンを2 個取り除き、<ruby>[[エンシェント・ワン]]<rt>Ancient One</rt></ruby>の敵にダメージを2 点与える(3 点以上の差で成功した場合は、代わりに3 点のダメージを与える)。",
-    "real_text": "Hub Dimension cannot have attachments.\nHub Dimension is connected to each [[Ritual Site]], and vice versa.\n[action]: Test [willpower] (2) or [intellect] (2). If you succeed, spend 3 clues or remove 2 clues from around Hub Dimension to deal 2 damage to an [[Ancient One]] enemy (if you succeed by 3 or more, instead deal 3 damage).",
+    "subname": "封印解除",
+    "text": "ハブ次元の周囲に6[per_investigator]以上のクルートークンがある場合、君たちのグループは「ハブ次元が封印された」状態になる。",
+    "real_text": "While there are 6 [per_investigator] or more clues around Hub Dimension, your group has \"sealed off the Hub Dimension.\"",
     "quantity": 1,
     "shroud": 6,
     "clues": 0,
@@ -117722,8 +117722,7 @@
     "url": "https://arkhamdb.com/card/86024b",
     "imagesrc": "/bundles/cards/86024b.png",
     "spoiler": 1,
-    "back_text": "ハブ次元の周囲に6[per_investigator]以上のクルートークンがある場合、君たちのグループは「ハブ次元が封印された」状態になる。",
-    "back_flavor": "広大な宇宙の隧道網が広がる。そこでは重力が歪められ、星幽の次元が織りなす非現実的な網の目を成している。"
+    "flavor": "広大な宇宙の隧道網が広がる。そこでは重力が歪められ、星幽の次元が織りなす非現実的な網の目を成している。"
   },
   {
     "pack_code": "wog",
@@ -239760,9 +239759,10 @@
     "is_unique": false,
     "permanent": false,
     "double_sided": true,
-    "back_text": "[action]: シナリオリファレンスカードの下に置かれた<ruby>[[民間人]]<rt>Civilian</rt></ruby>属性の敵1 体を、このロケーションに置く。\n[action]: <b>離脱。</b> 君は命からがら脱出する。",
+    "back_text": "[action]: このロケーションに居る<ruby>[[民間人]]<rt>Civilian</rt></ruby>属性の敵1 体を、シナリオリファレンスカードの下に置く。\n[action]: <b>離脱。</b> 君は命からがら脱出する。",
     "url": "https://arkhamdb.com/card/13076",
-    "spoiler": 1
+    "spoiler": 1,
+    "back_subname": "血塗れの夜"
   },
   {
     "pack_code": "cob",

@@ -637,7 +637,7 @@
     },
     "icebreakerLanding": {
       "removeFrost": "혼돈 주머니에서 {'{'}frost{'}'} 토큰 1개 제거",
-      "recordSmallRadio": "캠페인 기록지의 \"회수한 물자\" 항목에 소형 무선 통신장치 기록"
+      "recordSmallRadio": "캠페인 기록지의 \"수복한 물자\" 항목에 소형 무선 통신장치 기록"
     },
     "idolOfXanatosWatcherBeyondTime": {
       "cancel1Damage": "피해 1 취소",
@@ -1594,8 +1594,8 @@
     },
     "ravenousMyconidUnidentified": {
       "searchForUncannyGrowth": "결속 카드에서 ‘기괴한 생장’을 찾아 손으로 가져옵니다.",
-      "classifyNewSpecies": "모든 성장 토큰을 자원으로서 당신의 자원 저장소로 옮깁니다. 캠페인 기록지에 \"당신은 새로운 종을 분류했다\"라고 기록합니다",
-      "moveEachGrowth": "모든 성장 토큰을 자원으로서 당신의 자원 저장소로 옮깁니다. 캠페인 기록지에 \"당신은 새로운 종을 분류했다\"라고 기록합니다",
+      "classifyNewSpecies": "모든 성장 토큰을 자원으로서 당신의 자원 저장소로 옮깁니다. 캠페인 기록지에 \"당신은 새로운 생물 종을 분류해냈다\"라고 기록합니다",
+      "moveEachGrowth": "모든 성장 토큰을 자원으로서 당신의 자원 저장소로 옮깁니다. 캠페인 기록지에 \"당신은 새로운 생물 종을 분류해냈다\"라고 기록합니다",
       "search": "결속 카드에서 ‘기괴한 생장’을 찾아 손으로 가져옵니다."
     },
     "scientificTheory1": {

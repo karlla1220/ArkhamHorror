@@ -29,13 +29,13 @@
     }
   },
   "remembered": {
-    "foundTheProcess": "의식을 전이시키는 과정을 알아냈다.",
-    "dissectedAnOrgan": "신체 기관을 해부했다.",
-    "interviewedASubject": "취조당한 포로를 조사했다.",
-    "realizedWhatYearItIs": "지금이 어느 시간대인지 알아냈다.",
-    "activatedTheDevice": "장치를 가동했다.",
-    "readAboutEarth": "지구에 관한 기록물을 읽었다.",
-    "sawAFamiliarSpecimen": "익숙한 표본을 봤다."
+    "foundTheProcess": "의식 전이 과정을 알아냈다.",
+    "dissectedAnOrgan": "장기를 해부했다.",
+    "interviewedASubject": "피험자를 면담했다.",
+    "realizedWhatYearItIs": "지금이 몇 년도인지 깨달았다.",
+    "activatedTheDevice": "장치를 작동시켰다.",
+    "readAboutEarth": "지구에 관해 읽었다.",
+    "sawAFamiliarSpecimen": "익숙한 표본을 보았다."
   },
   "intro": {
     "label": {
