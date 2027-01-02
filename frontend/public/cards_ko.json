@@ -54247,7 +54247,7 @@
     "code": "04252",
     "name": "이스의 행성계 모형",
     "real_name": "Yithian Orrery",
-    "text": "[action][action] ‘이스의 행성계 모형’에 단서가 하나도 없다면: 당신은 “realized what year it is.”라고 기억합니다.\n당신이 ‘이스의 행성계 모형’에 있는 동안, 당신이 손에 들 수 있는 카드 장수 제한이 2만큼 늘어납니다.",
+    "text": "[action][action] ‘이스의 행성계 모형’에 단서가 하나도 없다면: 당신은 “지금이 몇 년도인지 깨달았다”라고 기억합니다.\n당신이 ‘이스의 행성계 모형’에 있는 동안, 당신이 손에 들 수 있는 카드 장수 제한이 2만큼 늘어납니다.",
     "real_text": "[action][action] If there are no clues on Yithian Orrery: Remember that you \"realized what year it is.\"\nWhile you are in the Yithian Orrery, increase your maximum hand size by 2.",
     "quantity": 1,
     "shroud": 4,
@@ -55430,7 +55430,7 @@
     "real_slot": "",
     "traits": "고대. 동굴. 요스.",
     "real_traits": "Ancient. Cave. Yoth.",
-    "flavor": "It had been built in imitation of certain temples depicted in the vaults of Zin, to house a very terrible black toad-idol… – H. P. Lovecraft and Zealia Bishop, <u>뱀의 도시</u>",
+    "flavor": "그곳은 진의 지하 공동에 묘사된 어떤 신전들을 본떠, 몹시도 끔찍한 검은 두꺼비 우상을 모시기 위해 지어진 곳이었다… - H. P. 러브크래프트, 질리아 비숍, <u>고분</u>",
     "illustrator": "Stanislav Dikolenko",
     "is_unique": false,
     "permanent": false,
@@ -89383,7 +89383,7 @@
       "imagesrc": "/bundles/cards/06132b.png",
       "spoiler": 1
     },
-    "back_text": "Veiled.\n<b>Forced</b> - After you reveal a [skull] or [cultist] token while investigating Ruins of Ib: Discard an asset you control."
+    "back_text": ""
   },
   {
     "pack_code": "sfk",
@@ -112350,7 +112350,7 @@
     "imagesrc": "/bundles/cards/07057.png",
     "spoiler": 1,
     "backimagesrc": "/bundles/cards/07057b.png",
-    "back_flavor": "The town of Innsmouth grows more and more hostile with each day that passes. The townsfolk have caught on to your presence, and perhaps even the reason for your visit."
+    "back_flavor": ""
   },
   {
     "pack_code": "tic",
@@ -117621,7 +117621,7 @@
     "name": "중추 차원",
     "real_name": "Hub Dimension",
     "subname": "파괴로의 관문",
-    "text": "‘중추 차원’은 부착물을 가질 수 없습니다.\n‘중추 차원’은 각 [[의식터]]로 이어져 있으며, 그 반대도 마찬가지입니다.\n[action]: [willpower] (2) 또는 [intellect] (2)을 테스트합니다. 성공하면, ‘중추 차원’ 주변에서 단서를 3개 소비하거나 단서를 2개 제거하여 [[고대의 존재]] 적 하나에게 피해를 2 줍니다(난이도를 넘어선 차이 3 이상으로 성공하면, 그 대신 피해를 3 줍니다).",
+    "text": "‘중추 차원’은 부착물을 가질 수 없습니다.\n‘중추 차원’은 각 [[의식터]]로 이어져 있으며, 그 반대도 마찬가지입니다.\n[action]: [willpower] (2) 또는 [intellect] (2)를 테스트합니다. 성공하면, 단서를 3개 소비하거나 ‘중추 차원’ 주변에서 단서를 2개 제거하여 [[고대의 존재]] 적 하나에게 피해를 2 줍니다(난이도를 넘어선 차이 3 이상으로 성공하면, 그 대신 피해를 3 줍니다).",
     "real_text": "Hub Dimension cannot have attachments.\nHub Dimension is connected to each [[Ritual Site]], and vice versa.\n[action]: Test [willpower] (2) or [intellect] (2). If you succeed, spend 3 clues or remove 2 clues from around Hub Dimension to deal 2 damage to an [[Ancient One]] enemy (if you succeed by 3 or more, instead deal 3 damage).",
     "quantity": 1,
     "shroud": 6,
@@ -117633,7 +117633,7 @@
     "is_unique": false,
     "permanent": false,
     "double_sided": true,
-    "back_text": "‘중추 차원’ 주변에 단서가 6 [per_investigator] 이상 있는 동안, 조사자들은 “‘중추 차원’을 봉인 완료했습니다.”",
+    "back_text": "‘중추 차원’ 주변에 단서가 6 [per_investigator]개 이상 있는 동안, 당신의 그룹은 “중추 차원을 봉인 완료”한 상태입니다.",
     "back_flavor": "중력이 기괴하게 뒤틀린 유체 차원의 거대한 우주 터널망이 거미줄처럼 펼쳐져 있습니다.",
     "octgn_id": "ef7c213f-651c-4492-99f7-fb3bf4032af6",
     "url": "https://arkhamdb.com/card/86024",
@@ -117726,10 +117726,10 @@
     "myriad": false,
     "encounter_position": 24,
     "code": "86024b",
-    "name": "Hub Dimension",
+    "name": "중추 차원",
     "real_name": "Hub Dimension",
-    "subname": "Gateway to Destruction",
-    "text": "Hub Dimension cannot have attachments.\nHub Dimension is connected to each [[Ritual Site]], and vice versa.\n[action]: Test [willpower] (2) or [intellect] (2). If you succeed, spend 3 clues or remove 2 clues from around Hub Dimension to deal 2 damage to an [[Ancient One]] enemy (if you succeed by 3 or more, instead deal 3 damage).",
+    "subname": "파괴로의 관문",
+    "text": "‘중추 차원’은 부착물을 가질 수 없습니다.\n‘중추 차원’은 각 [[의식터]]로 이어져 있으며, 그 반대도 마찬가지입니다.\n[action]: [willpower] (2) 또는 [intellect] (2)를 테스트합니다. 성공하면, 단서를 3개 소비하거나 ‘중추 차원’ 주변에서 단서를 2개 제거하여 [[고대의 존재]] 적 하나에게 피해를 2 줍니다(난이도를 넘어선 차이 3 이상으로 성공하면, 그 대신 피해를 3 줍니다).",
     "real_text": "Hub Dimension cannot have attachments.\nHub Dimension is connected to each [[Ritual Site]], and vice versa.\n[action]: Test [willpower] (2) or [intellect] (2). If you succeed, spend 3 clues or remove 2 clues from around Hub Dimension to deal 2 damage to an [[Ancient One]] enemy (if you succeed by 3 or more, instead deal 3 damage).",
     "quantity": 1,
     "shroud": 6,
@@ -117745,8 +117745,8 @@
     "url": "https://arkhamdb.com/card/86024b",
     "imagesrc": "/bundles/cards/86024b.png",
     "spoiler": 1,
-    "back_text": "While there are 6 [per_investigator] or more clues around Hub Dimension, your group has \"sealed off the Hub Dimension.\"",
-    "back_flavor": "A vast network of cosmic tunnels where gravity is warped in a surreal web of astral dimensions."
+    "back_text": "‘중추 차원’ 주변에 단서가 6 [per_investigator]개 이상 있는 동안, 당신의 그룹은 “중추 차원을 봉인 완료”한 상태입니다.",
+    "back_flavor": "중력이 기괴하게 뒤틀린 유체 차원의 거대한 우주 터널망이 거미줄처럼 펼쳐져 있습니다."
   },
   {
     "pack_code": "wog",
@@ -161499,7 +161499,7 @@
     "quantity": 1,
     "doom": 11,
     "health_per_investigator": false,
-    "flavor": "Scarlet light drowns the city. Somewhere, La Chica Roja's rival lies in wait, hoping to claim the final pieces of the Key for himself.",
+    "flavor": "진홍빛 광채가 도시를 뒤덮습니다. 라 치카 로하의 경쟁자가 열쇠의 마지막 조각들을 차지하려고 어딘가에 숨어 때를 기다리고 있습니다.",
     "illustrator": "Borja Pindado",
     "is_unique": false,
     "permanent": false,
@@ -173049,7 +173049,7 @@
     "permanent": false,
     "double_sided": true,
     "back_text": "<b>이 주요목적이 목표를 통해 진행된 경우:</b><blockquote><i>“잠깐만요.” 장은 몸을 추스르며 말합니다. 그의 눈동자가 뒤집히더니, 떨리는 몸이 당신의 품으로 쓰러집니다. 주변을 감돌던 영적인 기운이 잦아드는 듯합니다.</i></blockquote>플레이 상태인 ‘탐욕스러운 영혼’ 적을 모두 찾아 승점 더미에 둡니다. <b>(→R1)</b><hr><b>그렇지 않은 경우:</b><blockquote><i>“너무 심해요!” 장은 피가 흐르는 귀를 두 손으로 감싸며 비명을 지릅니다. 바람이 휩쓸고 지나가는 언덕 위로 귀청을 찢는 듯한 괴성이 울려 퍼지고, 당신과 장은 현장에서 황급히 달아납니다.</i></blockquote>‘짐 컬버’는 ‘저편’에 남아 있는 ‘이단자’ 적마다 정신적 트라우마를 1씩 겪습니다(최소 1개는 겪습니다). 탈락하지 않은 다른 모든 조사자는 쓰러지고, 정신적 트라우마를 1씩 겪습니다. <b>(→R2)</b>",
-    "back_flavor": "Soft chanting guides you to a gloomy clearing near the abandoned chapel. A circle of witchweed surrounds the clearing, swaying gently in the breeze. At the center of the clearing, a cloaked woman kneels in front of an unmarked grave, far from the remainder of the graveyard. You watch in quiet for a few minutes while the woman sings an old, somber melody. It reminds you somewhat of a child's lullaby - soothing, but with a dark gravity that betrays its purpose. As soon as the song ends, the woman's cloak dissolves into mist, and she vanishes in a swirl of shadows.",
+    "back_flavor": "나직한 주문 소리가 당신을 버려진 예배당 근처의 음산한 공터로 이끕니다. 공터 둘레에는 마녀풀이 원을 이루고 서서 산들바람에 부드럽게 일렁입니다. 공터 한가운데, 묘지의 나머지 구역과는 뚝 떨어진 곳에서 망토를 두른 한 여자가 묘비명 없는 무덤 앞에 무릎을 꿇고 있습니다. 당신은 숨을 죽인 채 몇 분간 지켜봅니다. 여자는 오래되고 구슬픈 선율을 노래합니다. 어딘지 아이를 재우는 자장가를 닮아 마음을 달래 주지만, 그 밑에 깔린 어두운 무게가 노래의 속뜻을 드러냅니다. 노래가 끝나자마자 여자의 망토가 안개처럼 흩어지더니, 여자는 소용돌이치는 그림자 속으로 사라집니다.",
     "back_name": "혼령의 폭풍",
     "octgn_id": "425ce02a-8893-4ea9-a61c-93aaf21fbcb9",
     "url": "https://arkhamdb.com/card/90056",
@@ -192121,7 +192121,7 @@
     "code": "10627",
     "name": "방해물, 미끼, 함정",
     "real_name": "Barriers, Decoys, and Traps",
-    "text": "토큰 효과\nEnemies that ignore a token's effects do not trigger its <b>Forced</b> abilities.\n<i>Resource</i> <b>Forced</b> - When an enemy would move via a keyword and 1 or more barriers are between its location and the location it is moving to: Remove one of those barriers. Cancel the effects of the move.\n<i>Horror</i> <b>Forced</b> - When an enemy enters a location with a decoy: Remove the decoy. Deal 1 damage to that enemy, disengage it from each investigator, and exhaust it. That enemy cannot ready for the remainder of the round.\n<i>Damage</i> <b>Forced</b> - When an enemy enters a location with a trap: Remove the trap. Deal 2 damage to that enemy.",
+    "text": "토큰 효과\n토큰의 효과를 무시하는 적은 그 토큰의 <b>강제</b> 기능을 격발하지 않습니다.\n<i>자원</i> <b>강제</b> - 적 하나가 키워드를 통해 이동하려 할 때, 그 적이 위치한 장소와 이동하려 하는 장소 사이에 방해물이 1개 이상 있다면: 그 방해물 중 1개를 제거합니다. 그 이동의 효과를 취소합니다.\n<i>공포</i> <b>강제</b> - 적 하나가 미끼가 있는 장소에 들어갈 때: 그 미끼를 제거합니다. 그 적에게 피해를 1 주고, 그 적을 모든 조사자로부터 교전을 풀게 하고, 소진시킵니다. 그 적은 해당 라운드가 끝날 때까지 준비 상태가 될 수 없습니다.\n<i>피해</i> <b>강제</b> - 적 하나가 함정이 있는 장소에 들어갈 때: 그 함정을 제거합니다. 그 적에게 피해를 2 줍니다.",
     "real_text": "Token Effects\nEnemies that ignore a token's effects do not trigger its <b>Forced</b> abilities.\n<i>Resource</i> <b>Forced</b> - When an enemy would move via a keyword and 1 or more barriers are between its location and the location it is moving to: Remove one of those barriers. Cancel the effects of the move.\n<i>Horror</i> <b>Forced</b> - When an enemy enters a location with a decoy: Remove the decoy. Deal 1 damage to that enemy, disengage it from each investigator, and exhaust it. That enemy cannot ready for the remainder of the round.\n<i>Damage</i> <b>Forced</b> - When an enemy enters a location with a trap: Remove the trap. Deal 2 damage to that enemy.",
     "quantity": 1,
     "health_per_investigator": false,
@@ -244610,7 +244610,7 @@
     "name": "이타쿠아의 지식",
     "traits": "비술. 영혼.",
     "text": "영속.\n[fast]: 당신의 차례가 끝날 때까지, +3 [intellect]을 얻습니다. [willpower] (3)를 테스트합니다. 실패하면, 직접적인 공포를 1 받습니다.\n<b>강제</b> - 정신적 트라우마를 하나 겪으면, ‘이타쿠아의 지식’을 추방합니다.",
-    "flavor": "The information that was in the Temple of Ithaqua is etched in your memory. It is very useful for understanding the mysteries around you, but it also weighs heavily on your soul."
+    "flavor": "이타쿠아의 신전에 있던 지식이 당신의 기억에 아로새겨져 있습니다. 그 지식은 당신을 둘러싼 수수께끼를 이해하는 데 큰 도움이 되지만, 당신의 영혼을 무겁게 짓누르기도 합니다."
   },
   {
     "code": ":against-the-wendigo:033",
